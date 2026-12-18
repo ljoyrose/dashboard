@@ -2,7 +2,7 @@
 // row job.temps_keep_photo = yes is in force. Off by default. Pretend room; fake code, fake save address, fake picture.
 const { test, expect } = require('../support/test');
 
-test.use({ allowedConsole: [/404/] });
+test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED|ERR_FAILED/] });   // one pattern: a second array item would be read as fixture options
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
@@ -113,10 +113,8 @@ test('setting on: Choose photo reads MAX and MIN off the picture and keeps that 
   await expect(page.getByText(/Photo read MAX 18\.9, MIN 12\.5\. Check them against the photo\./)).toBeVisible();
   expect(sent).toHaveLength(0);   // nothing is sent before Save
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('button', { name: 'Keep photo' })).toBeVisible();
-  expect(sent.map((b) => b.action)).toEqual(['add']);   // nothing kept until Keep photo is tapped (spot checks)
-  await page.getByRole('button', { name: 'Keep photo' }).click();
-  await expect(page.getByText('✓ Photo kept with the reading.')).toBeVisible();
+  await expect(page.locator('[data-photo-status]')).toHaveText('✓ Photo saved');   // kept with no tap (the owner 17 Dec 2026)
+  await expect(page.getByRole('button', { name: 'Keep photo' })).toHaveCount(0);
   expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
   expect(sent[0].fields).toMatchObject({ max_c: '18.9', min_c: '12.5', read_method: 'photo', camera_value_changed: 'false' });
   expect(sent[1].fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', taken_on: '2026-11-16' });
@@ -129,14 +127,11 @@ test('setting on: a photo that cannot be read opens the boxes and is still kept 
   await page.goto('cdhub/staff/#m/temperature');
   await page.locator('.cards .card').first().click();
   await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-  await expect(page.getByText(/The photo could not be read\. Type the numbers\. After Save you can keep the photo as a spot check\./)).toBeVisible();
+  await expect(page.getByText(/The photo could not be read\. Type the numbers\. The photo is kept with the reading\./)).toBeVisible();
   await page.getByLabel('MAX').fill('18.5');
   await page.getByLabel('MIN').fill('12.0');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('button', { name: 'Keep photo' })).toBeVisible();
-  expect(sent.map((b) => b.action)).toEqual(['add']);   // nothing kept until Keep photo is tapped (spot checks)
-  await page.getByRole('button', { name: 'Keep photo' }).click();
-  await expect(page.getByText('✓ Photo kept with the reading.')).toBeVisible();
+  await expect(page.locator('[data-photo-status]')).toHaveText('✓ Photo saved');
   expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
   expect(sent[0].fields.read_method).toBe('photo');
 });
@@ -162,12 +157,9 @@ test('setting on: the frame the live camera read is kept with the reading @regre
   await page.locator('.cards .card').first().click();
   await expect(page.getByRole('button', { name: 'Choose photo' })).toBeVisible();
   await page.getByRole('button', { name: 'Read with camera' }).click();
-  await expect(page.getByText(/Camera read MAX 18\.9, MIN 12\.5\..*After Save you can keep the photo as a spot check\./)).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText(/Camera read MAX 18\.9, MIN 12\.5\..*The photo is kept with the reading\./)).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('button', { name: 'Keep photo' })).toBeVisible();
-  expect(sent.map((b) => b.action)).toEqual(['add']);   // nothing kept until Keep photo is tapped (spot checks)
-  await page.getByRole('button', { name: 'Keep photo' }).click();
-  await expect(page.getByText('✓ Photo kept with the reading.')).toBeVisible();
+  await expect(page.locator('[data-photo-status]')).toHaveText('✓ Photo saved');
   expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
   expect(sent[0].fields).toMatchObject({ read_method: 'camera' });
 });
@@ -181,17 +173,184 @@ test('setting off: no Choose photo, and Read with camera keeps no picture', asyn
   await expect(page.getByRole('button', { name: 'Choose photo' })).toHaveCount(0);
 });
 
-test('spot checks: the photo the numbers came from is kept only when Keep photo is tapped; Skip keeps nothing @regression @live', async ({ page }) => {
+// The owner 17 Dec 2026: a photo taken for a reading is ALWAYS kept. Kept only on a Keep tap, one was found "literally not saved
+// anywhere - it says saved". The reading's own Saved never covers the photo: the photo has its own line.
+test('a photo the numbers were read from is kept and linked with no tap, and says saved only once its link is saved @regression @live', async ({ page }) => {
   const sent = await setup(page, ON);
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  await page.route(SCRIPT, async (route) => {   // hold the link's answer: the line must not say saved before it
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.action === 'link_add') { await gate; }
+    return route.fallback();
+  });
   await page.goto('cdhub/staff/#m/temperature');
   await page.locator('.cards .card').first().click();
   await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
   await expect(page.getByLabel('MAX')).toHaveValue('18.9');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Keep the photo for a spot check or skip it, then press CLR on the thermometer.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Keep photo' })).toBeVisible();
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByText('✓ Saved')).toBeVisible();
+  await expect(page.locator('[data-photo-status]')).toHaveText('Photo saving\u2026');
   await expect(page.getByRole('button', { name: 'Keep photo' })).toHaveCount(0);
-  await page.waitForTimeout(300);
-  expect(sent.map((b) => b.action)).toEqual(['add']);   // the reading only: no picture stored
+  await expect(page.getByRole('button', { name: 'Skip' })).toHaveCount(0);
+  release();
+  await expect(page.locator('[data-photo-status]')).toHaveText('✓ Photo saved');
+  expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'rdg-1', role: 'evidence', to_id: 'fil-1' });
+});
+
+// M16 (17 Dec 2026): a reading kept on this phone (no signal) or waiting for the owner's approval has no record yet; its
+// photo was dropped. It now waits in the page's photo outbox and is sent once the row is in the records.
+const KEEP = [{ rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-11-16', to_date: '' }];
+async function setupWith(page, answerAdd) {
+  const sent = [], T = tables(KEEP), net = { down: false };
+  await page.route(SCRIPT, (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [{ key: 'area_reading', on: true, mode: 'direct' }] } });
+    const b = JSON.parse(route.request().postData());
+    if (String(b.action).indexOf('read') === 0) {
+      if (b.table && !T[b.table]) return route.fulfill({ headers: CORS, json: { ok: false, code: 'NOT_ALLOWED', message: 'off' } });
+      return route.fulfill({ headers: CORS, json: { ok: true, result: { rows: T[b.table] || [], tables: T, role: 'STAFF' } } });
+    }
+    if (net.down) return route.abort('internetdisconnected');
+    sent.push(b);
+    if (b.action === 'file_add') return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'fil-1' } } });
+    if (b.action === 'link_add') return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'saved', id: 'lnk-1' } } });
+    return route.fulfill({ headers: CORS, json: answerAdd(b) });
+  });
+  await page.addInitScript(([c, u]) => { localStorage.setItem('bld.device.code', c); localStorage.setItem('bld.scriptUrl', u); }, ['FAKE-CODE-1', SCRIPT]);
+  await page.clock.setFixedTime(new Date('2026-11-16T09:00:00Z'));
+  return { sent, T, net };
+}
+async function typeAndSave(page) {
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await page.getByLabel('MAX').fill('18.5');
+  await page.getByLabel('MIN').fill('12.0');
+  await page.getByRole('button', { name: 'Save' }).click();
+}
+const pick = (page) => page.locator('.tg-evidence input[type=file]').last().setInputFiles({ name: 'thermo.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+
+test('a reading kept on this phone (no signal): its photo waits with it, named in the outbox line, and joins the reading once it is saved @regression', async ({ page }) => {
+  const { sent, net } = await setupWith(page, () => ({ ok: true, result: { status: 'saved', id: 'rdg-k' } }));
+  net.down = true;
+  await typeAndSave(page);
+  await expect(page.getByText('Photo for the records')).toBeVisible();
+  await pick(page);
+  await expect(page.getByText('Photo waiting to send (kept on this device)')).toBeVisible();
+  await expect(page.locator('#outbox [data-outbox-photo]')).toHaveCount(1);
+  await expect(page.locator('#outbox [data-outbox-photo]')).toContainText('H1');
+  expect(sent).toEqual([]);
+  net.down = false;
+  await page.locator('#outbox [data-outbox-send]').click();
+  await expect.poll(() => sent.map((b) => b.action), { timeout: 15000 }).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'rdg-k', role: 'evidence', to_id: 'fil-1' });
+  await expect(page.locator('#outbox [data-outbox-photo]')).toHaveCount(0);
+});
+
+test('a reading waiting for the owner\'s approval: its photo is kept and sent once that row is in the records @regression', async ({ page }) => {
+  const { sent, T } = await setupWith(page, () => ({ ok: true, result: { status: 'queued', id: 'rdg-q', pending_id: 'pnd-1' } }));
+  await typeAndSave(page);
+  await expect(page.getByText('Photo for the records')).toBeVisible();
+  await pick(page);
+  await expect(page.getByText('Photo waiting to send (kept on this device)')).toBeVisible();
+  expect(sent.map((b) => b.action)).toEqual(['add']);   // nothing sent for a row not in the records yet
+  T.area_reading.push({ id: 'rdg-q', area_id: 'area-1', period_start: '2026-11-16T00:00:00+00:00', min_c: '12.0', max_c: '18.5' });   // the owner approves
+  await page.evaluate(() => { const b = BLDPhotoOutbox.shared(); b.jobs().forEach((j) => { j.checkedAt = 0; }); return b.run(); });
+  await expect.poll(() => sent.map((b) => b.action), { timeout: 15000 }).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'rdg-q', role: 'evidence' });
+});
+
+test('a waiting photo: Remove keeps it aside and sends nothing; Undo puts it back and it is sent @regression', async ({ page }) => {
+  const { sent, net } = await setupWith(page, () => ({ ok: true, result: { status: 'saved', id: 'rdg-k' } }));
+  net.down = true;
+  await typeAndSave(page);
+  await pick(page);
+  const row = page.locator('#outbox [data-outbox-photo]');
+  await expect(row).toHaveCount(1);
+  await page.locator('#outbox [data-outbox-photo]').locator('xpath=..').getByRole('button', { name: 'Remove' }).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.locator('#outbox [data-outbox-photo-aside="1"]')).toBeVisible();
+  net.down = false;
+  await page.locator('#outbox [data-outbox-send]').click();
+  await expect.poll(() => sent.map((b) => b.action)).toEqual(['add']);
+  await page.waitForTimeout(500);
+  expect(sent.map((b) => b.action)).toEqual(['add']);   // the photo stays aside: never sent
+  await page.locator('#outbox [data-outbox-photo-aside]').locator('xpath=..').getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => sent.map((b) => b.action), { timeout: 15000 }).toEqual(['add', 'file_add', 'link_add']);
+});
+
+// The photo outbox loads only when needed (17 Dec 2026, M16): a page with nothing waiting never fetches it; a photo already
+// waiting on this device loads it at page start and is sent from any screen, not only Jobs.
+test('nothing waiting on this device: the page never loads the photo outbox @regression', async ({ page }) => {
+  const asked = [];
+  page.on('request', (r) => { if (/photo-outbox\.js/.test(r.url())) asked.push(r.url()); });
+  await setupWith(page, () => ({ ok: true, result: { status: 'saved', id: 'rdg-1' } }));
+  await page.goto('cdhub/staff/#m/temperature');
+  await expect(page.locator('.cards .card').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(asked).toEqual([]);
+});
+
+test('a job photo already waiting on this device is sent while the staff page shows Temps, not only Jobs @regression', async ({ page }) => {
+  const { sent } = await setupWith(page, () => ({ ok: true, result: { status: 'saved', id: 'rdg-1' } }));
+  await page.goto('cdhub/staff/#m/temperature');
+  await expect(page.locator('.cards .card').first()).toBeVisible();
+  await page.evaluate((png) => new Promise((ok, no) => {   // a job photo left waiting by an earlier visit
+    const r = indexedDB.open('staff-photo-outbox', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('jobs', { keyPath: 'id' }); };
+    r.onsuccess = () => { const db = r.result, t = db.transaction('jobs', 'readwrite');
+      t.objectStore('jobs').put({ id: 'po-test-1', at: '2026-11-16T08:00:00Z', fromTable: 'check_log', ids: ['chk-1'], rids: [], awaits: [], date: '2026-11-16',
+        file: { kind: 'photo', mime: 'image/png', data_base64: png, name: 'job.png', taken_on: '2026-11-16' }, fileId: '', linked: [], err: '', checkedAt: 0, key: '', hold: false, thumb: '', label: 'Brush' });
+      t.oncomplete = () => { db.close(); ok(); }; t.onerror = () => no(t.error); };
+    r.onerror = () => no(r.error);
+  }), PNG);
+  await page.reload();
+  await expect.poll(() => sent.map((b) => b.action), { timeout: 15000 }).toEqual(['file_add', 'link_add']);
+  expect(sent[1].fields).toMatchObject({ from_table: 'check_log', from_id: 'chk-1', role: 'evidence', to_id: 'fil-1' });
+  await expect(page).toHaveURL(/#m\/temperature/);
+});
+
+// Never silently dropped (M16): a photo read for a reading kept on this device (no signal) waits with it, says so, is never
+// shown saved, and is sent and joined once there is signal. Remove sets it aside; Undo sends it on.
+test('no signal: the photo the reading came from is never shown saved until it is; it waits on this device and is sent later @regression', async ({ page }) => {
+  const { sent, net } = await setupWith(page, () => ({ ok: true, result: { status: 'saved', id: 'rdg-k' } }));
+  net.down = true;
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await page.getByLabel('MAX').fill('18.5');
+  await page.getByLabel('MIN').fill('12.0');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const line = page.locator('[data-photo-status]');
+  await expect(line).toHaveText('Photo waiting to send (kept on this device)');
+  await expect(page.locator('#outbox [data-outbox-photo]')).toHaveCount(1);
+  const rm = line.locator('xpath=..').getByRole('button', { name: 'Remove' });
+  await rm.click();
+  await expect(line).toHaveText('Photo removed. It stays on this device for 8 days.');
+  await line.locator('xpath=..').getByRole('button', { name: 'Undo' }).click();
+  await expect(line).toHaveText('Photo waiting to send (kept on this device)');
+  expect(sent).toEqual([]);
+  net.down = false;
+  await page.locator('#outbox [data-outbox-send]').click();
+  await expect.poll(() => sent.map((b) => b.action), { timeout: 15000 }).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'rdg-k', role: 'evidence', to_id: 'fil-1' });
+  await expect(line).toHaveText('✓ Photo saved');
+});
+
+// Bugbot on PR 1499: the picture was cleared before the photo outbox code had loaded; if that load failed it was lost.
+test('the photo outbox code cannot load: the picture stays on the screen with Try again, and is kept once it loads @regression', async ({ page }) => {
+  const sent = await setup(page, ON);
+  let block = true;
+  await page.route(/staff\/lib\/photo-outbox\.js/, (route) => (block ? route.abort('failed') : route.fallback()));
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await expect(page.getByLabel('MAX')).toHaveValue('18.9');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const line = page.locator('[data-photo-status]');
+  await expect(line).toHaveText('Photo not sent yet: it is still on this screen. Select Try again.');
+  block = false;
+  await line.locator('xpath=..').getByRole('button', { name: 'Try again' }).click();
+  await expect(line).toHaveText('✓ Photo saved');
+  expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
 });
