@@ -6799,7 +6799,7 @@ function hubPut(k,a){ var ok=true; try{ if(a.length) localStorage.setItem(k,JSON
    "Not saved", never "kept" (29 Nov 2026: a photo that got no answer said it was kept, and was lost). */
 function hubKeep(body){ var b; try{ b=JSON.parse(JSON.stringify(body)); }catch(e){ return false; } delete b.code; delete b.google_token;
  if(JSON.stringify(b).length>60000) return false;
- if(/^pq[a-z0-9]+-(f|l\d*)$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
+ if(/^pq[a-z0-9]+-(f|fl|l\d*)$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
  var all=hubList(HUB_BOX), was=all.filter(function(x){ return x.id===b.request_id; })[0], a=all.filter(function(x){ return x.id!==b.request_id; });
  var item={id:b.request_id,body:b,at:new Date().toISOString()}; if(was&&was.unsure) item.unsure=true; a.push(item); return hubPut(HUB_BOX,a); }
 /* SAVED, NOT "NOT SAVED" (22 Nov 2026): a try with no answer may have saved; a resend answered DUPLICATE means it did. */
@@ -7498,6 +7498,14 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
    else if(!j.fromId){ var sv=pqSaved(j); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
    PQ_SENDING[j.id]=1; pqRedraw(j);
+   /* ONE CALL when the script is 1.5.93+; else the two calls below */
+   var tos0=(j.ids?j.ids:[j.fromId]).filter(function(x){ return (j.linked||[]).indexOf(x)<0; });
+   if(!j.fileId&&tos0.length&&tos0.length<21&&pqOne()){ j.linking=1; var r1=await sinkSend({action:'file_add_link',fields:Object.assign({},j.file,{link:{from_table:j.fromTable||'area_reading',from_ids:tos0,role:'evidence',from_date:j.date}}),request_id:j.id+'-fl'}); j.linking=0;   /* it links: a retake meanwhile sets it aside, never drops it */
+    if(!(r1&&r1.ok&&r1.result&&r1.result.id)){ j.err=r1&&!r1.kept&&r1.code!=='NETWORK'&&r1.code!=='NO_CODE'?String(r1.message||''):''; if(j.aside){ j.aside=new Date().toISOString(); await pqPut(j); } pqRedraw(j); continue; }
+    j.fileId=r1.result.id; j.err=''; j.linked=j.linked||[];
+    (r1.result.links||[]).forEach(function(x){ if(tos0.indexOf(x.from_id)>=0&&j.linked.indexOf(x.from_id)<0) j.linked.push(x.from_id); var lf={from_table:j.fromTable||'area_reading',from_id:x.from_id,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date}; if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:x.id||''},lf)); });
+    if(j.aside&&tos0.every(function(x){ return j.linked.indexOf(x)>=0; })) j.aside=0;   /* set aside while its one call was on its way: it is linked, so it is done */
+    await pqPut(j); }
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
     if(PQ.indexOf(j)<0){ i--; continue; }   /* replaced while sending */
@@ -7523,14 +7531,14 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    pqDrop(j)&&i--; await pqDel(j.id); delete PQ_SENDING[j.id]; pqRedraw(j); }
  })().catch(function(){}).then(function(){ PQ_BUSY=null; PQ_SENDING={}; PQ.forEach(pqRedraw); if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }
+function pqOne(){ var v=String(SW.ver||'').split('.').map(Number); return v.length===3&&v[0]*1e6+v[1]*1e3+v[2]>=1005093; }   /* unknown = no */
 /* The open link already in the records for this photo (same from, to and role), or null. */
 /* Take a job out of the outbox list only if it is still there (18 Dec 2026: splice(-1) took the last job instead). */
 function pqDrop(j){ var x=PQ.indexOf(j); if(x<0) return false; PQ.splice(x,1); return true; }
 function pqNoRow(j){ var m=pqRidMap(); if((j.lost||[]).some(function(r){ return m[r]&&m[r].ids&&m[r].ids.length; })) return pqPut(j);   /* row noted mid-send: next pass joins */
  j.aside=new Date().toISOString(); j.why=j.notSent?'not sent':'no row'; return pqPut(j).then(function(){ pqRedraw(j); }); }
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
-/* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
-   Small (ids only), kept 14 days. */
+/* Delivered kept saves: request id -> row ids (14 days), so a waiting photo can join them. */
 var PQ_RID_KEY='cdhub.pq.rids';
 function pqRidMap(){ try{ var m=JSON.parse(localStorage.getItem(PQ_RID_KEY)||'{}'); return m&&typeof m==='object'?m:{}; }catch(e){ return {}; } }
 function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now};
