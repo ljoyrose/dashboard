@@ -191,3 +191,22 @@ test('a kept reading delivered as queued for approval: its photo waits for that 
   assert.deepEqual(links, ['rdg-q']);
   assert.equal(box.count(), 0);
 });
+test('a reading save refused or removed in the save outbox: its photo is kept aside, never joined to another reading of that slot, and goes on if that save is sent again @regression', async () => {
+  let deliver = null;
+  const links = [], refused = [{ id: 'rid-r' }];
+  const save = { outbox: { has: () => false, refused: () => refused, aside: () => [], onDelivered: (fn) => { deliver = fn; } }, act: async () => ({ ok: true, id: 'file-1' }),
+    linkAdd: async (f) => { links.push(f.from_id); return { ok: true, id: 'lnk' }; },
+    read: async () => ({ ok: true, rows: [{ id: 'rdg-other', area_id: 'area-1' }] }) };   // someone else's reading of the same slot
+  const box = freshShared(save);
+  await box.ready;
+  await box.add({ fromTable: 'area_reading', rids: ['rid-r'], match: { area_id: 'area-1' }, date: '2026-11-17', file: {} });
+  await box.run();
+  assert.deepEqual(links, []);
+  assert.equal(box.count(), 1);
+  assert.ok(box.asideList().length === 1);     // kept aside on this device, never dropped
+  refused.length = 0;                          // sent again from the refused list, and saved
+  deliver({ id: 'rid-r', body: { table: 'area_reading' } }, { ok: true, result: { status: 'saved', id: 'rdg-mine' } });
+  await box.run();
+  assert.deepEqual(links, ['rdg-mine']);
+  assert.equal(box.count(), 0);
+});

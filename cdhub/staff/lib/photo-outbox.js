@@ -74,13 +74,17 @@
     function ridSaved(rid, ids) {
       if (!rid) return;
       var m = ridMap(), now = Date.now(); ids = (ids || []).filter(Boolean);
+      unhold(rid);
       if (!ids.length) { if (jobs.some(function (j) { return j.rids.indexOf(rid) >= 0; })) run(); return; }   // no row id in the answer: a photo with a match finds its row
       m[rid] = { ids: ids, at: now };
       Object.keys(m).forEach(function (k) { if (now - (m[k].at || 0) > 14 * 864e5) delete m[k]; });
       try { if (store) store.setItem(RID_KEY, JSON.stringify(m)); } catch (e) { /* the photo keeps waiting; the next delivery tries again */ }
       if (jobs.some(function (j) { return j.rids.indexOf(rid) >= 0; })) run();
     }
+    /** a save whose photo was kept aside as not sent was sent again and answered: the photo goes on */
+    function unhold(rid) { jobs.forEach(function (j) { if (j.why === 'not sent' && j.rids.indexOf(rid) >= 0) { delete j.aside; delete j.why; put(j); } }); }
     function ridQueued(rid, table, id) {
+      unhold(rid);
       jobs.forEach(function (j) {
         if (j.rids.indexOf(rid) < 0) return;
         j.rids = j.rids.filter(function (x) { return x !== rid; });
@@ -100,11 +104,15 @@
           var s = m[r];
           if (s && s.ids) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); });
           else if (!o.inBox || o.inBox(r)) left.push(r);
+          /* refused or removed in the save outbox: never sent, so never joined to another reading of that slot by its fields.
+             The photo is kept aside with its request id (Bugbot, PR 1499); if that save is sent again and saved, it goes on. */
+          else if (o.notSent && o.notSent(r)) { left.push(r); if (!j.aside) { j.aside = new Date().toISOString(); j.why = 'not sent'; } }
           /* left the box with no row id known (saved before this photo was added, found in the records, a duplicate): a photo
              that knows its row's fields (match) looks the row up instead of being let go (Bugbot, PR 1499) */
           else if (j.match) { j.awaits = (j.awaits || []).concat([{ table: j.fromTable, match: j.match, day: j.date }]); j.checkedAt = 0; }
         });
-        if (left.length !== j.rids.length) { j.rids = left; await put(j); }
+        if (left.length !== j.rids.length || j.why) { j.rids = left; await put(j); }
+        if (j.aside) return false;
       }
       j.awaits = j.awaits || [];
       if (j.awaits.length && (o.rowThere || o.findRow) && Date.now() - (j.checkedAt || 0) >= AWAIT_MS) {   // rows waiting for the owner's approval
@@ -166,6 +174,10 @@
     one1 = create({ db: 'staff-photo-outbox',
       send: { fileAdd: function (f, rid) { return save.act('file_add', f, rid); }, linkAdd: function (f, rid) { return save.linkAdd(f, rid); } },
       inBox: function (rid) { return save.outbox.has ? save.outbox.has(rid) : true; },
+      notSent: function (rid) {
+        var hit = function (x) { return x && x.id === rid; };
+        return !!((save.outbox.refused && save.outbox.refused().some(hit)) || (save.outbox.aside && save.outbox.aside().some(hit)));
+      },
       onChange: function (n) { fns.forEach(function (fn) { try { fn(n); } catch (e) { /* a screen's redraw never stops sending */ } }); },
       // a save waiting for approval: is its row in the records yet?
       rowThere: function (table, id, day) {
