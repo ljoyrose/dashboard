@@ -39,7 +39,7 @@ test.describe('CD Hub Round: photo after a reading', () => {
     await expect(offer).toContainText('Add photo');
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading']);   // the reading is saved before any photo
     await offer.locator('input[type=file]').setInputFiles({ name: 'thermometer.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-    await expect(offer).toContainText('Photo kept');
+    await expect(page.locator(`[data-round-photo^="${area}|am"]`)).toHaveCount(0);   // linked: the offer goes; the line has the photo's words (17 Dec 2026)
     const file = sent.find((b) => b.action === 'file_add'), link = sent.find((b) => b.action === 'link_add');
     expect(file.fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', taken_on: '2026-11-11' });
     expect(link.fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_table: 'files', to_id: 'fil-1' });
@@ -109,11 +109,8 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await expect(page.locator(`.tmax[data-area="${area}"][data-slot="am"]`)).toHaveValue('13.2');
     expect(sent).toHaveLength(0);   // nothing is sent until Save
     await box.getByRole('button', { name: 'Save' }).click();
-    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
-    await expect(offer.getByRole('button', { name: 'Keep photo' })).toBeVisible();
-    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading']);   // kept only when Keep photo is tapped
-    await offer.getByRole('button', { name: 'Keep photo' }).click();
-    await expect(offer).toContainText('Photo kept with the reading');
+    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
+    await expect(page.getByRole('button', { name: 'Keep photo' })).toHaveCount(0);   // no Keep tap: always kept
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
     expect(sent[0].fields).toMatchObject({ area_id: area, min_c: '11.3', max_c: '13.2' });
     expect(sent[1].fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', taken_on: '2026-11-11' });
@@ -260,7 +257,7 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await expect(offer).toContainText('Add photo');
     await expect(page.locator('[data-round-photo], [data-round-read]')).toHaveCount(1);   // the reader box made way
     await offer.locator('input[type=file]').first().setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-    await expect(offer).toContainText('Photo kept');
+    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
     await expect(page.locator('body')).not.toContainText('could not be read');
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
     expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
@@ -281,7 +278,7 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await expect(ctl).toContainText('Photo waiting to send');   // stored on the phone, waiting for the reading
     await expect(page.locator('body')).not.toContainText('could not be read');
     await max.blur();
-    await expect(ctl).toContainText('\u2713 Photo kept');   // sent and linked by itself once the reading saved: no second tap
+    await expect(ctl).toContainText('\u2713 Photo saved');   // sent and linked by itself once the reading saved: no second tap
     await expect(page.locator('[data-round-photo], [data-round-read]')).toHaveCount(0);
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
     expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
@@ -297,7 +294,7 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await expect(box).toHaveAttribute('data-proof', '');
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo kept');
+    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
     await expect(page.locator('body')).not.toContainText('could not be read');
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
     expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence' });
@@ -312,7 +309,7 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
     await expect(ctl.getByRole('button', { name: 'Add photo' })).toBeVisible();
     await page.evaluate(() => { (T['BLD-links.csv'] = T['BLD-links.csv'] || []).push({ id: 'lnk-9', from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_table: 'files', to_id: 'fil-9', from_date: '2026-11-11' }); go('round', false); });
-    await expect(ctl).toContainText('\u2713 Photo kept');
+    await expect(ctl).toContainText('\u2713 Photo saved');
     await expect(ctl.locator('.rphoto')).toHaveCount(0);
   });
 
@@ -337,7 +334,7 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await expect(ctl).toContainText('Photo waiting to send');
     reachable = true;
     await page.evaluate(() => hubFlush());   // what the page does by itself every minute
-    await expect(ctl).toContainText('\u2713 Photo kept');
+    await expect(ctl).toContainText('\u2713 Photo saved');
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
     expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence' });
   });

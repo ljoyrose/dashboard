@@ -38,7 +38,8 @@
   }
 
   /**
-   * One line per kept photo: {reading, file, drive, link, area, at, min, max, by, amended, checked, shown, state}.
+   * One line per kept photo: {reading, file, drive, link, area, at, min, max, by, amended, checked, shown, state, via}.
+   * via: the removed reading it was kept with.
    * checked / shown are {id, by, on} or null. state: 'amended' | 'unchecked' | 'checked' | 'shown'. Newest first.
    * o: {links, files, readings, day, areaName(id)}
    */
@@ -55,10 +56,17 @@
         if (!g[role] || t(l.from_date) > t(g[role].on)) g[role] = { id: t(l.id), by: t(l.set_by), on: t(l.from_date) || t(l.set_on).slice(0, 10) };
       }
     });
-    var out = [];
+    var out = [], own = {};
+    links.forEach(function (l) { if (t(l.role) === ROLES.kept) own[t(l.from_id) + '|' + t(l.to_id)] = 1; });
     links.forEach(function (l) {
       if (t(l.role) !== ROLES.kept) return;
-      var rid = t(l.from_id), fid = t(l.to_id), f = files[fid], r = readings[rid];
+      var rid = t(l.from_id), fid = t(l.to_id), f = files[fid], r = readings[rid], via = '';
+      // reading removed by a correction (17 Dec): show under the reading in force, until it has its own evidence link
+      if (!r && replaced[rid]) {
+        var cur = rid;
+        for (var k = 0; k < 20 && replaced[cur] && !(readings[cur] && !replaced[cur]); k++) cur = replaced[cur];
+        if (cur !== rid && readings[cur] && !replaced[cur] && !own[cur + '|' + fid]) { via = rid; rid = cur; r = readings[cur]; }
+      }
       if (!f || !t(f.drive_file_id) || !r) return;
       var g = gates[rid + '|' + fid] || {}, amended = replaced[rid] || '';
       var checked = amended ? null : (g[ROLES.checked] || null), shown = checked ? (g[ROLES.shown] || null) : null;
@@ -66,7 +74,7 @@
         reading: rid, file: fid, drive: t(f.drive_file_id), link: t(l.id), area: t(r.area_id),
         areaName: o.areaName ? o.areaName(t(r.area_id)) : t(r.area_id),
         at: t(r.period_start) || t(r.taken_at), min: t(r.min_c), max: t(r.max_c), by: t(r.taken_by),
-        amended: amended, checked: checked, shown: shown,
+        amended: amended, checked: checked, shown: shown, via: via,
         state: amended ? 'amended' : shown ? 'shown' : checked ? 'checked' : 'unchecked'
       });
     });

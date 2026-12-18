@@ -310,14 +310,14 @@
       .then(function () { return S.proof.reduce(function (p, f) { return p.then(function () { return keepFile(f, /^image\//.test(f.type || '') ? 'photo' : 'upload').then(function (k) { proofs.push(k); }); }); }, Promise.resolve()); })
       .catch(function () { /* proof is optional: the doses still go */ })
       .then(function () {
-        var saved = 0, waiting = 0, refused = [], i = 0;
+        var saved = 0, waiting = 0, approval = 0, refused = [], i = 0;
         if (big && c.bulk) saves.forEach(function (s) { c.bulk[s.request_id] = 1; });   // a big import never holds today's taps up
         return saves.reduce(function (p, s) {
           return p.then(function () {
             say('Saving ' + (++i) + ' of ' + saves.length + '…');
             return c.send(s).then(function (r) {
               if (r && r.ok && r.result && r.result.id) {
-                saved++;
+                if (r.result.status === 'queued') approval++; else saved++;   // waiting for the owner's approval is not saved yet (17 Dec 2026)
                 proofs.forEach(function (k) { if (c.pqAdd) c.pqAdd({ fromTable: 'dispense', fromId: r.result.id, area: '', slot: '', th: '', date: s.fields.given_on, fileId: k.id || '', file: k.id ? null : k.fields }); });
               } else if (r && r.kept) {
                 waiting++;
@@ -328,7 +328,7 @@
         }, Promise.resolve()).then(function () {
           if (c.bulk) saves.forEach(function (s) { delete c.bulk[s.request_id]; });
           S.busy = false;
-          var t = saved + ' saved, ' + waiting + ' waiting' + (waiting ? ' on this phone (they send when the signal is back)' : '') + '.';
+          var t = saved + ' saved, ' + waiting + ' waiting' + (waiting ? ' on this phone (they send when the signal is back)' : '') + (approval ? ', ' + approval + ' sent, waiting for approval' : '') + '.';
           if (refused.length) t += ' Not saved: ' + refused.join('; ') + '.';
           var lost = proofs.filter(function (k) { return !k.id && k.why; });
           if (lost.length) t += ' Proof not kept yet: ' + lost.map(function (k) { return k.name + ' (' + k.why + ')'; }).join('; ') + '.';
