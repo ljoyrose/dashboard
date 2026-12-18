@@ -121,7 +121,7 @@
         j.rids.forEach(function (r) {
           var s = m[r];
           if (s && s.awaits) { j.awaits = (j.awaits || []).concat(s.awaits.map(function (w) { return { table: w.table || j.fromTable, id: w.id, day: j.date }; })); j.checkedAt = 0; }
-          else if (s && s.ids) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); });
+          else if (s && s.ids && s.ids.length) s.ids.forEach(function (x) { if (x && j.ids.indexOf(x) < 0) j.ids.push(x); });
           else if (!o.inBox || o.inBox(r)) left.push(r);
           /* refused or removed in the save outbox: never sent, so never joined to another reading of that slot by its fields.
              The photo is kept aside with its request id (Bugbot, PR 1499); if that save is sent again and saved, it goes on. */
@@ -130,7 +130,7 @@
           /* left the box with no row id known (saved before this photo was added, found in the records, a duplicate): a photo
              that knows its row's fields (match) looks the row up instead of being let go (Bugbot, PR 1499) */
           else if (j.match) { j.awaits = (j.awaits || []).concat([{ table: j.fromTable, match: j.match, day: j.date }]); j.checkedAt = 0; }
-          /* no row id known and no fields (its note on this device lost, over 14 days old, or the save outbox cleared) */
+          /* no row id known and no fields (its note on this device lost, over 14 days old, noted with no id, or the save outbox cleared) */
           else lost.push(r);
         });
         /* nothing else to join: kept aside with its request ids, so an Undo after that save is noted joins its own row only */

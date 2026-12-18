@@ -316,3 +316,28 @@ test('a no row photo the person removes stays removed until their Undo @regressi
   assert.equal(box.jobs()[0].why, 'removed');
   assert.equal(box.count(), 1);
 });
+
+test('a save delivered with a note on this device but no row id in its answer: its photo is kept aside as no row, never deleted @regression', async () => {
+  const s = sender({}), ls = store();
+  ls.setItem('staff-photo-outbox.rids', JSON.stringify({ 'rid-e': { ids: [], at: Date.now() } }));
+  const box = B.create({ indexedDB: null, localStorage: ls, send: s.send, inBox: () => false, notSent: () => false });
+  await box.add({ rids: ['rid-e'], date: '2026-12-18', file: { kind: 'photo' } });
+  await box.run();
+  assert.equal(s.calls.length, 0);
+  assert.equal(box.count(), 1);
+  assert.equal(box.jobs()[0].why, 'no row');
+  assert.deepEqual(box.jobs()[0].rids, ['rid-e']);
+});
+
+test('Undo on a no row photo with still no row to join: the next run puts it aside again, never deletes it @regression', async () => {
+  const s = sender({});
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: () => false });
+  await box.add({ rids: ['rid-gone'], date: '2026-12-18', file: { kind: 'photo' } });
+  assert.equal(box.jobs()[0].why, 'no row');
+  await box.undoAside();
+  await box.run();
+  assert.equal(s.calls.length, 0);
+  assert.equal(box.count(), 1);
+  assert.equal(box.jobs()[0].why, 'no row');
+  assert.equal(box.asideList().length, 1);
+});
