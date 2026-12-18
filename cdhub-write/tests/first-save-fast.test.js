@@ -293,3 +293,43 @@ test('save 23:38, warm-ups 00:03, 04:03 and 08:03: the job-log save at 11:20 mak
   const st = status(env).lastWarm;
   ['head_ms', 'filter_ms'].forEach((k) => assert.equal(typeof st[k], 'number', 'numbers only on ?status=1: ' + k));
 });
+
+// W1 / W2 (1.5.102, overseer 18 Dec 2026): the write's pre-check made three sheet reads (the row count, row 1, the last
+// row read). W1: a save that read row 1 itself, inside the lock, does not read it again. W2: the row count and the last
+// row are one read of rows lastRow..lastRow+1 (the last row as read, the row below it empty).
+/** Sheet reads (row count, column count, cell reads) on the job log in the write's pre-check: from the start of
+ *  store_appendSheet_ to the range it writes. Each read: [kind, row, rows]. */
+function preCheckReads(env) {
+  const c = { list: [], on: false }, f = env.file(LOG)[0];
+  const realApp = env.ctx.store_appendSheet_, realGrow = env.ctx.store_rangeGrow_;
+  env.ctx.store_appendSheet_ = function () { c.on = true; try { return realApp.apply(this, arguments); } finally { c.on = false; } };
+  env.ctx.store_rangeGrow_ = function () { c.on = false; return realGrow.apply(this, arguments); };
+  const open = env.ctx.SpreadsheetApp.openById;
+  env.ctx.SpreadsheetApp.openById = function (id) {
+    const ss = open.apply(this, arguments), tabs = ss.getSheets();
+    if (id !== f.id) return ss;
+    tabs.forEach((t) => {
+      const lr = t.getLastRow, lc = t.getLastColumn, gr = t.getRange;
+      t.getLastRow = function () { if (c.on) c.list.push(['lastRow']); return lr.apply(this, arguments); };
+      t.getLastColumn = function () { if (c.on) c.list.push(['lastCol']); return lc.apply(this, arguments); };
+      t.getRange = function (r, col, nr) { const rg = gr.apply(this, arguments), dv = rg.getDisplayValues;
+        rg.getDisplayValues = function () { if (c.on) c.list.push(['cells', r, nr || 1]); return dv.apply(this, arguments); }; return rg; };
+    });
+    return Object.assign({}, ss, { getSheets: () => tabs });
+  };
+  return c;
+}
+
+test('W1: a save that read row 1 itself makes no row-1 read in its pre-check; a header changed by hand is still caught next save @regression', () => {
+  const env = build();
+  const c = preCheckReads(env);
+  assert.equal(save(env, 'sub-test-a').ok, true);   // cold: the tail read reads row 1 inside the lock
+  assert.deepEqual(c.list.filter((x) => x[0] === 'cells' && x[1] === 1), [], 'no row-1 read in the pre-check: ' + JSON.stringify(c.list));
+  env.rows(LOG)[0][LOG_H.indexOf('note')] = 'notes';   // renamed by hand
+  const before = env.rows(LOG).length;
+  env.nowMs += MIN;
+  const r2 = save(env, 'sub-test-b');   // uses the kept header: its pre-check reads row 1 and catches it
+  assert.equal(r2.ok, false, JSON.stringify(r2));
+  assert.equal(env.rows(LOG).length, before, 'nothing written');
+});
+

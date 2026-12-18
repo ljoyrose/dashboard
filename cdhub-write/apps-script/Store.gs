@@ -733,7 +733,7 @@ function store_readTail_(title, n, fullCols) {
   timing_('in_text', Date.now() - tText);
   return { file: file, kind: 'sheet', tab: sh, text: text, size: text.length, header: head, records: records,
            rowNums: nums, width: w, lastRow: lr, shown: rows, types: types,
-           tail: true, tailFrom: from, full: full, complete: from === 2, headKey: hk };
+           tail: true, tailFrom: from, full: full, complete: from === 2, headKey: hk, headFresh: !kh };
 }
 /* HEADER KEPT 6 HOURS (1.5.102, 18 Dec 2026; live 1.5.88: the job log's tail read made 6 sheet calls on a cold save, 5
  * warm, two of them the column count and the header row). While HEAD_KEEP_ is set (Sink.gs appendRead_, a job-log add),
@@ -839,12 +839,25 @@ function store_tailSame_(sh, read) {
   return shown.length < 2 || store_rowShown_(sh, lastNum, w) === csvLine_(shown[shown.length - 1]);
 }
 
+/* PRE-CHECK WITHOUT A SECOND HEADER READ (1.5.102 W1, overseer 18 Dec 2026). The pre-check before an append (not the
+ * check after a failed write, which keeps store_tailSame_) does not read row 1 again when this save's own tail read read
+ * it, inside the same lock, moments before (headFresh). A save that used the kept header (Store.gs HEADER KEPT 6 HOURS)
+ * still reads row 1 here, which is how a header changed by hand is caught. */
+function store_preSame_(sh, read) {
+  if (!read.headFresh) return store_tailSame_(sh, read);
+  if (sh.getLastRow() !== read.lastRow) return false;
+  var w = read.width, shown = read.shown || [];
+  if (shown.length < 2) return true;
+  var lastNum = read.rowNums[read.rowNums.length - 1];
+  return store_rowShown_(sh, lastNum, w) === csvLine_(shown[shown.length - 1]);
+}
+
 /** Same as the CSV append, for a Sheet. `read` is store_readSheet_ taken inside the same lock.
  *  7 Dec 2026 (live 1.5.38: write took 1.0-3.9 s and nothing said where): in_pre_check, in_set, in_flush and in_readback
  *  sit inside write. Timing only; the same Sheets calls as before. */
 function store_appendSheet_(title, rowValues, read) {
   var sh = read.tab, tPre = Date.now();
-  var same = store_tailSame_(sh, read);
+  var same = store_preSame_(sh, read);   // 1.5.102 W1
   timing_('in_pre_check', Date.now() - tPre);
   if (!same) {
     store_headSuspect_(read);   // 1.5.102: row 1 may be what changed
@@ -1035,7 +1048,7 @@ function store_rowsWritten_(rows, out) {
 
 function store_appendManySheet_(title, rows, read) {
   var sh = read.tab, tPre = Date.now();
-  var same = store_tailSame_(sh, read);
+  var same = store_preSame_(sh, read);   // 1.5.102 W1
   timing_('in_pre_check', Date.now() - tPre);
   if (!same) { store_headSuspect_(read); throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.'); }   // 1.5.102
   var w = read.width, n = rows.length, at = read.lastRow + 1, tSet = Date.now();
