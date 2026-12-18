@@ -246,6 +246,25 @@ test('the Send again storage message stays on its button when the outbox is draw
   await expect(page.locator('#hub-outbox [data-outbox-again]')).toHaveText('Not stored on this device: try again');
 });
 
+test('a photo read only from this device by Send again goes back on its held job, as when the page opens @regression', async ({ page, guard }) => {
+  await open(page, guard, { rf: sameDay(), rids: ['rid-present-old'] });
+  await onDeviceOnly(page);
+  await page.evaluate(() => { window.__ev = 0; const ev = evBack; window.evBack = function () { window.__ev++; return ev.apply(this, arguments); }; });
+  await page.locator('#hub-outbox [data-outbox-again]').first().click();
+  await expect.poll(() => page.evaluate(() => window.__ev)).toBeGreaterThan(0);
+});
+
+test('a Send again that ends with try again still sends the photos it read from this device @regression', async ({ page, guard }) => {
+  await open(page, guard, { rf: sameDay(), rids: ['rid-present-old'] });
+  await onDeviceOnly(page);
+  await page.evaluate(() => { const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'cdhub.outbox') throw new Error('QuotaExceededError'); return set.call(this, k, v); };
+    window.__runs = 0; const run = pqRun; window.pqRun = function () { window.__runs++; return run.apply(this, arguments); }; });
+  await page.locator('#hub-outbox [data-outbox-again]').first().click();
+  await expect(page.locator('#hub-outbox [data-outbox-again]').first()).toHaveText('Not stored on this device: try again');
+  await expect.poll(() => page.evaluate(() => window.__runs)).toBeGreaterThan(0);
+});
+
 test.describe('with the service worker running', () => {
   test.use({ serviceWorkers: 'allow' });
   test('once the page files are kept, Send again works offline: its code comes from the kept copy and the save waits with its photo @regression', async ({ page, guard, allowedConsole }) => {

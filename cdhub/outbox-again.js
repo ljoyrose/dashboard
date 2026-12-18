@@ -75,13 +75,14 @@
     if (!window.indexedDB) return Promise.resolve();
     return pqTx('readonly', function (st) { return st.getAll(); }).then(function (all) {
       if (!Array.isArray(all)) throw new Error('not read');
-      all.forEach(function (j) { if (!PQ.some(function (x) { return x.id === j.id; })) { PQ.push(j); pqRedraw(j); } });
+      var n = 0; all.forEach(function (j) { if (!PQ.some(function (x) { return x.id === j.id; })) { PQ.push(j); pqRedraw(j); n++; } });
+      if (n && typeof evBack === 'function') evBack();   /* a held job photo goes back on its job, as on opening */
     });
   }
   function again(t, aid) {
     if (busy) return Promise.resolve();
     busy = true;
-    var k = aid.join('|'), done = function () { busy = false; };
+    var k = aid.join('|'), done = function () { busy = false; if (PQ.length) Promise.resolve(PQ_BUSY).then(pqRun); };   /* photos read here never sit idle */
     return read().then(function () { return Promise.resolve(PQ_BUSY); }).then(function () {
       var rf = hubList(HUB_REFUSED), r = pick(rf, aid), js = photos(rf, r, PQ);
       var back = function (w) { say(t, k, w); return Promise.all(js.map(function (p) { return pqPut(p[0]); })); };
