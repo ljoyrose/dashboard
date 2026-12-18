@@ -7445,8 +7445,7 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  roundPhotoClear(areaId,slot,th);   /* one photo block per slot (1 Dec 2026): the reader box and an older offer go */
  var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,row.nextSibling);
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];
- /* the owner 17 Dec 2026: a photo taken for a reading is always kept once it saves, no Keep tap */
- if(held){ host.remove(); roundProof(areaId,slot,th||'',date,held); return; }
+ /* the owner 17 Dec 2026: a photo taken for a reading is always kept (put in the outbox when read), no Keep tap */
  P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
   onKept:function(){ if(!pqFor(areaId,slot,th||'',date)){ host.remove(); return; } var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send (kept on this device). It is sent when there is signal.'; } }});
 }
@@ -7611,7 +7610,7 @@ document.addEventListener('change',function(ev){
   if(proof){ t.E.readFile(f,null,function(res){ if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
   t.E.readFile(f,t.R,function(res){
    if(res.error){ msg.textContent=res.error+' Type min and max.'; return; }
-   ROUND_HELD[hk]=res.photo;
+   pqAdd({area:area,slot:slot,th:th,date:date,fromId:'',file:{kind:'photo',mime:'image/jpeg',data_base64:res.photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}});   /* kept at once, sent once the reading saves */
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    /* NOT READ, STILL KEPT (the owner 2 Dec 2026, room H6: the reader failed, the screen filled with its log, and the photo
@@ -7619,8 +7618,6 @@ document.addEventListener('change',function(ev){
       this slot's reading and is sent and linked as proof the moment that reading saves (pqRun), with no extra tap. One plain
       line, at most two tips; what the reader tried is in a closed "Details for support" fold and the console. */
    if(!res.read){
-    delete ROUND_HELD[hk];
-    pqAdd({area:area,slot:slot,th:th,date:date,fromId:'',file:{kind:'photo',mime:'image/jpeg',data_base64:res.photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}});
     msg.textContent='Couldn\u2019t read the numbers. Type min and max below; your photo is kept.';
     var tips=roundReadTips(res.why||'');
     if(tips.length){ var tl=document.createElement('span'); tl.className='mut rread-tips'; tl.setAttribute('data-rread-tips',''); tl.textContent=' '+tips.join(' '); msg.appendChild(tl); }

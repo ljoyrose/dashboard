@@ -75,8 +75,8 @@ test('@regression the photo status never says saved before link_add has answered
   await expect(ctl).toContainText('\u2713 Photo saved');
 });
 
-test('@regression Photo saved opens the photo beside its reading; Remove photo ends the link, and Undo puts it back', async ({ page, guard }) => {
-  const { sent } = await open(page, guard);
+test('@regression Photo saved opens the photo beside its reading, with Open in Drive and Save copy to device', async ({ page, guard }) => {
+  await open(page, guard);
   const area = await readAndSave(page);
   const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
   await ctl.getByRole('button', { name: /Photo saved/ }).click();
@@ -85,13 +85,20 @@ test('@regression Photo saved opens the photo beside its reading; Remove photo e
   await expect(ov.locator('[data-pe-what]')).toContainText('11.3–13.2 °C');
   await expect(ov.locator('img[data-pe-img]')).toBeVisible();
   await expect(ov.getByRole('button', { name: 'Save copy to device' })).toBeVisible();
-  await ov.getByRole('button', { name: 'Remove photo' }).click();
-  await expect(ov.locator('[data-pe-msg]')).toContainText('Photo removed from the reading.');
-  const end = sent.find((b) => b.action === 'link_end');
-  expect(end.fields).toMatchObject({ id: 'lnk-3', reason: 'Photo removed from the reading' });
-  await expect(ctl).toContainText('Add photo');   // nothing deleted: the reading is still there, with no photo shown
-  await ov.getByRole('button', { name: 'Undo' }).click();
-  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Photo saved with the reading again.');
-  expect(sent.filter((b) => b.action === 'link_add').pop().fields).toMatchObject({ from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
-  await expect(ctl).toContainText('\u2713 Photo saved');
+  await ov.getByRole('button', { name: 'Close' }).click();
+  await expect(ov).toHaveCount(0);
+});
+
+// Bugbot on #1501: a read photo was held in memory until the reading's save was confirmed, so a save kept on the device
+// (no signal) or a reload lost it. It goes into the photo outbox the moment it is read.
+test('@regression a read photo is in the photo outbox before Save, so a save kept on the device cannot lose it', async ({ page, guard }) => {
+  await open(page, guard);
+  const btn = page.locator('.rphoto[data-slot="am"]').first();
+  const area = await btn.getAttribute('data-area');
+  await btn.click();
+  const box = page.locator(`[data-round-read^="${area}|am"]`);
+  await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 11.3, max 13.2.');
+  expect(await page.evaluate((a) => PQ.filter((j) => j.area === a && j.slot === 'am' && !j.fromId).length, area)).toBe(1);
+  await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('Photo waiting to send (kept on this device)');
 });

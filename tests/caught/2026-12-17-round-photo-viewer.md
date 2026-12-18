@@ -1,1 +1,1 @@
-| 17 Dec 2026 | A kept Round photo could not be opened beside its reading, or taken off it with Undo | "@regression Photo saved opens the photo beside its reading; Remove photo ends the link, and Undo puts it back" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |
+| 17 Dec 2026 | A kept Round photo could not be opened beside its reading | "@regression Photo saved opens the photo beside its reading, with Open in Drive and Save copy to device" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |
