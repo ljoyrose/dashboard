@@ -431,11 +431,16 @@ function adminTrustRenew() {
   if (!out.skipped && cache.get(TRUST_RENEW_RUN_)) out.skipped = 'busy';
   if (!out.skipped) {
     try { cache.put(TRUST_RENEW_RUN_, '1', 600); } catch (e) { /* the flag only stops an overlap */ }
+    // 1.5.99 (18 Dec 2026, overseer; live 03:28Z: 20.8 s, fallback 4): as in the warm-up (1.5.66), a title the listing
+    // finds absent is not searched for again in this run; the list is put back after, whatever happens
+    var wasAbsent = FIND_ABSENT_;
+    FIND_ABSENT_ = {};
     try {
       // 1.5.60: one Drive listing renews every file that is where it was; the rest get the full single-file check
       var r = store_trustRenewAll_(trustTitles_());
       out.listed = r.listed; out.renewed = r.renewed; out.fallback = r.fallback; out.missing = r.missing; out.failed = r.failed;
     } finally {
+      FIND_ABSENT_ = wasAbsent;
       try { cache.remove(TRUST_RENEW_RUN_); } catch (e) { /* it lapses in 10 min */ }
     }
   }
