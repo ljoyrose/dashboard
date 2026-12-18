@@ -1,0 +1,1 @@
+| 18 Dec 2026 | Photo outbox: a row noted while another photo was sending waited for the 60-second retry; it now joins its kept-aside photo straight after the running pass | "@regression a row noted while another photo is still sending joins its kept-aside photo straight after, not 60 seconds later" (tests/mocked/cdhub-photo-rejoin-busy.spec.js) |
