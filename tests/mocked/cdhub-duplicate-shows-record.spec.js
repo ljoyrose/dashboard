@@ -58,3 +58,30 @@ test('a reading shown as Room empty by a rule is never taken as the same numbers
   await typeReading(page, area);
   await expect(msg(page, area)).toContainText('Not saved: this slot already has a reading in the records. Refresh to see it.');
 });
+
+test('a reading that could not be kept on this device and is answered already saved with other numbers still says Not saved @regression', async ({ page, guard }) => {
+  const { area } = await open(page, guard, { min_c: '9.0', max_c: '19.5' });
+  await page.evaluate(() => { window.hubKeep = function () { return false; }; });   // the device store refuses it (full)
+  await typeReading(page, area);
+  await expect(msg(page, area)).toContainText('Not saved: already recorded as 9.0\u201319.5');
+  await expect(msg(page, area)).not.toContainText('Saved (already');
+});
+
+test('a room empty mark written in other letters or with spaces counts as the same room empty mark @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const r = await page.evaluate(() => {
+    (T['BLD-area_reading.csv'] = T['BLD-area_reading.csv'] || []).push({ id: 'ar-e', area_id: 'area-test-1', period_start: '2026-11-11T00:00:00Z', min_c: '', max_c: '', room_empty: ' Yes' });
+    return tempDupAnswer({ area_id: 'area-test-1', period_start: '2026-11-11T00:00:00Z', min_c: '', max_c: '', room_empty: 'yes' }, { duplicate_of: 'ar-e' });
+  });
+  expect(r.ok).toBe(true);
+});
+
+test('a slot written in London time and in UTC for the same moment finds the one record @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const r = await page.evaluate(() => {
+    (T['BLD-area_reading.csv'] = T['BLD-area_reading.csv'] || []).push({ id: 'ar-s', area_id: 'area-test-2', period_start: '2026-07-01T09:00:00+01:00', min_c: '12.0', max_c: '22.0' });
+    return tempDupAnswer({ area_id: 'area-test-2', period_start: '2026-07-01T08:00:00Z', min_c: '9.0', max_c: '19.0' }, {});
+  });
+  expect(r.code).toBe('DUPLICATE_DIFF');
+  expect(r.message).toContain('already recorded as 12.0\u201322.0');
+});
