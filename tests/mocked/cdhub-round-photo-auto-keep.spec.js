@@ -30,7 +30,7 @@ async function open(page, guard, opts = {}) {
   let release; const gate = new Promise((r) => { release = r; });
   await page.route(SINK, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
-    if (b.action === 'link_add' && opts.hold) await gate;
+    if (b.action === 'link_add' && opts.hold) { await gate; if (opts.failHeld && sent.filter((x) => x.action === 'link_add').length === 1) { await route.abort('failed'); return; } }
     if (b.action === 'link_add' && opts.failLink && sent.filter((x) => x.action === 'link_add').length <= opts.failLink) { await route.abort('failed'); return; }
     if (b.action === 'file_add' && opts.holdFile && !sent.some((x, i) => x.action === 'file_add' && i < sent.length - 1)) await gate;
     const id = b.action === 'file_add' ? 'fil-' + sent.filter((x) => x.action === 'file_add').length : b.action === 'link_add' ? 'lnk-' + sent.length : b.action === 'link_end' ? 'lnk-1' : 'ar-1';
@@ -202,4 +202,16 @@ test('@regression a retake while the first link is on its way never drops the re
   release();
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.to_id)).toEqual(['fil-1', 'fil-2']);
   await expect.poll(() => page.evaluate((a) => PQ.filter((j) => j.area === a).length, area)).toBe(0);   // both done, none left behind
+});
+
+// Bugbot on #1502: a picture set aside while its link was on its way was marked aside as 1, not a time, so if that link
+// then failed the outbox never listed it and Undo could not bring it back.
+test('@regression a picture set aside while its link failed is listed in the outbox and can be put back', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED/);
+  const { sent, release } = await open(page, guard, { hold: true, failHeld: true });
+  const area = await readAndSave(page);
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+  await page.evaluate(([a]) => { roundProof(a, 'am', '', document.getElementById('rdate').value, 'AAAA', 1); }, [area]);
+  release();
+  await expect.poll(() => page.evaluate(() => hubAsideShown(1).length)).toBe(1);   // listed as kept aside, with its time
 });
