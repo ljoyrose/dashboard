@@ -85,3 +85,15 @@ test('a slot written in London time and in UTC for the same moment finds the one
   expect(r.code).toBe('DUPLICATE_DIFF');
   expect(r.message).toContain('already recorded as 12.0\u201322.0');
 });
+
+test('with no record id, an earlier reading in the same hour is never taken for the slot record @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const r = await page.evaluate(() => {
+    const t = (T['BLD-area_reading.csv'] = T['BLD-area_reading.csv'] || []);
+    t.push({ id: 'ar-early', area_id: 'area-test-3', period_start: '2026-11-11T08:00:00Z', min_c: '11.2', max_c: '21.5' });
+    t.push({ id: 'ar-slot', area_id: 'area-test-3', period_start: '2026-11-11T08:30:00Z', min_c: '9.0', max_c: '19.5' });
+    return tempDupAnswer({ area_id: 'area-test-3', period_start: '2026-11-11T08:30:00Z', min_c: '11.2', max_c: '21.5' }, {});
+  });
+  expect(r.ok).toBe(false);
+  expect(r.message).toContain('already recorded as 9.0\u201319.5');
+});
