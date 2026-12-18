@@ -161,3 +161,29 @@ test('Staff jobs: a photo picked before Done is kept on the phone: after a reloa
   expect(did(sent, 'file_add')).toHaveLength(1);   // sent once, not again from a copy
   await expect(page.locator('[data-job="groom"] [data-ev-sent]')).toHaveText('1 photo saved.');
 });
+
+// Bugbot on PR 1499: Jobs restored held photos only if the page-start check had already begun loading the photo box. A
+// Jobs screen that opened before that check ended (a slow device store) skipped the restore and never tried again.
+test('Staff jobs: a held photo is back on its card even when the Jobs screen opens before the page-start photo check ends @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await page.locator('[data-job="groom"] [data-ev-file]').setInputFiles([pic(1)]);
+  await expect(page.locator('[data-job="groom"] .ev-th img')).toHaveCount(1);
+  await page.waitForTimeout(300);   // held in the photo outbox (IndexedDB)
+  await page.addInitScript(() => {   // a slow device store: the page-start check (opened with no version) answers late
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (name, v) {
+      const r = open.apply(this, arguments);
+      if (name === 'staff-photo-outbox' && v === undefined) {
+        let fn = null;
+        r.addEventListener('success', (e) => { e.stopImmediatePropagation(); setTimeout(() => fn && fn.call(r, e), 2500); });
+        Object.defineProperty(r, 'onsuccess', { set(f) { fn = f; }, get() { return fn; } });
+      }
+      return r;
+    };
+  });
+  await page.reload();
+  await expect(page.locator('[data-job="groom"]')).toBeVisible();
+  await expect(page.locator('[data-job="groom"] .ev-th img')).toHaveCount(1, { timeout: 10000 });
+  await expect(page.locator('[data-job="groom"] [data-ev-say]')).toHaveText('1 photo');
+  expect(sent).toHaveLength(0);
+});

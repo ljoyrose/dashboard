@@ -208,8 +208,9 @@
             todays: todays, doneToday: doneToday, coveredBy: coveredBy, here: here }) : null);
         });
       }
-      /* photos waiting on this device load the box at page start (shell.js): this screen waits for it, never loads it itself */
-      Promise.resolve(window.BLDStaffPhotoBox && BLDStaffPhotoBox.p).then(function () { var po0 = photoOutbox(c);
+      /* photos waiting on this device load the box at page start (shell.js): this screen waits for that check to end (.start),
+         even when it opens first, and never loads the box itself */
+      Promise.resolve(window.BLDStaffPhotoBox && (BLDStaffPhotoBox.start || BLDStaffPhotoBox.p)).then(function () { var po0 = photoOutbox(c);
       if (po0) { poSeen = evShow; po0.ready.then(function () {
         var tail = '|' + [target.subject_id, target.area_id, target.litter_id].join('/') + '|' + today;
         if (po0.jobs().some(function (j) { return j.key.slice(-tail.length) === tail; })) jp().then(function (J) { if (J) J.restore(); });
