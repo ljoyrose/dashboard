@@ -289,6 +289,7 @@ var REQ=[];         /* BLD-requirement rows (room.in_use, reading.temperature); 
 var LINKS=[];      /* BLD-area_link rows: an old room's readings also show for the room it became (the owner 12 Nov 2026); optional */
 var THERMOS=[];     /* BLD-thermometer rows (name, area_id); optional */
 var EVID={};        /* reading id -> Drive file id of the photo kept with it (BLD-links role evidence, area_reading -> files); optional */
+var EVCHK={};       /* Drive file id -> {by, on}: who checked the reading against the photo (evidence_checked), for the print (the owner 17 Dec 2026) */
 
 /* ---- helpers ---- */
 var MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -799,7 +800,9 @@ function indoorDayClass(day){
 function evidenceMap(links,files){
   var byId={}, out={}, t=function(x){ return String(x==null?'':x).trim(); };
   files.forEach(function(f){ if(t(f.id)&&t(f.drive_file_id)) byId[t(f.id)]=t(f.drive_file_id); });
+  EVCHK={};
   links.forEach(function(l){
+    if(t(l.role)==='evidence_checked'&&!t(l.to_date)&&byId[t(l.to_id)]) EVCHK[byId[t(l.to_id)]]={by:t(l.set_by),on:t(l.from_date)||t(l.set_on).slice(0,10)};
     if(t(l.role)!=='evidence'||t(l.from_table).replace(/s$/,'')!=='area_reading'||!/^files?$/.test(t(l.to_table))||t(l.to_date)) return;
     var d=byId[t(l.to_id)]; if(d&&t(l.from_id)) out[t(l.from_id)]=d;
   });

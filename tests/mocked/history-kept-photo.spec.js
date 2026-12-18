@@ -14,9 +14,10 @@ const READINGS = 'id,area_id,taken_at,period_start,min_c,max_c,spot_c,read_metho
   + 'rdg-3,area-r2,2026-01-05T16:05:00Z,2026-01-05T12:00:00+00:00,13.5,16.5,,camera,\n';
 const FILES = 'id,kind,mime,drive_file_id,taken_on\nfile-1,photo,image/jpeg,' + PHOTO + ',2026-01-05\nfile-2,photo,image/jpeg,drvPhotoEndedLink0001,2026-01-05\n';
 // rdg-3's link is ended (to_date), so it shows no photo
-const LINKS = 'id,from_table,from_id,role,to_table,to_id,from_date,to_date\n'
-  + 'lnk-1,area_reading,rdg-1,evidence,files,file-1,2026-01-05,\n'
-  + 'lnk-2,area_reading,rdg-3,evidence,files,file-2,2026-01-05,2026-01-06\n';
+const LINKS = 'id,from_table,from_id,role,to_table,to_id,from_date,to_date,set_by\n'
+  + 'lnk-1,area_reading,rdg-1,evidence,files,file-1,2026-01-05,,\n'
+  + 'lnk-9,area_reading,rdg-1,evidence_checked,files,file-1,2026-01-06,,Staff\n'
+  + 'lnk-2,area_reading,rdg-3,evidence,files,file-2,2026-01-05,2026-01-06,\n';
 
 async function open(page, guard, hash) {
   const a0 = guard.world.files.find((x) => x.name === 'BLD-area.csv');
@@ -66,4 +67,26 @@ test('kept photo @regression: a photo Drive will not give shows the word Photo, 
   const thumb = page.locator('.rtile').filter({ hasText: 'R1' }).locator('a.evph');
   await expect(thumb).toHaveText('Photo', LOADED);
   await expect(thumb).toHaveAttribute('href', 'https://drive.google.com/file/d/' + PHOTO + '/view');
+});
+
+// The owner 17 Dec 2026: in the printed temperatures report, P opens the photo, and an optional Photo evidence page lists each
+// kept photo with its room, date, slot, reading, and who checked it and when. The photos are fetched only for that page.
+test('@regression the printed report: P opens the kept photo, and Photo evidence lists it with its reading and who checked it', async ({ page, guard }) => {
+  await open(page, guard);
+  const out = await page.evaluate(() => {
+    const rep = document.createElement('div'); rep.id = 'report-test'; document.body.appendChild(rep);
+    rep.innerHTML = TempsReport.build({ period: 'month', year: 2026, month: 0, summary: false, table: true, photos: true });
+    evLoad(rep);
+    return { p: rep.querySelector('[data-rp="table"] td a') && rep.querySelector('[data-rp="table"] td a').getAttribute('href'),
+      pages: rep.querySelectorAll('[data-rp="photos"]').length, rows: Array.from(rep.querySelectorAll('.rp-ph')).map((x) => x.textContent) };
+  });
+  expect(out.p).toBe('https://drive.google.com/file/d/' + PHOTO + '/view');
+  expect(out.pages).toBe(1);
+  expect(out.rows).toEqual([expect.stringContaining('5 Jan · R1 · AM')]);
+  expect(out.rows[0]).toContain('12.0–15.0 °C');
+  expect(out.rows[0]).toContain('Checked by Staff, 6 Jan 2026');
+  await expect(page.locator('#report-test .rp-ph img')).toHaveAttribute('src', /^blob:/, LOADED);
+  /* not ticked: no photo page, and nothing fetched for it */
+  const none = await page.evaluate(() => TempsReport.build({ period: 'month', year: 2026, month: 0, summary: false, table: true, photos: false }));
+  expect(none).not.toContain('data-rp="photos"');
 });
