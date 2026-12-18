@@ -17,10 +17,10 @@
       var po = E.po(), k = key(t), pend = po ? po.jobs().filter(function (j) { return !j.hold && j.key === k; }) : [], n = pend.length || sent[k] || 0;
       if (!n) return '';
       if (!pend.length) return many(n) + ' saved.';
-      var off = pend.filter(function (j) { return j.refused; }).length, w = '';   // 17 Dec 2026: a refused save's photos are kept aside, never silent
+      var off = pend.filter(function (j) { return j.aside && j.why === 'not sent'; }).length, w = '';   // 17 Dec 2026: a refused save's photos are kept aside, never silent (photo-outbox.js: aside, why 'not sent')
       if (off) {
         w = many(off) + ' not sent: the record was not saved. Kept aside on this device.';
-        pend = pend.filter(function (j) { return !j.refused; }); n = pend.length;
+        pend = pend.filter(function (j) { return !(j.aside && j.why === 'not sent'); }); n = pend.length;
         if (!n) return w;
         w += ' ';
       }

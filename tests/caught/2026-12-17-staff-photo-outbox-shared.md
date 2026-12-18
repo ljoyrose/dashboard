@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Jobs and Temps could each make their own photo outbox on one page, so a photo could be sent by two | node test in cdhub/staff/lib/test/photo-outbox.test.mjs: one shared box per page: Jobs, Temps and the outbox line get the same box, with one delivery listener @regression |

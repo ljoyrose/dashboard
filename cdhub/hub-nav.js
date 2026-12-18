@@ -25,6 +25,7 @@ var BB_NAME = 'Breed 7';   /* the scores product's name on screen, one place (hu
     map: { label: 'Main', icon: 't-main' },   /* the Live feed: Main's own page */
     compliance: { label: 'Compliance', icon: 's-check' },
     yearly: { label: 'Yearly print', icon: 's-check' },
+    soc: { label: 'Socialisation', icon: 's-check' },
     items: { label: 'Items', icon: 't-box' },
     breed: { label: BB_NAME, icon: 's-check' },
     dogs: { label: 'Dogs', icon: 't-paw' },
@@ -42,7 +43,7 @@ var BB_NAME = 'Breed 7';   /* the scores product's name on screen, one place (hu
   /* Main, then the sections in colour order, then Settings. go = the view the tab opens. */
   var SECTIONS = [
     { id: 'main', label: 'Main', slot: '1', icon: 't-main', go: 'map', views: ['map', 'today', 'work', 'decide'] },
-    { id: 'compliance', label: 'Compliance', slot: '2', icon: 's-check', go: 'compliance', views: ['compliance', 'items', 'breed', 'yearly'] },   /* BB: a welfare and standards scheme, its own brick. Yearly print: one A4 page per month for every record */
+    { id: 'compliance', label: 'Compliance', slot: '2', icon: 's-check', go: 'compliance', views: ['compliance', 'soc', 'items', 'breed', 'yearly'] },   /* BB: a welfare and standards scheme, its own brick. Yearly print: one A4 page per month for every record. Socialisation: the programme log. */
     { id: 'money', label: 'Money', slot: '3', icon: 't-money', go: 'money', views: [] },
     { id: 'ops', label: 'Records', slot: '4', icon: 't-box', go: 'dogs', views: ['dogs', 'litters', 'areas', 'round', 'sops', 'temps'] },
     { id: 'people', label: 'People', slot: '5', icon: 't-user', go: 'staff', views: ['staff'] },

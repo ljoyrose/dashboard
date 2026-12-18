@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A staff reading photo's row lookup compared the period start as a time, but the records read it back as shown, so it never matched (Bugbot, PR 1499) | cdhub/staff/lib/test/photo-outbox.test.mjs: the row lookup matches a period start read back as shown (day and hour), not only the time the page sent @regression |
