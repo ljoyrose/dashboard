@@ -370,10 +370,11 @@
   }
   /* The colour circle (tokens.css --ljr-rainbow, LJR slots 2 to 7). Red is at the top and the colours run
      clockwise, purple last. Each of those six owns an equal share, so a section with more points cannot push the
-     next colour around the ring. A section whose colour is blank, white, black or a #hex is not one of the six:
-     it keeps a share of its own after purple, and the six stay in order with red still at the top. A scheme that
-     uses none of the six falls back to one arc per section, sized by its points, still starting at the top.
-     The colour fills clockwise from the start of its share as far as that section is earned. Angle 0 is 12 o'clock. */
+     next colour around the ring. A section whose colour is blank, white, black or a #hex keeps a share of its own
+     after purple. That share is reserved for every animal on the scheme, even when the section does not apply to
+     one of them, so green does not move between rows. A scheme that uses none of the six gives each scored section
+     an equal share, still starting at the top. The colour fills clockwise from the start of its share as far as
+     that section is earned. Angle 0 is 12 o'clock. */
   var RAINBOW = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
   function bandScore(r, bands) {
     var max = 0, earned = 0, gates = 0, passed = 0, any = false;
@@ -410,19 +411,19 @@
     var bands = r.bands || [], rainbow = bands.some(function (b) {
       return t(b.kind) !== 'status' && RAINBOW.indexOf(t(b.colour).toLowerCase()) >= 0;
     });
+    /* Every points or gate section that is not a rainbow colour, whether or not this animal has lines for it.
+       The slot list is the scheme's, so two animals in one list keep the same places. */
     var extras = sortBands(bands).filter(function (b) {
-      return t(b.kind) !== 'status' && RAINBOW.indexOf(t(b.colour).toLowerCase()) < 0 && bandScore(r, [b]);
+      var kind = t(b.kind);
+      return (kind === 'points' || kind === 'gate') && RAINBOW.indexOf(t(b.colour).toLowerCase()) < 0;
     });
     var out = '', slot, i;
     if (!rainbow) {
-      var weights = extras.map(function (b) { return bandScore(r, [b]); });
-      var all = weights.reduce(function (s, o) { return s + (o.weight || 0); }, 0);
-      if (!all) return '';
-      var at = 0;
+      if (!extras.length) return '';
+      slot = 360 / extras.length;
       extras.forEach(function (b, n) {
-        var span = 360 * (weights[n].weight || 0) / all;
-        if (span > 2) out += ringSlot('extra', at + 1, at + span - 1, weights[n].ratio, bandColour(b));
-        at += span;
+        var score = bandScore(r, [b]);
+        out += ringSlot('extra', n * slot + 1, (n + 1) * slot - 1, score ? score.ratio : 0, bandColour(b));
       });
     } else {
       slot = 360 / (RAINBOW.length + extras.length);
@@ -432,7 +433,7 @@
       });
       for (i = 0; i < extras.length; i++) {
         var scoreX = bandScore(r, [extras[i]]);
-        out += ringSlot('extra', (RAINBOW.length + i) * slot + 1, (RAINBOW.length + i + 1) * slot - 1, scoreX.ratio, bandColour(extras[i]));
+        out += ringSlot('extra', (RAINBOW.length + i) * slot + 1, (RAINBOW.length + i + 1) * slot - 1, scoreX ? scoreX.ratio : 0, bandColour(extras[i]));
       }
     }
     return out ? '<svg class="bb-ring" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' + out + '</svg>' : '';

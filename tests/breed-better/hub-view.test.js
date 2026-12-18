@@ -284,6 +284,27 @@ test('a scheme with no rainbow colour still draws each scored section on the rin
   assert.equal(svg.includes('data-bb-slot="red"'), false);
 });
 
+test('a section that does not apply to one animal still keeps its place, so the rainbow does not move', () => {
+  function ringFor(sex) {
+    const T = rainbowTables(['red']);
+    T['BLD-score_band.csv'].push({ id: 'hx', scheme_id: 's1', kind: 'points', label: 'Hex', colour: '#336699', sort_order: '8' });
+    T['BLD-score_criterion.csv'].push({ id: 'c-hx', scheme_id: 's1', band_id: 'hx', key: 'hx', label: 'Hex', evidence_source: 'judged', applies_to: 'sex=F' });
+    T['BLD-score_point.csv'].push({ id: 'p-hx', criterion_id: 'c-hx', answer_match: 'is:Yes', points: '40' });
+    T['BLD-subject.csv'] = [{ id: 'f1', name: 'Test Dog A', sex: sex, dob: '2022-01-01' }];
+    if (sex === 'F') T['BLD-score_judgement.csv'].push({ id: 'j-hx', subject_id: 'f1', criterion_id: 'c-hx', answer: 'Yes', judged_on: '2026-06-01', judged_by: 'Owner' });
+    const html = View.page({ T: T, today: '2026-11-13', esc, dogs: { f1: { id: 'f1', sex: sex === 'F' ? 'Female' : 'Male' } } });
+    const svg = html.match(/<svg class="bb-ring"[\s\S]*?<\/svg>/);
+    assert.ok(svg, sex);
+    return svg[0];
+  }
+  const female = ringFor('F'), male = ringFor('M');
+  assert.equal((female.match(/data-bb-fill="extra"/g) || []).length, 1);
+  assert.equal(male.includes('data-bb-fill="extra"'), false);
+  assert.equal((male.match(/data-bb-slot="extra"/g) || []).length, 1);
+  assert.deepEqual(ringStart(female, 'slot', 'green'), ringStart(male, 'slot', 'green'));
+  assert.deepEqual(ringStart(female, 'slot', 'red'), ringStart(male, 'slot', 'red'));
+});
+
 test('the dog page has the Information fold, the verdict box and a star on must-pass lines', () => {
   View.open('a1');
   const v = { T: pointsTables(), today: '2026-08-14', esc, dogs: hubDogs, photoId: (x) => x };
