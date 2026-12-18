@@ -57,8 +57,7 @@ test('@regression a photo kept aside with no row never reads "removed" in the ou
   await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('no row');
   await page.evaluate(() => hubBoxDraw());
   const line = page.locator('#hub-outbox [data-outbox-aside]');
-  await expect(line).toContainText('1 with no record to join: kept aside on this device, not sent.');
-  await expect(line).not.toContainText('removed');
+  await expect(line).toHaveText('1 not joined to a record: kept aside on this device.');   // no "removed", no "not sent"
 });
 
 test('a job photo whose save the records refused still lets go, as before', async ({ page, guard }) => {
