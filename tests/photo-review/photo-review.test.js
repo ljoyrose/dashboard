@@ -59,3 +59,20 @@ test('set up only when both gate kinds have rule rows in force', () => {
   assert.equal(P.setUp([row('link_kind.evidence_checked'), row('link_kind.inspector_view')], DAY).ready, true);
   assert.equal(P.setUp([row('link_kind.evidence_checked'), row('link_kind.inspector_view', '2026-12-01')], DAY).ready, false);
 });
+
+// 17 Dec 2026 (P1, the owner's live H5): an amended reading's original row was removed by the correction, so its kept photo
+// (an evidence link from the removed reading) vanished from Temperature photos. The photo now shows under the reading in
+// force that corrects it, as not checked; once that reading has its own evidence link, the photo is listed once.
+test('@regression a kept photo whose reading was removed by a correction shows under the reading in force, once', () => {
+  const now = [{ id: 'rdg-new', area_id: 'area-1', period_start: '2026-11-30T00:00:00Z', min_c: '16.8', max_c: '19.3', corrects_id: 'rdg-gone' }];
+  const it = P.items(opts([L('l1', 'rdg-gone', 'evidence', 'fil-1')], now));
+  assert.equal(it.length, 1);
+  assert.deepEqual([it[0].reading, it[0].via, it[0].state, it[0].min, it[0].max, it[0].drive], ['rdg-new', 'rdg-gone', 'unchecked', '16.8', '19.3', 'drvA']);
+  const later = [{ id: 'rdg-2nd', area_id: 'area-1', period_start: '2026-11-30T00:00:00Z', min_c: '17.0', max_c: '19.0', corrects_id: 'rdg-new' }];   // rdg-new amended again and removed
+  assert.equal(P.items(opts([L('l1', 'rdg-new', 'evidence', 'fil-1')], later))[0].reading, 'rdg-2nd');   // follows on to the reading in force
+  assert.deepEqual(P.items(opts([L('l1', 'rdg-gone', 'evidence', 'fil-1')], later)), []);   // no row left says it corrected rdg-gone: nothing to show it under, nothing guessed
+  const own = P.items(opts([L('l1', 'rdg-gone', 'evidence', 'fil-1'), L('l2', 'rdg-new', 'evidence', 'fil-1')], now));
+  assert.deepEqual(own.map((x) => [x.reading, x.via || '']), [['rdg-new', '']]);   // its own link now: listed once, not twice
+  const g = opts([L('l1', 'rdg-gone', 'evidence', 'fil-1'), L('l2', 'rdg-new', 'evidence', 'fil-1'), L('l3', 'rdg-new', 'evidence_checked', 'fil-1'), L('l4', 'rdg-new', 'inspector_view', 'fil-1')], now);
+  assert.deepEqual(P.viewable(g), { 'rdg-new': 'drvA' });   // gates on the reading in force, with its own evidence link: an inspector may see it
+});
