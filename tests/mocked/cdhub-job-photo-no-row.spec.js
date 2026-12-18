@@ -1,6 +1,6 @@
 // The hub's photo outbox, job evidence (18 Dec 2026, SPEED found the staff twin): a photo whose save left the save outbox
 // with no row id and no recorded refusal was deleted ("every save was refused"). Now it is kept aside, listed in the
-// outbox with Undo, and never deleted; only a save the records actually refused lets its photo go, as before.
+// outbox with Undo, and never deleted; a save the records refused keeps its photo aside too (the owner 17 Dec: nothing lost silently).
 // Invented ids; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
@@ -80,9 +80,25 @@ test('@regression a job photo whose one save came back queued with no id, beside
   expect(await page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).lost, id)).toEqual(['rid-q']);
 });
 
-test('a job photo whose save the records refused still lets go, as before', async ({ page, guard }) => {
-  await open(page, guard);
+test('@regression a job photo whose save the records refused is kept aside as not sent, never deleted', async ({ page, guard }) => {
+  const sent = await open(page, guard);
   await page.evaluate(() => localStorage.setItem('cdhub.outbox.refused', JSON.stringify([{ id: 'rid-refused', at: new Date().toISOString() }])));
   const id = await page.evaluate(() => pqAdd({ fromTable: 'check_log', rids: ['rid-refused'], ids: [], date: '2026-12-18', file: { kind: 'photo', mime: 'image/png', data_base64: 'AAAA', name: 'p.png' } }).then((j) => j.id));
-  await expect.poll(() => page.evaluate((x) => PQ.some((j) => j.id === x), id)).toBe(false);
+  await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('not sent');   // the owner 17 Dec: nothing lost silently
+  expect(await page.evaluate((x) => PQ.some((j) => j.id === x && j.aside && !isNaN(Date.parse(j.aside))), id)).toBe(true);
+  expect(sent.filter((b) => b.action === 'file_add' || b.action === 'link_add')).toHaveLength(0);
+  await page.evaluate(() => hubBoxDraw());
+  await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveText('1 waiting for a record that was not saved: kept aside on this device.');
+});
+
+test('@regression a job photo with one row found and one save refused joins the row found, then stays aside as not sent', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  await page.evaluate(() => {
+    localStorage.setItem('cdhub.outbox.refused', JSON.stringify([{ id: 'rid-ref', at: new Date().toISOString() }]));
+    localStorage.setItem('cdhub.pq.rids', JSON.stringify({ 'rid-ok': { ids: ['row-1'], at: Date.now() } }));
+  });
+  const id = await page.evaluate(() => pqAdd({ fromTable: 'check_log', rids: ['rid-ok', 'rid-ref'], date: '2026-12-18', file: { kind: 'photo', mime: 'image/png', data_base64: 'AAAA', name: 'p.png' } }).then((j) => j.id));
+  await expect.poll(() => page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).why, id)).toBe('not sent');
+  expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['row-1']);
+  expect(await page.evaluate((x) => (PQ.find((j) => j.id === x) || {}).lost, id)).toEqual(['rid-ref']);
 });
