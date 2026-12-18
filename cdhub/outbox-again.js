@@ -60,19 +60,32 @@
   }
   /* The page's Send again (uses its hub, pq and outbox helpers). The photos are stored first, then the saves, then the
      refusals leave the list: read again at that moment, so one that came in meanwhile stays. A photo or save that cannot
-     be stored on this device leaves the refusal and the photos as they were, and the button says so. */
+     be stored on this device leaves the refusal and the photos as they were, and the button says so. It waits for the
+     photos still loading from this device, and a second press while it runs does nothing (Bugbot, PR 1507). */
+  var busy = false;
   function again(t, aid) {
-    var rf = hubList(HUB_REFUSED), r = pick(rf, aid), js = photos(rf, r, PQ);
-    var back = function (w) { t.textContent = w; return Promise.all(js.map(function (p) { return pqPut(p[0]); })); };
-    return Promise.all(js.map(function (p) { return pqPut(p[1]); })).then(function () {
-      if (js.some(function (p) { return p[1].mem; })) return back('Photo not stored: try again');
-      var ok = r.send.filter(hubKeep);
-      if (ok.length < r.send.length) { ok.forEach(function (b) { hubDrop(b.request_id); }); return back('Not stored on this device: try again'); }
-      var go = rf.filter(function (x) { return r.keep.indexOf(x) < 0; }).map(function (x) { return x.id; });
-      js.forEach(function (p) { var j = p[0]; delete j.aside; delete j.why; j.lost = p[1].lost; if (p[1].rids) j.rids = p[1].rids; pqRedraw(j); });
-      hubPut(HUB_REFUSED, hubList(HUB_REFUSED).filter(function (x) { return go.indexOf(x.id) < 0; }));
-      hubStop = false; hubFlush(); Promise.resolve(PQ_BUSY).then(pqRun);
-    });
+    if (busy) return Promise.resolve();
+    busy = true;
+    var done = function () { busy = false; };
+    return (window.indexedDB ? pqLoad() : Promise.resolve()).then(function () {
+      var rf = hubList(HUB_REFUSED), r = pick(rf, aid), js = photos(rf, r, PQ);
+      var back = function (w) {   /* the outbox may have been drawn again: say it on the button shown now too */
+        var k = aid.join('|'), b = document.querySelector('#hub-outbox [data-outbox-again="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]');
+        t.textContent = w; if (b) b.textContent = w;
+        return Promise.all(js.map(function (p) { return pqPut(p[0]); }));
+      };
+      return Promise.all(js.map(function (p) { return pqPut(p[1]); })).then(function () {
+        if (js.some(function (p) { return p[1].mem; })) return back('Photo not stored: try again');
+        var ok = r.send.filter(hubKeep);
+        if (ok.length < r.send.length) { ok.forEach(function (b) { hubDrop(b.request_id); }); return back('Not stored on this device: try again'); }
+        var go = rf.filter(function (x) { return r.keep.indexOf(x) < 0; }).map(function (x) { return x.id; });
+        js.forEach(function (p) {   /* a photo removed or replaced keeps its reason: only its ids move */
+          var j = p[0]; if (!p[1].aside) { delete j.aside; delete j.why; } j.lost = p[1].lost; if (p[1].rids) j.rids = p[1].rids; pqRedraw(j);
+        });
+        hubPut(HUB_REFUSED, hubList(HUB_REFUSED).filter(function (x) { return go.indexOf(x.id) < 0; }));
+        hubStop = false; hubFlush(); Promise.resolve(PQ_BUSY).then(pqRun);
+      });
+    }).then(done, function (e) { done(); throw e; });
   }
   return { pick: pick, merge: merge, photos: photos, again: again };
 }));

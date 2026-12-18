@@ -156,6 +156,57 @@ test('a photo whose refused save is sent again inside a newer same-day send join
   await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);   // carried over: never set aside as not joined
 });
 
+// BUGBOT, PR 1507 (18 Dec 2026): four Send again faults, each with the test that stops it.
+const sameDay = () => { const t = Date.now(); return [refused('rid-present-old', PAST, 'sub-test-dog-1', new Date(t - 60000).toISOString()),
+  refused('rid-present-new', PAST, 'sub-test-dog-1|sub-test-dog-2', new Date(t).toISOString())]; };
+
+test('Send again under a newer same-day id keeps a photo the person removed aside as removed, and only moves its ids @regression', async ({ page, guard }) => {
+  const { sent } = await open(page, guard, { rf: sameDay(), rids: ['rid-present-old'] });
+  await page.evaluate(() => { const j = { id: 'pqgone1', at: new Date().toISOString(), fromTable: 'check_log', date: '2026-12-18', fromId: '', fileId: '', err: '', ids: [], rids: [], lost: ['rid-present-old'], awaits: null, linked: [],
+    aside: new Date().toISOString(), why: 'removed', file: { kind: 'photo', mime: 'image/jpeg', data_base64: 'AAAA', name: 'o.jpg' } }; PQ.push(j); return pqPut(j); });
+  await page.locator('#hub-outbox [data-outbox-again]').first().click();
+  await expect.poll(() => page.evaluate(() => PQ.map((j) => j.id))).toEqual(['pqgone1']);   // the not-sent one joined and left
+  await page.waitForTimeout(300);
+  expect(order(sent)).toEqual(['check_log', 'file_add', 'link_add']);   // never a file_add or link_add for the removed one
+  expect(await page.evaluate(() => [!!PQ[0].aside, PQ[0].why, PQ[0].lost])).toEqual([true, 'removed', ['rid-present-new']]);
+  expect(await stored(page, 'pqgone1')).toMatchObject({ why: 'removed', lost: ['rid-present-new'] });
+});
+
+test('Send again waits for the photos still loading from this device, so one not yet in memory still joins under the send id @regression', async ({ page, guard }) => {
+  const { sent } = await open(page, guard, { rf: sameDay(), rids: ['rid-present-old'] });
+  await expect.poll(async () => ((await stored(page, 'pqtestjob1')) || {}).why).toBe('not sent');
+  await page.evaluate(() => { PQ.splice(0, PQ.length); hubBoxDraw(); });   // on the device, not yet loaded into the page
+  await page.locator('#hub-outbox [data-outbox-again]').first().click();
+  await expect.poll(() => order(sent)).toEqual(['check_log', 'file_add', 'link_add']);
+  expect(sent[0].request_id).toBe('rid-present-new');
+  expect(sent[2].fields).toMatchObject({ from_id: 'clg-9', to_id: 'fil-1' });
+  await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
+});
+
+test('a save that cannot be stored on this device says Not stored on this device: try again on the button still shown @regression', async ({ page, guard }) => {
+  const { sent } = await open(page, guard);
+  await page.evaluate(() => { const set = Storage.prototype.setItem;   // the device store is full for the save outbox
+    Storage.prototype.setItem = function (k, v) { if (k === 'cdhub.outbox') throw new Error('QuotaExceededError'); return set.call(this, k, v); }; });
+  await page.locator('#hub-outbox [data-outbox-again]').click();
+  await expect(page.locator('#hub-outbox [data-outbox-again]')).toHaveText('Not stored on this device: try again');
+  expect(await ids(page)).toEqual([RID]);
+  expect(order(sent)).toEqual([]);
+});
+
+test('a second press on Send again while the first is storing does nothing, and never writes a sent photo back to this device @regression', async ({ page, guard }) => {
+  const { sent } = await open(page, guard);
+  await page.evaluate(() => { const put = pqPut; let n = 0;   // a slow device store: the second copy lands late
+    window.pqPut = (j) => (j.aside || PQ.indexOf(j) >= 0 ? put(j) : new Promise((ok) => setTimeout(ok, ++n === 1 ? 400 : 1500)).then(() => put(j))); });
+  const b = page.locator('#hub-outbox [data-outbox-again]');
+  await b.click();
+  await b.click();
+  await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
+  await page.waitForTimeout(1800);
+  expect(sent.filter((x) => x.action === 'file_add')).toHaveLength(1);
+  expect(sent.filter((x) => x.action === 'link_add')).toHaveLength(1);
+  expect(await stored(page, 'pqtestjob1')).toBeNull();
+});
+
 test.describe('with the service worker running', () => {
   test.use({ serviceWorkers: 'allow' });
   test('once the page files are kept, Send again works offline: its code comes from the kept copy and the save waits with its photo @regression', async ({ page, guard, allowedConsole }) => {
