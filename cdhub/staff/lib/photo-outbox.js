@@ -20,6 +20,7 @@
  * already has the id its row will have. Its photos wait for that row: o.rowThere(table, id, day) -> Promise true / false / null
  * is asked at most every 10 minutes; once the row is in the records the photos join it. A save that is rejected never gets
  * its row: its photos stay kept here, marked as waiting for approval, and are never deleted by this box.
+ * NO ROW (18 Dec 2026): a photo left with no row id, no save waiting and no fields to find its row by is never let go: it is kept aside on this device (why 'no row'), named on the page, and moves only by the person's Undo or Remove.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -70,6 +71,8 @@
     function aside(id) { jobs.forEach(function (j) { if (j.id === id) { j.aside = new Date().toISOString(); j.why = 'removed'; put(j); } }); changed(); }   // by the person: only Undo brings it back
     function asideList() { var now = Date.now(); return jobs.filter(function (j) { return j.aside && now - Date.parse(j.aside) < 8 * 864e5; }); }
     function undoAside(id) { asideList().forEach(function (j) { if (!id || j.id === id) { delete j.aside; delete j.why; put(j); } }); changed(); return run(); }
+    /** no row to join, nothing waiting and no fields to look it up by: kept aside on this device, never deleted (17 Dec 2026, "nothing lost silently") */
+    function noRow(j) { if (!j.aside && !j.hold) { j.aside = new Date().toISOString(); j.why = 'no row'; } }
     function drop(id) { for (var i = jobs.length - 1; i >= 0; i--) if (jobs[i].id === id) jobs.splice(i, 1); changed(); return del(id); }
     function ridSaved(rid, ids) {
       if (!rid) return;
@@ -95,11 +98,12 @@
     function ridQueued(rid, table, ids) {
       unhold(rid);
       ids = (ids || []).filter(Boolean);
-      if (!ids.length) {   // no pending id: a photo that knows its row's fields finds it once approved; any other goes
+      if (!ids.length) {   // no pending id: a photo that knows its row's fields finds it once approved; any other with no row left is kept aside
         jobs.forEach(function (j) {
           if (j.rids.indexOf(rid) < 0) return;
           j.rids = j.rids.filter(function (x) { return x !== rid; });
           if (j.match) { j.awaits = (j.awaits || []).concat([{ table: table || j.fromTable, match: j.match, day: j.date }]); j.checkedAt = 0; }
+          else if (!j.ids.length && !j.rids.length && !(j.awaits || []).length) { j.rids = [rid]; noRow(j); }   // its save is named with it
           put(j);
         });
         return run();
@@ -113,7 +117,7 @@
     async function one(j) {
       if (j.hold || j.aside) return false;   // picked before Done: waits for release(); removed: kept aside
       if (j.rids.length) {
-        var m = ridMap(), left = [];
+        var m = ridMap(), left = [], lost = [];
         j.rids.forEach(function (r) {
           var s = m[r];
           if (s && s.awaits) { j.awaits = (j.awaits || []).concat(s.awaits.map(function (w) { return { table: w.table || j.fromTable, id: w.id, day: j.date }; })); j.checkedAt = 0; }
@@ -126,7 +130,11 @@
           /* left the box with no row id known (saved before this photo was added, found in the records, a duplicate): a photo
              that knows its row's fields (match) looks the row up instead of being let go (Bugbot, PR 1499) */
           else if (j.match) { j.awaits = (j.awaits || []).concat([{ table: j.fromTable, match: j.match, day: j.date }]); j.checkedAt = 0; }
+          /* no row id known and no fields (its note on this device lost, over 14 days old, or the save outbox cleared) */
+          else lost.push(r);
         });
+        /* nothing else to join: kept aside with its request ids, so an Undo after that save is noted joins its own row only */
+        if (lost.length && !j.ids.length && !left.length && !(j.awaits || []).length) { left = lost; noRow(j); }
         if (left.length !== j.rids.length || j.why) { j.rids = left; await put(j); }
         if (j.aside) return false;
       }
@@ -141,7 +149,10 @@
         }
         j.awaits = still; await put(j);
       }
-      if (!j.ids.length) return !j.rids.length && !j.awaits.length;   // nothing to join yet (waiting), or never (every save refused: let it go)
+      if (!j.ids.length) {   // nothing to join yet (waiting), or no row at all: kept aside, never let go
+        if (!j.rids.length && !j.awaits.length) { noRow(j); await put(j); }
+        return false;
+      }
       if (!j.fileId) {
         var f = await o.send.fileAdd(j.file, j.id + '-f');
         if (!(f && f.ok && f.id)) { j.err = why(f); changed(); return false; }

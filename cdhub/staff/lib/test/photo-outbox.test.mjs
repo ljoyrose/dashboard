@@ -49,12 +49,15 @@ test('no answer keeps the photo; the next try re-uses the kept file and the same
   assert.equal(box.count(), 0);
 });
 
-test('a save that left the box with no row (refused) lets its photo go', async () => {
+// 18 Dec 2026 ("nothing lost silently", the owner 17 Dec 2026): this photo used to be deleted. It is now kept aside, why 'no row'.
+test('a save that left the box with no row id and no fields to find it by: its photo is kept aside as no row, never deleted @regression', async () => {
   const s = sender({});
   const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: () => false });
   await box.add({ rids: ['rid-gone'], file: {} });
   assert.equal(s.calls.length, 0);
-  assert.equal(box.count(), 0);
+  assert.equal(box.count(), 1);
+  assert.equal(box.jobs()[0].why, 'no row');
+  assert.deepEqual(box.jobs()[0].rids, ['rid-gone']);   // its save stays named with it
 });
 
 test('a photo for a save waiting for approval waits for its row, joins it once approved, and is never let go while it waits', async () => {
@@ -250,4 +253,66 @@ test('a save seen as removed stays not sent for its photo after the save outbox 
   assert.equal(box.asideList().length, 1);
   box.undoAside(id); await box.run();
   assert.deepEqual(links, ['rdg-mine']);
+});
+
+// No row (18 Dec 2026, "nothing lost silently", the owner 17 Dec 2026): a photo with no row id, no save waiting and no fields
+// to find its row by used to be deleted. It is kept aside on this device (why 'no row'), named, and only Undo or Remove moves it.
+test('a photo with no row id, no save and nothing waiting stays kept aside as no row, counted and listed, never deleted @regression', async () => {
+  const s = sender({});
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: () => false });
+  await box.add({ date: '2026-12-18', file: { kind: 'photo' } });
+  await box.run();
+  assert.equal(s.calls.length, 0);
+  assert.equal(box.count(), 1);
+  assert.equal(box.asideList().length, 1);
+  assert.equal(box.jobs()[0].why, 'no row');
+  assert.ok(box.jobs()[0].aside);
+});
+
+test('a kept save delivered as queued with no pending id: a photo with no fields is kept aside as no row, never deleted or joined to another row @regression', async () => {
+  const s = sender({}), kept = new Set(['rid-q']), asked = [];
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: (r) => kept.has(r), awaitMs: 0,
+    findRow: async () => { asked.push(1); return 'chk-other'; }, rowThere: async () => true });
+  await box.add({ rids: ['rid-q'], date: '2026-12-18', file: { kind: 'photo' } });
+  kept.delete('rid-q');
+  await box.ridQueued('rid-q', 'check_log', []);
+  await box.run();
+  assert.equal(s.calls.length, 0);             // never joined to another row
+  assert.deepEqual(asked, []);
+  assert.equal(box.count(), 1);
+  assert.equal(box.jobs()[0].why, 'no row');
+  assert.equal(box.asideList().length, 1);
+});
+
+test('the note of a delivered save could not be kept on this device: its photo is kept aside as no row, a later delivery does not take it out, and Undo joins its own row only @regression', async () => {
+  const s = sender({}), kept = new Set(['rid-1']), m = {};
+  let full = true;
+  const ls = { getItem: (k) => m[k] || null, setItem: (k, v) => { if (full) throw new Error('QuotaExceededError'); m[k] = v; } };
+  const box = B.create({ indexedDB: null, localStorage: ls, send: s.send, inBox: (r) => kept.has(r), notSent: () => false });
+  await box.add({ rids: ['rid-1'], date: '2026-12-18', file: { kind: 'photo' } });
+  kept.delete('rid-1'); box.ridSaved('rid-1', ['chk-1']);   // the note of its row is lost (setItem throws)
+  await box.run();
+  assert.equal(s.calls.length, 0);
+  assert.equal(box.count(), 1);                // kept, not dropped
+  assert.equal(box.jobs()[0].why, 'no row');
+  box.jobs()[0].ns = { 'rid-1': 1 };          // even marked as a save not sent, unhold clears only why 'not sent'
+  full = false; box.ridSaved('rid-1', ['chk-1']);   // delivered again: its row is noted now
+  await box.run();
+  assert.equal(s.calls.length, 0);
+  assert.equal(box.jobs()[0].why, 'no row');
+  assert.equal(box.asideList().length, 1);
+  await box.undoAside();                       // the person's Undo: it joins its own row
+  assert.deepEqual(s.calls.map((c) => c.slice(0, 2)), [['file', s.calls[0][1]], ['link', 'chk-1']]);
+  assert.equal(box.count(), 0);
+});
+
+test('a no row photo the person removes stays removed until their Undo @regression', async () => {
+  const s = sender({});
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, inBox: () => false });
+  const j = await box.add({ rids: ['rid-gone'], file: {} });
+  box.aside(j.id);
+  assert.equal(box.jobs()[0].why, 'removed');
+  await box.run();
+  assert.equal(box.jobs()[0].why, 'removed');
+  assert.equal(box.count(), 1);
 });
