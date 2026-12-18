@@ -524,7 +524,7 @@ test('Breed Better Calendar counts jump to their lists above the month, and no t
 const ROW_SHOTS = process.env.BB_ROW_SHOTS;
 test.describe('Breed 7 row spacing and type at phone, tablet and desktop', () => {
   for (const w of [390, 768, 1280]) {
-    test('name is the bold line, sex and age are not, and the icon row keeps 12px under it at ' + w + 'px', async ({ page }) => {
+    test('Breed 7 list row: name is bold, sex and age are not, icons keep 12px under them at ' + w + 'px @regression', async ({ page }) => {
       await page.setViewportSize({ width: w, height: 900 });
       await openBB(page);
       const row = page.locator('#bbList .bb-dog').first();

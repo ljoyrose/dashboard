@@ -1,0 +1,1 @@
+| 18 Dec 2026 | Breed 7 list row: the section icons sat on the bottom edge, and sex and age were heavier than the name | "Breed 7 list row: name is bold, sex and age are not, icons keep 12px under them" (tests/mocked/bb-design-click-through.spec.js) |
