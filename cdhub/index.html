@@ -6649,7 +6649,7 @@ async function sinkGate(){
  if(c){ sinkSet(SINK_CODE_KEY,c); setOffHere(false); } if(SINK_RE.test(u)) sinkSet(SINK_URL_KEY,u); })();
 function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:function(x){ for(var i=0;i<x.length;i++) x[i]=Math.floor(Math.random()*256); return x; }}).getRandomValues(a);
  return 'cd'+Array.prototype.map.call(a,function(b){ return ('0'+b.toString(16)).slice(-2); }).join(''); }
-/* One POST. Sent as text/plain so the browser needs no pre-flight. Returns {ok, result} or {ok:false, code, message, fields}. */
+/* one POST, text/plain (no pre-flight): {ok, result} or {ok:false, code, message, fields} */
 /* One POST with a time limit (the owner 12 Nov 2026: "saving..." never resolved). 17 Nov 2026: 40 s became 150 s - live saves took 17-127 s
    (the server finished and wrote the row after the phone had said "no answer"). No answer in 150 s = said plainly, may still have saved. */
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
@@ -6688,7 +6688,7 @@ function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'', 
    (a round typed faster than it saves), up to SINK_MANY_MAX (6) go together as one list save; each keeps its own request id and gets its
    own answer. A script that does not know list saves yet (before v24) answers BAD_REQUEST once, and they go one by one. */
 function sinkPump(L){ if(L.pumping) return; L.pumping=true;
- /* Wait until this turn's saves are all queued (Send now puts the whole outbox on the queue, then one list goes). */
+ /* wait until this turn's saves are queued; then one list goes */
  Promise.resolve().then(function(){ return sinkDrain(L); }); }
 async function sinkDrain(L){ try { while(L.q.length){
   if(L===SINK_LANES.bulk){ while(sinkTodayBusy()) await new Promise(function(r){ setTimeout(r,300); }); }   /* today's saves first */
@@ -6703,7 +6703,7 @@ async function sinkDrain(L){ try { while(L.q.length){
   if(j&&j.ok&&j.result&&Array.isArray(j.result.items)){
    var by={}; j.result.items.forEach(function(x){ if(x&&x.request_id) by[x.request_id]=x; });
    group.forEach(function(q){ var x=by[q.body.request_id]; q.res(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields,duplicate_of:x.duplicate_of}); });
-  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; L.q=group.concat(L.q); }   /* a script with no list save yet ('Unknown action'): nothing was saved and nothing is refused; the same entries go one by one */
+  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; L.q=group.concat(L.q); }   /* no list save yet ('Unknown action'): nothing saved or refused; send one by one */
   else group.forEach(function(q){ q.res(j); });
  }
  } finally { L.sending=[]; L.pumping=false; if(L.q.length) sinkPump(L); } }
@@ -6738,7 +6738,7 @@ function freshAfterSave(body){
  names.forEach(function(n){ o[n]=until; });
  try{ localStorage.setItem(FRESH_KEY,JSON.stringify(o)); }catch(e){}
 }
-/* Requests on their way, so one begun before the phone slept can be cancelled when the page is shown again (hubLetGo). */
+/* requests on their way: hubLetGo cancels one begun before sleep */
 var SINK_LIVE=[];
 function sinkAbortBefore(t){ SINK_LIVE.slice().forEach(function(r){ if(r.at<t){ try{ r.ac.abort(); }catch(e){} } }); }
 function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortController():null, tm=ac?setTimeout(function(){ ac.abort(); },sinkWaitMs(body)):0;
@@ -6772,7 +6772,7 @@ function hubHidden(v){ try{ if(v===undefined) return sessionStorage.getItem('cdh
 function hubStopRead(){ try{ return localStorage.getItem(HUB_STOP_KEY)||''; }catch(e){ return ''; } }
 function hubStopSave(why){ try{ if(why) localStorage.setItem(HUB_STOP_KEY,why); else localStorage.removeItem(HUB_STOP_KEY); }catch(e){} }
 if(hubStopRead()) hubStop=true;
-/* Who would send now, without asking anyone: the Google sign-in or the code this phone holds. */
+/* who sends now: the Google sign-in or this device's code */
 /* SAVED UNDER A CODE (the owner 30 Nov 2026: a reading saved as "Emergency" after the Google sign-in ended, unseen). When
    a save on a page that was signed in with Google goes with a staff code instead, the top line names whose code it was. */
 var hubCodeWho=null, hubCodeWhy='';   /* why the code was used: 'ended' (sign-in ran out) or 'refused' (the script did not accept it as an owner) */
@@ -6809,9 +6809,9 @@ function hubAnswer(id,j){ if(!(j&&j.ok===false&&j.code==='DUPLICATE')) return j;
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0];
  return it&&it.unsure?{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:new Date().toISOString()}}:j; }
 function hubDrop(id){ var a=hubList(HUB_BOX), b=a.filter(function(x){ return x.id!==id; }); if(b.length!==a.length) hubPut(HUB_BOX,b); }
-/* After an answer: saved (or already saved) and refused leave the box; 'not this time' (or no answer) keeps it. true = settled. */
+/* saved or refused leave the box; no answer keeps it. true = settled */
 function hubHasFields(j){ var f=j&&j.fields; return !!(f&&typeof f==='object'&&!Array.isArray(f)&&Object.keys(f).length); }
-/* A check that failed is finished: no code, a validation code, or any reply that names a field. Sending it again fails the same way. */
+/* a failed check (no code, validation, or a named field) would fail again */
 function hubTerminal(j){ if(!j||j.ok) return false; if(hubHasFields(j)||!j.code||HUB_TERMINAL[j.code]) return true; return false; }
 function hubRefuse(id,j){
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0];
@@ -6882,9 +6882,8 @@ function hubDelivered(item,j){
  var el=document.querySelector('[data-rid="'+item.id+'"]'); if(el) showSave(el,sinkMsg(j));
  if(item.body.table==='dispense'&&j&&j.ok&&j.result&&j.result.id){ var fm=document.querySelector('form[data-med-rid="'+item.id+'"]'); if(fm){ fm.removeAttribute('data-med-rid'); medProof(fm,j.result.id,item.body.fields||{}); } }   /* a dose confirmed later: its proof can be added now */
 }
-/* Send every kept entry again, oldest first. They are all queued first, so Send now is lists of up to SINK_MANY_MAX (6) rather than
-   one request per row. A script that has no list save yet (before v24) still answers once and they go one by one.
-   {old:true} also sends those past 5 hours. Resolves to how many are still kept. */
+/* Send every kept entry again, oldest first, as lists of up to SINK_MANY_MAX (one by one before v24). {old:true} also
+   sends those past 5 hours. Resolves to how many are still kept. */
 /* QUIET RENEWAL: a Google sign-in lasts about an hour. While this page is open and the owner saves with Google (no
    staff code), it is renewed quietly from 5 minutes before it ends, and as soon as a kept save waits for it, so the save
    goes within about a minute without a reload. At most one try every 5 minutes. If Google cannot renew it quietly, the
@@ -6897,7 +6896,7 @@ function hubQuietRenew(){
  if(!auth.requestSilent()){ hubRenewing=false; return false; }
  return true; }
 setInterval(hubQuietRenew,60000);
-/* One read through the save script for the check before a resend: {ok, rows, truncated}. Reads never wait for saves. */
+/* one read for the check before a resend: {ok, rows, truncated}; never waits for saves */
 function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
  return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
 /* OLD ENTRIES CHECKED, NOT SENT (the owner 30 Nov 2026: "11 not confirmed" although every reading was on the sheet). An
@@ -6972,9 +6971,9 @@ var hubFlushRun=null, HUB_FLUSH_MAX=SINK_WAIT_BASE+SINK_MANY_MAX*SINK_WAIT_PER_R
 function hubFlushStale(now){ var r=hubFlushRun; return !!r&&((hubHiddenAt&&hubHiddenAt>r.at)||now-r.at>HUB_FLUSH_MAX); }
 function hubLetGo(){ var r=hubFlushRun; if(!r) return; hubFlushRun=null; hubFlushing=null; r.ids.forEach(function(id){ delete hubInFlight[id]; });
  sinkAbortBefore(hubHiddenAt>r.at?hubHiddenAt:Date.now()-SINK_WAIT_BASE); }   /* its request, still holding the line, is cancelled too */
-/* The save address and the sign-in check before a send: never more than 20 s (a Drive read with no answer held every send). */
+/* save address and sign-in check before a send: at most 20 s */
 function hubGateLimited(){ var t; return Promise.race([sinkGate(),new Promise(function(r){ t=setTimeout(function(){ r({ok:false,code:'NETWORK'}); },20000); })]).then(function(g){ clearTimeout(t); return g; }); }
-/* Kept entries are tried every 30 s while the page is shown, besides on open, signal back and page shown again. */
+/* kept entries: tried every 30 s while shown, and on open, signal back, page shown */
 /* THE WAIT IS REAL (4 Dec 2026: "waiting under a minute" stayed for 6 minutes while a send was under way: nothing redrew
    the line). Every 30 s the age on the line is worked out again, sending or not; only that text changes. */
 function hubAgeRefresh(){ var el=document.querySelector('#hub-outbox [data-outbox-what]'); if(!el) return; var now=Date.now();
@@ -6983,7 +6982,7 @@ setInterval(hubAgeRefresh,30000);
 function hubTick(){ hubAgeRefresh(); if(document.hidden||hubStop||!hubList(HUB_BOX).length) return; if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); }
 setInterval(hubTick,30000);
 document.addEventListener('visibilitychange',function(){ if(document.hidden) hubHiddenAt=Date.now(); });
-/* The line at the top of every page: what this phone still holds to send, and anything the records refused. Fewest words. */
+/* top line: what is still to send, and anything refused. Fewest words. */
 /* What the entries not confirmed are (1 Dec 2026: 338 waited on an old copy of the hub and nobody could see what they were).
    Read only: by kind, with the first and last day. Temperatures and daily checks are looked up in the records before
    any resend; the other kinds are not, so they are listed for a person to check first. */
@@ -7044,7 +7043,7 @@ function hubOldKinds(list){
 function hubRoomCode(id){ var all=(typeof CD!=='undefined'&&CD&&(CD.allAreas||CD.areas))||[], a=all.filter(function(x){ return x.id===id; })[0];
  return a?String(a.code||a.id):String(id||'').replace(/^area-/,''); }
 function hubWhatOf(b){ b=b||{}; var f=b.fields||{};
- /* R4: name the entry. A correction says which room and which part of the day it corrects, e.g. "Correction: 3B.4/5 am". */
+ /* R4: name the entry; a correction names room and part of day ("Correction: 3B.4/5 am") */
  if(b.action==='correct'){ var ps=String(f.period_start||''), hr=/T(\d{2})/.exec(ps);
   return 'Correction: '+(f.area_id?hubRoomCode(f.area_id):(b.table||'entry'))+(hr?(parseInt(hr[1],10)<12?' am':' pm'):''); }
  if(b.table==='check_log'&&/round[._]presence/.test(String(f.check_type_id||''))){ var pn=String(f.dog_ids||'').split('|').filter(Boolean).length; return pn?'Present \u00b7 '+pn+' '+dogWord(pn):'Round: present / not here'; }
@@ -7294,7 +7293,7 @@ async function sinkSend(body){
    most SINK_MANY_MAX (6), one after another. A list of 17 once held the lane 6 minutes and nothing landed (the script's own
    limit); lists of 6 answer well inside it, and what one list saves stays saved if a later one has no answer. Each item
    keeps its own request id and answer; returns one answer per item. */
-/* A fixed request id for one All done today item: day, action, job and dog or room (8-64 letters, digits, - or _). */
+/* fixed request id for one All done today item (day, action, job, dog or room) */
 function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|'), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
  return 'jd'+String(day||'').replace(/-/g,'')+'-'+(h>>>0).toString(36)+(h2>>>0).toString(36); }
@@ -7593,7 +7592,7 @@ function roundProof(area,slot,th,date,photo,keepBox){
 }
 function roundTyped(area,slot,th){ var thSel=th?'[data-th="'+th+'"]':'', q=function(c){ var i=document.querySelector('.'+c+'[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); return !!(i&&String(i.value).trim()); };
  return q('tmin')&&q('tmax'); }
-/* At most two plain tips from the reader's reasons (reader.js), most common first. Numbers and reasons only, never pixels. */
+/* at most two plain tips from reader.js reasons, most common first; never pixels */
 var ROUND_READ_TIPS=[[/runs off the box/g,'Hold the phone a little further back.'],[/digits too small|too small|no digits seen/g,'Fill the frame with the thermometer\u2019s display.'],
  [/too dark or too flat/g,'Use more light, and avoid glare on the screen.'],[/decimal point not seen|small tenths digit not seen|a digit could not be read|not 1 decimal place/g,'Hold the phone straight on to the display.']];
 function roundReadTips(why){ return ROUND_READ_TIPS.map(function(t){ return {tip:t[1],n:(String(why).match(t[0])||[]).length}; }).filter(function(x){ return x.n; })
@@ -7667,8 +7666,7 @@ function roundSavedText(date){ var rows=liveCabins(), n=rows.length, c=function(
 function roundRefresh(date){
  var st=document.getElementById('rstat'); if(st) st.textContent=roundSavedText(date);
  var kr=document.getElementById('kept-readings'); if(kr) kr.outerHTML=keptReadings(date); }
-/* Empty cabin : one area_reading row with room_empty = yes for that slot. It is the evidence (date,
-   slot, who: the save script stamps taken_at and taken_by), needs no temperature, and Compliance counts it as covered. */
+/* Empty cabin: one area_reading row, room_empty = yes, for that slot; the script stamps when and who; no temperature; Compliance counts it covered. */
 async function roomEmptySave(areaId,slot,msgEl,th){
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), have=(ROUND[k]&&ROUND[k][sk])||{};
  if(have.at){ if(msgEl) msgEl.textContent='already saved'; return; }
