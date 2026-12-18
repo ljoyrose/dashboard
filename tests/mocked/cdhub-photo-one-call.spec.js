@@ -38,11 +38,18 @@ async function readingThenPhoto(page) {
   return { area, offer };
 }
 
+// Linked: the offer goes and the line, drawn again, says Photo saved (the Round's photo words since 17 Dec 2026)
+async function saidSaved(page, area) {
+  await expect(page.locator(`[data-round-photo^="${area}|am"]`)).toHaveCount(0);
+  await page.evaluate(() => go('round', false));
+  await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
+}
+
 test.describe('CD Hub Round: a proof photo in one call', () => {
   test('a 1.5.93 script: the photo is kept and linked with one file_add_link @regression @live', async ({ page, guard }) => {
     const sent = await open(page, guard, '1.5.93');
-    const { offer } = await readingThenPhoto(page);
-    await expect(offer).toContainText('Photo kept');
+    const { area } = await readingThenPhoto(page);
+    await saidSaved(page, area);
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add_link']);
     const one = sent[1];
     expect(one.fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', taken_on: '2026-11-11',
@@ -54,8 +61,8 @@ test.describe('CD Hub Round: a proof photo in one call', () => {
   for (const [v, what] of [['1.5.92', 'an older script'], ['', 'an unknown script version']]) {
     test(what + ': file_add then link_add, as before', async ({ page, guard }) => {
       const sent = await open(page, guard, v);
-      const { offer } = await readingThenPhoto(page);
-      await expect(offer).toContainText('Photo kept');
+      const { area } = await readingThenPhoto(page);
+      await saidSaved(page, area);
       expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
     });
   }
@@ -63,9 +70,11 @@ test.describe('CD Hub Round: a proof photo in one call', () => {
   test('a refused one-call save keeps the photo on the device and never says Photo kept', async ({ page, guard }) => {
     const sent = await open(page, guard, '1.5.93', (route) => route.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ ok: false, code: 'NOT_FOUND', message: 'That record was not found, so nothing was saved.' }) }));
-    const { offer } = await readingThenPhoto(page);
+    const { area, offer } = await readingThenPhoto(page);
     await expect.poll(() => sent.filter((b) => b.action === 'file_add_link').length).toBe(1);
     await expect(offer).not.toContainText('Photo kept');
+    await page.evaluate(() => go('round', false));
+    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('Photo waiting to send');
     expect(await page.evaluate(() => PQ.length)).toBe(1);
     expect(sent.some((b) => b.action === 'link_add' || b.action === 'file_add')).toBe(false);
   });
@@ -86,7 +95,7 @@ test.describe('CD Hub Round: a proof photo in one call', () => {
     expect(ones.length).toBe(1);
     expect(ones[0].request_id).toMatch(/-fl$/);
     await page.evaluate(() => go('round', false));
-    await expect(ctl).toContainText('Photo kept');
+    await expect(ctl).toContainText('\u2713 Photo saved');
   });
 
   // Merged with #1502 (a retake while a link is on its way is set aside, never dropped): a one call links as it keeps, so a
