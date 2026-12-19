@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');
+const OWNER = require('../support/owner');
 const { tabClick } = require('../support/tabs');
 const { build } = require('../fixtures/factory/state');
 
@@ -261,7 +262,7 @@ test.describe('Factory send gate', () => {
     const info = page.locator('[data-sendinfo="869fk9d1r"]');
     await expect(info).toContainText('Happy Hour: active');
     await expect(info).toContainText('AFTER SEND YOU MUST');
-    await expect(info).toContainText('Lisa available: 16:00');
+    await expect(info).toContainText(OWNER.OWNC + ' available: 16:00');
     await expect(info).toContainText('Class: CURRENT TEN:1');
   });
 
@@ -353,9 +354,9 @@ test.describe('Factory send gate', () => {
   test('a leak or security send needs "the owner available"; the owner\'s Do lines for the app are linked', async ({ page, guard }) => {
     await open(page, guard, '#/item/869fk9d1r', { change: (st) => {
       const t = send(st, '869fk9d1r'); t.desc = t.desc.replace(/\nLisa available:[^\n]*/, '');
-      st.lists.work.push({ ...st.lists.work[0], id: 'wrk000009', name: 'Sample Links · Be there for the leak tests', tags: ['who-lisa', 'app-869fjxpc2'], due: null });
+      st.lists.work.push({ ...st.lists.work[0], id: 'wrk000009', name: 'Sample Links · Be there for the leak tests', tags: [OWNER.TAG, 'app-869fjxpc2'], due: null });
     } });
-    await expect(page.locator('[data-gate="869fk9d1r"]')).toHaveText(/Lisa available/);
+    await expect(page.locator('[data-gate="869fk9d1r"]')).toHaveText(new RegExp(OWNER.OWNC + ' available'));
     await expect(page.locator('[data-sendinfo="869fk9d1r"] a[href="#/item/wrk000009"]')).toBeVisible();
   });
 });
