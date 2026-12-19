@@ -29,7 +29,6 @@
 <script src="staff/lib/kept-check.js"></script>
 <script src="meds-rows.js"></script>
 <script src="med-course.js"></script>
-<script src="photo-review.js"></script>
 <script src="check-rules.js"></script>
 <script src="staff/lib/date-words.js"></script>
 <script src="staff/lib/list-sort.js"></script>
@@ -66,8 +65,6 @@
    Dark frame top and bottom. Greys follow Warm clear (default) or Cool clear, read from Studio's Look ('dash-look', read only).
    Screens are built on generic Bloodline foundation concepts (record, round, check, rule, place, person, document);
    animal-only parts are marked "kit: animal". ==== */
-/* Greys, lines, frame, radius, the control line, counts, date pills, tabs and the hover rule: ../tokens.css through ../house.css,
-   the same on every hub. CD Hub's own names below: the LJR7 slots, the kit (sex) colours and the old short names. */
 :root{--sel-fill:var(--hov);
  --p0:var(--ljr-0);--p2:var(--ljr-2);--p3:var(--ljr-3);--p4:var(--ljr-4);--p5:var(--ljr-5);--p6:var(--ljr-6);--p7:var(--ljr-7);--p8:var(--ljr-8);
  --unk:var(--ljr-0);
@@ -987,12 +984,13 @@ var LAZY={
  /* Socialisation, about 99 KB: for its page, a job box while such a job is set up (socif), Home's lines via socSoon (16 Dec 2026) */
  soc:{src:['soc-plan.js','soc-page.js'],ready:function(){return typeof BLDSocPlan!=='undefined'&&typeof pageSoc==='function';},files:[]},
  socif:{src:['soc-plan.js','soc-page.js'],ready:function(){return LAZY.soc.ready()||!socWanted();},files:[]},
+ pr:{src:['photo-review.js'],ready:function(){return typeof BLDPhotoReview!=='undefined';},files:[]},   /* Temperature photos: loads with Compliance (17 Dec 2026) */
  dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
+var LAZY_FOR={breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif','pr'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
 var LAZY_ERR='';
 function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }
 function socSoon(){ var z=LAZY.soc; if(z.ask||z.ready()||!currentLitters().length) return; z.ask=1;
@@ -1021,7 +1019,7 @@ wantLater('BLD-rule_group.csv');   /* rules B: the owner's rule groups (17 Nov 2
 /* A check type is left off Compliance when its row says so: group "Breed Better", or a note that starts
    "Breed Better:". Every version of that type_key is left off, with its records. Other pages still read the rows. */
 function bbOnlyType(t){ return !!t&&['breed better',BB_NAME.toLowerCase()].some(function(b){ return String(t.group||'').trim().toLowerCase()===b||String(t.note||'').trim().toLowerCase().replace(/\s*:/,':').indexOf(b+':')===0; }); }
-function compJobsV(){ var v=jobsV(), keys={}, ids={};
+function compJobsV(){ var v=jobsV(), keys={}, ids={}; v.built=CD._built;
  v.types.forEach(function(t){ if(bbOnlyType(t)&&String(t.type_key||'').trim()) keys[String(t.type_key).trim()]=1; });
  v.types=v.types.filter(function(t){ var off=bbOnlyType(t)||!!keys[String(t.type_key||'').trim()]; if(off) ids[t.id]=1; return !off; });
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
@@ -1457,7 +1455,6 @@ function armBootSlow(ticket){
   }, BOOT_SLOW_MS);
 }
 function endBootWait(ticket){ if(ticket===bootTicket) clearTimeout(bootSlowTimer); }
-/* one shared queue: readSlot(fn) runs fn when fewer than `limit` reads are under way, in the order asked */
 function readQueue(limit){
   var running=0, q=[];
   function kick(){ while(running<limit&&q.length){ var it=q.shift(); running++;
@@ -1928,9 +1925,8 @@ async function sinkAct(action,fields){
  if(!j.ok&&/^Unknown action/.test(j.message||'')) j.message='The save script has not been updated for this yet. Nothing was saved.';
  return j;
 }
-/* A file save with no answer (lost signal, or the long wait ran out) may still have saved, and a photo is too big to keep on
-   this phone to send later, so it would sit with no link. It is sent once more: the script finds the same bytes and answers
-   with the same files id (already: true), so the link that follows is still written in the same flow. */
+/* A file save with no answer may have saved; a photo is too big to keep for later, so it is sent once more: the script
+   matches the bytes and answers with the same files id (already: true), so the link still follows. */
 async function fileAddSure(fields){
  var j=await sinkAct('file_add',fields);
  if(j&&!j.ok&&!j.kept&&(j.code==='NETWORK'||j.code==='BAD_ANSWER')) j=await sinkAct('file_add',fields);
@@ -2545,7 +2541,7 @@ function needsToday(){
 }
 function lateJobRows(){
  if(typeof BLDJobsView==='undefined'||!BLDJobsView.lateJobs) return [];
- var list; try{ list=BLDJobsView.lateJobs(compJobsV()); }catch(e){ return []; }
+ var list; try{ list=/^(map|work)$/.test(SHOWN)||!BLDJobsView.lateSoon?BLDJobsView.lateJobs(compJobsV()):BLDJobsView.lateSoon(compJobsV,function(){ CD._needs=null; navPatch(); chipsDraw(SHOWN.split('/')[0]); }); }catch(e){ return []; }
  var noun={dog:'dog',room:'room',litter:'litter'};
  var rows=list.slice(0,6).map(function(r){ var n=r.late, w=noun[r.kind];
   return {title:r.label+': '+(w?plural(n,w)+' late':(r.kind==='mixed'?n+' late':'late')),sub:((r.names||[]).length?r.names.join(', ')+' \u00b7 ':'')+(BLDJobsView.timing(r)||''),tone:'late',go:r.sop?'sops/'+encodeURIComponent(r.sop):'compliance/compJobs',kind:'job'}; });
@@ -2955,9 +2951,7 @@ function showList(key){
   });
  });
 }
-/* Place a dog : pick a cabin, check the room's limits with the dog's size from its latest weight, then
-   one move row through the save script (the same path as The round). Replaces the old "flag" (it wrote to a database
-   that no longer exists) and the "not in a cabin" Save that wrote the Drive file straight from the browser. */
+/* Place a dog: pick a cabin, check the room's limits by the dog's size, then one move row through the save script. */
 function placeCell(d){
  return '<select class="cb placesel" aria-label="Cabin for '+esc(d.name||'')+'"><option value="">cabin\u2026</option>'
   +CD.areas.filter(isLiveCabin).map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(a.code)+'</option>'; }).join('')
@@ -4033,7 +4027,6 @@ function cardPhotoId(d,ph){
    as before. Sorting never changes; only the label is hidden. */
 var PHOTO_DATES_ME='photos.show_dates.owner', PHOTO_DATES_ALL='photos.show_dates';
 function photoDatesOn(iso){ var r=breedRule(PHOTO_DATES_ME,iso)||breedRule(PHOTO_DATES_ALL,iso); return !r||String(r.value)!=='0'; }
-/* The Photos list itself is staff/lib/gallery.js (BLDGallery), shared with BB; this is the hub's adapter */
 function galA(dates){ return {esc:esc,photoId:dogPhotoId,dateText:dmyShort,fileName:fileShown,msgHtml:saveHtml,dates:dates}; }
 function galleryItem(f,mainId,dates,ended,lite){ return BLDGallery.item(f,mainId,dates,ended,lite,galA(dates)); }
 /* a file's name as shown: no machine tag, no ending (the owner 4 Dec 2026); the Drive file is never renamed */
@@ -4493,8 +4486,7 @@ function cardPhotoSync(dog,ph){
  if(memShow(img,id)) return;
  loadGalleryThumb(img);
 }
-/* A record's small main-photo thumbnail off the dog card (items): the main photo (else the latest gallery photo) as a
-   button that opens its gallery, or an "Add photo" button when it has none. data-gal-open names the record. */
+/* A record's main-photo thumbnail (else latest gallery photo) opens its gallery; none = Add photo. data-gal-open names it. */
 function recThumbHtml(table,id){
  var tb=galTable(table), m=BLDPhotos.mainOrLatest(recPhotos(tb,id)), drive=m&&dogPhotoId(m.drive_file_id), q=' data-gal-open="'+esc(id)+'" data-gal-table="'+esc(tb)+'"';
  if(!drive) return '<button type="button" class="btn gthumb-add"'+q+' data-k="add-photo">Add photo</button>';
@@ -4516,10 +4508,8 @@ function recThumbSync(table,id,ph){
  });
  if(m) Array.prototype.forEach.call(document.querySelectorAll('[data-rec-edit="'+q(id)+'"][data-gal-table="'+q(tb)+'"]'),function(b){ b.setAttribute('data-file',m.id); });
 }
-/* Remove one gallery photo in place: the tile goes at once, the dog list is not redrawn (the scroll position stays) and an
-   empty gallery leaves the card. When it was the main photo the next gallery photo becomes main (link_add main; the script
-   ends the old main link); with no next photo the main link ends too and the card shows none. A refused save puts it all
-   back and says why. Resolves true when saved. */
+/* Remove one gallery photo in place (no list redraw). If it was main, the next gallery photo becomes main, else none.
+   A refused save puts it back and says why. Resolves true when saved. */
 function galleryOpenMains(dog,table){
  return (T['BLD-links.csv']||[]).filter(function(l){ return l&&BLDPhotos.sameTable(l.from_table,galTable(table))&&l.from_id===dog&&l.role==='main'&&!String(l.to_date||'').trim(); });
 }
@@ -4901,7 +4891,6 @@ function photoSquareB64(draw){
  for(var q=0.8;q>0.05;q=Math.round((q-0.1)*10)/10){ var u=c.toDataURL('image/jpeg',q); b=u.slice(u.indexOf(',')+1); if(b.length<=PHOTO_MAX_B64) return b; }
  return b.length<=PHOTO_MAX_B64?b:'';
 }
-/* The crop step. Resolves {mime,b64} on Save (and on Skip when opts.skip, uncropped), null on Cancel. Drag to move, pinch / wheel / slider to zoom, Rotate 90. */
 function photoCrop(src,was,opts){
  opts=opts||{};
  return new Promise(function(resolve){
@@ -4989,8 +4978,7 @@ function photoCrop(src,was,opts){
 /* Upload goes through the save script (the same address and staff code as The round), which puts the file in the
    Shared Drive folder named by Script Properties and writes that file id into the photo cell. The page never
    holds the folder id and never changes who can see the file. */
-/* Take photo: on a phone or tablet the input's capture opens the camera app. On a laptop or desktop (no touch pointer) the
-   page opens the camera itself (getUserMedia), so Take photo works on any device. The frame is handled like a picked file. */
+/* Take photo: touch devices open the camera app; others use getUserMedia here. The frame is handled like a picked file. */
 function photoCamera(){
  return new Promise(function(resolve){
   var md=navigator.mediaDevices;
@@ -5599,6 +5587,10 @@ function presenceType(date){ var rows=(T['BLD-check_type.csv']||[]).filter(isPre
  if(window.BLDDue&&BLDDue.mainOf){ var m=BLDDue.mainOf(rows,date); if(m) return m; }
  rows.sort(function(a,b){ return String(a.effective_from||'').localeCompare(String(b.effective_from||'')); });
  return rows.length?rows[0]:null; }
+/* The earliest Present row not switched off, whatever the day: the owner's historical import only (gaps-import.js ownerImport). */
+function presenceFirst(){ var rows=(T['BLD-check_type.csv']||[]).filter(isPresenceType).filter(function(r){ return String(r.active).toLowerCase()!=='false'; });
+ rows.sort(function(a,b){ return String(a.effective_from||'').localeCompare(String(b.effective_from||'')); });
+ return rows[0]||null; }
 function londonDayOf(iso){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso)); }catch(e){ return String(iso||'').slice(0,10); } }
 function presenceIdSet(){ var ids={};
  (T['BLD-check_type.csv']||[]).forEach(function(r){ if(!isPresenceType(r)) return; ids[r.id]=1;
@@ -5803,7 +5795,7 @@ var ROUND_FOCUS=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
  card.scrollIntoView({block:'start'});
- var el=f.what==='add'?card.querySelector('.radd'):card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
+ var el=f.what==='add'?card.querySelector('.radd'):(f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')))||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
  var date=CD._roundDate||todayISO();
  var all=liveCabins(date);
@@ -6468,9 +6460,7 @@ var SINK_URL_KEY='cdhub.sink.url', SINK_CODE_KEY='cdhub.sink.code', SAVE_KEEP_KE
    and the address kept on this device, and stops the staff page's copy being reused here (15 Nov 2026).
    #join=<code>&url=<address> still fills the card. */
 var SINK_RE=/^https:\/\/script\.google\.com\/(a\/macros\/[a-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/, SINK_OFF_KEY='cdhub.save.off', SINK_OFF_OLD='cdhub.sink.off';
-/* Storage tidy, stage 2: "Switch off here" is now kept as cdhub.save.off.
-   A phone switched off before this still has the old cdhub.sink.off, so either one means off. Only the new one is written;
-   switching back on clears both, or the old flag would keep the phone off for good. Old keys are removed in the last stage. */
+/* "Switch off here" is kept as cdhub.save.off; the old cdhub.sink.off still means off. Only the new one is written; on clears both. */
 function offHere(){ return !!(sinkRaw(SINK_OFF_KEY)||sinkRaw(SINK_OFF_OLD)); }
 function setOffHere(on){ if(on) sinkSet(SINK_OFF_KEY,'1'); else { sinkSet(SINK_OFF_KEY,''); if(sinkRaw(SINK_OFF_OLD)) sinkSet(SINK_OFF_OLD,''); } actingDraw(); }
 var STAFF_MEM='', STAFF_REJECTED='', STAFF_ASK=null, STAFF_TYPED='';   /* STAFF_TYPED: a code typed in this tab's code box (never a remembered one) */
@@ -6501,8 +6491,7 @@ function sinkUrlOldLine(){ var o=null; try{ o=JSON.parse(sinkRaw(SINK_URL_OLD_KE
  return '<p class="mut" data-save-url-old>Old save address (no longer used): '+esc(short)+'</p>'; }
 /* The save address is private: after sign-in it is read from BLD-save-webapp.json ({"url":"https://script.google.com/.../exec"})
    in the Drive folder, or from the public config when that is set. Missing file: the address box shows as before.
-   The file may also carry set_at (a date) and set_by (a role, never a name); they are for people reading the file and
-   nothing here depends on them. */
+   Its set_at and set_by (a role, never a name) are for people only. */
 var SAVE_URL_FILE='BLD-save-webapp.json';
 function saveUrlLoad(cachedOnly){   /* cachedOnly: the boot prefetch, which never lists the folder again */
  if(SINK_RE.test(CD.saveUrl||'')) return Promise.resolve(CD.saveUrl);
@@ -6646,7 +6635,7 @@ async function sinkGate(){
  if(c){ sinkSet(SINK_CODE_KEY,c); setOffHere(false); } if(SINK_RE.test(u)) sinkSet(SINK_URL_KEY,u); })();
 function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:function(x){ for(var i=0;i<x.length;i++) x[i]=Math.floor(Math.random()*256); return x; }}).getRandomValues(a);
  return 'cd'+Array.prototype.map.call(a,function(b){ return ('0'+b.toString(16)).slice(-2); }).join(''); }
-/* One POST. Sent as text/plain so the browser needs no pre-flight. Returns {ok, result} or {ok:false, code, message, fields}. */
+/* one POST, text/plain (no pre-flight): {ok, result} or {ok:false, code, message, fields} */
 /* One POST with a time limit (the owner 12 Nov 2026: "saving..." never resolved). 17 Nov 2026: 40 s became 150 s - live saves took 17-127 s
    (the server finished and wrote the row after the phone had said "no answer"). No answer in 150 s = said plainly, may still have saved. */
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
@@ -6685,7 +6674,7 @@ function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'', 
    (a round typed faster than it saves), up to SINK_MANY_MAX (6) go together as one list save; each keeps its own request id and gets its
    own answer. A script that does not know list saves yet (before v24) answers BAD_REQUEST once, and they go one by one. */
 function sinkPump(L){ if(L.pumping) return; L.pumping=true;
- /* Wait until this turn's saves are all queued (Send now puts the whole outbox on the queue, then one list goes). */
+ /* wait until this turn's saves are queued; then one list goes */
  Promise.resolve().then(function(){ return sinkDrain(L); }); }
 async function sinkDrain(L){ try { while(L.q.length){
   if(L===SINK_LANES.bulk){ while(sinkTodayBusy()) await new Promise(function(r){ setTimeout(r,300); }); }   /* today's saves first */
@@ -6700,7 +6689,7 @@ async function sinkDrain(L){ try { while(L.q.length){
   if(j&&j.ok&&j.result&&Array.isArray(j.result.items)){
    var by={}; j.result.items.forEach(function(x){ if(x&&x.request_id) by[x.request_id]=x; });
    group.forEach(function(q){ var x=by[q.body.request_id]; q.res(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields,duplicate_of:x.duplicate_of}); });
-  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; L.q=group.concat(L.q); }   /* a script with no list save yet ('Unknown action'): nothing was saved and nothing is refused; the same entries go one by one */
+  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; L.q=group.concat(L.q); }   /* no list save yet ('Unknown action'): nothing saved or refused; send one by one */
   else group.forEach(function(q){ q.res(j); });
  }
  } finally { L.sending=[]; L.pumping=false; if(L.q.length) sinkPump(L); } }
@@ -6735,15 +6724,16 @@ function freshAfterSave(body){
  names.forEach(function(n){ o[n]=until; });
  try{ localStorage.setItem(FRESH_KEY,JSON.stringify(o)); }catch(e){}
 }
-/* Requests on their way, so one begun before the phone slept can be cancelled when the page is shown again (hubLetGo). */
+/* requests on their way: hubLetGo cancels one begun before sleep */
 var SINK_LIVE=[];
 function sinkAbortBefore(t){ SINK_LIVE.slice().forEach(function(r){ if(r.at<t){ try{ r.ac.abort(); }catch(e){} } }); }
 function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortController():null, tm=ac?setTimeout(function(){ ac.abort(); },sinkWaitMs(body)):0;
  var live=ac?{ac:ac,at:Date.now(),save:!(body&&body.action==='read')}:null; if(live) SINK_LIVE.push(live);
  var gone=function(){ if(live){ var i=SINK_LIVE.indexOf(live); if(i>=0) SINK_LIVE.splice(i,1); } };
  return fetch(url||sinkGet(SINK_URL_KEY),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac?ac.signal:undefined})
-  .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
+  .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(live&&live.save) tapMs(Date.now()-live.at); if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.':'no connection. Try again.'}; }); }
+function tapMs(m){ try{ BLDLazy.load(['tap-ms.js']).then(function(){ BLDTapMs.go(m); },function(){}); }catch(e){} }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
 /* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
    only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
@@ -6769,7 +6759,7 @@ function hubHidden(v){ try{ if(v===undefined) return sessionStorage.getItem('cdh
 function hubStopRead(){ try{ return localStorage.getItem(HUB_STOP_KEY)||''; }catch(e){ return ''; } }
 function hubStopSave(why){ try{ if(why) localStorage.setItem(HUB_STOP_KEY,why); else localStorage.removeItem(HUB_STOP_KEY); }catch(e){} }
 if(hubStopRead()) hubStop=true;
-/* Who would send now, without asking anyone: the Google sign-in or the code this phone holds. */
+/* who sends now: the Google sign-in or this device's code */
 /* SAVED UNDER A CODE (the owner 30 Nov 2026: a reading saved as "Emergency" after the Google sign-in ended, unseen). When
    a save on a page that was signed in with Google goes with a staff code instead, the top line names whose code it was. */
 var hubCodeWho=null, hubCodeWhy='';   /* why the code was used: 'ended' (sign-in ran out) or 'refused' (the script did not accept it as an owner) */
@@ -6796,19 +6786,27 @@ function hubPut(k,a){ var ok=true; try{ if(a.length) localStorage.setItem(k,JSON
    "Not saved", never "kept" (29 Nov 2026: a photo that got no answer said it was kept, and was lost). */
 function hubKeep(body){ var b; try{ b=JSON.parse(JSON.stringify(body)); }catch(e){ return false; } delete b.code; delete b.google_token;
  if(JSON.stringify(b).length>60000) return false;
- if(/^pq[a-z0-9]+-(f|l\d*)$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
+ if(/^pq[a-z0-9]+-(f|fl|l\d*)$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
  var all=hubList(HUB_BOX), was=all.filter(function(x){ return x.id===b.request_id; })[0], a=all.filter(function(x){ return x.id!==b.request_id; });
  var item={id:b.request_id,body:b,at:new Date().toISOString()}; if(was&&was.unsure) item.unsure=true; a.push(item); return hubPut(HUB_BOX,a); }
 /* SAVED, NOT "NOT SAVED" (22 Nov 2026): a try with no answer may have saved; a resend answered DUPLICATE means it did. */
 function hubUnsure(id,j){ if(!(j&&!j.ok&&(j.code==='NETWORK'||j.code==='BAD_ANSWER'))) return;
  var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id&&!x.unsure){ x.unsure=true; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } }
-function hubAnswer(id,j){ if(!(j&&j.ok===false&&j.code==='DUPLICATE')) return j;
- var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0];
+function hubAnswer(id,j,b){ if(!(j&&j.ok===false&&j.code==='DUPLICATE')) return j;
+ var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0]; b=it?it.body:b;
+ if(b&&b.table==='area_reading') return tempDupAnswer(b.fields||{},j);
  return it&&it.unsure?{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:new Date().toISOString()}}:j; }
+/* DUPLICATE IS THE RECORD'S, NOT THIS DEVICE'S (17 Dec 2026, save audit H8): a reading answered "already saved" for its slot
+   is compared with the record. Same numbers: saved. Other numbers, or not on this page: Not saved, with what is recorded. */
+function tempDupAnswer(f,j){ var hr=function(t){ return Date.parse(t); }, id=j.duplicate_of||'', rec=(T['BLD-area_reading.csv']||[]).filter(function(r){ return id?r.id===id:r.area_id===f.area_id&&hr(r.period_start)===hr(f.period_start)&&(r.thermometer_id||'')===(f.thermometer_id||''); })[0];
+ if(rec&&rec.empty_by_rule) rec=null;   /* shown as Room empty by a rule: its numbers are not on the page */
+ var n=function(v){ return v===''||v==null?'':(+v).toFixed(1); };
+ if(rec&&n(rec.min_c)===n(f.min_c)&&n(rec.max_c)===n(f.max_c)&&roomEmpty(rec)===roomEmpty(f)) return {ok:true,result:{status:'saved',id:rec.id||id,at:rec.taken_at||'',repeat:true}};
+ return {ok:false,code:'DUPLICATE_DIFF',duplicate_of:id,message:rec?'already recorded as '+(roomEmpty(rec)?'room empty':n(rec.min_c)+'\u2013'+n(rec.max_c)):'this slot already has a reading in the records. Refresh to see it.'}; }
 function hubDrop(id){ var a=hubList(HUB_BOX), b=a.filter(function(x){ return x.id!==id; }); if(b.length!==a.length) hubPut(HUB_BOX,b); }
-/* After an answer: saved (or already saved) and refused leave the box; 'not this time' (or no answer) keeps it. true = settled. */
+/* saved or refused leave the box; no answer keeps it. true = settled */
 function hubHasFields(j){ var f=j&&j.fields; return !!(f&&typeof f==='object'&&!Array.isArray(f)&&Object.keys(f).length); }
-/* A check that failed is finished: no code, a validation code, or any reply that names a field. Sending it again fails the same way. */
+/* a failed check (no code, validation, or a named field) would fail again */
 function hubTerminal(j){ if(!j||j.ok) return false; if(hubHasFields(j)||!j.code||HUB_TERMINAL[j.code]) return true; return false; }
 function hubRefuse(id,j){
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0];
@@ -6816,6 +6814,7 @@ function hubRefuse(id,j){
   if(hubHasFields(j)) Object.keys(j.fields).forEach(function(k){ errs[k]=j.fields[k]; });
   rf.push({id:id,at:it.at,table:it.body.table||'',action:it.body.action||'',fields:it.body.fields||{},errors:errs,code:(j&&j.code)||'',message:(j&&(j.message||j.code))||''});
   hubPut(HUB_REFUSED,rf.slice(-50)); }
+ var el=document.querySelector('[data-rid="'+id+'"]'); if(el){ el.removeAttribute('data-rid'); showSave(el,sinkMsg(j||{})); }   /* its line says Not saved, not "will retry" */
  hubDrop(id);
 }
 function hubAlreadyEnded(j){ return !!(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/already ended/i.test(j.message||'')); }
@@ -6879,9 +6878,8 @@ function hubDelivered(item,j){
  var el=document.querySelector('[data-rid="'+item.id+'"]'); if(el) showSave(el,sinkMsg(j));
  if(item.body.table==='dispense'&&j&&j.ok&&j.result&&j.result.id){ var fm=document.querySelector('form[data-med-rid="'+item.id+'"]'); if(fm){ fm.removeAttribute('data-med-rid'); medProof(fm,j.result.id,item.body.fields||{}); } }   /* a dose confirmed later: its proof can be added now */
 }
-/* Send every kept entry again, oldest first. They are all queued first, so Send now is lists of up to SINK_MANY_MAX (6) rather than
-   one request per row. A script that has no list save yet (before v24) still answers once and they go one by one.
-   {old:true} also sends those past 5 hours. Resolves to how many are still kept. */
+/* Send every kept entry again, oldest first, as lists of up to SINK_MANY_MAX (one by one before v24). {old:true} also
+   sends those past 5 hours. Resolves to how many are still kept. */
 /* QUIET RENEWAL: a Google sign-in lasts about an hour. While this page is open and the owner saves with Google (no
    staff code), it is renewed quietly from 5 minutes before it ends, and as soon as a kept save waits for it, so the save
    goes within about a minute without a reload. At most one try every 5 minutes. If Google cannot renew it quietly, the
@@ -6894,7 +6892,7 @@ function hubQuietRenew(){
  if(!auth.requestSilent()){ hubRenewing=false; return false; }
  return true; }
 setInterval(hubQuietRenew,60000);
-/* One read through the save script for the check before a resend: {ok, rows, truncated}. Reads never wait for saves. */
+/* one read for the check before a resend: {ok, rows, truncated}; never waits for saves */
 function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
  return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
 /* OLD ENTRIES CHECKED, NOT SENT (the owner 30 Nov 2026: "11 not confirmed" although every reading was on the sheet). An
@@ -6969,9 +6967,9 @@ var hubFlushRun=null, HUB_FLUSH_MAX=SINK_WAIT_BASE+SINK_MANY_MAX*SINK_WAIT_PER_R
 function hubFlushStale(now){ var r=hubFlushRun; return !!r&&((hubHiddenAt&&hubHiddenAt>r.at)||now-r.at>HUB_FLUSH_MAX); }
 function hubLetGo(){ var r=hubFlushRun; if(!r) return; hubFlushRun=null; hubFlushing=null; r.ids.forEach(function(id){ delete hubInFlight[id]; });
  sinkAbortBefore(hubHiddenAt>r.at?hubHiddenAt:Date.now()-SINK_WAIT_BASE); }   /* its request, still holding the line, is cancelled too */
-/* The save address and the sign-in check before a send: never more than 20 s (a Drive read with no answer held every send). */
+/* save address and sign-in check before a send: at most 20 s */
 function hubGateLimited(){ var t; return Promise.race([sinkGate(),new Promise(function(r){ t=setTimeout(function(){ r({ok:false,code:'NETWORK'}); },20000); })]).then(function(g){ clearTimeout(t); return g; }); }
-/* Kept entries are tried every 30 s while the page is shown, besides on open, signal back and page shown again. */
+/* kept entries: tried every 30 s while shown, and on open, signal back, page shown */
 /* THE WAIT IS REAL (4 Dec 2026: "waiting under a minute" stayed for 6 minutes while a send was under way: nothing redrew
    the line). Every 30 s the age on the line is worked out again, sending or not; only that text changes. */
 function hubAgeRefresh(){ var el=document.querySelector('#hub-outbox [data-outbox-what]'); if(!el) return; var now=Date.now();
@@ -6980,7 +6978,7 @@ setInterval(hubAgeRefresh,30000);
 function hubTick(){ hubAgeRefresh(); if(document.hidden||hubStop||!hubList(HUB_BOX).length) return; if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); }
 setInterval(hubTick,30000);
 document.addEventListener('visibilitychange',function(){ if(document.hidden) hubHiddenAt=Date.now(); });
-/* The line at the top of every page: what this phone still holds to send, and anything the records refused. Fewest words. */
+/* top line: what is still to send, and anything refused. Fewest words. */
 /* What the entries not confirmed are (1 Dec 2026: 338 waited on an old copy of the hub and nobody could see what they were).
    Read only: by kind, with the first and last day. Temperatures and daily checks are looked up in the records before
    any resend; the other kinds are not, so they are listed for a person to check first. */
@@ -7007,19 +7005,23 @@ function hubAsideCover(f,r){ if(!(r&&((r.ok&&r.result&&r.result.status==='saved'
  all.forEach(function(x){ var t=x.body?x.body.table:x.table, xf=x.body?x.body.fields:x.fields; if(!x.coveredAt&&t==='area_reading'&&hubSameSlot(f,xf)){ x.coveredAt=at; hit=true; } });
  if(hit) hubPut(HUB_ASIDE,all); }
 function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toISOString();
+ if(from==='refused') pqNs(list.map(function(x){ return x.id; })).forEach(function(j){ j.aside=at; pqPut(j); });   /* 18 Dec: its photos, named on Not saved till now */
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
 /* CLOSE (the owner 17 Dec 2026: after resending, the "2 removed" line stayed with Undo its only button, for 8 days).
    Close hides the line on this phone and deletes nothing: the entries stay kept aside. A later removal shows it again. */
 var HUB_ASIDE_CLOSED='cdhub.outbox.aside.closed';
-function hubAsideShown(){ var a=hubAsideList(), c=''; try{ c=localStorage.getItem(HUB_ASIDE_CLOSED)||''; }catch(e){}
- return a.some(function(x){ return !c||String(x.asideAt)>c; })?a:[]; }
-function hubAsideClose(){ var last=''; hubAsideList().forEach(function(x){ if(String(x.asideAt)>last) last=String(x.asideAt); });
+/* 17 Dec 18:20Z (the owner removed ONE, the line said "2 removed"): only what was set aside after the last Close is shown,
+   counted, named and put back by Undo; photos set aside (pqAside) count with it */
+function hubAsideShown(ph){ var c=''; try{ c=localStorage.getItem(HUB_ASIDE_CLOSED)||''; }catch(e){}
+ var now=Date.now(), nm=ph?pqNs(hubList(HUB_REFUSED).map(function(x){ return x.id; })):[], a=ph?(PQ||[]).filter(function(j){ return j.aside&&now-Date.parse(j.aside)<HUB_ASIDE_MS&&nm.indexOf(j)<0; }):hubAsideList(); return a.filter(function(x){ return !c||String(ph?x.aside:x.asideAt)>c; }); }
+function hubAsideClose(){ var last=''; hubAsideList().concat(hubAsideShown(1).map(function(j){ return {asideAt:j.aside}; })).forEach(function(x){ if(String(x.asideAt)>last) last=String(x.asideAt); });
  try{ if(last) localStorage.setItem(HUB_ASIDE_CLOSED,last); }catch(e){} hubBoxDraw(); }
-function hubUndoAside(){ var a=hubAsideList();
+function hubUndoAside(){ var a=hubAsideShown();
+ hubAsideShown(1).forEach(function(j){ delete j.aside; delete j.why; pqPut(j); pqRedraw(j); });   /* its Round slot shows it waiting again */
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
   var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
   if(back.length) hubPut(p[0],now.concat(back)); });
- hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); }
+ hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); pqRun(); }   /* after the refusals are back */
 function hubAskRow(list,what){ return '<div class="hob-row" data-outbox-ask><span>Remove '+list.length+' '+what+': '+esc(hubKinds(list))+'? They are not in the records.</span>'
  +'<button type="button" class="btn danger" data-outbox-ask-yes>Remove</button><button type="button" class="btn" data-outbox-ask-no>Keep</button></div>'; }
 function hubOldKinds(list){
@@ -7038,7 +7040,7 @@ function hubOldKinds(list){
 function hubRoomCode(id){ var all=(typeof CD!=='undefined'&&CD&&(CD.allAreas||CD.areas))||[], a=all.filter(function(x){ return x.id===id; })[0];
  return a?String(a.code||a.id):String(id||'').replace(/^area-/,''); }
 function hubWhatOf(b){ b=b||{}; var f=b.fields||{};
- /* R4: name the entry. A correction says which room and which part of the day it corrects, e.g. "Correction: 3B.4/5 am". */
+ /* R4: name the entry; a correction names room and part of day ("Correction: 3B.4/5 am") */
  if(b.action==='correct'){ var ps=String(f.period_start||''), hr=/T(\d{2})/.exec(ps);
   return 'Correction: '+(f.area_id?hubRoomCode(f.area_id):(b.table||'entry'))+(hr?(parseInt(hr[1],10)<12?' am':' pm'):''); }
  if(b.table==='check_log'&&/round[._]presence/.test(String(f.check_type_id||''))){ var pn=String(f.dog_ids||'').split('|').filter(Boolean).length; return pn?'Present \u00b7 '+pn+' '+dogWord(pn):'Round: present / not here'; }
@@ -7067,10 +7069,17 @@ function hubSpan(items){
 /* PHOTOS WAITING SHOW IN THE OUTBOX LINE (2 Dec 2026): a photo kept on this phone (the photo outbox) counts there too, so
    nobody clears the phone or leaves thinking all is sent. A photo whose reading is not typed yet says so. */
 function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
- var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !roundSlotSaved(j.area,j.slot,j.th,j.date); }catch(e){ return true; } }).length, n=q.length;
+ var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !pqSaved(j); }catch(e){ return true; } }).length, n=q.length;
  return '<div class="hob-row"><span data-outbox-photos="'+n+'"'+(need?' data-outbox-photos-need="'+need+'"':'')+'>'+n+' photo'+(n>1?'s':'')+' waiting'
   +(need===n?': type '+(n>1?'their readings':'its reading')+' on the Round to send '+(n>1?'them':'it')+'.':need?' to send ('+need+' need'+(need>1?'':'s')+' '+(need>1?'their readings':'its reading')+' typed on the Round).':' to send.')
-  +' Kept on this phone.</span>'+(n>need?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'; }
+  +' Kept on this phone.</span>'+(n>need?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'
+  +(window.BLDOutboxPhotos?BLDOutboxPhotos.rows(q):(BLDLazy.load(['outbox-photos.js']).then(hubBoxDraw,function(){}),'')); }   /* 17 Dec: one row each, with a way to it and out of it */
+/* A photo read before its reading was typed joins its own day, room, slot and thermometer's saved reading, never another's. */
+function pqRows(){ var rows=T['BLD-area_reading.csv']||[]; return window.BLDAreaTempLine&&BLDAreaTempLine.inForce?BLDAreaTempLine.inForce(rows):rows; }   /* a corrected reading is replaced */
+function pqSlotOf(r){ var at=String(r.period_start||r.taken_at||''); return {day:at.slice(0,10),slot:(parseInt(at.slice(11,13),10)||0)<12?'am':'pm'}; }
+function pqSaved(j){ var r=pqRows().filter(function(r){ var s=pqSlotOf(r);
+  return r.id&&r.area_id===j.area&&s.day===j.date&&s.slot===j.slot&&((r.thermometer_id||'')===(j.th||'')||(!r.thermometer_id&&roundThermos(j.area,j.date).length<2)); }).pop();   /* a reading naming none is the room's only thermometer's */
+ return r?{id:r.id,at:r.taken_at||''}:!j.th||roundThermos(j.area,j.date).length>1?roundSlotSaved(j.area,j.slot,j.th,j.date):null; }   /* the Round's copy only where it keeps thermometers apart */
 /* HIDE MEANS SMALL (the owner 4 Dec 2026, 06:06: "Hide is not really doing much": with older entries or refusals waiting the
    whole bar stayed up). Hidden, the line is ONE small chip at the foot that still says what is held and why, e.g.
    "42 held · 30 switched off · 11 daily checks". Hiding never removes anything; Remove stays its own button. */
@@ -7118,12 +7127,13 @@ function hubBoxDraw(){
  if(old) h+=hubOldKinds(oldItems);
  hubGroups(rf).forEach(function(g){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
-  var ids=g.items.map(function(x){ return x.id; }).join('|');
+  var ids=g.items.map(function(x){ return x.id; }).join('|'), ph=pqNs(ids.split('|')).length;
   var detail=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' ')+': '+g.errors[k]; }).join(' ')||g.message;
   var days=g.items.map(function(x){ var at=(x.fields||{}).happened_at; return at?dmyShort(at.slice(0,10))+' '+hhmmOf(at):''; }).filter(Boolean).filter(function(v,i,a){ return a.indexOf(v)===i; });
   var again=/^(confirm_unusual,)?happened_at$/.test(Object.keys(g.errors).sort().join())&&g.items.every(function(x){ return /round[._]presence/.test(String((x.fields||{}).check_type_id||'')); });   /* 14 Dec 2026 */
   h+='<div class="hob-row"><span data-outbox-refused="'+esc(ids)+'">Not saved: '+esc(g.job)+(days.length?' for '+esc(days.join(', ')):'')+(n>1?' \u00b7 '+n+' times':'')+(when?' \u00b7 '+esc(when):'')
-   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))+'</span>'
+   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))
+   +(ph?' <span data-outbox-refused-photos>'+ph+' photo(s) kept aside on this device.</span>':'')+'</span>'
    +(again?'<button type="button" class="btn" data-outbox-again="'+esc(ids)+'">Send again</button>':'')
    +'<button type="button" class="btn quiet" data-outbox-why>Show what\u2019s wrong</button>'
    +'<button type="button" class="btn quiet" data-outbox-ok="'+esc(ids)+'">OK</button></div>'
@@ -7131,8 +7141,8 @@ function hubBoxDraw(){
  });
  h+=hubPhotoRow();
  if(rf.length) h+=hubAsk==='refused'?hubAskRow(rf,'not saved'):'<div class="hob-row"><button type="button" class="btn quiet" data-outbox-clear>Clear all</button></div>';
- var aside=hubAsideShown().length;
- if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+aside+' removed: kept aside on this phone, not sent.</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button><button type="button" class="btn quiet" data-outbox-aside-close>Close</button></div>';
+ var asl=hubAsideShown(), asA=hubAsideShown(1), asp=asA.length, nw=function(w){ return asA.filter(function(j){ return j.why===w; }).length; }, anr=nw('no row'), arp=nw('replaced'), ans=nw('not sent'), rm=asl.length+asp-anr-arp-ans, aside=asl.length+asp;
+ if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+[rm||arp?[rm?rm+' removed':'',arp?arp+' replaced by a newer photo':''].filter(Boolean).join('; ')+': kept aside on this device, not sent.':'',anr?anr+' not joined to a record: kept aside on this device.':'',ans?ans+' waiting for a record that was not saved: kept aside on this device.':''].filter(Boolean).join(' ')+'</span><span class="mut" data-outbox-aside-what>'+esc((asl.length?hubKinds(asl):'')+(asl.length&&asp?', ':'')+(asp?asp+' photo'+(asp>1?'s':''):''))+'</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button><button type="button" class="btn quiet" data-outbox-aside-close>Close</button></div>';
  if(!hubStop&&h&&items.length&&!act) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-hide>Hide</button></div>';
  if(hubStop&&h&&h.indexOf('data-outbox-chip-close')<0) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-chip-close>Hide</button></div>';   /* stopped: Hide is always there */
  box.innerHTML=h; box.hidden=!h; box.classList.remove('hob-small'); hubBoxSpace(box); }
@@ -7164,9 +7174,10 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
   else if(was==='refused'){ hubSetAside(hubList(HUB_REFUSED),'refused'); hubPut(HUB_REFUSED,[]); } }
  else if(t.hasAttribute('data-outbox-undo')){ hubUndoAside(); }
  else if(t.hasAttribute('data-outbox-aside-close')){ hubAsideClose(); }
+ else if(t.closest('[data-outbox-photo]')&&window.BLDOutboxPhotos){ BLDOutboxPhotos.click(t); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
-  BLDLazy.load(['outbox-again.js']).then(function(){ var r=BLDOutboxAgain.pick(hubList(HUB_REFUSED),aid); r.send.forEach(hubKeep); hubPut(HUB_REFUSED,r.keep); hubStop=false; hubFlush(); },function(){ t.textContent='Could not load: select again'; }); }
+  BLDLazy.load(['outbox-again.js']).then(function(){ return BLDOutboxAgain.again(t,aid); },function(){ t.textContent='Could not load: select again'; }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
 window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
@@ -7263,7 +7274,7 @@ async function sinkSend(body){
  var rid=body.request_id;
  hubInFlight[rid]=1;
  try{
-  var j=hubAnswer(rid,await sinkFetch(body,g.url)); hubUnsure(rid,j);
+  var j=hubAnswer(rid,await sinkFetch(body,g.url),body); hubUnsure(rid,j);
   if(sinkNoteOff(body,j)){ var hk=held&&hubHold(rid); hubBoxDraw(); return sinkHeldAnswer(body,hk); }   /* switched off: kept and held for Send now */
   if(sinkGoogleRefused(j,g)){ SINK_GOOGLE_NO=true; hubGoogleOk(false); delete hubInFlight[rid]; return sinkSend(body); }   /* not an owner account: ask the code instead */
   if(j&&(j.code==='BAD_CODE'||j.code==='NO_CODE')){ if(g.code) noteBadCode(g.code); } else if(j&&j.ok){ if(g.code) keepStaffCode(g.code); keepSaveUrl(g.url); hubNoteWho(j,g); }
@@ -7279,7 +7290,7 @@ async function sinkSend(body){
    most SINK_MANY_MAX (6), one after another. A list of 17 once held the lane 6 minutes and nothing landed (the script's own
    limit); lists of 6 answer well inside it, and what one list saves stays saved if a later one has no answer. Each item
    keeps its own request id and answer; returns one answer per item. */
-/* A fixed request id for one All done today item: day, action, job and dog or room (8-64 letters, digits, - or _). */
+/* fixed request id for one All done today item (day, action, job, dog or room) */
 function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|'), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
  return 'jd'+String(day||'').replace(/-/g,'')+'-'+(h>>>0).toString(36)+(h2>>>0).toString(36); }
@@ -7309,7 +7320,7 @@ async function sinkSendMany(bodies){
  try{
   return bodies.map(function(b,i){ var rid=b.request_id, x=by[rid], j=whole[rid];
    var a=j&&j.ok?(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields}):(j||{ok:false,code:'NETWORK'});
-   a=hubAnswer(rid,a); hubUnsure(rid,a);
+   a=hubAnswer(rid,a,b); hubUnsure(rid,a);
    if(sinkNoteOff(b,a)){ return sinkHeldAnswer(b,held[i]&&hubHold(rid)); }
    var settled=hubSettle(rid,a,auth);
    if(settled||a.ok) return a;
@@ -7417,8 +7428,7 @@ function tempCorrectForm(m,a,s,t,h,d){ BLDLazy.load(['temp-amend.js']).then(func
    the new row joins the page's copy of the sheet, and the count and Kept readings are drawn again at once. */
 function keptRow(areaId,ps,f,r){ var rows=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]);
  rows.push(Object.assign({id:(r.result&&r.result.id)||'',area_id:areaId,period_start:ps,taken_at:(r.result&&r.result.at)||new Date().toISOString()},f)); }
-/* After a Round reading or Empty mark is saved, offer a photo of it (shared helper staff/lib/evidence-photo.js). The reading
-   is already saved; the photo joins it as evidence. Same switch as staff Temps: rule row job.temps_keep_photo = yes (no row = off). */
+/* After a Round reading or Empty mark is saved, offer a photo of it as evidence (staff/lib/evidence-photo.js); switch job.temps_keep_photo. */
 function roundPhoto(areaId,slot,th,r,date,msgEl){
  var P=window.BLDEvidencePhoto, id=r&&r.result&&r.result.id;
  if(!P||!id||r.result.status!=='saved'||!msgEl||!P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)) return;
@@ -7430,13 +7440,15 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  roundPhotoClear(areaId,slot,th);   /* one photo block per slot (1 Dec 2026): the reader box and an older offer go */
  var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,row.nextSibling);
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];
- P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'\u2713 Photo kept with the reading.',
-  onKept:function(){ if(!pqFor(areaId,slot,th||'',date)) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send. It is kept on this phone and sent when there is signal.'; } }});
+ /* the owner 17 Dec 2026: a photo taken for a reading is always kept (put in the outbox when read), no Keep tap */
+ P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
+  onKept:function(){ if(!pqFor(areaId,slot,th||'',date)){ host.remove(); return; } var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send (kept on this device). It is sent when there is signal.'; } }});
 }
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
    photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
    numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
-   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
+   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026).
+   Replaced 17 Dec 2026 (the owner): always kept; job.temps_keep_photo only shows the Photo button. */
 var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
@@ -7447,15 +7459,15 @@ var ROUND_HELD={};
    line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
    photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
    the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
-var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0;
+var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0, PQ_SENDING={}, PQ_PIC={};   /* PQ_PIC: reading id -> photo, for the thumbnail */
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
  r.onupgradeneeded=function(){ r.result.createObjectStore('jobs',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }
 function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(function(res,rej){ var tx=db.transaction('jobs',mode), q=fn(tx.objectStore('jobs'));
  tx.oncomplete=function(){ db.close(); res(q&&'result' in q?q.result:undefined); }; tx.onerror=tx.onabort=function(){ db.close(); rej(tx.error); }; }); }); }
 function pqPut(j){ return pqTx('readwrite',function(st){ st.put(j); }).then(function(){ j.mem=false; },function(){ j.mem=true; }); }
 function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catch(function(){}); }
-function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return (j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
-function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold; }):[]; }
+function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return !j.aside&&(j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
+function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold&&!j.aside; }):[]; }
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} try{ hubBoxDraw(); }catch(e){} }
 /* Add a photo for a slot: stored first, then sent. Resolves once the first try has finished. */
@@ -7463,11 +7475,12 @@ function pqAdd(o){ var j={id:o.id||pqId(),hold:!!o.hold,key:o.key||'',thumb:o.th
  PQ.push(j); pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
-  for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold) continue;
+  for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold||j.aside) continue;
    /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
       is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
-   if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
-    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });
+   j.noRow=j.notSent=0; if(j.lost&&j.lost.length){ j.rids=(j.rids||[]).concat(j.lost); j.lost=[]; }   /* re-checked each pass */
+   if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[], nsx=hubList(HUB_REFUSED).concat(hubList(HUB_ASIDE).filter(function(x){ return x.asideFrom==='refused'; }));
+    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); if(!sr.ids.length){ (j.lost=j.lost||[]).push(r); j.noRow=1; } } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); else{ (j.lost=j.lost||[]).push(r); if(nsx.some(function(x){ return x.id===r; })) j.notSent=1; else j.noRow=1; } });   /* refused (the owner 17 Dec: nothing lost silently): kept aside, not sent */
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
    /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" already has its row's id; the
       photo waits until that row is in the records as read from Drive (a row added here for a queued save is marked _queued,
@@ -7475,37 +7488,60 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
     j.awaits.forEach(function(a){ if(lg.some(function(r){ return r.id===a&&!r._queued; })){ j.ids=j.ids||[]; if(j.ids.indexOf(a)<0) j.ids.push(a); } else still.push(a); });
     if(still.length!==j.awaits.length){ j.awaits=still; await pqPut(j); } }
-   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
+   if((j.noRow||j.notSent)&&!(j.ids||[]).length&&!(j.rids||[]).length&&!(j.awaits||[]).length){ await pqNoRow(j); continue; }   /* 18 Dec: gone with no row or refused: kept aside */
+   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; pqDrop(j)&&i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
    else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
-   else if(!j.fromId){ var sv=roundSlotSaved(j.area,j.slot,j.th,j.date); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
+   else if(!j.fromId){ var sv=pqSaved(j); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
+   PQ_SENDING[j.id]=1; pqRedraw(j);
+   /* ONE CALL when the script is 1.5.93+; else the two calls below */
+   if(!SW.ver)await sinkSwitches(),SW.err=!1;var tos0=(j.ids?j.ids:[j.fromId]).filter(function(x){ return (j.linked||[]).indexOf(x)<0; });
+   if(!j.fileId&&tos0.length&&tos0.length<21&&pqOne()){ j.linking=1; var r1=await sinkSend({action:'file_add_link',fields:Object.assign({},j.file,{link:{from_table:j.fromTable||'area_reading',from_ids:tos0,role:'evidence',from_date:j.date}}),request_id:j.id+'-fl'}); j.linking=0;   /* it links: a retake meanwhile sets it aside, never drops it */
+    if(!(r1&&r1.ok&&r1.result&&r1.result.id)){ j.err=r1&&!r1.kept&&r1.code!=='NETWORK'&&r1.code!=='NO_CODE'?String(r1.message||''):''; if(j.aside){ j.aside=new Date().toISOString(); await pqPut(j); } pqRedraw(j); continue; }
+    j.fileId=r1.result.id; j.err=''; j.linked=j.linked||[];
+    (r1.result.links||[]).forEach(function(x){ if(tos0.indexOf(x.from_id)>=0&&j.linked.indexOf(x.from_id)<0) j.linked.push(x.from_id); var lf={from_table:j.fromTable||'area_reading',from_id:x.from_id,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date}; if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:x.id||''},lf)); });
+    if(j.aside&&tos0.every(function(x){ return j.linked.indexOf(x)>=0; })) j.aside=0;   /* set aside while its one call was on its way: it is linked, so it is done */
+    await pqPut(j); }
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
+    if(PQ.indexOf(j)<0){ i--; continue; }   /* replaced while sending */
     j.fileId=r.result.id; j.err=''; await pqPut(j); }
+   if(j.aside) continue;   /* removed while sending (17 Dec): no link, kept aside; Undo sends it on */
    /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link already in the records, or the script's DUPLICATE ("That link is
       already there"), counts as done: the photo leaves the outbox and the line says Photo kept. One file, one link per row
       (a job for several dogs: one row each); the first link keeps its old request id. */
+   if(PQ.indexOf(j)<0){ i--; continue; }
    var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
-   for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue;
+   for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue; if(j.aside){ failed=true; break; }
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
-    var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')});
+    j.linking=1; var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')}); j.linking=0;
     if(l&&!l.ok&&l.code==='DUPLICATE') l={ok:true,result:{id:''}};
-    if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); failed=true; break; }
+    if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; if(j.aside){ j.aside=new Date().toISOString(); await pqPut(j); }
+     pqRedraw(j); failed=true; break; }
     if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
     j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
-   if(failed||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join: the photo stays kept */
-   PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); }
- })().catch(function(){}).then(function(){ PQ_BUSY=null; if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
+   if(j.aside&&!failed&&j.linked.length>=tos.length) j.aside=0;
+   if(failed||j.aside||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join, or removed meanwhile: the photo stays kept */
+   if(j.noRow||j.notSent){ await pqNoRow(j); continue; }   /* rows found joined; kept aside, never deleted */
+   if(j.file&&j.file.data_base64&&j.fromId&&/^image\/(jpeg|png|webp|gif)$/.test(j.file.mime||'image/jpeg')) PQ_PIC[j.fromId]='data:'+(j.file.mime||'image/jpeg')+';base64,'+j.file.data_base64;   /* a PDF or HEIC is not drawn */
+   pqDrop(j)&&i--; await pqDel(j.id); delete PQ_SENDING[j.id]; pqRedraw(j); }
+ })().catch(function(){}).then(function(){ PQ_BUSY=null; PQ_SENDING={}; PQ.forEach(pqRedraw); if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }
+function pqOne(){ var v=String(SW.ver||'').split('.').map(Number); return v.length===3&&v[0]*1e6+v[1]*1e3+v[2]>=1005093; }   /* unknown = no */
 /* The open link already in the records for this photo (same from, to and role), or null. */
+/* Take a job out of the outbox list only if it is still there (18 Dec 2026: splice(-1) took the last job instead). */
+function pqDrop(j){ var x=PQ.indexOf(j); if(x<0) return false; PQ.splice(x,1); return true; }
+/* not-sent photos of these refused saves */
+function pqNs(ids){ return PQ.filter(function(j){ return j.aside&&j.why==='not sent'&&(j.lost||[]).some(function(r){ return ids.indexOf(r)>=0; }); }); }
+function pqNoRow(j){ var m=pqRidMap(); if((j.lost||[]).some(function(r){ return m[r]&&m[r].ids&&m[r].ids.length; })) return pqPut(j);   /* row noted mid-send: next pass joins */
+ j.aside=new Date().toISOString(); j.why=j.notSent?'not sent':'no row'; return pqPut(j).then(function(){ pqRedraw(j); }); }
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
-/* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
-   Small (ids only), kept 14 days. */
+/* Delivered kept saves: request id -> row ids (14 days), so a waiting photo can join them. */
 var PQ_RID_KEY='cdhub.pq.rids';
 function pqRidMap(){ try{ var m=JSON.parse(localStorage.getItem(PQ_RID_KEY)||'{}'); return m&&typeof m==='object'?m:{}; }catch(e){ return {}; } }
 function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now};
  Object.keys(m).forEach(function(k){ if(now-(m[k].at||0)>14*864e5) delete m[k]; });
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
- if(PQ.some(function(j){ return j.rids&&j.rids.indexOf(rid)>=0; })) pqRun(); }
+ var go=0; PQ.forEach(function(j){ if(j.rids&&j.rids.indexOf(rid)>=0) go=1; else if(j.lost&&j.lost.indexOf(rid)>=0){ go=1; if(j.aside&&(j.why==='no row'||j.why==='not sent')){ delete j.aside; delete j.why; pqPut(j); } } }); if(go) Promise.resolve(PQ_BUSY).then(pqRun); }   /* aside for this save: joins now */
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
  (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
@@ -7516,15 +7552,19 @@ function roundQueuedSender(area,slot,th,date,fromId){
  return {fileAdd:function(f){ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:fromId,file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
   linkAdd:function(){ return Promise.resolve({ok:true}); }};
 }
-function roundProofKept(id,date){ if(!id) return false; var day=date||todayISO();
- return (T['BLD-links.csv']||[]).some(function(l){ return l.from_table==='area_reading'&&l.from_id===id&&l.role==='evidence'&&(!l.to_date||String(l.to_date).slice(0,10)>day); }); }
+/* EVIDENCE FOLLOWS A CORRECTION (17 Dec 2026: an amended reading lost its photo, linked to the reading it corrects):
+   a link from the reading or from any reading it corrects, along the chain, counts. */
+function roundProofKept(id,date){ if(!id) return false; var day=date||todayISO(), ids=[id], rs=T['BLD-area_reading.csv']||[];
+ for(var k=0;k<20;k++){ var r=rs.filter(function(x){ return x.id===ids[ids.length-1]; })[0]; if(!r||!r.corrects_id||ids.indexOf(r.corrects_id)>=0) break; ids.push(r.corrects_id); }
+ return (T['BLD-links.csv']||[]).some(function(l){ return l.from_table==='area_reading'&&ids.indexOf(l.from_id)>=0&&l.role==='evidence'&&(!l.to_date||String(l.to_date).slice(0,10)>day); }); }
 function roundPhotoCtl(aid,slot,th,date,t){
  if(!roundKeepOn(date)) return '';
  var thA=th?' data-th="'+esc(th)+'"':'', at=' data-area="'+aid+'" data-slot="'+slot+'"'+thA;
  var job=pqFor(aid,slot,th,date);
- var inner=job?'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):job.mem?' (keep this page open: the phone could not store it)':'')+'</span>'
+ /* the owner 17 Dec 2026: the photo has its own words; Photo saved only once link_add answered */
+ var inner=job?(PQ_SENDING[job.id]&&!job.err?'<span class="mut" data-photo-saving>Photo saving\u2026</span>':'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):job.mem?' (keep this page open: the phone could not store it)':' (kept on this device)')+'</span>')
   :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
-  :roundProofKept(t.id,date)?'<span class="mut" data-photo-kept>\u2713 Photo kept</span>'
+  :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="28" height="28" src="'+PQ_PIC[t.id]+'"> ':'')+'\u2713 Photo saved</button>'
   :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
  return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
 function roundPhotoCtlRedraw(area,slot,th,date){
@@ -7541,20 +7581,26 @@ function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).le
 /* PROOF, NOT A READ (the owner 1 Dec 2026): once min and max are typed or saved for a slot, Photo keeps the picture as proof
    of that reading. The reader never runs and never says "could not be read". Saved: offered at once with Keep photo, linked
    to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
-function roundProof(area,slot,th,date,photo){
- var saved=roundSlotSaved(area,slot,th,date);
- roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
- return pqAdd({area:area,slot:slot,th:th,date:date,fromId:saved?saved.id:'',file:{kind:'photo',mime:'image/jpeg',data_base64:photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}});
+function roundProof(area,slot,th,date,photo,keepBox){
+ var saved=roundSlotSaved(area,slot,th,date), old=pqFor(area,slot,th,date);
+ if(old&&old.linking){ old.aside=new Date().toISOString(); old.why='replaced'; pqPut(old); old=null; }   /* link on its way: aside, not lost */
+ else if(old&&!(old.linked&&old.linked.length)) pqDrop(old); else old=null;   /* 17 Dec 2026: a newer picture replaces the one still waiting, never a second (stored first, then the old one deleted) */
+ if(keepBox){ var of=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(of) of.remove(); } else roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
+ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:saved?saved.id:'',file:{kind:'photo',mime:'image/jpeg',data_base64:photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}}).then(function(n){ if(old) pqDel(old.id); return n; });
 }
 function roundTyped(area,slot,th){ var thSel=th?'[data-th="'+th+'"]':'', q=function(c){ var i=document.querySelector('.'+c+'[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); return !!(i&&String(i.value).trim()); };
  return q('tmin')&&q('tmax'); }
-/* At most two plain tips from the reader's reasons (reader.js), most common first. Numbers and reasons only, never pixels. */
+/* at most two plain tips from reader.js reasons, most common first; never pixels */
 var ROUND_READ_TIPS=[[/runs off the box/g,'Hold the phone a little further back.'],[/digits too small|too small|no digits seen/g,'Fill the frame with the thermometer\u2019s display.'],
  [/too dark or too flat/g,'Use more light, and avoid glare on the screen.'],[/decimal point not seen|small tenths digit not seen|a digit could not be read|not 1 decimal place/g,'Hold the phone straight on to the display.']];
 function roundReadTips(why){ return ROUND_READ_TIPS.map(function(t){ return {tip:t[1],n:(String(why).match(t[0])||[]).length}; }).filter(function(x){ return x.n; })
  .sort(function(a,b){ return b.n-a.n; }).slice(0,2).map(function(x){ return x.tip; }); }
 function roundKeepOn(date){ var P=window.BLDEvidencePhoto; return !!(P&&P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)); }
 function roundReadTools(){ return BLDLazy.load(['staff/modules/temperature/reader.js','staff/modules/temperature/evidence.js']).then(function(){ return window.BLDTempEvidence&&window.BLDTempReader?{E:window.BLDTempEvidence,R:window.BLDTempReader}:null; },function(){ return null; }); }
+document.addEventListener('click',function(ev){   /* Photo saved opens it (photo-evidence.js, lazy) */
+ var v=ev.target&&ev.target.closest?ev.target.closest('[data-photo-view]'):null; if(!v) return;
+ BLDLazy.load(['photo-evidence.js']).then(function(){ var c=v.closest('.tphoto')||v; BLDPhotoEvidence.open(v.getAttribute('data-photo-view'),v.getAttribute('data-date'),c.getAttribute('data-area'),c.getAttribute('data-slot'),c.getAttribute('data-th')||''); },function(){ v.title='Could not load. Select it again.'; });
+});
 document.addEventListener('click',function(ev){
  var b=ev.target&&ev.target.closest?ev.target.closest('.rphoto'):null; if(!b) return;
  var area=b.getAttribute('data-area'), slot=b.getAttribute('data-slot'), th=b.getAttribute('data-th')||'', row=b.closest('.tmp'); if(!row) return;
@@ -7573,16 +7619,18 @@ document.addEventListener('change',function(ev){
  var inp=ev.target; if(!inp||!inp.matches||!inp.matches('[data-rread]')) return;
  var box=inp.closest('[data-round-read]'), parts=box.getAttribute('data-round-read').split('|'), area=parts[0], slot=parts[1], th=parts[2]||'';
  var f=inp.files&&inp.files[0]; inp.value=''; if(!f) return;
+ var sk='#'+area+'|'+slot+'|'+th, seq=ROUND_HELD[sk]=(ROUND_HELD[sk]||0)+1, old=function(){ return ROUND_HELD[sk]!==seq; };   /* 18 Dec 2026: only the latest picture counts; a slower earlier read is dropped */
  var msg=box.querySelector('[data-rread-msg]'), date=(CD._roundDate||todayISO()), multi=roundThermos(area,date).length>1;
  var thSel=th?'[data-th="'+th+'"]':'', hk=roundKey(date,area)+'__'+slot+(th?'@'+th:'');
  var proof=box.hasAttribute('data-proof')||!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
  msg.textContent=proof?'Keeping the photo\u2026':'Reading the photo\u2026';
  roundReadTools().then(function(t){
   if(!t){ msg.textContent=proof?'The photo could not be opened.':'The photo reader could not load. Type min and max.'; return; }
-  if(proof){ t.E.readFile(f,null,function(res){ if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
+  if(proof){ t.E.readFile(f,null,function(res){ if(old()) return; if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
   t.E.readFile(f,t.R,function(res){
+   if(old()) return;
    if(res.error){ msg.textContent=res.error+' Type min and max.'; return; }
-   ROUND_HELD[hk]=res.photo;
+   roundProof(area,slot,th,date,res.photo,1);   /* kept at once, sent once the reading saves; an offer from a save meanwhile goes */
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    /* NOT READ, STILL KEPT (the owner 2 Dec 2026, room H6: the reader failed, the screen filled with its log, and the photo
@@ -7590,8 +7638,6 @@ document.addEventListener('change',function(ev){
       this slot's reading and is sent and linked as proof the moment that reading saves (pqRun), with no extra tap. One plain
       line, at most two tips; what the reader tried is in a closed "Details for support" fold and the console. */
    if(!res.read){
-    delete ROUND_HELD[hk];
-    pqAdd({area:area,slot:slot,th:th,date:date,fromId:'',file:{kind:'photo',mime:'image/jpeg',data_base64:res.photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}});
     msg.textContent='Couldn\u2019t read the numbers. Type min and max below; your photo is kept.';
     var tips=roundReadTips(res.why||'');
     if(tips.length){ var tl=document.createElement('span'); tl.className='mut rread-tips'; tl.setAttribute('data-rread-tips',''); tl.textContent=' '+tips.join(' '); msg.appendChild(tl); }
@@ -7618,8 +7664,7 @@ function roundSavedText(date){ var rows=liveCabins(), n=rows.length, c=function(
 function roundRefresh(date){
  var st=document.getElementById('rstat'); if(st) st.textContent=roundSavedText(date);
  var kr=document.getElementById('kept-readings'); if(kr) kr.outerHTML=keptReadings(date); }
-/* Empty cabin : one area_reading row with room_empty = yes for that slot. It is the evidence (date,
-   slot, who: the save script stamps taken_at and taken_by), needs no temperature, and Compliance counts it as covered. */
+/* Empty cabin: one area_reading row, room_empty = yes, for that slot; the script stamps when and who; no temperature; Compliance counts it covered. */
 async function roomEmptySave(areaId,slot,msgEl,th){
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), have=(ROUND[k]&&ROUND[k][sk])||{};
  if(have.at){ if(msgEl) msgEl.textContent='already saved'; return; }
@@ -7645,7 +7690,8 @@ async function roundAddLitter(areaId,litterId,msgEl){
  var ok=0, bad='';
  for(var i=0;i<ids.length;i++){ tSay(msgEl,'saving '+(i+1)+' of '+ids.length+'\u2026');
   var r=await sinkPost('occupancy',{subject_id:ids[i],area_id:areaId});
-  if(r.ok&&r.result&&r.result.status==='saved'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; } else { bad=sinkMsg(r); break; } }
+  if(r.ok&&r.result&&r.result.status==='saved'||r.code==='DUPLICATE'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; }
+  else { bad=sinkMsg(r); if(r.kept&&ids[i+1]) bad+='; '+(ids.length-i-1)+' not moved: move again once sent'; break; } }   /* H6: never queued behind another move */
  var date=(CD._roundDate||todayISO()), k=roundKey(date,areaId), cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
  cur.subjects=CD.dogs.filter(function(x){ return x.area_id===areaId; }).map(function(x){ return x.id; });
  CD._roundMsg={area:areaId,text:ok+' moved'+(bad?'; stopped: '+bad:' \u2713')};
@@ -7699,7 +7745,7 @@ function sinkCard(){
   +(hideCode?'':'<input id="sinkcode" type="password" autocomplete="off" placeholder="your staff code" aria-label="Your staff code" value="'+(remembered?'\u2022\u2022\u2022\u2022\u2022\u2022':'')+'">')
   +(owner&&urlSet?'':'<button type="button" class="btn" id="sinkon">Use these</button> ')+'<button type="button" class="btn" id="sinkoff">Switch off here</button>'
   +'<span class="mut" id="sinkmsg" role="status"></span></div>'
-  +(deviceLine()?'<p class="mut" data-device-line data-meta>'+deviceLine()+'</p>':'')+'</div>';   /* a side note: last */
+  +(sinkRaw('cdhub.tapms')?'<p class="mut" data-tap-ms data-meta></p>':'')+(deviceLine()?'<p class="mut" data-device-line data-meta>'+deviceLine()+'</p>':'')+'</div>'+(setTimeout(tapMs),'');   /* a side note: last */
 }
 /* Decide: the records waiting on the owner, each with one action. A medicine ask shows the record; anything else opens Do at that item. */
 function pageDecide(){
@@ -7967,6 +8013,7 @@ function sopCardHtml(r){
 /* One check_log save, the same fields as a tap on The Board → Jobs. The queue keeps the request id, so a retry does not save twice. */
 var SAVE_MEM={};
 function saveMem(key,sig){ var m=SAVE_MEM[key]; if(!m||m.sig!==sig) m=SAVE_MEM[key]={sig:sig,rids:[],from:0}; return m; }
+function bldRest(f){ return BLDLazy.load(['keep-rest.js']).then(function(){ return f(BLDKeepRest); },function(){ return '; the rest not kept: try again once sent'; }); }   /* H6 */
 function pushCheckLog(logs, fields, res){ var n0=logs.length; pushCheckLog0(logs, fields, res);
  if(res&&res.status==='queued') for(var i=n0;i<logs.length;i++) logs[i]._queued=1; }   /* waiting for the owner's approval: shown here, not yet in the records (job evidence waits for the real row) */
 function pushCheckLog0(logs, fields, res){
@@ -7984,7 +8031,8 @@ async function sendPlans(memKey, plans, msg){
   var r=await sinkSend({table:'check_log',action:plans[i].action,fields:plans[i].fields,request_id:rid});
   last=r;
   if(r&&r.ok===false&&r.code==='DUPLICATE'){ pushCheckLog(logs,plans[i].fields,{id:r.duplicate_of||''}); added++; dupN++; mem.from=i+1; continue; }
-  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(r&&r.kept) kept.push(rid); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
+  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
+   if(r&&r.kept){ if(plans[i+1]) bad+=await bldRest(function(K){ return K.plans(plans,i,mem,r,kept); }); else kept.push(rid); } if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   pushCheckLog(logs, plans[i].fields, r.result||{}); added++; mem.from=i+1;
   if(r.result.status==='saved') ids=ids.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
   else if(r.result.status==='queued') queued=queued.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
@@ -8047,7 +8095,8 @@ async function sopChecked(btn){
   var rid=mem.rids[i]||sinkRid(); mem.rids[i]=rid; mem.from=i;
   if(msg){ msg.textContent='Saving '+(i+1)+' of '+plan.steps.length+'\u2026'; msg.setAttribute('data-rid', rid); }
   var r=await sinkSend({table:step.table,action:step.action,fields:fields,request_id:rid});
-  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
+  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
+   if(r&&r.kept&&plan.steps[i+1]) bad+=await bldRest(function(K){ return K.sop(plan,i,mem,typeId); }); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   var res=r.result||{};
   if(step.table==='check_type'){ typeId=res.id||typeId; (T['BLD-check_type.csv']||(T['BLD-check_type.csv']=[])).push(Object.assign({id:typeId}, fields)); }
   else (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push({id:res.id||'',check_type_id:fields.check_type_id,outcome:fields.outcome,how_recorded:fields.how_recorded,happened_at:fields.happened_at,note:fields.note||'',taken_at:res.at||fields.happened_at,taken_by:res.who||''});
@@ -8204,10 +8253,10 @@ function drawSopsBody(){
 }
 /* COMPLIANCE (under More). First screen: the breeder's own breeding rules (owner, 8 Nov 2026). Problems first, then the
    rules in force with history, then the box to add a change. Owner only; a change is a new dated row, never an edit. */
-/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of range, missing; missing only on
-   days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run, and the page says so.
-   A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates
-   counts for the new room; the room's own reading wins; linked readings are never averaged (lowest MIN, highest MAX). */
+/* Room temperatures, last N days (compliance.look_back_days; no row: not run, said so), best to worst: in range, Room empty
+   (never counted), out of range, missing (only on days a thermometer's need rows cover). A thermometer_id reading is its own line.
+   Linked rooms (BLDAreaLink.expand): an old room's reading counts for the new one in the link's dates; the room's own wins;
+   never averaged (lowest MIN, highest MAX). */
 function compReadings(){ var rd=T['BLD-area_reading.csv']||[], ln=T['BLD-area_link.csv']||[];
  return (typeof BLDAreaLink!=='undefined'&&ln.length)?BLDAreaLink.expand(rd,ln):rd; }
 var COMP_DAYS_KEY='compliance.look_back_days';
@@ -8317,7 +8366,7 @@ function bindPhotoReview(){
   if(b.hasAttribute('data-pr-amend')){ prAmend(li,x,msg); return; }
   b.disabled=true; msg.textContent='Saving…';
   var r;
-  if(b.hasAttribute('data-pr-check')) r=await prLinkAdd(x,'evidence_checked');
+  if(b.hasAttribute('data-pr-check')){ r=x.via?await prLinkAdd(x,'evidence'):{ok:true}; if(r.ok) r=await prLinkAdd(x,'evidence_checked'); }   /* via: its reading was removed, so link it first */
   else if(b.hasAttribute('data-pr-show')) r=await prLinkAdd(x,'inspector_view');
   else { var k=await sinkSend({action:'link_end',fields:{id:x.shown.id,to_date:todayISO(),reason:'Withdrawn from inspectors'},request_id:sinkRid()});
    r=k&&k.ok&&k.result&&k.result.status==='saved'?{ok:true}:{ok:false,msg:sinkMsg(k||{})};
@@ -8394,8 +8443,7 @@ function saveBlob(b,name){ var a=document.createElement('a'); a.href=URL.createO
 function medsExportV(){ return {T:T,dogs:CD.dogs||[],byId:CD._byId||{},kennel:kennelNow(),who:window.TOKEN?'Owner':'Staff',today:todayISO(),saveBlob:saveBlob,
  driveBlob:function(id){ if(!window.TOKEN) return Promise.reject(new Error('not signed in'));
   return driveGet(id).then(function(r){ if(!r.ok) throw new Error('Drive answered '+r.status); return r.blob(); }); }}; }
-/* An Export button in every dog's Medicines bar (added here, so the bar's own code is unchanged), and Export on the register.
-   The panel (meds-export-ui.js) loads on the first press, so the hub's first load is no heavier. */
+/* Export in each dog's Medicines bar and on the register; the panel (meds-export-ui.js) loads on first press. */
 function medsExportBtns(){ Array.prototype.forEach.call(document.querySelectorAll('.meds .med-bar'),function(bar){ if(bar.querySelector('[data-med-act="export"]')) return;
  var b=document.createElement('button'); b.type='button'; b.className='btn'; b.setAttribute('data-med-act','export'); b.textContent='Export\u2026';
  var sum=bar.querySelector('[data-k="med-sum"]'); if(sum) bar.insertBefore(b,sum); else bar.appendChild(b); }); }
@@ -8565,10 +8613,7 @@ document.addEventListener('click',async function(ev){
   donePhotoHub(key,res);
  } else { b.disabled=false; b.textContent='Done today'; var kept=r&&r.kept?evAfter(key,v.today,[],[r.requestId]):''; var p=document.createElement('p'); p.className='msg bad'; p.setAttribute('data-jcal-msg',''); p.textContent=sinkMsg(r||{},'')+kept; b.closest('.jcal').appendChild(p); }
 });
-/* Import missing records (Compliance): one tab of the template sheet as CSV. gaps-import.js sorts every row (to import,
-   already on file, not filled in, problem); nothing is saved before the press. Saves go through the outbox in the Import
-   lane (SINK_BULK), up to SINK_MANY_MAX at a time, so plain adds go as one list save. A row not saved stays ready, and the
-   checked file stays, so Import can be pressed again. */
+/* Import missing records (Compliance): gaps-import.js sorts the CSV; saves go in the Import lane (SINK_BULK); a row not saved stays ready. */
 var GAPS={plan:null,busy:false,stop:false,msg:'',version:''};
 /* The save script's status (?status=1: no code, no data); {} = no answer, so nothing is imported. Location reads its
    version (gaps-import.js LOCATION_MIN), import-ui.js its table switches. */
@@ -8577,10 +8622,13 @@ function gapsStatus(){
   return fetch(u+'?status=1',{method:'GET',redirect:'follow'}).then(function(r){ return r.json(); }).then(function(j){ return j||{}; }).catch(function(){ return {}; }); };
  var wait=new Promise(function(ok){ setTimeout(function(){ ok({}); },15000); });
  return Promise.race([(SINK_RE.test(sinkGet(SINK_URL_KEY))?Promise.resolve():Promise.resolve(saveUrlLoad()).catch(function(){})).then(ask),wait]); }
-function gapsLoad(src,name){ return window[name]?Promise.resolve(window[name]):new Promise(function(ok){ var s=document.createElement('script'); s.src=src; s.onload=function(){ ok(window[name]||null); }; s.onerror=function(){ ok(null); }; document.head.appendChild(s); }); }
+/* one load per file: a call while it is on its way shares that promise (Bugbot via the overseer 17 Dec 2026); a failed load can be tried again */
+var GL={};
+function gapsLoad(src,name){ return window[name]?Promise.resolve(window[name]):GL[src]||(GL[src]=new Promise(function(ok){ var s=document.createElement('script'); s.src=src; s.onload=function(){ if(!window[name]) delete GL[src]; ok(window[name]||null); }; s.onerror=function(){ delete GL[src]; ok(null); }; document.head.appendChild(s); })); }
 function gapsV(){ var v=jobsV();
  v.rooms=CD.allAreas||[]; v.subjects=CD.dogs||[]; v.litterList=(CD.litters||[]).map(function(l){ return {id:l.id,name:litName(l)}; });
  v.presenceType=presenceType; v.presenceOn=function(d,sid){ return !!presenceForDog(d,sid); };
+ v.ownerImport=true; v.presenceFirst=presenceFirst;   /* owner only (More > Import and export): a day before a job's first row uses its earliest row */
  v.tempImport=window.BLDTempImport; v.tempAreas=v.rooms.map(function(a){ return {id:a.id,code:a.code,label:a.cabin}; });
  v.occupancy=T['BLD-occupancy.csv']||[]; v.items=T['BLD-items.csv']; v.scriptVersion=GAPS.version;
  v.thermos=T['BLD-thermometer.csv']||[]; v.readings=T['BLD-area_reading.csv']||[]; v.isoAt=isoAt;   /* nowHour: gaps-import.js */
@@ -8683,8 +8731,7 @@ function evBack(){ var t='|'+todayLondon(); PQ.forEach(function(j){ if(!j.hold||
 /* Required and none added: say so beside the photo control and do not save. true = stop. */
 function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PICK[id]||[]).length) return false;
  evSay(id,'Add a photo first: this job needs one.'); return true; }
-/* After a Done save: ids = the rows saved now, rids = request ids of saves kept on this phone. The photos go to the photo
-   outbox and the picker empties. Returns the words to add to the line ('' when there were none). */
+/* After a Done save: ids = rows saved now, rids = saves kept here. Photos go to the photo outbox; returns words for the line. */
 function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean); awaits=(awaits||[]).filter(Boolean);
  if(!ph.length||(!ids.length&&!rids.length&&!awaits.length)) return '';
  delete EV_PICK[id]; evRedraw(id);
@@ -8733,7 +8780,7 @@ function ckrMissedHtml(x){ var m=x.missed||[]; if(!m.length) return '';
   return '<li data-ckr-miss><b>'+esc(l.check)+'</b> \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+esc(l.subject)+'</a>':esc(l.subject))+': '+esc(l.when)+' <span class="mut">('+l.count+' day'+(l.count===1?'':'s')+')</span></li>'; }).join('')+'</ul>'; }
 function ckrListHtml(R,x){ return ckrListHtml1(R,x)+ckrMissedHtml(x); }
 function ckrListHtml1(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
- if(!x.lines.length) return '<p class="mut" data-ckr-empty>No checks recorded this month. Checks are done in the staff app, or with Done today on the calendars at the top of this page.</p><p><button type="button" class="cb" data-ckr-tocal>Go to the calendars</button></p>';
+ if(!x.lines.length) return '<p class="mut" data-ckr-empty>No checks recorded this month. Checks are done in the staff app, or with Done today on the calendars under Needs you.</p><p><button type="button" class="cb" data-ckr-tocal>Go to the calendars</button></p>';
  return '<ul class="ctl" data-ckr-lines>'+x.lines.map(function(l){ var d=l.sid&&(CD._byId||{})[l.sid];
   return '<li data-ckr-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time?' '+esc(l.time):l.part?' '+esc(l.part):'')+'</b> '+c(l,'check')+' \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+c(l,'subject')+'</a>':c(l,'subject'))
    +': '+c(l,'result')+(l.note?' <span class="mut">'+esc(l.note)+'</span>':'')+(l.by?' <span class="mut">by '+esc(l.by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
@@ -8782,38 +8829,46 @@ function pageCompliance(){
  da.forEach(function(x){ probs.push({who:x.dam,t:'Mated too young',s:'Mated '+dmy(x.on)+(x.est?spT(' (estimated from the {g}, no mating row)'):'')+', born '+dmy(x.dob)+'. Your rule: '+x.months+' months.'}); });
  lc.forEach(function(x){ probs.push({who:x.dam,t:spT('Too many {g}s'),s:capFirst(spT('{g} '))+x.n+' ('+litName(x.litter)+', '+dmy(litDob(x.litter))+'). Your rule: '+x.max+'.'}); });
  var h='<h2>Compliance</h2><p class="sub help">Data checks, your rules and room limits.</p>';
- h+=jobCalHtml();
  var asAt=/^\d{4}-\d{2}-\d{2}$/.test(COMP.asAt)&&COMP.asAt<=today?COMP.asAt:today, past=asAt!==today;
  h+='<div class="frow" id="asAtRow"><label for="compAsAt">What was true on</label> <input id="compAsAt" type="date" max="'+today+'" value="'+asAt+'">'
   +(past?' <button type="button" class="btn" id="compAsAtToday">Back to today</button>':'')+'</div>'
   +(past?'<p class="mut" id="asAtNote">Showing '+esc(dmy(asAt))+'.</p>':'');
- h+=compUrgentHtml(today)+compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt);
- h+=checksCard();
+ var rec=compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt)+checksCard(), need=compUrgentHtml(today);
  var pb='';
  if(da.unest&&breedRuleRows('min_dam_age_months').length) pb+='<p id="damAgeUnest"><span class="pill w">not set</span> Days from mating to due date \u00b7 '+da.unest+spT(' {g}')+(da.unest===1?'':'s')+' with no mating row not checked for the youngest age.</p>';
  pb+=probs.length?'<ul class="notes" data-calm="off">'+probs.map(function(p){ return '<li><b><a href="#/dogs/'+esc(p.who)+'" data-dog-link>'+esc(nameOf(p.who)||p.who)+'</a></b> — '+esc(p.t)+'<br><span class="mut">'+esc(p.s)+'</span></li>'; }).join('')+'</ul>'
    :(BREED_RULES.some(function(b){ return breedRuleRows(b[0]).length; })?'<p class="mut">Nothing breaks the rules you have set.</p>':'');
- h+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
+ need+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
  var rl=roomAudit(today), cl=closedAudit(today), clBad=cl.filter(function(x){ return x.dogs; });
- h+=compFold('compRooms','rooms','Room limits'+cntPill(rl.over.length+clBad.length),''
+ var rooms=compFold('compRooms','rooms','Room limits'+cntPill(rl.over.length+clBad.length),''
   +(rl.over.length?'<ul class="notes" data-calm="off">'+rl.over.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+(x.reasons.length?'<br><span class="mut">Reason given: '+esc(x.reasons.join('; '))+'</span>':'<br><span class="mut">No reason recorded</span>')+'</li>'; }).join('')+'</ul>':'<p class="mut">No room is over its limit.</p>')
   +(rl.unknown.length?'<p><span class="pill w">'+rl.unknown.length+' cannot be checked</span></p><ul class="notes" data-calm="off">'+rl.unknown.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'</li>'; }).join('')+'</ul>':'')
   +(cl.length?'<ul class="ctl" data-k="closed">'+cl.map(function(x){ return '<li data-room="'+esc(x.areaId)+'" data-state="'+(x.dogs?'bad':(x.shut?'shut':'open'))+'">'+(x.dogs?'<span class="pill no">in use</span> ':'')+'<b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'<br><span class="mut">Rule: closed while '+esc(x.whenLabel)+' is in use, from '+esc(dmy(x.from))+(x.src&&hideSource(x.src)?' ('+esc(hideSource(x.src))+')':'')+'</span></li>'; }).join('')+'</ul>':'')
   +'<p><a href="#/areas">Open Areas</a></p>');
- h+=BLDJobsView.complianceHtml(compJobsV(),cntPill);
- h+=compTempsHtml()+compPhotosHtml()+compMedsHtml()+compChecksRegHtml();
- if(typeof CDItems!=='undefined') h+=CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO());   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
- h+=compRulesHtml(today);
- h+=compFold('compAdd','add','Add a rule or a change',''
+ need+=BLDJobsView.complianceHtml(compJobsV(),cntPill)+rooms+jobCalHtml();
+ rec+=compTempsHtml()+compPhotosHtml();
+ var regs=compMedsHtml()+compChecksRegHtml();
+ var itm=typeof CDItems!=='undefined'?CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO()):''; rec+=itm;   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
+ var rules=compRulesHtml(today)+compFold('compAdd','add','Add a rule or a change',''
   +'<p class="mut help">A change starts after the last version\u2019s date. Only the owner can save.</p>'
   +'<div class="frow"><select id="brKey"><option value="">choose a rule…</option>'+BREED_RULES.concat(SETTING_RULES).map(function(b){ return '<option value="'+b[0]+'">'+esc(spT(b[1]+' ('+b[2]+')'))+'</option>'; }).join('')+'</select> '
   +'<input id="brVal" type="number" inputmode="numeric" min="1" max="999" step="1" placeholder="number" aria-label="number" style="width:7em"> '
   +'<input id="brFrom" type="date" value="'+today+'" aria-label="in force from"> '
   +'<input id="brSrc" type="text" placeholder="source, e.g. licence condition" aria-label="source" style="min-width:14em"> '
   +'<button type="button" id="brSave">Save rule</button></div><p id="brMsg" class="mut" aria-live="polite"></p>');
- h+=compRehearsalHtml()+compAccessHtml()+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
- return h;
+ var recN=+((/pill no">(\d+)/.exec(itm)||[])[1]||0); rec.replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ recN+=+d; });
+ return h+compGroups([['Needs you',need],['Records',rec,recN],['Registers',regs],['Rules',rules],['Visits & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
 }
+/* long page in groups (owner 17 Dec 2026): drawn at once; the Show select fills its slot later, no redraw */
+var SMW={};
+function secSlot(id,L,o){ SMW[id]=[L,o]; if(window.SectionMenu) return SectionMenu.jump(L,Object.assign({id:id+'Sel'},o)); secFill(); return ''; }
+/* not loaded (19 Dec 2026): Back to menu goes there and loads it again */
+function secFill(f){ gapsLoad('../section-menu.js','SectionMenu').then(function(M){ for(var k in SMW){ var s=document.querySelector('[data-sm-slot="'+k+'"]'); if(s&&!s.querySelector(M?'select':'select,p')) s.innerHTML=M?M.jump(SMW[k][0],Object.assign({id:k+'Sel'},SMW[k][1])):'<p class="mut" tabindex="-1">The menu did not load.</p>'; } if(f&&f.isConnected) (f.querySelector('select')||f.firstChild).focus(); }); }
+document.addEventListener('click',function(e){ var b=!window.SectionMenu&&e.target.closest&&e.target.closest('[data-sm-back]'); if(b&&(b=document.querySelector('[data-sm-slot="'+b.getAttribute('data-sm-back')+'"]'))){ b.scrollIntoView(); secFill(b); } });
+function cntPill0(c){ return '<span class="cnt'+(String(c).length>2?' wide':'')+'">'+c+'</span>'; }
+function compGroups(G,id){ id=id||'cg'; var n=function(x){ var t=0; String(x).replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ t+=+d; }); return t; };
+ return '<div data-sm-slot="'+id+'">'+secSlot(id,G.map(function(g,i){ return [g[0],'#'+id+(i+1)]; }))+'</div>'
+  +G.map(function(g,i){ return '<h3 class="cg" id="'+id+(i+1)+'">'+esc(g[0])+' '+cntPill0(g[2]!=null?g[2]:n(g[1]))+'</h3>'+g[1]+'<button type="button" class="btn quiet" data-sm-back="'+id+'">Back to menu</button>'; }).join(''); }
 /* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
    "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
    with a dog in it, a room over its limit, a temperature out of range today. Overdue crucial requirements join when
@@ -9194,7 +9249,7 @@ function sinkSwitches(){
  var u=sinkGet(SINK_URL_KEY);
  if(!SINK_RE.test(u)) return Promise.resolve(null);   /* no save address yet: not asked, not an error */
  var ask=fetch(u+'?status=1',{method:'GET',redirect:'follow'}).then(function(r){ return r.json(); }).then(function(j){
-   if(!j||!Array.isArray(j.switches)) throw new Error('no switches'); SW.list=j.switches; SW.at=Date.now(); SW.err=false; return SW.list; });
+   if(!j||!Array.isArray(j.switches)) throw new Error('no switches'); SW.list=j.switches; SW.ver=j.version; SW.at=Date.now(); SW.err=false; return SW.list; });
  var wait=new Promise(function(ok,no){ setTimeout(function(){ no(new Error('timeout')); },15000); });
  SW.busy=Promise.race([ask,wait]).catch(function(){ SW.err=true; return null; }).then(function(x){ SW.busy=null; return x; });
  return SW.busy; }
@@ -9467,7 +9522,7 @@ function go(id,push){
 }
 function goBody(id,push){
  var keepY=(push===false&&SHOWN===String(id||''))?window.scrollY:0;   /* redraw of the same page keeps its place */
- var prevShown=SHOWN, leaveY=window.scrollY; pill(); SHOWN=LOAD.state==='ok'?String(id||''):''; chipsDraw('');   /* a page drawn before the rows land is not kept: the start row decides once they do */
+ var prevShown=SHOWN, leaveY=window.scrollY; pill(); SHOWN=LOAD.state==='ok'?String(id||''):''; if(LOAD.state!=='ok') chipsDraw('');   /* a page drawn before the rows land is not kept: the start row decides once they do */
  var full=String(id||''), qi=full.indexOf('?');
  if(qi>0){ if(full.slice(0,qi)==='admin'&&typeof AdminView!=='undefined') AdminView.query(full.slice(qi+1)); full=full.slice(0,qi); id=full; }   /* #/admin?visit_tag= opens that visit */
  var sub=null, m=/^(\w+)\/([\w.%-]+)$/.exec(full);
@@ -9509,11 +9564,10 @@ function goBody(id,push){
  if(medGo) CD._medGo={month:{jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,med:0}[sub], token:sub};
  else if(id==='dogs') CD._medGo=null;
  cdIn(true);
- navPatch();
  if(id==='breed'&&sub&&typeof BBHubView!=='undefined') BBHubView.open(sub);   /* #/breed/<dog id> opens that dog */
  if(id==='enquiries'&&typeof CDEnquiries!=='undefined') CDEnquiries.open(sub||'home');
  /* A read up to COMP_FRESH_MS old is shown at once with its time; an older one is read again first. */
- if(LIVE_PAGES[id]&&!LOAD.copy&&!READING&&readAgeMs()>COMP_FRESH_MS&&TOKEN&&Date.now()<TOKEN_EXP){ load(); return; }
+ if(LIVE_PAGES[id]&&!LOAD.copy&&!READING&&readAgeMs()>COMP_FRESH_MS&&TOKEN&&Date.now()<TOKEN_EXP){ navPatch(); load(); return; }
  var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'?LOAD.later:'');
  var lzErr='';
  if(!wait){ var lz=lazyWait(id); if(lz&&lz.err){ wait='err'; lzErr='This page could not load: '+lz.err; } else if(lz) wait='loading'; }
@@ -9521,9 +9575,10 @@ function goBody(id,push){
   main.innerHTML='<div class="card" id="cdWait" style="margin-top:24px"><h2 class="hx4">'+esc(label(id))+'</h2>'
    +(wait==='err'?'<p>'+(lzErr?esc(lzErr):'These records could not be read. '+esc(LOAD.laterErr||''))+'.</p><p class="cd-retry"><button data-reload="1">Try again</button></p>'
     :'<p class="mut">'+(wait==='live'?'Reading the live records. This page shows the copy on this device only when it is under 5 minutes old.':'Getting these records ready…')+'</p>')+'</div>';
-  navCurrent(id);
+  navPatch(); navCurrent(id);
   chipsDraw(id); goPush(id,sub,full,push,prevShown,leaveY); return;   /* the wait card is a stop on Back too */
  }
+ navPatch();
  main.innerHTML=(LOAD.stale?'<p class="card acc4" role="status" style="margin-top:16px">Showing the copy on this device ('+esc(agoText(LOAD.storedAt))+'). The live read failed on '+esc(LOAD.staleWhat||'the records')+': '+esc(LOAD.stale)+'. <button data-reload="1">Try again</button></p>':'')+(LOAD.soft?'<div class="card acc4" role="status" data-soft-read style="margin-top:16px"><p style="margin:0">'+esc(LOAD.soft)+' <button data-reload="1">Try again</button></p>'+softWhich(LOAD.softList)+'</div>':'')+PAGES[id]();
  if(id==='enquiries'&&typeof CDEnquiries!=='undefined') CDEnquiries.bind(main, enqV());
  if(id==='breed') loadDogPhotos();

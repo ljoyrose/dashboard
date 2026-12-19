@@ -25,7 +25,7 @@ async function setUp(page, guard, o) {
   });
   const w = guard.world;
   put(w, 'BLD-area_reading.csv', csv('id,tenant_id,area_id,taken_at,period_start,min_c,max_c,spot_c,taken_by,corrects_id', [
-    'rdg-1,t,area-1,2026-11-29T09:00:00Z,2026-11-29T00:00:00Z,17.5,23.9,,Sample Staff A,',
+    o.removed ? 'rdg-1b,t,area-1,2026-11-29T18:20:00Z,2026-11-29T00:00:00Z,16.8,19.3,,Sample Staff A,rdg-1' : 'rdg-1,t,area-1,2026-11-29T09:00:00Z,2026-11-29T00:00:00Z,17.5,23.9,,Sample Staff A,',
     'rdg-2,t,area-1,2026-11-29T16:00:00Z,2026-11-29T12:00:00Z,18.0,22.0,,Sample Staff A,']));
   put(w, 'BLD-files.csv', csv('id,tenant_id,kind,drive_file_id,url,mime,taken_on', ['fil-1,t,photo,DRIVEthermoPhoto1,,image/jpeg,2026-11-29', 'fil-2,t,photo,DRIVEthermoPhoto2,,image/jpeg,2026-11-29']));
   put(w, 'BLD-links.csv', csv('id,tenant_id,from_table,from_id,to_table,to_id,role,sort,note,from_date,to_date,source,set_by,set_on,end_reason', [
@@ -86,4 +86,30 @@ test('without an owner sign-in the photos are listed with their state but no but
   await expect(box.locator('[data-pr-item="rdg-2|fil-2"]')).toHaveAttribute('data-pr-state', 'shown');
   await expect(box.locator('[data-pr-item] button')).toHaveCount(0);
   expect(sent).toHaveLength(0);
+});
+
+// 17 Dec 2026 (P1): a correction removed the reading its photo was kept with (rdg-1 is gone; rdg-1b corrects it). The photo
+// shows under the reading in force, and Matches photo first gives that reading its own evidence link, so the inspector's
+// gates (all three links on one reading) can open later.
+test('@regression a photo kept with a reading a correction removed shows under the reading in force; Matches photo links it there first', async ({ page, guard }) => {
+  const { sent, box } = await setUp(page, guard, { removed: true });
+  const one = box.locator('[data-pr-item="rdg-1b|fil-1"]');
+  await expect(one).toHaveAttribute('data-pr-state', 'unchecked');
+  await expect(one).toContainText('16.8–19.3');
+  await one.getByRole('button', { name: 'Matches photo' }).click();
+  await expect(box.locator('[data-pr-item="rdg-1b|fil-1"]')).toHaveAttribute('data-pr-state', 'checked');
+  expect(sent.map((b) => [b.action, b.fields.from_id, b.fields.role, b.fields.to_id])).toEqual([['link_add', 'rdg-1b', 'evidence', 'fil-1'], ['link_add', 'rdg-1b', 'evidence_checked', 'fil-1']]);
+  await expect(box.locator('[data-pr-item$="|fil-1"]')).toHaveCount(1);   // listed once, under the reading in force
+});
+
+// 17 Dec 2026 (OV13): photo-review.js loads with Compliance, not on the hub's first open (the first load may not grow).
+test('@regression photo-review.js is not fetched until Compliance opens, and Temperature photos still shows', async ({ page, guard }) => {
+  const got = [];
+  page.on('request', (r) => { if (/\/photo-review\.js(\?|$)/.test(r.url())) got.push(r.url()); });
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForLoadState('load');
+  expect(got, 'not on first open').toEqual([]);
+  await page.evaluate(() => go('compliance'));
+  await expect(page.locator('#compPhotos')).toBeVisible();
+  expect(got.length).toBe(1);
 });

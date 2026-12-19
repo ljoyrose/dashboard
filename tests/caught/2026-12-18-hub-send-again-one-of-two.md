@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A photo waiting on two refused saves must go with the one sent again and stay aside for the other | "Send again for one of two refused saves lets the photo go with that save" (tests/mocked/cdhub-send-again-photo.spec.js) |

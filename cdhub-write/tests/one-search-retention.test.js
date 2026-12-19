@@ -31,14 +31,14 @@ test('a warm room reading asks no file\'s change time on its own @regression', (
   });
 });
 
-test('the reading still uses a retention period edited by hand (same freshness)', () => {
+test('the reading uses a retention period edited by hand within 10 minutes (1.5.100: change times shared 10 minutes)', () => {
   const env = envR();
   assert.equal(post(env, req(env, {})).ok, true);
   const got = [], real = env.ctx.retentionYears_;
   env.ctx.retentionYears_ = function () { const y = real.apply(this, arguments); got.push(y); return y; };
   const f = env.file(env.ctx.BLD.RETENTION_FILE)[0];
   f.content = f.content.replace(',temperature,2,', ',temperature,1,');
-  env.nowMs += 60000;
+  env.nowMs += 600000;
   assert.equal(post(env, req(env, { fields: { area_id: 'area-t2', min_c: '21.4', max_c: '24.1' } })).ok, true);
-  assert.ok(got.length >= 1 && got.every((y) => y === 1), 'the edited period on the very next reading: ' + got.join(','));
+  assert.ok(got.length >= 1 && got.every((y) => y === 1), 'the edited period within 10 minutes: ' + got.join(','));
 });

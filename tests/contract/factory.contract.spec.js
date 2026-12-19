@@ -16,11 +16,18 @@ const { build } = require('../fixtures/factory/state.js');
 const state = () => JSON.parse(JSON.stringify(build(Date.now())));
 const check = (s) => checkState('af-state.json', E, s);
 
+/** The owner's tag key, from config.js the same way the page builds OWN: no owner names in tests. */
+function ownKey() {
+  const noop = () => {}, w = { addEventListener: noop };
+  vm.runInContext(fs.readFileSync(path.join(REPO, 'config.js'), 'utf8'), vm.createContext({ window: w, self: w, document: { addEventListener: noop, documentElement: {} }, navigator: {}, location: {} }));
+  return String(((w.DASH_CONFIG || {}).money || {}).owner || '').split('@')[0].toLowerCase();
+}
+
 /** The page's own list readers (allTasks, apps, mine, decisions), run on a state in a sandbox. */
 function pageLists(s) {
   const html = fs.readFileSync(path.join(REPO, 'factory', 'index.html'), 'utf8');
   const names = ['allTasks', 'apps', 'isOpen', 'mine', 'decisions', 'queuedN', 'stuck'];
-  const ctx = vm.createContext({ Date, JSON, String, Object, Array, S: s });
+  const ctx = vm.createContext({ Date, JSON, String, Object, Array, S: s, OWN: ownKey() });
   vm.runInContext(names.map((n) => extractFn(html, n)).join('\n') + '\nthis.__fns = {' + names.join(',') + '};', ctx);
   return ctx.__fns;
 }
