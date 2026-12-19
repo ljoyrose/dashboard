@@ -1,6 +1,7 @@
 // DashKit.sections (toolkit.js): one shared lazy hook for long pages in groups (the owner, 17 Dec 2026). section-menu.js loads
-// once on first need; until then, or if it never loads, every group shows in order under a plain title. When it arrives,
-// SectionMenu.up() turns those titles into the menu where they stand: no redraw, so typing, focus and a press all stay.
+// once on first need and the page redraws; until then, or if it never loads, every group shows in order under a plain title.
+// Since #1515 there is no redraw: when it arrives, SectionMenu.up() turns those titles into the menu where they stand, so
+// typing, focus and a press all stay.
 const { test, expect } = require('../support/test');
 
 const G = [['Alpha & <b>', '<p><span class="cnt">2</span><span class="cnt need">3</span></p>'], ['Beta', '<p>b</p>', 0, ' need']];
@@ -47,6 +48,11 @@ test('if section-menu.js cannot load: every group still shows under its title, a
   expect(await page.evaluate(() => window.__redrawn || 0)).toBe(0);
 });
 
+// History (the redraw these guarded is gone since #1515):
+// Bugbot on #1491/#1492/#1490 (17 Dec 2026): the redraw when section-menu.js arrives must not wipe typing, must still happen
+// once the box is left, and must not rebuild a page that no longer shows the plain-title fallback.
+// Bugbot on #1489 (19 Dec 2026): during blur the focus is still "body", so the redraw ran at once. It could swallow the click
+// that left the box, and it did not see a move into a second box.
 // Bugbot on #1490 (19 Dec 2026): a redraw when section-menu.js arrived could lose a press already under way (only typing
 // held it off). Now nothing is redrawn: the page's own nodes stay, so typing, focus and a press all survive.
 // A bare page on the site with only toolkit.js, so nothing else on the page moves the focus.

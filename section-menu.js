@@ -3,8 +3,9 @@
 // It builds HTML: a "Show [a group…]" select that jumps to one group, a heading per group with its count, and a Back to
 // menu button (type=button, safe inside a form) at the end of each group. The select goes back to "a group…" after each
 // jump, so the same group can be chosen again. ONE delegated document listener, added when this file loads, does the
-// jumping: the page only inserts the HTML, and re-rendering is safe. No styles of its own beyond the select's height and
-// 16px text (phone rules): it uses the page's .frow, .cnt and .btn classes. No page assumptions.
+// jumping: the page only inserts the HTML, and re-rendering is safe. No styles of its own beyond the select's 44px / 16px
+// (phone rules): it uses the page's .frow, .cnt and .btn classes. No page assumptions.
+// Since #1515 that 44px is the house control height instead: 36px with a mouse, 44px on touch or a phone (SIZE below).
 // Load it lazily; until it loads, show each group's HTML one after another.
 //
 // API (frozen; an addition needs the overseer's OK):
