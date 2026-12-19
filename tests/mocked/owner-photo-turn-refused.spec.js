@@ -170,3 +170,18 @@ test('photo turn: a later saved turn keeps its Saved message when an earlier kep
   await expect(card.locator('[data-photo-msg]')).toHaveText('\u2713 Saved');
   await expect(img).toHaveAttribute('data-rot', '270');
 });
+
+// An arrow press starts no save, so a kept turn answered later still writes its reason on the card.
+test('photo turn: an arrow press after a kept turn still shows that turn\'s refusal @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the turn is kept with no signal on purpose
+  const { net, card, img, save } = await open(page, guard, { ok: false, code: 'INVALID', message: 'The value is not allowed.' });
+  net.down = true;
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText(/Not sent yet/);
+  net.down = false;
+  await card.locator('[data-turn="1"]').click();
+  await expect(img).toHaveAttribute('data-rot', '270');
+  await page.evaluate(() => hubFlush());
+  await expect(img).toHaveAttribute('data-rot', '90');
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Not turned: The value is not allowed.');
+});

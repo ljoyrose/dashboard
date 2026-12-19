@@ -4800,12 +4800,12 @@ document.addEventListener('click',async function(ev){
  var wrap=t.closest('[data-turn-file]'), card=t.closest('article.dc'), img=card&&card.querySelector('img.dogphoto');
  var msg=card&&card.querySelector('[data-photo-msg]'), save=wrap.querySelector('[data-turn-save]'), file=wrap.getAttribute('data-turn-file');
  if(!img) return;
- if(msg) delete msg.dataset.turnRid;   /* newer press owns it (19 Dec 2026) */
  var now=photoTurn(img.getAttribute('data-photo-id'));
  if(t.hasAttribute('data-turn')){
   var next=BLDPhotos.turned(+img.getAttribute('data-rot')||0,+t.getAttribute('data-turn'));
   applyTurn(img,next); save.hidden=(next===now); if(msg) msg.textContent=''; return;
  }
+ if(msg) delete msg.dataset.turnRid;   /* a newer save owns it (19 Dec 2026) */
  var want=+img.getAttribute('data-rot')||0, day=todayLondon(), key=BLDPhotos.rotateKey(file), rid=sinkRid();
  /* arrows wait for the save (19 Dec 2026) */
  var dis=function(v){ [].forEach.call(wrap.querySelectorAll('button'),function(b){ b.disabled=v; }); }; dis(true); if(msg) msg.textContent='Saving\u2026';
