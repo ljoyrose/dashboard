@@ -299,6 +299,7 @@
   function cnt(n, need) { return '<span class="cnt' + (need && n ? ' need' : '') + (String(n).length > 2 ? ' wide' : '') + '">' + esc(String(n)) + '</span>'; }
   // Money: tabular figures; a negative keeps its minus sign and wears a rose ring marker, never red words.
   function cash(v, dp) { var t = esc(gbp(v, dp)); return v != null && !isNaN(v) && v < 0 ? '<span class="neg">' + t + '</span>' : t; }
+  // Friendly empty state with a small green-ring check.
   function empty(text) { return '<p class="empty">' + esc(text) + '</p>'; }
   function src(name, m) {
     var bits = [];
@@ -882,6 +883,7 @@
     if (!a || e.defaultPrevented || a.getAttribute('href') !== location.hash) return;
     e.preventDefault(); render(); window.scrollTo(0, 0);
   });
+  // Skip link: jump to the content without changing the #/ address.
   document.addEventListener('click', function (e) {
     var k = e.target.closest && e.target.closest('[data-skip]');
     if (!k) return;
@@ -910,6 +912,7 @@
   var restored = restoreShared();
   render();
   if (restored) { startTimer(); load(); }
+  // Another tab signed in, refreshed the token, or signed out.
   DashAuth.onChange(function (saved) {
     if (!saved || !DashAuth.hasScope(saved, SCOPE)) { if (signedIn) signOut(true); return; }
     var wasIn = signedIn && accessToken;
