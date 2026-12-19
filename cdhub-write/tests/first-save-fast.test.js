@@ -420,3 +420,31 @@ test('a pre-check read that fails for any other reason than a full grid still fi
   assert.equal(env.threw, 1, 'the two-row read failed once');
   assert.ok(env.rows(LOG).some((row) => row[0] === 'clg-byhand3'), 'the row added by hand is still there');
 });
+
+test('a write mark that cannot be put is never removed, so a copy kept while the mark had lapsed is not taken as current @regression', () => {
+  const env = build({ nowMs: Date.UTC(2026, 11, 18, 10, 0) });
+  const gk = 'lkgen:' + LOG;
+  env.cache[gk] = '1766052000000.5';   // the before-write mark of a write in this lock
+  const real = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = () => Object.assign({}, real(), {
+    putAll: () => { throw new Error('pretend cache error'); },
+    put: () => { throw new Error('pretend cache error'); }
+  });
+  env.ctx.WROTE_ = {}; env.ctx.WROTE_[LOG] = 1; env.ctx.LOCK_PUTS_ = {};
+  env.ctx.store_marksAfterWrite_();
+  env.ctx.CacheService.getScriptCache = real;
+  assert.equal(env.cache[gk], '1766052000000.5', 'the before-write mark stands (never read as 0)');
+});
+
+test('a look that read a before-write mark leaves no nothing-waits mark; a finished write mark is kept @regression', () => {
+  const env = build({ nowMs: Date.UTC(2026, 11, 18, 10, 0) });
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  const gk = 'lkgen:' + PEND;
+  delete env.cache['moves:none'];
+  env.cache[gk] = '1766052000000.5';   // a write to the queue may be landing now
+  env.ctx.movesLook_();
+  assert.equal(env.cache['moves:none'], undefined, 'no mark while a write may be in flight');
+  env.cache[gk] = 'w1766052000001.5';   // that write is done
+  env.ctx.movesLook_();
+  assert.equal(env.cache['moves:none'], 'w1766052000001.5');
+});

@@ -99,7 +99,7 @@ function doPost(e) {
     if (!movesGot || movesGot[MOVES_NONE_KEY_] == null || movesGot[MOVES_NONE_KEY_] !== movesGen) {
       var movesOut = null;
       try { movesOut = applyWaitingOccupancyMoves_(); } catch (ex) { Logger.log('applyWaitingOccupancyMoves_: ' + (ex && ex.message)); }
-      if (movesCache && movesGot && movesOut && movesOut.waiting === 0) { try { movesCache.put(MOVES_NONE_KEY_, movesGen, MOVES_NONE_S_); } catch (ex) { /* only a speed-up */ } }
+      if (movesCache && movesGot && movesOut && movesOut.waiting === 0 && movesMarkDone_(movesGen)) { try { movesCache.put(MOVES_NONE_KEY_, movesGen, MOVES_NONE_S_); } catch (ex) { /* only a speed-up */ } }
       timing_('room_moves', Date.now() - tMoves);
     }
     try {

@@ -141,10 +141,10 @@ function store_marksAfterWrite_() {
   if (!n) return;
   try { CacheService.getScriptCache().putAll(o, 21600); } catch (e) {
     // the marks are the safety: if the batch fails, each is put on its own
-    // 1.5.103 (review 19 Dec 2026): a write mark that cannot be put is removed instead, and for the approvals queue the
-    // nothing-waits mark too, so a look that read the queue before this row landed cannot leave a mark that still matches
+    // 1.5.103 (review 19 Dec 2026): a write mark that cannot be put is NOT removed (a missing mark reads as '0' and could
+    // match a copy kept while the mark had lapsed): the before-write mark stands, which no look stores as nothing-waits
+    // (Sink.gs movesMarkDone_). For the approvals queue the nothing-waits mark is also removed.
     Object.keys(o).forEach(function (k) { try { CacheService.getScriptCache().put(k, o[k], 21600); } catch (e2) {
-      try { CacheService.getScriptCache().remove(k); } catch (e3) { /* the before-write mark stands */ }
       if (k === movesGenKey_()) { try { CacheService.getScriptCache().remove(MOVES_NONE_KEY_); } catch (e4) { /* it lapses in 6 hours */ } }
     } });
   }

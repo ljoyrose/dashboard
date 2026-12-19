@@ -1209,6 +1209,9 @@ function sinkPendingList_() {
 // (was 15 minutes) of the last look, or on the next save after any script write to the queue.
 var MOVES_NONE_KEY_ = 'moves:none', MOVES_NONE_S_ = 21600;
 function movesGenKey_() { return 'lkgen:' + BLD.PENDING_FILE; }
+// 1.5.103 (review 19 Dec 2026): a write mark is set before a write and again ('w' first) once it is done, before the lock
+// is released. A look that read a before-write mark may have read the queue before the row landed, so it leaves no mark.
+function movesMarkDone_(gen) { return gen === '0' || String(gen).charAt(0) === 'w'; }
 function applyWaitingOccupancyMoves_() {
   if (!saveEnabled_()) return { applied: 0, waiting: null };
   var spec = TABLES.occupancy;
@@ -1257,7 +1260,7 @@ function movesLook_() {
   try { p = loadPending_(); } catch (e) { return null; }
   if (!p || !p.records) return null;
   var ids = waitingMoveIds_(p, spec);
-  if (!ids.length) c.put(MOVES_NONE_KEY_, gen, MOVES_NONE_S_);
+  if (!ids.length && movesMarkDone_(gen)) c.put(MOVES_NONE_KEY_, gen, MOVES_NONE_S_);
   return { waiting: ids.length, read: 1 };
 }
 
