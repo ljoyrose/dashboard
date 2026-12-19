@@ -50,3 +50,15 @@ test('@regression an as-needed job marked not needed is never listed as still ne
   const pick = V.pickList({ types, logs, today: '2026-12-16', areas: [], dogs: [], litters: [] }, types[0]);
   assert.equal(pick[0].due, false);   // the whole-site line is covered, not open
 });
+
+// Bugbot on #1470: in the hub record list, a target covered only by a not needed is labelled "not needed", never "done".
+test('@regression the hub record list labels a target covered only by a not needed as not needed, never as done', () => {
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const types = [{ id: 'cty-w', type_key: 'weigh', label: 'Weigh', target: 'litter', active: 'true', effective_from: '2026-01-01', every_days: '7' }];
+  const litters = [{ id: 'lit-1', name: 'Litter 1', dob: '2026-11-01' }, { id: 'lit-2', name: 'Litter 2', dob: '2026-11-01' }];
+  const logs = [{ id: 'n', check_type_id: 'cty-w', litter_id: 'lit-2', outcome: 'not_needed', happened_at: '2026-12-15T10:00:00Z' }];
+  const v = { types, logs, today: '2026-12-16', areas: [], dogs: [], litters, esc, dmy: (d) => d };
+  const html = V.recordHtml(v, V.summary(v)[0]);
+  const how = (html.match(/data-sop-how>[^<]*/g) || []).map((x) => x.replace('data-sop-how>', ''));
+  assert.deepEqual(how, ['not needed']);
+});

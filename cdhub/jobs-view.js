@@ -660,10 +660,10 @@
     var own = {};
     if (done.length) {
       var ids = {}; (v.types || []).forEach(function (x) { if (x.type_key === t.type_key) ids[x.id] = 1; });
-      (v.logs || []).forEach(function (l) { if (ids[l.check_type_id] && String(l.item || '').indexOf('[activity] ') !== 0) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
+      (v.logs || []).forEach(function (l) { var k = l.subject_id || l.area_id || l.litter_id || ''; if (ids[l.check_type_id] && String(l.item || '').indexOf('[activity] ') !== 0) own[k] = own[k] === 1 || l.outcome !== 'not_needed' ? 1 : 2; });
     }
     var doneRows = done.map(function (p) {
-      var how = own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;
+      var how = own[p.id] > 1 ? 'not needed' : own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;
       return '<label class="dcs-row sop-done" data-sop-row><input type="checkbox" checked disabled data-sop-was="' + e(row.key) + '"> ' + e(p.label) + ' <span class="mut" data-sop-how>' + how + '</span></label>';
     }).join('');
     var ticks = many ? items.map(function (p) {
