@@ -315,5 +315,8 @@ test('a time on today never goes ahead of now: a day alone before noon goes at n
   assert.equal(go('2026-12-19T15:00:00.000Z', ['2026-12-19'])[0].fields.happened_at, '2026-12-19T12:00:00Z');   // after noon: noon, as before
   // a room reading's period_start names its slot: a day alone stays noon, never moved to now (Bugbot, PR 1517)
   const r = E.check(S, 'area_reading', fill('area_reading', ['Test room,,temperature,18.0,21.0,,2026-12-19,,,,,,,']), Object.assign({}, CTX, { today: '2026-12-19', now: '2026-12-19T09:30:00.000Z', find: Object.assign({}, CTX.find, { thermometer: lookup([]) }) })).rows[0];
-  assert.equal(r.fields.period_start, '2026-12-19T12:00:00Z', r.why);
+  assert.equal(r.state, 'bad');   // this afternoon's slot has not started: a problem on the check, never sent to be refused (Bugbot, PR 1517)
+  assert.equal(r.why, 'period_start: a time still to come');
+  const r2 = E.check(S, 'area_reading', fill('area_reading', ['Test room,,temperature,18.0,21.0,,2026-12-19,,,,,,,']), Object.assign({}, CTX, { today: '2026-12-19', now: '2026-12-19T15:00:00.000Z', find: Object.assign({}, CTX.find, { thermometer: lookup([]) }) })).rows[0];
+  assert.equal(r2.fields.period_start, '2026-12-19T12:00:00Z', r2.why);   // after noon: the slot as before
 });
