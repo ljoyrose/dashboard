@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A photo turn answered "already in the records" kept Save showing and went back to the old turn on the next redraw (own review, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a save answered already in the records counts as saved and stays turned after a redraw @regression |

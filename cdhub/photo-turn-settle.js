@@ -19,7 +19,7 @@
       if (BLDPhotos.rotateKey(w.getAttribute('data-turn-file')) !== f.rule_key) return;
       var card = w.closest('article.dc'), img = card && card.querySelector('img.dogphoto'), m = card && card.querySelector('[data-photo-msg]'), sv = w.querySelector('[data-turn-save]');
       if (!img) return;
-      applyTurn(img, photoTurn(img.getAttribute('data-photo-id'))); if (sv) sv.hidden = true;
+      photoImgs(img.getAttribute('data-photo-id')).forEach(function (x) { applyTurn(x); }); if (sv) sv.hidden = true;   // every copy of the photo
       if (m && m.getAttribute('data-turn-rid') === item.id) {
         m.removeAttribute('data-turn-rid');
         var why = String((j && j.message) || 'refused');

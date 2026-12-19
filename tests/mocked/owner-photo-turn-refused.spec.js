@@ -185,3 +185,25 @@ test('photo turn: an arrow press after a kept turn still shows that turn\'s refu
   await expect(img).toHaveAttribute('data-rot', '90');
   await expect(card.locator('[data-photo-msg]')).toHaveText('Not turned: The value is not allowed.');
 });
+
+// The cards can redraw while a save is on its way (a batch of records landing); a turn that saves shows turned on the redrawn card.
+test('photo turn: a turn saved while the cards redraw shows turned on the redrawn card @regression', async ({ page, guard }) => {
+  let release;
+  const { net, card } = await open(page, guard, { ok: true, result: { status: 'saved', id: 'k9', at: '2026-12-19T10:00:00Z' } });
+  net.wait = new Promise((r) => { release = r; });
+  await card.locator('[data-turn-save]').click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Saving\u2026');
+  await page.evaluate(() => drawDogs());
+  release();
+  await expect(page.locator('.dc[data-dog="sub-a"] img.dogphoto')).toHaveAttribute('data-rot', '180');
+});
+
+// "Already in the records" means the turn did save: it joins the list, so a redraw still shows it turned.
+test('photo turn: a save answered already in the records counts as saved and stays turned after a redraw @regression', async ({ page, guard }) => {
+  const { card, save } = await open(page, guard, { ok: false, code: 'DUPLICATE', message: 'Already saved.' });
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText('\u2713 Saved');
+  await expect(save).toBeHidden();
+  await page.evaluate(() => drawDogs());
+  await expect(page.locator('.dc[data-dog="sub-a"] img.dogphoto')).toHaveAttribute('data-rot', '180');
+});
