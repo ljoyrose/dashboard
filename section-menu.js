@@ -46,7 +46,7 @@
   }
   function heading(g, i, o, n) {
     var head = o.head || 'h3';
-    return '<' + head + ' class="cg" id="' + (o.id || 'sm') + (i + 1) + '">' + esc(g[0]) + ' <span class="cnt' + (String(n).length > 2 ? ' wide' : '') + (g[3] ? ' ' + String(g[3]).trim() : '') + '">' + n + '</span></' + head + '>';
+    return '<' + head + ' class="cg" id="' + (o.id || 'sm') + (i + 1) + '">' + esc(g[0]) + ' <span class="cnt' + (String(n).length > 2 ? ' wide' : '') + (g[3] ? ' ' + String(g[3]).trim() : '') + '">' + (n || '') + '</span></' + head + '>'; // 0: empty, house.css hides it
   }
   function back(o) { return '<button type="button" class="btn quiet" data-sm-back="' + esc(o.id || 'sm') + '">' + esc(o.back || 'Back to menu') + '</button>'; }
   function html(groups, opts) {
