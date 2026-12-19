@@ -421,7 +421,7 @@
   }
 
   var busy = null, touched = false;
-  ['keydown', 'pointerdown', 'input'].forEach(function (ev) {
+  ['keydown', 'pointerdown', 'input', 'touchstart'].forEach(function (ev) {
     root.addEventListener(ev, function () { touched = true; }, { capture: true, passive: true });
   });
 

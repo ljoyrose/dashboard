@@ -108,7 +108,7 @@ test('no folder id, no photo column, an unknown dog, a non-picture and an oversi
   assert.equal(env.photos, undefined);
 });
 
-test('a failed cell write trashes the new file and leaves the row as it was', () => {
+test('@regression a failed cell write renames the new file ZZ_DUP_ (never binned) and leaves the row as it was', () => {
   const env = ready();
   const before = env.text('BLD-subject.csv');
   env.breakSetContent = 'once';
@@ -118,7 +118,14 @@ test('a failed cell write trashes the new file and leaves the row as it was', ()
   assert.equal(r.code, 'VERIFY_FAILED');
   assert.equal(env.text('BLD-subject.csv'), before);
   assert.equal(env.photos.length, 1);
-  assert.equal(env.photos[0].trashed, true);
+  assert.ok(!env.photos[0].trashed, 'never moved to the bin');
+  assert.match(env.photos[0].title, /^ZZ_DUP_dog-/);
+});
+
+test('the dog photo code never moves a Drive file to the bin or removes it', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'apps-script', 'Photo.gs'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(src, /setTrashed|removeFile|Drive\.Files\.remove/);
 });
 
 test('a Sheet is the first tab, and the photo header is used even when it is not the last column', () => {

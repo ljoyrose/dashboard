@@ -61,7 +61,7 @@ test.describe('Web Estate DNS & Email', () => {
     await expect(com.locator('[data-check="spf"]')).toHaveAttribute('data-level', 'bad');
     await expect(com.locator('[data-hop="a@example.com"]')).toContainText('2 hops');
     await expect(com.locator('[data-switch]')).toContainText('step 5 of 10: Switch MX to Google');
-    await expect(com.locator('[data-fix]')).toContainText('Lisa-only DNS change');
+    await expect(com.locator('[data-fix]')).toContainText('Owner-only DNS change');
 
     const net = page.locator('[data-mail-domain="example.net"]');
     await expect(net.locator('[data-check="dkim"]')).toHaveAttribute('data-level', 'bad');
