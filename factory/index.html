@@ -72,8 +72,9 @@
   .sbox .ti { color: var(--muted); font-size: 16px; }
   .sbox input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-body); padding: 4px 0; }
   .sbox input::-webkit-search-cancel-button { cursor: pointer; }
-  .fin, .ask input, .ask select { font: inherit; font-size: var(--fs-body); color: var(--ink); background: var(--surface); border: 1px solid var(--ctl); border-radius: var(--radius); padding: 6px 12px; min-height: 36px; }
+  .fin, .ask input, .ask select, [data-sm] { font: inherit; font-size: var(--fs-body); color: var(--ink); background: var(--surface); border: 1px solid var(--ctl); border-radius: var(--radius); padding: 6px 12px; min-height: 36px; }
   .fin { width: 100%; }
+  @media (min-width:601px) { [data-sm] { min-height:var(--house-btn)!important } }
   textarea.fin { min-height: 72px; resize: vertical; }
 
   /* Meaning-coloured controls rest on their own colour line (--mc) and keep it on hover: same line drawn inside + a pale tint of it. */
@@ -501,7 +502,6 @@
   function vRooms() {
     var all = apps(), fsR = fsOf('rooms'), A = all.filter(function (a) { return hit(a, fsR, APP); }), sw = '<button class="pill" type="button" data-action="factory" aria-label="Factory on or off" title="Factory"><span class="sw' + (factoryOn() ? ' on' : '') + '"><i></i></span> Factory ' + (factoryOn() ? 'on' : 'off') + '</button>';
     var html = findBar('rooms', all, APP, [], { side: sw, extra: '<div class="pills">' +
-      // Every count is a link: it opens the list it counts.
       '<a class="pill" href="#/all" title="Apps"><i class="ti ti-apps"></i> Apps ' + cnt(A.length) + '</a>' +
       // A stuck app is broken: the black badge, read out as "N stuck" (DashKit.count).
       '<a class="pill alert' + (A.filter(stuck).length ? ' has' : '') + '" href="#/stuck" title="Stuck" aria-label="Stuck: ' + DashKit.count.say(A.filter(stuck).length, 'stuck') + '"><i class="ti ti-hourglass"></i> Stuck ' + cnt(A.filter(stuck).length, 'stuck') + '</a>' +
@@ -984,7 +984,6 @@
     var w = decodeURIComponent(who); w = { claude: 'Claude', grok: 'Grok' }[w] || w;
     return allTasks().filter(function (t) { return isOpen(t) && t._k !== 'apps' && (whoOf(t).indexOf(w) >= 0 || (w === 'Claude' && t._k === 'claude')); });
   }
-  // 📅: Today (due today + overdue) by default; one tap for the week.
   function vToday() {
     var end = weekView ? dayStart(7) : dayStart(1);
     var items = allTasks().filter(function (t) { return isOpen(t) && t.due && t.due < end && t._k !== 'apps'; });
@@ -1018,11 +1017,9 @@
     if (fam && fam !== app) { var F2 = linksOf(fam); Object.keys(F2).forEach(function (k) { if (!o[k]) { o[k] = F2[k]; o['_from_' + k] = fam.name; } }); }
     return o;
   }
-  // Family: the Families list task that shares the app's fam- tag.
   function famTag(t) { return t && t.family ? 'fam-' + t.family : ((t && t.tags) || []).filter(function (g) { return /^fam-/.test(g) && g !== 'fam-alert'; })[0] || ''; }
   function famOf(app) { var g = famTag(app); if (!g || !S || !S.lists.families) return null; return S.lists.families.filter(function (f) { return f.tags.indexOf(g) >= 0; })[0] || null; }
   function famName(app) { var f = famOf(app); return f ? f.name.replace(/^TEST-/, '') : (famTag(app) ? famTag(app).slice(4) : ''); }
-  // Stage an app has reached: its number, or 8 while live (rescue counts as live).
   function reached(app) { var n = stageNo(app.status); return n !== null ? n : /^(rescue|operate)$/i.test(app.status) ? 8 : -1; }
   function appTask(t) { var g = appOf(t); return apps().filter(function (a) { return a.name.replace(/^TEST-/, '') === g; })[0]; }
   // Live and in trouble: a failed live-app check, a leak tag, or an open incident for this app.
@@ -1234,23 +1231,27 @@
       return '<button class="ch' + ((idea.a || {})[key] === o ? ' on' : '') + '" type="button" data-pick="' + esc(key) + '" data-val="' + esc(o) + '"><b>' + esc(isCode ? key + ':' + m[1] : /\d/.test(m[1]) ? m[1] : cap(m[1])) + '</b>' + esc(cap(m[2])) + '</button>';
     }).join('') + '</div>';
   }
+  // Long pages in groups (the owner, 17 Dec 2026).
   function vNew() {
     idea.a = idea.a || {};
     PARTS.forEach(function (p) { if (!p[1] && !idea.a[p[0]]) idea.a[p[0]] = '? not yet known'; });
     KILLS.forEach(function (k) { if (!idea.a[k[0]]) idea.a[k[0]] = 'no'; });
     var er = function (k) { return formErr[k] ? '<div class="ferr">' + esc(formErr[k]) + '</div>' : ''; };
-    return '<div class="card"><div class="grp" style="margin:0 0 8px"><span class="dot" style="background:var(--ljr-7)"></span>New idea</div>' +
+    var part = function (p) {
+      var opts = p[3].slice(); if (!p[1]) opts.push('? not yet known');
+      return '<div class="fq" id="q-' + p[0] + '"><p class="qt"><span class="code">' + p[0] + '</span>' + esc(p[2]) + info(p[4]) + (p[1] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + chipsFor(p[0], opts) + er(p[0]) + '</div>';
+    };
+    var at = function (c) { return PARTS.map(function (p) { return p[0]; }).indexOf(c); }, money = PARTS.slice(at('PRICE'));
+    var parts = function (a, b) { var ps = PARTS.slice(at(a), at(b)); return [ps.map(part).join(''), ps.length]; };
+    return '<div class="card"><div class="grp" style="margin:0 0 8px"><span class="dot" style="background:var(--ljr-7)"></span>New idea</div>' + DashKit.sections([['About the idea',
       '<div class="fq"><p class="qt">Name<span class="req" title="Must answer">★</span></p><input class="fin" data-f="name" value="' + esc(idea.name || '') + '" aria-label="Name" maxlength="60">' + er('name') + '</div>' +
       BRIEF.map(function (b) {
         var input = b[3] ? chipsFor(b[0], b[3]) : '<textarea class="fin" data-f="' + b[0] + '" aria-label="' + esc(b[1]) + '" rows="2">' + esc(idea[b[0]] || '') + '</textarea>';
         return '<div class="fq"><p class="qt">' + esc(b[1]) + info(b[2]) + (b[4] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + input + er(b[0]) + '</div>';
-      }).join('') +
-      PARTS.map(function (p) {
-        var opts = p[3].slice(); if (!p[1]) opts.push('? not yet known');
-        return '<div class="fq" id="q-' + p[0] + '"><p class="qt"><span class="code">' + p[0] + '</span>' + esc(p[2]) + info(p[4]) + (p[1] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + chipsFor(p[0], opts) + er(p[0]) + '</div>';
-      }).join('') +
+      }).join(''), BRIEF.length + 1], ['Who and reach'].concat(parts('TEN', 'ROLE')), ['People and access'].concat(parts('ROLE', 'PRICE')), ['Sharing and money',
+      money.map(part).join('') +
       KILLS.map(function (k) { return '<div class="fq"><p class="qt"><span class="code">' + k[0] + '</span>' + esc(k[1]) + '</p>' + chipsFor(k[0], ['no', 'yes']) + '</div>'; }).join('') +
-      '<div class="fq"><p class="qt"><i class="ti ti-pencil" aria-hidden="true"></i></p><textarea class="fin" data-f="note" aria-label="Note">' + esc(idea.note || '') + '</textarea></div>' +
+      '<div class="fq"><p class="qt"><i class="ti ti-pencil" aria-hidden="true"></i></p><textarea class="fin" data-f="note" aria-label="Note">' + esc(idea.note || '') + '</textarea></div>', money.length + KILLS.length + 1]], { id: 'newidea', head: 'h2' }, render) +
       '<div class="frow"><span class="muted">' + esc(formNote) + '</span><button class="btn yes" type="button" data-action="sendidea" aria-label="Send"><i class="ti ti-check"></i></button></div></div>';
   }
   function sendIdea() {
@@ -1548,7 +1549,6 @@
     if (err) { v.innerHTML = '<div class="banner">' + esc(err) + '</div>' + (route[0] === 'me' && !route[1] ? vMain() : ''); return; }
     if (!S) { v.innerHTML = '<div class="card muted">Reading…</div>'; return; }
     allTasks();
-    // Menu counts: unanswered, and TEST only when that tab shows TEST.
     var waiting = function (tab) { return function (t) { return !sent[t.id] && (fsOf(tab).test || !testT(t)); }; };
     tabN('nMe', meItems().filter(waiting('me')).length); tabN('nDecide', decisions().filter(waiting('decide')).length); tabN('nDo', mine().filter(waiting('do')).length);
     var tb = barTab(); if (tb) toUrl(tb);
