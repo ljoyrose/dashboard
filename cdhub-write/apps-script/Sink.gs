@@ -1280,7 +1280,7 @@ function sinkDecide_(pendingId, decision, note, adminEmail) {
     var lookups = store_lookups_(spec, tenant), name;
     for (name in spec.input) {
       var def = spec.input[name];
-      if (def.type === 'ref' && row[name]) {
+      if (def.type === 'ref' && row[name] && !(def.builtIn && def.builtIn.indexOf(row[name]) >= 0)) {   // a built-in id needs no row (Bugbot on #1524)
         if (!lookups[def.lookup] || !lookups[def.lookup][row[name]]) {
           throw err_('INVALID', 'The ' + name + ' (' + row[name] + ') is no longer in the ' + def.lookup + ' list, so this cannot be approved. Reject it.');
         }
