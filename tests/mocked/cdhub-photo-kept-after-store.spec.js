@@ -65,3 +65,18 @@ test('a second proof photo the device could not store says so even when an earli
   await page.locator('[data-proof-for="prescription"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send (keep this page open: this device could not store it).');
 });
+
+// The photo just added may be set aside while it is being sent; its failed store still shows, never "kept with the record".
+test('a proof photo set aside while sending, whose store failed, never says kept @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  await page.route(SINK, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'NETWORK' }) }));
+  await page.evaluate(() => {
+    window.pqPut = (j) => { j.mem = true; j.aside = true; return Promise.resolve(); };   // its write fails and it is set aside while sending
+    const wrap = document.createElement('div'), a = document.createElement('div'); wrap.appendChild(a); document.body.appendChild(wrap);
+    hubProofOffer(a, 'prescription', 'rx-test-3', 'prescription.jpg', 'Prescription: Pretend', medRxSender('rx-test-3', '2026-11-11'));
+  });
+  await page.locator('[data-proof-for="prescription"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  const msg = page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg');
+  await expect(msg).toHaveText('Photo waiting to send (keep this page open: this device could not store it).');
+});
