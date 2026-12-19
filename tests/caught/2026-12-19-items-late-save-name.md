@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Bugbot on #1447: a save that finished after going back to the Items list showed its line without the item's name, and "Retry below" with no Retry there; now it names the item and says to open it to retry | "a save that finishes after going back to the Items list still names its item there" (tests/mocked/cdhub-items-clickthrough.spec.js) |
