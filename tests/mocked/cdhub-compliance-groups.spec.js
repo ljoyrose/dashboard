@@ -75,3 +75,21 @@ test('Compliance groups: one Compliance build per open, also after the menu file
   await page.waitForTimeout(800);
   expect(await page.evaluate(() => window.__builds)).toBe(1);
 });
+
+// Bugbot on #1478 (19 Dec 2026): a failed menu load left the Show menu empty and every Back to menu inert for the visit.
+// Now the slot says so, and Back to menu goes there and loads it again (never a dead end).
+test('Compliance groups: a failed menu load says so; Back to menu goes there and loads it again @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource.*503/);
+  let n = 0;
+  await page.route('**/section-menu.js', (r) => (++n === 1 ? r.fulfill({ status: 503, body: '' }) : r.continue()));
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => go('compliance'));
+  const slot = page.locator('[data-sm-slot="cg"]');
+  await expect(slot).toContainText('The menu did not load.');
+  await page.locator('#cg5 ~ button[data-sm-back]').first().click();
+  await expect(slot).toBeInViewport();
+  await expect(page.locator('#cgSel')).toBeVisible();
+  await page.locator('#cgSel').selectOption({ label: 'Rules' });
+  await expect(page.locator('#cg4')).toBeInViewport();
+  expect(n).toBe(2);
+});

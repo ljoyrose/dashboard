@@ -22,7 +22,8 @@ const searchesOn = (env) => { const n = { c: 0 }, s = env.ctx.DriveApp.searchFil
 function inSave(env, fn) { env.ctx.store_cacheStart_(); try { return fn(); } finally { env.ctx.store_cacheEnd_(); } }
 const TITLES = ['BLD-area.csv', 'BLD-subject.csv', 'BLD-occupancy.csv'];
 
-test('a second save within 60 s uses the first save\'s change times: no Drive search @regression', () => {
+// 1.5.100: shared 10 minutes, not 60 s (change-times-10min.test.js); this test keeps its 30 s step and checks the end at 10 min.
+test('a second save within the share uses the first save\'s change times: no Drive search @regression', () => {
   const env = env0(); const n = searchesOn(env);
   const a = inSave(env, () => { env.ctx.store_changeTimesFor_(TITLES); return Object.assign({}, env.ctx.LKAT_); });
   assert.equal(n.c, 1);
@@ -30,9 +31,12 @@ test('a second save within 60 s uses the first save\'s change times: no Drive se
   const b = inSave(env, () => { env.ctx.store_changeTimesFor_(TITLES); return Object.assign({}, env.ctx.LKAT_); });
   assert.equal(n.c, 1, 'no second search');
   assert.deepEqual(b, a, 'the same change times');
-  env.nowMs += 31000;   // 61 s after the first
+  env.nowMs += 31000;   // 61 s after the first: still shared since 1.5.100
   inSave(env, () => env.ctx.store_changeTimesFor_(TITLES));
-  assert.equal(n.c, 2, 'after 60 s Drive is asked again');
+  assert.equal(n.c, 1, 'still shared after 61 s');
+  env.nowMs += 540000;   // 10 min 1 s after the first
+  inSave(env, () => env.ctx.store_changeTimesFor_(TITLES));
+  assert.equal(n.c, 2, 'after 10 minutes Drive is asked again');
 });
 
 test('a write by this script to a table: its shared time is never used again', () => {
