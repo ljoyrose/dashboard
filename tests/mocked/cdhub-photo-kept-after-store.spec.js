@@ -50,3 +50,18 @@ test('a proof photo the device could not store never says kept on this phone @re
   const msg = page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg');
   await expect(msg).toHaveText('Photo waiting to send (keep this page open: this device could not store it).');
 });
+
+// An earlier photo for the same record that was stored must not make a new one, whose own write failed, read as kept.
+test('a second proof photo the device could not store says so even when an earlier one was stored @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  await page.route(SINK, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'NETWORK' }) }));
+  await page.evaluate(() => {
+    PQ.push({ id: 'pq-earlier', fromTable: 'prescription', fromId: 'rx-test-2', area: '', slot: '', th: '', date: '2026-11-11', mem: false, hold: true });   // stored earlier, still waiting
+    window.pqPut = (j) => { j.mem = true; return Promise.resolve(); };   // the new photo's write fails
+    const wrap = document.createElement('div'), a = document.createElement('div'); wrap.appendChild(a); document.body.appendChild(wrap);
+    hubProofOffer(a, 'prescription', 'rx-test-2', 'prescription.jpg', 'Prescription: Pretend', medRxSender('rx-test-2', '2026-11-11'));
+  });
+  await page.locator('[data-proof-for="prescription"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send (keep this page open: this device could not store it).');
+});
