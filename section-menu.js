@@ -55,13 +55,12 @@
   }
   // DashKit.sections' plain titles: the first carries [[title, count, cls], ...] and the options; a <!--sme--> comment
   // ends the last group. Each title becomes its heading, a Back to menu goes before the next one, the menu before the first.
-  function up() {
-    // A press already under way (mouse or finger still down) lands first: the menu row would move the control from under it.
-    if (document.querySelector(':active')) {
-      var go = function () { document.removeEventListener('pointerup', go, true); document.removeEventListener('pointercancel', go, true); setTimeout(up); };
-      document.addEventListener('pointerup', go, true); document.addEventListener('pointercancel', go, true);
-      return;
-    }
+  function up(w) {
+    // A press already under way (mouse, finger or a held Space key) lands first: the menu row would move the control from
+    // under it. Look again every 100ms while anything is pressed, then wait 350ms more, as a tap's click can come a moment
+    // after the finger lifts. No listeners, so nothing can be missed or left waiting.
+    if (document.querySelector(':active')) return void setTimeout(up, 100, 1);
+    if (w === 1) return void setTimeout(up, 350, 2);
     [].forEach.call(document.querySelectorAll('[data-smf]:not([data-smf=""])'), function (first) {
       var c = JSON.parse(first.getAttribute('data-smf')), G = c[0], o = c[1] || {}, heads = [], parts = [], n = first, p = first.parentNode, i;
       for (; n && !(n.nodeType === 8 && n.data === 'sme'); n = n.nextSibling) {

@@ -149,3 +149,37 @@ test('the Show menu is 36px tall with a mouse and 44px on a phone-narrow screen'
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(h).toBe(44);
 });
+
+// Bugbot on #1515 (19 Dec 2026): a tap's click can come a moment after the finger lifts, and a held Space key makes a button
+// :active with no pointer release at all. The menu waits until nothing is pressed, then a beat more, and never stalls.
+test('a tap whose click comes just after the finger lifts still lands before the menu moves anything', async ({ page }) => {
+  const release = await slowMenu(page);
+  await bare(page);
+  await draw(page);
+  const box = await page.locator('#tkGo').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  release();
+  await page.waitForFunction(() => !!window.SectionMenu);
+  await page.evaluate(() => { window.__late = (e) => { e.stopImmediatePropagation(); e.preventDefault(); }; document.addEventListener('click', window.__late, true); });
+  await page.mouse.up(); // the release; the real click is held back, as a touch screen may do
+  await page.evaluate(() => document.removeEventListener('click', window.__late, true));
+  await page.waitForTimeout(150);
+  await expect(page.locator('#tkBox [data-smf]')).toHaveCount(2); // nothing has moved yet
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // the late click, where the finger was
+  expect(await page.evaluate(() => window.__go)).toBe(1);
+  await arrived(page);
+});
+
+test('a Space key held on a button when the menu arrives: the menu still comes once the key is let go', async ({ page }) => {
+  const release = await slowMenu(page);
+  await bare(page);
+  await draw(page);
+  await page.locator('#tkGo').focus();
+  await page.keyboard.down(' ');
+  release();
+  await page.waitForFunction(() => !!window.SectionMenu);
+  await page.keyboard.up(' ');
+  await arrived(page);
+  await expect(page.locator('#tkBox select#smSel')).toBeVisible();
+});
