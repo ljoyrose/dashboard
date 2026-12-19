@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A day marked not needed would have printed as missed | node test in tests/yearly-print.test.js: @regression a not needed day is marked NN, never missed; undone by a needed row, the day is missed again |

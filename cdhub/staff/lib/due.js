@@ -350,12 +350,7 @@
   /** Log rows that still stand: a corrected row gives way to the row that corrects it. */
   function standing(logs) {
     var replaced = {};
-    /* 1.5.89 (the owner 17 Dec 2026): "not needed, so not done" (outcome not_needed) counts as covered, never missing or late.
-       Its Undo is a later row, outcome needed, whose note_for_id is that row: both then drop out, as if neither was saved. */
-    (logs || []).forEach(function (r) {
-      if (r.corrects_id) replaced[r.corrects_id] = true;
-      if (r.outcome === 'needed') { replaced[r.id] = true; if (r.note_for_id) replaced[r.note_for_id] = true; }
-    });
+    (logs || []).forEach(function (r) { if (r.corrects_id) replaced[r.corrects_id] = true; if (r.outcome === 'needed') replaced[r.id] = replaced[r.note_for_id || r.id] = true; });   // 1.5.89
     return (logs || []).filter(function (r) { return !replaced[r.id]; });
   }
 
@@ -674,8 +669,7 @@
         var b = String(p).split(':'), id = String(b[0] || '').trim();
         if (id && String(b[1] || '').trim() === 'not_here') { var d = londonDate(log.happened_at || log.taken_at); if (d) (away[id] = away[id] || {})[d] = 1; }
       });
-      if (!String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim()) return;
-      if (log.outcome === 'not_needed') return;   // a Not needed session never hides that day's real session
+      if (log.outcome === 'not_needed' || !String(log.covered_ids || '').trim() && !String(log.exceptions || '').trim()) return;
       var date = londonDate(log.happened_at || log.taken_at);
       if (!date) return;
       var slot = log.check_type_id + '|' + date + '|' + (log.area_id || ''), at = String(log.taken_at || log.happened_at || '');
@@ -692,12 +686,11 @@
       var cov = String(log.covered_ids || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean), exm = {};
       String(log.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) exm[id] = 1; });
       var sess = !!(cov.length || String(log.exceptions || '').trim()), chosen = sess && sessionUse[log.check_type_id + '|' + date + '|' + (log.area_id || '')] === log.id;
-      var nn = log.outcome === 'not_needed';
-      if (sess && !chosen && !log.subject_id && !nn) return;   // an older session row for that day (a Not needed one is kept: its own dogs)
-      var ik = log.check_type_id + '|' + date, inc = incMemo[ik] || (incMemo[ik] = includesOn(types, version, date).map(aliasType));
-      var i = rows.length, e = { log: log, version: version, date: date, cov: cov, exm: exm, chosen: chosen, nn: nn, key: alias[log.check_type_id] || version.type_key || '', inc: inc };
+      var nn = log.outcome === 'not_needed'; if (nn && sess) chosen = true;   // 1.5.89
+      if (sess && !chosen && !log.subject_id) return;   // an older session row for that day
+      var ik = log.check_type_id + '|' + date, inc = nn ? [] : incMemo[ik] || (incMemo[ik] = includesOn(types, version, date).map(aliasType));
+      var i = rows.length, e = { log: log, version: version, date: date, cov: cov, exm: exm, chosen: chosen, key: alias[log.check_type_id] || version.type_key || '', inc: inc };
       rows.push(e);
-      if (nn && !log.subject_id) cov.forEach(function (id) { if (!exm[id]) bucket(ix.cov, id, i); });
       if (perDogSite(version)) ix.dogs.push(i);
       if (version.target === 'none' && includesOf(version).length) ix.siteRoom.push(i);
       if (chosen) { cov.forEach(function (id) { bucket(ix.cov, id, i); }); return; }
@@ -736,28 +729,6 @@
     (all ? P.rows : rowsFor(P, target)).forEach(function (e) {
       var log = e.log, version = e.version, date = e.date, cov = e.cov, exm = e.exm, key = e.key;
       function incs() { e.inc.forEach(function (k) { mark(k, date, key); }); }
-      if (e.nn) {   // covers its own job only: never restarts what a done includes, never covers other dogs
-        var nids = log.subject_id ? [log.subject_id] : cov.filter(function (id) { return !exm[id]; });   // its dog, or a session's dogs
-        if (perDogSite(version) && target.dogs) {
-          var nm = dogDone[key] = dogDone[key] || {};
-          nids.forEach(function (id) { if (!nm[id] || date > nm[id]) nm[id] = date; });
-          return;
-        }
-        if (target.subject_id && !log.subject_id && nids.indexOf(target.subject_id) >= 0) {
-          if (date === today) todayCount[key] = (todayCount[key] || 0) + 1;
-          mark(key, date, ''); return;
-        }
-        if (!sameTarget(log, target, version)) return;
-        if (date === today) {
-          todayCount[key] = (todayCount[key] || 0) + 1;
-          if (perDogRoom(version) && !target.subject_id && log.subject_id) {   // a room job saved per dog counts per dog, as a done does
-            var nc = dogToday[key] = dogToday[key] || {};
-            nc[log.subject_id] = (nc[log.subject_id] || 0) + 1;
-          }
-        }
-        mark(key, date, '');
-        return;
-      }
       if (e.chosen) {
         if (perDogSite(version) && target.dogs) {
           var sm = dogDone[key] = dogDone[key] || {};
