@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A correction copied a photo link that was never in force (a later start withdrawn the day before) onto the correction as an open link (Bugbot on #1524) | "@regression a correction does not copy a photo link that was never in force (a later start withdrawn the day before)" |

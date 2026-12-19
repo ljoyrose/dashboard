@@ -76,3 +76,16 @@ test('a correction with links switched off copies nothing and still saves', () =
   assert.equal(c.ok, true, JSON.stringify(c));
   assert.equal(c.result.links_copied, 0);
 });
+
+test('@regression a correction does not copy a photo link that was never in force (a later start withdrawn the day before)', () => {
+  const env = env0();
+  const first = save(env, req(env));
+  withPhoto(env, first.result.id);
+  const t = env.props.TENANT_ID, f = env.file('BLD-links.csv')[0];
+  f.content += `lnk-never,${t},area_reading,${first.result.id},evidence,files,fil-9,2099-01-02,2099-01-01,App,staff,2026-10-15,,,withdrawn,2026-10-15T10:40:00Z,\r\n`;
+  delete f.sheet;
+  const c = correct(env, first.result.id);
+  assert.equal(c.ok, true, JSON.stringify(c));
+  assert.equal(c.result.links_copied, 2);
+  assert.ok(!rows(env, 'BLD-links.csv').some((l) => l.from_id === c.result.id && l.to_id === 'fil-9'));
+});
