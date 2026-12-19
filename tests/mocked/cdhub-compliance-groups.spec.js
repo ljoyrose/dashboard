@@ -89,6 +89,7 @@ test('Compliance groups: a failed menu load says so; Back to menu goes there and
   await page.locator('#cg5 ~ button[data-sm-back]').first().click();
   await expect(slot).toBeInViewport();
   await expect(page.locator('#cgSel')).toBeVisible();
+  await expect(page.locator('#cgSel')).toBeFocused();   // Bugbot: the recovered menu has the focus, as a normal Back to menu gives it
   await page.locator('#cgSel').selectOption({ label: 'Rules' });
   await expect(page.locator('#cg4')).toBeInViewport();
   expect(n).toBe(2);
