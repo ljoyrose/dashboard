@@ -733,6 +733,28 @@ function store_readTail_(title, n, fullCols) {
            tail: true, tailFrom: from, full: full, complete: from === 2 };
 }
 
+/* L2 (19 Dec 2026, overseer; live 21:48Z photo: in_full_cols 5.8 s): the rows of a tail read's table whose `col` holds exactly
+ * `val`, found by one TextFinder over that column (whole cell, case kept) and read one by one, the same records a full read
+ * gives. Throws when the search fails: the caller then reads every row, as before, and logs tf_fallback. */
+function store_findRows_(read, col, val) {
+  var j = read.header.indexOf(col), lr = read.lastRow;
+  if (j < 0 || !lr || lr < 2 || val === '' || val == null) return [];
+  var t0 = Date.now(), out = [];
+  var hits = read.tab.getRange(2, j + 1, lr - 1, 1).createTextFinder(String(val)).matchEntireCell(true).matchCase(true).findAll();
+  hits.forEach(function (h) { var rn = h.getRow(), rec = store_readBlock_(read.tab, read.header, read.width, read.types, rn, rn).records[0]; if (rec) out.push(rec); });
+  timing_('tf_find', Date.now() - t0);
+  return out;
+}
+/** L2: is `id` already a row of this tail read's table (searched, never a whole column)? A failed search reads the id column
+ *  once for the save (tf_fallback) and answers from it. */
+function store_idTaken_(read, id) {
+  if (!read.fullIds) {
+    try { return store_findRows_(read, 'id', id).length > 0; }
+    catch (e) { timing_('tf_fallback', 1); read.fullIds = {}; (store_readTail_(read.file.getName(), BLD.LIMITS.SAVE_TAIL_ROWS, ['id']).full.id || []).forEach(function (x) { read.fullIds[x] = 1; }); }
+  }
+  return !!read.fullIds[id];
+}
+
 var STORE_SPAN_MAX_ = 12;   // widest run of columns read in one call for the checked columns (B, 19 Dec 2026)
 /** The one run of columns that holds every checked column, or null: fewer than two found, a date column among them (read
  *  as instants, not text), wider than STORE_SPAN_MAX_, or every column of the row. */

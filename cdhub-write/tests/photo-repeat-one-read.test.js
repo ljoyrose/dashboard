@@ -54,7 +54,8 @@ function post(e, fields) {
 }
 const photo = { kind: 'photo', mime: 'image/png', data_base64: PNG, taken_on: '2026-10-01' };
 // reads that reach every row of the files list (more rows than the last rows hold)
-const everyRow = (e) => e.ranges.filter((r) => r[0] === T && r[3] > 250);
+// reads that reach every row (a TextFinder's range is a search, not a read of the cells: L2)
+const everyRow = (e) => e.ranges.filter((r) => r[0] === T && r[3] > 250 && !(e.finderRanges || []).includes(r.join('|')));
 const sheet = (e) => e.file(T)[0].sheet;
 
 test('a new photo reads no column of every files row twice (the lock reuses the check just before it) @regression', () => {
@@ -73,8 +74,9 @@ test('a new photo reads its checked columns of every files row in one call, neve
   const e = env(-1);
   const r = post(e, photo);
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.equal(everyRow(e).length, 1, JSON.stringify(everyRow(e)));
-  assert.ok(everyRow(e)[0][4] < H.length, 'read every column: ' + JSON.stringify(everyRow(e)));
+  // L2 (19 Dec 2026): the photo's check is now a search, so no whole-column call at all; B still holds where it is used
+  assert.ok(everyRow(e).length <= 1, JSON.stringify(everyRow(e)));
+  assert.ok(everyRow(e).every((x) => x[4] < H.length), 'read every column: ' + JSON.stringify(everyRow(e)));
 });
 
 test('the same picture kept long ago is still found, with no second file @live', () => {

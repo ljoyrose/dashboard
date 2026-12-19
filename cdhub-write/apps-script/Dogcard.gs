@@ -107,7 +107,7 @@ function dogcardAppend_(spec, values, readNow) {
   var ids = {}; read.records.forEach(function (r) { ids[r.id] = 1; });
   ((read.full && read.full.id) || []).forEach(function (x) { ids[x] = 1; });   // a tail read: every row's id (1.5.86)
   var now = new Date(), id = newId_(spec.idPrefix, now);
-  while (ids[id]) id = newId_(spec.idPrefix, now);
+  while (ids[id] || (read.light && store_idTaken_(read, id))) id = newId_(spec.idPrefix, now);   // L2: a light read searches for the id
   values.id = id;
   if (read.header.indexOf('tenant_id') >= 0 && !values.tenant_id) values.tenant_id = prop_(BLD.PROP.TENANT_ID);
   var row = read.header.map(function (h) { return values[h] == null ? '' : String(values[h]); });

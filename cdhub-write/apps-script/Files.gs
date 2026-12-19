@@ -111,9 +111,9 @@ function fileAddIn_(spec, f, who, now, c) {
 /** file_add before the lock (1.5.88; 1.5.93: shared with file_add_link): the checks, the last rows, and the file made in Drive. */
 function fileAddPre_(spec, f, who, now, noDrive) {   // noDrive (1.5.93): the file is made inside the lock instead (fileMakeDrive_)
     var c = fileCheck_(f, who, now);
-    var tPre = Date.now(), pre = fileRead_(spec, c.bytes), same = fileSame_(pre, c.sha, c.url);
+    var tPre = Date.now(), pre = fileReadLight_(spec, c), same = fileSame_(pre, c.sha, c.url);
     timing_('pre_check', Date.now() - tPre);
-    c.pre = pre.tail && !pre.complete ? { lastRow: pre.lastRow, full: pre.full } : null;   // A: the lock reuses these columns
+    c.pre = pre.tail && !pre.complete ? { lastRow: pre.lastRow, full: pre.light ? null : pre.full } : null;   // A: the lock reuses these columns (L2: none to reuse)
     if (same) return { done: { status: 'saved', id: same.id, already: true, drive_file_id: same.drive_file_id || '' } };
     c.driveId = '';
     c.onFail = function () {
@@ -231,9 +231,22 @@ function fileReadInLock_(spec, c) {
   dogcardHeader_(read, spec.need, spec.file);
   if (read.complete || !read.tail) return read;
   if (read.tailFrom > c.pre.lastRow + 1 || read.lastRow < c.pre.lastRow) return fileRead_(spec, c.bytes);   // a gap the last rows do not cover, or rows taken out by hand
+  if (!c.pre.full) { read.light = true; return read; }   // L2: the rows above were searched before the lock; only the new ones count
   var n = read.tailFrom - 2, full = {};   // rows 2..tailFrom-1 come from the read before the lock
   Object.keys(c.pre.full).forEach(function (k) { full[k] = c.pre.full[k].slice(0, n); });
   read.full = full;
+  return read;
+}
+/* L2 (19 Dec 2026, overseer; live 21:48Z one-call photo: in_full_cols 5.8 s before the lock): the last rows, plus one search
+   for the rows holding this picture's sha256 (a link: its url), never whole columns. A failed search: every row's checked
+   columns, as before, and tf_fallback in the save's timings. A missed match could only add a visible second row. */
+function fileReadLight_(spec, c) {
+  var read = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, []);
+  dogcardHeader_(read, spec.need, spec.file);
+  if (!read.tail || read.complete) return read;
+  try { read.found = store_findRows_(read, c.bytes ? 'sha256' : 'url', c.bytes ? c.sha : c.url); }
+  catch (e) { timing_('tf_fallback', 1); return fileRead_(spec, c.bytes); }
+  read.light = true;
   return read;
 }
 function fileSame_(read, sha, url) {
@@ -242,7 +255,7 @@ function fileSame_(read, sha, url) {
     if (tenant && r.tenant_id && r.tenant_id !== tenant) return false;
     return sha ? r.sha256 === sha : (r.kind === 'link' && r.url === url);
   };
-  var same = read.records.filter(mine)[0];
+  var same = read.records.filter(mine)[0] || (read.found || []).filter(mine)[0];   // L2: rows the search found
   if (!same && read.tail && !read.complete) {
     var F = read.full, ids = F.id || [];
     for (var i = 0; i < ids.length && !same; i++) {

@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Live one-call photo (21:48Z): the repeat check read four whole columns of the files list before and inside the save lock (in_full_cols 5.8 s, files_read 3.6 s) | L2: a new photo reads no column of every files row (cdhub-write/tests/photo-lock-light.test.js) |
