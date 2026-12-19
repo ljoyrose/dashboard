@@ -76,9 +76,9 @@ test('a save of several parts with its table switched off says the parts are hel
   expect(r.message).not.toContain('each sent when it can');
 });
 
-test('the code that keeps the rest loads on first use and is kept at install, so it works with no signal @live', async () => {
-  const fs = require('fs'), path = require('path');
-  const sw = fs.readFileSync(path.join(__dirname, '../../sw.js'), 'utf8');
+test('the code that keeps the rest loads on first use and is kept at install, so it works with no signal @live', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);   // read from the site the page came from, so on the live run it checks the live files
+  const [sw, hub] = await page.evaluate(() => Promise.all(['../sw.js', 'index.html'].map((u) => fetch(u, { cache: 'no-store' }).then((r) => r.text()))));
   expect(sw).toContain("'cdhub/keep-rest.js'");
-  expect(fs.readFileSync(path.join(__dirname, '../../cdhub/index.html'), 'utf8')).not.toContain('function sinkKeepRest');
+  expect(hub).not.toContain('function sinkKeepRest');
 });
