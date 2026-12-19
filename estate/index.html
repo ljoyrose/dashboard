@@ -134,7 +134,6 @@
   details.tdet dd { margin: 0; overflow-wrap: anywhere; }
   details.tdet ol { margin: 6px 0 0; padding-left: 20px; font-size: var(--fs-small); }
   details.tdet .owner-step { margin: 8px 0 0; font-size: var(--fs-small); font-weight: 600; }
-  /* DNS & Email cards (#/mail) */
   .mailc { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; min-width: 0; overflow-wrap: anywhere; }
   .mailc .m { font-size: var(--fs-small); color: var(--muted); margin: 0; }
   .mfaults { margin: 0; padding-left: 20px; font-size: var(--fs-body); }
@@ -223,7 +222,6 @@
   function ukDate(s) { var d = E.parseDay(s); return d === null ? String(s || '') : new Date(d).toISOString().slice(0, 10).split('-').reverse().join('/'); }
   function today() { return new Date(); }
 
-  /* ---------- reading ---------- */
   function load() {
     if (example && token) { rows = EXAMPLE.slice(); extra.Traffic = EXAMPLE_TRAFFIC.slice(); extraMissing.Traffic = false; loaded = true; banner('Example rows: sheet not set up yet.', true); return render(); }
     if (!token) { loaded = false; if (example) banner('Example rows after sign-in: the RR_WEB-ESTATE sheet is not set up yet, so nothing is read or sent.', true); return render(); }
@@ -263,7 +261,6 @@
     });
   }
 
-  /* ---------- views ---------- */
   function needsLook(r) { return E.rank(r, today()) <= 2 || E.emailProblems(r).length > 0; }
   function inView(list) {
     if (view === 'look') return list.filter(needsLook);
@@ -275,7 +272,6 @@
   var SHOW = { live: ['Live', function (r) { return E.statusOf(r) === 'live'; }], down: ['Down', function (r) { return E.statusOf(r) === 'down'; }],
     blocked: ['Blocked to scripts', function (r) { return E.statusOf(r) === 'blocked'; }], unchecked: ['Not checked', function (r) { var s = E.statusOf(r); return s === 'not checked' || s === 'parked'; }],
     expiring: ['Expiring in 60 days', function (r) { return E.expiringSoon(r, today(), 60); }], email: ['Email checks failing', function (r) { return E.emailProblems(r).length > 0; }] };
-  // One property, opened from a Main row: #/look?key=<key> shows just that row.
   function keyOf() { var m = /[?&]key=([^&]+)/.exec(location.hash); return m ? decodeURIComponent(m[1]) : ''; }
   function showOf() { var m = /[?&]show=(\w+)/.exec(location.hash); return m && SHOW[m[1]] ? m[1] : ''; }
   function showHash(key) { var h = E.filterHash(view, filters); return h + (h.indexOf('?') < 0 ? '?' : '&') + 'show=' + key; }
@@ -517,7 +513,7 @@
     var al = view === 'look' && !sk && !kk ? alertsCard(list) : '';
     var h = '<p class="needs">' + title + '</p>' + (hint ? '<p class="hint">' + hint + '</p>' : '') + (view === 'all' ? addBox() : '') + tiles(list) + filterRow() + al;
     if (!shown.length) return h + (al ? '' : '<div class="card" data-empty-one><p class="empty">' + (sk || kk || Object.keys(filters).length ? 'Nothing here' : view === 'look' ? 'Nothing needs you' : rows.length ? 'Nothing here' : 'No properties yet.') + '</p></div>');
-    // Counted groups with a Show menu (the owner, 17 Dec 2026); company and client cards stay inside. One group: no menu.
+    // Long pages in groups (the owner, 17 Dec 2026).
     var byCo = function (list) { return E.groupRows(list, today()).map(function (g) {
       return '<p class="grp">' + esc(g.name) + '<span class="sr"> · </span><span class="cnt">' + g.rows.length + '</span></p><div class="card" data-group="' + esc(g.name) + '">' + g.rows.map(prop).join('') + '</div>';
     }).join(''); };
@@ -527,7 +523,6 @@
     return h + (names.length > 1 ? DashKit.sections(names.map(function (n) { return [n, byCo(by[n]), by[n].length]; }), 0, render) : byCo(shown));
   }
   // DNS & Email (#/mail): one card per mail domain, faults first. Read only: the fix lines are the owner-only DNS changes.
-  // #/mail?d=<domain> shows one domain, so the back button returns to the full list.
   var mailTabs = { 'Mail map': { state: 'unread', rows: null, problem: '' }, 'Mail switch': { state: 'unread', rows: null, problem: '' } };
   function domOf() { var m = /[?&]d=([^&]+)/.exec(location.hash); return m ? decodeURIComponent(m[1]).toLowerCase() : ''; }
   function tabLine(name) {
@@ -585,7 +580,6 @@
     $('view').innerHTML = page();
   }
 
-  /* ---------- taps ---------- */
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button, a, summary'); if (!t) return;
     var a = t.getAttribute('data-action');
