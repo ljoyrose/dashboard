@@ -134,7 +134,11 @@
      its photo outbox (file_add, then a link from each saved row, role evidence), so a lost signal never loses one. */
   function evidenceMode(type) {
     var v = String(type && type.evidence != null ? type.evidence : '').trim().toLowerCase();
-    return v === 'required' || v === 'optional' ? v : '';
+    if (v === 'required' || v === 'optional') return v;
+    /* Socialisation is stored as evidence none, and enrichment may be too. Offer an optional photo
+       without rewriting the check row. Any other job stays as its row says. */
+    var key = String(type && type.type_key || '');
+    return key === 'socialisation' || key === 'enrichment' ? 'optional' : '';
   }
   function thumbOf(src, w, hgt) {
     var s = Math.min(1, 96 / Math.max(w, hgt)), c = document.createElement('canvas');

@@ -53,11 +53,13 @@ test('timing only: two saves make exactly the Drive, cache and property calls th
   // 1.5.74 (slowest save in 6 hours): the timings list and the slowest save go in one getAll and one putAll, in place
   // of one get and one put (-1 get, +1 getAll, -1 put, +1 putAll per save). The number of cache trips is unchanged:
   const trips = (x) => x.get + x.put + x.remove + x.getAll + x.putAll;
-  assert.equal(trips(env.cacheCalls), trips({ get: 9, put: 17, remove: 6, getAll: 3, putAll: 3 }), 'same number of cache trips as 1.5.73');
+  // 1.5.97 (NO TIMING LOST, Web.gs): the list and slowest go in the same getAll and putAll, now inside the lock, and the
+  // save's numbers go to its own key after the lock: +1 put per save, so no two saves ever overwrite each other's timing.
   // 1.5.102 R1 (HELD for the owner): the room-moves mark and the queue's write mark come in one getAll in place of the
   // mark's one get (-1 get, +1 getAll per save: the same number of cache trips).
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 19, get: 7, put: 16, remove: 6, getAll: 5, putAll: 4 });
+  assert.equal(trips(env.cacheCalls), trips({ get: 9, put: 17, remove: 6, getAll: 3, putAll: 3 }) + 1, 'the cache trips of 1.5.73, +1 put (1.5.97)');
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 19, get: 7, put: 17, remove: 6, getAll: 5, putAll: 4 });
   assert.equal(post(env, req(env, { fields: { area_id: 'area-t2', min_c: '11.0', max_c: '14.0' } })).ok, true);
-  assert.equal(trips(env.cacheCalls), trips({ get: 15, put: 18, remove: 6, getAll: 6, putAll: 6 }), 'same number of cache trips as 1.5.73');
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 14, sheets: 0, props: 30, get: 11, put: 16, remove: 6, getAll: 10, putAll: 8 });   // 1.5.102 R1: -1 get, +1 getAll per save
+  assert.equal(trips(env.cacheCalls), trips({ get: 15, put: 18, remove: 6, getAll: 6, putAll: 6 }) + 1, 'the cache trips of 1.5.73, +1 put (1.5.97; the second save takes no new place)');
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 14, sheets: 0, props: 30, get: 11, put: 17, remove: 6, getAll: 10, putAll: 8 });   // 1.5.102 R1: -1 get, +1 getAll per save
 });

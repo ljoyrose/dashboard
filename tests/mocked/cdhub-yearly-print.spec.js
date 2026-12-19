@@ -309,7 +309,11 @@ test('a month with exercise records paints marks in the yearly grid @regression'
   expect(oct.rows.map((r) => r.name)).toEqual(['Dog A']);
   expect(oct.marks.dogA['2026-10-01']).toBe('tick');
   expect(oct.marks.dogA['2026-10-02']).toBe('tick');
-  expect(oct.marks.dogA['2026-10-03']).toBe('miss');
+  // the check's rows start on 9 Nov: a day before that is not owed, so it is blank, not missed; from then on a gap is missed
+  expect(oct.marks.dogA['2026-10-03']).toBe('');
+  const nov = YPrint.gridMonth(src, '2026-11', ctx);
+  expect(nov.marks.dogA['2026-11-08']).toBe('');
+  expect(nov.marks.dogA['2026-11-10']).toBe('miss');
   const jan = YPrint.build({ period: 'month', year: 2026, month: 0, ids: ['check:exercise_all'], today }, ctx);
   expect(jan.pages).toHaveLength(0);
   expect(jan.html).not.toContain('No records in');

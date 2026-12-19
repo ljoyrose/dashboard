@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Live 11:05: staff Jobs, Earlier, several days, Done all with today's row used the owner's default time (12:00), still to come, so the save script refused 32 rows as "happened_at: That time is in the future." | "Earlier, several days: the row for today, with the owner default time still to come, saves now and never a future time" (tests/mocked/staff-jobs.spec.js) |

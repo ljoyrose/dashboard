@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Bugbot on the layout PRs (via the overseer): two loads of a lazy file at once added two scripts, so the file ran twice and the page drew twice | "CD Hub lazy files: two loads of the same file at once share one script" (tests/mocked/cdhub-compliance-groups.spec.js) |

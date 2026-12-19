@@ -146,6 +146,7 @@ test('the row words follow the house rules: no device words, no in-house names',
 });
 
 // NO GAP AFTER A WARM-UP (1.5.97, 17 Dec 2026, overseer yes; live: the 16:03 warm-up's trust ran to about 17:08, the
+// (shipped as 1.5.99)
 // 16:28 hourly run skipped as "warm" and the next was about 17:28, so a first save in that gap found its files again).
 test('a run 25 minutes after the warm-up still renews every file, so no gap opens before the next run @regression', () => {
   const env = envH();
