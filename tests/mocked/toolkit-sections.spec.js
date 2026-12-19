@@ -59,7 +59,7 @@ async function slowMenu(page) {
   return () => release();
 }
 const draw = (page) => page.evaluate((g) => {
-  window.__f = window.__f || (() => { window.__redrawn = (window.__redrawn || 0) + 1; });
+  window.__f = window.__f || (() => { window.__redrawn = (window.__redrawn || 0) + 1; if (window.__onRedraw) window.__onRedraw(); });
   let box = document.getElementById('tkBox');
   if (!box) { box = document.createElement('div'); box.id = 'tkBox'; document.body.appendChild(box); }
   box.innerHTML = DashKit.sections(g, 0, window.__f) + '<input id="tkIn">';
@@ -90,4 +90,40 @@ test('moved on before the menu arrives (no fallback on screen): no redraw', asyn
   await page.waitForFunction(() => !!window.SectionMenu);
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => window.__redrawn || 0)).toBe(0);
+});
+
+// Bugbot on #1489 (19 Dec 2026): during blur the focus is still "body", so the redraw ran at once. It could swallow the click
+// that left the box, and it did not see a move into a second box.
+test('leaving the box for a second box: no redraw while typing there either', async ({ page }) => {
+  const release = await slowMenu(page);
+  await bare(page);
+  await draw(page);
+  await page.evaluate(() => { document.getElementById('tkBox').insertAdjacentHTML('beforeend', '<input id="tkIn2">'); });
+  await page.locator('#tkIn').focus();
+  release();
+  await page.waitForFunction(() => !!window.SectionMenu);
+  await page.locator('#tkIn2').focus();
+  await page.keyboard.type('second box');
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__redrawn || 0)).toBe(0);
+  await expect(page.locator('#tkIn2')).toHaveValue('second box');
+});
+
+test('leaving the box by pressing a button: the button press still counts', async ({ page }) => {
+  const release = await slowMenu(page);
+  await bare(page);
+  await draw(page);
+  // A redraw re-makes the box, as a hub render does; the button press must still land.
+  await page.evaluate(() => {
+    window.__pressed = 0;
+    const box = document.getElementById('tkBox'), go = '<button id="tkGo" onclick="window.__pressed++">Go</button>';
+    box.insertAdjacentHTML('beforeend', go);
+    window.__onRedraw = () => { box.innerHTML = '<input id="tkIn">' + go; };
+  });
+  await page.locator('#tkIn').focus();
+  release();
+  await page.waitForFunction(() => !!window.SectionMenu);
+  await page.locator('#tkGo').click();
+  await expect.poll(() => page.evaluate(() => window.__redrawn || 0)).toBe(1);
+  expect(await page.evaluate(() => window.__pressed)).toBe(1);
 });

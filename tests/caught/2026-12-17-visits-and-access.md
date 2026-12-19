@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The owner: none of these records are legal requirements, so the app does not name an inspector; the Compliance group "Inspector & access" is now "Visits & access" | "Compliance groups: Show jumps to Visits & access" (tests/mocked/cdhub-compliance-groups.spec.js) |

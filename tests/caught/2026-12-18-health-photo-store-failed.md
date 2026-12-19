@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A health check photo waiting for approval was said to be kept, and the device's kept copy deleted, when the device store failed and the photo lived in memory only (Bugbot, PR 1444) | tests/mocked/owner-health-photos.spec.js: health check: when the device store fails the photo is not said to be kept, and the kept copy of a delivered save stays @regression |

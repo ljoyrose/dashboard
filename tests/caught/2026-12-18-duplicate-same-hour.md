@@ -1,0 +1,1 @@
+| 18 Dec 2026 | Save audit H8 review: with no record id, the slot was matched by the hour, so an earlier reading in the same hour could be compared instead of the slot's own | "with no record id, an earlier reading in the same hour is never taken for the slot record" (tests/mocked/cdhub-duplicate-shows-record.spec.js) |
