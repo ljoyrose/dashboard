@@ -123,6 +123,10 @@ function linksRead_() {
 }
 
 function linkOpen_(r, day) { return !String(r.to_date || '') || String(r.to_date) >= day; }
+// NEVER IN FORCE (1.5.101, 17 Dec 2026, the owner: a photo removed on the day it was kept must not show that day): a link
+// may end the day before it starts (to_date = from_date - 1). It was never in force, so it is never open and never a duplicate.
+function linkNever_(r) { var to = String(r.to_date || ''); return !!to && to < String(r.from_date || ''); }
+function linkEarliestEnd_(r) { var f = String(r.from_date || ''); return f ? addDays_(f, -1) : ''; }
 
 function sinkLinkAdd_(req) {
   // 1.5.92: everything up to and including the record checks runs before the lock (linkAddCheck_); inside it, only the
@@ -136,7 +140,7 @@ function linkAddIn_(c, who, now) {
     if ((c.reFrom && !linkRecordExists_(ft, fid)) || (c.reTo && !linkRecordExists_(tt, tid))) throw err_('NOT_FOUND', 'That record was not found, so nothing was saved.');
     var read = linksRead_(), mine = function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; };
     var open = read.records.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) {
-      return mine(x.r) && x.r.from_table === ft && x.r.from_id === fid && x.r.role === key && linkOpen_(x.r, from);
+      return mine(x.r) && x.r.from_table === ft && x.r.from_id === fid && x.r.role === key && !linkNever_(x.r) && linkOpen_(x.r, from);
     });
     var clash = open.filter(function (x) { return x.r.to_table === tt && x.r.to_id === tid; })[0];
     if (clash) throw err_('DUPLICATE', 'That link is already there.', { duplicate_of: clash.r.id });
@@ -146,10 +150,10 @@ function linkAddIn_(c, who, now) {
     if (max > 0 && open.length >= max) {
       // e.g. a new main photo: end the oldest open ones so the limit holds after this save
       open.sort(function (a, b) { return String(a.r.from_date).localeCompare(String(b.r.from_date)) || String(a.r.created_at).localeCompare(String(b.r.created_at)); });
-      var endOn = addDays_(from, -1) < String(open[0].r.from_date || '') ? from : addDays_(from, -1);
+      var endOn = addDays_(from, -1);   // 1.5.101: a link replaced on the day it started ends the day before (never in force)
       open.slice(0, open.length - max + 1).forEach(function (x) {
         var row = read.header.map(function (h) {
-          if (h === 'to_date') return String(x.r.from_date || '') > endOn ? String(x.r.from_date) : endOn;
+          if (h === 'to_date') return String(x.r.from_date || '') > endOn ? linkEarliestEnd_(x.r) : endOn;
           if (h === 'updated_at') return stamp;
           return x.r[h] == null ? '' : String(x.r[h]);
         });
@@ -229,7 +233,7 @@ function linkEndMany_(f, who, now) {
     var rec = read.records[idx], kind = linkKindsInForce_(today)[rec.role] || {};
     if (!linkMay_(kind, who)) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask the owner.');
     if (String(rec.to_date || '')) { already.push(rowId); continue; }
-    if (to < String(rec.from_date || '')) to = String(rec.from_date || to);
+    if (to < linkEarliestEnd_(rec)) to = linkEarliestEnd_(rec);   // 1.5.101: the day before it started at the earliest (never in force)
     linkEndOne_(read, rec, idx, to, reason, linksUtc_(now));
     saved.push(rowId);
   }
@@ -250,7 +254,7 @@ function sinkLinkEnd_(req) {
     if (!linkMay_(kind, who)) throw err_('NOT_ALLOWED', 'Your role is not allowed to do this. Ask the owner.');
     // Already ended: the link is in the state this save wanted. Say saved so the phone stops and does not send it again.
     if (String(rec.to_date || '')) return { status: 'saved', id: rowId, ended: String(rec.to_date), already: true };
-    if (to < String(rec.from_date || '')) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_date: 'The end date cannot be before the start date.' } });
+    if (to < linkEarliestEnd_(rec)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_date: 'The end date cannot be more than a day before the start date.' } });   // 1.5.101: from_date - 1 = never in force
     linkEndOne_(read, rec, idx, to, reason, linksUtc_(now));
     return { status: 'saved', id: rowId, ended: to };
   });
