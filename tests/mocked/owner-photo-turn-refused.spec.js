@@ -202,7 +202,7 @@ test('photo turn: a turn saved while the cards redraw shows turned on the redraw
 test('photo turn: a save answered already in the records counts as saved and stays turned after a redraw @regression', async ({ page, guard }) => {
   const { card, save } = await open(page, guard, { ok: false, code: 'DUPLICATE', message: 'Already saved.' });
   await save.click();
-  await expect(card.locator('[data-photo-msg]')).toHaveText('\u2713 Saved');
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Saved (already in the records)');   // what the save script said, never a bare Saved
   await expect(save).toBeHidden();
   await page.evaluate(() => drawDogs());
   await expect(page.locator('.dc[data-dog="sub-a"] img.dogphoto')).toHaveAttribute('data-rot', '180');

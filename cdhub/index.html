@@ -4815,7 +4815,7 @@ document.addEventListener('click',async function(ev){
   if(msg){ msg.textContent=(r.fields&&r.fields.effective_from)?'Not turned: already turned today. Try again tomorrow.':sinkMsg(r); if(r.kept) msg.dataset.turnRid=rid; }
   return; }
  (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:(r.result&&r.result.id)||'',rule_key:key,value:String(want),effective_from:day,source:'Turned on the dog card',note:'',set_at:(r.result&&r.result.at)||new Date().toISOString()});
- save.hidden=true; if(msg) msg.textContent='\u2713 Saved';
+ save.hidden=true; if(msg) msg.textContent=r.ok?'\u2713 Saved':sinkMsg(r);
  photoImgs(img.getAttribute('data-photo-id')).forEach(function(x){ applyTurn(x); });   /* every copy (19 Dec 2026) */
 });
 /* kept photo turn answered: see photo-turn-settle.js (19 Dec 2026) */
