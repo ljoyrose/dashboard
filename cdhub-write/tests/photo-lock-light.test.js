@@ -182,3 +182,44 @@ test('L3: the search failing falls back to the whole links list, still refuses t
   assert.equal(r.duplicate_of, 'lnk-0005');
   assert.ok(e.ctx.SAVE_TIMING_.tf_fallback >= 1, JSON.stringify(e.ctx.SAVE_TIMING_));
 });
+
+// L4 (19 Dec 2026): a late photo's reading (not in the last rows) is found by one search on the id column, not by reading
+// the id and tenant columns of every temperature row. A failed search reads those two columns, as before (tf_fallback).
+const RT = 'BLD-area_reading.csv';
+function lateEnv() {
+  const e = linksEnv(false);
+  const rd = e.file(RT)[0], RH = rd.sheet[0];
+  for (let i = 0; i < 600; i++) { const r = RH.map(() => ''); r[RH.indexOf('id')] = 'rdg-old' + i; r[RH.indexOf('tenant_id')] = e.props.TENANT_ID; r[RH.indexOf('area_id')] = 'area-t1'; rd.sheet.push(r); }
+  rd.maxRows = 700;
+  e.ranges.length = 0; e.finders = 0;
+  return e;
+}
+function lateLink(e, fromId) {
+  n += 1;
+  const body = { v: 1, request_id: 'req-pll-r' + String(n).padStart(4, '0'), code: e.codes.staff, action: 'link_add',
+    fields: { from_table: 'area_reading', from_id: fromId, role: 'evidence', to_table: 'files', to_id: 'fil-1', from_date: '2026-11-11' } };
+  return JSON.parse(e.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+}
+const readingsEveryRow = (e) => e.ranges.filter((r) => r[0] === RT && r[3] > 250 && !(e.finderRanges || []).includes(r.join('|')));
+
+test('L4: a photo for an older reading finds it by a search, reading no column of every temperature row @regression', () => {
+  const e = lateEnv();
+  const r = lateLink(e, 'rdg-0001');   // row 2, far above the last rows
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(readingsEveryRow(e), [], JSON.stringify(readingsEveryRow(e)));
+});
+
+test('L4: a reading that does not exist is still NOT_FOUND, so the photo stays on the device @live', () => {
+  const e = lateEnv();
+  const r = lateLink(e, 'rdg-none');
+  assert.equal(r.code, 'NOT_FOUND', JSON.stringify(r));
+});
+
+test('L4: the search failing reads the id and tenant columns as before, still finds the reading, and says so @regression', () => {
+  const e = lateEnv();
+  e.breakTextFinder = true;
+  const r = lateLink(e, 'rdg-0001');
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(readingsEveryRow(e).length > 0, 'the columns were read');
+  assert.ok(e.ctx.SAVE_TIMING_.tf_fallback >= 1, JSON.stringify(e.ctx.SAVE_TIMING_));
+});

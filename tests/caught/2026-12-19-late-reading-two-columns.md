@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Live photo for a reading not in the last rows: link_exists read the id and tenant columns of every temperature row (1.6 s) | L4: a photo for an older reading finds it by a search (cdhub-write/tests/photo-lock-light.test.js) |

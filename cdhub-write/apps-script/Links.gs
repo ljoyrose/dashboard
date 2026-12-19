@@ -87,6 +87,10 @@ function linkRecordExists_(table, id) {
     if (!last) return false;
     if (last.records.some(mine)) return true;
     if (!last.tail || last.complete) return false;   // the whole list was read
+    // L4 (19 Dec 2026, overseer; live 21:48Z: link_exists 1.6 s reading two columns of every temperature row): one search on
+    // the id column, then that row's tenant. A failed search reads the id and tenant columns, as before (tf_fallback).
+    try { return store_findRows_(last, 'id', id).some(mine); }
+    catch (eF) { timing_('tf_fallback', 1); }
     var cols = store_readTail_(title, BLD.LIMITS.SAVE_TAIL_ROWS, ['id', 'tenant_id']), ids = cols.full.id || [], ten = cols.full.tenant_id || [];
     for (var i = 0; i < ids.length; i++) if (mine({ id: ids[i], tenant_id: ten[i] || '' })) return true;
     return false;
