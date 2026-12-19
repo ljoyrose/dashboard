@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A held staff job photo was not back on its card when the Jobs screen opened before the page-start photo check ended (Bugbot, PR 1499) | tests/mocked/staff-job-evidence.spec.js: Staff jobs: a held photo is back on its card even when the Jobs screen opens before the page-start photo check ends @regression |

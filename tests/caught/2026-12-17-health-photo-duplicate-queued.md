@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A health check already in the records linked its photo to a named record still waiting for approval, a link the script refuses; then (18 Dec) it dropped the photo instead of keeping it | "health check: already in the records but that record is waiting for approval keeps the photo waiting for it" (tests/mocked/owner-health-photos.spec.js) |

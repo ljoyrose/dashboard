@@ -189,6 +189,7 @@ export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = ()
   const seen = await statusVersion(fetchFn, env.GAS_STATUS_URL, statusTries, wait, want);
   if (seen === want) {
     log('?status=1 says VERSION ' + seen + ': published.');
+    await warmAfterDeploy(fetchFn, env.GAS_STATUS_URL, log);
     if (owner) await moveOwner(fetchFn, base, env, json, auth, owner, versionNumber, sha, log, { cfg, previous });
     hashTable(repo, versionNumber).forEach(log);
     return { status: 'published', version: want, versionNumber, previous };
@@ -281,6 +282,24 @@ export async function rollback({ env, fetchFn, version, log = () => {} }) {
  * while (4 Dec 2026: 1.5.17 read once, then rolled back, though 1.5.18 was live moments later). 10 tries 12 s apart = about
  * 108 s. Without `want` (the unchanged check), the first readable version.
  */
+// 1.5.91 (WARM AFTER A PUBLISH, Admin.gs): ask the live script to warm up once, so no staff save pays the first cold
+// read. One try, 30 s at most; whatever it answers, or if it fails, the publish result is unchanged.
+export async function warmAfterDeploy(fetchFn, url, log, ms = 30000) {
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer;
+  const slow = new Promise((_, no) => { timer = setTimeout(() => { if (ac) ac.abort(); no(new Error('slow')); }, ms); });
+  slow.catch(() => {});   // never an unhandled rejection after the answer has come
+  try {
+    const u = String(url).split('?')[0] + '?warm=deploy';
+    // the whole ask, the answer's body included, is inside the 30 s; a slow one is aborted
+    const ask = (async () => { const r = await fetchFn(u, ac ? { redirect: 'follow', signal: ac.signal } : { redirect: 'follow' }); return r && r.ok ? JSON.parse(await r.text()) : null; })();
+    ask.catch(() => {});
+    const j = await Promise.race([ask, slow]);
+    log('Warm-up after publish: ' + (j && j.warm ? j.warm : 'no answer') + '.');
+  } catch (e) { log('Warm-up after publish: not asked (' + (e && e.message === 'slow' ? 'slow' : 'no answer') + '). The publish stands.'); }
+  finally { clearTimeout(timer); }
+}
+
 async function statusVersion(fetchFn, url, tries, wait, want) {
   const u = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'status=1';
   let last = '';

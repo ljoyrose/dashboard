@@ -1,0 +1,1 @@
+| 18 Dec 2026 | Save audit H8 review: a Round reading the device could not keep (store full) and answered DUPLICATE skipped the record check and showed Saved with this device's numbers | "a reading that could not be kept on this device and is answered already saved with other numbers still says Not saved" (tests/mocked/cdhub-duplicate-shows-record.spec.js) |

@@ -93,6 +93,7 @@
   /** Open the panel for one dog. Resolves the panel element. */
   function open(o) {
     o = o || {};
+    retryProofs();   // photos kept from an earlier visit, waiting for an approved row
     return lib().then(function (H) {
       css();
       var c = ctx(), T = c.T || {}, today = str(c.today), dog = (c.dogs || []).filter(function (d) { return d && d.id === o.dogId; })[0] || { id: str(o.dogId), name: '' };
@@ -136,11 +137,11 @@
         h += '<label class="hck-sub" for="hckNote">Notes (needed): what is not normal, what you did, who you told</label>'
           + '<textarea id="hckNote" data-hck-note' + (S.done ? ' disabled' : '') + '>' + esc(S.note) + '</textarea>'
           + '<div class="hck-acts" data-k="hck-photo"><label class="btn">Take photo<input type="file" class="hck-sr" data-hck-file accept="image/*" capture="environment"></label>'
-          + '<label class="btn">Choose file<input type="file" class="hck-sr" data-hck-file accept="image/*,application/pdf"></label></div>'
-          + (S.files.length ? '<div class="hck-files" data-k="hck-files">' + S.files.map(function (f, i) {
-            return '<div class="hck-file"><span>' + esc(f.name) + '</span><button type="button" class="btn" data-hck-rm="' + i + '" aria-label="Remove ' + esc(f.name) + '">Remove</button></div>'; }).join('') + '</div>' : '');
+          + '<label class="btn">Choose file<input type="file" class="hck-sr" data-hck-file accept="image/*,application/pdf"></label></div>';
       }
-      h += '<div class="hck-acts"><button type="button" class="btn" data-hck-back' + (S.busy || S.done ? ' disabled' : '') + '>Back</button>'
+      h += (S.files.length ? '<div class="hck-files" data-k="hck-files">' + S.files.map(function (f, i) {
+            return '<div class="hck-file"><span>' + esc(f.name) + '</span><button type="button" class="btn" data-hck-rm="' + i + '" aria-label="Remove ' + esc(f.name) + '">Remove</button></div>'; }).join('') + '</div>' : '')   /* the photos stay in view, and are sent, even once every point is ticked back */
+        + '<div class="hck-acts"><button type="button" class="btn" data-hck-back' + (S.busy || S.done ? ' disabled' : '') + '>Back</button>'
         + '<button type="button" class="btn" data-hck-save' + (S.busy || S.done ? ' disabled' : '') + '>' + (off.length ? 'Save check' : 'All fine: save') + '</button></div>';
     }
     h += '<p class="hck-msg" role="status" data-hck-msg>' + esc(S.msg) + '</p></div></div>';
@@ -184,13 +185,23 @@
     if (!c.pqAdd) return;
     files.forEach(function (f) { c.pqAdd({ fromTable: 'check_log', fromId: id, area: '', slot: '', th: '', date: date, file: f }); });
   }
+  /* A row waiting for the owner's approval is not in the records yet, so a link to it is refused. Its photos wait for it in
+     the page's photo outbox (awaits) and join it once approved: never dropped (the owner 17 Dec 2026). true only once every
+     photo is in the device's store (a job held in memory only, j.mem, or no job back, is not kept: Bugbot, PR 1444). */
+  var WAITS = ' Photo waiting to send (kept on this device).', NOT_KEPT = ' The photo could not be kept on this device: add it to the record once it is approved.';
+  function waitFiles(c, id, date, files) {
+    if (!c.pqAdd || !id || !files.length) return Promise.resolve(false);
+    return Promise.all(files.map(function (f) { return c.pqAdd({ fromTable: 'check_log', awaits: [id], area: '', slot: '', th: '', date: date, file: f }); }))
+      .then(function (js) { return js.every(function (j) { return j && typeof j === 'object' && !j.mem; }); }, function () { return false; });
+  }
   function save(fine) {
     var c = ctx(), T = c.T || {}, type = healthType(T, S.today);
     var off = fine ? [] : notNormal();
     var built = S.H.buildSave({ dogId: S.dog.id, checkTypeId: type && type.id, notNormal: off, note: S.note, points: S.points, today: S.today });
     if (built.error) { say(built.error); var t = panel && panel.querySelector('[data-hck-note]'); if (t && off.length) t.focus(); return Promise.resolve(); }
     if (typeof c.send !== 'function' || typeof c.rid !== 'function') { say('Saving is not set up on this page.'); return Promise.resolve(); }
-    var files = off.length ? S.files.map(function (f) { return f.fields; }) : [], rid = c.rid();
+    /* the photos go with any save, concern or all fine (17 Dec 2026: ticking back to normal dropped them silently) */
+    var files = S.files.map(function (f) { return f.fields; }), rid = c.rid(), mine = S;   // a late photo line is written only to this check (Bugbot, PR 1444)
     S.busy = true; draw(); say('Saving… (can take up to a minute)');
     return Promise.resolve(c.send({ table: 'check_log', action: built.action, fields: built.fields, request_id: rid })).then(function (r) {
       S.busy = false;
@@ -198,13 +209,27 @@
         var res = r.result, at = res.at || new Date().toISOString();
         S.done = true;
         if (res.id) (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: res.id, check_type_id: built.fields.check_type_id, subject_id: '', covered_ids: res.covered_ids != null ? res.covered_ids : (built.fields.exceptions ? '' : S.dog.id),
-          exceptions: res.exceptions != null ? res.exceptions : (built.fields.exceptions || ''), outcome: built.fields.outcome, how_recorded: built.fields.how_recorded, taken_at: at, taken_by: res.who || '' });
-        if (res.id && files.length) linkFiles(c, res.id, S.today, files);
+          exceptions: res.exceptions != null ? res.exceptions : (built.fields.exceptions || ''), outcome: built.fields.outcome, how_recorded: built.fields.how_recorded, taken_at: at, taken_by: res.who || '', _queued: res.status === 'queued' });
+        var queued = res.status === 'queued';
+        if (res.id && files.length && !queued) linkFiles(c, res.id, S.today, files);
         draw();
-        say(res.status === 'queued' ? 'Sent, waiting for approval.' : 'Saved ' + hhmm(at) + (off.length ? ' · concern: ' + built.labels.join(', ') : ' · all fine') + (files.length && res.id ? '. The photo is on its way.' : '.'));
+        if (queued && files.length) {   // the line says kept only once the photo is in the device's store
+          say('Sent, waiting for approval. Keeping the photo\u2026');
+          return waitFiles(c, res.id, S.today, files).then(function (ok) { if (S === mine) say('Sent, waiting for approval.' + (ok ? WAITS : NOT_KEPT)); });
+        }
+        say(queued ? 'Sent, waiting for approval.' : 'Saved ' + hhmm(at) + (off.length ? ' · concern: ' + built.labels.join(', ') : ' · all fine') + (files.length && res.id ? '. The photo is on its way.' : '.'));
         return;
       }
-      if (r && r.ok === false && r.code === 'DUPLICATE') { S.done = true; draw(); say('Saved (already in the records).'); return; }
+      if (r && r.ok === false && r.code === 'DUPLICATE') {   /* the photos join the record the script named, never a guessed one, nor one waiting for approval */
+        var dup = r.duplicate_of && (T['BLD-check_log.csv'] || []).filter(function (x) { return x.id === r.duplicate_of; })[0], waits = !!(dup && dup._queued);
+        S.done = true; if (r.duplicate_of && files.length && !waits) linkFiles(c, r.duplicate_of, S.today, files); draw();
+        if (waits && files.length) {
+          say('Already in the records. That record is waiting for approval. Keeping the photo\u2026');
+          return waitFiles(c, r.duplicate_of, S.today, files).then(function (ok) { if (S === mine) say('Already in the records. That record is waiting for approval.' + (ok ? WAITS : NOT_KEPT)); });
+        }
+        say('Already in the records.' + (files.length ? (waits ? '' : r.duplicate_of ? ' The photo is on its way to that record.' : ' The photo was not added: add it from that record.') : ''));
+        return;
+      }
       if (r && r.kept) {
         S.done = true;
         var kept = !files.length || (c.photoWaits !== false && keepProof(r.requestId || rid, files));
@@ -214,7 +239,7 @@
       }
       draw();
       var f = r && r.fields ? Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' ') : '';
-      say('Not saved: ' + (f || (r && (r.message || r.code)) || 'try again.'));
+      say('Not saved: ' + (f || (r && r.message) || 'try again.'));
     }, function () { S.busy = false; draw(); say('Not saved: try again.'); });
   }
   /** A save that waited on this phone has been sent: the photos kept for it join the saved row. */
@@ -223,9 +248,24 @@
     if (!rid || !(j && j.ok && j.result && j.result.id)) return;
     try { all = JSON.parse(localStorage.getItem(PROOF_KEY) || '{}'); } catch (e) { return; }
     var p = all[rid]; if (!p) return;
-    linkFiles(ctx(), j.result.id, p.date, p.files || []);
-    delete all[rid];
-    try { localStorage.setItem(PROOF_KEY, JSON.stringify(all)); } catch (e) { /* kept for the next delivery */ }
+    if (j.result.status !== 'queued') { linkFiles(ctx(), j.result.id, p.date, p.files || []); proofDone(rid); return; }
+    p.waitFor = j.result.id;   // queued: the photos wait for that row; noted on the kept copy, so a later open can try again
+    try { localStorage.setItem(PROOF_KEY, JSON.stringify(all)); } catch (e) { /* the copy stays as it was */ }
+    keepWaiting(rid, p);
+  }
+  function proofDone(rid) {   // the kept copy goes only once the photos are stored elsewhere
+    try { var all = JSON.parse(localStorage.getItem(PROOF_KEY) || '{}'); delete all[rid]; localStorage.setItem(PROOF_KEY, JSON.stringify(all)); } catch (e) { /* kept for the next try */ }
+  }
+  /* A kept copy whose photos could only be held in memory (the device store failed) is tried again each time the panel opens
+     in a new page visit: handed[] stops a second copy in the same visit, where the memory copy may still send (Bugbot, PR 1444) */
+  var handed = {};
+  function keepWaiting(rid, p) {
+    if (handed[rid]) return; handed[rid] = 1;
+    waitFiles(ctx(), p.waitFor, p.date, p.files || []).then(function (ok) { if (ok) proofDone(rid); });
+  }
+  function retryProofs() {
+    var all; try { all = JSON.parse(localStorage.getItem(PROOF_KEY) || '{}'); } catch (e) { return; }
+    Object.keys(all).forEach(function (rid) { if (all[rid] && all[rid].waitFor) keepWaiting(rid, all[rid]); });
   }
 
   /* ---- events ------------------------------------------------------------------------------------------------------ */
