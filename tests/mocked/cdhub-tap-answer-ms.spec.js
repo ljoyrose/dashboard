@@ -18,8 +18,8 @@ const kept = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('cdhu
 test('an answered save keeps how long the tap took to be answered, as a whole number of ms only @live', async ({ page, guard }) => {
   await open(page, guard);
   await page.evaluate((b) => sinkSend(b), body);
+  await expect.poll(() => kept(page)).toHaveLength(1);
   const a = await kept(page);
-  expect(a).toHaveLength(1);
   expect(Number.isInteger(a[0]) && a[0] >= 0).toBe(true);
 });
 
@@ -27,9 +27,8 @@ test('only the last 10 are kept on this device', async ({ page, guard }) => {
   await open(page, guard);
   await page.evaluate(() => localStorage.setItem('cdhub.tapms', JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])));
   await page.evaluate((b) => sinkSend(b), body);
-  const a = await kept(page);
-  expect(a).toHaveLength(10);
-  expect(a[0]).toBe(2);
+  await expect.poll(async () => (await kept(page))[0]).toBe(2);
+  expect(await kept(page)).toHaveLength(10);
 });
 
 test('a save with no answer is not counted', async ({ page, guard, allowedConsole }) => {
@@ -41,10 +40,10 @@ test('a save with no answer is not counted', async ({ page, guard, allowedConsol
 
 test('the save card shows the last answers in seconds, and nothing when there are none', async ({ page, guard }) => {
   await open(page, guard);
-  expect(await page.evaluate(() => tapMsLine())).toBe('');
-  await page.evaluate(() => localStorage.setItem('cdhub.tapms', JSON.stringify([2140, 3410])));
-  const html = await page.evaluate(() => tapMsLine());
-  expect(html).toContain('data-tap-ms');
-  expect(html).toContain('2.1 s');
-  expect(html).toContain('3.4 s');
+  await page.evaluate(() => go('round'));
+  const line = page.locator('#sinkcard [data-tap-ms]');
+  await expect(line).toBeHidden();
+  await page.evaluate(() => { localStorage.setItem('cdhub.tapms', JSON.stringify([2140, 3410])); go('dogs'); go('round'); });
+  await expect(line).toHaveText('Last saves, sent to answered: 2.1 s \u00b7 3.4 s');
+  await expect(line).toBeVisible();
 });

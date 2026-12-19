@@ -1074,8 +1074,8 @@ function fileRules(){ var ty=ruleText('file.types'), mb=parseInt(ruleText('file.
  return {types:ty?ty.split('|').map(function(x){ return x.trim().toLowerCase(); }).filter(Boolean):null, maxBytes:mb>0?mb:0}; }
 /* every proof offer on this page (Round, Jobs, vaccination, medicine, Compliance, BB ...) follows the same two rows */
 if(window.BLDEvidencePhoto&&BLDEvidencePhoto.useRules) BLDEvidencePhoto.useRules(fileRules);
-/* Add a document: the type opens the shared offer; the file joins the dog as role "document", source doc_type:<code>
-   (BLDDocsView). It lists after the next refresh. */
+/* Add a document: the chosen type opens the shared offer (Take photo / Choose photo or PDF / Skip); the file joins the dog
+   with the role "document" and the type in the link's source, doc_type:<code> (BLDDocsView). It lists after the next refresh. */
 document.addEventListener('change',function(ev){
  var sel=ev.target&&ev.target.closest?ev.target.closest('[data-doc-type]'):null; if(!sel) return;
  var row=sel.closest('[data-doc-add]'), host=row&&row.parentNode.querySelector('[data-doc-add-host]'), P=window.BLDEvidencePhoto; if(!host||!P) return;
@@ -1492,7 +1492,8 @@ function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.close
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
 function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()){ document.getElementById('nav').innerHTML=navHtml(); pill(); dietPaint(); return; }
   if(SHOWN) go(SHOWN,false); else render(); }
-/* READ_MOD / READ_TXT: each file's id+modifiedTime and last text; the same stamp next time reuses the text. */
+/* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
+   A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
 var READ_MOD={}, READ_TXT={}, READING=0;   /* READING: the load() ticket still reading, 0 = none */
 function fileStamp(f){ return f&&f.id&&f.modifiedTime?f.id+'|'+f.modifiedTime:''; }
 /* BIG LOGS (29 Nov 2026): the job log and the room temperatures grow every day. Their CSV text is not kept or stored as
@@ -2986,7 +2987,8 @@ function headerCols(text){
  cols.push(f.trim());
  return {cols:cols,text:text};
 }
-/* Append one row to the named file (Sheet: append; csv: read and write back). Missing, doubled or unread: nothing written. */
+/* Append one row to the named file in the folder. A Sheet gets one appended row. A csv file is read and written back.
+   If the name is missing, doubled, or the read fails, nothing is written. */
 async function appendListedRow(name, label, fields){
  var hits=(window._driveFiles||[]).filter(function(f){ return f&&f.name===name&&f.id; });
  if(hits.length!==1) return {ok:false, message:hits.length>1?('Not saved: more than one '+label+' is in the folder.'):('Not saved: the '+label+' is not in the folder.')};
@@ -3828,7 +3830,8 @@ function litterRow(d){ var x=d.littersAsDam||[]; if(!x.length) return '';
   +'<svg class="ricon" aria-hidden="true"><use href="#i-baby-carriage"/></svg>'
   +'<span class="dcs-label" data-k="litters"><b>'+x.length+'</b> litter'+(x.length!==1?'s':'')+(last?' <span class="mut">· last '+esc(dmyShort(last))+'</span>':'')+'</span>'
   +(on?'</a>':'</span>')+'</div>'; }
-/* photo cell: a Drive file id or URL, by header name in BLD-subject.csv. Empty or not Drive: the paw. */
+/* photo cell: a Drive file id, or a Drive file URL. Found by the header name on the subject file the hub already reads
+   (BLD-subject.csv: a Sheet is exported as CSV, so the tab name is not used). Empty or not Drive: the paw. */
 /* BFFs / Fren. : dated dog-to-dog link rows, words from link_kind.* rule rows (staff/lib/links.js) */
 function dogLinksHtml(d){
  if(typeof BLDLinks==='undefined') return '';
@@ -4841,7 +4844,8 @@ function photoLooksImage(file){
  if(/^image\//.test(file.type||'')) return true;
  return !file.type && /\.(jpe?g|png|gif|webp|heic|heif|avif|bmp)$/i.test(file.name||'');
 }
-/* Decode with EXIF orientation (createImageBitmap, else an <img>) onto a canvas no bigger than PHOTO_WORK. */
+/* Decode with the camera's own orientation (EXIF). createImageBitmap first, then an <img> (browsers apply
+   image-orientation: from-image to images by default). Drawn onto a working canvas no bigger than PHOTO_WORK. */
 function photoDecode(file){
  function toCanvas(src,w,h){
   var s=Math.min(1,PHOTO_WORK/Math.max(w,h)), c=document.createElement('canvas');
@@ -6728,9 +6732,7 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
  return fetch(url||sinkGet(SINK_URL_KEY),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac?ac.signal:undefined})
   .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(live&&live.save) tapMs(Date.now()-live.at); if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.':'no connection. Try again.'}; }); }
-/* Tap to answer, last 10 ms, this device only (19 Dec 2026, overseer) */
-function tapMs(m){ try{ var k='cdhub.tapms',a=JSON.parse(localStorage.getItem(k)||'[]').slice(-9); a.push(m|0); localStorage.setItem(k,JSON.stringify(a)); }catch(e){} }
-function tapMsLine(){ var a; try{ a=JSON.parse(localStorage.getItem('cdhub.tapms')); }catch(e){} return a&&a.length?'<p class="mut" data-tap-ms data-meta>Last saves, sent to answered: '+a.map(function(m){ return (m/1e3).toFixed(1)+' s'; }).join(' \u00b7 ')+'</p>':''; }
+function tapMs(m){ BLDLazy.load(['tap-ms.js']).then(function(){ BLDTapMs.go(m); },function(){}); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
 /* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
    only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
@@ -7742,7 +7744,7 @@ function sinkCard(){
   +(hideCode?'':'<input id="sinkcode" type="password" autocomplete="off" placeholder="your staff code" aria-label="Your staff code" value="'+(remembered?'\u2022\u2022\u2022\u2022\u2022\u2022':'')+'">')
   +(owner&&urlSet?'':'<button type="button" class="btn" id="sinkon">Use these</button> ')+'<button type="button" class="btn" id="sinkoff">Switch off here</button>'
   +'<span class="mut" id="sinkmsg" role="status"></span></div>'
-  +(deviceLine()?'<p class="mut" data-device-line data-meta>'+deviceLine()+'</p>':'')+tapMsLine()+'</div>';   /* a side note: last */
+  +(deviceLine()?'<p class="mut" data-device-line data-meta>'+deviceLine()+'</p>':'')+'<p class="mut" data-tap-ms data-meta hidden></p></div>'+(setTimeout(tapMs),'');   /* a side note: last */
 }
 /* Decide: the records waiting on the owner, each with one action. A medicine ask shows the record; anything else opens Do at that item. */
 function pageDecide(){
@@ -8681,7 +8683,8 @@ document.addEventListener('click',async function(ev){
  if(m){ m.innerHTML=GAPS.msg; m.setAttribute('data-gaps-done',''); }
  var w=document.getElementById('jobCals'); if(w) w.outerHTML=jobCalHtml();
 });
-/* After Done today, offer a photo (staff/lib/evidence-photo.js) for each saved row. Rule job.done_photo(.<type_key>), default on. */
+/* After Done today, offer a photo (shared helper staff/lib/evidence-photo.js). The record is already saved; the photo
+   joins each saved row as evidence. Switch: rule rows job.done_photo(.<type_key>), default on. */
 function hubPhotoSender(){
  /* the code, kept and duplicate_of go through (4 Dec 2026: a link that landed with no answer in time read "Photo not kept"):
     the offer sends the same request again and a DUPLICATE link or an already-stored file counts as kept */
