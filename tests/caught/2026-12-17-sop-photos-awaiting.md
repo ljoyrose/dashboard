@@ -1,0 +1,1 @@
+| 17 Dec 2026 | An SOP card Record that waits for approval left its photos picked on the card while the line said it was sent and waiting; the waiting record now takes them | "SOP job photos: a Record that waits for approval keeps its photos for the approved record and empties the picker" (tests/mocked/cdhub-sop-photos.spec.js) |
