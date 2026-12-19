@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Check settings: a redraw while saving gave back an enabled Save (a second press could send again) and lost the line, and a save kept to send later was called "Not saved" | "Check settings: a redraw while saving keeps Save off and the line" (tests/mocked/cdhub-admin.spec.js) |

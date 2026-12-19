@@ -383,3 +383,100 @@ asChecks('Check settings: Young dogs "Adults only" saves a new version of the jo
   // the row in force is the new one on that day: the select reads Adults only
   await page.evaluate(() => { go('admin', false); });
 });
+
+// Save audit 17 Dec 2026 (owner: never "Saved" unless it was). Check settings: Save is off while saving (a double press
+// sent twice); a refused part says which parts were saved, in the warning colour; a save waiting for approval says so and
+// is not added to the lists in force.
+asChecks('Check settings: one press sends once; a refused times rule names it and what was saved, in the warning colour @regression', async ({ page }) => {
+  const url = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
+  const sent = [];
+  let release;
+  const hold = new Promise((r) => { release = r; });
+  await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); } catch (e) {} }, url);
+  await page.route(url, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    sent.push(b);
+    if (b.table === 'check_setting') await hold;
+    const body = b.table === 'breeding_rule'
+      ? { ok: false, code: 'INVALID', message: 'Some details need fixing.', fields: { value: 'Use a whole number from 1 to 12.' } }
+      : { ok: true, result: { status: 'saved', id: 'row-test-' + sent.length } };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await open(page);
+  await tabClick(page, '#nav button[data-go="admin"]');
+  await page.locator('[data-adm-open="checks"]').click();
+  const feed = page.locator('[data-ck="feeding"]');
+  await feed.locator('[data-ck-times]').fill('2');
+  const save = feed.locator('[data-ck-save]');
+  await save.click();
+  await expect(save).toBeDisabled();
+  await save.click({ force: true });
+  await page.waitForTimeout(200);
+  release();
+  const line = feed.locator('[data-ck-msg] [data-saved="bad"]');
+  await expect(line).toHaveText('Not saved: the times of day: Use a whole number from 1 to 12. Saved: the setting.');
+  await expect(feed.locator('[data-ck-msg]')).not.toContainText(/^Saved/);
+  await expect(save).toBeEnabled();
+  expect(sent.filter((b) => b.table === 'check_setting')).toHaveLength(1);   // the second press sent nothing
+});
+
+asChecks('Check settings: a save waiting for approval says so and is not added to the lists in force; How long kept too @regression', async ({ page }) => {
+  const url = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
+  const sent = [];
+  await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); } catch (e) {} }, url);
+  await page.route(url, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    sent.push(b);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'queued', id: 'pnd-' + sent.length } }) });
+  });
+  await open(page);
+  await tabClick(page, '#nav button[data-go="admin"]');
+  await page.locator('[data-adm-open="checks"]').click();
+  const before = await page.evaluate(() => ({ s: (T['BLD-check_setting.csv'] || []).length, r: (T['BLD-retention_setting.csv'] || []).length }));
+  const feed = page.locator('[data-ck="feeding"]');
+  await feed.locator('[data-ck-save]').click();
+  await expect(feed.locator('[data-ck-msg] [data-saved="wait"]')).toHaveText('Sent, waiting for approval.');
+  await page.locator('#adm-checks [data-ck-years]').fill('7');
+  await page.locator('#adm-checks [data-ck-keep]').click();
+  await expect(page.locator('#adm-checks [data-ck="__keep"] [data-ck-msg]')).toHaveText('Sent, waiting for approval.');
+  const after = await page.evaluate(() => ({ s: (T['BLD-check_setting.csv'] || []).length, r: (T['BLD-retention_setting.csv'] || []).length }));
+  expect(after).toEqual(before);   // nothing waiting is shown as in force
+});
+
+// Bugbot on #1448: a redraw while saving (the future list loading) gave back an enabled Save and lost the line, and a save
+// the page keeps to send later was called "Not saved".
+asChecks('Check settings: a redraw while saving keeps Save off and the line; a save kept to send later says not sent yet and the parts after it wait @regression', async ({ page, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the browser logs the request that could not go; that is the point
+  const url = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
+  const sent = [];
+  let release, mode = 'hold';
+  const tried = [];
+  const hold = new Promise((r) => { release = r; });
+  await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); } catch (e) {} }, url);
+  await page.route(url, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    if (mode === 'down' && b.table) { tried.push(b.table); return route.abort('internetdisconnected'); }
+    sent.push(b);
+    if (b.table === 'check_setting') await hold;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'row-test-' + sent.length } }) });
+  });
+  await open(page);
+  await tabClick(page, '#nav button[data-go="admin"]');
+  await page.locator('[data-adm-open="checks"]').click();
+  const feed = page.locator('[data-ck="feeding"]');
+  await feed.locator('[data-ck-save]').click();
+  await page.evaluate(() => { go('admin', false); });   // the page draws again mid-save
+  await expect(feed.locator('[data-ck-save]')).toBeDisabled();
+  await expect(feed.locator('[data-ck-msg]')).toHaveText('Saving…');
+  release();
+  await expect(feed.locator('[data-ck-msg] [data-saved="good"]')).toHaveText('Saved.');
+  await expect(feed.locator('[data-ck-save]')).toBeEnabled();
+  expect(sent.filter((b) => b.table === 'check_setting')).toHaveLength(1);
+  mode = 'down';
+  await feed.locator('[data-ck-times]').fill('2');   // a times rule follows the setting: it must wait for the kept setting
+  await feed.locator('[data-ck-save]').click();
+  await expect(feed.locator('[data-ck-msg]')).toContainText('Not sent yet, kept here: the setting.');
+  await expect(feed.locator('[data-ck-msg] [data-saved="bad"]')).toContainText(/^Not saved: the other parts/);
+  await page.waitForTimeout(300);
+  expect(tried.filter((t) => t !== 'check_setting')).toEqual([]);   // nothing after the kept part was tried
+});
