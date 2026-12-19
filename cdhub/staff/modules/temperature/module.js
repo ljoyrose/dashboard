@@ -294,7 +294,7 @@
       status(r.ok ? 'Reading...' : (WORDS[r.reason] || 'Hold still, square on.'));
       if (Date.now() - started > GIVE_UP_MS) { stop(); fail('The camera could not read it. Type the numbers.'); }
     }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { stop(); fail('This phone cannot use the camera here. Type the numbers.'); return stop; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { stop(); fail('This device cannot use the camera here. Type the numbers.'); return stop; }
     navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } })
       .then(function (s) {
         if (stopped) { s.getTracks().forEach(function (t) { t.stop(); }); return; }

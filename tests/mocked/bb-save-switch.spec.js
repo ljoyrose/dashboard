@@ -51,7 +51,7 @@ async function openCheck(page, sent, label) {
   return page.locator('[data-bb-edit-screen]');
 }
 const box = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => ({ table: x.body && x.body.table, held: x.held || '', dog: x.body && x.body.fields && x.body.fields.subject_id })));
-const NOTE = 'Fit to Breed is switched off on the save script: saves are kept on this phone and go when it\u2019s on';
+const NOTE = 'Fit to Breed is switched off on the save script: saves are kept on this device and go when it\u2019s on';
 const ftb = (sent) => sent.filter((b) => b.table === 'fit_to_breed' || (b.items || []).some((x) => x.table === 'fit_to_breed')).length;
 
 test('a save to a table switched off on the save script is sent once, every tap is kept and held with the buttons live, and Send now sends them: many dogs and one @regression', async ({ page }) => {
@@ -64,7 +64,7 @@ test('a save to a table switched off on the save script is sent once, every tap 
   await many.locator('input[name="on"]').fill('2026-08-13');
   await many.locator('select[name="answer"]').selectOption('tolerant');
   await many.getByRole('button', { name: 'Save for the ticked animals' }).click();
-  await expect(page.locator('[data-bb-many-msg]')).toHaveText(`Saved 0 of ${n}. Kept on this phone ${n}. ${NOTE}.`);
+  await expect(page.locator('[data-bb-many-msg]')).toHaveText(`Saved 0 of ${n}. Kept on this device ${n}. ${NOTE}.`);
   expect(ftb(sent)).toBe(1);                                              // one try, not one per dog
   const kept = await box(page);
   expect(kept.filter((x) => x.table === 'fit_to_breed' && x.held === 'off')).toHaveLength(n);   // one held entry per dog: nothing lost
@@ -84,7 +84,7 @@ test('a save to a table switched off on the save script is sent once, every tap 
   // any caller while it is known off: kept and held, not sent
   const r = await page.evaluate(() => sinkPost('fit_to_breed', { subject_id: 'sub-test-dog-1', assessed_on: '2026-08-15', handling_finding: 'tolerant' }));
   expect(r).toMatchObject({ ok: false, code: 'TABLE_OFF', kept: true, held: true });
-  expect(await page.evaluate((x) => sinkMsg(x), r)).toBe('Kept on this phone: Fit to Breed is switched off on the save script');
+  expect(await page.evaluate((x) => sinkMsg(x), r)).toBe('Kept on this device: Fit to Breed is switched off on the save script');
   expect(ftb(sent)).toBe(1);
   // the automatic resend leaves held entries alone; Send now sends them
   await page.evaluate(() => hubFlush());

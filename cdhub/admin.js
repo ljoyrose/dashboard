@@ -39,7 +39,7 @@ var AdminView = (function () {
   // card id, title, icon, slot colour (LJR7), group
   var CARDS = [
     ['codes', 'Codes', 'key', 2, 'Codes'],
-    ['phone', 'Set up a phone', 'qr', 5, 'Phones'], ['saving', 'This device', 'save', 5, 'Phones'],
+    ['phone', 'Set up a device', 'qr', 5, 'Devices'], ['saving', 'This device', 'save', 5, 'Devices'],
     ['visits', 'Visits', 'inspect', 7, 'People'], ['staff', 'Add staff', 'staff', 5, 'People'], ['visitor', 'Add visitor', 'visitor', 6, 'People'],
     ['inspect', 'Inspector links', 'inspect', 7, 'People'], ['lost', 'Lost phone / code', 'lost', 2, 'People'],
     ['print', 'Print', 'print', 4, 'Tools'], ['rules', 'Rules & limits', 'rules', 3, 'Tools'],
@@ -343,7 +343,7 @@ var AdminView = (function () {
       var link = u ? qrBase(T, v.today) + '#setup=' + encodeURIComponent(u) : '', qr = '';
       // the QR drawer loads only when asked for (keeps the hub's first load small). 15 Nov 2026: it stuck on "Drawing..." when
       // the redraw after loading did not happen, so the QR now goes straight into its own box, and a failed load says so.
-      var qrHtml = function () { try { return '<div class="adm-qr">' + BLDQr.svg(link, 'Phone set-up QR') + '<small>Show on screen. Do not pin up or photograph.</small></div>'; } catch (e) { return '<p class="mut">QR could not be drawn.</p>'; } };
+      var qrHtml = function () { try { return '<div class="adm-qr">' + BLDQr.svg(link, 'Device set-up QR') + '<small>Show on screen. Do not pin up or photograph.</small></div>'; } catch (e) { return '<p class="mut">QR could not be drawn.</p>'; } };
       if (S.qr && link && typeof BLDQr === 'undefined') {
         if (S.qrFailed) qr = '<p class="mut">The QR drawer did not load. Check the connection, then press Hide QR and Show QR again.</p>';
         else {
@@ -375,7 +375,7 @@ var AdminView = (function () {
       var roles = rows(T, 'BLD-role.csv').filter(function (r) { return r.code; });
       // the owner 16 Nov 2026: a real button to the owner page, where codes are made; the name tag (sc-...) is not the code.
       return '<p class="adm-make">' + ownerPage(v, 'Make a code', 'codes') + '</p>'
-        + steps(['Type their name, pick the role, press <b>Make their code</b>', 'Copy the 10-letter code from the green box. The name tag (sc-\u2026) is not the code', 'Give it to them, then <button type="button" class="cb" data-adm-open="phone">Set up a phone</button>'])
+        + steps(['Type their name, pick the role, press <b>Make their code</b>', 'Copy the 10-letter code from the green box. The name tag (sc-\u2026) is not the code', 'Give it to them, then <button type="button" class="cb" data-adm-open="phone">Set up a device</button>'])
         + (roles.length ? '<p class="mut">Roles: ' + roles.map(function (r) { return '<b>' + v.esc(r.code) + '</b> ' + v.esc(r.name || ''); }).join(' · ') + '</p>' : '')
         + '<p>Who has a code, and remove someone: ' + ownerPage(v, '', 'codes') + '</p>';
     }
@@ -403,7 +403,7 @@ var AdminView = (function () {
         + '<p>' + ownerPage(v, 'Open features on/off', 'switches') + '</p>';
     }
     if (id === 'lost') {
-      return steps(['Owner page → <b>Revoke</b> their code', 'That phone is wiped on its next use', 'New code: <button type="button" class="cb" data-adm-open="staff">Add staff</button>', 'New phone: <button type="button" class="cb" data-adm-open="phone">Set up a phone</button>'])
+      return steps(['Owner page → <b>Revoke</b> their code', 'That device is wiped on its next use', 'New code: <button type="button" class="cb" data-adm-open="staff">Add staff</button>', 'New device: <button type="button" class="cb" data-adm-open="phone">Set up a device</button>'])
         + '<p>' + ownerPage(v, 'Revoke a code', 'codes') + '</p>';
     }
     if (id === 'print') {
@@ -517,9 +517,9 @@ var AdminView = (function () {
     };
     return '<h2 class="adm-h">' + icon('staff') + ' Staff</h2>'
       + g('Staff phone', [['Board', 'board', b, 5, 'Home'], ['Jobs', 'check', b + '#m/jobs', 5, 'Due today'], ['Scan', 'qr', b + '#scan', 4, 'Room, ' + sp().one + ', ' + (typeof spW === 'function' ? spW('group_of_young_word', 'birth group') : 'birth group')],
-        ['Temps', 'temp', b + '#m/temperature', 2, 'Room readings'], ['Where', 'where', b + '#m/where', 6, sp().Many + ' by room'], ['This phone', 'save', b + '#device', 0, 'Code, saving']])
+        ['Temps', 'temp', b + '#m/temperature', 2, 'Room readings'], ['Where', 'where', b + '#m/where', 6, sp().Many + ' by room'], ['This device', 'save', b + '#device', 0, 'Code, saving']])
       + g('Other pages', [['Guest', 'visitor', b + 'guest/', 6, 'Visitor temps'], ['Inspector', 'inspect', b + 'inspect/', 7, 'Link only']])
-      + (owner ? g('Only you', [['Print', 'print', b + 'print/', 4, 'QR cards'], ['Phone set-up', 'qr', '#/admin', 5, 'Show QR', 'phone'], ['Codes', 'key', '#/admin', 2, 'Who has one', 'codes']]) : '')
+      + (owner ? g('Only you', [['Print', 'print', b + 'print/', 4, 'QR cards'], ['Device set-up', 'qr', '#/admin', 5, 'Show QR', 'phone'], ['Codes', 'key', '#/admin', 2, 'Who has one', 'codes']]) : '')
       + '<p class="mut help">Staff pages open as this device: they need a code here.</p>';
   }
 

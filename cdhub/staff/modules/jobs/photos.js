@@ -44,8 +44,8 @@
       ph.forEach(function (p, i) { if (!p.poId) po.add(Object.assign({ key: k, fromTable: 'check_log', date: today, file: Object.assign({}, p.fields, { name: t.type_key + '-' + (i + 1) + '.jpg' }) }, a)); });
       Promise.all([po.release(k, a), po.run()]).then(function () { tried[k] = true; E.show(); });
       delete EVP[t.type_key];
-      if (awaits.length) return many(n) + ' kept on this phone: ' + (n === 1 ? 'it joins' : 'they join') + ' the record once the owner approves it.';
-      return many(n) + (rids.length ? ' kept on this phone: ' + (n === 1 ? 'it goes' : 'they go') + ' with the save.' : ' on ' + (n === 1 ? 'its' : 'their') + ' way.');
+      if (awaits.length) return many(n) + ' kept on this device: ' + (n === 1 ? 'it joins' : 'they join') + ' the record once the owner approves it.';
+      return many(n) + (rids.length ? ' kept on this device: ' + (n === 1 ? 'it goes' : 'they go') + ' with the save.' : ' on ' + (n === 1 ? 'its' : 'their') + ' way.');
     }
     /* today's done row(s) on this card, or null (not done, or dogs still to tick: the photo goes with their Done) */
     function doneRows(t, st) {

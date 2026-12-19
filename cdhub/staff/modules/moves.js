@@ -87,7 +87,7 @@
       function drawHome() {
         var room = getRoom();
         host.appendChild(h('h2', { text: room ? 'Filling ' + room.label : 'Scan a room sign' }));
-        host.appendChild(h('p', { class: 'sub', text: room ? 'Scan each dog card with your camera. Each scan saves one move.' : 'Point your phone camera at a room sign, then at each dog card.' }));
+        host.appendChild(h('p', { class: 'sub', text: room ? 'Scan each dog card with your camera. Each scan saves one move.' : 'Point your device camera at a room sign, then at each dog card.' }));
         if (room) host.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Finished this room', onclick: function () { setRoom(null); c.go('home'); } }));
         if (!tags.ok) host.appendChild(say('QR codes are not switched on yet: ' + (tags.message || ''), 'warn'));
         if (window.BLDScan) host._bldScanStop = BLDScan.mount(host, c);

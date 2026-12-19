@@ -121,7 +121,7 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       box.hidden = true;
       msg.className = 'msg bad';
-      msg.textContent = 'This phone cannot use the camera here.';
+      msg.textContent = 'This device cannot use the camera here.';
       return stop;
     }
     navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } }).then(function (s) {

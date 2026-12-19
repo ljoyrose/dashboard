@@ -189,7 +189,7 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await page.goto('cdhub/');
     const tips = await page.evaluate(() => [roundReadTips('crop 0,0,1,1: L0: MAX number runs off the box: move back a little | L1: number runs off the box || crop 0.1: digits too small: move closer'),
       roundReadTips('too dark or too flat | too dark or too flat | decimal point not seen | no digits seen'), roundReadTips('')]);
-    expect(tips[0]).toEqual(['Hold the phone a little further back.', 'Fill the frame with the thermometer\u2019s display.']);
+    expect(tips[0]).toEqual(['Hold the device a little further back.', 'Fill the frame with the thermometer\u2019s display.']);
     expect(tips[1]).toHaveLength(2);
     expect(tips[1][0]).toBe('Use more light, and avoid glare on the screen.');
     expect(tips[2]).toEqual([]);

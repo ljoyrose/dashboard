@@ -2161,7 +2161,7 @@
   function ftbSubmit(f) {
     var v = last, msg = f.querySelector('[data-bb-edit-msg]');
     function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
-    if (!v || !v.saveFtb || !(v.canWrite && v.canWrite())) { say('Saving needs the save address on this phone.', true); return; }
+    if (!v || !v.saveFtb || !(v.canWrite && v.canWrite())) { say('Saving needs the save address on this device.', true); return; }
     var on = t(f.on && f.on.value), answer = t(f.answer && f.answer.value), field = f.getAttribute('data-bb-ftb-field');
     if (!on || !answer) { say('Pick the date and the result.', true); return; }
     var fields = { subject_id: f.getAttribute('data-bb-subject'), assessed_on: on }; fields[field] = answer;
@@ -2197,7 +2197,7 @@
     var v = last, critId = f.getAttribute('data-bb-many-form'), msg = f.querySelector('[data-bb-many-msg]');
     function say(text, bad) { manyMsg = { text: text, bad: !!bad }; if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
     var crit = v && (v.T['BLD-score_criterion.csv'] || []).filter(function (x) { return x.id === critId; })[0], target = saveTarget(crit);
-    if (!target || !(v.canWrite && v.canWrite()) || !(target.kind === 'check' ? v.saveCheck : v.saveFtb)) { say('Saving needs the save address on this phone.', true); return; }
+    if (!target || !(v.canWrite && v.canWrite()) || !(target.kind === 'check' ? v.saveCheck : v.saveFtb)) { say('Saving needs the save address on this device.', true); return; }
     var on = t(f.on && f.on.value), ids = Array.prototype.filter.call(f.querySelectorAll('input[name=dog]'), function (x) { return x.checked; }).map(function (x) { return x.value; });
     var outcome = f.outcome ? t(f.outcome.value) : '', note = f.note ? t(f.note.value) : '', answer = f.answer ? t(f.answer.value) : '';
     if (!on) { say('Pick the date.', true); return; }
@@ -2210,7 +2210,7 @@
     function one(i) {
       if (i >= ids.length) {
         var off = held && v.tableOff ? v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed') : '';
-        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this phone ' + held + '.' + (off ? ' ' + off + '.' : '') : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
+        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this device ' + held + '.' + (off ? ' ' + off + '.' : '') : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
         refresh(); return;
       }
       say('Saving ' + (i + 1) + ' of ' + ids.length + '…');
@@ -2663,7 +2663,7 @@
         ownSubmit(f, v, say); return;
       }
       if (!ctype || !v || !v.saveCheck || !(v.canWrite && v.canWrite())) {
-        say(ctype ? 'Saving needs the save address on this phone.' : 'Saving this check from here is not set up yet. Record it where the result is kept.', true);
+        say(ctype ? 'Saving needs the save address on this device.' : 'Saving this check from here is not set up yet. Record it where the result is kept.', true);
         return;
       }
       var on = t(f.on && f.on.value), outcome = t(f.outcome && f.outcome.value), note = t(f.note && f.note.value);

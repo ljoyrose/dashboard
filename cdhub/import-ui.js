@@ -269,7 +269,7 @@
     var left = ready.length - sent - kept - bad.length;
     RUN.busy = false; RUN.stop = false; p.done = true;
     RUN.msg = (waits ? 'Sent ' + sent + ': ' + waits + ' wait for your approval' : 'Saved ' + sent) + ', not saved ' + bad.length
-      + (kept ? ', not sent yet ' + kept + ' (kept on this phone, sent by itself)' : '') + (left ? '. Stopped: ' + left + ' not sent' : '') + '.'
+      + (kept ? ', not sent yet ' + kept + ' (kept on this device, sent by itself)' : '') + (left ? '. Stopped: ' + left + ' not sent' : '') + '.'
       + (bad.length ? ' ' + bad.slice(0, 20).join('; ') + (bad.length > 20 ? '; and ' + (bad.length - 20) + ' more' : '') + '.' : '');
     draw(main, v); if (m) { m.textContent = RUN.msg; m.setAttribute('data-imp-done', ''); }
   }

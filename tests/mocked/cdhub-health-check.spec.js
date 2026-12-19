@@ -135,7 +135,7 @@ test('no signal: the check waits on this phone and says so; the photo is kept to
   await p.locator('[data-k="hck-photo"] input[data-hck-file]').first().setInputFiles({ name: 'lump.png', mimeType: 'image/png', buffer: PNG });
   await expect(p.locator('[data-k="hck-files"]')).toContainText('lump.jpg');
   await p.locator('[data-hck-save]').click();
-  await expect(p.locator('[data-hck-msg]')).toHaveText('Waiting on this phone: it is sent when there is signal. The photo goes with it.');
+  await expect(p.locator('[data-hck-msg]')).toHaveText('Waiting on this device: it is sent when there is signal. The photo goes with it.');
   expect(logs(sent)).toHaveLength(1);
   const rid = logs(sent)[0].request_id;
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.health.proof') || '{}'));

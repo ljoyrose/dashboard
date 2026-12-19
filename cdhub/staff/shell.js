@@ -318,10 +318,10 @@
   }
   function drawSetup(note) {
     clearScreen(); tabs.hidden = true;
-    screen.appendChild(h('h1', { text: 'Set up this phone' }));
+    screen.appendChild(h('h1', { text: 'Set up this device' }));
     screen.appendChild(ownerBox());
     if (!save.getScriptUrlSet()) {
-      screen.appendChild(h('p', { class: 'sub', text: 'This phone is not set up. Ask the hub owner for the set-up QR and scan it.' }));
+      screen.appendChild(h('p', { class: 'sub', text: 'This device is not set up. Ask the hub owner for the set-up QR and scan it.' }));
       var box = h('div');
       box.hidden = true;
       var field = h('input', { class: 'inp', type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Set-up code', placeholder: 'Paste the set-up code' });
@@ -335,7 +335,7 @@
         // the owner 17 Nov 2026: a staff code typed here said "That set-up QR was not right", which read as "your code is wrong".
         if (!/[#=\/]/.test(typed) && String(typed).trim().length <= 40) {
           status.className = 'msg bad';
-          status.textContent = 'That looks like a staff code. This box needs the set-up link first: scan the Phone set-up QR (CD Hub, Admin, Tools, Print). Owners: use the Google button above.';
+          status.textContent = 'That looks like a staff code. This box needs the set-up link first: scan the Device set-up QR (CD Hub, Admin, Tools, Print). Owners: use the Google button above.';
           return;
         }
         if (!acceptScan(typed)) setupFail();
@@ -352,10 +352,10 @@
       screen.appendChild(box);
       return;
     }
-    screen.appendChild(h('p', { class: 'sub', text: note || 'Type your own staff code. You only do this once on this phone.' }));
+    screen.appendChild(h('p', { class: 'sub', text: note || 'Type your own staff code. You only do this once on this device.' }));
     var code = h('input', { class: 'inp', type: 'password', autocomplete: 'off', 'aria-label': 'Your staff code', placeholder: 'Your staff code' });
     var msg = h('div', { class: 'msg', role: 'status' });
-    var btn = h('button', { class: 'btn', type: 'button', text: 'Set up this phone', onclick: function () {
+    var btn = h('button', { class: 'btn', type: 'button', text: 'Set up this device', onclick: function () {
       var c = code.value.trim();
       if (!c) { msg.className = 'msg bad'; msg.textContent = 'Type your staff code.'; return; }
       btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Checking...';
@@ -372,7 +372,7 @@
   /** Check the code from a private set-up QR. It is only remembered if the save script accepts it. */
   function runJoin(j) {
     clearScreen(); tabs.hidden = true;
-    screen.appendChild(h('h1', { text: 'Set up this phone' }));
+    screen.appendChild(h('h1', { text: 'Set up this device' }));
     var msg = h('p', { class: 'msg', role: 'status', text: 'Checking...' });
     screen.appendChild(msg);
     function fail(t) { save.clearCode(); msg.className = 'msg bad'; msg.textContent = t; }
@@ -416,7 +416,7 @@
   }
   function drawDevice() {
     clearScreen(); setTabs('device');
-    screen.appendChild(h('h2', { text: 'This phone' }));
+    screen.appendChild(h('h2', { text: 'This device' }));
     /* 4 Dec 2026 (the owner: buttons touching): the help switch and the code button share one row with the house 8px gap */
     var row = h('div', { class: 'dev-row' });
     if (!storeGet(CODE_KEY) && owner()) {
@@ -426,9 +426,9 @@
       screen.appendChild(row);
       return;
     }
-    screen.appendChild(h('p', { class: 'sub help', text: 'Phone lost? Tell the owner.' }));
+    screen.appendChild(h('p', { class: 'sub help', text: 'Device lost? Tell the owner.' }));
     row.appendChild(helpSwitch());
-    row.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Remove my code from this phone', onclick: function () { forget(); go('home'); } }));
+    row.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Remove my code from this device', onclick: function () { forget(); go('home'); } }));
     screen.appendChild(row);
   }
   function loadFail(again, tab) {
@@ -510,7 +510,7 @@
       clearScreen(); tabs.hidden = true;
       screen.appendChild(h('h1', { text: 'The Board' }));
       screen.appendChild(h('p', { class: 'msg', role: 'status', text: 'Finding the save address...' }));
-      ownerUrl().then(function (ok) { if (ok) save.checkStatus().then(route); else { ownerNote = 'Signed in, but the save address was not found. Open CD Hub once on this phone, then come back.'; route(); } });
+      ownerUrl().then(function (ok) { if (ok) save.checkStatus().then(route); else { ownerNote = 'Signed in, but the save address was not found. Open CD Hub once on this device, then come back.'; route(); } });
       return;
     }
     if (!isSetUp()) { drawSetup(); return; }

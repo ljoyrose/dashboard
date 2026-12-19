@@ -225,7 +225,7 @@
     function startCam() {
       if (busy) return;
       stop();
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setMsg(msg, 'This phone cannot use the camera here. Use Choose photo or PDF.', 'warn'); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setMsg(msg, 'This device cannot use the camera here. Use Choose photo or PDF.', 'warn'); return; }
       var video = h('video', { playsinline: true, muted: true, autoplay: true, 'aria-label': 'Camera view for the photo' });
       video.muted = true;
       var snap = h('button', { class: 'btn', type: 'button', text: 'Keep this photo', onclick: function () {

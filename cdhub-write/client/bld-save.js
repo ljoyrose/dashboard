@@ -548,7 +548,7 @@
     outbox.sendOnHide = sendOnHide;
     if (wakeDoc && wakeDoc.addEventListener) wakeDoc.addEventListener('visibilitychange', function () { if (wakeDoc.hidden) sendOnHide(); });
     if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pagehide', function () { sendOnHide(); });
-    var KEPT_MSG = 'No answer yet. It is kept on this phone and sent again by itself, so do not type it again.';
+    var KEPT_MSG = 'No answer yet. It is kept on this device and sent again by itself, so do not type it again.';
 
     /** Banner state, also for disabling buttons. */
     function word(k, d) { var v = lastWords[k]; return typeof v === 'string' && v ? v : d; }
