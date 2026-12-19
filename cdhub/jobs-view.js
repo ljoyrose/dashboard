@@ -67,8 +67,8 @@
           var r = rows[j.type_key] = rows[j.type_key] || { key: j.type_key, label: j.label, late: 0, due: 0, ok: 0, as_needed: 0, last_done: '' };
           if (j.status === 'late') r.late++;
           else if (j.status === 'today' || j.status === 'never') r.due++;
-          else if (!j.nn) r[j.status]++;   // not needed: never a done
-          if (j.last_done > r.last_done) r.last_done = j.last_done;
+          else if (j.nn) r.nn = 1; else r[j.status]++;   // not needed
+          if (!j.nn && j.last_done > r.last_done) r.last_done = j.last_done;
         });
       });
     }
@@ -280,7 +280,7 @@
   function needsRecord(r) {
     if (!r || r.none_now === 'no_litter') return false;
     if (r.due || r.late) return true;
-    return !r.last_done;
+    return !r.last_done && !r.nn;
   }
   function openJob(j) {
     if (!j) return false;

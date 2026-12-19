@@ -855,10 +855,10 @@
         every = null;
         status = !last ? 'ok' : d && d.date >= last ? 'ok' : last === today ? 'today' : 'late';
         next = status === 'ok' ? coming : last;
-        return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: null, last_done: d && !d.nn ? d.date : '', nn: d && d.nn, next_due: next,
+        return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: null, last_done: d ? d.date : '', nn: d && d.nn, next_due: next,
           days_late: status === 'late' ? daysBetween(last, today) : 0, status: status, reset_by: d ? d.by : '', times_per_day: 1, done_today: doneToday, by_age: true, never: !d };
       }
-      return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: every, last_done: d && !d.nn ? d.date : '', nn: d && d.nn,
+      return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: every, last_done: d ? d.date : '', nn: d && d.nn,
         next_due: status === 'today' && times > 1 ? today : next, days_late: status === 'late' ? daysBetween(next, today) : 0, status: status, reset_by: d ? d.by : '',
         times_per_day: times, done_today: doneToday, never: never };
     });

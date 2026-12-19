@@ -725,8 +725,8 @@ test('@regression a room job saved per dog: a dog marked Not needed counts for t
 });
 
 // MASTER on #1470 (19 Dec 2026): a whole-site job counted per dog, covered by a not needed for a dog, is not late, but is
-// never shown as done and its not needed day is never the last date.
-test('@regression a whole-site job counted per dog: a dog covered only by a not needed keeps the job not late, never done, with no last date from it', () => {
+// flagged as not needed, so a reader never shows it as done (Bugbot on #1470: a blank date read as never recorded).
+test('@regression a whole-site job counted per dog: a dog covered only by a not needed keeps the job not late, and flags it as not needed (never a done)', () => {
   const types = [T('health', 'none', '1', { site_scope: 'per_dog' })];
   const dogs = [{ id: 'd1', area_id: 'r1' }, { id: 'd2', area_id: 'r2' }];
   const line = (dog, outcome) => ({ id: 'l-' + dog + outcome, check_type_id: 'cty-health-1', subject_id: dog, outcome, how_recorded: 'site_tap', taken_at: '2026-03-02T09:00:00Z' });
@@ -734,7 +734,7 @@ test('@regression a whole-site job counted per dog: a dog covered only by a not 
   const r = one([line('d1', 'ok'), line('d2', 'not_needed')]);
   assert.equal(r.status, 'ok');
   assert.ok(r.nn);
-  assert.equal(r.last_done, '');
+  assert.equal(r.last_done, '2026-03-02');   // covered on that day (recorded), but flagged: never counted as a done
   const both = one([line('d1', 'ok'), line('d2', 'ok')]);   // all done: a done, with its date
   assert.ok(!both.nn);
   assert.equal(both.last_done, '2026-03-02');

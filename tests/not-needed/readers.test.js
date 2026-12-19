@@ -39,3 +39,14 @@ test('@regression a standing not needed day is never the last date of a job, and
   assert.equal(r.late, 0);                    // covered: not late
   assert.equal(r.ok, 0);                      // and not counted as done
 });
+
+// Bugbot on #1470: a job covered by a not needed is recorded (covered), so it is never listed as still needing a record.
+test('@regression an as-needed job marked not needed is never listed as still needing a record on the hub Jobs view', () => {
+  const types = [{ id: 'cty-y', type_key: 'trim', label: 'Trim', target: 'none', active: 'true', effective_from: '2026-01-01', every_days: '' }];
+  const logs = [{ id: 'n', check_type_id: 'cty-y', outcome: 'not_needed', happened_at: '2026-12-15T10:00:00Z' }];
+  const r = V.summary({ types, logs, today: '2026-12-16', areas: [], dogs: [], litters: [] })[0];
+  assert.equal(r.as_needed, 0);   // never counted as done
+  assert.equal(V.needsRecord(r), false);
+  const pick = V.pickList({ types, logs, today: '2026-12-16', areas: [], dogs: [], litters: [] }, types[0]);
+  assert.equal(pick[0].due, false);   // the whole-site line is covered, not open
+});
