@@ -1,0 +1,1 @@
+| 17 Dec 2026 | #1470's Not needed ported onto #1459's refactored due.js (prepare/rowsFor): a not needed day must stay NN and covered after a check's start, while days before the start stay unmissed | node test in tests/yearly-print.test.js: @regression not needed after a check starts is NN, never missed; nothing before the start is missed, and the count runs on from it |
