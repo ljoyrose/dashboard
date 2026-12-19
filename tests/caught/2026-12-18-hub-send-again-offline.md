@@ -1,0 +1,1 @@
+| 18 Dec 2026 | The Send again code was not in the kept page files, so offline it could not load; it must load from the kept copy and queue the save with its photo | "once the page files are kept, Send again works offline" (tests/mocked/cdhub-send-again-photo.spec.js) |

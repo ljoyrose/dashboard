@@ -126,6 +126,7 @@ test.describe('CD Hub audit 17 Nov 2026', () => {
   test('Compliance controls are house controls: the date and Add a rule boxes are 44px on a phone; "Not set only" is a normal tick box', async ({ page }) => {
     await open(page, 390);
     await view(page, 'compliance');
+    await expect(page.locator('#cgSel')).toBeVisible();   // the groups menu has loaded (one redraw)
     for (const s of ['#compAsAt', '#brKey', '#brVal', '#brFrom', '#brSrc']) {
       const b = await box(page.locator(s));
       expect(b.height, s).toBeGreaterThanOrEqual(44);
@@ -199,6 +200,7 @@ test.describe('CD Hub audit 17 Nov 2026', () => {
     test(`at ${width}px the Compliance folds wear the same chevron box as the card beside them, and still fold`, async ({ page }) => {
       await open(page, width);
       await tabClick(page, '#nav [data-go="compliance"]');
+      await expect(page.locator('#cgSel')).toBeVisible();   // the groups menu has loaded (one redraw)
       const sum = page.locator('#compUrgent details.compfold > summary');
       const look = (s) => s.evaluate((e) => { const a = getComputedStyle(e, '::after'), b = getComputedStyle(e, '::before');
         return { content: a.content, w: a.width, h: a.height, line: a.borderTopWidth, chevron: b.borderRightWidth, turn: b.transform }; });
