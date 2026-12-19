@@ -62,8 +62,10 @@
   .mkwho:has(> #people.hidden) { display: none; }
   .chip[aria-pressed="true"], .chip.on { background: var(--sel-fill); outline: 1px solid var(--sel-bd); outline-offset: -1px; }
   @media (hover: hover) {
-    a.tile:hover, button.tile:hover, details > summary:hover, .pair figure > a:hover { background:var(--hov); }
-    html.dash-locked header .btn:hover { background:var(--hov); }
+    a.tile:hover, button.tile:hover, details > summary:hover, .pair figure > a:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(a.tile:hover, button.tile:hover, details > summary:hover, .pair figure > a:hover){background:var(--hov)}
+    html.dash-locked header .btn:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:root.sel-calm :is(html.dash-locked header .btn:hover){background:var(--hov)}
   }
   /* Keyboard focus: the 1px ink line inside (the owner, 3 Nov 2026: no exception to 1px). */
   a:focus, button:focus, summary:focus { outline: none; }
