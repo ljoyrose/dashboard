@@ -135,15 +135,24 @@ test('@regression the file_add path never moves a Drive file to the bin or remov
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'apps-script', 'Files.gs'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');   // code only, not comments
   assert.doesNotMatch(src, /setTrashed|removeFile|Drive\.Files\.remove/);
-  for (const at of [3, -1]) {   // a repeat found inside the lock, and a lock that cannot be had
+  // at: an old row (row 4) edited in place to hold this picture while it waited, a row added at the end while it waited,
+  // and a lock that cannot be had.
+  // 19 Dec 2026 (A, overseer): inside the lock only the last rows are read again. No save path writes id, drive_file_id or
+  // sha256 into an existing files row (files rows are only appended; checked Files.gs, Dogcard.gs, Edit.gs, Sink.gs,
+  // Photo.gs, Admin.gs), so an in-place edit of an old row is out of scope: the photo is kept as a new row instead, its
+  // file linked under its own name, never binned. Nothing is lost either way.
+  for (const at of [3, 'end', -1]) {
     const e = env(-1);
-    if (at < 0) e.lockBusy = true;
-    // a repeat added at the end while this one waited for the lock (19 Dec 2026, A: the lock reads the last rows again, and
-    // rows are only ever added at the end; it used to edit an old row in place, which the lock no longer reads)
-    else { const lock = e.ctx.withLock_; e.ctx.withLock_ = (fn, k) => lock(() => { const f = e.file(T)[0], r = f.sheet[at + 1].slice(); r[H.indexOf('id')] = 'fil-late'; r[H.indexOf('sha256')] = SHA; f.sheet.push(r); return fn(); }, k); }
+    if (at === -1) e.lockBusy = true;
+    else if (at === 'end') { const lock = e.ctx.withLock_; e.ctx.withLock_ = (fn, k) => lock(() => { const f = e.file(T)[0], r = f.sheet[4].slice(); r[H.indexOf('id')] = 'fil-late'; r[H.indexOf('sha256')] = SHA; f.sheet.push(r); return fn(); }, k); }
+    else { const lock = e.ctx.withLock_; e.ctx.withLock_ = (fn, k) => lock(() => { const f = e.file(T)[0]; f.sheet[at + 1][H.indexOf('sha256')] = SHA; return fn(); }, k); }
     post(e, { kind: 'photo', mime: 'image/png', data_base64: PNG, name: 'a.png' });
     assert.ok((e.stored || []).length >= 1, 'a file was made before the lock');
     assert.ok(e.stored.every((x) => !x.trashed), 'nothing moved to the bin');
-    assert.ok(e.stored.every((x) => /^ZZ_DUP_/.test(x.title)), 'set aside as ZZ_DUP_');
+    if (at === 3) {
+      assert.equal(e.stored.length, 1);
+      assert.doesNotMatch(e.stored[0].title, /^ZZ_DUP_/, 'kept and linked, not set aside');
+      assert.equal(sheet(e)[sheet(e).length - 1][H.indexOf('drive_file_id')], e.stored[0].id, 'a new row points at it');
+    } else assert.ok(e.stored.every((x) => /^ZZ_DUP_/.test(x.title)), 'set aside as ZZ_DUP_');
   }
 });
