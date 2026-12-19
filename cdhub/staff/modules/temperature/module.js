@@ -477,11 +477,13 @@
         var j = job() || last;
         if (!j) return;
         last = j;
+        // sent before a Remove could stop it: it is in the records, so say so
+        if (!job() && j.linked.length) { rm.remove(); setMsg(line, j.aside ? '\u2713 Photo saved: it was already sent before Remove.' : '\u2713 Photo saved', 'good'); return; }
         if (j.aside) { setMsg(line, 'Photo removed. It stays on this device for 8 days.'); rm.textContent = 'Undo'; return; }
         rm.textContent = 'Remove';
         if (job()) { if (first) setMsg(line, 'Photo saving\u2026'); else setMsg(line, 'Photo waiting to send (kept on this device)', 'warn'); return; }
-        rm.hidden = true;
-        setMsg(line, j.linked.length ? '\u2713 Photo saved' : 'Photo not saved: the reading was not saved.', j.linked.length ? 'good' : 'bad');
+        rm.remove();   // hidden does not hide a .btn
+        setMsg(line, 'Photo not saved: the reading was not saved.', 'bad');
       }
       rm.addEventListener('click', function () {
         if (retry) { start(); return; }

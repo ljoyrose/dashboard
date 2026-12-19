@@ -11,8 +11,11 @@ async function tabClick(page, sel, opts) {
   // the click waiting on a hidden item until the test timed out. So check again and retry, a few short tries.
   for (let i = 0; i < 5; i++) {
     if (await shutIn(t)) await page.locator(MORE).click();
-    try { await t.click({ ...(opts || {}), timeout: 3000 }); return; } catch (e) { if (i === 4) throw e; }
+    try { await t.click({ ...(opts || {}), timeout: 3000 }); break; } catch (e) { if (i === 4) throw e; }
   }
+  // Compliance draws its group menu once section-menu.js has loaded (one redraw, 17 Dec 2026): wait for it, so a test never
+  // measures or clicks the first drawing that is about to be replaced
+  if (typeof sel === 'string' && /data-go="compliance"/.test(sel)) await page.locator('#cgSel').waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
 }
 
 /** Presses Tab until `target` has the focus, the way a keyboard user gets there: a view under More is reached by tabbing to More,

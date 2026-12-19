@@ -4,6 +4,7 @@
 // Invented ids; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });   // 19 Dec 2026: the photo outbox asks ?status
 
 async function open(page, guard) {
   await HUBS.cdhub.open(page, guard);
@@ -88,7 +89,10 @@ test('@regression a job photo whose save the records refused is kept aside as no
   expect(await page.evaluate((x) => PQ.some((j) => j.id === x && j.aside && !isNaN(Date.parse(j.aside))), id)).toBe(true);
   expect(sent.filter((b) => b.action === 'file_add' || b.action === 'link_add')).toHaveLength(0);
   await page.evaluate(() => hubBoxDraw());
-  await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveText('1 waiting for a record that was not saved: kept aside on this device.');
+  await expect(page.locator('#hub-outbox [data-outbox-refused]')).toContainText('1 photo(s) kept aside on this device.');   // named on its Not saved entry (18 Dec)
+  await expect(page.locator('#hub-outbox [data-outbox-aside]')).toHaveCount(0);   // and not again on the aside line
+  await page.locator('#hub-outbox [data-outbox-ok]').click();
+  await expect(page.locator('#hub-outbox [data-outbox-aside]')).toContainText('1 waiting for a record that was not saved: kept aside on this device.');
 });
 
 test('@regression a job photo with one row found and one save refused joins the row found, then stays aside as not sent', async ({ page, guard }) => {

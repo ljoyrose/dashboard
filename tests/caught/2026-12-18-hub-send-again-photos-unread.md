@@ -1,0 +1,1 @@
+| 18 Dec 2026 | Send again went ahead when the photos on this device could not be read, so a photo under an older same-day id was left behind (Bugbot, PR 1507) | "Send again that cannot read the photos on this device changes nothing" (tests/mocked/cdhub-send-again-photo.spec.js) |
