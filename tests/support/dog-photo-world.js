@@ -65,4 +65,9 @@ async function jpegSize(page, b64) {
   return page.evaluate((b) => new Promise((res) => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.onerror = () => res([0, 0]); i.src = 'data:image/jpeg;base64,' + b; }), b64);
 }
 
-module.exports = { SINK, csv, put, openOneDog, recordSaves, bigPhoto, jpegSize };
+// 19 Dec 2026: the photo outbox asks the save script's ?status for its version just before a photo goes (one-call photo).
+// Photo specs answer it with no version, so their photos go as file_add then link_add, as they expect.
+async function statusNoVersion(page) {
+  await page.route('**/exec?status=1', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, switches: [] }) }));
+}
+module.exports = { SINK, csv, put, openOneDog, recordSaves, bigPhoto, jpegSize, statusNoVersion };

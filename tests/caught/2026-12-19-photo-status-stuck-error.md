@@ -1,0 +1,1 @@
+| 19 Dec 2026 | One-call photo review (Bugbot on #1519): a photo's failed status ask set the switches to error, so the diet card and Breed Better stopped asking and stayed off until a later ask | "a photo whose status ask fails leaves the switches to be asked again, never stuck on error" (tests/mocked/cdhub-photo-one-call.spec.js) |
