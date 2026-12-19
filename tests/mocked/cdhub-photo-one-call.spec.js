@@ -126,6 +126,17 @@ test.describe('CD Hub Round: a proof photo in one call', () => {
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
   });
 
+  // Bugbot on #1519: a failed status ask for a photo set SW.err, so the diet card and Breed Better (which ask again only on
+  // null) read 'error' and stayed off until a later ask. The photo's miss must leave the switches to be asked again.
+  test('@regression a photo whose status ask fails leaves the switches to be asked again, never stuck on error', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);
+    await open(page, guard, '1.5.100');
+    await page.route(SINK + '?status=1', (route) => route.abort('failed'));
+    const { area } = await readingThenPhoto(page);
+    await saidSaved(page, area);
+    expect(await page.evaluate(() => switchOn('TABLE_ON_diet'))).toBe(null);
+  });
+
   test('no signal: the photo waits, then goes in one call with the same request id when the signal returns', async ({ page, guard, allowedConsole }) => {
     allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);
     let reachable = true;

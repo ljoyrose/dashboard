@@ -1,4 +1,4 @@
 {
-  "cdhub": 50,
+  "cdhub": 60,
   "why": "One-call proof photo, live: the page keeps the save script's version from its ?status answer, and the photo outbox asks that status (cached 5 minutes) just before a photo goes while the version is unknown, so pqOne can choose file_add_link."
 }
