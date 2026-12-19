@@ -712,14 +712,12 @@
         if (j && j.ok) {
           var res = j.result || {};
           res.ok = true;
-          dropCache(tableKey);   // the kept copy of this list is out of date now
+          dropCache(tableKey);   // the kept list copy is stale now
           res.requestId = body.request_id;
-          res.message = res.status === 'queued'
-            ? QUEUED_MSG
-            : 'Saved.';
+          res.message = res.status === 'queued' ? QUEUED_MSG : 'Saved.';
           return res;
         }
-        return { ok: false, code: (j && j.code) || 'UNEXPECTED', kept: !!(j && j.kept), signIn: !!(j && j.signIn), message: (j && j.message) || 'Something went wrong.', fields: j && j.fields, requestId: body.request_id };
+        return { ok: false, code: (j && j.code) || 'UNEXPECTED', kept: !!(j && j.kept), signIn: !!(j && j.signIn), message: (j && j.message) || 'Something went wrong.', fields: j && j.fields, duplicate_of: j && j.duplicate_of, requestId: body.request_id };
       }).catch(function () {
         markUnsure(body.request_id);
         scheduleRetry(60000);

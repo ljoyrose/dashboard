@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { publish, rollback, repoFiles, mergeContent, fileHash, hashMismatches, accessOf, versionNote, commitOf } from '../publish.mjs';
+import { warmAfterDeploy, publish, rollback, repoFiles, mergeContent, fileHash, hashMismatches, accessOf, versionNote, commitOf } from '../publish.mjs';
 
 const ENV = { GAS_CLIENT_ID: 'cid', GAS_CLIENT_SECRET: 'csec', GAS_REFRESH_TOKEN: 'rtok', GAS_SCRIPT_ID: 'SCRIPT1', GAS_DEPLOYMENT_ID: 'DEP1', GAS_STATUS_URL: 'https://example.test/exec' };
 
@@ -37,6 +37,7 @@ function google({ liveFiles = [{ name: 'Config', type: 'SERVER_JS', source: 'old
     if (m === 'GET API/SCRIPT1/deployments/OWN1') return res(200, { deploymentConfig: { versionNumber: s.ownerReads ? s.ownerReads(s) : s.owner, manifestFileName: 'appsscript' }, entryPoints: ep(s.ownerAccessAfterMove && s.owner !== previous ? s.ownerAccessAfterMove : s.ownerAccess, 'USER_ACCESSING') });
     if (m === 'PUT API/SCRIPT1/deployments/OWN1') { if (s.ownerPutFails) return res(500, {}); s.owner = JSON.parse(opts.body).deploymentConfig.versionNumber; return res(200, {}); }
     if (url.startsWith('https://example.test/exec?status=1')) return res(200, { ok: true, version: served(s) });
+    if (url.startsWith('https://example.test/exec?warm=deploy')) { if (s.warmThrows) throw new Error('network'); return res(200, { ok: true, warm: 'started' }); }
     return res(404, {});
   };
   return s;
@@ -366,4 +367,38 @@ test('the unchanged check still asks once', async () => {
   const r = await publish({ env: ENV, fetchFn: g.fetch, dir: d, sha: 'abc', wait: async () => {} });
   assert.equal(r.status, 'unchanged');
   assert.equal(g.calls.filter((c) => c.includes('status=1')).length, 1);
+});
+
+// 1.5.91 WARM AFTER A PUBLISH: once ?status=1 says the new VERSION, the live script is asked once to warm up.
+test('@regression a publish asks the live script for one warm-up, after the status check says the new VERSION', async () => {
+  const g = google(); const lines = [];
+  const r = await run(g, { log: (l) => lines.push(l) });
+  assert.equal(r.status, 'published');
+  const warm = g.calls.filter((c) => c.includes('warm=deploy'));
+  assert.deepEqual(warm, ['GET https://example.test/exec?warm=deploy']);
+  assert.ok(g.calls.lastIndexOf(warm[0]) > g.calls.findIndex((c) => c.includes('status=1')), 'asked after the status check');
+  assert.ok(lines.some((l) => l === 'Warm-up after publish: started.'));
+});
+
+test('a warm-up ask that fails never changes the publish result', async () => {
+  const g = google(); g.warmThrows = true; const lines = [];
+  const r = await run(g, { log: (l) => lines.push(l) });
+  assert.equal(r.status, 'published');
+  assert.ok(lines.some((l) => /^Warm-up after publish: not asked/.test(l)));
+});
+
+test('no warm-up ask when nothing was published, or the publish was rolled back', async () => {
+  const g = google({ served: () => '1.3.0' });
+  await run(g).catch(() => {});
+  assert.equal(g.calls.filter((c) => c.includes('warm=deploy')).length, 0);
+});
+
+test('@regression the warm-up ask gives up at its limit even when the answer starts and then stalls, and aborts the request', async () => {
+  let signal = null; const lines = [];
+  const fetchFn = async (u, o) => { signal = o && o.signal; return { ok: true, text: () => new Promise(() => {}) }; };   // headers, then nothing
+  const t0 = Date.now();
+  await warmAfterDeploy(fetchFn, 'https://example.test/exec', (l) => lines.push(l), 50);
+  assert.ok(Date.now() - t0 < 2000, 'it did not wait for the stalled body');
+  assert.ok(lines.some((l) => /not asked \(slow\)/.test(l)), lines.join(' | '));
+  assert.equal(signal && signal.aborted, true, 'the request was aborted');
 });

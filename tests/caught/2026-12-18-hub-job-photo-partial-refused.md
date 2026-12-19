@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A hub job photo with one row found and one save refused joined the found row and was then deleted | "@regression a job photo with one row found and one save refused joins the row found, then stays aside as not sent" (tests/mocked/cdhub-job-photo-no-row.spec.js) |

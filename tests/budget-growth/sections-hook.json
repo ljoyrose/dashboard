@@ -1,0 +1,10 @@
+{
+  "home": 250,
+  "cdhub": 250,
+  "factory": 250,
+  "food": 250,
+  "marketplace": 250,
+  "money": 250,
+  "studio": 250,
+  "why": "DashKit.sections in toolkit.js (+249 bytes, every hub): long pages in groups, PR 1489. The menu code loads only when a page uses it."
+}
