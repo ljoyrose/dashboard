@@ -53,7 +53,10 @@ var TABLES = {
     perms: { add: ROLE_ALL, correct: ['OWNER'] },
     // Owner 27 Nov 2026: once a correction is approved and written, the reading it corrects is deleted (copy kept in the
     // approvals log). See deleteCorrected_ in Sink.gs.
-    deleteOnCorrect: true,
+    // 1.5.98 (17 Dec 2026; the owner, 12:06Z: "do not delete anything unless I specify"; an amend at 18:20Z lost its photo
+    // because the reading it was linked to was deleted): OFF. The reading corrected stays; every reader shows the correction
+    // in its place (corrects_id), and the original's file links are copied to the correction (linkCopyOnCorrect_).
+    deleteOnCorrect: false,
     ownerCorrectDirect: true,   // 29 Nov 2026 (owner): an OWNER correction is written at once (then the original is deleted, above); others queue
     ownerEditable: true,
     alwaysPending: false,

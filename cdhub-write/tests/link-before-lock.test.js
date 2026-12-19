@@ -58,6 +58,7 @@ function watch(e) {
 
 test('@regression a link takes its kinds and both record checks before the lock; inside it only the links list and the last rows of a deletable table', () => {
   const e = env(); const seen = watch(e);
+  e.ctx.TABLES.area_reading.deleteOnCorrect = true;   // the delete path, behind its switch (off from 1.5.98)
   const r = link(e, 'rdg-0590');
   assert.equal(r.ok, true, JSON.stringify(r));
   // the temperatures delete a corrected reading (deleteOnCorrect), so that one record is looked for again: last rows only
@@ -109,6 +110,7 @@ test('a wrong field is refused without waiting for the lock', () => {
 
 test('a reading deleted by a correction while the link waited for the lock is refused NOT_FOUND, no link written', () => {
   const e = env();
+  e.ctx.TABLES.area_reading.deleteOnCorrect = true;   // the delete path, behind its switch (off from 1.5.98)
   const f = e.file(T)[0];
   const lock = e.ctx.withLock_;
   e.ctx.withLock_ = (fn) => lock(() => {   // an owner correction held the lock and deleted the reading (deleteOnCorrect)
