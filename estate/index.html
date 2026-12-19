@@ -272,6 +272,7 @@
   var SHOW = { live: ['Live', function (r) { return E.statusOf(r) === 'live'; }], down: ['Down', function (r) { return E.statusOf(r) === 'down'; }],
     blocked: ['Blocked to scripts', function (r) { return E.statusOf(r) === 'blocked'; }], unchecked: ['Not checked', function (r) { var s = E.statusOf(r); return s === 'not checked' || s === 'parked'; }],
     expiring: ['Expiring in 60 days', function (r) { return E.expiringSoon(r, today(), 60); }], email: ['Email checks failing', function (r) { return E.emailProblems(r).length > 0; }] };
+  // One property, opened from a Main row: #/look?key=<key> shows just that row.
   function keyOf() { var m = /[?&]key=([^&]+)/.exec(location.hash); return m ? decodeURIComponent(m[1]) : ''; }
   function showOf() { var m = /[?&]show=(\w+)/.exec(location.hash); return m && SHOW[m[1]] ? m[1] : ''; }
   function showHash(key) { var h = E.filterHash(view, filters); return h + (h.indexOf('?') < 0 ? '?' : '&') + 'show=' + key; }
@@ -523,6 +524,7 @@
     return h + (names.length > 1 ? DashKit.sections(names.map(function (n) { return [n, byCo(by[n]), by[n].length]; }), 0, render) : byCo(shown));
   }
   // DNS & Email (#/mail): one card per mail domain, faults first. Read only: the fix lines are the owner-only DNS changes.
+  // #/mail?d=<domain> shows one domain, so the back button returns to the full list.
   var mailTabs = { 'Mail map': { state: 'unread', rows: null, problem: '' }, 'Mail switch': { state: 'unread', rows: null, problem: '' } };
   function domOf() { var m = /[?&]d=([^&]+)/.exec(location.hash); return m ? decodeURIComponent(m[1]).toLowerCase() : ''; }
   function tabLine(name) {
