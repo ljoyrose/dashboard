@@ -16,7 +16,10 @@ async function hoverRead(page, sel, read, { kind, controls, budget = 3000 } = {}
       await el.scrollIntoViewIfNeeded({ timeout: 1000 }); rest = await el.evaluate(read, null, { timeout: budget });
       stage = 'hover'; await el.hover({ timeout: 1000 });
       stage = 'after hover'; await settle(el, budget);
-      return { rest, now: await el.evaluate(read, null, { timeout: budget }) };
+      const now = await el.evaluate(read, null, { timeout: budget });
+      // A read from an element taken off the page while it was read is blank, not a fault: count it as re-made (19 Dec 2026).
+      if (!(await el.evaluate((e) => e.isConnected, null, { timeout: 500 }).catch(() => false))) throw new Error('re-made while read');
+      return { rest, now };
     } catch (e) {
       // Still there: a real "could not check it" at this stage. Gone (re-made at any stage): try a fresh one of its kind, once.
       if (await el.count()) return { skip: stage };
