@@ -4806,31 +4806,19 @@ document.addEventListener('click',async function(ev){
   applyTurn(img,next); save.hidden=(next===now); if(msg) msg.textContent=''; return;
  }
  var want=+img.getAttribute('data-rot')||0, day=todayLondon(), key=BLDPhotos.rotateKey(file), rid=sinkRid();
- /* the arrows wait too, so a refusal can only put back the turn that was being saved (19 Dec 2026) */
- var arrows=[].slice.call(wrap.querySelectorAll('[data-turn]')); arrows.forEach(function(b){ b.disabled=true; });
- save.disabled=true; if(msg) msg.textContent='Saving\u2026';
+ /* arrows wait for the save (19 Dec 2026) */
+ var dis=function(v){ [].forEach.call(wrap.querySelectorAll('button'),function(b){ b.disabled=v; }); }; dis(true); if(msg) msg.textContent='Saving\u2026';
  var r=await sinkPost('breeding_rule',{rule_key:key,value:String(want),effective_from:day,source:'Turned on the dog card'},rid);
- save.disabled=false; arrows.forEach(function(b){ b.disabled=false; });
+ dis(false);
  if(!(r.ok&&r.result&&r.result.status==='saved')){ if(!r.ok&&!r.kept&&r.code!=='DUPLICATE'){ applyTurn(img,now); save.hidden=true; }
-  if(msg){ msg.textContent=(r.fields&&r.fields.effective_from)?'Not turned: already turned today. Try again tomorrow.':sinkMsg(r); if(r.kept) msg.setAttribute('data-turn-rid',rid); }
+  if(msg){ msg.textContent=(r.fields&&r.fields.effective_from)?'Not turned: already turned today. Try again tomorrow.':sinkMsg(r); if(r.kept) msg.dataset.turnRid=rid; }
   return; }
  (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:(r.result&&r.result.id)||'',rule_key:key,value:String(want),effective_from:day,source:'Turned on the dog card',note:'',set_at:(r.result&&r.result.at)||new Date().toISOString()});
  save.hidden=true; if(msg) msg.textContent='\u2713 Saved';
  photoImgs(img.getAttribute('data-photo-id'),card).forEach(function(x){ applyTurn(x); });
 });
-/* A turn kept on this device, answered later (19 Dec 2026): saved, its rule row joins the list here, so the turn in force
-   is the one saved; refused, every card showing that photo goes back to the turn in force and says why. */
-function turnSettled(item,j){
- var f=(item&&item.body&&item.body.fields)||{}; if(item.body.table!=='breeding_rule'||String(f.rule_key||'').indexOf('photo.rotate.')!==0) return;
- if(j&&j.ok&&j.result&&j.result.status==='saved') (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:j.result.id||'',rule_key:f.rule_key,value:String(f.value),effective_from:f.effective_from,source:f.source||'',note:'',set_at:j.result.at||new Date().toISOString()});
- [].forEach.call(document.querySelectorAll('[data-turn-file]'),function(w){
-  if(BLDPhotos.rotateKey(w.getAttribute('data-turn-file'))!==f.rule_key) return;
-  var card=w.closest('article.dc'), img=card&&card.querySelector('img.dogphoto'), m=card&&card.querySelector('[data-photo-msg]'), sv=w.querySelector('[data-turn-save]');
-  if(!img) return;
-  applyTurn(img,photoTurn(img.getAttribute('data-photo-id'))); if(sv) sv.hidden=true;
-  if(m&&m.getAttribute('data-turn-rid')===item.id){ m.removeAttribute('data-turn-rid'); var why=String((j&&j.message)||'refused'); m.textContent=j&&j.ok?sinkMsg(j):'Not turned: '+why+(/[.!?]$/.test(why)?'':'.'); }
- });
-}
+/* kept photo turn answered: see photo-turn-settle.js (19 Dec 2026) */
+function turnSettled(it,j){ if(/^photo\.rotate\./.test(it.body.fields&&it.body.fields.rule_key)) BLDLazy.load(['photo-turn-settle.js']).then(function(){ BLDTurnSettle(it,j); },function(){}); }
 /* which dogs' Photos are open, so a redraw (a save, or a read landing behind the copy) does not shut them (22 Nov 2026) */
 var GAL_OPEN={};
 document.addEventListener('toggle',function(e){ var el=e.target;
@@ -6832,7 +6820,7 @@ function hubRefuse(id,j){
   rf.push({id:id,at:it.at,table:it.body.table||'',action:it.body.action||'',fields:it.body.fields||{},errors:errs,code:(j&&j.code)||'',message:(j&&(j.message||j.code))||''});
   hubPut(HUB_REFUSED,rf.slice(-50)); }
  var el=document.querySelector('[data-rid="'+id+'"]'); if(el){ el.removeAttribute('data-rid'); showSave(el,sinkMsg(j||{})); }   /* its line says Not saved, not "will retry" */
- if(it) turnSettled(it,j||{});   /* a kept photo turn refused: the picture goes back */
+ if(it) turnSettled(it,j||{});
  hubDrop(id);
 }
 function hubAlreadyEnded(j){ return !!(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/already ended/i.test(j.message||'')); }
@@ -6883,7 +6871,7 @@ function hubDelivered(item,j){
  if(item.body.table==='check_log'&&j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id]);   /* job evidence waiting for this save */
  medsImportDelivered(item,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
- turnSettled(item,j);   /* a kept photo turn: its row joins the list */
+ turnSettled(item,j);
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
   var date=String(f.period_start).slice(0,10), slot=String(f.period_start).slice(11,13)==='12'?'pm':'am', th=f.thermometer_id||'';
   var multi=roundThermos(f.area_id,date).length>1, k=roundKey(date,f.area_id), cur=ROUND[k]||(ROUND[k]={areaId:f.area_id,date:date,access:''});

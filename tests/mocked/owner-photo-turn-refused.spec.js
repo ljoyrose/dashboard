@@ -111,3 +111,27 @@ test('photo turn: the turn arrows wait while a save is on its way @regression', 
   await expect(card.locator('[data-photo-msg]')).toHaveText('Not saved: The value is not allowed.');
   await expect(card.locator('[data-turn="1"]')).toBeEnabled();
 });
+
+// The code that sets a kept turn right is a lazy file kept at install, so it loads from the kept copy, not the network.
+test.describe('with the service worker running', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('photo turn: a kept turn refused later is put back by code from the kept copy, with no network for it @regression', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/net::ERR_INTERNET_DISCONNECTED|Failed to load resource/);
+    await page.goto('cdhub/');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => page.evaluate(async () => !!(await caches.match(new URL('photo-turn-settle.js', location.href).pathname)))).toBe(true);
+    const { net, card, img } = await open(page, guard, { ok: false, code: 'INVALID', message: 'The value is not allowed.' });
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    net.down = true;
+    await card.locator('[data-turn-save]').click();
+    await expect(card.locator('[data-photo-msg]')).toHaveText(/Not sent yet/);
+    const fromSw = [];
+    page.on('response', (r) => { if (/\/cdhub\/photo-turn-settle\.js/.test(r.url())) fromSw.push(r.fromServiceWorker()); });
+    await page.context().route(/\/cdhub\/photo-turn-settle\.js/, (route) => route.abort('internetdisconnected'));   // no network for it
+    net.down = false;
+    await page.evaluate(() => hubFlush());
+    await expect(img).toHaveAttribute('data-rot', '90');
+    await expect(card.locator('[data-photo-msg]')).toHaveText('Not turned: The value is not allowed.');
+    expect(fromSw).toEqual([true]);
+  });
+});
