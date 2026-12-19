@@ -537,7 +537,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
    sat before "pm", am and pm started at different places). Each slot is label, min, max, status, photo: every cell has its
    own column, so am and pm line up and a missing photo button moves nothing. Screen only: print keeps its own rules. */
 @media screen{
- .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) minmax(0,1fr) minmax(0,8.5em);column-gap:8px;row-gap:8px}
+ .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) fit-content(24em) minmax(0,8.5em) 1fr;column-gap:8px;row-gap:8px}   /* photo beside Amend (19 Dec 2026, rule 7) */
  .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
  .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
 }

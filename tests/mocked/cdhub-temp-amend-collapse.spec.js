@@ -100,3 +100,17 @@ test('the save script\'s photo_note shows under what changed; with none, no line
   await expect(a.r.msg.locator('.tc-hist')).toBeVisible();
   await expect(a.r.msg.locator('.tc-pnote')).toHaveCount(0);
 });
+
+for (const width of [780, 1000, 1440]) {
+  test(`on a wide screen the photo button sits beside Amend, not at the far edge (${width}px)`, async ({ page, guard }) => {
+    const { r } = await openRound(page, guard, width, saved());
+    await r.msg.getByRole('button', { name: 'Cancel' }).click();
+    await page.evaluate(() => { T['BLD-breeding_rule.csv'] = [{ id: 'r-1', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' }]; go('round', false); });
+    const amend = r.msg.getByRole('button', { name: 'Amend' });
+    const photo = page.locator(`.tphoto[data-area="${await r.mn.getAttribute('data-area')}"][data-slot="pm"] .btn`);
+    await expect(amend).toBeVisible(); await expect(photo).toBeVisible();
+    const a = await amend.boundingBox(), p = await photo.boundingBox();
+    expect(p.x - (a.x + a.width), 'photo right after Amend').toBeLessThanOrEqual(24);
+    expect(Math.abs(p.y - a.y), 'same row').toBeLessThanOrEqual(24);
+  });
+}
