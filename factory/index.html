@@ -1254,7 +1254,7 @@
       }).join(''), BRIEF.length + 1], ['Who and reach'].concat(parts('TEN', 'ROLE')), ['People and access'].concat(parts('ROLE', 'PRICE')), ['Sharing and money',
       money.map(part).join('') +
       KILLS.map(function (k) { return '<div class="fq"><p class="qt"><span class="code">' + k[0] + '</span>' + esc(k[1]) + '</p>' + chipsFor(k[0], ['no', 'yes']) + '</div>'; }).join('') +
-      '<div class="fq"><p class="qt"><i class="ti ti-pencil" aria-hidden="true"></i></p><textarea class="fin" data-f="note" aria-label="Note">' + esc(idea.note || '') + '</textarea></div>', money.length + KILLS.length + 1]], { id: 'newidea' }, render) +
+      '<div class="fq"><p class="qt"><i class="ti ti-pencil" aria-hidden="true"></i></p><textarea class="fin" data-f="note" aria-label="Note">' + esc(idea.note || '') + '</textarea></div>', money.length + KILLS.length + 1]], { id: 'newidea', head: 'h2' }, render) +
       '<div class="frow"><span class="muted">' + esc(formNote) + '</span><button class="btn yes" type="button" data-action="sendidea" aria-label="Send"><i class="ti ti-check"></i></button></div></div>';
   }
   function sendIdea() {

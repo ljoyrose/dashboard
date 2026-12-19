@@ -17,7 +17,7 @@ test('New idea: four counted groups, the Show menu jumps and resets', async ({ p
   await open(page, guard);
   const pick = page.locator('#view select[data-sm]');
   await expect(pick).toBeVisible();
-  const heads = page.locator('#view h3.cg');
+  const heads = page.locator('#view h2.cg');
   await expect(heads).toHaveCount(4);
   await expect(heads.nth(0)).toContainText('About the idea');
   await expect(heads.nth(3)).toContainText('Sharing and money');
