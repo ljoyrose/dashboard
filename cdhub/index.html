@@ -6241,11 +6241,9 @@ function hereNow(){ return CD.dogs.filter(function(d){
 
 function roundKey(date,areaId){ return date+'__'+areaId; }
 function keptReadings(date){
- /* the owner 19 Dec 2026: the table lists rooms in the order they are typed on the Round (roundOrder), every room, and a
-    reading not entered today says due; earlier days keep the dash (27 Nov ruling). Other rooms with a reading follow. */
- var seen={}, order=roundOrder(date).filter(function(a){ return seen[a.id]?0:(seen[a.id]=1); });
- var rows=order.concat(areasOn(date).filter(function(a){ var r=ROUND[roundKey(date,a.id)]; return !seen[a.id]&&r&&(r.t_am||r.t_pm); })).map(function(ar){ var r=ROUND[roundKey(date,ar.id)]||{};
-   return {a:ar, am:r.t_am, pm:r.t_pm}; }), today=date===todayISO();
+ /* Round order; today = due (owner 19 Dec 2026) */
+ var seen={}, R=function(a){ return ROUND[roundKey(date,a.id)]||{}; }, ord=roundOrder(date); ord.forEach(function(a){ seen[a.id]=1; });
+ var rows=ord.concat(areasOn(date).filter(function(a){ return !seen[a.id]&&(R(a).t_am||R(a).t_pm); })).map(function(a){ return {a:a,am:R(a).t_am,pm:R(a).t_pm}; }), today=date===todayISO();
  var cell=function(t,bd){ if(!t) return today?'<span class="pill w" data-due>due</span>':'<span class="mut">—</span>'; if(t.empty&&!t.min&&!t.max) return '<span class="kr" data-empty>Room empty</span>'; var mt=t.empty?' \u2014 Room empty':'', st=tempState(t.min,t.max,bd,t.spot,date), sw=st==='swap'||st==='unread', ur=st==='unread', unk=st==='unknown', wm=st==='warm', ns=st==='nospot'; if(sw) st='hot'; if(wm||ns) st='ok';
    return '<span class="kr '+(st==='hot'?'late':st)+'"><span class="ic '+(st==='hot'?'late':st)+'" aria-hidden="true"></span>'+esc((t.min||'?')+'–'+(t.max||'?'))+' °C'+(ur?' \u2014 Check: not a number':sw?' \u2014 max lower than min':unk?' \u2014 no limit set':wm?' \u2014 over the limit: cooling action':ns?' \u2014 puppies: bed spot not recorded':'')+mt+'</span>'; };
  return '<section class="card" id="kept-readings"><h3>Readings</h3>'
@@ -6350,7 +6348,6 @@ function roundTempHtml(aid,label,sel,date,k){
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
    their own temperature-only cards at the end of the round, so every needed thermometer can be read here. */
-/* the order staff type readings on the Round: the walk's cabins, then the temperature-only places */
 function roundOrder(date){ return walkList().map(function(c){ return c.area; }).concat(roundTempOnly(date)); }
 function roundTempOnly(date){
  var walk={}; walkList().forEach(function(c){ walk[c.area.id]=1; });
