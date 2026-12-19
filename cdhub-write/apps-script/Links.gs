@@ -332,7 +332,24 @@ function linkCopyOnCorrect_(table, oldId, newId, who, now) {
     });
     if (rows.length) store_appendMany_(LINKS_.file, read.header, rows, read);
     return rows.length;
-  } catch (e) { return -1; }
+  } catch (e) { linkCopyWarn_(oldId, newId); return -1; }
+}
+/** A copy that failed is never silent (overseer 19 Dec 2026): the save answer says so (photo_note), and the last 20 such
+ *  stay 24 hours in ?status=1 sheetWarnings, with the two record ids only. */
+var LINK_COPY_NOTE_ = 'Photo not carried over to the correction; the original keeps it.';
+function linkCopyWarn_(oldId, newId) {
+  try {
+    var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:linkcopy') || '[]');
+    list.push({ from: String(oldId), to: String(newId), at: new Date().toISOString() });
+    c.put('save:linkcopy', JSON.stringify(list.slice(-20)), 86400);
+  } catch (e) { /* the answer still says so */ }
+}
+function linkCopyWarnings_() {
+  try {
+    return JSON.parse(CacheService.getScriptCache().get('save:linkcopy') || '[]').map(function (w) {
+      return { from: w.from, to: w.to, at: w.at, message: 'The photo links of ' + w.from + ' were not carried over to its correction ' + w.to + '; the original keeps them.' };
+    });
+  } catch (e) { return []; }
 }
 
 /** A pup made from a birth litter inherits its parents' links (the litter's dam and sire), from its dob. */

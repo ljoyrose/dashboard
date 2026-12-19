@@ -89,3 +89,19 @@ test('@regression a correction does not copy a photo link that was never in forc
   assert.equal(c.result.links_copied, 2);
   assert.ok(!rows(env, 'BLD-links.csv').some((l) => l.from_id === c.result.id && l.to_id === 'fil-9'));
 });
+
+test('@regression a correction whose photo links cannot be copied says so in its answer and in the status warnings, never silently', () => {
+  const env = env0();
+  const first = save(env, req(env));
+  withPhoto(env, first.result.id);
+  env.ctx.linksRead_ = () => { throw new Error('pretend links file failure'); };
+  const c = correct(env, first.result.id);
+  assert.equal(c.ok, true, JSON.stringify(c));   // the correction itself is saved
+  assert.equal(c.result.links_copied, -1);
+  assert.equal(c.result.photo_note, 'Photo not carried over to the correction; the original keeps it.');
+  const st = JSON.parse(env.ctx.doGet({ parameter: { status: '1' } }).getContent());
+  const w = st.sheetWarnings.filter((x) => x.from === first.result.id);
+  assert.equal(w.length, 1);
+  assert.equal(w[0].to, c.result.id);
+  assert.match(w[0].message, /not carried over/);
+});
