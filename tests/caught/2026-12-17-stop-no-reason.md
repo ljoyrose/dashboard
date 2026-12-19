@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Reasons became optional (the owner): a course stopped with no reason picked must still stop, as a stop is told by its end_reason | "Stop early with no reason picked saves No reason given, and the course still stops @regression" (tests/mocked/cdhub-meds-course.spec.js) |
