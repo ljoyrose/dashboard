@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Two Undos of not needed for the same job, saved together, were refused as a repeat though they undid different rows (Bugbot on #1458) | "@regression two check_log Undos for the same job, saved together, are not repeats when they undo different rows" |

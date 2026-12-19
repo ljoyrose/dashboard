@@ -85,8 +85,14 @@ function editStart_(req, action) {
 
 function editFind_(s) {
   var t = store_read_(s.spec.file, true);
-  if (!sameHeader_(t.header, s.spec.columns)) throw err_('HEADER_MISMATCH', s.spec.file + ' does not have the columns the save system expects, so nothing was changed.');
-  for (var i = 0; i < t.records.length; i++) if (t.records[i].id === s.rowId && t.records[i].tenant_id === s.tenant) return { t: t, idx: i, cur: t.records[i] };
+  // Bugbot on #1458: a header with the table's optional last columns (request_id, moreColumns, the header stopping after
+  // any one, as a save allows) is the table's own header, so an edit, archive or delete works on it too, writing every column.
+  var cols = s.spec.columns, more = optionalCols_(s.spec);
+  for (var mc = more.length; mc >= 1; mc--) {
+    if (sameHeader_(t.header, s.spec.columns.concat(more.slice(0, mc)))) { cols = s.spec.columns.concat(more.slice(0, mc)); break; }
+  }
+  if (!sameHeader_(t.header, cols)) throw err_('HEADER_MISMATCH', s.spec.file + ' does not have the columns the save system expects, so nothing was changed.');
+  for (var i = 0; i < t.records.length; i++) if (t.records[i].id === s.rowId && t.records[i].tenant_id === s.tenant) return { t: t, idx: i, cur: t.records[i], cols: cols };
   throw err_('NOT_FOUND', 'That entry was not found in ' + s.spec.file + '.');
 }
 
@@ -130,11 +136,11 @@ function editAudit_(s, a, action, before, after, reason) {
 
 /** Change the row; if the log line then fails, put the old row back so no change is ever left unlogged. */
 function editWriteLogged_(s, f, next, a, action, before, after, reason) {
-  store_replaceRow_(s.spec.file, s.spec.columns, f.idx, rowValues_(s.spec.columns, next), f.t);
+  store_replaceRow_(s.spec.file, f.cols, f.idx, rowValues_(f.cols, next), f.t);
   if (!a) return '';
   try { return editAudit_(s, a, action, before, after, reason); }
   catch (e) {
-    try { store_replaceRow_(s.spec.file, s.spec.columns, f.idx, rowValues_(s.spec.columns, f.cur), store_read_(s.spec.file, true)); }
+    try { store_replaceRow_(s.spec.file, f.cols, f.idx, rowValues_(f.cols, f.cur), store_read_(s.spec.file, true)); }
     catch (x) { throw err_('VERIFY_FAILED', 'The change was made but could not be logged, and putting the old values back could not be confirmed. Tell the owner now.', { file: s.spec.file }); }
     throw e;
   }
@@ -219,7 +225,7 @@ function sinkRecordDelete_(req) {
     var a = editAuditRead_(), last = {}, k;
     for (k in f.cur) if (Object.prototype.hasOwnProperty.call(f.cur, k) && k !== 'tenant_id') last[k] = f.cur[k];
     var aid = editAudit_(s, a, 'delete', last, null, reason);   // logged first: a removal is never unlogged
-    store_removeRow_(s.spec.file, s.spec.columns, f.idx, f.t);
+    store_removeRow_(s.spec.file, f.cols, f.idx, f.t);
     return { status: 'deleted', table: s.spec.key, id: s.rowId, audit_id: aid, who: s.who.who };
   });
 }

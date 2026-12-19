@@ -245,7 +245,10 @@ var TABLES = {
     // header without it saves every other row as before ("Add new fields" on the owner page adds it).
     moreColumns: ['note_for_id'],
     computedColumns: [],
-    lookups: [{ name: 'requirement_need', file: 'BLD-requirement.csv', idCol: 'id', valCol: 'need_type', onlyIfField: 'note_for_id' }],
+    lookups: [{ name: 'requirement_need', file: 'BLD-requirement.csv', idCol: 'id', valCol: 'need_type', onlyIfField: 'note_for_id' },
+      // Bugbot on #1458: an Undo names the not_needed row of the same target (read only when an Undo is sent)
+      { name: 'requirement_table', file: 'BLD-requirement.csv', idCol: 'id', valCol: 'target_table', onlyIfField: 'note_for_id' },
+      { name: 'requirement_target', file: 'BLD-requirement.csv', idCol: 'id', valCol: 'target_id', onlyIfField: 'note_for_id' }],
     perms: { add: ['OWNER'], correct: [] },
     // 1.5.89 (the owner 17 Dec 2026): anything due can be marked "not needed, so not done" by the owner AND staff. A need_type
     // ending .not_needed (work.not_needed, test.not_needed) means not needed for target_table/target_id over
@@ -268,7 +271,7 @@ var TABLES = {
       source:       { type: 'text' },                   // why: a licence condition, a document, the owner's decision
       note_for_id:  { type: 'text' }                    // a <thing>.needed row only: the <thing>.not_needed row it cancels
     },
-    dupKey: ['need_type', 'target_table', 'target_id', 'from_date'], dupTimeCol: null,
+    dupKey: ['need_type', 'target_table', 'target_id', 'from_date', 'note_for_id'], dupTimeCol: null,   // note_for_id: two Undos of different rows are never repeats (Bugbot on #1458)
     stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors, lookups) {
       ['need_type', 'target_table', 'target_id'].forEach(function (k) {
@@ -280,6 +283,8 @@ var TABLES = {
         var was = lookups && lookups.requirement_need ? lookups.requirement_need[row.note_for_id] : undefined;
         if (!row.note_for_id) errors.note_for_id = 'Say which "not needed" this undoes.';
         else if (lookups && lookups.requirement_need && String(was || '').toLowerCase() !== undo[1].toLowerCase() + '.not_needed') errors.note_for_id = 'Only a "not needed" of the same kind can be undone this way.';
+        else if (lookups && lookups.requirement_table && lookups.requirement_target &&
+          (lkVal_(lookups.requirement_table[row.note_for_id]) !== String(row.target_table || '') || lkVal_(lookups.requirement_target[row.note_for_id]) !== String(row.target_id || ''))) errors.note_for_id = 'That "not needed" is for something else.';   // Bugbot on #1458
       } else if (row.note_for_id && !errors.note_for_id) errors.note_for_id = 'Only an Undo (needed) row points at another row.';
     }
   },
@@ -529,6 +534,12 @@ var TABLES = {
       { name: 'subject', file: 'BLD-subject.csv', idCol: 'id' },
       { name: 'litter', file: 'BLD-litter.csv', idCol: 'id' },
       { name: 'check_log_outcome', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'outcome', onlyIfField: 'note_for_id' },   // a note points at a saved record (read only for a note: 22 Nov 2026)
+      // Bugbot on #1458: an Undo (needed) names the not_needed row of the same job, room, dog, litter and item (same read)
+      { name: 'check_log_job', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'check_type_id', onlyIfField: 'note_for_id' },
+      { name: 'check_log_area', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'area_id', onlyIfField: 'note_for_id' },
+      { name: 'check_log_dog', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'subject_id', onlyIfField: 'note_for_id' },
+      { name: 'check_log_litter', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'litter_id', onlyIfField: 'note_for_id' },
+      { name: 'check_log_thing', file: 'BLD-check_log.csv', idCol: 'id', valCol: 'item_id', onlyIfField: 'note_for_id' },
       { name: 'check_type_target', file: 'BLD-check_type.csv', idCol: 'id', valCol: 'target' },
       { name: 'check_type_item_kind', file: 'BLD-check_type.csv', idCol: 'id', valCol: 'item_kind' },
       { name: 'items', file: 'BLD-items.csv', idCol: 'id', valCol: 'kind_key' }                 // 14 Nov 2026 (ITEMS): an item test names the item
@@ -556,7 +567,7 @@ var TABLES = {
       covered_ids:  { type: 'idlist', lookup: 'subject' },                       // one session row: the dogs this tap covered (up to 500). Blank on a per-dog row.
       exceptions:   { type: 'text', max: 8000 }                                 // dogId:not_here|dogId:concern:words|dogId:note:words. Those dogs are not covered.
     },
-    dupKey: ['check_type_id', 'area_id', 'subject_id', 'litter_id', 'item_id', 'item', 'outcome', 'covered_ids', 'exceptions'], dupTimeCol: 'taken_at',
+    dupKey: ['check_type_id', 'area_id', 'subject_id', 'litter_id', 'item_id', 'item', 'outcome', 'covered_ids', 'exceptions', 'note_for_id'], dupTimeCol: 'taken_at',   // note_for_id: two Undos of different rows are never repeats (Bugbot on #1458)
     dupNewestBy: ['check_type_id', 'area_id', 'subject_id', 'litter_id', 'item_id'],   // 15 Nov 2026: a repeat only of the newest record for the same job, room, dog (round toggle present, not here, present)
     // 25 Nov 2026: the live job log passed 4,900 rows and every Present tap read all of them while holding the lock.
     // Rows are only ever appended, and a repeat is only a repeat inside 30 minutes, so a save reads the last rows
@@ -574,6 +585,10 @@ var TABLES = {
         var was = lookups && lookups.check_log_outcome ? lookups.check_log_outcome[row.note_for_id] : undefined;
         if (!row.note_for_id) errors.note_for_id = 'Say which "not needed" this undoes.';
         else if (lookups && lookups.check_log_outcome && was !== 'not_needed') errors.note_for_id = 'Only a "not needed" can be undone this way.';
+        else if (lookups && lookups.check_log_job && ['job', 'area', 'dog', 'litter', 'thing'].some(function (n, i) {
+          var col = ['check_type_id', 'area_id', 'subject_id', 'litter_id', 'item_id'][i], set = lookups['check_log_' + n];
+          return set && lkVal_(set[row.note_for_id]) !== String(row[col] || '');
+        })) errors.note_for_id = 'That "not needed" is for another job.';   // Bugbot on #1458
       } else if (row.outcome === 'note') {
         if (row.note === '' && !errors.note) errors.note = 'Type the note.';
         var target = lookups && lookups.check_log_outcome ? lookups.check_log_outcome[row.note_for_id] : undefined;
@@ -3181,3 +3196,6 @@ function tempJudgeRow_(row, tenant) {
     ['applied_limit_id', 'in_range', 'compliant', 'mitigation_required'].forEach(function (c) { row[c] = ''; });
   }
 }
+
+/** A lookup's value as text: a kept column is its text, a blank one is kept as true (Store.gs), a missing row is undefined. */
+function lkVal_(v) { return v === true || v == null ? '' : String(v); }
