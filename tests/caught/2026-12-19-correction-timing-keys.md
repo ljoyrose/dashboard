@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A live correction on the temperature log had about 2.7 s of its work under no timing key (overseer) | node tests in cdhub-write/tests/area-head-timing.test.js: @regression an owner correction of a temperature reading reports the cor_ keys and both size calls as numbers; @regression a queued correction reports cor_queue; a plain add reports no cor_ key |

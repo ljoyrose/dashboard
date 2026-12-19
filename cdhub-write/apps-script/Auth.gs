@@ -101,7 +101,8 @@ function authStaff_(code) {
   if (!code || typeof code !== 'string') {
     throw err_('NO_CODE', 'Enter your staff code.');
   }
-  var salt = prop_(BLD.PROP.SALT), reg = registry_();
+  var tP = Date.now(), salt = prop_(BLD.PROP.SALT), reg = registry_();
+  timing_('auth_props', Date.now() - tP);   // 19 Dec 2026 (overseer): numbers only
   if (!salt || !Object.keys(reg).length) {
     throw err_('NOT_SET_UP', 'No staff codes have been set up yet. Ask ' + ownerName_() + '.');
   }
@@ -157,13 +158,15 @@ function authOwnerGoogle_(token) {
   if (!clientId || typeof token !== 'string' || !GOOGLE_TOKEN_RE_.test(token)) return null;
   var cache = CacheService.getScriptCache();
   var key = 'gtok:' + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token, Utilities.Charset.UTF_8)).slice(0, 40);
-  var hit = cache.get(key);
+  var tC = Date.now(), hit = cache.get(key);
+  timing_('auth_cache', Date.now() - tC);   // 19 Dec 2026 (overseer): auth_ keys are numbers only
   if (hit) { var c = JSON.parse(hit); return c.ok ? c.who : null; }
   var who = null, ttl = 300;
   // 1 Dec 2026 (the owner, signed in, saw her readings saved under the staff code): a check that FAILED (Google busy,
   // a 429 or 5xx) is not an answer. It used to be kept for 5 minutes as "not the owner", and every save in that time
   // went under the remembered code. Now only a real answer is kept; a failed check is GOOGLE_UNREACHABLE, never cached.
-  var info = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
+  var tI = Date.now(), info = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
+  timing_('auth_tokeninfo', Date.now() - tI);
   var infoCode = info.getResponseCode();
   if (infoCode !== 200 && infoCode !== 400) throw err_('GOOGLE_UNREACHABLE', 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.');
   // 3 Dec 2026 (the owner's correction was answered "not on the owner list. Enter your staff code" at 15:35): Google says
@@ -175,8 +178,9 @@ function authOwnerGoogle_(token) {
     if ((t.aud === clientId || t.azp === clientId) && !(left > 0)) throw ended;
     if ((t.aud === clientId || t.azp === clientId) && left > 0) {
       ttl = Math.max(1, Math.min(300, left));
-      var about = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress%2CdisplayName)',
+      var tA = Date.now(), about = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress%2CdisplayName)',
         { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+      timing_('auth_about', Date.now() - tA);
       if (about.getResponseCode() !== 200) throw err_('GOOGLE_UNREACHABLE', 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.');
       {
         var u = (JSON.parse(about.getContentText() || '{}').user) || {};

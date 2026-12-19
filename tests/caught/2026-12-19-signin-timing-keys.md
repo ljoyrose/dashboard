@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Sign-in time (516 ms live) was one number, so nothing said whether the Google checks, the cache or the code list cost it (overseer) | node test in cdhub-write/tests/area-head-timing.test.js: @regression an owner save on a cold cache reports auth_tokeninfo, auth_about and auth_cache as numbers; a staff save reports auth_props |

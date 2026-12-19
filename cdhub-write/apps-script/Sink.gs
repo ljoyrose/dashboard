@@ -59,8 +59,10 @@ function withLock_(fn, noteAs) {
   WROTE_ = {}; LOCK_PUTS_ = {}; LOCK_T0_ = Date.now(); LOCK_NOTED_ = false;
   if (noteAs) lockNote_(noteAs, 0);
   try { return fn(); } finally {
+    var tW = Date.now();
     try { store_marksAfterWrite_(); } catch (e) { /* the before-write mark stands */ }
     if (LOCK_NOTED_) { try { CacheService.getScriptCache().remove(LOCK_HELD_KEY_); } catch (e) { /* only a help */ } }
+    if (outer && SAVE_TIMING_ && 'cor_mark' in SAVE_TIMING_) timing_('cor_marks', Date.now() - tW);   // 19 Dec 2026 (overseer): a correction's after-write marks
     WROTE_ = wrote; LOCK_PUTS_ = puts; LOCK_T0_ = t0; LOCK_NOTED_ = noted;
     if (outer) timingInLock_();   // 1.5.97 (Web.gs NO TIMING LOST): this save's timing place, while the lock is still held
     LOCK_DEPTH_--;
@@ -429,7 +431,11 @@ function sinkHandle_(req) {
     inLock = inGot ? (inGot['rid:' + rid] || null) : cache.get('rid:' + rid);
     tempYoungSeen_(inGot);
     if (inLock) { var dup = JSON.parse(inLock); dup.repeat = true; return dup; }
+    // 19 Dec 2026 (overseer): a correction's untimed steps get cor_ keys (numbers only)
+    var cor = req.action === 'correct', tM = Date.now();
+    if (cor) timing_('cor_rid', tM - tIn);
     if (req.action === 'correct') sinkLockedNote_(spec, req, tIn - tLock);   // kept before the work, so a run that never finishes still shows
+    if (cor) timing_('cor_mark', Date.now() - tM);
     var r = (req.action === 'add_site' || req.action === 'add_session') ? sinkSiteProcess_(spec, req, who, now, nowMs) : sinkProcess_(spec, req, who, now, nowMs);
     store_lockedPut_('rid:' + rid, JSON.stringify(r), BLD.LIMITS.REQUEST_CACHE_SEC);   // 1.5.69: in the after-write trip
     return r;
@@ -961,7 +967,8 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     store_headSuspect_(target);   // 1.5.103: a kept header is dropped with the refusal
     throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
-  var all = target.tail && !tailOnly ? fastRecords_(target) : target.records;   // every row (only the checked columns after a fast read), or the last rows in full
+  var tRows = Date.now(), all = target.tail && !tailOnly ? fastRecords_(target) : target.records;   // every row (only the checked columns after a fast read), or the last rows in full
+  if (req.action === 'correct') timing_('cor_rows', Date.now() - tRows);   // 19 Dec 2026 (overseer)
   var tLook = Date.now();
   var lookups = store_lookups_(spec, tenant, req.fields);
   var late = ageCap_(spec, tenant, nowMs, req.fields);
@@ -1016,12 +1023,14 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     if (!ID_RE_.test(correctsId)) {
       errors.corrects_id = 'Say which saved row this corrects.';
     } else {
-      var orig = all.filter(function (r) { return r.id === correctsId && r.tenant_id === tenant; })[0];
+      var tF = Date.now(), orig = all.filter(function (r) { return r.id === correctsId && r.tenant_id === tenant; })[0];
+      timing_('cor_find', Date.now() - tF); tF = Date.now();   // 19 Dec 2026 (overseer)
       if (!orig) errors.corrects_id = 'That row was not found in ' + spec.file + '.';
       else if (all.some(function (r) { return r.corrects_id === correctsId; }) ||
                waiting.some(function (r) { return r.corrects_id === correctsId; })) {
         errors.corrects_id = 'That row already has a correction saved or waiting. Correct the newer one instead.';
       }
+      timing_('cor_already', Date.now() - tF);
     }
     // A reason is optional on every correction (the owner 17 Dec 2026: "save is done without a reason"); one given is checked.
     if (reason !== '' && (reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason))) {
@@ -1097,8 +1106,10 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     timing_('write', Date.now() - tWrite);
     var original = '';
     if (ownerDirect && spec.deleteOnCorrect) {
+      var tD = Date.now();
       original = deleteCorrected_(spec, { corrects_id: correctsId }, row, tenant,
         { pending_id: '', target_file: spec.file, kind: 'correction', row_id: rowId, corrects_id: correctsId, note: reason }, who.who, now);
+      timing_('cor_delete', Date.now() - tD);   // 19 Dec 2026 (overseer)
     }
     // 15 Nov 2026 (print job, Addendum 2): a new item's QR code in the same save, when the owner's qr.on_add rule says yes.
     // Only a first row: a correction row (corrects_id) is the same item and keeps its code.
@@ -1107,18 +1118,21 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     if (form) out.answers = form.answers.length;
     if (qr) out.qr = qr.qr;
     if (ownerDirect) { out.corrects_id = correctsId; if (original) out.original = original; }
+    var tL = Date.now();
     if (ownerDirect && correctsId) out.links_copied = linkCopyOnCorrect_(spec.key, correctsId, rowId, who, now);   // 1.5.98
+    if (ownerDirect && correctsId) timing_('cor_links', Date.now() - tL);   // 19 Dec 2026 (overseer)
     if (out.links_copied < 0) out.photo_note = LINK_COPY_NOTE_;   // never silent (19 Dec 2026)
     return out;
   }
 
-  var pid = newId_('pnd', now);
+  var pid = newId_('pnd', now), tQ = Date.now();
   appendPendingEvent_({
     event_id: newId_('evt', now), pending_id: pid, event: 'queued', at: londonIso_(now),
     by: who.who, role: who.role, target_file: spec.file,
     kind: req.action === 'correct' ? 'correction' : 'new',
     row_id: rowId, corrects_id: correctsId, note: reason, payload_json: JSON.stringify(row), result: ''
   });
+  if (correctsId) timing_('cor_queue', Date.now() - tQ);   // 19 Dec 2026 (overseer): a queued correction
   return { status: 'queued', table: spec.key, file: spec.file, id: rowId, pending_id: pid, who: who.who };
 }
 

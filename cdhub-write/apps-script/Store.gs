@@ -706,7 +706,8 @@ function store_readTail_(title, n, fullCols) {
   var hk = HEAD_KEEP_ ? store_headKey_(title) : null, kc = hk ? store_cache_() : null, kh = null;
   var klc = 0;
   if (kc) { try { var kv = JSON.parse(kc.get(hk) || 'null'); if (kv && kv.id === file.getId() && Array.isArray(kv.h) && kv.h.length && kv.lc) { kh = kv.h; klc = kv.lc; } } catch (e) { kh = null; } }
-  var sh = store_tab_(file), tLast = Date.now(), lr = sh.getLastRow(), lc = sh.getLastColumn();
+  var sh = store_tab_(file), tLast = Date.now(), lr = sh.getLastRow(), tC = Date.now(), lc = sh.getLastColumn();
+  timing_('in_last_row_r', tC - tLast); timing_('in_last_row_c', Date.now() - tC);   // 19 Dec 2026 (overseer): each call apart
   // 1.5.103 (overseer 18 Dec 2026: a column added by hand must be seen at once, never a blank cell): the column count is
   // asked on every read; a count other than the one kept with the header drops it and row 1 is read again, here, inside
   // the save lock and before anything is written
@@ -754,7 +755,7 @@ function store_readTail_(title, n, fullCols) {
 var HEAD_KEEP_ = false, HEAD_KEEP_S_ = 21600;
 function store_headKey_(title) { return 'sheethead:' + title; }
 /** The tables whose header the tail read keeps (their keys join the save's opening cache trip). */
-function store_headKeepTitles_() { return TABLES.check_log ? [TABLES.check_log.file] : []; }
+function store_headKeepTitles_() { return ['check_log', 'area_reading'].filter(function (k) { return TABLES[k]; }).map(function (k) { return TABLES[k].file; }); }   // 19 Dec 2026 (overseer): area_reading too, same guards
 function store_headDrop_(title) { try { var c = store_cache_(); if (c) c.remove(store_headKey_(title)); } catch (e) { /* it lapses in 6 hours */ } }
 /** Warm-up (Admin.gs 9; 1.5.103, overseer 18 Dec 2026): each kept-header table's filter checked under its 6-hour mark
  *  (store_noteFilter_, asked only when the mark has lapsed) and its header row read and kept again, with the column count,
