@@ -378,11 +378,15 @@ test('only the owner hub loads jobs-view.js: inspector, print, temperature and r
   assert.deepEqual(dlUsers.filter((p) => /\.html$/.test(p) && p !== 'index.html'), []);   // only the owner hub may load it
 });
 
-test('a job that asks an amount takes each ticked dog its own amount; a blank one is not sent (1 Dec 2026) @regression', () => {
+test('a job that asks an amount takes each ticked dog its own amount; a blank one stops the whole save (1 Dec, 17 Dec 2026) @regression', () => {
   const v = world(job('weight_condition', { asks_amount: 'true', amount_unit: 'kg', every_days: '28' }));
   const plan = V.tapPlans(v, 'weight_condition', [{ kind: 'dog', id: 'd1', amount: '12.1' }, { kind: 'dog', id: 'd2', amount: '14.0' }, { kind: 'dog', id: 'd3', amount: '' }], {}, '2026-11-25', NOW);
-  assert.deepEqual(plan.plans.map((p) => [p.action, p.fields.subject_id, p.fields.amount]), [['add', 'd1', '12.1'], ['add', 'd2', '14.0']]);
+  // 17 Dec 2026 (owner: never "Saved" unless all of it was): a ticked one left blank means nothing is planned, and it is named
+  assert.match(plan.error, /^Not saved: .*amount/);
+  assert.equal(plan.plans, undefined);
   assert.deepEqual(plan.skipped, ['d3']);
+  const all = V.tapPlans(v, 'weight_condition', [{ kind: 'dog', id: 'd1', amount: '12.1' }, { kind: 'dog', id: 'd2', amount: '14.0' }], {}, '2026-11-25', NOW);
+  assert.deepEqual(all.plans.map((p) => [p.action, p.fields.subject_id, p.fields.amount]), [['add', 'd1', '12.1'], ['add', 'd2', '14.0']]);
   const none = V.tapPlans(v, 'weight_condition', [{ kind: 'dog', id: 'd1', amount: '' }], {}, '2026-11-25', NOW);
   assert.match(none.error, /amount/);
   assert.deepEqual(none.skipped, ['d1']);

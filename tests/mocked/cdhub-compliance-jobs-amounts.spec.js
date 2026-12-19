@@ -1,6 +1,7 @@
 // Compliance > Jobs, a job that asks an amount (a weight), several dogs ticked (1 Dec 2026). One shared Amount box was
 // copied onto every ticked dog, so each dog was saved with the same weight. Now each dog row has its own amount box; a
-// ticked dog with a blank amount is not sent and the message names it. Invented rows only.
+// ticked dog with a blank amount stops the whole save (17 Dec 2026, owner: never "Saved" unless all of it was): nothing is sent,
+// the message names it in the warning colour, and the ticks and typed amounts stay. Invented rows only.
 const { tabClick } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 
@@ -13,7 +14,7 @@ const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 const TYPE_H = 'id,tenant_id,type_key,label,target,active,effective_from,source,every_days,group,includes,sop,asks_amount,amount_unit';
 const URL_ = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
 
-test('two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a blank one is not sent @regression @live', async ({ page, guard }) => {
+test('two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a blank one stops the save, named, ticks kept @regression @live', async ({ page, guard }) => {
   addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['t-wt,t,weight_condition,Pretend weight,dog,true,2020-01-01,,28,,,Care Check,true,kg']));
   await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', 'test-code-1'); } catch (e) { /* private */ } }, URL_);
   const sent = [];
@@ -46,9 +47,10 @@ test('two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a bla
   ]);
   const msg = page.locator('#compJobs [data-job-msg="weight_condition"]');
   await expect(msg).toContainText('Saved');
-  await expect(msg.locator('[data-skipped]')).toHaveCount(0);
+  await expect(msg.locator('[data-saved="bad"]')).toHaveCount(0);
 
-  // again: both ticked, one amount left blank. Only the typed one is sent; the message names the other.
+  // again: both ticked, one amount left blank. Nothing is sent; the message names the blank one as not saved, in the
+  // warning colour, and the ticks and the typed amount stay for a second try.
   await row.getByRole('button', { name: 'Done: Pretend weight' }).click();
   await expect(pick).toBeVisible();
   await ticks.nth(0).check(); await ticks.nth(1).check();
@@ -56,11 +58,18 @@ test('two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a bla
   await amt(ids[1]).fill('');
   const blankName = await amt(ids[1]).getAttribute('data-label');
   await row.getByRole('button', { name: 'Done: Pretend weight' }).click();
-  await expect.poll(() => sent.length).toBe(3);
-  expect([sent[2].fields.subject_id, sent[2].fields.amount]).toEqual([ids[0], '12.3']);
-  await expect(msg.locator('[data-skipped]')).toHaveText('Not sent, no amount typed: ' + blankName + '.');
+  const bad = msg.locator('[data-saved="bad"]');
+  await expect(bad).toHaveText('Not saved: no amount typed for ' + blankName + '. Nothing was sent.');
+  await expect(msg).not.toContainText('Saved');
   await page.waitForTimeout(300);
-  expect(sent).toHaveLength(3);   // the blank one was never sent
+  expect(sent).toHaveLength(2);   // nothing sent at all, not even the typed one
+  await expect(ticks.nth(0)).toBeChecked(); await expect(ticks.nth(1)).toBeChecked();
+  await expect(amt(ids[0])).toHaveValue('12.3');
+  // the blank one filled in: both are sent
+  await amt(ids[1]).fill('13.0');
+  await row.getByRole('button', { name: 'Done: Pretend weight' }).click();
+  await expect.poll(() => sent.length).toBe(4);
+  expect(sent.slice(2).map((b) => [b.fields.subject_id, b.fields.amount])).toEqual([[ids[0], '12.3'], [ids[1], '13.0']]);
 });
 
 // 9 Dec 2026: one of the ticked dogs already in the records (DUPLICATE) no longer stops the rest: both are sent, and

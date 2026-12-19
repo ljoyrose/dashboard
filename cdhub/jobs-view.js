@@ -513,15 +513,16 @@
   function tapPlans(v, key, picked, extra, day, now) {
     var t = typeInForce(v, key);
     if (!t) return { error: 'That check is not set up.' };
-    /* 1 Dec 2026: a job that asks an amount (a weight) gets one box per ticked dog. A ticked one carries its own amount;
-       a blank one is not sent and is given back in skipped (ids), and never takes another dog's amount. */
+    /* 1 Dec 2026: a job that asks an amount (a weight) gets one box per ticked dog. A ticked one carries its own amount and
+       never takes another dog's. 17 Dec 2026 (owner: never "Saved" unless all of it was): any ticked one left blank stops
+       the whole save; nothing is sent and the blank ones come back in skipped (ids). */
     var per = yes(t.asks_amount) && (picked || []).some(function (p) { return p && p.amount !== undefined; }), skipped = [];
     if (per) {
       picked = (picked || []).filter(function (p) {
         if (String(p.amount == null ? '' : p.amount).trim()) return true;
         skipped.push(p.id || ''); return false;
       });
-      if (!picked.length) return { error: 'Type an amount for each ticked one. Nothing was sent.', skipped: skipped };
+      if (skipped.length) return { error: 'Not saved: type an amount for each ticked one. Nothing was sent.', skipped: skipped };
       var all = [];
       var groups = {}, order = [];
       picked.forEach(function (p) { var a = String(p.amount).trim(), g = (Due.perDogRoom(t) ? (p.area_id || '') : '') + '\u0000' + a; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(p); });
