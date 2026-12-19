@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Compliance fetched its parts (Items, job calendar, due list, temperature photos, socialisation) one after another, each waiting for the last: about 1.3 s of a warm open on Fast 4G | "Compliance parts are fetched at the same time, and the files of one part still run in their order" (tests/mocked/cdhub-compliance-open-fast.spec.js) |

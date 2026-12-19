@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Compliance took 15.9 s to open warm on a year of invented records (4x CPU, Fast 4G); 12.9 s of it was the Items card reading the whole job log twice for every item | node test in cdhub-write/tests/compliance-open-fast.test.js: Items reads the job log a bounded number of times, not once or twice per item @regression |

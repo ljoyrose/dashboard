@@ -1,0 +1,1 @@
+| 19 Dec 2026 | The socialisation needs count on Compliance and Home built a new London date formatter for every log row of every litter: 3.4 s a count on a year of invented records (4x CPU) | node test in cdhub-write/tests/compliance-open-fast.test.js: socialisation needs count builds at most one London date formatter, not one per log row per litter @regression |

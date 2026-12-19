@@ -324,12 +324,15 @@
       return note ? Object.assign({}, l, { note: note }) : l;
     });
   }
-  function londonDay(v) {
+  /* 19 Dec 2026 (Compliance open): one London date formatter, and each stamp worked out once */
+  var LDF = null, LDM = Object.create(null);
+  function londonDay(v) { var k = str(v); return k in LDM ? LDM[k] : (LDM[k] = londonDay1(k)); }
+  function londonDay1(v) {
     var s = str(v);
     if (/^\d{4}-\d{2}-\d{2}$/.test(s) && s.length === 10) return s;
     var t = Date.parse(s);
     if (isNaN(t)) return ymd(s);
-    var f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(t));
+    var f = (LDF = LDF || new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' })).formatToParts(new Date(t));
     var g = {};
     f.forEach(function (x) { g[x.type] = x.value; });
     return g.year && g.month && g.day ? g.year + '-' + g.month + '-' + g.day : ymd(s);

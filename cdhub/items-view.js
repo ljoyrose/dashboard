@@ -146,17 +146,25 @@
     return (lo === '' || n >= parseFloat(lo)) && (hi === '' || n <= parseFloat(hi));
   }
 
+  /* 19 Dec 2026 (Compliance open): the job log grouped by item once while its tables are unchanged, not read twice per item */
+  var RIX = null;
+  function recIndex(T) {
+    var a = ['check_type', 'check_log', 'check_value', 'reading_kinds', 'readings'].map(function (f) { return rows(T, 'BLD-' + f + '.csv'); });
+    if (RIX && a.every(function (x, i) { return x.length === RIX.n[i] && (!x.length || x === RIX.a[i]); })) return RIX;
+    var byType = {}, replaced = {}, vals = {}, rds = {}, rkind = {}, rrep = {}, byItem = Object.create(null);
+    a[0].forEach(function (r) { byType[r.id] = r; });
+    a[1].forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = true; (byItem[l.item_id] = byItem[l.item_id] || []).push(l); });
+    a[2].forEach(function (v) { (vals[v.check_log_id] = vals[v.check_log_id] || []).push(v); });
+    a[3].forEach(function (k) { rkind[k.id] = k; });
+    a[4].forEach(function (r) { if (r.corrects_id) rrep[r.corrects_id] = true; });
+    a[4].forEach(function (r) { if (t(r.check_log_id) && !rrep[r.id]) (rds[r.check_log_id] = rds[r.check_log_id] || []).push(r); });
+    return (RIX = { a: a, n: a.map(function (x) { return x.length; }), byType: byType, replaced: replaced, vals: vals, rds: rds, rkind: rkind, byItem: byItem });
+  }
   /** Records for one item, newest first; a corrected record gives way to its correction. Each record's values are its
       check_value answers and its readings rows, as {key, label, value, unit, inr} (inr false = outside the limit). */
   function records(T, id, kindKey) {
-    var byType = {}, replaced = {}, vals = {}, rds = {}, rkind = {}, it = { id: id, kind_key: kindKey || '' };
-    rows(T, 'BLD-check_type.csv').forEach(function (r) { byType[r.id] = r; });
-    rows(T, 'BLD-check_log.csv').forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = true; });
-    rows(T, 'BLD-check_value.csv').forEach(function (v) { (vals[v.check_log_id] = vals[v.check_log_id] || []).push(v); });
-    rows(T, 'BLD-reading_kinds.csv').forEach(function (k) { rkind[k.id] = k; });
-    var rrep = {}; rows(T, 'BLD-readings.csv').forEach(function (r) { if (r.corrects_id) rrep[r.corrects_id] = true; });
-    rows(T, 'BLD-readings.csv').forEach(function (r) { if (t(r.check_log_id) && !rrep[r.id]) (rds[r.check_log_id] = rds[r.check_log_id] || []).push(r); });
-    return rows(T, 'BLD-check_log.csv').filter(function (l) { return l.item_id === id && !replaced[l.id] && byType[l.check_type_id]; })
+    var X = recIndex(T), byType = X.byType, replaced = X.replaced, vals = X.vals, rds = X.rds, rkind = X.rkind, it = { id: id, kind_key: kindKey || '' };
+    return (X.byItem[id] || []).filter(function (l) { return l.item_id === id && !replaced[l.id] && byType[l.check_type_id]; })
       .map(function (l) {
         var ty = byType[l.check_type_id], on = day(l.happened_at || l.taken_at), fs = {};
         fieldsOn(T, ty.type_key, on).forEach(function (f) { fs[f.field_key] = f; });
