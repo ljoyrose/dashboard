@@ -1,4 +1,3 @@
-// Small shared helpers used by all three pages.
 // Google reads retry by themselves when Google says "too many requests" or has a hiccup:
 // up to 4 tries, waiting about 1s, 2s, then 4s (plus a little random extra so tabs do not retry in step).
 (function (root) {
@@ -56,7 +55,6 @@
     return go();
   }
 
-  // True when an error means Google was rate-limiting (after the retries ran out).
   function isBusy(status, reason) {
     return status === 429 || (status === 403 && /rateLimit|userRateLimit/i.test(String(reason || '')));
   }
@@ -332,7 +330,6 @@
       new root.MutationObserver(syncFilters).observe(root.document.body, { childList: true, subtree: true });
     });
   }
-  // The Filter button's own HTML: the word, and how many filters are on (a count pill; none when 0).
   function filterButton(id, on) {
     return '<button class="btn house-fbtn" type="button" data-house-filter="' + id + '" aria-controls="' + id + '" aria-expanded="' + !!openFilters[id] + '">Filter' + (on ? '<span class="cnt">' + on + '</span>' : '') + '</button>';
   }
@@ -459,7 +456,7 @@
     return foldMem;
   }
   function foldSave(k, v) {
-    var m = foldStore(); delete m[k]; if (v != null) m[k] = v;   // the newest goes last; the oldest go first past FOLD_MAX
+    var m = foldStore(); delete m[k]; if (v != null) m[k] = v;
     var ks = Object.keys(m); while (ks.length > FOLD_MAX) delete m[ks.shift()];
     try { root.localStorage.setItem(FOLD_KEY, JSON.stringify(m)); } catch (e) { /* private window: the fold still works on this page */ }
   }
@@ -764,5 +761,6 @@
     return '<div class="hm" data-hub-main="' + escHtml(spec.hub || '') + '">' + h + '</div>';
   }
 
-  root.DashKit = { applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY } };
+  // Long pages in groups (the owner, 17 Dec 2026).
+  root.DashKit = { applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY }, sections: function (g, o, f) { return root.SectionMenu ? SectionMenu.html(g, o) : (f.l || document.head.append(f.l = Object.assign(document.createElement('script'), { src: SITE + 'section-menu.js', onload: function r() { var a = document.activeElement; document.querySelector('[data-smf]') && (a.matches('input, textarea') ? a.addEventListener('blur', setTimeout.bind(root, r, 300)) : f()); } })), g.map(function (x) { return '<h3 data-smf>' + escHtml(x[0]) + '</h3>' + x[1]; }).join('')); } };
 })(typeof window !== 'undefined' ? window : this);
