@@ -41,3 +41,10 @@ test('html: a count of 100 or more gets the wide chip, so 3+ digits are never cl
   assert.match(h, /<span class="cnt">99<\/span>/);
   assert.match(h, /<span class="cnt wide need">1000<\/span>/);
 });
+
+// The overseer (19 Dec 2026): iPhone Safari marks a pressed button :active only when the page has a touchstart listener.
+// config.js (on every page, before section-menu.js loads) listens for it, so the menu's wait sees a finger already down.
+test('config.js listens for touchstart (passive), so iPhone Safari shows a finger press as :active', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'config.js'), 'utf8');
+  assert.match(src, /\['keydown', 'pointerdown', 'input', 'touchstart'\]\.forEach\(function \(ev\) \{\n\s+root\.addEventListener\(ev, function \(\) \{ touched = true; \}, \{ capture: true, passive: true \}\);/);
+});

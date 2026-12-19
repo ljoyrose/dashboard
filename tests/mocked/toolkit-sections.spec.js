@@ -183,3 +183,46 @@ test('a Space key held on a button when the menu arrives: the menu still comes o
   await arrived(page);
   await expect(page.locator('#tkBox select#smSel')).toBeVisible();
 });
+
+// Bugbot on #1515 (19 Dec 2026, tracked to #1491): a quick second tap inside the wait got no wait of its own.
+test('a quick second tap inside the wait gets its own wait: its late click still lands before anything moves', async ({ page }) => {
+  const release = await slowMenu(page);
+  await bare(page);
+  await draw(page);
+  const box = await page.locator('#tkGo').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  release();
+  await page.waitForFunction(() => !!window.SectionMenu);
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+  await page.evaluate(() => { window.__late = (e) => { e.stopImmediatePropagation(); e.preventDefault(); }; document.addEventListener('click', window.__late, true); });
+  await page.mouse.down(); await page.mouse.up(); // the second tap; its click held back
+  await page.evaluate(() => document.removeEventListener('click', window.__late, true));
+  await page.waitForTimeout(250);
+  await expect(page.locator('#tkBox [data-smf]')).toHaveCount(2);
+  await page.mouse.click(x, y); // the late click, where the finger was
+  expect(await page.evaluate(() => window.__go)).toBe(2);
+  await arrived(page);
+});
+
+// The overseer (19 Dec 2026): one default box for the Show select, added once by section-menu.js, weighing nothing.
+test('a page with no select style: the Show select gets the house box (line, corners, surface), once', async ({ page }) => {
+  await bare(page);
+  await page.addStyleTag({ content: ':root{--ctl:rgb(1, 2, 3);--radius:12px;--surface:rgb(250, 250, 250)}' });
+  await draw(page);
+  await arrived(page);
+  const s = await page.locator('#smSel').evaluate((e) => { const c = getComputedStyle(e); return [c.borderTopWidth, c.borderTopStyle, c.borderTopColor, c.borderTopLeftRadius, c.backgroundColor]; });
+  expect(s).toEqual(['1px', 'solid', 'rgb(1, 2, 3)', '12px', 'rgb(250, 250, 250)']);
+  await page.addScriptTag({ url: '../section-menu.js' }); // loaded twice: still one style
+  expect(await page.locator('style#smCss').count()).toBe(1);
+});
+
+test('a page with its own select rule keeps it: the default box weighs nothing', async ({ page }) => {
+  await bare(page);
+  await page.addStyleTag({ content: ':root{--ctl:rgb(1, 2, 3);--radius:12px;--surface:rgb(250, 250, 250)} .frow select{border:2px dashed rgb(9, 9, 9);border-radius:3px}' });
+  await draw(page);
+  await arrived(page);
+  const s = await page.locator('#smSel').evaluate((e) => { const c = getComputedStyle(e); return [c.borderTopWidth, c.borderTopStyle, c.borderTopColor, c.borderTopLeftRadius]; });
+  expect(s).toEqual(['2px', 'dashed', 'rgb(9, 9, 9)', '3px']);
+});
