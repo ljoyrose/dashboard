@@ -1,0 +1,52 @@
+// A ROUND PHOTO IS "KEPT" ONLY ONCE IT IS STORED (19 Dec 2026). The line said "Photo waiting to send (kept on this
+// device)" while the photo was only in memory and its write to the device's storage had not finished; a reload in that
+// gap lost the photo (seen as a test failing 1 in 3 under load). Now the line says "Photo saving…" until the write has
+// finished. Invented room; pretend script; the write is held open by the test.
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { SINK } = require('../support/dog-photo-world');
+test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });
+
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const RULE = { id: 'r-1', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' };
+
+test('a round photo says kept on this device only once it is stored, and is there after a reload @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  await page.route(SINK, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'x-1' } }) }));
+  await page.evaluate(() => go('round'));
+  await page.locator('#rdate').fill('2026-11-11');
+  await page.locator('#rdate').dispatchEvent('change');
+  await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; go('round', false); }, [RULE]);
+  // hold the device-storage write open, as a slow device would
+  await page.evaluate(() => { const put = pqPut; window.__hold = new Promise((r) => { window.__release = r; }); window.pqPut = (j) => window.__hold.then(() => put(j)); });
+  const btn = page.locator('.rphoto[data-slot="am"]').first();
+  const area = await btn.getAttribute('data-area');
+  await btn.click();
+  await page.locator(`[data-round-read^="${area}|am"] input[data-rread="choose"]`).setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+  await expect(ctl).toContainText('Photo saving');   // not yet stored: never "kept on this device"
+  await expect(ctl).not.toContainText('kept on this device');
+  expect(await page.evaluate(() => hubPhotoRow())).not.toContain('Kept on this phone');   // the outbox row waits for the write too
+  await page.evaluate(() => window.__release());
+  await expect(ctl).toContainText('Photo waiting to send (kept on this device)');
+  expect(await page.evaluate(() => hubPhotoRow())).toContain('Kept on this phone');
+  await page.reload();
+  await page.waitForFunction(() => LOAD && LOAD.state === 'ok');
+  await expect.poll(() => page.evaluate(() => PQ.length)).toBe(1);   // stored, so still there after the reload
+});
+
+// A proof photo (a prescription, a medicine given, a Done photo) said "kept on this phone" even when the device could not
+// store it. It now says to keep the page open, as the Round line does.
+test('a proof photo the device could not store never says kept on this phone @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  await page.route(SINK, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'NETWORK' }) }));
+  await page.evaluate(() => {
+    window.pqPut = (j) => { j.mem = true; return Promise.resolve(); };   // the device's storage refused the write
+    const wrap = document.createElement('div'), a = document.createElement('div'); wrap.appendChild(a); document.body.appendChild(wrap);
+    hubProofOffer(a, 'prescription', 'rx-test-1', 'prescription.jpg', 'Prescription: Pretend', medRxSender('rx-test-1', '2026-11-11'));
+  });
+  await page.locator('[data-proof-for="prescription"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  const msg = page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg');
+  await expect(msg).toHaveText('Photo waiting to send (keep this page open: this device could not store it).');
+});
