@@ -276,3 +276,16 @@ test('@regression a need-row Undo must name the not_needed row of the same targe
   assert.match(add({ need_type: 'work.needed', target_table: 'items', note_for_id: nn.result.id, from_date: '2026-11-12' }).fields.note_for_id, /something else/);
   assert.equal(add({ need_type: 'work.needed', note_for_id: nn.result.id, from_date: '2026-11-12' }).ok, true);
 });
+
+test('@regression a queued built-in check (data_check, bb_check) can be approved: it needs no check_type row there either', () => {
+  const env = standardEnv({ nowMs: Date.UTC(2026, 10, 25, 16, 0, 0), props: { TABLE_ON_check_type: 'true', TABLE_ON_check_log: 'true', MODE_check_log: 'pending' } });
+  env.addFile('BLD-check_type.csv', fx.headerOnly(TYPE_H));
+  env.addFile('BLD-check_log.csv', fx.headerOnly(LOG_H));
+  const dog = recs(env, 'BLD-subject.csv')[0].id;
+  const q = save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: { check_type_id: 'bb_check', subject_id: dog, item: 'hips', outcome: 'not_needed', happened_at: '2026-11-24T09:00:00+00:00' } }));
+  assert.equal(q.ok, true, JSON.stringify(q));
+  assert.ok(q.result.pending_id, JSON.stringify(q));
+  const out = env.ctx.sinkDecide_(q.result.pending_id, 'approve', '', 'owner@example.test');
+  assert.equal(out.status, 'applied');
+  assert.deepEqual(recs(env, 'BLD-check_log.csv').map((r) => [r.check_type_id, r.outcome]), [['bb_check', 'not_needed']]);
+});
