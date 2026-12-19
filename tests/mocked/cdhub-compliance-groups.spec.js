@@ -77,20 +77,17 @@ test('Compliance groups: one Compliance build per open, also after the menu file
 });
 
 // Bugbot on #1478 (19 Dec 2026): a failed menu load left the Show menu empty and every Back to menu inert for the visit.
-// Now the slot says so with Try again (never a dead end), and Back to menu goes to it until the menu has loaded.
-test('Compliance groups: a failed menu load says so with Try again; Back to menu goes there; Try again brings the menu @regression', async ({ page, guard, allowedConsole }) => {
+// Now the slot says so, and Back to menu goes there and loads it again (never a dead end).
+test('Compliance groups: a failed menu load says so; Back to menu goes there and loads it again @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/Failed to load resource.*503/);
   let n = 0;
   await page.route('**/section-menu.js', (r) => (++n === 1 ? r.fulfill({ status: 503, body: '' }) : r.continue()));
   await HUBS.cdhub.open(page, guard);
   await page.evaluate(() => go('compliance'));
-  const retry = page.locator('[data-sm-slot="cg"] [data-sm-retry]');
-  await expect(retry).toBeVisible();
-  await expect(page.locator('[data-sm-slot="cg"]')).toContainText('The menu did not load.');
+  const slot = page.locator('[data-sm-slot="cg"]');
+  await expect(slot).toContainText('The menu did not load.');
   await page.locator('#cg5 ~ button[data-sm-back]').first().click();
-  await expect(retry).toBeFocused();
-  await expect(retry).toBeInViewport();
-  await retry.click();
+  await expect(slot).toBeInViewport();
   await expect(page.locator('#cgSel')).toBeVisible();
   await page.locator('#cgSel').selectOption({ label: 'Rules' });
   await expect(page.locator('#cg4')).toBeInViewport();
