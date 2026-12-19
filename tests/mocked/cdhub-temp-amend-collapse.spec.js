@@ -114,3 +114,20 @@ for (const width of [780, 1000, 1440]) {
     expect(Math.abs(p.y - a.y), 'same row').toBeLessThanOrEqual(24);
   });
 }
+
+test('on another device a kept photo with no local picture still shows as a button with the camera icon', async ({ page, guard }) => {
+  const { r } = await openRound(page, guard, 412, saved());
+  await r.msg.getByRole('button', { name: 'Cancel' }).click();
+  const area = await r.mn.getAttribute('data-area');
+  await page.evaluate((a) => {
+    const id = (ROUND[roundKey(CD._roundDate || todayISO(), a)] || {}).t_pm.id;
+    T['BLD-breeding_rule.csv'] = [{ id: 'r-1', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' }];
+    T['BLD-links.csv'] = [{ id: 'lk-1', from_table: 'area_reading', from_id: id, role: 'evidence', to_table: 'files', to_id: 'fil-1', to_date: '' }];
+    Object.keys(PQ_PIC).forEach((k) => { delete PQ_PIC[k]; });   // nothing taken on this device
+    go('round', false);
+  }, area);
+  const btn = page.locator(`.tphoto[data-area="${area}"][data-slot="pm"] .rpview`);
+  await expect(btn).toContainText('\u2713 Photo saved');
+  await expect(btn).toContainText('\ud83d\udcf7');
+  await expect(btn.locator('img')).toHaveCount(0);
+});
