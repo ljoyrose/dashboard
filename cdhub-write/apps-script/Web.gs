@@ -135,10 +135,11 @@ function doGet(e) {
     body.slowestSave = slowestSave_();   // 1.5.74: the slowest save of the last 6 hours, numbers only
     body.lockHeld = lockHeld_();   // 1.5.75: a run that held the lock and was never let go of it (killed), numbers only
     try { body.lastWarm = JSON.parse(CacheService.getScriptCache().get('save:warm') || 'null'); } catch (e) { body.lastWarm = null; }   // the save warm-up's last run (Admin.gs 9): counts and ms only   // the same for the last reads, kept apart so reads never push saves out (1 Dec 2026)
+    body.lastTriggerRefresh = lastTriggerRefresh_();   // 19 Dec 2026: timed jobs re-created after a publish (Admin.gs): numbers, version, time
     try { body.lastTrustRenew = JSON.parse(CacheService.getScriptCache().get('save:trustrenew') || 'null'); } catch (e) { body.lastTrustRenew = null; }   // the hourly file check's last run (Admin.gs 10): numbers and a skip code only
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
     body.visibilityGaps = visGapsStatus_();   // staff-needed check_log columns no field_visibility row shows (names only; null = not known yet)
-    body.sheetWarnings = sheetFilterWarnings_().concat(fileMovedWarnings_(), linkCopyWarnings_());   // tables seen with a filter on, which slows every save (1 Dec 2026)
+    body.sheetWarnings = sheetFilterWarnings_().concat(fileMovedWarnings_(), linkCopyWarnings_(), triggerRefreshWarnings_());   // tables seen with a filter on, which slows every save (1 Dec 2026)
     return jsonOut_(body);
   }
   // GET NEVER WRITES (2 Dec 2026, staff-codes audit: a plain GET on the /exec address, from a link preview, a browser or a
