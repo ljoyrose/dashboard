@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A hub photo whose refusal the person selected OK on read as not joined instead of not sent (Bugbot on #1505) | "@regression a refusal the person selected OK on still keeps its photo aside as not sent" (tests/mocked/cdhub-job-photo-no-row.spec.js) |

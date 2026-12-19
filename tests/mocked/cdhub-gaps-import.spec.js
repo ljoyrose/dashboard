@@ -83,6 +83,21 @@ test('Import missing records, Daily jobs: room jobs and whole-site jobs are coun
   expect(s).toHaveLength(3);
 });
 
+test('Import missing records, Daily jobs and Presence: a row dated today before noon is sent at now, never a time still to come @regression', async ({ page, guard }) => {
+  // live 19 Dec 2026: rows dated today, imported at 11:04, went at 12:00 and were refused "happened_at: That time is in the future."
+  await page.clock.setFixedTime(new Date('2026-12-19T11:04:50Z'));
+  const bodies = await openGaps(page, guard);
+  await choose(page, 'daily.csv', 'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id\n2026-12-18,Pretend room cleaned,Room 1,,,done,,,,,\n2026-12-19,Pretend room cleaned,Room 2,,,done,,,,,\n2026-12-19,Pretend bowls washed,,,,done,,,,,\n');
+  expect(await counts(page)).toEqual({ ready: 3, have: 0, blank: 0, bad: 0 });
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 3, not saved 0.');
+  const at = Object.fromEntries(sent(bodies).map((x) => [x.fields.area_id || x.fields.check_type_id, x.fields.happened_at]));
+  expect(at).toEqual({ 'area-1': '2026-12-18T12:00:00Z', 'area-2': '2026-12-19T11:04:50.000Z', j1: '2026-12-19T11:04:50.000Z' });
+  await choose(page, 'presence.csv', 'date,room,dog,present,note,dog_id,room_id\n2026-12-19,Room 1,Dog A,present,,,\n');
+  await page.locator('[data-gaps-go]').click();
+  await expect.poll(() => sent(bodies).filter((x) => x.fields.item === 'present').map((x) => x.fields.happened_at)).toEqual(['2026-12-19T11:04:50.000Z']);
+});
+
 test('Import missing records, Non-daily jobs: done_on is the record date, target_kind and target_id name the dog, a blank done_on is not filled in @regression @live', async ({ page, guard }) => {
   const bodies = await openGaps(page, guard, [`l1,t,j3,,sub-a,,,ok,${day(3)}T09:00:00Z,,${day(3)}T09:00:00Z,Staff,,,tapped,`]);
   await choose(page, 'nondaily.csv', [

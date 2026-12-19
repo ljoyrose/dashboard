@@ -11,16 +11,16 @@ test('owner page: .mcard pads 12px and the Compliance card gap is 12px, at 1280p
     await page.setViewportSize({ width, height: 900 });
     await go(page, 'today');
     await go(page, 'compliance');
-    const a = page.locator('#checksCard'), b = page.locator('#compProblems');
+    const a = page.locator('#checksCard'), b = page.locator('#compTemps');
     await expect(a).toBeVisible();
     await expect(b).toBeVisible();
     await test.step('live: the Compliance card gap is 12 and .mcard padding is 12', async () => {
       const got = await page.evaluate(() => {
-        const a = document.querySelector('#checksCard').getBoundingClientRect(), b = document.querySelector('#compProblems').getBoundingClientRect();
+        const a = document.querySelector('#checksCard').getBoundingClientRect(), b = document.querySelector('#compTemps').getBoundingClientRect();
         const s = getComputedStyle(document.querySelector('#checksCard'));
         return { gap: Math.round(b.top - a.bottom), pad: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft] };
       });
-      expect(got.gap, 'Data checks → Needs a look').toBe(12);
+      expect(got.gap, 'Data checks → Room temperatures (next in Records, 17 Dec 2026)').toBe(12);
       expect(got.pad).toEqual(['12px', '12px', '12px', '12px']);
     });
     // Two .mcard side by side or stacked in one .mecards grid keep one 12px gap, never 24 (the margin must not double up).
