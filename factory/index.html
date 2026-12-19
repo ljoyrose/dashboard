@@ -983,7 +983,7 @@
     return seen;
   }
   function queue(who) {
-    var w = decodeURIComponent(who); w = { claude: 'Helper', grok: 'Grok' }[w] || w;
+    var w = decodeURIComponent(who); w = { claude: 'Helper', grok: 'Grok' }[w.toLowerCase()] || w;
     return allTasks().filter(function (t) { return isOpen(t) && t._k !== 'apps' && (whoOf(t).indexOf(w) >= 0 || (w === 'Helper' && t._k === 'claude')); });
   }
   // 📅: Today (due today + overdue) by default; one tap for the week.
