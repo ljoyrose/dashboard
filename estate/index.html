@@ -521,7 +521,7 @@
     var by = {}, look = view === 'look', names = look ? ['Down or blocked', 'Expiring', 'Email'] : ['Needs a look', 'OK'];
     shown.forEach(function (r) { var k = E.rank(r, today()), n = names[look ? (k === 1 ? 1 : k < 3 ? 0 : 2) : needsLook(r) ? 0 : 1]; (by[n] = by[n] || []).push(r); });
     names = names.filter(function (n) { return by[n]; });
-    return h + (names.length > 1 ? DashKit.sections(names.map(function (n) { return [n, byCo(by[n]), by[n].length]; }), 0, render) : byCo(shown));
+    return h + ((look || view === 'all') && names.length > 1 ? DashKit.sections(names.map(function (n) { return [n, byCo(by[n]), by[n].length]; }), 0, render) : byCo(shown));
   }
   // DNS & Email (#/mail): one card per mail domain, faults first. Read only: the fix lines are the owner-only DNS changes.
   // #/mail?d=<domain> shows one domain, so the back button returns to the full list.

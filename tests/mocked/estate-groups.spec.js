@@ -54,3 +54,13 @@ test('All: if section-menu.js cannot load, both states still show under their ti
   for (const n of ['Needs a look', 'OK']) await expect(page.locator('#view h3').filter({ hasText: new RegExp('^' + n + '$') })).toHaveCount(1); // plain titles until the menu loads
   await expect(page.locator('#view .prop')).toHaveCount(F.ROWS.length);
 });
+
+// Bugbot on #1493 (19 Dec 2026): Unchecked (not scanned yet) went through the All grouping, so unscanned rows sat under "OK".
+test('Unchecked: no groups and no "OK" heading; every unscanned row still shows', async ({ page }) => {
+  await open(page, '#/unchecked');
+  await expect(page.locator('#view .needs')).toHaveText('Not checked');
+  const n = await page.locator('#view .prop').count();
+  expect(n).toBeGreaterThan(0);
+  await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
+  await expect(page.locator('#view :is(h2, h3)').filter({ hasText: /^(OK|Needs a look)\b/ })).toHaveCount(0);
+});
