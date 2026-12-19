@@ -1,6 +1,6 @@
 'use strict';
 /**
- * First save of the day faster (1.5.102, 18 Dec 2026). Live 1.5.88: the first job-log save of the morning spent its time
+ * First save of the day faster (1.5.103, 18 Dec 2026). Live 1.5.88: the first job-log save of the morning spent its time
  * in the room-moves pass (the whole approvals queue read, untimed in ?status totals) and in the job log's tail read (six
  * sheet calls cold: open, filter check, two size calls, the header row, the last rows). Each part is pinned here.
  * Node harness only: invented rows and codes, a fake Drive and Sheets, a fake clock, and a cache that forgets a key when
@@ -58,7 +58,7 @@ function queueReads(env, ms) {
   return c;
 }
 
-// 1. TIMING FROM BEFORE THE ROOM MOVES (1.5.102). The pass ran before the save's clock started, so ?status totals left
+// 1. TIMING FROM BEFORE THE ROOM MOVES (1.5.103). The pass ran before the save's clock started, so ?status totals left
 // it out (a first save could show 3 s total after 4 s).
 test('a save whose room-moves pass reads the queue reports a total that includes the pass @regression', () => {
   const env = build();
@@ -72,7 +72,7 @@ test('a save whose room-moves pass reads the queue reports a total that includes
 });
 
 
-// 2. THE JOB LOG'S HEADER KEPT 6 HOURS (1.5.102). The tail read asked the sheet's column count and read the header row on
+// 2. THE JOB LOG'S HEADER KEPT 6 HOURS (1.5.103). The tail read asked the sheet's column count and read the header row on
 // every save; the write's own pre-check reads row 1 again anyway. The header is now kept (6 h, with the file's id) and
 // the tail read uses it; a refusal that may come from a changed header, and Add new fields, drop it.
 /** Sheets calls on the job log made inside the tail read (appendRead_) of the next save. */
@@ -133,7 +133,7 @@ test('adding a column (Add new fields) drops the kept header, so the next tail r
   assert.ok(c.head >= 1, 'row 1 read again');
 });
 
-// 3. THE FILTER ASKED EVERY 6 HOURS (1.5.102). The filter check only feeds the ?status=1 warning, so asking it every 10
+// 3. THE FILTER ASKED EVERY 6 HOURS (1.5.103). The filter check only feeds the ?status=1 warning, so asking it every 10
 // minutes cost the first save after each quiet 10 minutes one more sheet call.
 test('a save 30 minutes after a filter check makes no filter call @regression', () => {
   const env = build();
@@ -149,7 +149,7 @@ test('a save 30 minutes after a filter check makes no filter call @regression', 
   assert.equal(asked, 2, 'asked again once 6 hours have passed');
 });
 
-// 4. ALLOWED BY THE OWNER 19 Dec 2026 (1.5.102 R1 + R2): the nothing-waits mark lasts 6 hours and holds the queue's write mark; the
+// 4. ALLOWED BY THE OWNER 19 Dec 2026 (1.5.103 R1 + R2): the nothing-waits mark lasts 6 hours and holds the queue's write mark; the
 // warm-up and the hourly file check look at the queue (applying nothing) and set it. Any script write to the queue
 // changes the write mark, so a room move the app queues is applied on the very next save; a row added to the queue BY
 // HAND waits up to 6 hours (was 15 minutes), or until the next save after any script write to the queue.
@@ -235,7 +235,7 @@ test('HELD: any script write to the queue, not only a room move, makes the next 
   assert.equal(reads.n, 1, 'the queue\'s write mark changed: the next save looked');
 });
 
-// 2a. A COLUMN ADDED BY HAND IS SEEN AT ONCE (1.5.102, overseer 18 Dec 2026: "A silently blank cell is never acceptable").
+// 2a. A COLUMN ADDED BY HAND IS SEEN AT ONCE (1.5.103, overseer 18 Dec 2026: "A silently blank cell is never acceptable").
 // The kept header also holds the sheet's column count when it was kept; each tail read asks the count (one call) and a
 // different count drops the kept header and reads row 1 again before anything is written.
 function saveWith(env, subj, extra) {
@@ -274,7 +274,7 @@ test('a column the job log does not know, added by hand, is refused with nothing
   assert.ok(!k || JSON.parse(k).h.includes('pretend_unknown'), 'no stale kept header left');
 });
 
-// 2b. THE WARM-UP KEEPS THE JOB LOG'S HEADER AND FILTER MARK WARM (1.5.102, overseer 18 Dec 2026). Both last 6 hours,
+// 2b. THE WARM-UP KEEPS THE JOB LOG'S HEADER AND FILTER MARK WARM (1.5.103, overseer 18 Dec 2026). Both last 6 hours,
 // so after a quiet night both had lapsed by the first save; the 4-hourly warm-up now refreshes them.
 test('save 23:38, warm-ups 00:03, 04:03 and 08:03: the job-log save at 11:20 makes no header read and no filter call @regression', () => {
   const env = build();
@@ -294,7 +294,7 @@ test('save 23:38, warm-ups 00:03, 04:03 and 08:03: the job-log save at 11:20 mak
   ['head_ms', 'filter_ms'].forEach((k) => assert.equal(typeof st[k], 'number', 'numbers only on ?status=1: ' + k));
 });
 
-// W1 / W2 (1.5.102, overseer 18 Dec 2026): the write's pre-check made three sheet reads (the row count, row 1, the last
+// W1 / W2 (1.5.103, overseer 18 Dec 2026): the write's pre-check made three sheet reads (the row count, row 1, the last
 // row read). W1: a save that read row 1 itself, inside the lock, does not read it again. W2: the row count and the last
 // row are one read of rows lastRow..lastRow+1 (the last row as read, the row below it empty).
 /** Sheet reads (row count, column count, cell reads) on the job log in the write's pre-check: from the start of

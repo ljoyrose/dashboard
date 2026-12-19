@@ -160,7 +160,7 @@ function appendPendingEvent_(ev) {
   // save runs the pass (Web.gs ROOM MOVES ONLY WHEN SOME WAIT). Clearing more often than needed only costs one pass.
   if (TABLES.occupancy && full.target_file === TABLES.occupancy.file && ['queued', 'approved', 'apply_failed'].indexOf(full.event) >= 0) {
     try { CacheService.getScriptCache().remove(MOVES_NONE_KEY_); } catch (e) { /* the 15-minute mark still runs out */ }
-    // 1.5.102 R1: this write also changed the queue's write mark, which the 6-hour mark must match, so the next save
+    // 1.5.103 R1: this write also changed the queue's write mark, which the 6-hour mark must match, so the next save
     // looks even if this remove is lost
   }
 }
@@ -728,7 +728,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   if (!session) {
     read = appendRead_(spec, { action: 'add', fields: fields }, nowMs);
     if (!sameHeader_(read.target.header, spec.columns)) {
-      store_headSuspect_(read.target);   // 1.5.102
+      store_headSuspect_(read.target);   // 1.5.103
       throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
     }
     pool = dupRows_(read);
@@ -794,7 +794,7 @@ function optionalCols_(spec) { return (spec.requestIdCol ? [spec.requestIdCol] :
 // save lock, ran for minutes and 13 other saves got BUSY): a correction on a fastAppend table reads the last rows plus
 // only id, tenant_id and corrects_id of every row, which is all its checks need.
 var CORRECT_COLS_ = ['id', 'tenant_id', 'corrects_id'];
-// 1.5.102 (Store.gs HEADER KEPT 6 HOURS): an add to a table whose header is kept reads it from the kept copy
+// 1.5.103 (Store.gs HEADER KEPT 6 HOURS): an add to a table whose header is kept reads it from the kept copy
 function appendRead_(spec, req, nowMs) {
   var was = HEAD_KEEP_;
   HEAD_KEEP_ = !!(spec && req && req.action === 'add' && store_headKeepTitles_().indexOf(spec.file) >= 0);
@@ -958,7 +958,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   }
   var hasReq = !!spec.requestIdCol && cols.indexOf(spec.requestIdCol) >= 0;
   if (!sameHeader_(target.header, cols)) {
-    store_headSuspect_(target);   // 1.5.102: a kept header is dropped with the refusal
+    store_headSuspect_(target);   // 1.5.103: a kept header is dropped with the refusal
     throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
   var all = target.tail && !tailOnly ? fastRecords_(target) : target.records;   // every row (only the checked columns after a fast read), or the last rows in full
@@ -1107,6 +1107,8 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     if (form) out.answers = form.answers.length;
     if (qr) out.qr = qr.qr;
     if (ownerDirect) { out.corrects_id = correctsId; if (original) out.original = original; }
+    if (ownerDirect && correctsId) out.links_copied = linkCopyOnCorrect_(spec.key, correctsId, rowId, who, now);   // 1.5.98
+    if (out.links_copied < 0) out.photo_note = LINK_COPY_NOTE_;   // never silent (19 Dec 2026)
     return out;
   }
 
@@ -1200,7 +1202,7 @@ function sinkPendingList_() {
 // could not look (saving off, the table off, the queue unreadable), so no skip mark is left. A move dated later (moved_in
 // in the future) is applied by the same pass, as before: there is no due time, so it never waits behind the mark.
 // 19 Dec 2026 (owner): allowed: a hand-typed approvals-queue row may be applied up to 6 h late; app-queued moves are seen on the next save.
-// 1.5.102 R1 (18 Dec 2026; allowed by the owner 19 Dec 2026): the mark lasts 6 hours (was 900 s) and its value is the approvals
+// 1.5.103 R1 (18 Dec 2026; allowed by the owner 19 Dec 2026): the mark lasts 6 hours (was 900 s) and its value is the approvals
 // queue's write mark ('lkgen:' + BLD.PENDING_FILE) as it was before the pass read the queue. A save skips the pass only
 // while the two match (Web.gs), so any write by this script to the queue (every write sets that mark, Store.gs WRITE
 // MARKS) makes the next save look. A row added to the queue BY HAND changes no mark: it is picked up within 6 hours
@@ -1238,7 +1240,7 @@ function waitingMoveIds_(p, spec) {
   }
   return ids;
 }
-/* 1.5.102 R2 (18 Dec 2026; allowed by the owner 19 Dec 2026): the warm-up (Admin.gs 9) and the hourly file check (Admin.gs 10) look at
+/* 1.5.103 R2 (18 Dec 2026; allowed by the owner 19 Dec 2026): the warm-up (Admin.gs 9) and the hourly file check (Admin.gs 10) look at
  * the queue WITHOUT applying anything (no lock, no write) and leave the 6-hour nothing-waits mark, holding the queue's
  * write mark as it was before the look, when no room move waits; so the first save of the morning skips the pass. When
  * the mark is there and current it is left alone and the queue is not read (it is never renewed without a read, so a row
@@ -1324,6 +1326,8 @@ function sinkDecide_(pendingId, decision, note, adminEmail) {
     appendPendingEvent_(merge_(base, { event_id: newId_('evt', now), event: 'applied', at: londonIso_(now), by: adminEmail, role: 'OWNER', note: note, result: alreadyThere ? 'already present' : 'written' }));
     var out = { status: 'applied', pending_id: pendingId, id: row.id, file: spec.file };
     if (q.kind === 'correction' && spec.deleteOnCorrect) out.original = deleteCorrected_(spec, q, row, tenant, base, adminEmail, now);
+    if (q.kind === 'correction' && q.corrects_id) out.links_copied = linkCopyOnCorrect_(spec.key, q.corrects_id, row.id, { who: adminEmail, id: adminEmail }, now);   // 1.5.98
+    if (out.links_copied < 0) out.photo_note = LINK_COPY_NOTE_;
     return out;
   });
 }

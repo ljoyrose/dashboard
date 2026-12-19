@@ -26,7 +26,7 @@ function counted() {
 // 1.5.69: each list's resend note and the after-write mark go in one putAll before the lock is released (-1 put, +1 putAll).
 // 1.5.74: the timings list and the slowest save in one getAll and one putAll (-1 get, +1 getAll, -1 put, +1 putAll).
 // 1.5.97 (NO TIMING LOST): +1 put per save, the save's numbers in its own key after the lock.
-// 1.5.102 R1 (allowed by the owner 19 Dec 2026): the room-moves mark and the queue's write mark in one getAll in place of the mark's
+// 1.5.103 R1 (allowed by the owner 19 Dec 2026): the room-moves mark and the queue's write mark in one getAll in place of the mark's
 // one get (-1 get, +1 getAll per save: the same number of cache trips).
 const BASE = [{ drive: 10, sheets: 0, props: 18, get: 6, put: 17, remove: 6, getAll: 6, putAll: 4 },
   { drive: 14, sheets: 0, props: 28, get: 9, put: 17, remove: 6, getAll: 12, putAll: 8 }];

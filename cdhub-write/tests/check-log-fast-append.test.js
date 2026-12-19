@@ -133,7 +133,7 @@ test('a table with a filter on is named on ?status=1 after a save, and drops off
   assert.match(w[0].message, /filter on: saves are slower/);
   env.file(LOG)[0].filter = false;
   delete env.cache['filterseen:' + LOG];   // 1.5.67: the filter is asked once per table per 10 minutes; here they have passed
-  // 1.5.102 (18 Dec 2026): now once per 6 hours (Store.gs FILTER_SEEN_S_); removing the mark stands for those having passed
+  // 1.5.103 (18 Dec 2026): now once per 6 hours (Store.gs FILTER_SEEN_S_); removing the mark stands for those having passed
   const r2 = post(req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-b') }));
   assert.equal(r2.ok, true, JSON.stringify(r2));
   assert.deepEqual(status().sheetWarnings, []);
@@ -213,7 +213,7 @@ test('one request id twice in a list is saved once and the second answers as a r
 // row). Three calls that check nothing about the row written are cut; every safety step stays.
 const postIt = (env, r) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(r) } }).getContent());
 
-// 1.5.102 (18 Dec 2026): the rule is now once per table per 6 hours (first-save-fast.test.js pins the 30-minute case);
+// 1.5.103 (18 Dec 2026): the rule is now once per table per 6 hours (first-save-fast.test.js pins the 30-minute case);
 // this test still pins once for two saves, and asked again once the mark is gone.
 test('the filter is asked once per table per 6 hours (was 10 minutes), not on every save @regression', () => {
   const { env, typeId } = bigLog();
@@ -222,7 +222,7 @@ test('the filter is asked once per table per 6 hours (was 10 minutes), not on ev
   assert.equal(postIt(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-a') })).ok, true);
   assert.equal(postIt(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-b') })).ok, true);
   assert.equal(asked, 1, 'once for the two saves');
-  delete env.cache['filterseen:' + LOG];   // 10 minutes later (1.5.102: 6 hours later; the mark now lives 21600 s)
+  delete env.cache['filterseen:' + LOG];   // 10 minutes later (1.5.103: 6 hours later; the mark now lives 21600 s)
   assert.equal(postIt(env, req(env, { table: 'check_log', fields: fields(typeId, 'sub-test-c') })).ok, true);
   assert.equal(asked, 2, 'asked again once the mark has lapsed');
 });
