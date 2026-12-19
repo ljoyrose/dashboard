@@ -80,3 +80,25 @@ test('a proof photo set aside while sending, whose store failed, never says kept
   const msg = page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg');
   await expect(msg).toHaveText('Photo waiting to send (keep this page open: this device could not store it).');
 });
+
+// Every state of a waiting Round photo, drawn straight from the photo outbox: the words match what is stored.
+test('the Round line and the outbox row name a failed store even with a send error or a second photo @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const out = await page.evaluate((rule) => {
+    T['BLD-breeding_rule.csv'] = [rule];
+    const at = { area: 'area-t', slot: 'am', th: '', date: '2026-11-11' }, line = () => roundPhotoCtl('area-t', 'am', '', '2026-11-11', { at: '' });
+    const r = {};
+    PQ.length = 0; PQ.push(Object.assign({ id: 'q1', mem: true, err: 'no signal' }, at)); r.errNotStored = line();
+    PQ.length = 0; PQ.push(Object.assign({ id: 'q2', mem: false, err: 'no signal' }, at)); r.errStored = line();
+    PQ.length = 0; PQ.push(Object.assign({ id: 'q3', mem: false }, at), Object.assign({ id: 'q4', mem: true }, at)); r.mixedRow = hubPhotoRow();
+    PQ.length = 0; PQ.push(Object.assign({ id: 'q5', mem: false }, at)); r.storedRow = hubPhotoRow(); r.stored = line();
+    PQ.length = 0;
+    return r;
+  }, RULE);
+  expect(out.errNotStored).toContain('Photo waiting to send: no signal (keep this page open: the phone could not store it)');
+  expect(out.errStored).toContain('Photo waiting to send: no signal');
+  expect(out.errStored).not.toContain('could not store');
+  expect(out.mixedRow).not.toContain('Kept on this phone');   // one of the two is not stored
+  expect(out.storedRow).toContain('Kept on this phone');
+  expect(out.stored).toContain('Photo waiting to send (kept on this device)');
+});
