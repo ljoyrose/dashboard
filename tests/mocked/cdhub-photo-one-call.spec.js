@@ -8,10 +8,17 @@ const { SINK } = require('../support/dog-photo-world');
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const RULE = { id: 'r-1', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' };
 
+// 19 Dec 2026 (live 1.5.100: every proof photo still went as two calls, because nothing ever set SW.ver; this spec used to set
+// it by hand). The version now comes from the save script's ?status answer, asked by the photo outbox just before a photo
+// goes while the version is unknown (kept 5 minutes); no answer or no version: the two calls, as before.
 async function open(page, guard, ver, answer) {
   await HUBS.cdhub.open(page, guard);
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  const asked = [];
+  await page.route(SINK + '?status=1', (route) => { asked.push(1); return route.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ ok: true, version: ver, switches: [] }) }); });
   const sent = [];
+  sent.asked = asked;
   await page.route(SINK, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
     if (b.action === 'file_add_link' && answer) return answer(route, b);
@@ -23,7 +30,7 @@ async function open(page, guard, ver, answer) {
   await page.evaluate(() => go('round'));
   await page.locator('#rdate').fill('2026-11-11');
   await page.locator('#rdate').dispatchEvent('change');
-  await page.evaluate(({ r, v }) => { T['BLD-breeding_rule.csv'] = r; SW.ver = v; }, { r: [RULE], v: ver });
+  await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; }, [RULE]);
   return sent;
 }
 async function readingThenPhoto(page) {
@@ -77,6 +84,57 @@ test.describe('CD Hub Round: a proof photo in one call', () => {
     await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('Photo waiting to send');
     expect(await page.evaluate(() => PQ.length)).toBe(1);
     expect(sent.some((b) => b.action === 'link_add' || b.action === 'file_add')).toBe(false);
+  });
+
+  test('@regression a one-call save answered DUPLICATE keeps the photo on the device and never says Photo saved', async ({ page, guard }) => {
+    const sent = await open(page, guard, '1.5.93', (route) => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.', duplicate_of: 'fil-9' }) }));
+    const { area } = await readingThenPhoto(page);
+    await expect.poll(() => sent.filter((b) => b.action === 'file_add_link').length).toBe(1);
+    await page.evaluate(() => go('round', false));
+    const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+    await expect(ctl).toContainText('Photo waiting to send');
+    await expect(ctl).not.toContainText('Photo saved');
+    expect(await page.evaluate(() => PQ.length)).toBe(1);
+  });
+
+  test('a one-call answer saying the link was already there counts as linked: Photo saved, nothing left waiting', async ({ page, guard }) => {
+    const sent = await open(page, guard, '1.5.93', (route, b) => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'fil-1', already: true, links: b.fields.link.from_ids.map((f) => ({ from_id: f, id: 'lnk-0', already: true })) } }) }));
+    const { area } = await readingThenPhoto(page);
+    await saidSaved(page, area);
+    expect(sent.filter((b) => b.action === 'file_add_link').length).toBe(1);
+    expect(sent.some((b) => b.action === 'file_add' || b.action === 'link_add')).toBe(false);
+  });
+
+  test('@regression the version comes from the save script status, asked once just before the photo goes, not set by hand', async ({ page, guard }) => {
+    const sent = await open(page, guard, '1.5.100');
+    expect(sent.asked.length).toBe(0);   // opening the Round asks nothing
+    const { area } = await readingThenPhoto(page);
+    await saidSaved(page, area);
+    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add_link']);
+    expect(sent.asked.length).toBe(1);
+    expect(await page.evaluate(() => SW.ver)).toBe('1.5.100');
+  });
+
+  test('no answer to the status ask: the photo goes as file_add then link_add, as before', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);
+    const sent = await open(page, guard, '1.5.100');
+    await page.route(SINK + '?status=1', (route) => route.abort('failed'));
+    const { area } = await readingThenPhoto(page);
+    await saidSaved(page, area);
+    expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
+  });
+
+  // Bugbot on #1519: a failed status ask for a photo set SW.err, so the diet card and Breed Better (which ask again only on
+  // null) read 'error' and stayed off until a later ask. The photo's miss must leave the switches to be asked again.
+  test('@regression a photo whose status ask fails leaves the switches to be asked again, never stuck on error', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);
+    await open(page, guard, '1.5.100');
+    await page.route(SINK + '?status=1', (route) => route.abort('failed'));
+    const { area } = await readingThenPhoto(page);
+    await saidSaved(page, area);
+    expect(await page.evaluate(() => switchOn('TABLE_ON_diet'))).toBe(null);
   });
 
   test('no signal: the photo waits, then goes in one call with the same request id when the signal returns', async ({ page, guard, allowedConsole }) => {
