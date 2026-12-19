@@ -215,3 +215,64 @@ test('@regression requirement: a live header without note_for_id still saves not
   assert.equal(undo.ok, false);
   assert.match(JSON.stringify(undo), /note_for_id/);
 });
+
+// Bugbot on #1458 (four findings, 19 Dec 2026).
+test('@regression a need-row file with the optional note_for_id column can still be archived and edited (no HEADER_MISMATCH)', () => {
+  const env = standardEnv({ props: { TABLE_ON_requirement: 'true', RECORD_EDIT_ON: 'true' } });
+  env.addFile('BLD-requirement.csv', fx.headerOnly(REQ_H.concat(['note_for_id'])));
+  env.addFile('BLD-audit_log.csv', fx.headerOnly(AUDIT_H));
+  const add = (code, f) => save(env, req(env, { code, table: 'requirement', fields: Object.assign({ target_table: 'check_type', target_id: 'cty-x', from_date: '2026-11-11' }, f) }));
+  const nn = add(env.codes.staff, { need_type: 'work.not_needed' }).result.id;
+  const room = add(env.codes.owner, { need_type: 'room.in_use', target_table: 'area', target_id: 'area-a' }).result.id;
+  const u = errOf(env, () => env.ctx.sinkRecordArchive_({ code: env.codes.staff, table: 'requirement', record_id: nn, to_date: '2026-11-10' }));
+  assert.equal(u.ok, true, JSON.stringify(u));
+  const ed = errOf(env, () => env.ctx.sinkRecordEdit_({ code: env.codes.owner, table: 'requirement', record_id: room, fields: { source: 'Licence' } }));
+  assert.equal(ed.ok, true, JSON.stringify(ed));
+  const [h] = env.ctx.csvParse_(env.file('BLD-requirement.csv')[0].content);
+  assert.equal(JSON.stringify(h), JSON.stringify(REQ_H.concat(['note_for_id'])));   // the optional column is kept
+  assert.deepEqual(recs(env, 'BLD-requirement.csv').map((r) => [r.to_date, r.source]), [['2026-11-10', ''], ['', 'Licence']]);
+});
+
+test('@regression two check_log Undos for the same job, saved together, are not repeats when they undo different rows', () => {
+  const env = standardEnv({ nowMs: Date.UTC(2026, 10, 25, 16, 0, 0), props: { TABLE_ON_check_type: 'true', TABLE_ON_check_log: 'true' } });
+  env.addFile('BLD-check_type.csv', fx.headerOnly(TYPE_H));
+  env.addFile('BLD-check_log.csv', fx.headerOnly(LOG_H));
+  const t = save(env, req(env, { code: env.codes.owner, table: 'check_type', fields: { type_key: 'clean_kennel', label: 'Clean', target: 'area', effective_from: '2026-01-01' } }));
+  const area = recs(env, 'BLD-area.csv')[0].id;
+  const log = (f) => save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: Object.assign({ check_type_id: t.result.id, area_id: area }, f) }));
+  const nn1 = log({ outcome: 'not_needed', happened_at: '2026-11-23T09:00:00+00:00' });
+  const nn2 = log({ outcome: 'not_needed', happened_at: '2026-11-24T09:00:00+00:00' });
+  const at = '2026-11-25T10:00:00+00:00';
+  const u1 = log({ outcome: 'needed', note_for_id: nn1.result.id, happened_at: at });
+  const u2 = log({ outcome: 'needed', note_for_id: nn2.result.id, happened_at: at });
+  assert.equal(u1.ok, true, JSON.stringify(u1));
+  assert.equal(u2.ok, true, JSON.stringify(u2));
+  assert.equal(log({ outcome: 'needed', note_for_id: nn2.result.id, happened_at: at }).code, 'DUPLICATE');   // the same Undo again is still a repeat
+});
+
+test('@regression a check_log Undo must name a not_needed row of the same job; a row of another job is refused', () => {
+  const env = standardEnv({ nowMs: Date.UTC(2026, 10, 25, 16, 0, 0), props: { TABLE_ON_check_type: 'true', TABLE_ON_check_log: 'true' } });
+  env.addFile('BLD-check_type.csv', fx.headerOnly(TYPE_H));
+  env.addFile('BLD-check_log.csv', fx.headerOnly(LOG_H));
+  const mk = (k) => save(env, req(env, { code: env.codes.owner, table: 'check_type', fields: { type_key: k, label: k, target: 'area', effective_from: '2026-01-01' } })).result.id;
+  const a = mk('clean_kennel'), b = mk('mop_floor');
+  const area = recs(env, 'BLD-area.csv')[0].id, at = '2026-11-24T09:00:00+00:00';
+  const log = (f) => save(env, req(env, { code: env.codes.staff, table: 'check_log', fields: Object.assign({ area_id: area, happened_at: at }, f) }));
+  const nnB = log({ check_type_id: b, outcome: 'not_needed' });
+  const bad = log({ check_type_id: a, outcome: 'needed', note_for_id: nnB.result.id });
+  assert.equal(bad.ok, false);
+  assert.match(bad.fields.note_for_id, /another job/);
+  assert.equal(log({ check_type_id: b, outcome: 'needed', note_for_id: nnB.result.id }).ok, true);
+});
+
+test('@regression a need-row Undo must name the not_needed row of the same target; a row of another target is refused', () => {
+  const env = standardEnv({ props: { TABLE_ON_requirement: 'true' } });
+  env.addFile('BLD-requirement.csv', fx.headerOnly(REQ_H.concat(['note_for_id'])));
+  const add = (f) => save(env, req(env, { code: env.codes.staff, table: 'requirement', fields: Object.assign({ target_table: 'check_type', target_id: 'cty-x', from_date: '2026-11-11' }, f) }));
+  const nn = add({ need_type: 'work.not_needed' });
+  const bad = add({ need_type: 'work.needed', target_id: 'cty-y', note_for_id: nn.result.id, from_date: '2026-11-12' });
+  assert.equal(bad.ok, false);
+  assert.match(bad.fields.note_for_id, /something else/);
+  assert.match(add({ need_type: 'work.needed', target_table: 'items', note_for_id: nn.result.id, from_date: '2026-11-12' }).fields.note_for_id, /something else/);
+  assert.equal(add({ need_type: 'work.needed', note_for_id: nn.result.id, from_date: '2026-11-12' }).ok, true);
+});

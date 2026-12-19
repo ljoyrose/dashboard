@@ -347,7 +347,7 @@ function adminSaveWarmup() {
 // only a rarely used field needs, and that are built from a log written on every check save, are not kept ahead. The
 // lookup itself, its checks and its refusals are unchanged: a note save reads it as before. check_log_item (item
 // readings, built from the whole check log the same way) is skipped too: no live readings save in 7 days.
-var WARM_SKIP_LOOKUPS_ = { check_log_outcome: true, check_log_item: true };   // 1.5.71: check_log_item too (readings; 0 live readings saves in 7 days)
+var WARM_SKIP_LOOKUPS_ = { check_log_outcome: true, check_log_item: true, check_log_job: true, check_log_area: true, check_log_dog: true, check_log_litter: true, check_log_thing: true };   // the Undo's job checks (Bugbot on #1458) read the job log too: only on a save that sends note_for_id   // 1.5.71: check_log_item too (readings; 0 live readings saves in 7 days)
 function warmLookups_() {
   var out = [];
   Object.keys(TABLES).forEach(function (name) { (TABLES[name].lookups || []).forEach(function (lk) { if (!WARM_SKIP_LOOKUPS_[lk.name]) out.push(lk); }); });
