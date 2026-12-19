@@ -200,30 +200,25 @@ test.describe('The Round: recording a reading', () => {
 
   // One temperature rule (Temps A, 16 Nov 2026; staff/lib/temp-judge.js): below the room limit is outside the limit; above it
   // is a cooling action. Both ask what was done; only the cold one is marked Outside on the card.
-  test('below the limit: it asks what was done, will not save without it, and the card says Outside', async ({ page }) => {
+  test('below the limit: it asks what was done, saves without it (17 Dec 2026), and the card says Outside @regression', async ({ page }) => {
     const { script } = await round(page);
     await openRoom(page, 'Room 5');
     await typeReading(page, '15.0', '8.0');
     await expect(page.getByText('Below the limit.')).toBeVisible();
-    await save(page).click();
-    await expect(page.locator('#screen .msg').last()).toHaveText('Say what was done.');
-    expect(script.sent).toHaveLength(0);
-    await page.getByLabel('What was done').fill('Sample: heater switched on');
-    await save(page).click();
+    await expect(page.getByLabel('What was done')).toBeVisible();   // asked, as a prompt
+    await save(page).click();   // the owner 17 Dec 2026: "all reasons are optional and the save does not fail if not entered"
     await expect(page.locator('.tg-clr')).toContainText('✓ Saved');
-    expect(script.sent[0].fields).toMatchObject({ min_c: '8.0', mitigation_note: 'Sample: heater switched on' });
+    expect(script.sent[0].fields).toMatchObject({ min_c: '8.0' });
+    expect(script.sent[0].fields.mitigation_note).toBeUndefined();
     await page.getByRole('button', { name: 'CLR pressed' }).click();
     await expect(card(page, 'Room 5')).toContainText('Outside 8.0–15.0');
   });
 
-  test('over the limit: it asks what cooling was done, will not save without it, and the card is not marked Outside', async ({ page }) => {
+  test('over the limit: it asks what cooling was done, saves the note given, and the card is not marked Outside', async ({ page }) => {
     const { script } = await round(page);
     await openRoom(page, 'Room 5');
     await typeReading(page, '28.5', '15.0');
     await expect(page.getByText('Over the limit: what cooling was done?')).toBeVisible();
-    await save(page).click();
-    await expect(page.locator('#screen .msg').last()).toHaveText('Say what was done.');
-    expect(script.sent).toHaveLength(0);
     await page.getByLabel('What was done').fill('Sample: vents opened');
     await save(page).click();
     await expect(page.locator('.tg-clr')).toContainText('✓ Saved');
