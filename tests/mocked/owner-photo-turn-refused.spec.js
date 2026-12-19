@@ -135,3 +135,16 @@ test.describe('with the service worker running', () => {
     expect(fromSw).toEqual([true]);
   });
 });
+
+// If the code that sets a kept turn right cannot load, the card says so instead of keeping a turn that was never confirmed.
+test('photo turn: a kept turn answered when its settle code cannot load says to reload @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/net::ERR_FAILED|Failed to load resource|photo-turn-settle/);
+  const { net, card } = await open(page, guard, { ok: false, code: 'INVALID', message: 'The value is not allowed.' });
+  net.down = true;
+  await card.locator('[data-turn-save]').click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText(/Not sent yet/);
+  await page.route(/\/cdhub\/photo-turn-settle\.js/, (route) => route.abort('failed'));
+  net.down = false;
+  await page.evaluate(() => hubFlush());
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Not turned: reload the page to see the saved turn.');
+});

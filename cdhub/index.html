@@ -4818,7 +4818,7 @@ document.addEventListener('click',async function(ev){
  photoImgs(img.getAttribute('data-photo-id'),card).forEach(function(x){ applyTurn(x); });
 });
 /* kept photo turn answered: see photo-turn-settle.js (19 Dec 2026) */
-function turnSettled(it,j){ if(/^photo\.rotate\./.test(it.body.fields&&it.body.fields.rule_key)) BLDLazy.load(['photo-turn-settle.js']).then(function(){ BLDTurnSettle(it,j); },function(){}); }
+function turnSettled(it,j){ if(/^photo\.rotate\./.test(it.body.fields&&it.body.fields.rule_key)) BLDLazy.load(['photo-turn-settle.js']).then(function(){ BLDTurnSettle(it,j); },function(){ var m=document.querySelector('[data-turn-rid="'+it.id+'"]'); if(m) m.textContent='Not turned: reload the page to see the saved turn.'; }); }
 /* which dogs' Photos are open, so a redraw (a save, or a read landing behind the copy) does not shut them (22 Nov 2026) */
 var GAL_OPEN={};
 document.addEventListener('toggle',function(e){ var el=e.target;

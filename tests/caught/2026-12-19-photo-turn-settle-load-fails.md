@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A kept photo turn answered while its settle code could not load kept a turn on the card that was never confirmed (Bugbot, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a kept turn answered when its settle code cannot load says to reload @regression |
