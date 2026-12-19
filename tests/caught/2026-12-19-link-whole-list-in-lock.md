@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Live one-call photo (21:48Z): each link read the whole links list (~2,900 rows) inside the save lock to check for a duplicate | L3: a new evidence link reads no column of every links row (cdhub-write/tests/photo-lock-light.test.js) |

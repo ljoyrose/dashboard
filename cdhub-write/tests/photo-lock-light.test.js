@@ -108,3 +108,77 @@ test('L2: a repeat added while it waited for the lock is still found inside it @
   assert.equal(r.result.already, true, JSON.stringify(r));
   assert.equal(r.result.id, 'fil-9001');
 });
+
+// L3 (19 Dec 2026): inside the lock, a link's duplicate and open-link checks read the links list's last rows plus one search
+// for the rows from the same record, never the whole list. A kind with a per-record limit (a main photo) keeps the full read.
+const LT = 'BLD-links.csv';
+const LH = 'id,tenant_id,from_table,from_id,role,to_table,to_id,from_date,to_date,source,set_by,set_on,sort,note,end_reason,created_at,updated_at'.split(',');
+const LN = 600;
+function linksEnv(old) {
+  const e = standardEnv({ props: { TABLE_ON_links: 'true' } });
+  const t = e.props.TENANT_ID;
+  const rd = e.file('BLD-area_reading.csv')[0];
+  const RH = e.ctx.csvParse_(rd.content)[0];
+  rd.sheet = [RH.slice()];
+  const rrow = RH.map(() => ''); rrow[RH.indexOf('id')] = 'rdg-0001'; rrow[RH.indexOf('tenant_id')] = t; rrow[RH.indexOf('area_id')] = 'area-t1';
+  rd.sheet.push(rrow); rd.fmt = {}; rd.cfmt = {}; rd.maxRows = 50; delete rd.content;
+  e.addFile('BLD-files.csv', 'id,tenant_id,name\r\nfil-1,' + t + ',one.jpg\r\nfil-2,' + t + ',two.jpg\r\n');
+  const lf = e.addFile(LT, LH.join(',') + '\r\n');
+  lf.sheet = [LH.slice()];
+  for (let i = 0; i < LN; i++) {
+    const r = LH.map(() => ''); r[LH.indexOf('id')] = 'lnk-' + String(i).padStart(4, '0'); r[LH.indexOf('tenant_id')] = t;
+    r[LH.indexOf('from_table')] = 'area_reading'; r[LH.indexOf('from_id')] = 'rdg-x' + i; r[LH.indexOf('role')] = 'evidence';
+    r[LH.indexOf('to_table')] = 'files'; r[LH.indexOf('to_id')] = 'fil-x' + i; r[LH.indexOf('from_date')] = '2026-11-01';
+    lf.sheet.push(r);
+  }
+  if (old) { const r = lf.sheet[6]; r[LH.indexOf('from_id')] = 'rdg-0001'; r[LH.indexOf('to_id')] = 'fil-1'; }
+  lf.fmt = {}; lf.cfmt = {}; lf.maxRows = LN + 50; delete lf.content;
+  const rules = [RULE_H, `r1,${t},link_kind.evidence,Evidence,2026-01-01,test,,,,`, `r2,${t},link_kind.evidence.to_tables,files,2026-01-01,test,,,,`,
+    `r3,${t},link_kind.evidence.who_may,STAFF,2026-01-01,test,,,,`].join('\r\n') + '\r\n';
+  const br = e.file('BLD-breeding_rule.csv');
+  if (br.length) { br[0].content = rules; br[0].sheet = undefined; } else e.addFile('BLD-breeding_rule.csv', rules);
+  e.ranges.length = 0; e.finders = 0;
+  return e;
+}
+function link(e, toId) {
+  n += 1;
+  const body = { v: 1, request_id: 'req-pll-l' + String(n).padStart(4, '0'), code: e.codes.staff, action: 'link_add',
+    fields: { from_table: 'area_reading', from_id: 'rdg-0001', role: 'evidence', to_table: 'files', to_id: toId, from_date: '2026-11-11' } };
+  return JSON.parse(e.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+}
+const linksEveryRow = (e) => e.ranges.filter((r) => r[0] === LT && r[3] > 250 && !(e.finderRanges || []).includes(r.join('|')));
+
+test('L3: a new evidence link reads no column of every links row; its checks are a search @regression', () => {
+  const e = linksEnv(false);
+  const r = link(e, 'fil-1');
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(linksEveryRow(e), [], 'read every links row: ' + JSON.stringify(linksEveryRow(e)));
+  const rows = e.file(LT)[0].sheet;
+  assert.equal(rows.length, LN + 2);
+  assert.equal(rows[LN + 1][LH.indexOf('from_id')], 'rdg-0001');
+});
+
+test('L3: the same link made long ago is still refused as DUPLICATE, with no second row @regression', () => {
+  const e = linksEnv(true);
+  const r = link(e, 'fil-1');
+  assert.equal(r.code, 'DUPLICATE', JSON.stringify(r));
+  assert.equal(r.duplicate_of, 'lnk-0005');
+  assert.equal(e.file(LT)[0].sheet.length, LN + 1);
+  assert.deepEqual(linksEveryRow(e), []);
+});
+
+test('L3: another photo for the same reading is still added beside the old link @live', () => {
+  const e = linksEnv(true);
+  const r = link(e, 'fil-2');
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(e.file(LT)[0].sheet.length, LN + 2);
+});
+
+test('L3: the search failing falls back to the whole links list, still refuses the DUPLICATE, and says so @regression', () => {
+  const e = linksEnv(true);
+  e.breakTextFinder = true;
+  const r = link(e, 'fil-1');
+  assert.equal(r.code, 'DUPLICATE', JSON.stringify(r));
+  assert.equal(r.duplicate_of, 'lnk-0005');
+  assert.ok(e.ctx.SAVE_TIMING_.tf_fallback >= 1, JSON.stringify(e.ctx.SAVE_TIMING_));
+});

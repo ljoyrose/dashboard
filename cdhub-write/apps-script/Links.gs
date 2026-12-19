@@ -116,6 +116,18 @@ function linksEntry_(req, fn, pre) {
   return result;
 }
 
+/* L3 (19 Dec 2026, overseer; live 21:48Z one-call photo: the whole links list, ~2,900 rows, read inside the save lock for each
+   link): the links list's last rows plus one search for the rows from this record (from_id), the only rows a duplicate or an
+   open link of this record can be. A failed search reads the whole list, as before, and logs tf_fallback. */
+function linksReadFrom_(fid) {
+  var read = store_readTail_(LINKS_.file, BLD.LIMITS.SAVE_TAIL_ROWS, []);
+  dogcardHeader_(read, LINKS_.need, LINKS_.file);
+  if (!read.tail || read.complete) return read;
+  try { read.found = store_findRows_(read, 'from_id', fid); }
+  catch (e) { timing_('tf_fallback', 1); return linksRead_(); }
+  read.light = true;
+  return read;
+}
 function linksRead_() {
   var read = store_read_(LINKS_.file, true);
   dogcardHeader_(read, LINKS_.need, LINKS_.file);
@@ -134,16 +146,16 @@ function linkAddIn_(c, who, now) {
     var today = c.today, tenant = c.tenant, ft = c.ft, fid = c.fid, tt = c.tt, tid = c.tid, key = c.key, from = c.from;
     var sort = c.sort, kind = c.kind, note = c.note, source = c.source;
     if ((c.reFrom && !linkRecordExists_(ft, fid)) || (c.reTo && !linkRecordExists_(tt, tid))) throw err_('NOT_FOUND', 'That record was not found, so nothing was saved.');
-    var read = linksRead_(), mine = function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; };
-    var open = read.records.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) {
+    var max = parseInt(String(kind.max_per_from || ''), 10);
+    var read = max > 0 ? linksRead_() : linksReadFrom_(fid), mine = function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; };
+    var open = read.records.concat(read.found || []).map(function (r, i) { return { r: r, i: i }; }).filter(function (x) {
       return mine(x.r) && x.r.from_table === ft && x.r.from_id === fid && x.r.role === key && linkOpen_(x.r, from);
     });
     var clash = open.filter(function (x) { return x.r.to_table === tt && x.r.to_id === tid; })[0];
     if (clash) throw err_('DUPLICATE', 'That link is already there.', { duplicate_of: clash.r.id });
 
     var stamp = linksUtc_(now), ended = [];
-    var max = parseInt(String(kind.max_per_from || ''), 10);
-    if (max > 0 && open.length >= max) {
+    if (max > 0 && open.length >= max) {   // a per-record limit: the whole list was read above (rows are ended in place)
       // e.g. a new main photo: end the oldest open ones so the limit holds after this save
       open.sort(function (a, b) { return String(a.r.from_date).localeCompare(String(b.r.from_date)) || String(a.r.created_at).localeCompare(String(b.r.created_at)); });
       var endOn = addDays_(from, -1) < String(open[0].r.from_date || '') ? from : addDays_(from, -1);
@@ -158,9 +170,9 @@ function linkAddIn_(c, who, now) {
       });
       read = linksRead_();
     }
-    var ids = {}; read.records.forEach(function (r) { ids[r.id] = 1; });
+    var ids = {}; read.records.concat(read.found || []).forEach(function (r) { ids[r.id] = 1; });
     var id = newId_(LINKS_.idPrefix, now);
-    while (ids[id]) id = newId_(LINKS_.idPrefix, now);
+    while (ids[id] || (read.light && store_idTaken_(read, id))) id = newId_(LINKS_.idPrefix, now);   // L3: a light read searches for the id
     var v = { id: id, tenant_id: tenant, from_table: ft, from_id: fid, to_table: tt, to_id: tid, role: key,
       sort: sort, note: note, from_date: from, to_date: '', source: source || ('App, ' + who.who),
       set_by: who.id || who.who, set_on: today, created_at: stamp, updated_at: '' };
