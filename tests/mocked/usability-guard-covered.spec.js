@@ -48,3 +48,13 @@ test('usability guard: a button clipped by its box at the centre but showing bes
   </main></body></html>`);
   expect(await touch(p)).toEqual(['Right: 0.8px from button "Left"']);
 });
+
+// Bugbot on #1521 (19 Dec 2026): a vertical clip can hide the rows a few fixed samples land on while the facing edges still
+// show (here only the top 8px of the pair). The facing edges are walked every 4px, so the visible strip is still found.
+test('usability guard: a pair clipped to a thin visible strip is still found on that strip', async ({ page: p }) => {
+  await p.setViewportSize({ width: 412, height: 800 });
+  await p.setContent(`<!doctype html><html><body style="margin:0"><main id="main"><div style="position:absolute;left:40px;top:100px;width:200px;height:8px;overflow:hidden">
+    <button style="${B};position:absolute;left:0;top:0">Left</button><button style="${B};position:absolute;left:80.8px;top:0">Right</button>
+  </div></main></body></html>`);
+  expect(await touch(p)).toEqual(['Right: 0.8px from button "Left"']);
+});

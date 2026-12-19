@@ -143,14 +143,15 @@ function usabilityInPage(rootSel, opts) {
   const tapsT = [...root.querySelectorAll('button, a.btn, a.cb, label.btn, [role="button"]')].filter((e) => shown(e));
   const sideLine = (e) => { const cs = getComputedStyle(e); return parseFloat(cs.borderLeftWidth) > 0 || parseFloat(cs.borderRightWidth) > 0; };
   // Covered where they face each other (a fixed bar over a row that scrolls under it, 17 Dec 2026): not two buttons a finger
-  // can reach side by side, so the pair is not "touching". Looked at on the two facing edges, at the same heights, not the
+  // can reach side by side, so the pair is not "touching". Looked at on the two facing edges, every 4px at the same heights, not the
   // centres: a bar over both centres or a clip can leave the facing edges in reach (Bugbot on #1521, 19 Dec 2026). A point
   // off the screen cannot be told, so it counts as shown.
   const hit = (e, x, y) => { if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return true;
     const t = document.elementFromPoint(x, y); return !!t && (e.contains(t) || !!(e.labels && [...e.labels].some((l) => l.contains(t)))); };
   const reach = (a, ra, b, rb) => { const ax = rb.left >= ra.left ? ra.right - 2 : ra.left + 2, bx = rb.left >= ra.left ? rb.left + 2 : rb.right - 2;
     const top = Math.max(ra.top, rb.top), h = Math.min(ra.bottom, rb.bottom) - top;
-    return [0.25, 0.5, 0.75].some((f) => hit(a, ax, top + h * f) && hit(b, bx, top + h * f)); };
+    for (let y = top + 1; y < top + h; y += 4) if (hit(a, ax, y) && hit(b, bx, y)) return true; // every 4px: a clip can show a thin strip
+    return false; };
   for (let i = 0; i < tapsT.length; i++) {
     const a = tapsT[i], ra = a.getBoundingClientRect();
     for (let k = i + 1; k < tapsT.length; k++) {
