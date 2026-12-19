@@ -316,7 +316,7 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     const m = /cp -r ([^\n]+) _site\//.exec(pages());
     expect(m, 'the copy line').toBeTruthy();
     const copied = m[1].trim().split(/\s+/);
-    expect(copied.sort()).toEqual(['auth.js', 'breed-better', 'cdhub', 'config.js', 'enquiries', 'estate', 'factory', 'food', 'house.css', 'icons', 'index.html', 'manifest.webmanifest', 'marketplace', 'money', 'studio', 'sw.js', 'tokens.css', 'toolkit.js']);
+    expect(copied.sort()).toEqual(['auth.js', 'breed-better', 'cdhub', 'config.js', 'enquiries', 'estate', 'factory', 'food', 'house.css', 'icons', 'index.html', 'manifest.webmanifest', 'marketplace', 'money', 'section-menu.js', 'studio', 'sw.js', 'tokens.css', 'toolkit.js']);
     LIVE_FILES.forEach((f) => expect(copied.some((c) => f === c || f.startsWith(c + '/')), f + ' must be published').toBe(true));
     // and the live-match test compares exactly these files
     LIVE_FILES.forEach((f) => expect(read('tests/live/live-smoke.spec.js')).toContain(`'${f}'`));
@@ -333,6 +333,26 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(hubs.length).toBeGreaterThan(5);
     const missing = hubs.filter((h) => !copied.includes(h) || !wf.includes(`test -f _site/${h}/index.html`));
     expect(missing, 'hub folders missing from pages.yml (cp line or test line)').toEqual([]);
+  });
+
+  // Issue #1512 (19 Dec 2026): #1478 added section-menu.js at the repo root and cdhub loads it as '../section-menu.js', but
+  // pages.yml never copied it, so the live site answered 404 and the Compliance menu never loaded. Every root-level file a
+  // published page or script loads by a '../' path must be copied by pages.yml.
+  test('every root-level file a page loads as ../name is copied by pages.yml @regression', () => {
+    const wf = pages();
+    const copied = /cp -r ([^\n]+) _site\//.exec(wf)[1].trim().split(/\s+/);
+    const tracked = execFileSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' }).split('\n').filter(Boolean);
+    const root = new Set(tracked.filter((f) => !f.includes('/')));
+    const pagesFiles = tracked.filter((f) => /\.(html|js)$/.test(f) && copied.some((c) => f.startsWith(c + '/')));
+    const missing = new Set();
+    pagesFiles.forEach((f) => {
+      const text = read(f);
+      for (const m of text.matchAll(/['"](\.\.\/[A-Za-z0-9_.-]+\.(?:js|css|json|webmanifest))['"]/g)) {
+        const target = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1]));
+        if (!target.includes('/') && root.has(target) && !copied.includes(target)) missing.add(`${target} (loaded by ${f})`);
+      }
+    });
+    expect([...missing], 'root files loaded by a published page but not copied by pages.yml').toEqual([]);
   });
 
   // Cloudflare Pages runs tools/build-site/build.sh. It must publish exactly the pages.yml list: no tests, docs or tools.
