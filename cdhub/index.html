@@ -7459,7 +7459,7 @@ var ROUND_HELD={};
    photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
    the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
 var PQ_NOT_STORED='Photo waiting to send (keep this page open: this device could not store it).';   /* never "kept" when the store failed (19 Dec 2026) */
-var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0, PQ_SENDING={}, PQ_PIC={};   /* PQ_PIC: reading id -> photo, for the thumbnail */
+var PQ_LAST=null, PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0, PQ_SENDING={}, PQ_PIC={};   /* PQ_PIC: reading id -> photo, for the thumbnail */
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
  r.onupgradeneeded=function(){ r.result.createObjectStore('jobs',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }
 function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(function(res,rej){ var tx=db.transaction('jobs',mode), q=fn(tx.objectStore('jobs'));
@@ -7472,7 +7472,7 @@ function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} try{ hubBoxDraw(); }catch(e){} }
 /* Add a photo for a slot: stored first, then sent. Resolves once the first try has finished. */
 function pqAdd(o){ var j={id:o.id||pqId(),hold:!!o.hold,key:o.key||'',thumb:o.thumb||'',at:new Date().toISOString(),fromTable:o.fromTable||'area_reading',area:o.area,slot:o.slot,th:o.th||'',date:o.date,fromId:o.fromId||'',fileId:o.fileId||'',err:'',file:o.file,ids:o.ids||null,rids:o.rids||null,awaits:o.awaits&&o.awaits.length?o.awaits.slice():null,linked:[]};   /* fileId: a file already kept (one file linked to many records) */
- PQ.push(j); pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
+ PQ.push(j); PQ_LAST=j; pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
   for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold||j.aside) continue;
@@ -8703,7 +8703,7 @@ function hubProofOffer(after,fromTable,id,name,source,send){
  var old=after.parentNode.querySelector('[data-proof-for="'+fromTable+'"]'); if(old) old.remove();
  var host=document.createElement('div'); host.setAttribute('data-proof-for',fromTable); after.parentNode.insertBefore(host,after.nextSibling);
  P.offer(host,{send:send||hubPhotoSender(),fromTable:fromTable,fromIds:[id],day:todayLondon(),name:name,source:source,
-  onKept:function(){ var js=PQ.filter(function(x){ return x.fromId===id; });   /* set aside too (19 Dec 2026) */ if(!js.length) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent=js.some(function(x){ return x.mem; })?PQ_NOT_STORED:'Photo waiting to send. It is kept on this phone and sent when there is signal.'; } },
+  onKept:function(){ var j=PQ_LAST; if(!j||j.fromId!==id||PQ.indexOf(j)<0) return;   /* the photo just added, nothing older (19 Dec 2026) */ var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent=j.mem?PQ_NOT_STORED:'Photo waiting to send. It is kept on this phone and sent when there is signal.'; } },
   title:'Add proof',hint:fromTable==='vaccination'?'A photo or PDF of the vaccination card, or skip.':'A photo or PDF of the label or the vet\u2019s note, or skip.'});
 }
 function donePhotoHub(key,res){

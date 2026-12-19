@@ -102,3 +102,18 @@ test('the Round line and the outbox row name a failed store even with a send err
   expect(out.storedRow).toContain('Kept on this phone');
   expect(out.stored).toContain('Photo waiting to send (kept on this device)');
 });
+
+// An older removed photo for the same record whose store failed must not change what a new, stored photo says.
+test('an older set-aside proof photo never changes what a new stored one says @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  await page.route(SINK, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'NETWORK' }) }));
+  await page.evaluate(() => {
+    PQ.push({ id: 'pq-old', fromTable: 'prescription', fromId: 'rx-test-4', area: '', slot: '', th: '', date: '2026-11-11', mem: true, aside: '2026-11-11T09:00:00Z' });   // removed earlier, never stored
+    window.pqPut = (j) => { j.mem = false; return Promise.resolve(); };   // the new photo is stored
+    const wrap = document.createElement('div'), a = document.createElement('div'); wrap.appendChild(a); document.body.appendChild(wrap);
+    hubProofOffer(a, 'prescription', 'rx-test-4', 'prescription.jpg', 'Prescription: Pretend', medRxSender('rx-test-4', '2026-11-11'));
+  });
+  await page.locator('[data-proof-for="prescription"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send. It is kept on this phone and sent when there is signal.');
+});
