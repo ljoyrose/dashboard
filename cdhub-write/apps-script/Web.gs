@@ -28,7 +28,7 @@ function errorBody_(ex) {
 
 /** POST = a save request or a read request (JSON body, sent as text/plain so the browser needs no pre-flight). */
 function doPost(e) {
-  SAVE_TIMING_ = {}; STORE_FILTER_SEEN_ = {}; AUTH_VIA_CODE_ = false; TIMING_T0_ = Date.now(); TIMING_KEY_ = null;   // each request checks each table it opens for a filter once (Store.gs)
+  SAVE_TIMING_ = {}; STORE_FILTER_SEEN_ = {}; STORE_TAB_MEMO_ = {}; AUTH_VIA_CODE_ = false; TIMING_T0_ = Date.now(); TIMING_KEY_ = null;   // each request checks each table it opens for a filter once (Store.gs)
   try {
     var body = (e && e.postData && e.postData.contents) || '';
     if (body.length > BLD.LIMITS.MAX_PHOTO_CHARS) throw err_('BAD_REQUEST', 'That request was too large.');

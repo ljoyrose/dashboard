@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Live one-call photo (21:48Z): each read opened its spreadsheet again, so the files list was opened twice in one save (in_open_sheet 4.0 s over 5 opens) | L1: a photo save opens the files list once (cdhub-write/tests/photo-repeat-one-read.test.js) |

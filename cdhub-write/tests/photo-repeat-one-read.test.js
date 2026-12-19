@@ -152,3 +152,27 @@ test('S: every save answer says which version of the script answered it, refusal
   assert.equal(bad.ok, false);
   assert.equal(bad.v, e.ctx.BLD.VERSION);
 });
+
+// L1 (19 Dec 2026, overseer; live 21:48Z file_add_link: in_open_sheet 4.0 s across 5 opens, the files list opened twice):
+// a save opens each sheet once; later reads in the same save reuse it (live values, only the open is skipped).
+function countOpens(e) {
+  const seen = {}, real = e.ctx.SpreadsheetApp.openById;
+  e.ctx.SpreadsheetApp.openById = (id) => { seen[id] = (seen[id] || 0) + 1; return real(id); };
+  return seen;
+}
+test('L1: a photo save opens the files list once, though it reads it before and inside the lock @regression', () => {
+  const e = env(-1);
+  const seen = countOpens(e);
+  const r = post(e, photo);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const filesId = e.file(T)[0].id;
+  assert.equal(seen[filesId], 1, JSON.stringify(seen));
+});
+
+test('L1: the next save opens it again (nothing kept between saves) @live', () => {
+  const e = env(-1);
+  const seen = countOpens(e);
+  post(e, photo);
+  post(e, { kind: 'link', url: 'https://example.org/new-one' });
+  assert.equal(seen[e.file(T)[0].id], 2, JSON.stringify(seen));
+});

@@ -595,13 +595,20 @@ function store_rangeGrow_(sh, at, n, w) {
 }
 function store_isSheet_(file) { return !!(file && file.getMimeType && file.getMimeType() === SHEET_MIME_); }
 
+// L1 (19 Dec 2026, overseer; live 21:48Z photo: in_open_sheet 4.0 s across 5 opens, the files list opened twice): a save
+// opens each sheet once and reuses it for its later reads (values are always read live; only the open is skipped). Reset at
+// the start of every request (Web.gs); outside a request (timers) it is null and every read opens as before.
+var STORE_TAB_MEMO_ = null;
 function store_tab_(file) {
-  var t0 = Date.now(), sh = SpreadsheetApp.openById(file.getId()).getSheets()[0];
+  var fid = file.getId();
+  if (STORE_TAB_MEMO_ && STORE_TAB_MEMO_[fid]) return STORE_TAB_MEMO_[fid];
+  var t0 = Date.now(), sh = SpreadsheetApp.openById(fid).getSheets()[0];
   timing_('in_open_sheet', Date.now() - t0);
   if (SAVE_TIMING_) SAVE_TIMING_.sheets_opened = (SAVE_TIMING_.sheets_opened || 0) + 1;
   var tF = Date.now();
   store_noteFilter_(sh, file.getName());
   timing_('in_filter_check', Date.now() - tF);   // once per table per request: one getFilter call and, rarely, the cache
+  if (STORE_TAB_MEMO_) STORE_TAB_MEMO_[fid] = sh;
   return sh;
 }
 
