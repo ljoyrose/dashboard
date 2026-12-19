@@ -501,7 +501,6 @@
   function vRooms() {
     var all = apps(), fsR = fsOf('rooms'), A = all.filter(function (a) { return hit(a, fsR, APP); }), sw = '<button class="pill" type="button" data-action="factory" aria-label="Factory on or off" title="Factory"><span class="sw' + (factoryOn() ? ' on' : '') + '"><i></i></span> Factory ' + (factoryOn() ? 'on' : 'off') + '</button>';
     var html = findBar('rooms', all, APP, [], { side: sw, extra: '<div class="pills">' +
-      // Every count is a link: it opens the list it counts.
       '<a class="pill" href="#/all" title="Apps"><i class="ti ti-apps"></i> Apps ' + cnt(A.length) + '</a>' +
       // A stuck app is broken: the black badge, read out as "N stuck" (DashKit.count).
       '<a class="pill alert' + (A.filter(stuck).length ? ' has' : '') + '" href="#/stuck" title="Stuck" aria-label="Stuck: ' + DashKit.count.say(A.filter(stuck).length, 'stuck') + '"><i class="ti ti-hourglass"></i> Stuck ' + cnt(A.filter(stuck).length, 'stuck') + '</a>' +
@@ -1018,11 +1017,9 @@
     if (fam && fam !== app) { var F2 = linksOf(fam); Object.keys(F2).forEach(function (k) { if (!o[k]) { o[k] = F2[k]; o['_from_' + k] = fam.name; } }); }
     return o;
   }
-  // Family: the Families list task that shares the app's fam- tag.
   function famTag(t) { return t && t.family ? 'fam-' + t.family : ((t && t.tags) || []).filter(function (g) { return /^fam-/.test(g) && g !== 'fam-alert'; })[0] || ''; }
   function famOf(app) { var g = famTag(app); if (!g || !S || !S.lists.families) return null; return S.lists.families.filter(function (f) { return f.tags.indexOf(g) >= 0; })[0] || null; }
   function famName(app) { var f = famOf(app); return f ? f.name.replace(/^TEST-/, '') : (famTag(app) ? famTag(app).slice(4) : ''); }
-  // Stage an app has reached: its number, or 8 while live (rescue counts as live).
   function reached(app) { var n = stageNo(app.status); return n !== null ? n : /^(rescue|operate)$/i.test(app.status) ? 8 : -1; }
   function appTask(t) { var g = appOf(t); return apps().filter(function (a) { return a.name.replace(/^TEST-/, '') === g; })[0]; }
   // Live and in trouble: a failed live-app check, a leak tag, or an open incident for this app.
@@ -1234,7 +1231,7 @@
       return '<button class="ch' + ((idea.a || {})[key] === o ? ' on' : '') + '" type="button" data-pick="' + esc(key) + '" data-val="' + esc(o) + '"><b>' + esc(isCode ? key + ':' + m[1] : /\d/.test(m[1]) ? m[1] : cap(m[1])) + '</b>' + esc(cap(m[2])) + '</button>';
     }).join('') + '</div>';
   }
-  // New idea in four counted groups, in PARTS order (the owner, 17 Dec 2026: long pages get a group menu).
+  // Long pages in groups (the owner, 17 Dec 2026).
   function vNew() {
     idea.a = idea.a || {};
     PARTS.forEach(function (p) { if (!p[1] && !idea.a[p[0]]) idea.a[p[0]] = '? not yet known'; });
@@ -1552,7 +1549,6 @@
     if (err) { v.innerHTML = '<div class="banner">' + esc(err) + '</div>' + (route[0] === 'me' && !route[1] ? vMain() : ''); return; }
     if (!S) { v.innerHTML = '<div class="card muted">Reading…</div>'; return; }
     allTasks();
-    // Menu counts: unanswered, and TEST only when that tab shows TEST.
     var waiting = function (tab) { return function (t) { return !sent[t.id] && (fsOf(tab).test || !testT(t)); }; };
     tabN('nMe', meItems().filter(waiting('me')).length); tabN('nDecide', decisions().filter(waiting('decide')).length); tabN('nDo', mine().filter(waiting('do')).length);
     var tb = barTab(); if (tb) toUrl(tb);
