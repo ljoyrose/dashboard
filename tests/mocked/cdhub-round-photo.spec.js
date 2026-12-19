@@ -63,6 +63,21 @@ test.describe('CD Hub Round: photo after a reading', () => {
     await expect(page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`)).toContainText('Add photo');
   });
 
+  test('a photo taken for a slot marked Empty is kept and linked to it, then shows as saved (owner 19 Dec 2026) @regression', async ({ page, guard }) => {
+    const sent = await open(page, guard, [RULE]);
+    const empty = page.locator('.rempty[data-slot="am"]').first();
+    const area = await empty.getAttribute('data-area');
+    await empty.click();
+    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
+    await offer.locator('input[type=file]').setInputFiles({ name: 'empty-room.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+    const reading = sent.find((b) => b.table === 'area_reading'), link = sent.find((b) => b.action === 'link_add');
+    expect(reading.fields.room_empty).toBe('yes');
+    expect(link.fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_table: 'files' });
+    await page.evaluate(() => go('round', false));   // the Round drawn again, with the photo column
+    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
+  });
+
   test('with no job.temps_keep_photo row no photo is offered', async ({ page, guard }) => {
     const sent = await open(page, guard, []);
     const area = await typeReading(page);

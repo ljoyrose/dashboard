@@ -1,0 +1,1 @@
+| 19 Dec 2026 | The Round temperature photo sat in different places row to row (beside the numbers, under them, or at the far right), so photos jumped around | "the photo column: every slot's photo control ends at the same right edge" (tests/mocked/cdhub-temp-amend-collapse.spec.js) |

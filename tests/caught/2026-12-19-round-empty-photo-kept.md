@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A photo for a slot marked Empty needed proof it is kept, linked and shown as saved on the Round (owner asked to confirm) | "a photo taken for a slot marked Empty is kept and linked to it" (tests/mocked/cdhub-round-photo.spec.js) |

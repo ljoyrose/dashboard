@@ -759,7 +759,7 @@ function slotState(t,aid,day,slot){
     if(cls==='unread') return {k:k, unread:true, empty:!!t.empty, lo:String(t.min==null?'':t.min).trim(), hi:String(t.max==null?'':t.max).trim(), note:t.note||'', by:t.by||'', photo:t.photo||'', rid:t.rid||''};
     return {k:k, why:cls, empty:!!t.empty, lo:dpIndoor(t.min), hi:dpIndoor(t.max), spot:hasVal(t.spot)?dpIndoor(t.spot):'', note:t.note||'', by:t.by||'', photo:t.photo||'', rid:t.rid||''};
   }
-  if(t&&t.empty) return {k:'empty'};
+  if(t&&t.empty) return {k:'empty', photo:t.photo||'', rid:t.rid||''};   /* a photo of the empty room is kept and shown (owner 19 Dec 2026) */
   if(!neededOn(aid,day)) return {k:'none'};
   if(roomEmptyOn(unitArea(aid),day)) return {k:'empty'};   /* marked empty all day (room.empty row): never missed */
   if(day===TODAY_STR&&(slot==='pm'||new Date().getHours()<12)) return {k:'due'};

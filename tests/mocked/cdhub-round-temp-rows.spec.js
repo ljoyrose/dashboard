@@ -36,7 +36,8 @@ for (const width of [360, 412, 860, 1440]) {
     expect(all.length).toBeGreaterThan(3);
     for (const g of all) {
       for (const k of ['min', 'max', 'msg']) expect(g[k][1].l, `${k}: am and pm start at the same place`).toBe(g[k][0].l);
-      if (g.ph.length === 2) expect(g.ph[1].l, 'photo: am and pm start at the same place').toBe(g.ph[0].l);
+      // 19 Dec 2026 (owner): the photo sits in a right-hand column, so am and pm photos END at the same place
+      if (g.ph.length === 2) expect(g.ph[1].r, 'photo: am and pm end at the same place').toBe(g.ph[0].r);
       const right = Math.max(...g.min.concat(g.max, g.msg, g.ph).map((x) => x.r));
       expect(right, 'nothing runs off the card').toBeLessThanOrEqual(g.right);
       if (g.ph.length) expect(g.ph[0].l, 'the photo button is never before the min box').toBeGreaterThanOrEqual(g.min[0].l);

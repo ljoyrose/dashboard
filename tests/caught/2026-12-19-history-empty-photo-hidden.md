@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Temperature history hid a photo kept with a slot marked Room empty (no numbers), though the photo was saved and linked as proof | "a photo kept with a slot marked Room empty shows beside it on the day view" (tests/mocked/history-empty-photo.spec.js) |

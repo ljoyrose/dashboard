@@ -11,7 +11,7 @@
 var TC_CSS='@media screen{.tcorr-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;max-width:32em;margin-top:4px}'
  +'.tcorr-form>label{display:flex;flex-direction:column;gap:2px;min-width:0}.tcorr-form input{width:100%;max-width:8.5em;min-width:0;box-sizing:border-box;min-height:var(--house-btn)}'
  +'.tcorr-form .tc-why{max-width:none}.tcorr-form>.tc-pick,.tcorr-form>.tc-why-l,.tcorr-form>.tc-msg,.tcorr-form>.tc-acts{grid-column:1/-1}.tc-acts{display:flex;flex-wrap:wrap;gap:8px}'
- +'.tc-done{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.tmp>.tmsg-amend+.tphoto{grid-column:1/-1;justify-self:start}}';
+ +'.tc-done{display:flex;flex-direction:column;align-items:flex-start;gap:4px}}';
 window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
  if(!document.getElementById('tcCss')){ var st=document.createElement('style'); st.id='tcCss'; st.textContent=TC_CSS; document.head.appendChild(st); }
  var was=Array.prototype.slice.call(msgEl.childNodes);   /* the line as it was, for Cancel */

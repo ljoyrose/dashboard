@@ -537,17 +537,22 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
    sat before "pm", am and pm started at different places). Each slot is label, min, max, status, photo: every cell has its
    own column, so am and pm line up and a missing photo button moves nothing. Screen only: print keeps its own rules. */
 @media screen{
- .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) fit-content(24em) minmax(0,8.5em) 1fr;column-gap:8px;row-gap:8px}   /* photo beside Amend (19 Dec 2026, rule 7) */
+ .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) minmax(0,1fr) 8.5em;column-gap:8px;row-gap:8px;grid-auto-flow:row dense}
  .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
- .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
+ .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0;justify-self:end}
+ /* 19 Dec 2026 (owner): the photo in its own right column, one size, as tall as the boxes */
+ .tmp>.tphoto{display:flex;align-self:stretch}.tphoto img{height:0;min-height:min(100%,var(--house-btn,44px));aspect-ratio:1;object-fit:cover;border-radius:6px}
+ #main .tphoto .btn{white-space:normal;max-width:100%}#main#main .tphoto .rpview:has(img){font-size:0;padding:0;border:0;min-height:0;min-width:0;gap:0;overflow:hidden}
+ #main[data-view="round"] .card:has(.tmp)>h4{margin-bottom:4px}
 }
 /* narrow (a phone, a folding phone closed, or its inner screen up to 719px): the label on its own line, min and max side by
    side, then status and photo. 2 Dec 2026: at 600px the one-line row left the status about 24px and Empty stood 43px wide. */
 @media screen and (max-width:719px){
- .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 6.5em}
  .tmp>.sl{grid-column:1/-1}.tmp>.tmin{grid-column:1}.tmp>.tmax{grid-column:2}
- .tmp>.tmsg{grid-column:1}.tmp>.tphoto{grid-column:2;justify-self:start}
+ .tmp>.tmsg{grid-column:1/-1}.tmp>.tphoto{grid-column:3;justify-self:end}
 }
+@media screen and (max-width:544px),(pointer:coarse){.tphoto img{min-height:min(100%,44px)}}
 /* AMEND HAS THE WHOLE ROW (the owner 2 Dec 2026, a folding phone: after Amend the max box was a sliver at the card edge and
    could not be typed in). The form drops under the reading, across the card: min and max side by side at full width, then
    why, then Send. The reading's own boxes do not move. Screen only. */
