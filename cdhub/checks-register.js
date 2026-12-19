@@ -26,7 +26,7 @@
 
   var NR = 'not recorded', NO_TIME = 'time not recorded';
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var RESULT = { ok: 'done', done: 'done', concern: 'concern', not_done: 'not done', recorded: 'recorded', note: 'note', part_done: 'part done' };
+  var RESULT = { ok: 'done', done: 'done', concern: 'concern', not_done: 'not done', recorded: 'recorded', note: 'note', part_done: 'part done', not_needed: 'not needed', needed: 'needed again' };
   var NEEDS_ACTION = { concern: 1, not_done: 1, part_done: 1 };
   var HOW = { scanned: 'opened from tag', tapped: 'tapped', typed: 'typed', site_tap: 'whole-site tap', paper: 'entered later from paper', bulk: 'entered later (several days)', import: 'imported' };
 
