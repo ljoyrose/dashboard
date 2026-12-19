@@ -18,8 +18,12 @@ test('html: a select with a placeholder and one option per group, a counted head
   assert.equal((h.match(/<button type="button" class="btn quiet" data-sm-back="cg">/g) || []).length, 2);
 });
 
-test('html: a count of 0 shows 0, never blank', () => {
-  assert.match(M.html([['A', '<p>nothing</p>']]), /<span class="cnt">0<\/span>/);
+// House rule (house-audit "0 shows a ring"; house.css hides .cnt:empty), the overseer 19 Dec 2026: replaces the test
+// "html: a count of 0 shows 0, never blank".
+test('a count of 0 leaves the pill empty (house rule: 0 shows no ring)', () => {
+  assert.match(M.html([['A', '<p>nothing</p>']]), /<h3 class="cg" id="sm1">A <span class="cnt"><\/span><\/h3>/);
+  assert.match(M.html([['B', '<p>x</p>', 0, ' need']]), /<span class="cnt need"><\/span>/);
+  assert.match(M.html([['C', '<p>x</p>', 3]]), /<span class="cnt">3<\/span>/);
 });
 
 test('html: an optional count class rides on the count (e.g. the rose LATE ring)', () => {
