@@ -379,8 +379,59 @@ function warmAfterDeploy_() {
 }
 function adminSaveWarmupOnce() {
   try { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === WARM_ONCE_FN_) ScriptApp.deleteTrigger(t); }); } catch (e) { /* the next run clears it */ }
+  try { refreshTimedJobs_(); } catch (e) { /* recorded inside; the warm-up still runs */ }
   WARM_DEPLOY_ = true;
   try { return adminSaveWarmup(); } finally { WARM_DEPLOY_ = false; }
+}
+/*
+ * TIMED JOBS FOLLOW A PUBLISH (19 Dec 2026, overseer; live 18-19 Dec on 1.5.100 and 1.5.101: the hourly file check kept
+ * running the code it was created with, skipping on the old 55-minute rule after each publish, while this one-off timer,
+ * made after the publish, ran the new code). Once per VERSION, this run re-creates each timed job that is on: the new
+ * trigger is made FIRST and only then the old ones are deleted, so a job that is on never ends off. A job that is off stays
+ * off. A job whose new trigger cannot be made keeps its old trigger (it still runs, on the old code) and ?status=1
+ * sheetWarnings says so until a later run succeeds. Kept in Script Properties: numbers, the version and a time only.
+ */
+var TRIGGER_REFRESH_KEY_ = 'TRIGGER_REFRESH_LAST';
+var TRIGGER_JOBS_ = [
+  { key: 'trust', fn: 'adminTrustRenew', make: function (b) { return b.everyHours(1); } },
+  { key: 'warm', fn: 'adminSaveWarmup', make: function (b) { return b.everyHours(WARM_EVERY_H_); } },
+  { key: 'backup', fn: 'adminDailyBackup', make: function (b) { return b.everyDays(1).atHour(3); } }
+];
+function triggerId_(t) { try { return t.getUniqueId(); } catch (e) { return null; } }
+function refreshTimedJobs_() {
+  var props = PropertiesService.getScriptProperties(), last = null;
+  try { last = JSON.parse(props.getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { last = null; }
+  if (last && last.version === BLD.VERSION && !last.failed) return last;   // once per VERSION (a failed run tries again)
+  var out = { at: new Date().toISOString(), version: BLD.VERSION, refreshed: 0, kept_old: 0, failed: 0, count: {} };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); } catch (e) { out.failed = TRIGGER_JOBS_.length; props.setProperty(TRIGGER_REFRESH_KEY_, JSON.stringify(out)); return out; }
+  try {
+    TRIGGER_JOBS_.forEach(function (j) {
+      var mine = function () { return ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === j.fn; }); };
+      var old = mine();
+      if (!old.length) { out.count[j.key] = 0; return; }   // off stays off
+      var fresh;
+      try { fresh = j.make(ScriptApp.newTrigger(j.fn).timeBased()).create(); }
+      catch (e) { out.failed++; out.kept_old += old.length; out.count[j.key] = old.length; return; }   // the old ones stay: the job stays on
+      var fid = triggerId_(fresh);
+      mine().forEach(function (t) {
+        if (fid !== null && triggerId_(t) === fid) return;
+        try { ScriptApp.deleteTrigger(t); } catch (e) { out.kept_old++; }   // a spare left: the next run removes it
+      });
+      out.refreshed++;
+      out.count[j.key] = mine().length;
+    });
+  } finally { try { lock.releaseLock(); } catch (e) { /* released with the run */ } }
+  props.setProperty(TRIGGER_REFRESH_KEY_, JSON.stringify(out));
+  return out;
+}
+function lastTriggerRefresh_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { return null; }
+}
+function triggerRefreshWarnings_() {
+  var r = lastTriggerRefresh_();
+  if (!r || !r.failed) return [];
+  return [{ file: 'timed jobs', at: r.at, message: 'After the ' + r.version + ' publish, ' + r.failed + ' timed job(s) could not be re-created on the new code; they still run, on the old code. Switch the hourly file check off and on in Features, or run the install step from the editor.' }];
 }
 function adminInstallSaveWarmup() {
   var existing = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'adminSaveWarmup'; });
