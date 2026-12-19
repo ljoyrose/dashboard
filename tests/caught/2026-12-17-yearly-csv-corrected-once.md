@@ -1,0 +1,1 @@
+| 17 Dec 2026 | With corrections no longer deleting the original reading, the room temperatures CSV would have listed both the original and the correction | "the room temperatures CSV lists a corrected reading once, with the corrected numbers" (tests/mocked/cdhub-yearly-print.spec.js) |
