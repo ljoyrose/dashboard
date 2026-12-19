@@ -3,7 +3,6 @@
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
 
-test.use({ allowedConsole: [/ERR_INTERNET_DISCONNECTED/] });   // the kept-turn tests cut the signal on purpose
 
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 function put(world, name, content) {
@@ -66,7 +65,8 @@ test('photo turn: already turned today puts the picture back and says Not turned
 
 // Bugbot on PR 1445 (19 Dec 2026): the screen never shows a turn the save script did not confirm.
 // A turn kept on this device (no signal) and refused later goes back to the turn in force, with the reason.
-test('photo turn: a turn kept on this device and refused later goes back to the turn in force @regression', async ({ page, guard }) => {
+test('photo turn: a turn kept on this device and refused later goes back to the turn in force @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the turn is kept with no signal on purpose
   let answer = { ok: false, code: 'INVALID', message: 'The value is not allowed.' };
   const { net, card, img, save } = await open(page, guard, () => answer);
   net.down = true;
@@ -81,7 +81,8 @@ test('photo turn: a turn kept on this device and refused later goes back to the 
 });
 
 // A kept turn saved later becomes the turn in force here, so a later refusal puts back that turn, not an older one.
-test('photo turn: a kept turn saved later is the one a later refusal puts back @regression', async ({ page, guard }) => {
+test('photo turn: a kept turn saved later is the one a later refusal puts back @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the turn is kept with no signal on purpose
   let answer = { ok: true, result: { status: 'saved', id: 'k9', at: '2026-12-19T10:00:00Z' } };
   const { net, card, img, save } = await open(page, guard, () => answer);
   net.down = true;
@@ -138,7 +139,7 @@ test.describe('with the service worker running', () => {
 
 // If the code that sets a kept turn right cannot load, the card says so instead of keeping a turn that was never confirmed.
 test('photo turn: a kept turn answered when its settle code cannot load says to reload @regression', async ({ page, guard, allowedConsole }) => {
-  allowedConsole.push(/net::ERR_FAILED|Failed to load resource|photo-turn-settle/);
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|Failed to load resource|photo-turn-settle/);
   const { net, card } = await open(page, guard, { ok: false, code: 'INVALID', message: 'The value is not allowed.' });
   net.down = true;
   await card.locator('[data-turn-save]').click();
