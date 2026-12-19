@@ -23,7 +23,7 @@ test('two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a bla
   });
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
-  const row = page.locator('#compJobs tr[data-job="weight_condition"]');
+  const row = page.locator('#compJobs .jcard[data-job="weight_condition"]');
   await row.getByRole('button', { name: 'Done: Pretend weight' }).click();
   const pick = row.locator('[data-job-pick="weight_condition"]');
   await expect(pick).toBeVisible();
