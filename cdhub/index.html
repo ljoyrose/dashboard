@@ -9073,14 +9073,16 @@ function bindCompliance(){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(from)){ msg.textContent='Choose the date it is in force from.'; return; }
   var last=breedRuleRows(key).slice(-1)[0];
   if(last&&last.effective_from>from){ msg.textContent='This rule already has a version from '+dmy(last.effective_from)+'. A change must start on or after that date.'; return; }   /* the same day is a same-day change (4 Dec 2026) */
-  b.disabled=true; msg.textContent=SAVING_MSG;
-  var r=await sinkPost('breeding_rule',{rule_key:key,value:val,effective_from:from,source:src});
+  var send=async function(y){ b.disabled=true; msg.textContent=SAVING_MSG;
+  var r=await sinkPost('breeding_rule',{rule_key:key,value:val,effective_from:from,source:src,confirm_unusual:y});
   b.disabled=false; showSave(msg,sinkMsg(r));
+  if(!r.ok&&r.fields&&r.fields.confirm_unusual){ msg.insertAdjacentHTML('beforeend',' <button type="button" class="btn">Save anyway</button>'); msg.lastChild.onclick=function(){ send('yes'); }; }
   if(r.ok&&r.result&&r.result.status==='saved'){
    (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:r.result.id||'',rule_key:key,value:String(+val),effective_from:from,source:src,set_at:r.result.at||''});
    CD._built=(CD._built||0)+1; go('compliance',false);
    showSave(document.getElementById('brMsg'),'Saved '+hhmmNow());
-  }
+  } };
+  send();
  });
 }
 function ypLib(){ return window.BLDYearlyPrint?Promise.resolve(window.BLDYearlyPrint):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='yearly-print.js'; s.onload=function(){ ok(window.BLDYearlyPrint); }; s.onerror=no; document.head.appendChild(s); }); }

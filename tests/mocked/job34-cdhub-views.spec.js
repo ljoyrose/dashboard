@@ -376,6 +376,38 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     await expect(page.locator('#brMsg')).toContainText('A change must start on or after that date.');
     expect(sent.length).toBe(2);
   });
+
+  // 17 Dec 2026 (save audit M12): an unusual value came back "Not saved: … Save anyway?" with no button to answer it.
+  test('a rule with an unusual value says why and offers Save anyway, which sends it confirmed and saves @regression', async ({ page, guard }) => {
+    const URL_ = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
+    await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', 'test-code-1'); } catch (e) {} }, URL_);
+    const sent = [];
+    await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
+      const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+      const body = b.fields.confirm_unusual === 'yes'
+        ? { ok: true, result: { status: 'saved', table: b.table, id: 'brl-test-2', at: '2026-11-08T10:00:00Z' } }
+        : { ok: false, code: 'INVALID', message: 'Some details need fixing.', fields: { value: 'Unusual value: the usual range is 6 to 24 months. Check the number, or save anyway.', confirm_unusual: 'Save anyway?' } };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    });
+    await HUBS.cdhub.open(page, guard);
+    await tab(page, 'compliance');
+    await page.locator('#brKey').selectOption('min_months_between_litters');
+    await page.locator('#brVal').fill('99');
+    await page.locator('#brFrom').fill('2020-01-01');
+    await page.locator('#brSave').click();
+    const msg = page.locator('#brMsg');
+    await expect(msg.locator('[data-saved="bad"]')).toContainText('Unusual value: the usual range is 6 to 24 months');
+    await expect(msg).not.toContainText(/^Saved/);
+    const anyway = msg.getByRole('button', { name: 'Save anyway' });
+    await expect(anyway).toBeVisible();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].fields.confirm_unusual).toBeUndefined();
+    await anyway.click();
+    await expect(msg).toHaveText(/^Saved \d\d:\d\d$/);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({ table: 'breeding_rule', fields: { rule_key: 'min_months_between_litters', value: '99', confirm_unusual: 'yes' } });
+    await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('99');
+  });
 });
 
 test.describe('CD Hub: The round saves through the save script (one row added, never edited)', () => {
