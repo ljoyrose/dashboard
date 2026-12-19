@@ -42,7 +42,7 @@ test('the save card shows the last answers in seconds, and nothing when there ar
   await open(page, guard);
   await page.evaluate(() => go('round'));
   const line = page.locator('#sinkcard [data-tap-ms]');
-  await expect(line).toBeHidden();
+  await expect(line).toHaveCount(0);   // no saves yet: no line at all (a hidden part would read as a folded card)
   await page.evaluate(() => { localStorage.setItem('cdhub.tapms', JSON.stringify([2140, 3410])); go('dogs'); go('round'); });
   await expect(line).toHaveText('Last saves, sent to answered: 2.1 s \u00b7 3.4 s');
   await expect(line).toBeVisible();

@@ -7744,7 +7744,7 @@ function sinkCard(){
   +(hideCode?'':'<input id="sinkcode" type="password" autocomplete="off" placeholder="your staff code" aria-label="Your staff code" value="'+(remembered?'\u2022\u2022\u2022\u2022\u2022\u2022':'')+'">')
   +(owner&&urlSet?'':'<button type="button" class="btn" id="sinkon">Use these</button> ')+'<button type="button" class="btn" id="sinkoff">Switch off here</button>'
   +'<span class="mut" id="sinkmsg" role="status"></span></div>'
-  +'<p class="mut" data-tap-ms data-meta hidden></p>'+(deviceLine()?'<p class="mut" data-device-line data-meta>'+deviceLine()+'</p>':'')+'</div>'+(setTimeout(tapMs),'');   /* a side note: last */
+  +(sinkRaw('cdhub.tapms')?'<p class="mut" data-tap-ms data-meta></p>':'')+(deviceLine()?'<p class="mut" data-device-line data-meta>'+deviceLine()+'</p>':'')+'</div>'+(setTimeout(tapMs),'');   /* a side note: last */
 }
 /* Decide: the records waiting on the owner, each with one action. A medicine ask shows the record; anything else opens Do at that item. */
 function pageDecide(){
