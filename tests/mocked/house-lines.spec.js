@@ -9,7 +9,8 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');
-const { HUBS, setLook, go, settle } = require('../support/hubs');
+const { HUBS, setLook, go } = require('../support/hubs');
+const { hoverRead } = require('../support/hover-read');
 
 const AUDIT = process.env.LINES_AUDIT;
 const CONFIG = fs.readFileSync(path.join(__dirname, '..', '..', 'config.js'), 'utf8');
@@ -29,6 +30,7 @@ const PAGES = {
 };
 
 const CONTROLS = 'a[href], button, summary, input:not([type="hidden"]), textarea, select, [role="button"], [role="tab"], [role="switch"], [role="menuitem"], [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+const HOVERABLE = 'a[href], button, summary, input:not([type="hidden"]), textarea, select, [role="button"], [role="tab"], [role="switch"], [tabindex="0"]';
 const TYPING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="range"]), textarea, select, [contenteditable="true"]';
 
 // Runs in the page: what a state may change, read off one element.
@@ -102,27 +104,25 @@ for (const [hub, P] of Object.entries(PAGES)) {
           }
           // Hover: one of each kind of control (tag and classes) on the page, on the first view that shows it: hover rules go by kind,
           // and once per kind keeps the suite inside the CI time limit.
-          const picks = await page.evaluate((done) => {
+          const picks = await page.evaluate(([done, sel]) => {
             document.querySelectorAll('[data-hl]').forEach((e) => e.removeAttribute('data-hl'));
             const kinds = new Map();
-            for (const e of document.querySelectorAll('a[href], button, summary, input:not([type="hidden"]), textarea, select, [role="button"], [role="tab"], [role="switch"], [tabindex="0"]')) {
+            for (const e of document.querySelectorAll(sel)) {
               const r = e.getBoundingClientRect();
-              if (!(r.width > 0 && r.height > 0) || e.disabled || getComputedStyle(e).visibility !== 'visible') continue;
+              // inside a closed fold: folded away, not shown (as the usability guard treats it)
+              if (!(r.width > 0 && r.height > 0) || e.disabled || getComputedStyle(e).visibility !== 'visible' || e.closest('details:not([open]) > :not(summary)')) continue;
               const k = e.tagName + '.' + [...e.classList].sort().join('.');
               if (!kinds.has(k) && !done.includes(k)) kinds.set(k, e);
             }
             return [...kinds.entries()].map(([k, e], i) => { e.setAttribute('data-hl', String(i)); return { k, sel: '[data-hl="' + i + '"]', what: e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 3).map((c) => '.' + c).join('') + ' "' + (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24) + '"' }; });
-          }, [...hovered]);
+          }, [[...hovered], HOVERABLE]);
           for (const p of picks) {
             hovered.add(p.k);
-            const el = page.locator(p.sel);
-            await page.mouse.move(1, 1);
-            let rest;
-            try { await el.scrollIntoViewIfNeeded({ timeout: 1000 }); rest = await el.evaluate(readOne); await el.hover({ timeout: 1000 }); } catch (e) { continue; }
-            await settle(el);
-            const now = await el.evaluate(readOne).catch(() => null);
-            if (!now) continue;
-            const b = judge(rest, now, false);
+            // Each control has a time budget, and a control the page re-makes mid-check is swapped for a fresh one of its kind.
+            const r = await hoverRead(page, p.sel, readOne, { kind: p.k, controls: HOVERABLE });
+            // A kind not checked is named in the report, so a real hover problem cannot hide behind a skip.
+            if (r.skip) { test.info().annotations.push({ type: 'hover not checked', description: `${hub} ${W} #/${v} ${p.what} (${p.k}): ${r.skip}` }); continue; }
+            const b = judge(r.rest, r.now, false);
             if (b.length) bad.push(`#/${v} ${p.what}: hover ${b.join(', ')}`);
           }
           await page.mouse.move(1, 1);

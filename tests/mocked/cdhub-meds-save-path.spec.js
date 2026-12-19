@@ -4,6 +4,7 @@
 // Invented dogs and rows only; pretend save script and Drive.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
+test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });   // 19 Dec 2026: the photo outbox asks ?status
 
 const SUBJECT = csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-x1,t,Dog A,Female,2021-01-01,Breeding Female,entire']);
 const STATUS = csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active']);

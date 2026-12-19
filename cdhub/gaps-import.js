@@ -102,6 +102,17 @@
   }
 
   /* ---- jobs: the job by key or name, then the version in force on the row's own day */
+  /** The family's earliest row that is not switched off (a row with no effective_from first), or null. */
+  function earliest(g) {
+    var live = (g || []).filter(function (r) { return low(r.active) !== 'false'; });
+    live.sort(function (a, b) { return String(a.effective_from || '').localeCompare(String(b.effective_from || '')); });
+    return live[0] || null;
+  }
+  /** That row, only for a day before it starts: a day after an end date, or in a gap between rows, is still refused. */
+  function beforeStart(r, iso) { return r && String(r.effective_from || '').slice(0, 10) > iso ? r : null; }
+  /* The owner's historical import (v.ownerImport, set by the More > Import and export page only): a day before the job's
+     first row is filled from the family's earliest row, so records older than the job's start can be imported. The rows
+     and their effective_from are not changed. Anywhere else, such a day is still refused. */
   function jobIndex(v) {
     var groups = Due.families(v.types || []), byKey = {}, byLabel = {}, famOf = {};
     groups.forEach(function (g, i) {
@@ -115,7 +126,7 @@
       var g = key ? byKey[Due.canonKey(key)] : null;
       if (!g && label) { var m = byLabel[low(label)] || byKey[Due.canonKey(label)] && [byKey[Due.canonKey(label)]] || []; if (m.length > 1) return { why: 'two jobs have that name: fill in job_key' }; g = m[0]; }
       if (!g) return { why: 'job not found: use its name or key' };
-      var t = Due.mainOf(g, iso);
+      var t = Due.mainOf(g, iso) || (v.ownerImport ? beforeStart(earliest(g), iso) : null);
       return t ? { t: t } : { why: 'that job was not in force on that day' };
     } };
   }
@@ -155,7 +166,7 @@
       var miss = [room, dog, lit, it].filter(function (p) { return p.why; })[0];
       if (miss) { x.why = miss.why; return; }
       if (t.target === 'none') { site.push({ x: x, job: t.type_key, outcome: x.word, note: note }); return; }
-      var f = { check_type_id: t.id, outcome: oc, how_recorded: 'import', happened_at: iso + 'T12:00:00Z' };
+      var f = { check_type_id: t.id, outcome: oc, how_recorded: 'import', happened_at: Cal.noonOrNow(v, iso) };
       if (t.target === 'area' || t.target === 'either' || t.target === 'optional') { if (room.hit) f.area_id = room.hit.id; }
       if (t.target === 'dog' || t.target === 'either' || t.target === 'optional' || Due.perDogRoom(t)) { if (dog.hit) f.subject_id = dog.hit.id; }
       if (t.target === 'litter' || t.target === 'optional') { if (lit.hit) f.litter_id = lit.hit.id; }
@@ -205,9 +216,9 @@
       if (dog.why || room.why) { x.why = dog.why || room.why; return; }
       if (!dog.hit) { x.why = 'say which ' + sp().one; return; }
       x.who = dog.hit.name || dog.hit.id;
-      var pt = v.presenceType(iso);
+      var pt = v.presenceType(iso) || (v.ownerImport && v.presenceFirst ? beforeStart(v.presenceFirst(), iso) : null);
       if (!pt) { x.why = 'Present is not set up for that day'; return; }
-      var f = { check_type_id: pt.id, subject_id: dog.hit.id, item: w, outcome: 'recorded', happened_at: iso + 'T12:00:00Z', how_recorded: 'import' };
+      var f = { check_type_id: pt.id, subject_id: dog.hit.id, item: w, outcome: 'recorded', happened_at: Cal.noonOrNow(v, iso), how_recorded: 'import' };
       if (room.hit) f.area_id = room.hit.id;
       if (note) f.note = note;
       if (daysOld(v, iso) >= 7) f.confirm_unusual = 'yes';
@@ -307,7 +318,9 @@
   }
 
   /** {kind, name, rows, off, error}. v: the page's jobsV() plus rooms, subjects, litterList, presenceType, presenceOn,
-      tempImport, tempAreas, thermos, readings, isoAt, nowHour (else London now), occupancy (BLD-occupancy rows), scriptVersion. */
+      tempImport, tempAreas, thermos, readings, isoAt, nowHour (else London now), occupancy (BLD-occupancy rows), scriptVersion,
+      ownerImport (the owner's historical import: a day before a job's first row uses its earliest row) and presenceFirst
+      (the earliest Present row, for that import). */
   function plan(v, text) {
     var tab = detect(text);
     if (!tab.kind) return { kind: '', rows: [], error: 'The heading row was not found. Download one tab of the template as CSV: Daily jobs, Non-daily jobs, Presence, Temperatures or Location.' };

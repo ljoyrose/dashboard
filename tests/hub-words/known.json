@@ -363,8 +363,7 @@
    "The save address is already on this phone: type your staff code and tap Use these.",
    "held on this phone, not sent. Press Send now when ready.",
    "is switched off on the save script: saves are kept on this phone and go when it\\u2019s on",
-   "kept on this phone:",
-   "removed: kept aside on this phone, not sent. Undo Close"
+   "kept on this phone:"
   ],
   "cdhub/jobs-view.js": [
    "whole-site tap"
@@ -400,9 +399,7 @@
    "kept on this phone. They send by themselves."
   ],
   "cdhub/staff/modules/jobs/photos.js": [
-   "kept on this phone, sending when there is signal.",
-   "kept on this phone:",
-   "kept on this phone: joined once the owner approves the record."
+   "kept on this phone:"
   ],
   "cdhub/staff/modules/moves.js": [
    "Point your phone camera at a room sign, then at each dog card."
