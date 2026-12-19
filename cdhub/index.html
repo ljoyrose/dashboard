@@ -3581,7 +3581,6 @@ function medBanner(){
   +'</tbody></table></div></section>';
  return h;
 }
-/* One dog picked from the medicine table: its card is kept in the list whatever the filters say, its medicines are opened and the page moves to it. */
 function openMedDog(id){
  if(!CD._byId||!CD._byId[id]) return;
  MEDDOG=id; drawDogs();
@@ -4272,7 +4271,6 @@ function galleryBulkRemove(dog){
    .then(function(){ say('\u2713 Removed '+ends.length); });
  });
 }
-/* Take a removed photo off the dog card: end any other open link to the same file, and clear the old photo cell when it is that file. */
 async function clearCardPhoto(dog, fileRowId, table){
  var files=T['BLD-files.csv']||[], links=T['BLD-links.csv']||[], d=(galIsDog(table)&&CD._byId[dog])||{}, day=todayLondon();
  var file=fileRowId?files.filter(function(f){ return f.id===fileRowId; })[0]:null;
@@ -4483,7 +4481,6 @@ function cardPhotoSync(dog,ph){
  if(memShow(img,id)) return;
  loadGalleryThumb(img);
 }
-/* A record's main-photo thumbnail (else latest gallery photo) opens its gallery; none = Add photo. data-gal-open names it. */
 function recThumbHtml(table,id){
  var tb=galTable(table), m=BLDPhotos.mainOrLatest(recPhotos(tb,id)), drive=m&&dogPhotoId(m.drive_file_id), q=' data-gal-open="'+esc(id)+'" data-gal-table="'+esc(tb)+'"';
  if(!drive) return '<button type="button" class="btn gthumb-add"'+q+' data-k="add-photo">Add photo</button>';
@@ -8730,7 +8727,6 @@ function evBack(){ var t='|'+todayLondon(); PQ.forEach(function(j){ if(!j.hold||
 /* Required and none added: say so beside the photo control and do not save. true = stop. */
 function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PICK[id]||[]).length) return false;
  evSay(id,'Add a photo first: this job needs one.'); return true; }
-/* After a Done save: ids = rows saved now, rids = saves kept here. Photos go to the photo outbox; returns words for the line. */
 function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean); awaits=(awaits||[]).filter(Boolean);
  if(!ph.length||(!ids.length&&!rids.length&&!awaits.length)) return '';
  delete EV_PICK[id]; evRedraw(id);
