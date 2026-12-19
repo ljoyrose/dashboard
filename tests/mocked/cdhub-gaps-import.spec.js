@@ -459,3 +459,15 @@ test('Import & export, Export: moves off site and room moves share a file, but e
   expect(lines.filter((l) => l.includes('sub-a'))).toHaveLength(1);
 });
 
+
+test('Import & export, Import a file: a column the template does not have is named as not imported, not dropped silently @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { items: true });
+  const EXTRA = '"Items: one row per record."\nitem_no,name,kind_key,Strength,note,Batch\n';
+  await importFile(page, 'items', 'items.csv', EXTRA + 'T-009,Pretend item nine,test_kind,10mg,,B1\n');
+  await expect(page.locator('[data-imp-unmatched]')).toHaveText('Not imported: 2 columns Strength, Batch. The template does not have them; what is in them is not saved.');
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
+  await importFile(page, 'items', 'items2.csv', ITEMS + 'T-010,Pretend item ten,test_kind,,,,,,,,\n');
+  await expect(page.locator('[data-imp-unmatched]')).toHaveCount(0);
+  expect(bodies).toEqual([]);
+});

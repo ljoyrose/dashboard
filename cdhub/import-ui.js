@@ -221,6 +221,7 @@
       + (n.held ? ' · <span data-n="held"><b>' + n.held + '</b> held</span>' : '') + '</p>'
       + (stop ? '<p class="pill w" data-imp-stop>' + esc(stop) + '</p>' : '')
       + (p.note && !stop ? '<p data-imp-note>' + esc(p.note) + '</p>' : '')
+      + (p.unmatched ? '<p class="pill w" data-imp-unmatched>Not imported: ' + (p.unmatched.length === 1 ? 'column ' : p.unmatched.length + ' columns ') + p.unmatched.slice(0, 12).map(esc).join(', ') + (p.unmatched.length > 12 ? ' and ' + (p.unmatched.length - 12) + ' more' : '') + '. The template does not have ' + (p.unmatched.length === 1 ? 'it' : 'them') + '; what is in ' + (p.unmatched.length === 1 ? 'it' : 'them') + ' is not saved.</p>' : '')
       + (old && !stop ? '<p data-imp-old>' + (old === 1 ? '1 row is' : old + ' rows are') + ' dated more than 7 days ago; saving confirms ' + (old === 1 ? 'it' : 'them') + '</p>' : '')
       + (bad.length ? '<ul data-imp-bad>' + bad.slice(0, 50).map(function (x) { return '<li>Row ' + x.line + ': ' + esc(x.why) + '</li>'; }).join('') + (bad.length > 50 ? '<li>and ' + (bad.length - 50) + ' more</li>' : '') + '</ul>' : '')
       + '<p>' + (go ? '<button type="button" class="btn primary" data-imp-go>Import ' + n.ready + ' row' + (n.ready === 1 ? '' : 's') + '</button> ' : '')
