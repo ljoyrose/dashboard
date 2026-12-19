@@ -1,4 +1,4 @@
 {
-  "money": 500,
-  "why": "Money entity page in counted groups (Balances, Cash ahead, Tax and dates, To-dos): +500 bytes in money/index.html, PR 1492."
+  "money": 220,
+  "why": "Money entity page in counted groups (Balances, Cash ahead, Tax and dates, To-dos): +220 bytes in money/index.html, PR 1492."
 }

@@ -299,7 +299,6 @@
   function cnt(n, need) { return '<span class="cnt' + (need && n ? ' need' : '') + (String(n).length > 2 ? ' wide' : '') + '">' + esc(String(n)) + '</span>'; }
   // Money: tabular figures; a negative keeps its minus sign and wears a rose ring marker, never red words.
   function cash(v, dp) { var t = esc(gbp(v, dp)); return v != null && !isNaN(v) && v < 0 ? '<span class="neg">' + t + '</span>' : t; }
-  // Friendly empty state with a small green-ring check.
   function empty(text) { return '<p class="empty">' + esc(text) + '</p>'; }
   function src(name, m) {
     var bits = [];
@@ -317,7 +316,6 @@
   function ago(days) { return days === 0 ? 'today' : days === 1 ? '1 day old' : days + ' days old'; }
   function levelCls(l) { return l === 'risk' ? 'c-risk' : l === 'ops' ? 'c-ops' : l === 'ok' ? 'c-ok' : 'c-fin'; }
 
-  // ---- Shared bits ----
   function dryLine(m) {
     if (!m.dryState) return '';
     if (m.dryState === 'stale') return '<div class="line"><span>Runs dry</span><b>' + tag('c-ops', 'Stale') + ' <span class="lbl">said ' + d(m.dry) + '</span></b></div>';
@@ -389,7 +387,6 @@
     return '<div class="card pending"><h3>Reading…</h3></div>';
   }
 
-  // ---- Views ----
   function entBad(m) { return !!((m.liab && m.liab.overdue.length) || (m.dryState === 'dry' && m.dryDays <= 30) || (m.bank != null && m.bank < 0)); }
   function isOverdue(i) { return i.level === 'risk' && /^Overdue/.test(i.tag || ''); }
   // Summary strip (On track / Needs you / Overdue) and the one "Next" thing, at the top of Now.
@@ -735,7 +732,6 @@
   }
   function whenOf(s) { var t = new Date(s); return s && !isNaN(t) ? whenFmt.format(t).replace(/\bSept\b/, 'Sep') : String(s || ''); }
 
-  // ---- Router ----
   var TITLES = { now: 'Now', money: 'Money', e: 'Entity', dates: 'Dates', todo: 'To-do', register: 'To-do', accountant: 'Accountant', control: 'Control' };
   function route() {
     var p = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
@@ -793,7 +789,6 @@
     if (!row) $('hereTitle').focus({ preventScroll: true });
   });
 
-  // ---- Data ----
   function load() {
     if (!accessToken || loading) return;
     if (Date.now() > tokenExpiresAt) { expired(); return; }
@@ -887,7 +882,6 @@
     if (!a || e.defaultPrevented || a.getAttribute('href') !== location.hash) return;
     e.preventDefault(); render(); window.scrollTo(0, 0);
   });
-  // Skip link: jump to the content without changing the #/ address.
   document.addEventListener('click', function (e) {
     var k = e.target.closest && e.target.closest('[data-skip]');
     if (!k) return;
@@ -916,7 +910,6 @@
   var restored = restoreShared();
   render();
   if (restored) { startTimer(); load(); }
-  // Another tab signed in, refreshed the token, or signed out.
   DashAuth.onChange(function (saved) {
     if (!saved || !DashAuth.hasScope(saved, SCOPE)) { if (signedIn) signOut(true); return; }
     var wasIn = signedIn && accessToken;
