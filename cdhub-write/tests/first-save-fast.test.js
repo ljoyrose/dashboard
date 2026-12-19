@@ -364,3 +364,59 @@ test('W2: a job log full to its grid\'s last row also takes one pre-check read, 
   assert.equal(r2.code, 'CHANGED_DURING_WRITE', JSON.stringify(r2));
   assert.equal(env.rows(LOG).length, before, 'only the hand row');
 });
+
+// 5. REVIEW FINDINGS (19 Dec 2026, PR review of 1.5.103). Each was a narrow case; each is pinned here.
+test('a queue write whose after-write mark cannot be put leaves no nothing-waits mark that still matches @regression', () => {
+  const env = build({ nowMs: Date.UTC(2026, 11, 18, 10, 0) });
+  const gk = 'lkgen:' + PEND;
+  env.cache[gk] = 'g1'; env.cache['moves:none'] = 'g1';   // a look that read the queue before the new row landed
+  const real = env.ctx.CacheService.getScriptCache;
+  env.ctx.CacheService.getScriptCache = () => Object.assign({}, real(), {
+    putAll: () => { throw new Error('pretend cache error'); },
+    put: (k, v, s) => { if (k === gk) throw new Error('pretend cache error'); return real().put(k, v, s); }
+  });
+  env.ctx.WROTE_ = {}; env.ctx.WROTE_[PEND] = 1; env.ctx.LOCK_PUTS_ = {};
+  env.ctx.store_marksAfterWrite_();
+  env.ctx.CacheService.getScriptCache = real;
+  const c = real(), got = c.getAll(['moves:none', gk]);
+  assert.ok(got['moves:none'] == null || got['moves:none'] !== (got[gk] || '0'), 'the next save reads the queue: ' + JSON.stringify(got));
+});
+
+test('a header named by hand inside the sheet\'s used width is seen on the next save, never a blank cell @regression', () => {
+  const env = build();
+  const spec = env.ctx.TABLES.check_log;
+  spec.moreColumns = ['pretend_extra'];
+  spec.input.pretend_extra = { type: 'text' };
+  const rows = env.rows(LOG);
+  rows[5] = rows[5].concat(['', 'pretend note by hand']);   // content two columns past the header: the used width is wider
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  rows[0][LOG_H.length] = 'pretend_extra';   // named by hand; the used width does not change
+  env.nowMs += MIN;
+  const out = saveWith(env, 'sub-test-b', { pretend_extra: 'pretend value' });
+  assert.equal(out.ok, true, JSON.stringify(out));
+  const all = env.rows(LOG), last = all[all.length - 1];
+  assert.equal(last[LOG_H.length], 'pretend value', 'the named column is written');
+});
+
+test('a pre-check read that fails for any other reason than a full grid still finds a row added by hand @regression', () => {
+  const env = build();
+  assert.equal(save(env, 'sub-test-a').ok, true);
+  const f = env.file(LOG)[0];
+  let failOnce = false;
+  const open = env.ctx.SpreadsheetApp.openById;
+  env.ctx.SpreadsheetApp.openById = function (id) {
+    const ss = open.apply(this, arguments);
+    if (id !== f.id) return ss;
+    const tabs = ss.getSheets();
+    tabs.forEach((t) => { const gr = t.getRange; t.getRange = function (r, c, nr) {
+      if (failOnce && nr === 2) { failOnce = false; env.threw = (env.threw || 0) + 1; throw new Error('pretend service error'); } return gr.apply(this, arguments); }; });
+    return Object.assign({}, ss, { getSheets: () => tabs });
+  };
+  const realRead = env.ctx.appendRead_;
+  env.ctx.appendRead_ = function () { const r = realRead.apply(this, arguments); env.rows(LOG).push(LOG_H.map((h) => (h === 'id' ? 'clg-byhand3' : h === 'tenant_id' ? fx.TENANT : ''))); failOnce = true; return r; };
+  env.nowMs += MIN;
+  const r2 = save(env, 'sub-test-b');
+  assert.equal(r2.code, 'CHANGED_DURING_WRITE', JSON.stringify(r2));
+  assert.equal(env.threw, 1, 'the two-row read failed once');
+  assert.ok(env.rows(LOG).some((row) => row[0] === 'clg-byhand3'), 'the row added by hand is still there');
+});

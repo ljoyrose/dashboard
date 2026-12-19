@@ -141,7 +141,12 @@ function store_marksAfterWrite_() {
   if (!n) return;
   try { CacheService.getScriptCache().putAll(o, 21600); } catch (e) {
     // the marks are the safety: if the batch fails, each is put on its own
-    Object.keys(o).forEach(function (k) { try { CacheService.getScriptCache().put(k, o[k], 21600); } catch (e2) { /* the before-write mark stands */ } });
+    // 1.5.103 (review 19 Dec 2026): a write mark that cannot be put is removed instead, and for the approvals queue the
+    // nothing-waits mark too, so a look that read the queue before this row landed cannot leave a mark that still matches
+    Object.keys(o).forEach(function (k) { try { CacheService.getScriptCache().put(k, o[k], 21600); } catch (e2) {
+      try { CacheService.getScriptCache().remove(k); } catch (e3) { /* the before-write mark stands */ }
+      if (k === movesGenKey_()) { try { CacheService.getScriptCache().remove(MOVES_NONE_KEY_); } catch (e4) { /* it lapses in 6 hours */ } }
+    } });
   }
   if (CMEMO_) Object.keys(o).forEach(function (k) { if (/^lkgen:/.test(k)) CMEMO_[k] = o[k]; });
 }
@@ -585,10 +590,10 @@ function store_sameTyped_(got, want) {
 
 /** 1.5.67 (overseer yes): the rows to write, without asking the sheet's size first. A sheet too short for them (full, or
  *  shortened by hand) refuses the range; only then is its size asked and it is grown to fit, and the range taken again. */
-function store_rangeGrow_(sh, at, n, w) {
+function store_rangeGrow_(sh, at, n, w, knownMax) {
   try { return sh.getRange(at, 1, n, w); }
   catch (e) {
-    var max = sh.getMaxRows();
+    var max = knownMax || sh.getMaxRows();   // 1.5.103: the pre-check's answer, when it asked (asked once per save)
     if (max >= at + n - 1) throw e;   // not a size problem
     sh.insertRowsAfter(max, at + n - 1 - max);
     return sh.getRange(at, 1, n, w);
@@ -714,7 +719,9 @@ function store_readTail_(title, n, fullCols) {
   timing_('in_head', Date.now() - tHead);
   if (!w) return store_readSheet_(file);
   if (kh && SAVE_TIMING_) SAVE_TIMING_.head_kept = 1;
-  if (kc && !kh) { try { var hv = JSON.stringify({ id: file.getId(), h: head, lc: lc }); if (kc.later) kc.later(hk, hv, HEAD_KEEP_S_); else kc.put(hk, hv, HEAD_KEEP_S_); } catch (e) { /* only a speed-up */ } }
+  // 1.5.103 (review 19 Dec 2026): kept only when the sheet's used width IS the header's width, so a header named by hand
+  // past it always changes the column count (a sheet with anything to the right of its header reads row 1 every save)
+  if (kc && !kh && lc === w) { try { var hv = JSON.stringify({ id: file.getId(), h: head, lc: lc }); if (kc.later) kc.later(hk, hv, HEAD_KEEP_S_); else kc.put(hk, hv, HEAD_KEEP_S_); } catch (e) { /* only a speed-up */ } }
   var blk = store_readBlock_(sh, head, w, types, from, lr);
   var rows = [head].concat(blk.rows), nums = [1].concat(blk.nums), records = blk.records;
   var full = {}, tFull = Date.now();
@@ -765,7 +772,7 @@ function store_warmHeads_(out) {
       var tH = Date.now(); out.filter_ms += tH - tF;
       var lc = sh.getLastColumn(), head = lc ? sh.getRange(1, 1, 1, lc).getDisplayValues()[0].slice() : [];
       while (head.length && head[head.length - 1] === '') head.pop();
-      if (head.length) CacheService.getScriptCache().put(store_headKey_(title), JSON.stringify({ id: file.getId(), h: head, lc: lc }), HEAD_KEEP_S_);
+      if (head.length && head.length === lc) CacheService.getScriptCache().put(store_headKey_(title), JSON.stringify({ id: file.getId(), h: head, lc: lc }), HEAD_KEEP_S_);
       out.head_ms += Date.now() - tH;
     });
   } finally { STORE_FILTER_SEEN_ = seenWas; }
@@ -857,6 +864,12 @@ function store_preSame_(sh, read) {
     // 1.5.103 (model drill 18 Dec 2026: a save grows a full grid by exactly one row, so the job log is usually full to its
     // grid's last row and the two-row range does not exist). No row below in the grid means none was added below (a row
     // added by hand grows the grid, and then the two-row read above works): the last row alone is read, one read.
+    // 1.5.103 (review 19 Dec 2026): only a grid that truly ends at the last row takes this; any other failure of the
+    // two-row read (a passing Sheets error) gets the full check, so a row added by hand below is never missed
+    var full = false;
+    try { full = sh.getMaxRows() <= lastNum; } catch (e3) { full = false; }
+    if (full) read.maxRows = lastNum;   // the write grows the grid from this answer, without asking again
+    if (!full) return store_tailSame_(sh, read);
     try { v = [sh.getRange(lastNum, 1, 1, w).getDisplayValues()[0], []]; } catch (e2) { return false; }   // rows removed by hand: changed
   }
   if (csvLine_(v[0]) !== csvLine_(shown[shown.length - 1])) return false;
@@ -879,7 +892,7 @@ function store_appendSheet_(title, rowValues, read) {
   var w = read.width, vals = rowValues.slice(0, w).map(function (v) { return v === null || v === undefined ? '' : String(v); });
   while (vals.length < w) vals.push('');
   var at = read.lastRow + 1, tSet = Date.now();
-  var rg = store_rangeGrow_(sh, at, 1, w), typed = store_typedRows_([vals], read.types);
+  var rg = store_rangeGrow_(sh, at, 1, w, read.maxRows), typed = store_typedRows_([vals], read.types);
   if (read.types) rg.setNumberFormats(typed.formats); else rg.setNumberFormat('@');
   rg.setValues(read.types ? typed.values : [vals]);
   var tFlush = Date.now();
@@ -1066,7 +1079,7 @@ function store_appendManySheet_(title, rows, read) {
   if (!same) { store_headSuspect_(read); throw err_('CHANGED_DURING_WRITE', title + ' changed while saving. Nothing was saved. Try again.'); }   // 1.5.103
   var w = read.width, n = rows.length, at = read.lastRow + 1, tSet = Date.now();
   var vals = rows.map(function (r) { var v = r.slice(0, w).map(function (x) { return x === null || x === undefined ? '' : String(x); }); while (v.length < w) v.push(''); return v; });
-  var rg = store_rangeGrow_(sh, at, n, w), typed = store_typedRows_(vals, read.types);
+  var rg = store_rangeGrow_(sh, at, n, w, read.maxRows), typed = store_typedRows_(vals, read.types);
   if (read.types) rg.setNumberFormats(typed.formats); else rg.setNumberFormat('@');
   rg.setValues(read.types ? typed.values : vals);
   var tFlush = Date.now();
