@@ -23,7 +23,7 @@ test('before it loads: plain titles at the page heading level; loads section-men
   await expect(page.locator('#signInBtn')).toBeEnabled();
   expect(await call(page)).toBe(PLAIN);
   await expect(page.locator('#tkBox select#tkSel[data-sm]')).toBeAttached();
-  await expect(page.locator('#tkBox h2.cg')).toHaveText(['Alpha & <b> 5', 'Beta 0']);
+  await expect(page.locator('#tkBox h2.cg')).toHaveText(['Alpha & <b> 5', 'Beta']); // a count of 0 shows no pill (house rule)
   await expect(page.locator('#tkBox h2.cg .cnt.need')).toHaveCount(1);
   await expect(page.locator('#tkBox [data-sm-back="tk"]')).toHaveCount(2);
   await expect(page.locator('#tkBox [data-smf]')).toHaveCount(0);
@@ -226,3 +226,17 @@ test('a page with its own select rule keeps it: the default box weighs nothing',
   const s = await page.locator('#smSel').evaluate((e) => { const c = getComputedStyle(e); return [c.borderTopWidth, c.borderTopStyle, c.borderTopColor, c.borderTopLeftRadius]; });
   expect(s).toEqual(['2px', 'dashed', 'rgb(9, 9, 9)', '3px']);
 });
+
+// The overseer (19 Dec 2026): on a real hub page a 0-count group shows no ring, and its heading is as tall as a counted one.
+for (const [hub, ready] of [['factory/', '#signInBtn'], ['enquiries/', '#view [data-action="signin"]']]) {
+  test(`${hub}: a group with a count of 0 shows no pill and keeps the heading height`, async ({ page }) => {
+    await page.goto(hub);
+    await expect(page.locator(ready)).toBeEnabled();
+    await call(page);
+    await expect(page.locator('#tkSel')).toBeAttached();
+    const s = await page.locator('#tkBox h2.cg').evaluateAll((hs) => hs.map((h) => [Math.round(h.getBoundingClientRect().height), getComputedStyle(h.querySelector('.cnt')).display]));
+    expect(s[1][1]).toBe('none'); // Beta: 0
+    expect(s[0][1]).not.toBe('none'); // Alpha: 5
+    expect(s[1][0]).toBe(s[0][0]);
+  });
+}
