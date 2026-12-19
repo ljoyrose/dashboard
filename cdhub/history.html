@@ -991,7 +991,7 @@ function missingSlots(from,to){
         var r=ar[x.aid]&&ar[x.aid][s];
         if(r&&(hasVal(r.min)||hasVal(r.max)||r.empty)) return;
         if(!neededOn(x.aid,d)||roomEmptyOn(unitArea(x.aid),d)) return;
-        if(d===TODAY_STR&&(s==='pm'||new Date().getHours()<12)) return;   /* still due today */
+        if(d===TODAY_STR) return;   /* still due today, AM and PM (owner 19 Dec 2026) */
         out.push({day:d,u:x.aid,slot:s});
       });
     });
