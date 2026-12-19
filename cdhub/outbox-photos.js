@@ -44,7 +44,7 @@
     if (!pj) return;
     if (t.hasAttribute('data-outbox-photo-open')) { ROUND_FOCUS = { area: pj.area, what: 'temp', slot: pj.slot, th: pj.th || '' }; CD._roundDate = pj.date; go('round'); return; }
     if (t.hasAttribute('data-outbox-photo-join')) { var nr = near(pj); if (nr) { pj.fromId = nr.id; pj.date = nr.date; pj.th = nr.th; pqPut(pj); Promise.resolve(PQ_BUSY).then(pqRun); hubBoxDraw(); } return; }   // stored at once (a send under way may finish it first); sent after that send, never a minute later
-    if (t.hasAttribute('data-outbox-photo-aside')) { pj.aside = new Date().toISOString(); pqPut(pj); pqRedraw(pj); }   // the Round slot is free again too
+    if (t.hasAttribute('data-outbox-photo-aside')) { pj.aside = new Date().toISOString(); pj.why = 'removed'; pqPut(pj); pqRedraw(pj); }   // the Round slot is free again too; removed by the person: Send again never takes it
   }
   root.BLDOutboxPhotos = { rows: rows, near: near, click: click };
 }(typeof self !== 'undefined' ? self : this));

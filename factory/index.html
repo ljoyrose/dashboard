@@ -72,7 +72,7 @@
   .sbox .ti { color: var(--muted); font-size: 16px; }
   .sbox input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-body); padding: 4px 0; }
   .sbox input::-webkit-search-cancel-button { cursor: pointer; }
-  .fin, .ask input, .ask select { font: inherit; font-size: var(--fs-body); color: var(--ink); background: var(--surface); border: 1px solid var(--ctl); border-radius: var(--radius); padding: 6px 12px; min-height: 36px; }
+  .fin, .ask input, .ask select, [data-sm] { font: inherit; font-size: var(--fs-body); color: var(--ink); background: var(--surface); border: 1px solid var(--ctl); border-radius: var(--radius); padding: 6px 12px; min-height: 36px; }
   .fin { width: 100%; }
   textarea.fin { min-height: 72px; resize: vertical; }
 
@@ -396,6 +396,8 @@
 (function () {
   'use strict';
   var CFG = window.DASH_CONFIG, CLIENT_ID = CFG.clientId, SCOPE = CFG.scopes.read, WRITE = CFG.scopes.write;
+  // The owner's ClickUp key, from config: no owner names in code (19 Dec 2026).
+  var OWN = String((CFG.money || {}).owner || '').split('@')[0].toLowerCase(), OWNC = OWN.charAt(0).toUpperCase() + OWN.slice(1);
   var FC = CFG.factory || {};
   var F = { logs: FC.logsFolderId, requests: FC.requestsFolderId, state: 'af-state.json' };
   var REFRESH_MS = 5 * 60 * 1000;
@@ -430,7 +432,7 @@
       if (!next[k] || n < next[k].n) next[k] = { n: n, t: t };
     });
     var sendIds = Object.keys(next).map(function (k) { return next[k].t.id; });
-    return all.filter(function (t) { return isOpen(t) && t.tags.indexOf('lisa-done') < 0 && t.tags.indexOf('queued') < 0 && (t.tags.indexOf('who-lisa') >= 0 || sendIds.indexOf(t.id) >= 0); })
+    return all.filter(function (t) { return isOpen(t) && t.tags.indexOf(OWN + '-done') < 0 && t.tags.indexOf('queued') < 0 && (t.tags.indexOf('who-' + OWN) >= 0 || sendIds.indexOf(t.id) >= 0); })
       .sort(function (a, b) { return (/^blocked$/i.test(a.status) ? 1 : 0) - (/^blocked$/i.test(b.status) ? 1 : 0); });
   }
   function decisions() { return (S.lists.decisions || []).filter(function (t) { return isOpen(t) && t.tags.indexOf('queued') < 0; }); }
@@ -542,7 +544,7 @@
       '<div class="pills" style="margin-top:12px">' + t.tags.filter(function (g) { return /^(who-|leak|paid|sen)/.test(g); }).map(function (g) { return '<span class="pill">' + esc(g) + '</span>'; }).join('') + '</div>' +
       '<div id="codes" class="codes"><span class="q">…</span></div>' +
       '<div class="l3" id="cardMarks"><a class="mark" href="' + esc(t.url) + '" target="_blank" rel="noopener" aria-label="Open in ClickUp" title="ClickUp">' + CU_MARK + '</a><span class="grow"></span>' + linkStrip(t, false) + '<button class="ico' + (cardAsk ? ' on' : '') + '" type="button" data-action="cardask" aria-label="Ask"><i class="ti ti-pencil"></i></button></div>' +
-      linkGroups(t) + (addLink && addLink.id === t.id ? linkForm() : '') + (cardAsk ? '<form class="ask" data-ask="' + esc(t.id) + '"><input name="text" aria-label="Ask" required><select name="to" aria-label="Who"><option value="claude">Claude</option><option value="grok">Grok</option></select><button class="btn" type="submit" aria-label="Send"><i class="ti ti-send"></i></button></form><div id="askNote" class="muted"></div>' : '') + waiting(t) + launchAsk(t) +
+      linkGroups(t) + (addLink && addLink.id === t.id ? linkForm() : '') + (cardAsk ? '<form class="ask" data-ask="' + esc(t.id) + '"><input name="text" aria-label="Ask" required><select name="to" aria-label="Who"><option value="claude">Helper</option><option value="grok">Grok</option></select><button class="btn" type="submit" aria-label="Send"><i class="ti ti-send"></i></button></form><div id="askNote" class="muted"></div>' : '') + waiting(t) + launchAsk(t) +
       '<div class="strip">' + STAGES.map(function (_, i) { return '<i class="' + (n !== null && i < n ? 'd' : i === n ? 'c' : '') + '"></i>'; }).join('') + '</div>';
     STAGES.forEach(function (name, i) {
       var cls = n !== null && i < n ? 'd' : i === n ? 'c' : '';
@@ -558,7 +560,7 @@
           (none ? '<span class="ck" data-ck="none">' + none + ' not run</span>' : '') : '<span class="nr">not recorded</span>') + '</span></div>';
       if (isOpenRow) {
         // The template's rule lines (53 on Step 6) sit in a closed fold; prompts stay in view.
-        html += mineLines.length ? '<div class="clines">' + lines.map(function (x) { return row(x, x.tags.indexOf('who-lisa') >= 0 ? 'do' : 'view'); }).join('') + (i === 6 ? '<ul class="lines">' + sendsFor(t) + '</ul>' : '') + '</div>' :
+        html += mineLines.length ? '<div class="clines">' + lines.map(function (x) { return row(x, x.tags.indexOf('who-' + OWN) >= 0 ? 'do' : 'view'); }).join('') + (i === 6 ? '<ul class="lines">' + sendsFor(t) + '</ul>' : '') + '</div>' :
           (lines.length ? '<details class="arch fold" data-fold="' + i + '"><summary>' + lines.length + ' rule lines</summary><ul class="lines">' + lines.map(function (x) {
             var who = (x.tags.filter(function (g) { return /^who-/.test(g); })[0] || '').replace('who-', '');
             return '<li>' + ic(isOpen(x) ? 'dot' : 'tick') + esc(x.name.replace(/^(TEST-)?[^·]+ · /, '').replace(/^\d\s·\s/, '')) + '<span class="who">' + esc(who) + '</span></li>';
@@ -673,8 +675,8 @@
   function overdue(t) { return t.due && t.due < dayStart(0) && isOpen(t); }
   function soon(t) { return t.due && t.due >= dayStart(0) && t.due < dayStart(3) && isOpen(t); }   // due today or in the next 2 days: amber ring
   function whoOf(t) {
-    var w = t.tags.filter(function (g) { return /^who-/.test(g); }).map(function (g) { return { lisa: 'Lisa', grok: 'Grok', claude: 'Claude' }[g.slice(4)] || g.slice(4); });
-    (t.who || []).forEach(function (u) { var n = /grok/i.test(u) ? 'Grok' : /lisa|joyaa/i.test(u) ? 'Lisa' : /ukdoodles|claude/i.test(u) ? 'Claude' : u; if (w.indexOf(n) < 0) w.push(n); });
+    var w = t.tags.filter(function (g) { return /^who-/.test(g); }).map(function (g) { return g.slice(4) === OWN ? 'Owner' : { grok: 'Grok', claude: 'Helper' }[g.slice(4)] || g.slice(4); });
+    (t.who || []).forEach(function (u) { var n = /grok/i.test(u) ? 'Grok' : OWN && u.toLowerCase().indexOf(OWN) >= 0 ? 'Owner' : /ukdoodles|claude/i.test(u) ? 'Helper' : u; if (w.indexOf(n) < 0) w.push(n); });
     return w;
   }
   function typeIcon(t) {
@@ -743,7 +745,7 @@
       kind === 'decide' ? '<button class="btn yes" type="button" data-act="yes" data-id="' + esc(t.id) + '" aria-label="Yes"><i class="ti ti-check"></i></button><button class="btn no" type="button" data-act="no" data-id="' + esc(t.id) + '" aria-label="No"><i class="ti ti-x"></i></button>' :
       kind === 'do' ? '<button class="btn yes" type="button" data-act="done" data-id="' + esc(t.id) + '" aria-label="Done"><i class="ti ti-check"></i></button>' : '';
     // Status: an icon in ClickUp's colour, shown only when it isn't plain "to do".
-    var SI = { 'to do': 'circle-dashed', doing: 'progress', 'waiting lisa': 'player-pause', blocked: 'hand-stop', done: 'circle-check', cancelled: 'circle-x' };
+    var SI = { 'to do': 'circle-dashed', doing: 'progress', blocked: 'hand-stop', done: 'circle-check', cancelled: 'circle-x' }; SI['waiting ' + OWN] = 'player-pause';
     var stat = t._k === 'apps' || /^to do$/i.test(t.status) ? '' : '<button class="ico" type="button" data-panel="status" data-id="' + esc(t.id) + '" aria-label="Status ' + esc(cap(t.status)) + '" title="' + esc(cap(t.status)) + '" style="color:' + esc(t.color || 'inherit') + '"><i class="ti ti-' + (SI[String(t.status).toLowerCase()] || 'circle') + '"></i></button>';
     var icons = iconsOf(t, kind).map(function (x) { return '<button class="ico' + (openPanel && openPanel.id === t.id && openPanel.k === x[0] ? ' on' : '') + '" type="button" data-panel="' + x[0] + '" data-id="' + esc(t.id) + '" aria-label="' + x[2] + '" style="--hc:var(--ljr-' + x[4] + '-icon)">' + x[1] + (x[3] ? '<i class="new"></i>' : '') + '</button>'; }).join('');
     var mineQ = asked[t.id] ? '<div class="why q">✎ ' + esc(asked[t.id].text) + ' · ✓ ' + hm(asked[t.id].at) + '</div>' : '';
@@ -767,7 +769,7 @@
    *   #/do?app=links&kind=send   #/me   #/app/links   #/item/<ClickUp task id>
    */
   var KINDS = [['send', 'send', 'Send'], ['decide', 'scale', 'Decide'], ['do', 'square-check', 'Do'], ['test', 'flask', 'Test'], ['research', 'search', 'Research'], ['fix', 'tool', 'Fix']];
-  var WHO = [['me', 'Lisa', 'Me'], ['claude', 'Claude', 'Claude'], ['grok', 'Grok', 'Grok']];
+  var WHO = [['me', 'Owner', 'Me'], ['claude', 'Helper', 'Helper'], ['grok', 'Grok', 'Grok']];
   var FLAGS = [['unanswered', '<i class="ti ti-hourglass"></i> Unanswered'], ['overdue', '<i class="ti ti-alert-triangle"></i> Overdue'], ['urgent', 'URGENT Urgent'], ['unflagged', 'NOFLAG Unflagged']];
   var SORTS = [['flag', 'URGENT Flag'], ['date', '<i class="ti ti-calendar"></i> Date'], ['age', '<i class="ti ti-clock"></i> Oldest'], ['new', '<i class="ti ti-sparkles"></i> Newest']];
   var BAR_TABS = /^(me|rooms|decide|do|docs|today|queue)$/;
@@ -889,7 +891,7 @@
   // One card per app (the owner, 20 Oct): the app's name once in the header, its items inside split by a thin line.
   // Cards follow the sorted items; each shows its top 3, "+N" opens the rest (remembered).
   var shownAll = loadLocal('af-open');
-  function rowKind(t, kind) { return kind === 'me' ? (t._k === 'decisions' ? 'decide' : 'do') : kind === 'mixed' ? (t._k === 'decisions' ? 'decide' : t.tags.indexOf('who-lisa') >= 0 ? 'do' : 'view') : kind; }
+  function rowKind(t, kind) { return kind === 'me' ? (t._k === 'decisions' ? 'decide' : 'do') : kind === 'mixed' ? (t._k === 'decisions' ? 'decide' : t.tags.indexOf('who-' + OWN) >= 0 ? 'do' : 'view') : kind; }
   function cards(show, slot, kind) {
     var groups = [], by = {};
     show.forEach(function (t) { var g = appOf(t); if (!by[g]) { by[g] = []; groups.push(g); } by[g].push(t); });
@@ -944,7 +946,7 @@
   // One item, opened: the link a bot sends the owner (#/item/<ClickUp id>).
   function vItem(id) {
     var t = byId(id); if (!t) return emptyBox('That item is done or gone. Nothing to do here.');
-    var kind = t._k === 'decisions' ? 'decide' : mine().indexOf(t) >= 0 || t.tags.indexOf('who-lisa') >= 0 ? 'do' : 'view';
+    var kind = t._k === 'decisions' ? 'decide' : mine().indexOf(t) >= 0 || t.tags.indexOf('who-' + OWN) >= 0 ? 'do' : 'view';
     return '<div class="card appcard" data-item="' + esc(id) + '">' + headOf(t, 4) + row(t, kind, true) + '</div>';
   }
   function vAppMenu() {
@@ -977,13 +979,13 @@
   }
   // Everyone who has open work (assigned or tagged in ClickUp), except the owner: a new person gets a pill by themselves.
   function people() {
-    var seen = ['Claude', 'Grok'];
-    allTasks().forEach(function (t) { if (isOpen(t) && t._k !== 'apps') whoOf(t).forEach(function (w) { if (w && w !== 'Lisa' && seen.indexOf(w) < 0) seen.push(w); }); });
+    var seen = ['Helper', 'Grok'];
+    allTasks().forEach(function (t) { if (isOpen(t) && t._k !== 'apps') whoOf(t).forEach(function (w) { if (w && w !== 'Owner' && seen.indexOf(w) < 0) seen.push(w); }); });
     return seen;
   }
   function queue(who) {
-    var w = decodeURIComponent(who); w = { claude: 'Claude', grok: 'Grok' }[w] || w;
-    return allTasks().filter(function (t) { return isOpen(t) && t._k !== 'apps' && (whoOf(t).indexOf(w) >= 0 || (w === 'Claude' && t._k === 'claude')); });
+    var w = decodeURIComponent(who); w = { claude: 'Helper', grok: 'Grok' }[w.toLowerCase()] || w;
+    return allTasks().filter(function (t) { return isOpen(t) && t._k !== 'apps' && (whoOf(t).indexOf(w) >= 0 || (w === 'Helper' && t._k === 'claude')); });
   }
   // 📅: Today (due today + overdue) by default; one tap for the week.
   function vToday() {
@@ -1019,7 +1021,6 @@
     if (fam && fam !== app) { var F2 = linksOf(fam); Object.keys(F2).forEach(function (k) { if (!o[k]) { o[k] = F2[k]; o['_from_' + k] = fam.name; } }); }
     return o;
   }
-  // Family: the Families list task that shares the app's fam- tag.
   function famTag(t) { return t && t.family ? 'fam-' + t.family : ((t && t.tags) || []).filter(function (g) { return /^fam-/.test(g) && g !== 'fam-alert'; })[0] || ''; }
   function famOf(app) { var g = famTag(app); if (!g || !S || !S.lists.families) return null; return S.lists.families.filter(function (f) { return f.tags.indexOf(g) >= 0; })[0] || null; }
   function famName(app) { var f = famOf(app); return f ? f.name.replace(/^TEST-/, '') : (famTag(app) ? famTag(app).slice(4) : ''); }
@@ -1137,8 +1138,8 @@
     var after = [], k = -1;
     for (var i = 0; i < L.length; i++) if (/^AFTER SEND YOU MUST/i.test(L[i])) { k = i; break; }
     if (k < 0) miss.push('After send'); else { after.push(L[k]); for (var j = k + 1; j < L.length && /^[-•*\d]/.test(L[j]); j++) after.push(L[j]); }
-    var avail = all(/^Lisa available:\s*\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2}/i)[0] || '';
-    if (t.tags.some(function (g) { return /^(security|leak)/.test(g); }) && !avail) miss.push('Lisa available');
+    var avail = all(new RegExp('^' + OWN + ' available:\\s*\\d{1,2}:\\d{2}\\s*[–-]\\s*\\d{1,2}:\\d{2}', 'i'))[0] || '';
+    if (t.tags.some(function (g) { return /^(security|leak)/.test(g); }) && !avail) miss.push(OWNC + ' available');
     var cls = all(/^Class:\s*CURRENT\s+\S.*·\s*DATA\s+\S.*·\s*TARGET\s+\S.*\(\s*\S+.*\)/i)[0] || '';
     if (!cls) miss.push('Class');
     var st = presendOf(t);
@@ -1148,7 +1149,7 @@
   // On the Sends card: the Happy Hour reading, what the owner must do after the send (with her Do lines for the same app), when she is free.
   function sendInfo(t, g) {
     var mineTags = t.tags.filter(function (x) { return /^app-/.test(x); });
-    var dos = mineTags.length ? (S.lists.work || []).filter(function (x) { return isOpen(x) && x.tags.indexOf('who-lisa') >= 0 && x.tags.some(function (y) { return mineTags.indexOf(y) >= 0; }); }) : [];
+    var dos = mineTags.length ? (S.lists.work || []).filter(function (x) { return isOpen(x) && x.tags.indexOf('who-' + OWN) >= 0 && x.tags.some(function (y) { return mineTags.indexOf(y) >= 0; }); }) : [];
     var out = (g.cls ? '<i class="ti ti-tags"></i><span>' + esc(g.cls) + '</span>' : '') + (g.hh ? '<i class="ti ti-clock"></i><span>' + esc(g.hh) + '</span>' : '') + g.after.map(function (l) { return '<i class="ti ti-alert-circle"></i><span>' + esc(l) + '</span>'; }).join('') +
       dos.map(function (x) { return '<i class="ti ti-user-check"></i><span><a href="#/item/' + esc(x.id) + '">' + esc(x.name.replace(/^TEST-/, '')) + '</a></span>'; }).join('') +
       (g.avail ? '<i class="ti ti-user"></i><span>' + esc(g.avail) + '</span>' : '');
@@ -1194,7 +1195,7 @@
     ['ROLE', 0, 'Do all its people have the same access?', ['0 no sign-in', '1 everyone the same', '2 roles with different access'], 'e.g. 2 = owner and staff see different things'],
     ['BELONG', 0, 'How many businesses can one person belong to?', ['0 none', '1 one', '2 many'], 'e.g. 2 = a handler working for several kennels'],
     ['GUEST', 0, 'Can a business let an outside person in?', ['0 no', '1 a scoped view (e.g. accountant)'], 'e.g. 1 = an inspector sees the licence pages only'],
-    ['HELP', 0, 'Can someone see the app as another person sees it?', ['0 nobody', '1 Lisa, view only, logged', '2 brand admins too, if switched on', '3 can act as the person'], 'For support: who may look through a user\'s eyes'],
+    ['HELP', 0, 'Can someone see the app as another person sees it?', ['0 nobody', '1 ' + OWNC + ', view only, logged', '2 brand admins too, if switched on', '3 can act as the person'], 'For support: who may look through a user\'s eyes'],
     ['JOIN', 0, 'Who can create an account?', ['0 invite only', "1 only through a brand's address or join link", '2 anyone signed in'], 'e.g. 1 = sign up only from a kennel\'s link'],
     ['CUST', 1, "How far into the business's customers does it go?", ['0 staff only', '1 records only', '2 customers read', '3 customers write', '4 customers pay in the app'], 'e.g. 2 = puppy buyers read their pack'],
     ['PRICE', 0, 'Same price for everyone?', ['0 no pricing', '1 one list', '2 plus a trade list', '3 a price per customer'], 'Prices the business charges its customers'],
@@ -1204,7 +1205,7 @@
     ['POST', 1, 'Can a stranger put data in without signing in?', ['0 nothing', '1 link-holders only', '2 anyone'], 'e.g. 2 = a public enquiry form'],
     ['BRAND', 0, 'Whose name is on the screen?', ['0 none', '1 one brand', '2 a brand per business'], 'e.g. 2 = each kennel\'s own name and logo'],
     ['SEND', 0, "What does the app send out to systems we don't control?", ['0 nothing', '1 users download their own data', '2 pushed out automatically'], 'e.g. 2 = posts results to a registry'],
-    ['PAY', 1, 'Does money move between parties in one chain?', ['0 none', '1 Lisa bills the business', '2 payouts within one chain (reseller or parent body)'], 'e.g. 1 = monthly subscription to you']
+    ['PAY', 1, 'Does money move between parties in one chain?', ['0 none', '1 ' + OWNC + ' bills the business', '2 payouts within one chain (reseller or parent body)'], 'e.g. 1 = monthly subscription to you']
   ];
   // [field, question, (i) example, chips or null, must answer]
   var BRIEF = [
@@ -1235,23 +1236,27 @@
       return '<button class="ch' + ((idea.a || {})[key] === o ? ' on' : '') + '" type="button" data-pick="' + esc(key) + '" data-val="' + esc(o) + '"><b>' + esc(isCode ? key + ':' + m[1] : /\d/.test(m[1]) ? m[1] : cap(m[1])) + '</b>' + esc(cap(m[2])) + '</button>';
     }).join('') + '</div>';
   }
+  // Long pages in groups (the owner, 17 Dec 2026).
   function vNew() {
     idea.a = idea.a || {};
     PARTS.forEach(function (p) { if (!p[1] && !idea.a[p[0]]) idea.a[p[0]] = '? not yet known'; });
     KILLS.forEach(function (k) { if (!idea.a[k[0]]) idea.a[k[0]] = 'no'; });
     var er = function (k) { return formErr[k] ? '<div class="ferr">' + esc(formErr[k]) + '</div>' : ''; };
-    return '<div class="card"><div class="grp" style="margin:0 0 8px"><span class="dot" style="background:var(--ljr-7)"></span>New idea</div>' +
+    var part = function (p) {
+      var opts = p[3].slice(); if (!p[1]) opts.push('? not yet known');
+      return '<div class="fq" id="q-' + p[0] + '"><p class="qt"><span class="code">' + p[0] + '</span>' + esc(p[2]) + info(p[4]) + (p[1] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + chipsFor(p[0], opts) + er(p[0]) + '</div>';
+    };
+    var at = function (c) { return PARTS.map(function (p) { return p[0]; }).indexOf(c); }, money = PARTS.slice(at('PRICE'));
+    var parts = function (a, b) { var ps = PARTS.slice(at(a), at(b)); return [ps.map(part).join(''), ps.length]; };
+    return '<div class="card"><div class="grp" style="margin:0 0 8px"><span class="dot" style="background:var(--ljr-7)"></span>New idea</div>' + DashKit.sections([['About the idea',
       '<div class="fq"><p class="qt">Name<span class="req" title="Must answer">★</span></p><input class="fin" data-f="name" value="' + esc(idea.name || '') + '" aria-label="Name" maxlength="60">' + er('name') + '</div>' +
       BRIEF.map(function (b) {
         var input = b[3] ? chipsFor(b[0], b[3]) : '<textarea class="fin" data-f="' + b[0] + '" aria-label="' + esc(b[1]) + '" rows="2">' + esc(idea[b[0]] || '') + '</textarea>';
         return '<div class="fq"><p class="qt">' + esc(b[1]) + info(b[2]) + (b[4] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + input + er(b[0]) + '</div>';
-      }).join('') +
-      PARTS.map(function (p) {
-        var opts = p[3].slice(); if (!p[1]) opts.push('? not yet known');
-        return '<div class="fq" id="q-' + p[0] + '"><p class="qt"><span class="code">' + p[0] + '</span>' + esc(p[2]) + info(p[4]) + (p[1] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + chipsFor(p[0], opts) + er(p[0]) + '</div>';
-      }).join('') +
+      }).join(''), BRIEF.length + 1], ['Who and reach'].concat(parts('TEN', 'ROLE')), ['People and access'].concat(parts('ROLE', 'PRICE')), ['Sharing and money',
+      money.map(part).join('') +
       KILLS.map(function (k) { return '<div class="fq"><p class="qt"><span class="code">' + k[0] + '</span>' + esc(k[1]) + '</p>' + chipsFor(k[0], ['no', 'yes']) + '</div>'; }).join('') +
-      '<div class="fq"><p class="qt"><i class="ti ti-pencil" aria-hidden="true"></i></p><textarea class="fin" data-f="note" aria-label="Note">' + esc(idea.note || '') + '</textarea></div>' +
+      '<div class="fq"><p class="qt"><i class="ti ti-pencil" aria-hidden="true"></i></p><textarea class="fin" data-f="note" aria-label="Note">' + esc(idea.note || '') + '</textarea></div>', money.length + KILLS.length + 1]], { id: 'newidea', head: 'h2' }, render) +
       '<div class="frow"><span class="muted">' + esc(formNote) + '</span><button class="btn yes" type="button" data-action="sendidea" aria-label="Send"><i class="ti ti-check"></i></button></div></div>';
   }
   function sendIdea() {
@@ -1531,7 +1536,7 @@
       ['Copy shows only when the task carries: Last turn (today), Prediction + Simulation links, Happy Hour (read in the last 15 min), AFTER SEND YOU MUST, Class, and the checker stamp "presend: READY sha256:… <today>".',
        'The stamp is written by the pre-send checker. Any edit to the text changes its SHA-256: Copy refuses text that does not match the stamp.',
        'NOT READY lists what failed or did not run. Nothing that was not run counts as a pass.',
-       'Leak or security sends also need "Lisa available".'].map(function (x) { return '<li>' + ic('dot') + esc(x) + '</li>'; }).join('') + '</ul></details></div>';
+       'Leak or security sends also need "' + OWNC + ' available".'].map(function (x) { return '<li>' + ic('dot') + esc(x) + '</li>'; }).join('') + '</ul></details></div>';
   }
   // Under the Do list: the way into Prompts (no extra bottom tab).
   function doFoot() { var n = sendsAll().filter(isOpen).length; return n ? '<p class="muted" style="margin:0"><a href="#/prompts" data-prompts-link><i class="ti ti-send"></i> Prompts ' + cnt(n) + '</a></p>' : ''; }

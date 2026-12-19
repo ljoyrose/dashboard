@@ -134,7 +134,6 @@
   details.tdet dd { margin: 0; overflow-wrap: anywhere; }
   details.tdet ol { margin: 6px 0 0; padding-left: 20px; font-size: var(--fs-small); }
   details.tdet .owner-step { margin: 8px 0 0; font-size: var(--fs-small); font-weight: 600; }
-  /* DNS & Email cards (#/mail) */
   .mailc { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; min-width: 0; overflow-wrap: anywhere; }
   .mailc .m { font-size: var(--fs-small); color: var(--muted); margin: 0; }
   .mfaults { margin: 0; padding-left: 20px; font-size: var(--fs-body); }
@@ -224,7 +223,6 @@
   function ukDate(s) { var d = E.parseDay(s); return d === null ? String(s || '') : new Date(d).toISOString().slice(0, 10).split('-').reverse().join('/'); }
   function today() { return new Date(); }
 
-  /* ---------- reading ---------- */
   function load() {
     if (example && token) { rows = EXAMPLE.slice(); extra.Traffic = EXAMPLE_TRAFFIC.slice(); extraMissing.Traffic = false; loaded = true; banner('Example rows: sheet not set up yet.', true); return render(); }
     if (!token) { loaded = false; if (example) banner('Example rows after sign-in: the RR_WEB-ESTATE sheet is not set up yet, so nothing is read or sent.', true); return render(); }
@@ -264,7 +262,6 @@
     });
   }
 
-  /* ---------- views ---------- */
   function needsLook(r) { return E.rank(r, today()) <= 2 || E.emailProblems(r).length > 0; }
   function inView(list) {
     if (view === 'look') return list.filter(needsLook);
@@ -518,10 +515,14 @@
     var al = view === 'look' && !sk && !kk ? alertsCard(list) : '';
     var h = '<p class="needs">' + title + '</p>' + (hint ? '<p class="hint">' + hint + '</p>' : '') + (view === 'all' ? addBox() : '') + tiles(list) + filterRow() + al;
     if (!shown.length) return h + (al ? '' : '<div class="card" data-empty-one><p class="empty">' + (sk || kk || Object.keys(filters).length ? 'Nothing here' : view === 'look' ? 'Nothing needs you' : rows.length ? 'Nothing here' : 'No properties yet.') + '</p></div>');
-    E.groupRows(shown, today()).forEach(function (g) {
-      h += '<p class="grp">' + esc(g.name) + '<span class="sr"> · </span><span class="cnt">' + g.rows.length + '</span></p><div class="card" data-group="' + esc(g.name) + '">' + g.rows.map(prop).join('') + '</div>';
-    });
-    return h;
+    // Long pages in groups (the owner, 17 Dec 2026).
+    var byCo = function (list) { return E.groupRows(list, today()).map(function (g) {
+      return '<p class="grp">' + esc(g.name) + '<span class="sr"> · </span><span class="cnt">' + g.rows.length + '</span></p><div class="card" data-group="' + esc(g.name) + '">' + g.rows.map(prop).join('') + '</div>';
+    }).join(''); };
+    var by = {}, look = view === 'look', names = look ? ['Down or blocked', 'Expiring', 'Email'] : ['Needs a look', 'OK'];
+    shown.forEach(function (r) { var k = E.rank(r, today()), n = names[look ? (k === 1 ? 1 : k < 3 ? 0 : 2) : needsLook(r) ? 0 : 1]; (by[n] = by[n] || []).push(r); });
+    names = names.filter(function (n) { return by[n]; });
+    return h + ((look || view === 'all') && names.length > 1 ? DashKit.sections(names.map(function (n) { return [n, byCo(by[n]), by[n].length]; }), 0, render) : byCo(shown));
   }
   // DNS & Email (#/mail): one card per mail domain, faults first. Read only: the fix lines are the owner-only DNS changes.
   // #/mail?d=<domain> shows one domain, so the back button returns to the full list.
@@ -530,7 +531,7 @@
   function tabLine(name) {
     var t = mailTabs[name];
     if (t.state === 'ok') return '';
-    var w = t.state === 'missing' ? 'not set up yet: Lisa OKs it first' : t.state === 'bad-header' ? t.problem : t.state === 'error' ? 'could not be read: ' + t.problem : 'not yet read';
+    var w = t.state === 'missing' ? 'not set up yet: the owner OKs it first' : t.state === 'bad-header' ? t.problem : t.state === 'error' ? 'could not be read: ' + t.problem : 'not yet read';
     return '<p class="hint" data-mail-tab="' + esc(name) + '" data-state="' + t.state + '">' + esc(name) + ' tab: ' + esc(w) + '.</p>';
   }
   function mailCards(list) { return M && M.domainCards ? M.domainCards(list, mailTabs['Mail map'].rows, mailTabs['Mail switch'].rows, today()) : []; }
@@ -538,7 +539,7 @@
     var cards = mailCards(list), one = domOf(), all = esc(E.filterHash('mail', filters));
     if (one) cards = cards.filter(function (c) { return c.domain === one; });
     var bad = cards.filter(function (c) { return c.faults.length; }).length;
-    var h = '<p class="needs">DNS &amp; Email</p><p class="hint">' + (one ? 'One domain. <a href="' + all + '">Show all</a>' : 'Read only. Every fix here is a Lisa-only DNS change, made by hand.') + '</p>' +
+    var h = '<p class="needs">DNS &amp; Email</p><p class="hint">' + (one ? 'One domain. <a href="' + all + '">Show all</a>' : 'Read only. Every fix here is an owner-only DNS change, made by hand.') + '</p>' +
       tabLine('Mail map') + tabLine('Mail switch') + filterRow();
     if (!cards.length) return h + '<div class="card" data-empty-one><p class="empty">' + (one ? 'Nothing here' : 'No mail domains yet.') + '</p></div>';
     h += '<p class="grp">Domains<span class="sr"> · </span><span class="cnt" data-mail-faulty="' + bad + '">' + cards.length + '</span></p>';
@@ -550,7 +551,7 @@
         '<div class="badges">' + c.checks.map(function (k) { return '<span class="badge' + lv[k.level] + '" data-check="' + k.id + '" data-level="' + k.level + '"><b>' + k.name + '</b>' + esc(k.value) + '</span>'; }).join('') + '</div>' +
         '<p class="m" data-switch="' + esc(c.progress.cls) + '"' + (c.progress.step ? ' data-step="' + c.progress.step + '"' : '') + '>Move to Workspace: ' + esc(c.progress.text) + '</p>' +
         (c.faults.length ? '<ul class="mfaults">' + c.faults.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' : '') +
-        (c.fix ? '<div class="mfix" data-fix><b>Lisa-only DNS change</b>' + c.fix.split('\n').map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' : '') +
+        (c.fix ? '<div class="mfix" data-fix><b>Owner-only DNS change</b>' + c.fix.split('\n').map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' : '') +
         (c.chains.length ? '<div class="mmap"><b>Mail map</b>' + c.chains.map(function (x) { return '<p class="' + (x.flag ? 'flag' : '') + '" data-hop="' + esc(x.address) + '">' + esc(x.text) + '</p>'; }).join('') + '</div>' : '') +
         '</div>';
     }).join('');
@@ -582,7 +583,6 @@
     $('view').innerHTML = page();
   }
 
-  /* ---------- taps ---------- */
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button, a, summary'); if (!t) return;
     var a = t.getAttribute('data-action');

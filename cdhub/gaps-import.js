@@ -166,7 +166,7 @@
       var miss = [room, dog, lit, it].filter(function (p) { return p.why; })[0];
       if (miss) { x.why = miss.why; return; }
       if (t.target === 'none') { site.push({ x: x, job: t.type_key, outcome: x.word, note: note }); return; }
-      var f = { check_type_id: t.id, outcome: oc, how_recorded: 'import', happened_at: iso + 'T12:00:00Z' };
+      var f = { check_type_id: t.id, outcome: oc, how_recorded: 'import', happened_at: Cal.noonOrNow(v, iso) };
       if (t.target === 'area' || t.target === 'either' || t.target === 'optional') { if (room.hit) f.area_id = room.hit.id; }
       if (t.target === 'dog' || t.target === 'either' || t.target === 'optional' || Due.perDogRoom(t)) { if (dog.hit) f.subject_id = dog.hit.id; }
       if (t.target === 'litter' || t.target === 'optional') { if (lit.hit) f.litter_id = lit.hit.id; }
@@ -218,7 +218,7 @@
       x.who = dog.hit.name || dog.hit.id;
       var pt = v.presenceType(iso) || (v.ownerImport && v.presenceFirst ? beforeStart(v.presenceFirst(), iso) : null);
       if (!pt) { x.why = 'Present is not set up for that day'; return; }
-      var f = { check_type_id: pt.id, subject_id: dog.hit.id, item: w, outcome: 'recorded', happened_at: iso + 'T12:00:00Z', how_recorded: 'import' };
+      var f = { check_type_id: pt.id, subject_id: dog.hit.id, item: w, outcome: 'recorded', happened_at: Cal.noonOrNow(v, iso), how_recorded: 'import' };
       if (room.hit) f.area_id = room.hit.id;
       if (note) f.note = note;
       if (daysOld(v, iso) >= 7) f.confirm_unusual = 'yes';
