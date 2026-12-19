@@ -142,11 +142,15 @@ function usabilityInPage(rootSel, opts) {
   // touch: house buttons side by side want the 8px gap
   const tapsT = [...root.querySelectorAll('button, a.btn, a.cb, label.btn, [role="button"]')].filter((e) => shown(e));
   const sideLine = (e) => { const cs = getComputedStyle(e); return parseFloat(cs.borderLeftWidth) > 0 || parseFloat(cs.borderRightWidth) > 0; };
-  // covered at its centre by something else (a fixed bar over a row that scrolls under it, 17 Dec 2026): not a button a finger
-  // can reach beside another, so the pair is not "touching". Off the screen it cannot be told, so it counts as shown.
-  const covered = (e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
-    const t = document.elementFromPoint(x, y); return !!t && !e.contains(t) && !(e.labels && [...e.labels].some((l) => l.contains(t))); };
+  // Covered where they face each other (a fixed bar over a row that scrolls under it, 17 Dec 2026): not two buttons a finger
+  // can reach side by side, so the pair is not "touching". Looked at on the two facing edges, at the same heights, not the
+  // centres: a bar over both centres or a clip can leave the facing edges in reach (Bugbot on #1521, 19 Dec 2026). A point
+  // off the screen cannot be told, so it counts as shown.
+  const hit = (e, x, y) => { if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return true;
+    const t = document.elementFromPoint(x, y); return !!t && (e.contains(t) || !!(e.labels && [...e.labels].some((l) => l.contains(t)))); };
+  const reach = (a, ra, b, rb) => { const ax = rb.left >= ra.left ? ra.right - 2 : ra.left + 2, bx = rb.left >= ra.left ? rb.left + 2 : rb.right - 2;
+    const top = Math.max(ra.top, rb.top), h = Math.min(ra.bottom, rb.bottom) - top;
+    return [0.25, 0.5, 0.75].some((f) => hit(a, ax, top + h * f) && hit(b, bx, top + h * f)); };
   for (let i = 0; i < tapsT.length; i++) {
     const a = tapsT[i], ra = a.getBoundingClientRect();
     for (let k = i + 1; k < tapsT.length; k++) {
@@ -156,7 +160,7 @@ function usabilityInPage(rootSel, opts) {
       const gap = rb.left >= ra.left ? rb.left - ra.right : ra.left - rb.right;
       if (gap < -1 || gap >= 4) continue;
       if (!sideLine(a) && !sideLine(b)) continue;   // one joined control, drawn as one
-      if (covered(a) || covered(b)) continue;
+      if (!reach(a, ra, b, rb)) continue;
       add('touch', b, Math.round(gap * 10) / 10 + 'px from ' + name(a) + ' "' + text(a) + '"');
     }
   }

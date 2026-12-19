@@ -26,3 +26,25 @@ test('usability guard: the same pair 0.8px apart with nothing over it is still f
   await p.setContent(page(false));
   expect(await touch(p)).toEqual(['Animals: 0.8px from button "Adult 3"']);
 });
+
+// Bugbot on #1521 (19 Dec 2026): a bar over both centres can leave the facing edges in reach, and an overflow clip can hide a
+// centre while the edge beside the neighbour shows. The rule looks at the facing edges, so those pairs are still found.
+test('usability guard: a bar over both centres but not the facing edges: the touching pair is still found', async ({ page: p }) => {
+  await p.setViewportSize({ width: 412, height: 800 });
+  await p.setContent(`<!doctype html><html><body style="margin:0;height:2000px"><main id="main">
+    <button style="${B};position:absolute;left:40px;top:700px">Left</button>
+    <button style="${B};position:absolute;left:120.8px;top:700px">Right</button>
+    <div style="position:fixed;left:0;width:72px;top:690px;height:64px;background:#fff;z-index:5"></div>
+    <div style="position:fixed;left:150px;width:262px;top:690px;height:64px;background:#fff;z-index:5"></div>
+  </main></body></html>`);
+  expect(await touch(p)).toEqual(['Right: 0.8px from button "Left"']);
+});
+
+test('usability guard: a button clipped by its box at the centre but showing beside its neighbour is still found', async ({ page: p }) => {
+  await p.setViewportSize({ width: 412, height: 800 });
+  await p.setContent(`<!doctype html><html><body style="margin:0"><main id="main">
+    <button style="${B};position:absolute;left:40px;top:100px">Left</button>
+    <div style="position:absolute;left:120.8px;top:100px;width:20px;height:44px;overflow:hidden"><button style="${B}">Right</button></div>
+  </main></body></html>`);
+  expect(await touch(p)).toEqual(['Right: 0.8px from button "Left"']);
+});
