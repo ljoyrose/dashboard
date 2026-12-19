@@ -8863,9 +8863,12 @@ function pageCompliance(){
 }
 /* long page in groups (owner 17 Dec 2026): drawn at once; the Show select fills its slot later, no redraw */
 var SMW={};
-function secSlot(id,L,o){ SMW[id]=[L,o]; if(window.SectionMenu) return SectionMenu.jump(L,Object.assign({id:id+'Sel'},o));
- gapsLoad('../section-menu.js','SectionMenu').then(function(M){ if(M) Object.keys(SMW).forEach(function(k){ var s=document.querySelector('[data-sm-slot="'+k+'"]'); if(s&&!s.firstChild) s.innerHTML=M.jump(SMW[k][0],Object.assign({id:k+'Sel'},SMW[k][1])); }); });
- return ''; }
+function secSlot(id,L,o){ SMW[id]=[L,o]; if(window.SectionMenu) return SectionMenu.jump(L,Object.assign({id:id+'Sel'},o)); secFill(); return ''; }
+/* a failed load says so, with Try again (19 Dec 2026) */
+function secFill(){ gapsLoad('../section-menu.js','SectionMenu').then(function(M){ for(var k in SMW){ var s=document.querySelector('[data-sm-slot="'+k+'"]'); if(s&&(!s.firstChild||s.querySelector('[data-sm-retry]')))
+ s.innerHTML=M?M.jump(SMW[k][0],Object.assign({id:k+'Sel'},SMW[k][1])):'<p class="mut">The menu did not load. <button type="button" class="btn" data-sm-retry>Try again</button></p>'; } }); }
+document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-sm-back],[data-sm-retry]'),s; if(!b) return; if(b.hasAttribute('data-sm-retry')) return secFill();
+ if(!window.SectionMenu&&(s=document.querySelector('[data-sm-slot="'+b.getAttribute('data-sm-back')+'"]'))){ s.scrollIntoView(); if(s=s.querySelector('button')) s.focus(); } });
 function cntPill0(c){ return '<span class="cnt'+(String(c).length>2?' wide':'')+'">'+c+'</span>'; }
 function compGroups(G,id){ id=id||'cg'; var n=function(x){ var t=0; String(x).replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ t+=+d; }); return t; };
  return '<div data-sm-slot="'+id+'">'+secSlot(id,G.map(function(g,i){ return [g[0],'#'+id+(i+1)]; }))+'</div>'
