@@ -173,10 +173,14 @@
       var today = c.today(), types = (typesRead.rows || []).filter(function (t) { return String(t.type_key || '').indexOf('round.') !== 0 && t.target !== 'item'; }), inForce = BLDDue.jobsInForce(types, today), byKey = {}, keyOf = BLDDue.familyKeyOf ? BLDDue.familyKeyOf(types, today) : {};
       inForce.forEach(function (t) { byKey[t.type_key] = t; });
       types.forEach(function (t) { if (!keyOf[t.id]) keyOf[t.id] = t.type_key; });
-      /* today's lines for a job, newest first; a corrected line gives way to its correction */
+      /* today's lines for a job, newest first; a corrected line gives way to its correction, and a Not needed and its Undo
+         (outcome needed, note_for_id the marker) both drop out, as if neither was saved (1.5.89) */
       function todays(key) {
         var replaced = {};
-        logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = true; });
+        logs.forEach(function (l) {
+          if (l.corrects_id) replaced[l.corrects_id] = true;
+          if (l.outcome === 'needed') { replaced[l.id] = true; if (l.note_for_id) replaced[l.note_for_id] = true; }
+        });
         return logs.filter(function (l) { return !replaced[l.id] && keyOf[l.check_type_id] === key && BLDDue.londonDate(l.happened_at || l.taken_at) === today && String(l.item || '').indexOf('[activity] ') !== 0; })   // a plan activity is not today's tick
           .sort(function (a, b) { return String(b.taken_at).localeCompare(String(a.taken_at)); });
       }
@@ -597,7 +601,8 @@
       /* one dog in a tick list: a dog with a line today shows a tick and the time */
       function dogRow(box, label, line) {
         var kids = [box, h('span', { text: label || '' })];
-        if (line) kids.push(h('span', { class: 'dog-done', html: line._queued ? '' : BLDDone.TICK }), h('span', { class: 'dog-at', text: line._queued ? 'Waiting' : BLDDone.hhmm(line.taken_at) }));
+        if (line) kids.push(line.outcome === 'not_needed' ? h('span', { class: 'dog-done', 'data-nn': '1', text: 'Not needed' }) : h('span', { class: 'dog-done', html: line._queued ? '' : BLDDone.TICK }),
+          h('span', { class: 'dog-at', text: line._queued ? 'Waiting' : BLDDone.hhmm(line.taken_at) }));   // not needed: never a tick (1.5.89)
         return h('label', { class: 'job-dog' }, kids);
       }
 
