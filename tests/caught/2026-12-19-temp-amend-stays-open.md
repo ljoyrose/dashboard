@@ -1,0 +1,1 @@
+| 19 Dec 2026 | After a saved temperature amend on The round the form stayed open, so min and max showed twice with the reason, Why and a grey Send still there | "a saved amend closes the form: the numbers show once" (tests/mocked/cdhub-temp-amend-collapse.spec.js) |

@@ -63,8 +63,8 @@ test('owner Correct saved direct shows Corrected and replaces the reading in pla
   await msg.locator('.tc-min').fill('17.5');
   await msg.locator('.tc-why').fill('misread the dial');
   await msg.getByRole('button', { name: 'Send amendment' }).click();
-  await expect(msg.locator('.tc-msg')).toContainText('Amended');
-  await expect(msg.locator('.tc-msg')).not.toContainText('waiting');
+  await expect(msg.locator('.tc-hist')).toContainText('Amended');
+  await expect(msg).not.toContainText('waiting');
   await expect(mn).toHaveValue('17.5');
   await expect(mx).toHaveValue('23.0');
   const c = sent.find((b) => b.action === 'correct');
@@ -126,7 +126,7 @@ test('Amend with an empty Why sends a correcting row with corrects_id and says w
   await msg.getByRole('button', { name: 'Amend' }).click();
   await msg.locator('.tc-max').fill('19.3');
   await msg.getByRole('button', { name: 'Send amendment' }).click();   // no Why typed
-  await expect(msg.locator('.tc-msg')).toContainText(/Amended: max 19\.0 \u2192 19\.3 at \d\d:\d\d/);
+  await expect(msg.locator('.tc-hist')).toContainText(/Amended: max 19\.0 \u2192 19\.3 at \d\d:\d\d/);
   const c = sent.find((b) => b.action === 'correct');
   expect(c).toMatchObject({ table: 'area_reading', corrects_id: 'rd-' + (sent.indexOf(saved) + 1), reason: '' });
   expect(c.fields).toMatchObject({ min_c: '16.8', max_c: '19.3' });
@@ -168,6 +168,6 @@ test('Amend on an older reading stored as whole numbers shows them with 1 decima
   await expect(msg.locator('.tc-max')).toHaveValue('19.0');
   await msg.locator('.tc-max').fill('19.3');
   await msg.getByRole('button', { name: 'Send amendment' }).click();
-  await expect(msg.locator('.tc-msg')).toContainText('Amended');
+  await expect(msg.locator('.tc-hist')).toContainText('Amended');
   expect(sent.find((b) => b.action === 'correct').fields).toMatchObject({ min_c: '16.0', max_c: '19.3' });
 });

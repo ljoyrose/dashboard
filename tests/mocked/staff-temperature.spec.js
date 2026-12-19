@@ -112,7 +112,7 @@ test('the owner 11 Nov: an earlier reading outside the limit asks "What was done
   await page.getByLabel('Day').fill('2026-11-12');
   await page.getByLabel('Day').dispatchEvent('change');
   await page.locator('.cards .card').first().click();
-  await expect(page.getByText('Limit 10.0 to 20.0 C')).toBeVisible();
+  await expect(page.getByText('Limit 10.0 to 20.0 °C')).toBeVisible();
   await page.getByLabel('MAX').fill('14.0');
   await page.getByLabel('MIN').fill('8.5');
   await expect(page.getByText('Below the limit.')).toBeVisible();

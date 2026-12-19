@@ -66,7 +66,7 @@ for (const width of [360, 412, 600, 768, 860, 1440]) {
       await fmx.fill('14.5');
       await r.msg.locator('.tc-why').fill('misread the dial');
       await r.msg.getByRole('button', { name: 'Send amendment' }).click();
-      await expect(r.msg.locator('.tc-msg')).toContainText('Amended');
+      await expect(r.msg.locator('.tc-hist')).toContainText('Amended');
       const c = sent.find((b) => b.action === 'correct');
       expect(c.corrects_id).toBe('rd-' + (sent.indexOf(saved) + 1));
       expect(c.fields).toMatchObject({ min_c: '11.2', max_c: '14.5' });
@@ -86,7 +86,7 @@ test('the owner case, a folding phone open (600px): pm saved, then Amend, then o
   await r.msg.locator('.tc-max').fill('15.0');
   await r.msg.locator('.tc-why').fill('max typed wrong');
   await r.msg.getByRole('button', { name: 'Send amendment' }).click();
-  await expect(r.msg.locator('.tc-msg')).toContainText('Amended');
+  await expect(r.msg.locator('.tc-hist')).toContainText('Amended');
   const fixes = sent.filter((b) => b.action === 'correct');
   expect(fixes).toHaveLength(1);
   expect(fixes[0].corrects_id).toBe('rd-' + (sent.indexOf(saved) + 1));
@@ -141,7 +141,7 @@ test('signed in as the owner, every saved reading line shows Amend without typin
   await row('pm').msg.locator('.tc-max').fill('14.0');
   await row('pm').msg.locator('.tc-why').fill('max typed wrong');
   await row('pm').msg.getByRole('button', { name: 'Send amendment' }).click();
-  await expect(row('pm').msg.locator('.tc-msg')).toContainText('Amended');
+  await expect(row('pm').msg.locator('.tc-hist')).toContainText('Amended');
   const pmSaved = sent.filter((b) => b.table === 'area_reading' && b.action === 'add')[1];
   expect(sent.find((b) => b.action === 'correct').corrects_id).toBe('rd-' + (sent.indexOf(pmSaved) + 1));
   await page.evaluate(() => { window.TOKEN = ''; go('round', false); });   // staff on the same phone
