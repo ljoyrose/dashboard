@@ -337,7 +337,7 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
 
   // Issue #1512 (19 Dec 2026): #1478 added section-menu.js at the repo root and cdhub loads it as '../section-menu.js', but
   // pages.yml never copied it, so the live site answered 404 and the Compliance menu never loaded. Every root-level file a
-  // published page or script loads by a '../' path must be copied by pages.yml.
+  // published page or script loads by a '../' path (one or more levels up) must be copied by pages.yml.
   test('every root-level file a page loads as ../name is copied by pages.yml @regression', () => {
     const wf = pages();
     const copied = /cp -r ([^\n]+) _site\//.exec(wf)[1].trim().split(/\s+/);
@@ -347,7 +347,7 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     const missing = new Set();
     pagesFiles.forEach((f) => {
       const text = read(f);
-      for (const m of text.matchAll(/['"](\.\.\/[A-Za-z0-9_.-]+\.(?:js|css|json|webmanifest))['"]/g)) {
+      for (const m of text.matchAll(/['"]((?:\.\.\/)+[A-Za-z0-9_.-]+\.(?:js|css|json|webmanifest))['"]/g)) {   // ../name, ../../name (Bugbot on #1513)
         const target = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1]));
         if (!target.includes('/') && root.has(target) && !copied.includes(target)) missing.add(`${target} (loaded by ${f})`);
       }
