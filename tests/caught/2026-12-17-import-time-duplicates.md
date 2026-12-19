@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Medicines import: a file row with a time never matched a dose on file with no time (hand-saved or imported earlier), so doses already on file showed as new, ticked, and were imported twice | node test in cdhub-write/tests/meds-import.test.js: a file row with a time matches a dose on file with no time, so it is not imported twice @regression |
