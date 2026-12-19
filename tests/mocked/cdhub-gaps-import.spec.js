@@ -459,3 +459,56 @@ test('Import & export, Export: moves off site and room moves share a file, but e
   expect(lines.filter((l) => l.includes('sub-a'))).toHaveLength(1);
 });
 
+
+/* SAVE AUDIT M6 (17 Dec 2026, owner rule: never show Saved unless the save script confirmed it). The script answers
+   'queued' for a row that waits for approval and DUPLICATE for one already on file: neither is "Saved", and a refusal
+   names its row. */
+async function answerEach(page, answers) {
+  let n = 0;
+  await page.unroute(SINK);
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    const one = (rid) => Object.assign({ request_id: rid }, answers[n++ % answers.length]);
+    const body = b.action === 'add_many' ? { ok: true, result: { items: b.items.map((it) => one(it.request_id)) } } : one(b.request_id);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+}
+const QUEUED = { ok: true, result: { status: 'queued', id: 'per-q', pending_id: 'pnd-1' } };
+const DUP = { ok: false, code: 'DUPLICATE', error: 'This looks like the same entry as one already saved.' };
+const REFUSED = { ok: false, code: 'BAD_FIELD', error: 'Pretend refusal.' };
+const SAVED = { ok: true, result: { status: 'saved', id: 'new-1', at: '2026-12-01T12:00:00Z' } };
+
+test('Import a file: rows queued for approval, already on file and refused are each counted, none as Saved, and the refused row is named @regression', async ({ page, guard }) => {
+  await openGaps(page, guard);
+  await tablesOn(page, { person: true });
+  await answerEach(page, [QUEUED, DUP, REFUSED, QUEUED]);
+  await importFile(page, 'person', 'people.csv', '"People: one row per record."\nfull_name,known_as\nTEST person A,A\nTEST person B,\nTEST person C,\nTEST person D,\n');
+  await page.locator('[data-imp-go]').click();
+  const msg = page.locator('[data-imp-run-msg]');
+  await expect(msg).toHaveAttribute('data-imp-done', '');
+  await expect(msg).toContainText('Saved 0, waiting for your approval 2, already on file 1, not saved 1.');
+  await expect(msg).toContainText('row 5 (');
+  await expect(msg).not.toContainText('phone');
+  await expect(page.locator('[data-imp-bad]')).toContainText('Row 5: not saved');   // the refused row is listed, not left as ready
+});
+
+test('Import missing records: a row the script calls a duplicate is "already on file" and a refused row is "not saved", not Saved @regression', async ({ page, guard }) => {
+  await openGaps(page, guard);
+  await answerEach(page, [SAVED, DUP, REFUSED, QUEUED]);
+  await choose(page, 'daily.csv', [
+    'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id',
+    `${day(2)},Pretend room cleaned,Room 1,,,done,,,,,`,
+    `${day(3)},Pretend room cleaned,Room 1,,,done,,,,,`,
+    `${day(4)},Pretend room cleaned,Room 1,,,done,,,,,`,
+    `${day(5)},Pretend room cleaned,Room 1,,,done,,,,,`
+  ].join('\n') + '\n');
+  expect(await counts(page)).toEqual({ ready: 4, have: 0, blank: 0, bad: 0 });
+  await page.locator('[data-gaps-go]').click();
+  const msg = page.locator('[data-gaps-msg]');
+  await expect(msg).toHaveAttribute('data-gaps-done', '');
+  await expect(msg).toContainText('Saved 1, waiting for your approval 1, already on file 1, not saved 1.');
+  await expect(msg).toContainText('row ');
+  await expect(msg.locator('[data-saved]')).toHaveAttribute('data-saved', 'bad');   // not the success tick
+  await expect(page.locator('[data-gaps-preview] tr[data-state="waits"]')).toContainText('waiting for your approval');
+  await expect(page.locator('[data-gaps-preview] tr[data-state="saved"]')).toHaveCount(1);
+});

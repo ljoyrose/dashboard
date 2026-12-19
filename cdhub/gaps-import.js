@@ -348,7 +348,7 @@
       + '<li data-n="blank">Not filled in: <b>' + n.blank + '</b></li><li data-n="bad">Problem: <b>' + n.bad + '</b>' + (why ? ' <span class="mut" data-gaps-why>(' + e(why) + ')</span>' : '') + '</li></ul>'
       + '<div class="scroll"><table class="jcal-imp-t gaps-t"><thead><tr><th>Row</th><th>Date</th><th>What</th><th>Who or where</th><th></th><th></th></tr></thead><tbody>'
       + shown.map(function (x) {
-        var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? (x.why || 'already on file') : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'kept' ? 'not sent yet (kept on this phone)' : '<span class="warn">' + e(x.why) + '</span>';
+        var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? (x.why || 'already on file') : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'waits' ? 'waiting for your approval' : x.state === 'kept' ? 'not sent yet (kept on this device)' : '<span class="warn">' + e(x.why) + '</span>';
         return '<tr data-state="' + x.state + '"><td>' + x.line + '</td><td>' + e(x.iso ? (v.dmy ? v.dmy(x.iso) : x.iso) : x.date) + '</td><td>' + e(x.what) + '</td><td>' + e(x.who) + '</td><td>' + e(WORD[OUTCOME[low(x.word)]] || x.word) + '</td><td>' + (x.state === 'bad' ? st : e(st)) + '</td></tr>';
       }).join('') + '</tbody></table></div>'
       + (shown.length < rows.length ? '<p data-gaps-more>' + (rows.length - shown.length) + ' more rows checked and not shown.</p>' : '')

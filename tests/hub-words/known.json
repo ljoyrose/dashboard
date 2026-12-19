@@ -340,20 +340,12 @@
   "cdhub/checks/index.html": [
    "Daily checks are now on Jobs: one card per job, tap to tick it done."
   ],
-  "cdhub/gaps-import.js": [
-   "not sent yet (kept on this phone)"
-  ],
   "cdhub/health-check-ui.js": [
    "The photo could not be kept on this phone; add it again once it is saved.",
    "Waiting on this phone: it is sent when there is signal."
   ],
-  "cdhub/import-ui.js": [
-   "(kept on this phone, sent by itself)"
-  ],
   "cdhub/index.html": [
    "(keep this page open: the phone could not store it)",
-   "(kept on this phone, sent by itself)",
-   "(kept on this phone, sent by itself), saved",
    ", and it is too big to keep on this phone, so nothing will be sent later. Try again.",
    ". Kept on this phone.",
    "Already kept on this phone and sending: nothing new to send.",
