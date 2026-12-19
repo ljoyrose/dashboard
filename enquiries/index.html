@@ -148,7 +148,6 @@
   function money(n) { return '£' + Number(n || 0).toFixed(0); }
   function cnt(n) { return '<span class="cnt' + (n >= 100 ? ' wide' : '') + '">' + n + '</span>'; }
 
-  /* ---------- data ---------- */
   function load() {
     if (!token) { tabs = null; return render(); }
     if (EXAMPLE) { tabs = EnquiriesExamples.build(); banner('Example mode: invented rows, nothing is sent. The page reads the real list once the sheet id is in config.js.', true); return render(); }
@@ -160,7 +159,6 @@
     }).catch(function (e) { banner('Could not load: ' + e.message); });
   }
   function opts() { return { folderId: E.requestsFolderId, token: token }; }
-  // One tap: send the request file (nothing in example mode), then show the result at once from the page's own copy.
   function tap(built, done) {
     if (!built || !built.ok) return banner((built && built.error) || 'Nothing to send.');
     Req.send(opts(), built).then(function (r) {
@@ -170,7 +168,6 @@
     }).catch(function (e) { banner('Not sent: ' + e.message); });
   }
 
-  /* ---------- pieces ---------- */
   function erow(e) {
     var dnc = Core.mayContact({}, e).ok ? '' : '<span class="badge no">Do not contact</span>';
     return '<a class="erow" href="#/e/' + esc(e.key) + '" data-enq="' + esc(e.key) + '"><span class="dot" style="--c:var(--ljr-' + (BAND_DOT[e.band] || 0) + ')" aria-hidden="true"></span>' +
@@ -219,13 +216,11 @@
     }).join('') + '</div>';
   }
 
-  /* ---------- views ---------- */
   var STEP_LABEL = { enquiries: 'Enquiries', calls_booked: 'Calls booked', calls_held: 'Calls held', deposits: 'Deposits', offers: 'Offers',
     balances: 'Balances', collected: 'Collected' };
   function monthName(m) { var d = new Date(m + '-01T12:00:00Z'); return isNaN(d) ? m : d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(/\bSept\b/, 'Sep'); }
   function rateCell(r) { var t = Core.pct(r); return '<td class="n' + (r == null ? ' nodata' : '') + '" data-rate>' + t + '</td>'; }
   function hoursText(h) { return h == null ? 'no data' : h < 48 ? h + ' h' : Math.round(h / 24 * 10) / 10 + ' days'; }
-  // One month: each step with its count and the share of the step before; lost, junk, adult-dog sale, reply time.
   function monthTable(m) {
     var r = m.total, x = m.rates;
     return '<table class="rtab" data-month="' + esc(m.month) + '"><thead><tr><th>Step</th><th class="n">Count</th><th class="n">Of step before</th></tr></thead><tbody>' +
@@ -344,7 +339,6 @@
       : route.view === 'litters' ? pageLitters(v) : route.view === 'add' ? pageAdd() : route.view === 'results' ? pageResults(Core.resultsView(tabs, {})) : pageHome(v);
   }
 
-  /* ---------- taps ---------- */
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('button, a'); if (!t) return;
     var a = t.getAttribute('data-action'), act = t.getAttribute('data-act');
