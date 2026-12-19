@@ -302,3 +302,15 @@ test('sales export reads back with 0 to save', () => {
   assert.deepEqual(E.counts(back), { ready: 0, have: 1, blank: 0, bad: 0, held: 0 });
 });
 
+
+test('a time on today never goes ahead of now: a day alone before noon goes at now; a full time still to come is a problem @regression', () => {
+  // live 19 Dec 2026: rows dated today, imported at 11:04, went at 12:00 and were refused "That time is in the future."
+  const h = E.headings(S.tables.check_log);
+  const row = (at) => h.map((c) => ({ check_type_id: 'TEST-ct-1', area_id: 'TEST-area-1', outcome: 'ok', happened_at: at })[c] || '').join(',');
+  const go = (now, ats) => E.check(S, 'check_log', fill('check_log', ats.map(row)), Object.assign({}, CTX, { today: '2026-12-19', now })).rows;
+  const one = (now, at) => { const x = go(now, [at])[0]; return x.state === 'ready' ? x.fields.happened_at : x.state + ':' + x.why; };
+  const now = '2026-12-19T11:04:50.000Z';
+  assert.deepEqual(['2026-12-18', '2026-12-19', '2026-12-19T10:30:00Z', '2026-12-19T13:00:00Z'].map((at) => one(now, at)),
+    ['2026-12-18T12:00:00Z', now, '2026-12-19T10:30:00Z', 'bad:happened_at: a time still to come']);
+  assert.equal(go('2026-12-19T15:00:00.000Z', ['2026-12-19'])[0].fields.happened_at, '2026-12-19T12:00:00Z');   // after noon: noon, as before
+});

@@ -125,12 +125,13 @@
   }
 
   /** One cell by the script's type rules: {v} the value to send, or {why}. */
-  function cell(def, v, today) {
+  function cell(def, v, today, now) {
     switch (def.type) {
       case 'date': { var iso = isoOf(v); return !iso ? { why: 'date not understood (use 17/11/2026 or 2026-11-17)' } : iso > today ? { why: 'a future date' } : { v: iso }; }
       case 'datetime': {   // a day alone is kept as midday UTC; a full time needs its zone, as the script asks
-        var d2 = isoOf(v); if (d2) return d2 > today ? { why: 'a future date' } : { v: d2 + 'T12:00:00Z' };
-        return DT_RE.test(v) && !isNaN(Date.parse(v)) ? (v.slice(0, 10) > today ? { why: 'a future date' } : { v: v }) : { why: 'date not understood (use 17/11/2026 or 2026-11-17)' };
+        // today: never ahead of now (19 Dec 2026, live: refused as future), so a day alone before noon goes at now
+        var d2 = isoOf(v), nw = Date.parse(now || new Date().toISOString()); if (d2) return d2 > today ? { why: 'a future date' } : { v: Date.parse(d2 + 'T12:00:00Z') > nw ? new Date(nw).toISOString() : d2 + 'T12:00:00Z' };
+        return DT_RE.test(v) && !isNaN(Date.parse(v)) ? (v.slice(0, 10) > today ? { why: 'a future date' } : Date.parse(v) > nw + 3e5 ? { why: 'a time still to come' } : { v: v }) : { why: 'date not understood (use 17/11/2026 or 2026-11-17)' };
       }
       case 'enum': return def.values.indexOf(v) >= 0 ? { v: v } : def.values.indexOf(low(v)) >= 0 ? { v: low(v) } : { why: 'not one of: ' + def.values.join(', ') };
       case 'bool': return /^(true|yes|1)$/i.test(v) ? { v: 'true' } : /^(false|no|0)$/i.test(v) ? { v: 'false' } : { why: 'yes or no' };
@@ -214,7 +215,7 @@
           x.fields[f.name] = ids.sort().join('|'); continue;
         }
         if (!v) continue;
-        var c = cell(f.def, v, today);
+        var c = cell(f.def, v, today, ctx.now);
         if (c.why) { x.why = f.name + ': ' + c.why; return; }
         x.fields[f.name] = c.v;
       }
