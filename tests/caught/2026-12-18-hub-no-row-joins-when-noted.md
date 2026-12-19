@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A hub photo kept aside with no row joined its row only after another Undo (Bugbot on #1505) | "@regression a photo kept aside with no row joins its row as soon as the row is noted, with no Undo" (tests/mocked/cdhub-job-photo-no-row.spec.js) |

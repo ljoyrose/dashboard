@@ -16,6 +16,7 @@ for (const width of [412, 600, 860, 1440]) {
     await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
     await page.goto('cdhub/#/compliance');
     await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
+    await page.locator('#cgSel').waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});   // its one redraw (group menu)
     await page.evaluate(() => { const a = document.getElementById('actingAs'); a.hidden = false; actingNote('Now acting as Owner. Saves are recorded as Owner.'); });
     await expect(page.locator('#actingAs')).toBeVisible();
     await expect(page.locator('.hchips')).toBeVisible();

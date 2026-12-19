@@ -1,0 +1,1 @@
+| 18 Dec 2026 | Remove pressed while a staff temperature photo was already being linked said removed (and kept a Remove/Undo button) though the photo was saved (Bugbot, PR 1499) | tests/mocked/staff-temperature-keep-photo.spec.js: Remove pressed while the photo is already being linked: the line says it was saved, not removed @regression |
