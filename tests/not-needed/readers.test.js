@@ -26,3 +26,16 @@ test('@regression a parasite treatment marked not needed (or its Undo) is never 
   ];
   assert.deepEqual(Meds.fromChecks(logs, types, '2026-12-16').map((r) => r.id), ['g']);
 });
+
+// Bugbot on #1470: a standing not needed (not undone) covers the job, but is never its last date and never a done.
+test('@regression a standing not needed day is never the last date of a job, and never counted as done on the hub Jobs view', () => {
+  const types = [{ id: 'cty-x', type_key: 'brush', label: 'Brush', target: 'none', active: 'true', effective_from: '2026-01-01', every_days: '7' }];
+  const logs = [
+    { id: 'a', check_type_id: 'cty-x', outcome: 'ok', happened_at: '2026-12-01T10:00:00Z' },
+    { id: 'b', check_type_id: 'cty-x', outcome: 'not_needed', happened_at: '2026-12-15T10:00:00Z' }
+  ];
+  const r = V.summary({ types, logs, today: '2026-12-16', areas: [], dogs: [], litters: [] })[0];
+  assert.equal(r.last_done, '2026-12-01');   // the last real done
+  assert.equal(r.late, 0);                    // covered: not late
+  assert.equal(r.ok, 0);                      // and not counted as done
+});

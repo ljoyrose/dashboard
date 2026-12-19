@@ -689,7 +689,7 @@
       var nn = log.outcome === 'not_needed'; if (nn && sess) chosen = true;   // 1.5.89
       if (sess && !chosen && !log.subject_id) return;   // an older session row for that day
       var ik = log.check_type_id + '|' + date, inc = nn ? [] : incMemo[ik] || (incMemo[ik] = includesOn(types, version, date).map(aliasType));
-      var i = rows.length, e = { log: log, version: version, date: date, cov: cov, exm: exm, chosen: chosen, key: alias[log.check_type_id] || version.type_key || '', inc: inc };
+      var i = rows.length, e = { log: log, version: version, date: date, cov: cov, exm: exm, chosen: chosen, nn: nn, key: alias[log.check_type_id] || version.type_key || '', inc: inc };
       rows.push(e);
       if (perDogSite(version)) ix.dogs.push(i);
       if (version.target === 'none' && includesOf(version).length) ix.siteRoom.push(i);
@@ -724,7 +724,7 @@
     var starts = P.starts, sc = scoper(settings, today), settingNow = sc.settingNow, scoped = sc.scoped;
     var done = {};              // type_key -> { date, by }
     var dogDone = {};           // per-dog whole-site job: type_key -> { dog id -> last date }
-    function mark(key, date, by) { if (!done[key] || date > done[key].date) done[key] = { date: date, by: by }; else if (date === done[key].date && !by) done[key].by = ''; }
+    function mark(key, date, by, nn) { if (!done[key] || date > done[key].date) done[key] = { date: date, by: by, nn: nn }; else if (date === done[key].date) { if (!by) done[key].by = ''; if (!nn) done[key].nn = 0; } }   // nn: a not needed (1.5.89)
     var away = (typeof target.subject_id === 'string' && target.subject_id && P.away[target.subject_id]) || {}, since = realDay(target.since || '');
     (all ? P.rows : rowsFor(P, target)).forEach(function (e) {
       var log = e.log, version = e.version, date = e.date, cov = e.cov, exm = e.exm, key = e.key;
@@ -735,7 +735,7 @@
           cov.forEach(function (id) { if (!exm[id] && (!sm[id] || date > sm[id])) sm[id] = date; });
         }
         if (target.subject_id && cov.indexOf(target.subject_id) >= 0 && !exm[target.subject_id]) {
-          mark(key, date, '');
+          mark(key, date, '', e.nn);
           incs();
         }
         if (siteCoversRoom(version, target)) incs();
@@ -760,7 +760,7 @@
           c[log.subject_id] = (c[log.subject_id] || 0) + 1;
         }
       }
-      mark(key, date, '');
+      mark(key, date, '', e.nn);
       incs();   // the row in force when the job was done
     });
     function liveDogs(j) {
@@ -856,10 +856,10 @@
         every = null;
         status = !last ? 'ok' : d && d.date >= last ? 'ok' : last === today ? 'today' : 'late';
         next = status === 'ok' ? coming : last;
-        return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: null, last_done: d ? d.date : '', next_due: next,
+        return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: null, last_done: d && !d.nn ? d.date : '', nn: !!(d && d.nn), next_due: next,
           days_late: status === 'late' ? daysBetween(last, today) : 0, status: status, reset_by: d ? d.by : '', times_per_day: 1, done_today: doneToday, by_age: true, never: !d };
       }
-      return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: every, last_done: d ? d.date : '',
+      return { type_key: j.type_key, label: j.label, group: j.group || '', every_days: every, last_done: d && !d.nn ? d.date : '', nn: !!(d && d.nn),
         next_due: status === 'today' && times > 1 ? today : next, days_late: status === 'late' ? daysBetween(next, today) : 0, status: status, reset_by: d ? d.by : '',
         times_per_day: times, done_today: doneToday, never: never };
     });

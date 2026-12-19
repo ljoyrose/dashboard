@@ -67,7 +67,7 @@
           var r = rows[j.type_key] = rows[j.type_key] || { key: j.type_key, label: j.label, late: 0, due: 0, ok: 0, as_needed: 0, last_done: '' };
           if (j.status === 'late') r.late++;
           else if (j.status === 'today' || j.status === 'never') r.due++;
-          else r[j.status]++;
+          else if (!j.nn) r[j.status]++;   // not needed: never a done
           if (j.last_done > r.last_done) r.last_done = j.last_done;
         });
       });
