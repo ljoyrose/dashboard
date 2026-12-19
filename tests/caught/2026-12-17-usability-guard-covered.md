@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The usability guard read Breed's age chip, hidden behind the fixed Breed tabs and house bar at load, as a button 0.8px beside the Animals tab | "usability guard: a button covered by a fixed bar is not read as touching the tab beside it @regression" (tests/mocked/usability-guard-covered.spec.js) |
