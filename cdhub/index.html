@@ -4303,7 +4303,7 @@ async function clearCardPhoto(dog, fileRowId, table){
 var GAL_MSG={};   /* each dog's last gallery message, drawn back in on a redraw so a read landing late cannot wipe it */
 /* the owner 22 Nov 2026 ("pressing cross on image doesn't remove it; closes Photos and then photo still there"): the page shows
    this phone's copy first and reads the live tables behind it, so a read that started before the save could land after it
-   and put the old link row back (and redraw the list with Photos shut). A saved removal is now kept here and laid
+   and put the old link row back (and redraw the list with Photos shut). A saved removal is now kept on this phone and laid
    over every read until a live read shows the row ended, then forgotten (two days at most). Only this page's copy changes. */
 var LINK_ENDS_KEY='cdhub.link.ends';
 function linkEndsGet(){ try{ var o=JSON.parse(localStorage.getItem(LINK_ENDS_KEY)||'{}'); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
@@ -6749,7 +6749,7 @@ var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3
     HUB_SIGNIN_MSG='Not sent yet: sign in again (or enter your code). Kept here: do not type it again.',
     hubStop=false, hubWhy=false;
 /* STOPPED STAYS STOPPED (R4, 3 Dec 2026: an entry was sent again after Stop sending, because the stop lived only in this
-   page; a reload or a second tab started again and kept the save script busy). The stop is kept here until
+   page; a reload or a second tab started again and kept the save script busy). The stop is kept on this phone until
    Send now. After HUB_BUSY_STOP "busy" answers in a row for one entry the phone stops by itself, so it never keeps the
    script's lock busy. 'you' = stopped by a tap, 'busy' = stopped after busy answers. */
 var HUB_STOP_KEY='cdhub.outbox.stopped', HUB_BUSY_STOP=3, hubChipOpen=false;
@@ -6780,7 +6780,7 @@ function hubAuthNow(){ return (codeForSave()||'')+'|'+(sinkGoogle()||''); }
 function hubCanSend(){ var a=hubAuthNow(); return a!=='|'&&a!==HUB_AUTH_WAIT; }
 function hubList(k){ try{ var a=JSON.parse(localStorage.getItem(k)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 function hubPut(k,a){ var ok=true; try{ if(a.length) localStorage.setItem(k,JSON.stringify(a)); else localStorage.removeItem(k); }catch(e){ ok=false; } hubBoxDraw(); return ok; }
-/* true = kept here. A photo (over 60,000 characters) or a full phone store is not kept: sinkSend then says
+/* true = kept on this phone. A photo (over 60,000 characters) or a full phone store is not kept: sinkSend then says
    "Not saved", never "kept" (29 Nov 2026: a photo that got no answer said it was kept, and was lost). */
 function hubKeep(body){ var b; try{ b=JSON.parse(JSON.stringify(body)); }catch(e){ return false; } delete b.code; delete b.google_token;
  if(JSON.stringify(b).length>60000) return false;
@@ -6984,7 +6984,7 @@ var HUB_KIND={area_reading:'temperatures',check_log:'daily checks',occupancy:'ro
  vaccination:'vaccinations',vaccination_void:'vaccinations removed',dog_details:'dog details',subject_create:'new dogs',dog_photo:'dog photos',
  file_add:'files',link_add:'photo or file links',link_end:'photo or file links ended',dispense:'medicines',fit_to_breed:'Fit to Breed'};
 /* REMOVED MEANS KEPT ASIDE (4 Dec 2026: one tap on Remove dropped every save not yet confirmed, and those never reached the
-   records). Remove and Clear all ask first, with the count and what they are. What is removed is kept aside here
+   records). Remove and Clear all ask first, with the count and what they are. What is removed is kept aside on this phone
    (HUB_ASIDE), never sent from there and never dropped; Undo puts back what was set aside in the last HUB_ASIDE_MS, and
    only that is shown. Older entries stay kept, out of sight. */
 var HUB_ASIDE='cdhub.outbox.aside', HUB_ASIDE_MS=8*86400000, hubAsk='';
@@ -7006,7 +7006,7 @@ function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toIS
  if(from==='refused') pqNs(list.map(function(x){ return x.id; })).forEach(function(j){ j.aside=at; pqPut(j); });   /* 18 Dec: its photos, named on Not saved till now */
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
 /* CLOSE (the owner 17 Dec 2026: after resending, the "2 removed" line stayed with Undo its only button, for 8 days).
-   Close hides the line here and deletes nothing: the entries stay kept aside. A later removal shows it again. */
+   Close hides the line on this phone and deletes nothing: the entries stay kept aside. A later removal shows it again. */
 var HUB_ASIDE_CLOSED='cdhub.outbox.aside.closed';
 /* 17 Dec 18:20Z (the owner removed ONE, the line said "2 removed"): only what was set aside after the last Close is shown,
    counted, named and put back by Undo; photos set aside (pqAside) count with it */
@@ -7064,7 +7064,7 @@ function hubSpan(items){
  var a=hhmmOf(ts[0].at), b=hhmmOf(ts[ts.length-1].at);
  return a&&b&&a!==b?a+'\u2013'+b:(a||b||'');
 }
-/* PHOTOS WAITING SHOW IN THE OUTBOX LINE (2 Dec 2026): a photo kept here (the photo outbox) counts there too, so
+/* PHOTOS WAITING SHOW IN THE OUTBOX LINE (2 Dec 2026): a photo kept on this phone (the photo outbox) counts there too, so
    nobody clears the phone or leaves thinking all is sent. A photo whose reading is not typed yet says so. */
 function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !pqSaved(j); }catch(e){ return true; } }).length, n=q.length;
@@ -7200,7 +7200,7 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) hub
 window.addEventListener('pagehide',function(){ hubSendOnHide(); });
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&!hubStop) hubFlush(); });
 window.addEventListener('load',function(){ hubBoxDraw(); hubRetry(4000); });
-/* Not kept here (a photo, or the phone store is full): it was not saved and will not be sent again by itself. */
+/* Not kept on this phone (a photo, or the phone store is full): it was not saved and will not be sent again by itself. */
 /* "Not saved: <why>", once: a not-kept answer already starts with Not saved. */
 /* 1 Dec 2026: a save that is kept to send later, or already saved, is not "Not saved": it keeps its own words (and clock or tick) */
 function notSavedMsg(j){ var m=sinkMsg(j); return /^(Not saved|Not sent yet|Saved|Sent, waiting)/.test(m)||(j&&j.kept)?m:'Not saved: '+m; }
@@ -7233,7 +7233,7 @@ function stripAuthBody(body){
  stripAuthFields(body.fields);
  if(Array.isArray(body.items)) body.items.forEach(function(it){ if(it) stripAuthFields(it.fields); });
 }
-/* SAVE SWITCHES (4 Dec 2026): a save answered "switched off" (TABLE_OFF) is HELD here, never retried by itself,
+/* SAVE SWITCHES (4 Dec 2026): a save answered "switched off" (TABLE_OFF) is HELD on this phone, never retried by itself,
    named by its table, and goes on Send now. For 10 minutes saves to that table are only held, and its buttons say why.
    Learned from the answer only (no extra request). */
 var SINK_TABLES_KEY='cdhub.sink.tables', SINK_OFF_MS=10*60000, SINK_TABLES=(function(){ try{ var o=JSON.parse(localStorage.getItem(SINK_TABLES_KEY)||'null'); return o&&o.learned?o:{learned:{}}; }catch(e){ return {learned:{}}; } })();
@@ -7284,7 +7284,7 @@ async function sinkSend(body){
  }catch(e){ if(!held) return hubNotKept({code:'NETWORK',requestId:rid}); hubRetry(60000); return {ok:false,code:'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG}; }
  finally{ delete hubInFlight[rid]; }
 }
-/* ONE TAP, LISTS OF 6 (3 Dec 2026, "All done today"): each item is kept here first, then they go as add_many lists of at
+/* ONE TAP, LISTS OF 6 (3 Dec 2026, "All done today"): each item is kept on this phone first, then they go as add_many lists of at
    most SINK_MANY_MAX (6), one after another. A list of 17 once held the lane 6 minutes and nothing landed (the script's own
    limit); lists of 6 answer well inside it, and what one list saves stays saved if a later one has no answer. Each item
    keeps its own request id and answer; returns one answer per item. */
@@ -7474,7 +7474,7 @@ function pqAdd(o){ var j={id:o.id||pqId(),hold:!!o.hold,key:o.key||'',thumb:o.th
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
   for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold||j.aside) continue;
-   /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept here is waited for; once it
+   /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
       is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
    j.noRow=j.notSent=0; if(j.lost&&j.lost.length){ j.rids=(j.rids||[]).concat(j.lost); j.lost=[]; }   /* re-checked each pass */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[], nsx=hubList(HUB_REFUSED).concat(hubList(HUB_ASIDE).filter(function(x){ return x.asideFrom==='refused'; }));
@@ -7632,7 +7632,7 @@ document.addEventListener('change',function(ev){
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    /* NOT READ, STILL KEPT (the owner 2 Dec 2026, room H6: the reader failed, the screen filled with its log, and the photo
-      was lost when she typed the numbers). The photo goes into the photo outbox at once, kept here: it waits for
+      was lost when she typed the numbers). The photo goes into the photo outbox at once, kept on this phone: it waits for
       this slot's reading and is sent and linked as proof the moment that reading saves (pqRun), with no extra tap. One plain
       line, at most two tips; what the reader tried is in a closed "Details for support" fold and the console. */
    if(!res.read){
@@ -8452,7 +8452,7 @@ document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?
   .catch(function(){ var m=document.getElementById('medsMsg'); if(m) m.textContent='The export could not load. Try again.'; }); });
 /* Medicines import (meds-import-ui.js, 2 Dec 2026): owner only, an Import button beside the register's Download CSV. The panel
    loads on the first press; it sends each dose through the outbox (the list lane for a big import) and links the kept
-   proof through the photo outbox. A dose still waiting here gets its proof when it is delivered (medsImportDelivered). */
+   proof through the photo outbox. A dose still waiting on this phone gets its proof when it is delivered (medsImportDelivered). */
 var MEDS_IMPORT_PROOF='cdhub.meds.import.proof';
 function medsImportOwner(){ return !!window.TOKEN&&!SINK_GOOGLE_NO&&(hubGoogleOk()||!staffCodeNow()); }   /* a staff device (its code, Google not an owner) does not import */
 function medsImportProofs(){ try{ var o=JSON.parse(localStorage.getItem(MEDS_IMPORT_PROOF)||'{}'); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
@@ -8570,7 +8570,7 @@ document.addEventListener('click',async function(ev){
     +' <button class="btn" type="button" data-jcal-all-yes>Yes, mark '+esc(nj)+' done</button> <button class="btn quiet" type="button" data-jcal-all-no>Cancel</button>';
    return; }
   /* PRESSED TWICE, SAVED ONCE (4 Dec 2026, overseer): each item's request id is fixed by the day, the job and the dog or
-     room, so a second press (or a press while the first is still waiting here) is the SAME entry: one already
+     room, so a second press (or a press while the first is still waiting on this phone) is the SAME entry: one already
      kept here is not queued again, and one the script saved answers as a repeat, never a second row. */
   var kept={}; hubList(HUB_BOX).forEach(function(x){ kept[x.id]=1; });
   var bodies=plan.items.map(function(it){ return {table:'check_log',action:it.action,request_id:jcalRid(jobsV().today,it),fields:JSON.parse(JSON.stringify(it.fields))}; })
@@ -9034,7 +9034,7 @@ function compRehearsalHtml(){ var r=REHEARSAL;
   :'<p class="mut help">A practice inspection. Nothing is saved or counted.</p><p><button type="button" class="btn" id="rhStart">Start a rehearsal</button></p>'); }
 /* ACCESS (mock-up 7 Nov): who holds a staff or guest code, and Revoke, live on the save script's owner page (signed in
    to the owner's Google account). The hub only links to it, from the save address this browser holds. */
-/* The owner page's own address (29 Nov 2026): a second deployment of the save script, kept here (Settings). */
+/* The owner page's own address (29 Nov 2026): a second deployment of the save script, kept on this phone (Settings). */
 function ownerPageUrl(){ var u=''; try{ u=localStorage.getItem('cdhub.owner.url')||''; }catch(e){ u=''; } return SINK_RE.test(u)?u:''; }
 function compAccessHtml(){ var u=ownerPageUrl(), ok=!!u, saving=SINK_RE.test(sinkGet(SINK_URL_KEY));
  return compFold('compAccess','access','Who has access',
