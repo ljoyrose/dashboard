@@ -6730,7 +6730,7 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.':'no connection. Try again.'}; }); }
 /* Tap to answer, last 10 ms, this device only (19 Dec 2026, overseer) */
 function tapMs(m){ try{ var k='cdhub.tapms',a=JSON.parse(localStorage.getItem(k)||'[]').slice(-9); a.push(m|0); localStorage.setItem(k,JSON.stringify(a)); }catch(e){} }
-function tapMsLine(){ var a; try{ a=JSON.parse(localStorage.getItem('cdhub.tapms')); }catch(e){} return a&&a.length?'<p class="mut" data-tap-ms data-meta>Last saves, tap to answer: '+a.map(function(m){ return (m/1e3).toFixed(1)+' s'; }).join(' \u00b7 ')+'</p>':''; }
+function tapMsLine(){ var a; try{ a=JSON.parse(localStorage.getItem('cdhub.tapms')); }catch(e){} return a&&a.length?'<p class="mut" data-tap-ms data-meta>Last saves, sent to answered: '+a.map(function(m){ return (m/1e3).toFixed(1)+' s'; }).join(' \u00b7 ')+'</p>':''; }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
 /* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
    only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
