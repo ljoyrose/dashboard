@@ -439,10 +439,16 @@
     });
     return out;
   }
+  /** An imported row's time: noon on its day, but never later than now. A row for today imported before noon was refused
+      as "That time is in the future" (live 19 Dec 2026, 11:04Z: 32 rows). v.nowMs is for tests. */
+  function noonOrNow(v, iso) {
+    var noon = iso + 'T12:00:00Z', now = v && v.nowMs != null ? v.nowMs : Date.now();
+    return Date.parse(noon) > now ? new Date(now).toISOString().replace(/\.\d{3}Z$/, 'Z') : noon;
+  }
   /** What one imported row sends: a whole-site record for that day, marked import; a per-dog job lists its dogs. */
   function importFields(v, x) {
     var t = siteTypes(v)[x.key]; if (!t) return null;
-    var f = { check_type_id: t.id, outcome: x.outcome, how_recorded: 'import', happened_at: x.iso + 'T12:00:00Z' };
+    var f = { check_type_id: t.id, outcome: x.outcome, how_recorded: 'import', happened_at: noonOrNow(v, x.iso) };
     if (x.note) f.note = x.note;
     if (x.old) f.confirm_unusual = 'yes';
     if (Due.perDogSite(t)) f.dog_ids = dogsOn(v, t, x.iso).map(function (d) { return d.id; }).join('|');
@@ -689,5 +695,5 @@
       + '</div>';
   }
 
-  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
+  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, noonOrNow: noonOrNow, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
 }));

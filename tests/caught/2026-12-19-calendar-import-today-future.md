@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A calendar import of a whole-site job for today before noon would be refused as "in the future" | node test in tests/gaps-import/today-not-future.test.js: @regression the calendar import of a whole-site job for today before noon is never stamped later than now |

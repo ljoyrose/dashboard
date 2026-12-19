@@ -1,0 +1,1 @@
+| 19 Dec 2026 | An import of today's missing records before noon was refused as "in the future" (rows stamped at noon) | node test in tests/gaps-import/today-not-future.test.js: @regression an imported row for today before noon is never stamped later than now |
