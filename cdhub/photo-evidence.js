@@ -1,0 +1,89 @@
+/*!
+ * The photo kept with a Round reading, beside its reading (the owner 17 Dec 2026: "ensure the display of it is easy and
+ * logical"). Loaded on first use, from "✓ Photo saved" on the Round. Shows the photo with its room, slot, date and min–max.
+ *   The picture: the one taken on this device this session if there is one, else the Drive copy (read with the hub's sign-in,
+ *   cached), else "Open in Drive". Nothing is fetched until the photo is opened.
+ *   No Remove here yet: the save script keeps a link open through its end day, so a photo ended on the day it was kept
+ *   would still show that day, and Undo would be refused as a duplicate. A photo still waiting can be removed in the outbox.
+ *   Save copy to device: a web page cannot put a photo in the device's gallery by itself, so this is a button: the device's
+ *   share sheet with the file (Save Image is there), or a download where sharing files is not offered. Nothing is automatic.
+ */
+(function () {
+  'use strict';
+  function e(s) { return window.esc ? window.esc(s) : String(s == null ? '' : s); }
+  function rows(n) { return (window.T && window.T['BLD-' + n + '.csv']) || []; }
+  function today() { return window.todayISO ? window.todayISO() : new Date().toISOString().slice(0, 10); }
+  /* the reading and every reading it corrects: a photo kept with the original stays with its correction */
+  function chain(id) {
+    var ids = [id], rs = rows('area_reading');
+    for (var k = 0; k < 20; k++) {
+      var r = rs.filter(function (x) { return x.id === ids[ids.length - 1]; })[0];
+      if (!r || !r.corrects_id || ids.indexOf(r.corrects_id) >= 0) break;
+      ids.push(r.corrects_id);
+    }
+    return ids;
+  }
+  function open(l, day) { return !l.to_date || String(l.to_date).slice(0, 10) > day; }
+  /* the open evidence link for this reading (newest first), or null */
+  function linkFor(id, day) {
+    var ids = chain(id);
+    return rows('links').filter(function (l) { return l.from_table === 'area_reading' && ids.indexOf(l.from_id) >= 0 && l.role === 'evidence' && open(l, day); })
+      .sort(function (a, b) { return String(b.from_date || '').localeCompare(String(a.from_date || '')); })[0] || null;
+  }
+  function checked(rid, fid, day) {
+    var l = rows('links').filter(function (x) { return x.from_table === 'area_reading' && chain(rid).indexOf(x.from_id) >= 0 && x.role === 'evidence_checked' && x.to_id === fid && open(x, day); })[0];
+    return l ? 'Checked' + (l.set_by ? ' by ' + l.set_by : '') + (l.from_date ? ', ' + (window.dmy ? window.dmy(String(l.from_date).slice(0, 10)) : l.from_date) : '') : 'Not checked yet';
+  }
+  /* its own look, added on first use: nothing in the hub's first load */
+  if (!document.getElementById('pe-css')) {
+    var st = document.createElement('style'); st.id = 'pe-css';
+    st.textContent = '.pe-ov{position:fixed;inset:0;z-index:60;background:color-mix(in srgb,var(--ink) 40%,transparent);display:flex;align-items:center;justify-content:center;padding:16px}'
+      + '.pe-box{background:var(--card);color:var(--ink);border-radius:var(--radius);padding:16px;max-width:min(720px,100%);max-height:100%;overflow:auto}'
+      + '.pe-pic img{display:block;max-width:100%;max-height:70vh;margin:8px auto;border-radius:6px}.pe-what{font-weight:600;margin:0}.pe-acts{display:flex;flex-wrap:wrap;gap:8px}';
+    document.head.appendChild(st);
+  }
+  function close() { var o = document.getElementById('pe-ov'); if (o) o.remove(); }
+  function say(o, t, cls) { var m = o.querySelector('[data-pe-msg]'); m.className = 'msg' + (cls ? ' ' + cls : ''); m.textContent = t; return m; }
+
+  function show(id, date, area, slot, th) {
+    close();
+    var day = date || today(), l = linkFor(id, day), fid = l ? l.to_id : '', f = rows('files').filter(function (x) { return x.id === fid; })[0] || {};
+    var r = rows('area_reading').filter(function (x) { return x.id === id; })[0] || {};
+    var room = ((window.CD && (CD.allAreas || CD.areas)) || []).filter(function (x) { return x.id === (area || r.area_id); })[0];
+    var drive = String(f.drive_file_id || ''), view = drive ? 'https://drive.google.com/file/d/' + encodeURIComponent(drive) + '/view' : '';
+    var what = [room ? room.cabin || room.code : '', slot === 'pm' ? 'Afternoon' : slot === 'am' ? 'Morning' : '', window.dmy ? window.dmy(day) : day,
+      r.min_c !== undefined && r.min_c !== '' ? r.min_c + '–' + r.max_c + ' °C' : ''].filter(Boolean).join(' · ');
+    var o = document.createElement('div');
+    o.id = 'pe-ov'; o.className = 'pe-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Photo kept with the reading');
+    o.innerHTML = '<div class="pe-box"><p class="pe-what" data-pe-what>' + e(what) + '</p>'
+      + '<div class="pe-pic" data-pe-pic><span class="mut">Loading the photo…</span></div>'
+      + '<p class="mut" data-pe-checked>' + e(l ? checked(id, fid, day) : '') + '</p>'
+      + '<p class="pe-acts">' + (view ? '<a class="btn quiet" href="' + e(view) + '" target="_blank" rel="noopener">Open in Drive</a> ' : '')
+      + '<button type="button" class="btn quiet" data-pe-copy>Save copy to device</button> '
+      + '<button type="button" class="btn" data-pe-close>Close</button></p>'
+      + '<p class="msg" role="status" data-pe-msg></p></div>';
+    document.body.appendChild(o);
+    o.addEventListener('click', function (ev) { if (ev.target === o || ev.target.closest('[data-pe-close]')) close(); });
+
+    var pic = o.querySelector('[data-pe-pic]'), src = chain(id).map(function (x) { return (window.PQ_PIC || {})[x]; }).filter(Boolean)[0] || '';   // a corrected reading: the photo taken for the one it corrects
+    function put(u) {
+      if (!u) { pic.innerHTML = '<span class="mut">The photo could not be shown here.' + (view ? ' Open in Drive shows it.' : '') + '</span>'; return; }
+      pic.innerHTML = '<img alt="Photo kept with the reading" data-pe-img>'; pic.firstChild.src = u;
+    }
+    if (src) put(src);
+    else if (drive && window.photoFull) window.photoFull(drive).then(put, function () { put(''); });
+    else put('');
+
+    o.querySelector('[data-pe-copy]').addEventListener('click', function () {
+      var img = o.querySelector('[data-pe-img]');
+      if (!img) { say(o, 'No photo here to save. ' + (view ? 'Open in Drive, then save it from there.' : ''), 'warn'); return; }
+      fetch(img.src).then(function (res) { return res.blob(); }).then(function (b) {
+        var name = 'reading-' + (area || r.area_id || '') + '-' + (slot || '') + '-' + day + '.' + ((/\/(png|webp|gif|pdf|heic)$/.exec(b.type || '') || [0, 'jpg'])[1]), file = new File([b], name, { type: b.type || 'image/jpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: what }).then(function () { say(o, 'Copy shared.', 'good'); }, function () {});
+        var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        say(o, 'Copy downloaded to this device.', 'good');
+      }).catch(function () { say(o, 'The copy could not be made. ' + (view ? 'Open in Drive, then save it from there.' : ''), 'warn'); });
+    });
+  }
+  window.BLDPhotoEvidence = { open: show, linkFor: linkFor };
+})();

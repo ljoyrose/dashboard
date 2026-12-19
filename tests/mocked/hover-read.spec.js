@@ -20,3 +20,28 @@ test('hover check: a control re-made just after its hover is read again, inside 
   expect(Date.now() - t).toBeLessThan(10_000);
   expect(r && r.now).toBe('BUTTON Fold Next (fresh)');
 });
+
+test('hover check: a control it cannot hover comes back with the reason, for the report', async ({ page }) => {
+  await page.setContent('<!doctype html><button data-hl="0" style="position:fixed;top:0;left:0;height:44px">Under</button><div style="position:fixed;inset:0;background:#fff"></div>');
+  const r = await hoverRead(page, '[data-hl="0"]', read, { kind: 'BUTTON.', controls: 'button' });
+  expect(r).toEqual({ skip: 'hover' });
+});
+
+test('hover check: a control re-made by the hover itself is swapped for a fresh one of its kind, not skipped', async ({ page }) => {
+  await page.setContent(`<!doctype html><div id="b2"><button class="fold" data-hl="0" data-first style="height:44px">Fold Next</button></div>
+    <script>document.addEventListener('mouseover', (e) => { if (e.target.matches('.fold[data-first]')) document.getElementById('b2').innerHTML = '<button class="fold" style="height:44px">Fold Next</button>'; });</script>`);
+  const r = await hoverRead(page, '[data-hl="0"]', read, { kind: 'BUTTON.fold', controls: 'button' });
+  expect(r.now).toBe('BUTTON Fold Next (fresh)');
+});
+
+// 19 Dec 2026: CD Hub's fold code re-made a.house-open in the moment between finding it and reading it, so the "after hover"
+// read came from a removed element: every size and line blank, which looked like a real hover fault. A read from an element
+// that is no longer on the page now counts as re-made: a fresh one of its kind is read instead.
+test('hover check: a read from a control removed mid-read is not used; a fresh one of its kind is read @regression', async ({ page }) => {
+  await page.setContent(`<!doctype html><div id="b3"><button class="fold" data-hl="0" data-first style="height:44px">Fold Next</button></div>
+    <script>window.__n = 0;</script>`);
+  // The second read (after hover) takes the first button off the page, as the fold code did, then reads it.
+  const gone = (e) => { if (e.hasAttribute('data-first') && window.__n++ === 1) { document.getElementById('b3').innerHTML = '<button class="fold" style="height:44px">Fold Next</button>'; } return e.isConnected + ' ' + e.textContent + (e.hasAttribute('data-first') ? ' (first)' : ' (fresh)'); };
+  const r = await hoverRead(page, '[data-hl="0"]', gone, { kind: 'BUTTON.fold', controls: 'button' });
+  expect(r.now).toBe('true Fold Next (fresh)');
+});

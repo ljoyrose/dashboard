@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A save that could not be stored on Send again said so on a button already drawn away, so the person saw nothing (Bugbot, PR 1507) | "a save that cannot be stored on this device says Not stored on this device: try again on the button still shown" (tests/mocked/cdhub-send-again-photo.spec.js) |

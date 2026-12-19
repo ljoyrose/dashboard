@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A photo kept aside for a refused save was not named on its Not saved entry; it must be named there once, not again on the aside line, and still shown after OK even when the line was closed | "a photo kept aside as not sent is named on its Not saved entry and not again on the aside line" (tests/mocked/cdhub-send-again-photo.spec.js) |

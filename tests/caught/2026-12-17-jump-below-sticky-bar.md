@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Bugbot on the layout PRs (via the overseer): a Show jump left its heading under a sticky top bar on pages with no scroll padding | "SectionMenu: a jump keeps the heading below a ${h}px sticky top bar" (tests/mocked/section-menu-sticky.spec.js) |

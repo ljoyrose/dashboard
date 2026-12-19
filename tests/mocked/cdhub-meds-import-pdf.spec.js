@@ -6,6 +6,7 @@ const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
 const { tabClick } = require('../support/tabs');
 const { textPdf, imagePdf } = require('../support/tiny-pdf');
+test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });   // 19 Dec 2026: the photo outbox asks ?status
 
 const VENDOR = /\/cdhub\/vendor\/pdfjs\//;
 const VET = (dogLine) => textPdf([[
