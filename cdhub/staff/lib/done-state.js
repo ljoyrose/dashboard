@@ -17,7 +17,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var Plain = (typeof module === 'object' && module.exports) ? require('./plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
-  var WORD = { ok: 'Done', recorded: 'Done', concern: 'Concern noted', not_done: 'Not done noted', part_done: 'Part done' };
+  var WORD = { ok: 'Done', recorded: 'Done', concern: 'Concern noted', not_done: 'Not done noted', part_done: 'Part done', not_needed: 'Not needed' };
   var TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>';
   var CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 
