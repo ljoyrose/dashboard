@@ -59,6 +59,7 @@
       row._item = function () {
         if (row._saved) return null;
         var entry = Object.assign({ check_type_id: t.id, outcome: a.outcome ? 'ok' : 'recorded', how_recorded: BULK_HOW, time_given: 'false', happened_at: londonIso(day, paperTime(t.type_key, day)), confirm_unusual: 'yes' }, tg.fields);
+        if (Date.parse(entry.happened_at) > Date.now()) entry.happened_at = new Date().toISOString();   // today, the default time still to come: now (19 Dec 2026, live refused as future)
         Object.keys(inputs).forEach(function (k) { entry[k] = inputs[k].value.trim(); });
         var check = Object.assign({}, entry, tg.dog ? { subject_id: tg.dog } : {});
         delete check.confirm_unusual;
@@ -133,14 +134,15 @@
           if (k < n) { setTimeout(more, 0); return; }
           var tell = note('Done all saves ' + n + ' records, ' + DUE_BATCH + ' at a time.' + (n > 100 ? ' That is a lot: it can take several minutes. Keep this page open.' : ''), n > 100 ? 'msg warn' : 'sub');
           rows.appendChild(h('button', { class: 'btn', type: 'button', text: 'Done all: ' + n, onclick: function () {
-            var t0 = Date.now(), done = 0, who = {}, items = [];
+            var t0 = Date.now(), done = 0, ok = 0, who = {}, items = [];
             [].slice.call(rows.querySelectorAll('.job-row')).forEach(function (r) { var it = r._item(); if (it) { who[it.requestId] = r; items.push(it); } });
             var all = items.length;
             if (!all) { tell.textContent = 'Nothing sent: each row is saved already or says what it needs.'; return; }
             E.sendBatches(items, function (it, res) {
               who[it.requestId]._answer(it, res);
+              if (res.ok || res.code === 'DUPLICATE') ok++;   // only a confirmed save counts as Saved (19 Dec 2026: refused rows were counted)
               var left = Math.round((Date.now() - t0) / ++done * (all - done) / 60000);
-              tell.textContent = 'Saved ' + done + ' of ' + all + (done < all && done >= DUE_BATCH ? ', about ' + (left < 1 ? 'a minute' : left + ' min') + ' left.' : '.');
+              tell.textContent = 'Saved ' + ok + ' of ' + all + (done < all && done >= DUE_BATCH ? ', about ' + (left < 1 ? 'a minute' : left + ' min') + ' left.' : '.') + (done > ok ? ' Not saved: ' + (done - ok) + ' (each says why).' : '');
             });
           } }));
         })();

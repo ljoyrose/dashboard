@@ -724,6 +724,46 @@ test('Earlier, several days: a row per room per day, each judged and saved for i
   await expect(rows.locator('.done-line.good')).toHaveCount(3);
 });
 
+test('Earlier, several days: the row for today, with the owner default time still to come, saves now and never a future time @regression', async ({ page }) => {
+  // live 19 Dec 2026: a round entered at 11:05 with the default 12:00 was refused, "happened_at: That time is in the future."
+  await page.clock.setFixedTime(new Date('2026-12-19T11:05:00Z'));
+  const sent = await setup(page, { breeding_rule: [{ id: 'r-t', rule_key: 'job.paper_default_time', value: '12:00', effective_from: '2026-01-01', to_date: '', source: 'test' }] });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('clean');
+  await page.getByLabel('First day').fill('2026-12-18');
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('.job-row')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Done all' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].items.map((b) => b.fields.happened_at)).toEqual(['2026-12-18T12:00:00.000Z', '2026-12-19T11:05:00.000Z']);   // yesterday keeps 12:00; today is now
+});
+
+test('Earlier, several days: Done all counts only confirmed saves as Saved; a refused row stays red with its Done button @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.action !== 'add_many') return route.fallback();
+    sent.push(b);
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { items: b.items.map((it, i) => (i === 0 ? { request_id: it.request_id, ok: true, result: { status: 'saved', id: 'clg-ok' } } : { request_id: it.request_id, ok: false, code: 'INVALID', message: 'Some details need fixing', fields: { happened_at: 'That time is in the future.' } })) } } });
+  });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('clean');
+  await page.getByLabel('First day').fill(london(new Date(Date.now() - 2 * 86400000)));
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Show' }).click();
+  const rows = page.locator('.job-row');
+  await expect(rows).toHaveCount(3);
+  await page.getByRole('button', { name: 'Done all' }).click();
+  await expect(page.getByText('Saved 1 of 3. Not saved: 2 (each says why).')).toBeVisible();
+  await expect(rows.locator('.done-line.good')).toHaveCount(1);
+  await expect(rows.locator('.done-line.bad')).toHaveCount(2);
+  await expect(rows.nth(1).getByRole('button', { name: /^Done:/ })).toBeEnabled();
+});
+
 test('Earlier, several days: dogs as they were on each day, and a job group enters every job in it', async ({ page }) => {
   const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
   const day = (n) => london(new Date(Date.now() - n * 86400000));
