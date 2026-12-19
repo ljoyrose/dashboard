@@ -1,1 +1,1 @@
-| 19 Dec 2026 | A queued built-in check (data_check, bb_check) could not be approved: approval still wanted a check_type row (Bugbot on #1524) | "@regression a queued built-in check (data_check, bb_check) can be approved: it needs no check_type row there either" |
+| 19 Dec 2026 | A queued built-in check (data_check, bb_check) could not be approved: approval still wanted a check_type row (Bugbot on #1524) | node test in cdhub-write/tests/not-needed.test.js: @regression a queued built-in check (data_check, bb_check) can be approved: it needs no check_type row there either |
