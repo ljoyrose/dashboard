@@ -19,7 +19,15 @@
       a = a.concat([Math.round(ms)]).slice(-MAX);
       try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { /* storage full: shown, not kept */ }
     }
-    if (typeof document !== 'undefined') Array.prototype.forEach.call(document.querySelectorAll('[data-tap-ms]'), function (p) { p.textContent = line(a); p.hidden = !a.length; });
+    if (typeof document === 'undefined') return a;
+    // the first save of a visit: the save card has no line yet, so it is made here, just above the device line (which stays last)
+    var card = document.getElementById('sinkcard');
+    if (a.length && card && !card.querySelector('[data-tap-ms]')) {
+      var p = document.createElement('p'); p.className = 'mut'; p.setAttribute('data-tap-ms', ''); p.setAttribute('data-meta', '');
+      var dev = card.querySelector('[data-device-line]');
+      if (dev) card.insertBefore(p, dev); else card.appendChild(p);
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tap-ms]'), function (p) { p.textContent = line(a); p.hidden = !a.length; });
     return a;
   }
   return { go: go, line: line };

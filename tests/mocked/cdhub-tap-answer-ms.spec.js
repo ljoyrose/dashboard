@@ -55,3 +55,13 @@ test('a save the script accepted is still saved when keeping its time fails @reg
   expect(r.ok).toBe(true);
   expect(r.code).toBeUndefined();
 });
+
+test('the first save of a visit shows its time on the save card straight away, above the device line', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => go('round'));
+  const line = page.locator('#sinkcard [data-tap-ms]');
+  await expect(line).toHaveCount(0);
+  await page.evaluate((b) => sinkSend(b), body);
+  await expect(line).toHaveText(/^Last saves, sent to answered: \d+\.\d s$/);
+  expect(await page.evaluate(() => { const c = document.getElementById('sinkcard'), d = c.querySelector('[data-device-line]'); return !d || c.lastElementChild === d; })).toBe(true);
+});
