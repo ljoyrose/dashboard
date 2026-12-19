@@ -117,3 +117,21 @@ test('an older set-aside proof photo never changes what a new stored one says @r
   await page.locator('[data-proof-for="prescription"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send. It is kept on this phone and sent when there is signal.');
 });
+
+// The Round keep offer reads its own slot's current photo: an older removed one whose store failed changes nothing.
+test('a Round keep offer photo that was stored says kept, whatever an older removed photo did @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  await page.route(SINK, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'NETWORK' }) }));
+  await page.evaluate((rule) => {
+    T['BLD-breeding_rule.csv'] = [rule];
+    const at = { area: 'area-k', slot: 'am', th: '', date: todayISO() };
+    PQ.push(Object.assign({ id: 'pq-gone', mem: true, aside: '2026-11-11T09:00:00Z', why: 'replaced' }, at));   // removed earlier, never stored
+    window.pqPut = (j) => { j.mem = false; return Promise.resolve(); };   // the new photo is stored
+    const wrap = document.createElement('div'), row = document.createElement('div'), msg = document.createElement('span');
+    row.className = 'tmp'; row.appendChild(msg); wrap.appendChild(row); document.body.appendChild(wrap);
+    roundPhoto('area-k', 'am', '', { ok: true, result: { status: 'saved', id: 'ar-k1' } }, todayISO(), msg);
+  }, RULE);
+  await page.locator('[data-round-photo="area-k|am"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await expect(page.locator('[data-round-photo="area-k|am"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send (kept on this device). It is sent when there is signal.');
+});
