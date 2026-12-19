@@ -24,3 +24,23 @@ for (const width of [390, 780]) {
     expect(over, 'no sideways scroll').toBeLessThanOrEqual(0);
   });
 }
+
+// Review finding (19 Dec 2026): a room marked empty for the day by a room.empty requirement needs no reading, so the table
+// says "Room empty" for it, never "due" (a false status).
+test('the Readings table shows a room marked empty for today as Room empty, not due @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.later === 'ok');
+  await tabClick(page, '#nav button[data-go="round"]');
+  const code = await page.evaluate(() => {
+    const ord = roundOrder(todayISO()), a = ord[0];
+    CD.req = (CD.req || []).concat([{ need_type: 'room.empty', target_table: 'area', target_id: a.id, from_date: '2026-01-01', to_date: '' }]);
+    ord.forEach((x) => { delete ROUND[roundKey(todayISO(), x.id)]; });
+    go('round', false);
+    return a.code || a.id;
+  });
+  const row = page.locator('#kept-readings tbody tr').filter({ has: page.locator('td:first-child', { hasText: code }) }).first();
+  await expect(row.locator('[data-empty]')).toHaveText(['Room empty', 'Room empty']);
+  await expect(row.locator('[data-due]')).toHaveCount(0);
+  await expect(page.locator('#kept-readings tbody tr').nth(1).locator('[data-due]')).toHaveText(['due', 'due']);
+});
