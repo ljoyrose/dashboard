@@ -317,10 +317,10 @@ function linkCopyOnCorrect_(table, oldId, newId, who, now) {
     var read = linksRead_(), tenant = prop_(BLD.PROP.TENANT_ID), day = todayLondon_(now), stamp = linksUtc_(now), ids = {};
     var mine = function (r) { return !tenant || !r.tenant_id || r.tenant_id === tenant; };
     read.records.forEach(function (r) { ids[r.id] = 1; });
-    var src = read.records.filter(function (r) { return mine(r) && r.from_table === table && r.from_id === oldId && r.to_table === 'files' && linkOpen_(r, day); });
+    var src = read.records.filter(function (r) { return mine(r) && r.from_table === table && r.from_id === oldId && r.to_table === 'files' && linkOpen_(r, day) && !linkNever_(r); });   // a link never in force (1.5.101) is never copied (Bugbot on #1524)
     var rows = [];
     src.forEach(function (p) {
-      var has = read.records.some(function (r) { return mine(r) && r.from_table === table && r.from_id === newId && r.role === p.role && r.to_table === p.to_table && r.to_id === p.to_id && linkOpen_(r, day); });
+      var has = read.records.some(function (r) { return mine(r) && r.from_table === table && r.from_id === newId && r.role === p.role && r.to_table === p.to_table && r.to_id === p.to_id && linkOpen_(r, day) && !linkNever_(r); });
       if (has) return;
       var id = newId_(LINKS_.idPrefix, now);
       while (ids[id]) id = newId_(LINKS_.idPrefix, now);
