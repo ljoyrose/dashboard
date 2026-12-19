@@ -10,8 +10,10 @@
     /* Earlier, several days at once: one job, a day or a week; a row per dog, room or site per day;
        each row is judged by the job as it was set up on its own day, and ticks when its save lands */
     function lineOn(key, tg, day) {
+      var undone = {};   // 1.5.89: an Undo (needed) and the not_needed it undoes are no line
+      E.logs().forEach(function (l) { if (l.outcome === 'needed') undone[l.id] = undone[l.note_for_id || l.id] = 1; });
       return E.logs().filter(function (l) {
-        if (keyOf[l.check_type_id] !== key || l.outcome === 'not_done' || l.outcome === 'note' || l.outcome === 'part_done') return false;
+        if (undone[l.id] || keyOf[l.check_type_id] !== key || l.outcome === 'not_done' || l.outcome === 'note' || l.outcome === 'part_done') return false;
         if (BLDDue.londonDate(l.happened_at || l.taken_at) !== day) return false;
         if (tg.dog) return l.subject_id === tg.dog;
         return ['subject_id', 'area_id', 'litter_id'].every(function (k) { return !tg.fields[k] || l[k] === tg.fields[k]; });

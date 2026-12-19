@@ -1,0 +1,28 @@
+'use strict';
+// Not needed on the hub's readers (19 Dec 2026, overseer): a not_needed row, or its Undo (outcome needed), is never the
+// job's last record, and is never a dose given in the medicines register. Invented rows only.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const V = require('../../cdhub/jobs-view.js');
+const Meds = require('../../cdhub/meds-register.js');
+
+test('@regression the hub Jobs view never takes a not needed row, or its Undo, as the last record of the job', () => {
+  const types = [{ id: 'cty-x', type_key: 'brush', label: 'Brush', target: 'none', active: 'true', effective_from: '2026-01-01', every_days: '1' }];
+  const logs = [
+    { id: 'a', check_type_id: 'cty-x', outcome: 'ok', happened_at: '2026-12-14T10:00:00Z' },
+    { id: 'b', check_type_id: 'cty-x', outcome: 'not_needed', happened_at: '2026-12-15T10:00:00Z' },
+    { id: 'c', check_type_id: 'cty-x', outcome: 'needed', note_for_id: 'b', happened_at: '2026-12-16T10:00:00Z' }
+  ];
+  const rows = V.summary({ types, logs, today: '2026-12-16', areas: [], dogs: [], litters: [] });
+  assert.equal(rows[0].last_done, '2026-12-14');
+});
+
+test('@regression a parasite treatment marked not needed (or its Undo) is never listed as a dose given', () => {
+  const types = [{ id: 'cty-par', type_key: 'parasites', label: 'Parasites' }];
+  const logs = [
+    { id: 'g', check_type_id: 'cty-par', subject_id: 'd-a', item: 'Product A', outcome: 'ok', happened_at: '2026-12-10T09:00:00Z' },
+    { id: 'n', check_type_id: 'cty-par', subject_id: 'd-a', item: 'Product B', outcome: 'not_needed', happened_at: '2026-12-11T09:00:00Z' },
+    { id: 'u', check_type_id: 'cty-par', subject_id: 'd-a', item: 'Product B', outcome: 'needed', note_for_id: 'n', happened_at: '2026-12-11T09:05:00Z' }
+  ];
+  assert.deepEqual(Meds.fromChecks(logs, types, '2026-12-16').map((r) => r.id), ['g']);
+});

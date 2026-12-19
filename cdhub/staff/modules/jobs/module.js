@@ -601,7 +601,8 @@
       /* one dog in a tick list: a dog with a line today shows a tick and the time */
       function dogRow(box, label, line) {
         var kids = [box, h('span', { text: label || '' })];
-        if (line) kids.push(h('span', { class: 'dog-done', html: line._queued ? '' : BLDDone.TICK }), h('span', { class: 'dog-at', text: line._queued ? 'Waiting' : BLDDone.hhmm(line.taken_at) }));
+        if (line) kids.push(line.outcome === 'not_needed' ? h('span', { class: 'dog-done', 'data-nn': '1', text: 'Not needed' }) : h('span', { class: 'dog-done', html: line._queued ? '' : BLDDone.TICK }),
+          h('span', { class: 'dog-at', text: line._queued ? 'Waiting' : BLDDone.hhmm(line.taken_at) }));   // not needed: never a tick (1.5.89)
         return h('label', { class: 'job-dog' }, kids);
       }
 
