@@ -703,10 +703,14 @@ function store_readTail_(title, n, fullCols) {
   if (!w) return store_readSheet_(file);
   var blk = store_readBlock_(sh, head, w, types, from, lr);
   var rows = [head].concat(blk.rows), nums = [1].concat(blk.nums), records = blk.records;
-  var full = {}, tFull = Date.now();
+  var full = {}, tFull = Date.now(), span = store_colSpan_(fullCols, head, types, lr), spanVals = null;
+  // B (19 Dec 2026, overseer; live 1.5.100: a photo's repeat check read 4 columns of ~2,800 rows one call each, 2.7 s):
+  // checked text columns that sit within STORE_SPAN_MAX_ of each other come from ONE call, the same display values.
+  if (span) spanVals = sh.getRange(2, span.from + 1, lr - 1, span.to - span.from + 1).getDisplayValues();
   (fullCols || []).forEach(function (c) {
     var j = head.indexOf(c);
     if (j < 0 || lr < 2) { full[c] = []; return; }
+    if (spanVals) { full[c] = spanVals.map(function (x) { return x[j - span.from]; }); return; }
     var dt = types && types[j] === 'datetime';
     var col = dt ? sh.getRange(2, j + 1, lr - 1, 1).getValues() : sh.getRange(2, j + 1, lr - 1, 1).getDisplayValues();
     // 20 Nov 2026 (saves took 49-98 s, most of it here): every old date was turned into London text on every save,
@@ -720,6 +724,19 @@ function store_readTail_(title, n, fullCols) {
   return { file: file, kind: 'sheet', tab: sh, text: text, size: text.length, header: head, records: records,
            rowNums: nums, width: w, lastRow: lr, shown: rows, types: types,
            tail: true, tailFrom: from, full: full, complete: from === 2 };
+}
+
+var STORE_SPAN_MAX_ = 12;   // widest run of columns read in one call for the checked columns (B, 19 Dec 2026)
+/** The one run of columns that holds every checked column, or null: fewer than two found, a date column among them (read
+ *  as instants, not text), wider than STORE_SPAN_MAX_, or every column of the row. */
+function store_colSpan_(cols, head, types, lr) {
+  if (!cols || lr < 2) return null;
+  var js = cols.map(function (c) { return head.indexOf(c); }).filter(function (j) { return j >= 0; });
+  if (js.length < 2) return null;
+  if (js.some(function (j) { return types && types[j] === 'datetime'; })) return null;
+  var from = Math.min.apply(null, js), to = Math.max.apply(null, js);
+  if (to - from + 1 > STORE_SPAN_MAX_ || to - from + 1 >= head.length) return null;
+  return { from: from, to: to };
 }
 
 /** Rows from..to of a Sheet tab as records, the same way store_readTail_ reads its tail (blank rows left out; a real date

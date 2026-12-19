@@ -45,7 +45,9 @@ function link(e, fromId) {
 }
 // reads of the temperatures that reach past the last rows
 const tall = (e) => e.ranges.filter((r) => r[0] === T && r[3] > 250);
-const wide = (e) => tall(e).filter((r) => r[4] > 1);
+// a read of any column beyond id and tenant (19 Dec 2026, B: id and tenant may come back in one call when side by side)
+const wide = (e) => { const H = e.file(T)[0].sheet[0], ok = [H.indexOf('id') + 1, H.indexOf('tenant_id') + 1];
+  return tall(e).filter((r) => { for (let c = r[2]; c < r[2] + r[4]; c++) if (ok.indexOf(c) < 0) return true; return false; }); };
 
 test('a link from a reading in the last rows reads no whole column of the temperatures @regression', () => {
   const e = env();

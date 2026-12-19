@@ -92,7 +92,7 @@ function sinkFileAdd_(req) {
 /** file_add inside the lock (1.5.88; 1.5.93: shared with file_add_link): the duplicate check again on the rows as they are now, then the row. */
 function fileAddIn_(spec, f, who, now, c) {
     var tRead = Date.now();
-    var read = fileRead_(spec, c.bytes);
+    var read = fileReadInLock_(spec, c);
     timing_('files_read', Date.now() - tRead);
     var same = fileSame_(read, c.sha, c.url);
     if (same) { c.onFail(); return { status: 'saved', id: same.id, already: true, drive_file_id: same.drive_file_id || '' }; }
@@ -111,8 +111,9 @@ function fileAddIn_(spec, f, who, now, c) {
 /** file_add before the lock (1.5.88; 1.5.93: shared with file_add_link): the checks, the last rows, and the file made in Drive. */
 function fileAddPre_(spec, f, who, now, noDrive) {   // noDrive (1.5.93): the file is made inside the lock instead (fileMakeDrive_)
     var c = fileCheck_(f, who, now);
-    var tPre = Date.now(), same = fileSame_(fileRead_(spec, c.bytes), c.sha, c.url);
+    var tPre = Date.now(), pre = fileRead_(spec, c.bytes), same = fileSame_(pre, c.sha, c.url);
     timing_('pre_check', Date.now() - tPre);
+    c.pre = pre.tail && !pre.complete ? { lastRow: pre.lastRow, full: pre.full } : null;   // A: the lock reuses these columns
     if (same) return { done: { status: 'saved', id: same.id, already: true, drive_file_id: same.drive_file_id || '' } };
     c.driveId = '';
     c.onFail = function () {
@@ -220,6 +221,21 @@ function fileRead_(spec, bytes) {
   return read;
 }
 /** The row already holding this file (same sha256) or this link (same url), or null. */
+/* A (19 Dec 2026, overseer; live 1.5.100 15:59Z: files_read 1.6 s inside the save lock read id, tenant, drive_file_id and
+   sha256 of every files row again, 3 s after the check before the lock had read them). Rows are only ever added at the
+   end, so inside the lock only the last rows are read; the every-row columns from just before the lock stand in for the
+   rows above them. More rows added meanwhile than the last rows hold: every row is read again, as before. */
+function fileReadInLock_(spec, c) {
+  if (!c.pre) return fileRead_(spec, c.bytes);
+  var read = store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, []);
+  dogcardHeader_(read, spec.need, spec.file);
+  if (read.complete || !read.tail) return read;
+  if (read.tailFrom > c.pre.lastRow + 1 || read.lastRow < c.pre.lastRow) return fileRead_(spec, c.bytes);   // a gap the last rows do not cover, or rows taken out by hand
+  var n = read.tailFrom - 2, full = {};   // rows 2..tailFrom-1 come from the read before the lock
+  Object.keys(c.pre.full).forEach(function (k) { full[k] = c.pre.full[k].slice(0, n); });
+  read.full = full;
+  return read;
+}
 function fileSame_(read, sha, url) {
   var tenant = prop_(BLD.PROP.TENANT_ID);
   var mine = function (r) {

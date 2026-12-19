@@ -44,7 +44,9 @@ function post(e, fields) {
   return JSON.parse(e.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
 }
 const photo = { kind: 'photo', mime: 'image/png', data_base64: PNG, taken_on: '2026-10-01' };
-const wide = (e) => e.ranges.filter((r) => r[0] === T && r[3] > 250 && r[4] > 1);
+// a read of every column of every row (19 Dec 2026, B: the checked columns, side by side within 12, may come back in one
+// call; that call never takes the whole row)
+const wide = (e) => e.ranges.filter((r) => r[0] === T && r[3] > 250 && r[4] >= H.length);
 const sheet = (e) => e.file(T)[0].sheet;
 
 test('a new photo reads no whole row of the files list, and its row is added @regression', () => {

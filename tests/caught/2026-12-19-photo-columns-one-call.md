@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Live 1.5.100 photo (15:59Z): the checked columns of every files row were read one Google call per column (in_full_cols 2.7 s for four columns) | "a new photo reads its checked columns of every files row in one call, never every column" (cdhub-write/tests/photo-repeat-one-read.test.js) |

@@ -138,7 +138,9 @@ test('@regression the file_add path never moves a Drive file to the bin or remov
   for (const at of [3, -1]) {   // a repeat found inside the lock, and a lock that cannot be had
     const e = env(-1);
     if (at < 0) e.lockBusy = true;
-    else { const lock = e.ctx.withLock_; e.ctx.withLock_ = (fn, k) => lock(() => { const f = e.file(T)[0]; f.sheet[at + 1][H.indexOf('sha256')] = SHA; return fn(); }, k); }
+    // a repeat added at the end while this one waited for the lock (19 Dec 2026, A: the lock reads the last rows again, and
+    // rows are only ever added at the end; it used to edit an old row in place, which the lock no longer reads)
+    else { const lock = e.ctx.withLock_; e.ctx.withLock_ = (fn, k) => lock(() => { const f = e.file(T)[0], r = f.sheet[at + 1].slice(); r[H.indexOf('id')] = 'fil-late'; r[H.indexOf('sha256')] = SHA; f.sheet.push(r); return fn(); }, k); }
     post(e, { kind: 'photo', mime: 'image/png', data_base64: PNG, name: 'a.png' });
     assert.ok((e.stored || []).length >= 1, 'a file was made before the lock');
     assert.ok(e.stored.every((x) => !x.trashed), 'nothing moved to the bin');
