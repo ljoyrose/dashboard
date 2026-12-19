@@ -56,11 +56,22 @@ function dogcardHeader_(read, cols, file) {
   if (miss.length) throw err_('HEADER_MISMATCH', file + ' has no ' + miss.join(', ') + ' column, so nothing was saved. Add the column and try again.');
 }
 
-function dogcardSubject_(subjectId) {
-  if (!ID_RE_.test(subjectId)) throw err_('INVALID', 'Say which dog this is for.');
-  var subj = store_read_('BLD-subject.csv', true), tenant = prop_(BLD.PROP.TENANT_ID);
-  var hit = subj.records.some(function (r) { return r.id === subjectId && (!tenant || !r.tenant_id || r.tenant_id === tenant); });
-  if (!hit) throw err_('NOT_FOUND', 'That dog was not found, so nothing was saved.');
+/** The dog (or dogs) must be in BLD-subject. 1.5.90 (live 17 Dec 2026: an owner dog link opened the dog list twice, inside
+ *  the lock): one check for every id, against the kept subject id set a job save uses (store_lookups_: kept 6 h under the
+ *  file's change time, read again at once when it lacks an id). Same answers; timed as dc_subjects. */
+function dogcardSubject_(ids) {
+  ids = [].concat(ids);
+  ids.forEach(function (id) { if (!ID_RE_.test(id)) throw err_('INVALID', 'Say which dog this is for.'); });
+  var t0 = Date.now(), tenant = prop_(BLD.PROP.TENANT_ID), set = null;
+  try {
+    if (tenant) set = store_lookups_({ lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }], input: { s: { lookup: 'subject' } } }, tenant, { s: ids.join('|') }).subject;
+  } catch (e) { set = null; }
+  if (!set) {   // no tenant, or the kept set could not be had: the list itself, as before
+    var subj = store_read_('BLD-subject.csv', true); set = {};
+    subj.records.forEach(function (r) { if (!tenant || !r.tenant_id || r.tenant_id === tenant) set[r.id] = true; });
+  }
+  timing_('dc_subjects', Date.now() - t0);
+  ids.forEach(function (id) { if (!Object.prototype.hasOwnProperty.call(set, id)) throw err_('NOT_FOUND', 'That dog was not found, so nothing was saved.'); });
 }
 
 /** Shared entry: switches, code, repeat-tap guard, one lock. */
@@ -401,7 +412,8 @@ function sinkSubjectCreate_(req) {
  *                              (blank = today), source, note. One row per pair, read both ways.
  *   action 'subject_link_end'  OWNER ONLY. Ends one link by filling its to_date (blank = today). Never deletes.
  * kind is a link_kind.<kind> row in BLD-breeding_rule in force today (e.g. link_kind.bff = BFFs), never a list here.
- * A second open link of the same kind for the same pair (either way round) is refused as DUPLICATE.
+ * A second open link of the same kind for the same pair (either way round) is refused as DUPLICATE;
+ * an open bff/not_with link for the pair blocks the opposite kind (LINK_CONFLICT).
  * Switch: TABLE_ON_subject_link, OFF by default.
  * --------------------------------------------------------------------------------------------------------------- */
 DOGCARD_.subject_link = { file: 'BLD-subject_link.csv', on: 'subject_link', idPrefix: 'slk', owner: true,
@@ -413,8 +425,11 @@ function subjectLinkFiles_() {
 
 /** The link kinds in force on `day`: { bff: 'BFFs', not_with: 'Fren.' } from link_kind.* rule rows. */
 function linkKinds_(day) {
-  var out = {}, best = {}, rules;
-  try { rules = store_read_('BLD-breeding_rule.csv', true); } catch (e) { return out; }
+  var out = {}, best = {}, rules, t0 = Date.now();
+  // 1.5.90: the kept small-list copy (as file_add's rules), not a whole read of the settings inside the lock
+  try { rules = store_readSmall_('BLD-breeding_rule.csv'); } catch (e) { rules = null; }
+  timing_('slk_rules', Date.now() - t0);
+  if (!rules) return out;
   var tenant = prop_(BLD.PROP.TENANT_ID);
   rules.records.forEach(function (r) {
     var m = /^link_kind\.([a-z][a-z0-9_]{0,39})$/.exec(String(r.rule_key || ''));
@@ -444,28 +459,27 @@ function sinkSubjectLink_(req) {
     if (!Object.prototype.hasOwnProperty.call(kinds, kind)) errors.kind = Object.keys(kinds).length ? 'Choose BFFs, Fren. or another kind on the list.' : 'No link kinds are set up yet (link_kind rows).';
     var source = dogcardText_(f.source, 'source', errors, 200), note = dogcardText_(f.note, 'note', errors, 500);
     if (Object.keys(errors).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: errors });
-    dogcardSubject_(a); dogcardSubject_(b);
-    var read = store_read_(spec.file, true);
+    dogcardSubject_([a, b]);
+    var tRead = Date.now(), read = store_read_(spec.file, true);
     dogcardHeader_(read, spec.need, spec.file);
+    timing_('slk_read', Date.now() - tRead);
     var tenant = prop_(BLD.PROP.TENANT_ID);
-    var clash = read.records.filter(function (r) {
-      if (tenant && r.tenant_id && r.tenant_id !== tenant) return false;
+    // one pass over the same read: an open row for the pair of the same kind (DUPLICATE) or the opposite kind (LINK_CONFLICT)
+    var opposite = { bff: 'not_with', not_with: 'bff' }[kind], clash = null, conflict = null;
+    read.records.forEach(function (r) {
+      if (tenant && r.tenant_id && r.tenant_id !== tenant) return;
       var pair = (r.subject_id === a && r.other_subject_id === b) || (r.subject_id === b && r.other_subject_id === a);
-      return pair && r.kind === kind && (!String(r.to_date || '') || String(r.to_date) >= from);
-    })[0];
+      if (!pair || !(!String(r.to_date || '') || String(r.to_date) >= from)) return;
+      if (r.kind === kind) clash = clash || r;
+      else if (opposite && r.kind === opposite) conflict = conflict || r;
+    });
     if (clash) throw err_('DUPLICATE', 'These two dogs already have that link.', { duplicate_of: clash.id });
     // 1.5.89 (the owner's bug, 17 Dec 2026: a pair saved as both BFFs and Fren.): an open link of the opposite kind, either
     // way round, is refused; end that one first
-    var opposite = { bff: 'not_with', not_with: 'bff' }[kind];
-    var against = opposite && read.records.filter(function (r) {
-      if (tenant && r.tenant_id && r.tenant_id !== tenant) return false;
-      var pair = (r.subject_id === a && r.other_subject_id === b) || (r.subject_id === b && r.other_subject_id === a);
-      return pair && r.kind === opposite && (!String(r.to_date || '') || String(r.to_date) >= from);
-    })[0];
-    if (against) throw err_('LINK_CONFLICT', 'These two are already linked the opposite way. End that link first.', { conflicts_with: against.id, kind: opposite });
+    if (conflict) throw err_('LINK_CONFLICT', 'These two are already linked the opposite way. End that link first.', { conflicts_with: conflict.id, kind: opposite });
     var id = dogcardAppend_(spec, { subject_id: a, other_subject_id: b, kind: kind, from_date: from, to_date: '',
       source: source || ('App, ' + who.who + ', ' + today), note: note,
-      set_at: Utilities.formatDate(now, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"), set_by: who.who });
+      set_at: Utilities.formatDate(now, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"), set_by: who.who }, read);   // 1.5.90: the read above, not a second one
     return { status: 'saved', id: id, subject_id: a, other_subject_id: b, kind: kind };
   });
 }
@@ -475,8 +489,9 @@ function sinkSubjectLinkEnd_(req) {
     var rowId = String(f.id || '').trim(), today = todayLondon_(now), to = String(f.to_date || '').trim() || today;
     if (!ID_RE_.test(rowId)) throw err_('INVALID', 'Say which link to end.');
     if (!isRealDate_(to)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_date: 'Use a real date as YYYY-MM-DD.' } });
-    var read = store_read_(spec.file, true);
+    var tRead = Date.now(), read = store_read_(spec.file, true);
     dogcardHeader_(read, spec.need, spec.file);
+    timing_('slk_read', Date.now() - tRead);
     var tenant = prop_(BLD.PROP.TENANT_ID), idx = -1;
     read.records.forEach(function (r, i) { if (r.id === rowId && (!tenant || !r.tenant_id || r.tenant_id === tenant)) idx = i; });
     if (idx < 0) throw err_('NOT_FOUND', 'That link was not found.');

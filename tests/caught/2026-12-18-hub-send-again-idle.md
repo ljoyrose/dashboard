@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A Send again that ended with try again left the photos it had read from this device unsent until the next minute timer (Bugbot, PR 1507) | "a Send again that ends with try again still sends the photos it read from this device" (tests/mocked/cdhub-send-again-photo.spec.js) |

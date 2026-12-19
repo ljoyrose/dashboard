@@ -260,6 +260,19 @@ test('@regression subject_link: BFFs and Fren. for the same pair are refused LIN
   assert.equal(post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'bff', from_date: '2026-11-06' }, e.codes.owner).code, 'LINK_CONFLICT');
 });
 
+test('@regression subject_link: BFFs and Fren. for the same pair are refused LINK_CONFLICT either way round while open; fine once ended', () => {
+  const e = linkEnv();
+  const first = post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'bff', from_date: '2026-11-01' }, e.codes.owner);
+  const c = post(e, 'subject_link', { subject_id: 'sub-test-b', other_subject_id: 'sub-test-a', kind: 'not_with', from_date: '2026-11-05' }, e.codes.owner);
+  assert.equal(c.code, 'LINK_CONFLICT');
+  assert.equal(c.conflicts_with, first.result.id);
+  assert.equal(c.kind, 'bff');
+  assert.equal(linkRows(e).length, 1);
+  assert.equal(post(e, 'subject_link_end', { id: first.result.id, to_date: '2026-11-10' }, e.codes.owner).ok, true);
+  assert.equal(post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'not_with', from_date: '2026-11-11' }, e.codes.owner).ok, true);
+  assert.equal(post(e, 'subject_link', { subject_id: 'sub-test-b', other_subject_id: 'sub-test-a', kind: 'bff', from_date: '2026-11-12' }, e.codes.owner).code, 'LINK_CONFLICT');
+});
+
 test('subject_link_end: owner only; fills to_date, never before the start, never twice; nothing deleted', () => {
   const e = linkEnv();
   const id = post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'bff', from_date: '2026-11-10' }, e.codes.owner).result.id;
