@@ -4,6 +4,7 @@
 // Invented ids; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });   // 19 Dec 2026: the photo outbox asks ?status
 
 async function open(page, guard) {
   await HUBS.cdhub.open(page, guard);
