@@ -304,13 +304,14 @@ test('?status=1 shows the slowest save of the last 6 hours, numbers only @regres
   assert.ok(!/area-t1|@/.test(JSON.stringify(st.slowestSave)), 'no ids or names');
 });
 
+const lockedSave = (env, ms) => { const t0 = env.ctx.Date.now() - ms; env.ctx.SAVE_TIMING_ = { table: 'check_log', work: 10 }; env.ctx.TIMING_T0_ = t0; env.ctx.TIMING_KEY_ = null; env.ctx.timingInLock_(); env.ctx.lastTiming_(t0); };   // 1.5.97: a save that held the lock
 test('the slowest save is kept over quicker ones, replaced by a slower one, and dropped after 6 hours @regression', () => {
   const { standardEnv: se } = require('./harness');
   const env = se({});
   const now = () => env.ctx.Date.now();
   const c = env.ctx.CacheService.getScriptCache();
   const keep = (total, agoMs) => c.put('save:slowest', JSON.stringify({ table: 'area_reading', total, ms_at: now() - agoMs }), 21600);
-  const save = (ms) => { env.ctx.SAVE_TIMING_ = { table: 'check_log', work: 10 }; env.ctx.lastTiming_(now() - ms); };
+  const save = (ms) => lockedSave(env, ms);
   const slowest = () => [].concat(JSON.parse(c.get('save:slowest')))[0];   // 1.5.76: a short list, slowest first
   keep(9000, 60000);
   save(2000);
@@ -323,7 +324,7 @@ test('the slowest save is kept over quicker ones, replaced by a slower one, and 
   assert.equal(slowest().total, 1000, 'and the next save takes its place');
   // the last ten are as before: newest first, at most ten, the same entries
   for (let i = 0; i < 12; i++) save(100 + i);
-  const list = JSON.parse(c.get('save:timings'));
+  const list = env.ctx.lastTimings_();
   assert.equal(list.length, 10);
   assert.equal(list[0].total, 111);
   assert.equal(list[0].ms_at, undefined);
@@ -335,7 +336,7 @@ test('when the slowest save passes 6 hours, the slowest save since it is shown, 
   const { standardEnv: se } = require('./harness');
   const env = se({});
   const c = env.ctx.CacheService.getScriptCache();
-  const save = (ms) => { env.ctx.SAVE_TIMING_ = { table: 'check_log', work: 10 }; env.ctx.lastTiming_(env.ctx.Date.now() - ms); };
+  const save = (ms) => lockedSave(env, ms);
   save(9345);                                   // the slow one
   env.nowMs += 3.5 * 3600000;
   save(3087); save(3474); save(2000);           // quicker, later
@@ -363,6 +364,6 @@ test('a slowest save kept by 1.5.74 (one entry) is still read after the update @
   const c = env.ctx.CacheService.getScriptCache();
   c.put('save:slowest', JSON.stringify({ table: 'check_log', total: 9345, ms_at: env.ctx.Date.now() - 60000 }), 21600);
   assert.equal(env.ctx.slowestSave_().total, 9345);
-  env.ctx.SAVE_TIMING_ = { table: 'check_log', work: 10 }; env.ctx.lastTiming_(env.ctx.Date.now() - 3000);
+  lockedSave(env, 3000);
   assert.deepEqual(JSON.parse(c.get('save:slowest')).map((x) => x.total), [9345, 3000]);
 });
