@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Bugbot on #1492 via the overseer: a group count of 100 or more sat in the fixed-width chip and was clipped; 3+ digits now get the house wide chip (also tests/section-menu.test.js) | "Compliance groups: a group count of 100 or more is a wide chip" (tests/mocked/cdhub-compliance-groups.spec.js) |
