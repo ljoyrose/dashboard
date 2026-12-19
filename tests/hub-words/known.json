@@ -407,9 +407,7 @@
    "kept on this phone. They send by themselves."
   ],
   "cdhub/staff/modules/jobs/photos.js": [
-   "kept on this phone, sending when there is signal.",
-   "kept on this phone:",
-   "kept on this phone: joined once the owner approves the record."
+   "kept on this phone:"
   ],
   "cdhub/staff/modules/moves.js": [
    "Point your phone camera at a room sign, then at each dog card."
