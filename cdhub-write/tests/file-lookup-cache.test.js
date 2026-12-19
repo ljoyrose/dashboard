@@ -84,7 +84,7 @@ test('two files with one name are still refused when the folder is searched', ()
   assert.throws(() => env.ctx.store_findOne_(T), (e) => e.code === 'DUPLICATE_TITLE');
 });
 
-// 1.5.102 R1 (18 Dec 2026, HELD for the owner): the mark now lives 6 hours (was 15 minutes) and holds the approvals
+// 1.5.102 R1 (18 Dec 2026; allowed by the owner 19 Dec 2026): the mark now lives 6 hours (was 15 minutes) and holds the approvals
 // queue's write mark ('0' when the queue was never written), not '1'. The test keeps its checks under the new rule.
 test('the waiting-room-moves pass is skipped for 6 hours (was 15 minutes) once it found nothing waiting', () => {
   const { req } = require('./harness');

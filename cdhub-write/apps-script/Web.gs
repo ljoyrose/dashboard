@@ -91,7 +91,7 @@ function doPost(e) {
     // after this pass, so a first save that read the whole queue showed a total without it. It starts here now; the
     // pass keeps its own key (room_moves), and is inside the total.
     var tSave = TIMING_T0_ = Date.now();   // 1.5.97: TIMING_T0_ (no timing lost)
-    // 1.5.102 R1 (18 Dec 2026, HELD for the owner; Sink.gs MOVES_NONE_S_): the mark lasts 6 hours and holds the queue's
+    // 1.5.102 R1 (18 Dec 2026; allowed by the owner 19 Dec 2026; Sink.gs MOVES_NONE_S_): the mark lasts 6 hours and holds the queue's
     // write mark; both come in ONE getAll (the cost of the one get before), and the pass is skipped only while they
     // match. The mark left is the write mark read BEFORE the pass, so a write to the queue during or after it is seen.
     var tMoves = tSave, movesCache = null, movesGot = null, movesGen = null;

@@ -4,7 +4,7 @@
  * Room moves go straight in since 12 Nov, so the approvals queue almost never holds one. A pass that finds none leaves
  * a 15-minute mark and saves skip the queue read; a room move put in the queue removes the mark, so it still lands on
  * the very next save; a lost mark or a row added to the queue by hand is picked up within 15 minutes.
- * 1.5.102 R1 (18 Dec 2026, HELD for the owner): the mark now lives 6 hours and holds the queue's write mark; any write
+ * 1.5.102 R1 (18 Dec 2026; allowed by the owner 19 Dec 2026): the mark now lives 6 hours and holds the queue's write mark; any write
  * by the script to the queue changes that mark, so the next save looks. A row added by hand waits up to 6 hours.
  * Node harness only: invented rows and codes, a fake Drive and a fake clock.
  */
@@ -76,7 +76,7 @@ test('a room move put in the queue is applied on the very next save, however soo
   assert.ok(env.text('BLD-occupancy.csv').includes('occ-test-q1'), 'the next save applied it');
 });
 
-// 1.5.102 R1 (18 Dec 2026, HELD for the owner): the mark lives 6 hours (was 15 minutes) and holds the queue's write
+// 1.5.102 R1 (18 Dec 2026; allowed by the owner 19 Dec 2026): the mark lives 6 hours (was 15 minutes) and holds the queue's write
 // mark, so this test now pins 6 hours: skipped at 5 h 59 min, applied once the mark ran out. A room-move save writes
 // only the occupancy file, never the queue, so it does not change the queue's write mark.
 test('a lost mark, or a move added to the queue by hand, is picked up within 6 hours (was 15 minutes)', () => {

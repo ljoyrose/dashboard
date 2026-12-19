@@ -149,7 +149,7 @@ test('a save 30 minutes after a filter check makes no filter call @regression', 
   assert.equal(asked, 2, 'asked again once 6 hours have passed');
 });
 
-// 4. HELD FOR THE OWNER (1.5.102 R1 + R2): the nothing-waits mark lasts 6 hours and holds the queue's write mark; the
+// 4. ALLOWED BY THE OWNER 19 Dec 2026 (1.5.102 R1 + R2): the nothing-waits mark lasts 6 hours and holds the queue's write mark; the
 // warm-up and the hourly file check look at the queue (applying nothing) and set it. Any script write to the queue
 // changes the write mark, so a room move the app queues is applied on the very next save; a row added to the queue BY
 // HAND waits up to 6 hours (was 15 minutes), or until the next save after any script write to the queue.

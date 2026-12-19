@@ -310,7 +310,7 @@ function adminSaveWarmup() {
   } finally {
     if (memo) { var keepAt = LKAT_; store_cacheEnd_(); LKAT_ = keepAt; }   // the kept sets go in one putAll here
   }
-  warmMovesLook_(out);   // 1.5.102 R2 (HELD for the owner): the queue looked at, nothing applied (Sink.gs movesLook_)
+  warmMovesLook_(out);   // 1.5.102 R2 (allowed by the owner 19 Dec 2026): the queue looked at, nothing applied (Sink.gs movesLook_)
   // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
   // made here, under the three files' change times, so that reading finds it (Specs.gs TEMP YOUNG BY CHANGE TIME).
   var tYoung = Date.now();
@@ -443,7 +443,7 @@ function adminTrustRenew() {
       var r = store_trustRenewAll_(trustTitles_());
       out.listed = r.listed; out.renewed = r.renewed; out.fallback = r.fallback; out.missing = r.missing; out.failed = r.failed;
       out.search_ms = r.search_ms; out.fallback_ms = r.fallback_ms;   // 18 Dec 2026: the listing and the single-file checks apart, numbers only
-      warmMovesLook_(out);   // 1.5.102 R2 (HELD for the owner): the queue looked at, nothing applied (Sink.gs movesLook_)
+      warmMovesLook_(out);   // 1.5.102 R2 (allowed by the owner 19 Dec 2026): the queue looked at, nothing applied (Sink.gs movesLook_)
     } finally {
       FIND_ABSENT_ = wasAbsent;
       try { cache.remove(TRUST_RENEW_RUN_); } catch (e) { /* it lapses in 10 min */ }

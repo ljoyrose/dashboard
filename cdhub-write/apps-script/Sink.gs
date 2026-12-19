@@ -1199,7 +1199,8 @@ function sinkPendingList_() {
 // waiting: how many room moves the pass found waiting (0 lets doPost skip the pass for MOVES_NONE_S_), or null when it
 // could not look (saving off, the table off, the queue unreadable), so no skip mark is left. A move dated later (moved_in
 // in the future) is applied by the same pass, as before: there is no due time, so it never waits behind the mark.
-// 1.5.102 R1 (18 Dec 2026, HELD for the owner): the mark lasts 6 hours (was 900 s) and its value is the approvals
+// 19 Dec 2026 (owner): allowed: a hand-typed approvals-queue row may be applied up to 6 h late; app-queued moves are seen on the next save.
+// 1.5.102 R1 (18 Dec 2026; allowed by the owner 19 Dec 2026): the mark lasts 6 hours (was 900 s) and its value is the approvals
 // queue's write mark ('lkgen:' + BLD.PENDING_FILE) as it was before the pass read the queue. A save skips the pass only
 // while the two match (Web.gs), so any write by this script to the queue (every write sets that mark, Store.gs WRITE
 // MARKS) makes the next save look. A row added to the queue BY HAND changes no mark: it is picked up within 6 hours
@@ -1237,7 +1238,7 @@ function waitingMoveIds_(p, spec) {
   }
   return ids;
 }
-/* 1.5.102 R2 (18 Dec 2026, HELD for the owner): the warm-up (Admin.gs 9) and the hourly file check (Admin.gs 10) look at
+/* 1.5.102 R2 (18 Dec 2026; allowed by the owner 19 Dec 2026): the warm-up (Admin.gs 9) and the hourly file check (Admin.gs 10) look at
  * the queue WITHOUT applying anything (no lock, no write) and leave the 6-hour nothing-waits mark, holding the queue's
  * write mark as it was before the look, when no room move waits; so the first save of the morning skips the pass. When
  * the mark is there and current it is left alone and the queue is not read (it is never renewed without a read, so a row
