@@ -74,6 +74,7 @@
   .sbox input::-webkit-search-cancel-button { cursor: pointer; }
   .fin, .ask input, .ask select, [data-sm] { font: inherit; font-size: var(--fs-body); color: var(--ink); background: var(--surface); border: 1px solid var(--ctl); border-radius: var(--radius); padding: 6px 12px; min-height: 36px; }
   .fin { width: 100%; }
+  @media (min-width:601px) { [data-sm] { min-height:var(--house-btn)!important } }
   textarea.fin { min-height: 72px; resize: vertical; }
 
   /* Meaning-coloured controls rest on their own colour line (--mc) and keep it on hover: same line drawn inside + a pale tint of it. */
@@ -983,7 +984,6 @@
     var w = decodeURIComponent(who); w = { claude: 'Claude', grok: 'Grok' }[w] || w;
     return allTasks().filter(function (t) { return isOpen(t) && t._k !== 'apps' && (whoOf(t).indexOf(w) >= 0 || (w === 'Claude' && t._k === 'claude')); });
   }
-  // 📅: Today (due today + overdue) by default; one tap for the week.
   function vToday() {
     var end = weekView ? dayStart(7) : dayStart(1);
     var items = allTasks().filter(function (t) { return isOpen(t) && t.due && t.due < end && t._k !== 'apps'; });
