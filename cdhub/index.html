@@ -7493,7 +7493,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    else if(!j.fromId){ var sv=pqSaved(j); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
    PQ_SENDING[j.id]=1; pqRedraw(j);
    /* ONE CALL when the script is 1.5.93+; else the two calls below */
-   var tos0=(j.ids?j.ids:[j.fromId]).filter(function(x){ return (j.linked||[]).indexOf(x)<0; });
+   if(!SW.ver)await sinkSwitches(),SW.err=!1;var tos0=(j.ids?j.ids:[j.fromId]).filter(function(x){ return (j.linked||[]).indexOf(x)<0; });
    if(!j.fileId&&tos0.length&&tos0.length<21&&pqOne()){ j.linking=1; var r1=await sinkSend({action:'file_add_link',fields:Object.assign({},j.file,{link:{from_table:j.fromTable||'area_reading',from_ids:tos0,role:'evidence',from_date:j.date}}),request_id:j.id+'-fl'}); j.linking=0;   /* it links: a retake meanwhile sets it aside, never drops it */
     if(!(r1&&r1.ok&&r1.result&&r1.result.id)){ j.err=r1&&!r1.kept&&r1.code!=='NETWORK'&&r1.code!=='NO_CODE'?String(r1.message||''):''; if(j.aside){ j.aside=new Date().toISOString(); await pqPut(j); } pqRedraw(j); continue; }
     j.fileId=r1.result.id; j.err=''; j.linked=j.linked||[];
@@ -9248,7 +9248,7 @@ function sinkSwitches(){
  var u=sinkGet(SINK_URL_KEY);
  if(!SINK_RE.test(u)) return Promise.resolve(null);   /* no save address yet: not asked, not an error */
  var ask=fetch(u+'?status=1',{method:'GET',redirect:'follow'}).then(function(r){ return r.json(); }).then(function(j){
-   if(!j||!Array.isArray(j.switches)) throw new Error('no switches'); SW.list=j.switches; SW.at=Date.now(); SW.err=false; return SW.list; });
+   if(!j||!Array.isArray(j.switches)) throw new Error('no switches'); SW.list=j.switches; SW.ver=j.version; SW.at=Date.now(); SW.err=false; return SW.list; });
  var wait=new Promise(function(ok,no){ setTimeout(function(){ no(new Error('timeout')); },15000); });
  SW.busy=Promise.race([ask,wait]).catch(function(){ SW.err=true; return null; }).then(function(x){ SW.busy=null; return x; });
  return SW.busy; }
