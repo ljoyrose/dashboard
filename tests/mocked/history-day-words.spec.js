@@ -1,6 +1,7 @@
 // Temperature history, today's day view (19 Dec 2026: the table showed "—" alike for a reading not due yet and an empty room).
-// An empty room says "Empty" once across its row; a slot not yet due says "due"; the tiles and the table agree. A missing
-// reading is not marked missed, today or earlier, until the owner decides (owner ruling 27 Nov). Pretend Drive; invented rows.
+// An empty room says "Empty" once across its row; a slot not yet entered today says "due", AM and PM alike, at any hour (the
+// owner 19 Dec 2026: readings are often entered together later); the tiles and the table agree. Nothing says missed; past days
+// stay blank (owner ruling 27 Nov). Pretend Drive; invented rows.
 const { test, expect } = require('../support/test');
 
 const LOADED = { timeout: 20000 };
@@ -59,13 +60,19 @@ for (const width of [390, 780]) {
   });
 }
 
-test('after 12:00 a missing AM is not marked missed yet (owner ruling 27 Nov, awaiting her decision); PM stays due', async ({ page, guard }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
-  await open(page, guard, `${DAY}T15:00:00`);
-  await expect(tile(page, 'M1')).toContainText('PM due');
-  await expect(tile(page, 'M1').locator('span.miss')).toHaveCount(0);
-  await expect(row(page, 'M1').locator('td[data-k="due"]')).toHaveText('due');
-});
+for (const at of ['14:00', '20:00']) {
+  test(`today an occupied room with no reading says due for both AM and PM, never missed; an empty room never says due (${at}) @regression`, async ({ page, guard }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await open(page, guard, `${DAY}T${at}:00`);
+    await expect(tile(page, 'M1')).toContainText('AM due');
+    await expect(tile(page, 'M1')).toContainText('PM due');
+    await expect(tile(page, 'M1')).not.toContainText('missed');
+    await expect(row(page, 'M1').locator('td[data-k="due"]')).toHaveText(['due', 'due']);
+    await expect(tile(page, 'E1')).not.toContainText('due');
+    await expect(row(page, 'E1')).not.toContainText('due');
+    await expect(row(page, 'E1').locator('td[data-k="empty"]')).toHaveText('Empty');
+  });
+}
 
 test('a past day with no reading stays blank (owner ruling 27 Nov: missed readings are imported later)', async ({ page, guard }) => {
   await page.setViewportSize({ width: 390, height: 900 });

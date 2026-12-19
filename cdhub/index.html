@@ -5783,7 +5783,7 @@ function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
  var young=null; (who||[]).forEach(function(sid){ var d=CD._byId[sid], n=d?ageDays(d.dob,date):null; if(n!==null&&(young===null||n<young)) young=n; });
  var r=BLDAreaTempLine.lineFor(aid,T['BLD-area_reading.csv']||[],T['BLD-thermometer.csv']||[],T['BLD-area_link.csv']||[],T['BLD-temperature_band.csv']||[],date,{youngestDays:young,req:CD.req||[]});
  if(!r.lines.length) return '<div class="mut" data-temp-none="'+esc(aid)+'" style="margin-top:6px">No thermometer in this room.</div>';   /* never blank (1 Dec 2026) */
- function part(x){ var c=x.state==='out'?'pill no':x.state==='missed'?'pill w':''; return '<span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+esc(x.text)+'</span>'; }
+ function part(x){ var c=x.state==='out'?'pill no':x.state==='due'?'pill w':''; return '<span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+esc(x.text)+'</span>'; }
  var lim=r.limit&&r.limit.lo!==null?'Limit '+r.limit.lo.toFixed(1)+'\u2013'+r.limit.hi.toFixed(1)+' \u00b0C':(r.limit&&r.limit.source==='by age'?'Limit by age':'');
  return '<div class="tline" data-temp="'+esc(aid)+'" style="margin-top:6px"><b>Temperature</b>'
   +r.lines.map(function(l){ return '<div>'+(l.label?esc(l.label)+' ':'')+part(l.am)+' \u00b7 '+part(l.pm)+'</div>'; }).join('')
@@ -8284,7 +8284,7 @@ function compTemps(win){   /* win: {n,set}; Urgent passes one day (today) so it 
   if(st==='ok'||st==='unknown'||st==='warm'||st==='nospot'){ out.ok++; return; }   /* Temps A: warm = cooling action, nospot = bed spot not recorded; neither is outside */
   var x={day:p[0],slot:p[2],area:r.area_id,label:code[r.area_id]||r.area_id,th:r.thermometer_id?(tname[r.thermometer_id]||r.thermometer_id):'',from:(r.from||[]).map(function(a){ return code[a]||a; }),min:r.min_c,max:r.max_c,st:st};
   (roomEmpty(r)?out.empty:out.bad).push(x); });
- if(th) days.forEach(function(d){ ['am','pm'].forEach(function(s){ if(s>'am'&&d==today&&hhmmNow()<'12') return; BLDThermometer.missingOn(th,rd,d,req,s).filter(function(t){ return !BLDOccupancy.emptyOn(t.area_id,d,req); }).forEach(function(t){ out.miss.push({day:d,slot:s,name:t.name||t.id,area:t.area_id,label:code[t.area_id]||t.area_id}); }); }); });
+ if(th) days.forEach(function(d){ ['am','pm'].forEach(function(s){ if(d==today) return;   /* today: due, not missing (owner 19 Dec 2026) */ BLDThermometer.missingOn(th,rd,d,req,s).filter(function(t){ return !BLDOccupancy.emptyOn(t.area_id,d,req); }).forEach(function(t){ out.miss.push({day:d,slot:s,name:t.name||t.id,area:t.area_id,label:code[t.area_id]||t.area_id}); }); }); });
  out.on=!!th; out.win=win; return out;
 }
 function compTempsHtml(){

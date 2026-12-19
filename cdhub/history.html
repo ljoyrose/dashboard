@@ -762,7 +762,8 @@ function slotState(t,aid,day,slot){
   if(t&&t.empty) return {k:'empty'};
   if(!neededOn(aid,day)) return {k:'none'};
   if(roomEmptyOn(unitArea(aid),day)) return {k:'empty'};   /* marked empty all day (room.empty row): never missed */
-  if(day===TODAY_STR&&(slot==='pm'||new Date().getHours()<12)) return {k:'due'};
+  /* 19 Dec 2026 (owner): today's AM and PM both show 'due' until entered; readings are often entered together later. Past days stay blank (27 Nov ruling). */
+  if(day===TODAY_STR) return {k:'due'};
   if(day>TODAY_STR) return {k:'due'};
   /* No reading, needed, day gone: blank, never marked missed (owner ruling 27 Nov: missed readings will be imported once
      saving is fixed; marking becomes a user setting later). */
