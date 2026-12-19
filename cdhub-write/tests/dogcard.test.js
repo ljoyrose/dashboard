@@ -244,6 +244,22 @@ test('subject_link: the same pair and kind either way round is a DUPLICATE while
   assert.ok(first.ok);
 });
 
+// 1.5.89 (the owner's bug, 17 Dec 2026): a pair was saved as both BFFs and Fren.
+test('@regression subject_link: BFFs and Fren. for the same pair are refused LINK_CONFLICT while the other is open, either way round; after it ends, fine', () => {
+  const e = linkEnv();
+  const bff = post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'bff', from_date: '2026-11-01' }, e.codes.owner);
+  assert.equal(bff.ok, true);
+  const c1 = post(e, 'subject_link', { subject_id: 'sub-test-b', other_subject_id: 'sub-test-a', kind: 'not_with', from_date: '2026-11-05' }, e.codes.owner);
+  assert.equal(c1.code, 'LINK_CONFLICT');
+  assert.equal(c1.conflicts_with, bff.result.id);
+  assert.equal(c1.kind, 'bff');
+  assert.equal(post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'not_with', from_date: '2026-11-05' }, e.codes.owner).code, 'LINK_CONFLICT');
+  assert.equal(linkRows(e).length, 1);
+  assert.equal(post(e, 'subject_link_end', { id: bff.result.id, to_date: '2026-11-04' }, e.codes.owner).ok, true);
+  assert.equal(post(e, 'subject_link', { subject_id: 'sub-test-b', other_subject_id: 'sub-test-a', kind: 'not_with', from_date: '2026-11-05' }, e.codes.owner).ok, true);
+  assert.equal(post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'bff', from_date: '2026-11-06' }, e.codes.owner).code, 'LINK_CONFLICT');
+});
+
 test('@regression subject_link: BFFs and Fren. for the same pair are refused LINK_CONFLICT either way round while open; fine once ended', () => {
   const e = linkEnv();
   const first = post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'bff', from_date: '2026-11-01' }, e.codes.owner);
@@ -294,4 +310,17 @@ test('no script file saves the old app name as a source tag or names the owner',
   // public repo: the owner's first name is kept out of the code and this test (built from char codes, whole word, any case)
   const owner = new RegExp('\\b' + String.fromCharCode(76, 105, 115, 97) + '\\b', 'i');
   assert.deepEqual(files.filter(([, s]) => owner.test(s)).map(([f]) => f), []);
+});
+
+test('@regression subject_link_end: who ended the link, when and why are logged in the approvals log', () => {
+  const e = linkEnv();
+  const id = post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'bff', from_date: '2026-11-01' }, e.codes.owner).result.id;
+  const end = post(e, 'subject_link_end', { id, to_date: '2026-11-04', reason: 'Moved apart' }, e.codes.owner);
+  assert.equal(end.ok, true, JSON.stringify(end));
+  assert.equal(end.result.logged, true);
+  const [h, ...r] = e.ctx.csvParse_(e.file('BLD-_pending.csv')[0].content).filter((x) => !(x.length === 1 && x[0] === ''));
+  const ev = r.map((v) => Object.fromEntries(h.map((k, i) => [k, v[i] || '']))).filter((x) => x.event === 'ended');
+  assert.deepEqual(ev.map((x) => [x.kind, x.row_id, x.note]), [['subject_link', id, 'Moved apart']]);
+  assert.ok(ev[0].by && ev[0].at);
+  assert.equal(post(e, 'subject_link_end', { id, reason: '=SUM(A1)' }, e.codes.owner).ok, false);   // a reason is checked like any text
 });

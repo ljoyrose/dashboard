@@ -64,7 +64,7 @@ test('link_add: max_per_from 1 (main) ends the old main in the same save; link_e
   assert.match(rs[0][16], /Z$/);
   assert.equal(rs[1][8], '');
   assert.equal(post(e, 'link_end', { id: b.result.id }).code, 'NOT_ALLOWED');
-  assert.equal(post(e, 'link_end', { id: b.result.id, to_date: '2026-11-09' }, e.codes.owner).code, 'INVALID');
+  assert.equal(post(e, 'link_end', { id: b.result.id, to_date: '2026-11-08' }, e.codes.owner).code, 'INVALID');   // 1.5.101: from - 1 is allowed, earlier is not
   const end = post(e, 'link_end', { id: b.result.id, to_date: '2026-11-12' }, e.codes.owner);
   assert.equal(end.ok, true, JSON.stringify(end));
   assert.equal(rows(e)[1][8], '2026-11-12');
@@ -145,4 +145,72 @@ test('inherit at birth: * copies every open scheme; an ended parent link is not 
   assert.deepEqual(pupLinks(e).map((r) => r[6]), ['scs-1']);
   const e2 = inheritEnv('*');
   assert.equal(inherit(e2).length, 2);
+});
+
+// Who ended it and when (the owner's rule, 17 Dec 2026): each end is one line in the approvals log. The end never fails
+// because the log did: the reply says logged:false instead.
+const pend = (e) => { const [h, ...r] = e.ctx.csvParse_(e.file('BLD-_pending.csv')[0].content).filter((x) => !(x.length === 1 && x[0] === '')); return r.map((v) => Object.fromEntries(h.map((k, i) => [k, v[i] || '']))); };
+test('@regression link_end: who ended it, when and why are logged (one line per end); a log that fails never stops the end', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-11-01' }), e.codes.owner);
+  const b = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-2'), { from_date: '2026-11-01' }), e.codes.owner);
+  const end = post(e, 'link_end', { id: a.result.id, to_date: '2026-11-12', reason: 'Left the scheme' }, e.codes.owner);
+  assert.equal(end.result.logged, true);
+  const ev = pend(e).filter((x) => x.event === 'ended');
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].row_id, a.result.id); assert.equal(ev[0].kind, 'link'); assert.equal(ev[0].note, 'Left the scheme');
+  assert.ok(ev[0].by && ev[0].at && ev[0].role);
+  // the log cannot be written: the end still saves, and says so
+  e.ctx.store_appendMany_ = () => { throw new Error('pretend log failure'); };
+  const end2 = post(e, 'link_end', { id: b.result.id, to_date: '2026-11-12' }, e.codes.owner);
+  assert.equal(end2.ok, true, JSON.stringify(end2));
+  assert.equal(end2.result.logged, false);
+  assert.equal(rows(e)[1][8], '2026-11-12');
+});
+
+test('@regression link_end many: when a later item is refused, the ends already written are still logged', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-11-01' }), e.codes.owner);
+  const r = post(e, 'link_end', { ends: [{ id: a.result.id, to_date: '2026-11-12' }, { id: 'lnk-nope', to_date: '2026-11-12' }], reason: 'Tidy' }, e.codes.owner);
+  assert.equal(r.code, 'NOT_FOUND');
+  assert.equal(rows(e)[0][8], '2026-11-12');   // the first end was written
+  const ev = pend(e).filter((x) => x.event === 'ended');
+  assert.deepEqual(ev.map((x) => x.row_id), [a.result.id]);   // and it is logged
+});
+
+// 1.5.101 (17 Dec 2026, the owner: a photo removed on the day it was kept must not show that day). A link may end the day
+// before it starts: never in force. Before, link_end refused it, the bulk end moved it to the start day, a same-day main
+// photo replacement left the old one in force for that day, and a re-add after such an end was refused as a duplicate.
+test('@regression link_end can end a link the day before it starts (never in force), and the same link can then be added again', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-12-17' }));
+  assert.equal(a.ok, true, JSON.stringify(a));
+  const end = post(e, 'link_end', { id: a.result.id, to_date: '2026-12-16', reason: 'Photo removed' }, e.codes.owner);
+  assert.equal(end.ok, true, JSON.stringify(end));
+  assert.equal(rows(e)[0][8], '2026-12-16');
+  const again = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-12-17' }));
+  assert.equal(again.ok, true, JSON.stringify(again));   // Undo: a new link, never DUPLICATE of the one never in force
+  assert.equal(rows(e).length, 2);
+  /* the bulk end keeps from - 1 too */
+  const many = post(e, 'link_end', { ends: [{ id: again.result.id, to_date: '2026-12-10' }], reason: 'Photo removed' }, e.codes.owner);
+  assert.equal(many.ok, true, JSON.stringify(many));
+  assert.equal(rows(e)[1][8], '2026-12-16');
+});
+
+test('@regression a main photo replaced on the day it was set ends the day before (never in force), not on that day', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1', 'main'), { from_date: '2026-12-17' }), e.codes.owner);
+  const b = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-2', 'main'), { from_date: '2026-12-17' }), e.codes.owner);
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.deepEqual(b.result.ended, [a.result.id]);
+  assert.equal(rows(e)[0][8], '2026-12-16');
+});
+
+test('@regression a main photo replaced on a later day ends the day before the new one, never back to the day before it started', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1', 'main'), { from_date: '2026-12-01' }), e.codes.owner);
+  const b = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-2', 'main'), { from_date: '2026-12-17' }), e.codes.owner);
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.deepEqual(b.result.ended, [a.result.id]);
+  assert.equal(rows(e)[0][8], '2026-12-16');   // in force 1 to 16 Dec, not ended at 30 Nov
 });

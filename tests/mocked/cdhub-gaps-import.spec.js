@@ -83,6 +83,21 @@ test('Import missing records, Daily jobs: room jobs and whole-site jobs are coun
   expect(s).toHaveLength(3);
 });
 
+test('Import missing records, Daily jobs and Presence: a row dated today before noon is sent at now, never a time still to come @regression', async ({ page, guard }) => {
+  // live 19 Dec 2026: rows dated today, imported at 11:04, went at 12:00 and were refused "happened_at: That time is in the future."
+  await page.clock.setFixedTime(new Date('2026-12-19T11:04:50Z'));
+  const bodies = await openGaps(page, guard);
+  await choose(page, 'daily.csv', 'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id\n2026-12-18,Pretend room cleaned,Room 1,,,done,,,,,\n2026-12-19,Pretend room cleaned,Room 2,,,done,,,,,\n2026-12-19,Pretend bowls washed,,,,done,,,,,\n');
+  expect(await counts(page)).toEqual({ ready: 3, have: 0, blank: 0, bad: 0 });
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 3, not saved 0.');
+  const at = Object.fromEntries(sent(bodies).map((x) => [x.fields.area_id || x.fields.check_type_id, x.fields.happened_at]));
+  expect(at).toEqual({ 'area-1': '2026-12-18T12:00:00Z', 'area-2': '2026-12-19T11:04:50.000Z', j1: '2026-12-19T11:04:50.000Z' });
+  await choose(page, 'presence.csv', 'date,room,dog,present,note,dog_id,room_id\n2026-12-19,Room 1,Dog A,present,,,\n');
+  await page.locator('[data-gaps-go]').click();
+  await expect.poll(() => sent(bodies).filter((x) => x.fields.item === 'present').map((x) => x.fields.happened_at)).toEqual(['2026-12-19T11:04:50.000Z']);
+});
+
 test('Import missing records, Non-daily jobs: done_on is the record date, target_kind and target_id name the dog, a blank done_on is not filled in @regression @live', async ({ page, guard }) => {
   const bodies = await openGaps(page, guard, [`l1,t,j3,,sub-a,,,ok,${day(3)}T09:00:00Z,,${day(3)}T09:00:00Z,Staff,,,tapped,`]);
   await choose(page, 'nondaily.csv', [
@@ -124,6 +139,27 @@ test('Import missing records, Presence: present and not here with a note are sav
     { check_type_id: 'cty-round_presence-1', subject_id: 'sub-a', item: 'present', outcome: 'recorded', happened_at: day(2) + 'T12:00:00Z', how_recorded: 'import', area_id: 'area-1' },
     { check_type_id: 'cty-round_presence-1', subject_id: 'sub-b', item: 'not here', outcome: 'recorded', happened_at: day(2) + 'T12:00:00Z', how_recorded: 'import', area_id: 'area-2', note: 'At the vet' }
   ]);
+});
+
+test('Import missing records (owner only): a Daily jobs row and a Present row dated before the job started are taken on its earliest row; the Round keeps refusing that day @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard, [], [], undefined, [`j5,t,late_room,Pretend late room job,area,true,${day(5)},,1,,,Cleaning,`]);
+  const start = day(5);
+  await page.evaluate((d) => { T['BLD-check_type.csv'].forEach((r) => { if (r.id === 'cty-round_presence-1') r.effective_from = d; }); }, start);
+  await choose(page, 'daily.csv', ['date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id', `${day(20)},Pretend late room job,Room 1,,,done,,,,,`].join('\n') + '\n');
+  expect(await counts(page)).toEqual({ ready: 1, have: 0, blank: 0, bad: 0 });
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  await choose(page, 'presence.csv', ['date,room,dog,present,note,dog_id,room_id', `${day(20)},Room 1,Dog A,present,,,`].join('\n') + '\n');
+  expect(await counts(page)).toEqual({ ready: 1, have: 0, blank: 0, bad: 0 });
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  expect(sent(bodies).map((x) => x.fields)).toEqual([
+    { check_type_id: 'j5', outcome: 'ok', how_recorded: 'import', happened_at: day(20) + 'T12:00:00Z', area_id: 'area-1', confirm_unusual: 'yes' },
+    { check_type_id: 'cty-round_presence-1', subject_id: 'sub-a', item: 'present', outcome: 'recorded', happened_at: day(20) + 'T12:00:00Z', how_recorded: 'import', area_id: 'area-1', confirm_unusual: 'yes' }
+  ]);
+  // the day-to-day reading is unchanged: no Present row is in force that day, and the job row still starts on its own date
+  expect(await page.evaluate((d) => presenceType(d), day(20))).toBeNull();
+  expect(await page.evaluate(() => T['BLD-check_type.csv'].find((r) => r.id === 'j5').effective_from)).toBe(start);
 });
 
 test('Import missing records, Temperatures: readings go through the readings import, a slot already read is skipped, ids win over names @regression @live', async ({ page, guard }) => {

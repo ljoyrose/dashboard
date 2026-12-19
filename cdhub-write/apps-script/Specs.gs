@@ -238,29 +238,49 @@ var TABLES = {
     file: 'BLD-requirement.csv',
     idPrefix: 'req',
     columns: ['id', 'tenant_id', 'need_type', 'target_table', 'target_id', 'from_date', 'to_date', 'source', 'set_by', 'set_on'],
-    proposedColumns: ['id', 'tenant_id', 'need_type', 'target_table', 'target_id', 'from_date', 'to_date', 'source', 'set_by', 'set_on'],
+    proposedColumns: ['id', 'tenant_id', 'need_type', 'target_table', 'target_id', 'from_date', 'to_date', 'source', 'set_by', 'set_on', 'note_for_id'],
+    // UNDO OF NOT NEEDED (1.5.89, overseer 17 Dec 2026; the owner: "do not archive any data unless confirmed as duplicate"):
+    // a later row <thing>.needed whose note_for_id is the <thing>.not_needed row it cancels. Nothing is archived or deleted;
+    // of a not_needed row and the needed rows naming it, the latest wins. note_for_id is an optional last column: a live
+    // header without it saves every other row as before ("Add new fields" on the owner page adds it).
+    moreColumns: ['note_for_id'],
     computedColumns: [],
-    lookups: [],
+    lookups: [{ name: 'requirement_need', file: 'BLD-requirement.csv', idCol: 'id', valCol: 'need_type', onlyIfField: 'note_for_id' }],
     perms: { add: ['OWNER'], correct: [] },
+    // 1.5.89 (the owner 17 Dec 2026): anything due can be marked "not needed, so not done" by the owner AND staff. A need_type
+    // ending .not_needed (work.not_needed, test.not_needed) means not needed for target_table/target_id over
+    // from_date..to_date (credential.not_needed: a licence or certificate no longer needed). Staff may add only those;
+    // every other need row stays owner only.
+    mayAdd: function (role, f) { return role === 'STAFF' && /^[a-z0-9_\-]{1,40}\.(not_needed|needed)$/i.test(String((f && f.need_type) || '').trim()); },   // and its Undo
+    // ...and may end one (record_archive; to_date the day before from_date = withdrawn, the Undo)
+    notNeededRow: function (r) { return /\.not_needed$/i.test(String(r.need_type || '')); },
+    mayArchiveRow: function (role) { return role === 'STAFF' ? function (r) { return /\.not_needed$/i.test(String(r.need_type || '')); } : null; },
     noCorrect: true,
     ownerEditable: true,
     alwaysPending: false,
     defaultMode: 'direct',
     input: {
-      need_type:    { type: 'text', required: true },   // e.g. reading.temperature, room.in_use
+      need_type:    { type: 'text', required: true },   // e.g. reading.temperature, room.in_use, work.not_needed
       target_table: { type: 'text', required: true },   // e.g. thermometer, area
       target_id:    { type: 'text', required: true },
       from_date:    { type: 'date', required: true },
       to_date:      { type: 'date' },                   // blank = no end
-      source:       { type: 'text' }                    // why: a licence condition, a document, the owner's decision
+      source:       { type: 'text' },                   // why: a licence condition, a document, the owner's decision
+      note_for_id:  { type: 'text' }                    // a <thing>.needed row only: the <thing>.not_needed row it cancels
     },
     dupKey: ['need_type', 'target_table', 'target_id', 'from_date'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_on = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
-    checkRow: function (row, errors) {
+    checkRow: function (row, errors, lookups) {
       ['need_type', 'target_table', 'target_id'].forEach(function (k) {
         if (!errors[k] && row[k] !== '' && !/^[a-z0-9_.\-]{1,60}$/i.test(row[k])) errors[k] = 'Letters, numbers, dots, dashes or _ only.';
       });
       if (!errors.from_date && !errors.to_date && row.from_date && row.to_date && row.to_date < row.from_date) errors.to_date = 'The end date cannot be before the start date.';
+      var undo = /^([a-z0-9_\-]{1,40})\.needed$/i.exec(String(row.need_type || ''));
+      if (undo) {
+        var was = lookups && lookups.requirement_need ? lookups.requirement_need[row.note_for_id] : undefined;
+        if (!row.note_for_id) errors.note_for_id = 'Say which "not needed" this undoes.';
+        else if (lookups && lookups.requirement_need && String(was || '').toLowerCase() !== undo[1].toLowerCase() + '.not_needed') errors.note_for_id = 'Only a "not needed" of the same kind can be undone this way.';
+      } else if (row.note_for_id && !errors.note_for_id) errors.note_for_id = 'Only an Undo (needed) row points at another row.';
     }
   },
 
@@ -519,12 +539,12 @@ var TABLES = {
     alwaysPending: false,
     defaultMode: 'direct',
     input: {
-      check_type_id: { type: 'ref', lookup: 'check_type', required: true },
+      check_type_id: { type: 'ref', lookup: 'check_type', required: true, builtIn: ['data_check', 'bb_check'] },   // 1.5.89: built in, no check_type row (dog card: data checks, Breed Better checks per dog)
       area_id:       { type: 'ref', lookup: 'area' },
       subject_id:    { type: 'ref', lookup: 'subject' },
       item:          { type: 'text' },
       amount:        { type: 'text' },
-      outcome:       { type: 'enum', values: ['ok', 'concern', 'not_done', 'recorded', 'note', 'part_done'], required: true },   // recorded = a report, such as an incident, with no pass or fail; note = a note added to a record already saved (13 Nov 2026), never counted as done; part_done = started, not finished (note required), not counted as done
+      outcome:       { type: 'enum', values: ['ok', 'concern', 'not_done', 'recorded', 'note', 'part_done', 'not_needed', 'needed'], required: true },   // needed = Undo of a not_needed row: a new row whose note_for_id is that row (1.5.89); not_needed = not needed, so not done (the owner 17 Dec 2026, 1.5.89): owner and staff, note optional; never missing, late or non-compliant, never done; recorded = a report, such as an incident, with no pass or fail; note = a note added to a record already saved (13 Nov 2026), never counted as done; part_done = started, not finished (note required), not counted as done
       happened_at:   { type: 'datetime' },
       note:          { type: 'text' },
       photo:         { type: 'text' },                                              // where the photo is kept; a saved photo is evidence, a scan is not
@@ -549,7 +569,12 @@ var TABLES = {
     checkRow: function (row, errors, lookups) {
       // a concern, not done or part done saves with or without a note (the owner 17 Dec 2026: "all reasons are optional")
       // a note added to a record already saved (13 Nov 2026: "in addition to done rather than instead")
-      if (row.outcome === 'note') {
+      // Undo of "not needed" (1.5.89): a new row, outcome needed, whose note_for_id is the not_needed row. Owner and staff.
+      if (row.outcome === 'needed') {
+        var was = lookups && lookups.check_log_outcome ? lookups.check_log_outcome[row.note_for_id] : undefined;
+        if (!row.note_for_id) errors.note_for_id = 'Say which "not needed" this undoes.';
+        else if (lookups && lookups.check_log_outcome && was !== 'not_needed') errors.note_for_id = 'Only a "not needed" can be undone this way.';
+      } else if (row.outcome === 'note') {
         if (row.note === '' && !errors.note) errors.note = 'Type the note.';
         var target = lookups && lookups.check_log_outcome ? lookups.check_log_outcome[row.note_for_id] : undefined;
         if (!row.note_for_id) errors.note_for_id = 'Say which record the note is for.';
@@ -559,12 +584,12 @@ var TABLES = {
       }
       // an item test (check_type target item, 14 Nov 2026): names one item, of the kind the test is for
       var tgt = lookups && lookups.check_type_target ? lookups.check_type_target[row.check_type_id] : undefined;
-      if (tgt === 'item' && row.outcome !== 'note') {
+      if (tgt === 'item' && row.outcome !== 'note' && row.outcome !== 'needed') {
         if (!row.item_id && !errors.item_id) errors.item_id = 'Say which item.';
         var wantKind = lookups.check_type_item_kind ? lookups.check_type_item_kind[row.check_type_id] : true;
         var isKind = row.item_id && lookups.items ? lookups.items[row.item_id] : undefined;
         if (!errors.item_id && typeof wantKind === 'string' && typeof isKind === 'string' && wantKind !== isKind) errors.item_id = 'This test is not for that kind of item.';
-      } else if (row.item_id && !errors.item_id && typeof tgt === 'string') {
+      } else if (row.item_id && !errors.item_id && typeof tgt === 'string' && tgt !== 'item') {   // an item test's Undo (needed) may keep its item
         errors.item_id = 'Only an item test names an item.';
       }
       // a room job for some rooms only (check_type.only_in_areas): never saved for another room
@@ -2169,7 +2194,7 @@ var TABLES = {
     file: 'BLD-credential.csv',
     idPrefix: 'crd',
     columns: ['id', 'tenant_id', 'label', 'area_id', 'sop', 'crucial', 'issuer', 'source'],
-    proposedColumns: [],
+    proposedColumns: [],   // not needed any more (1.5.89): a BLD-requirement row credential.not_needed, never a new column here
     computedColumns: [],
     lookups: [{ name: 'area', file: 'BLD-area.csv', idCol: 'id' }],
     perms: { add: ['OWNER'], correct: [] },

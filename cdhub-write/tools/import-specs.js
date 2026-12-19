@@ -31,6 +31,7 @@ function field(f) {
   if (f.required) o.required = true;
   if (Array.isArray(f.values)) o.values = f.values.slice();
   if (f.lookup) o.lookup = f.lookup;
+  if (Array.isArray(f.builtIn)) o.builtIn = f.builtIn.slice();   // ids that need no row (1.5.89: data_check, bb_check)
   if (f.max != null) o.max = f.max;
   return o;
 }

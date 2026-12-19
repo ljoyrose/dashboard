@@ -125,12 +125,14 @@
   }
 
   /** One cell by the script's type rules: {v} the value to send, or {why}. */
-  function cell(def, v, today) {
+  function cell(def, v, today, now, slot) {
     switch (def.type) {
       case 'date': { var iso = isoOf(v); return !iso ? { why: 'date not understood (use 17/11/2026 or 2026-11-17)' } : iso > today ? { why: 'a future date' } : { v: iso }; }
       case 'datetime': {   // a day alone is kept as midday UTC; a full time needs its zone, as the script asks
-        var d2 = isoOf(v); if (d2) return d2 > today ? { why: 'a future date' } : { v: d2 + 'T12:00:00Z' };
-        return DT_RE.test(v) && !isNaN(Date.parse(v)) ? (v.slice(0, 10) > today ? { why: 'a future date' } : { v: v }) : { why: 'date not understood (use 17/11/2026 or 2026-11-17)' };
+        // today: never ahead of now (19 Dec 2026, live: refused as future), so a day alone before noon goes at now
+        var d2 = isoOf(v), nw = Date.parse(now || new Date().toISOString()), noon = Date.parse(d2 + 'T12:00:00Z');
+        if (d2) return d2 > today ? { why: 'a future date' } : noon <= nw ? { v: d2 + 'T12:00:00Z' } : slot ? (noon > nw + 3e5 ? { why: 'a time still to come' } : { v: d2 + 'T12:00:00Z' }) : { v: new Date(nw).toISOString() };   // a period_start names its slot: never moved
+        return DT_RE.test(v) && !isNaN(Date.parse(v)) ? (v.slice(0, 10) > today ? { why: 'a future date' } : Date.parse(v) > nw + 3e5 ? { why: 'a time still to come' } : { v: v }) : { why: 'date not understood (use 17/11/2026 or 2026-11-17)' };
       }
       case 'enum': return def.values.indexOf(v) >= 0 ? { v: v } : def.values.indexOf(low(v)) >= 0 ? { v: low(v) } : { why: 'not one of: ' + def.values.join(', ') };
       case 'bool': return /^(true|yes|1)$/i.test(v) ? { v: 'true' } : /^(false|no|0)$/i.test(v) ? { v: 'false' } : { why: 'yes or no' };
@@ -198,6 +200,8 @@
         if (f.def.type === 'ref') {   // the id wins; a name is looked up only when there is no id
           if (!v && !nm) continue;
           if (v && !ID_RE.test(v)) { x.why = f.name + ': not a valid id'; return; }
+          var bv = v || nm;   // built in (data_check, bb_check): no row to find, by id or in the name column (as the save script)
+          if (f.def.builtIn && f.def.builtIn.indexOf(bv) >= 0) { x.fields[f.name] = bv; continue; }
           if (!look) { x.why = 'cannot check ' + (f.nameCol || f.name) + ' yet: nothing was saved'; return; }
           var res = look(v, v ? '' : nm) || {};
           if (res.why) { x.why = res.why; return; }
@@ -214,7 +218,7 @@
           x.fields[f.name] = ids.sort().join('|'); continue;
         }
         if (!v) continue;
-        var c = cell(f.def, v, today);
+        var c = cell(f.def, v, today, ctx.now, f.name === 'period_start');
         if (c.why) { x.why = f.name + ': ' + c.why; return; }
         x.fields[f.name] = c.v;
       }
