@@ -105,3 +105,17 @@ test('@regression a correction whose photo links cannot be copied says so in its
   assert.equal(w[0].to, c.result.id);
   assert.match(w[0].message, /not carried over/);
 });
+
+test('@regression a copied photo link keeps the end date of the link it copies, never copied as open for good', () => {
+  const env = env0();
+  const first = save(env, req(env));
+  const t = env.props.TENANT_ID, f = env.file('BLD-links.csv')[0];
+  f.content = LINKS_H + '\r\n' + `lnk-end,${t},area_reading,${first.result.id},evidence,files,fil-5,2026-10-15,2099-12-31,App,staff,2026-10-15,,,,2026-10-15T10:35:00Z,` + '\r\n';
+  delete f.sheet;
+  const c = correct(env, first.result.id);
+  assert.equal(c.ok, true, JSON.stringify(c));
+  assert.equal(c.result.links_copied, 1);
+  const copy = rows(env, 'BLD-links.csv').filter((l) => l.from_id === c.result.id)[0];
+  assert.equal(copy.to_id, 'fil-5');
+  assert.equal(copy.to_date, '2099-12-31');
+});

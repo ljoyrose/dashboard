@@ -326,7 +326,7 @@ function linkCopyOnCorrect_(table, oldId, newId, who, now) {
       while (ids[id]) id = newId_(LINKS_.idPrefix, now);
       ids[id] = 1;
       var v = { id: id, tenant_id: tenant, from_table: table, from_id: newId, to_table: p.to_table, to_id: p.to_id, role: p.role,
-        sort: p.sort || '', note: '', end_reason: '', from_date: p.from_date || day, to_date: '', source: 'copied with the correction of ' + oldId,
+        sort: p.sort || '', note: '', end_reason: '', from_date: p.from_date || day, to_date: p.to_date || '', source: 'copied with the correction of ' + oldId,   // keeps its end date (Bugbot on #1526)
         set_by: (who && (who.id || who.who)) || '', set_on: day, created_at: stamp, updated_at: '' };
       rows.push(read.header.map(function (h) { return v[h] == null ? '' : String(v[h]); }));
     });
