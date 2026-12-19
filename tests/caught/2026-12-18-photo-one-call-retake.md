@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A retake while a Round photo's one-call link was on its way dropped the first picture (the one call was not marked as linking, so the retake replaced it instead of setting it aside) | "@regression a retake while the one call is on its way never drops either picture" (tests/mocked/cdhub-photo-one-call.spec.js) |
