@@ -62,3 +62,20 @@ test('@regression the hub record list labels a target covered only by a not need
   const how = (html.match(/data-sop-how>[^<]*/g) || []).map((x) => x.replace('data-sop-how>', ''));
   assert.deepEqual(how, ['not needed']);
 });
+
+// Bugbot on #1470 (7d513e60): the label follows the newest cover of the place, not the rows keyed to it. A note does not
+// cover (still "not needed"); a later real cover through an including job does (never "not needed").
+test('@regression the hub record list label follows the newest cover: a note keeps not needed, a later including job is a real cover', () => {
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const types = [{ id: 'cty-w', type_key: 'weigh', label: 'Weigh', target: 'litter', active: 'true', effective_from: '2026-01-01', every_days: '7' },
+    { id: 'cty-f', type_key: 'full', label: 'Full check', target: 'litter', active: 'true', effective_from: '2026-01-01', every_days: '7', includes: 'weigh' }];
+  const litters = [{ id: 'lit-1', name: 'Litter 1', dob: '2026-11-01' }, { id: 'lit-2', name: 'Litter 2', dob: '2026-11-01' }];
+  const nn = { id: 'n', check_type_id: 'cty-w', litter_id: 'lit-2', outcome: 'not_needed', happened_at: '2026-12-14T10:00:00Z' };
+  const how = (logs) => {
+    const v = { built: logs.map((l) => l.id).join(','), types, logs, today: '2026-12-16', areas: [], dogs: [], litters, esc, dmy: (d) => d };   // built: the view keeps its answers per data version
+    const row = V.summary(v).filter((r) => r.key === 'weigh')[0];
+    return (V.recordHtml(v, row).match(/data-sop-how>[^<]*/g) || []).map((x) => x.replace('data-sop-how>', ''));
+  };
+  assert.deepEqual(how([nn, { id: 'x', check_type_id: 'cty-w', litter_id: 'lit-2', outcome: 'note', note_for_id: 'n', note: 'Too young', happened_at: '2026-12-15T10:00:00Z' }]), ['not needed']);
+  assert.notDeepEqual(how([nn, { id: 'f', check_type_id: 'cty-f', litter_id: 'lit-2', outcome: 'ok', happened_at: '2026-12-15T10:00:00Z' }]), ['not needed']);
+});
