@@ -143,3 +143,12 @@ test('B leaves alone a column it cannot read as text, and columns too far apart 
   assert.equal(e.ctx.store_colSpan_(['id'], H, [], N + 1), null);
   assert.deepEqual(JSON.parse(JSON.stringify(e.ctx.store_colSpan_(['sha256', 'id', 'tenant_id', 'drive_file_id'], H, [], N + 1))), { from: 0, to: 9 });
 });
+
+test('S: every save answer says which version of the script answered it, refusals too @live', () => {
+  const e = env(-1);
+  const r = post(e, photo);
+  assert.equal(r.v, e.ctx.BLD.VERSION);
+  const bad = post(e, { kind: 'photo', mime: 'image/bmp', data_base64: PNG });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.v, e.ctx.BLD.VERSION);
+});

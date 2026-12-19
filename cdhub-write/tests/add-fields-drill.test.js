@@ -69,7 +69,7 @@ test('test copy: the drill adds the new fields to a 17-column course list and a 
   assert.deepEqual(d.columns, Array.from(dose31).concat(['how_recorded']));
   assert.equal(d.columns.length, 32);
   assert.deepEqual(seen, ['TABLE_ON_med_course', 'TABLE_ON_dispense']);
-  assert.deepEqual(Object.keys(c).sort(), ['columns', 'header', 'key', 'message', 'ok']);
+  assert.deepEqual(Object.keys(c).sort(), ['columns', 'header', 'key', 'message', 'ok', 'v']);   // v (19 Dec 2026, S): every answer says its script version
   assert.ok(!/BLD-|\.csv|@|FOLDER/.test(JSON.stringify([c, d])), 'no file names, addresses or ids: ' + JSON.stringify([c, d]));
   // run again: nothing more to add
   const again = get(env, { probe: 'add_fields', key: 'TABLE_ON_med_course' });

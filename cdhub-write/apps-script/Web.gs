@@ -5,6 +5,9 @@
  */
 
 function jsonOut_(obj) {
+  // S (19 Dec 2026, overseer): every answer says which script answered it, so the page knows the version (the one-call photo,
+  // pqOne) from any save it sends, with no extra request.
+  if (obj && typeof obj === 'object' && !Array.isArray(obj) && obj.v === undefined) obj.v = BLD.VERSION;
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 

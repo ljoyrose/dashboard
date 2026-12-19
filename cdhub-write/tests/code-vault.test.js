@@ -43,7 +43,7 @@ test('code check: match true only for the right code against its own id; nothing
   const logs0 = e.logs.length;   // set-up logs (adminAddStaffCode prints a new code to its owner) are not part of this check
   const chk = (typed, id, code = e.codes.owner) => post(e, { v: 1, action: 'code_check', code, code_id: id, typed });
   const yes = chk(e.codes.staff, e.ids.staff);
-  assert.deepEqual(yes, { ok: true, result: { match: true } });
+  assert.deepEqual(yes, { ok: true, result: { match: true }, v: e.ctx.BLD.VERSION });   // v (19 Dec 2026, S): the script's version, public on ?status too
   assert.equal(chk(' ' + e.codes.staff + ' ', e.ids.staff).result.match, true);
   assert.equal(chk(e.codes.staff, e.ids.owner).result.match, false, 'the right code under another person is a no');
   assert.equal(chk('WRONGCODE9', e.ids.staff).result.match, false);
