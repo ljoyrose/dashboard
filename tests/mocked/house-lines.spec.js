@@ -109,7 +109,8 @@ for (const [hub, P] of Object.entries(PAGES)) {
             const kinds = new Map();
             for (const e of document.querySelectorAll(sel)) {
               const r = e.getBoundingClientRect();
-              if (!(r.width > 0 && r.height > 0) || e.disabled || getComputedStyle(e).visibility !== 'visible') continue;
+              // inside a closed fold: folded away, not shown (as the usability guard treats it)
+              if (!(r.width > 0 && r.height > 0) || e.disabled || getComputedStyle(e).visibility !== 'visible' || e.closest('details:not([open]) > :not(summary)')) continue;
               const k = e.tagName + '.' + [...e.classList].sort().join('.');
               if (!kinds.has(k) && !done.includes(k)) kinds.set(k, e);
             }
@@ -119,7 +120,8 @@ for (const [hub, P] of Object.entries(PAGES)) {
             hovered.add(p.k);
             // Each control has a time budget, and a control the page re-makes mid-check is swapped for a fresh one of its kind.
             const r = await hoverRead(page, p.sel, readOne, { kind: p.k, controls: HOVERABLE });
-            if (!r) continue;
+            // A kind not checked is named in the report, so a real hover problem cannot hide behind a skip.
+            if (r.skip) { test.info().annotations.push({ type: 'hover not checked', description: `${hub} ${W} #/${v} ${p.what} (${p.k}): ${r.skip}` }); continue; }
             const b = judge(r.rest, r.now, false);
             if (b.length) bad.push(`#/${v} ${p.what}: hover ${b.join(', ')}`);
           }
