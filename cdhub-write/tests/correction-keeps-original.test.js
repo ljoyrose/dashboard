@@ -119,3 +119,15 @@ test('@regression a copied photo link keeps the end date of the link it copies, 
   assert.equal(copy.to_id, 'fil-5');
   assert.equal(copy.to_date, '2099-12-31');
 });
+
+test('a link already ended before the correction is not copied at all', () => {
+  const env = env0();
+  const first = save(env, req(env));
+  const t = env.props.TENANT_ID, f = env.file('BLD-links.csv')[0];
+  f.content = LINKS_H + '\r\n' + `lnk-gone,${t},area_reading,${first.result.id},evidence,files,fil-6,2026-09-01,2026-09-05,App,staff,2026-09-01,,,ended,2026-09-01T10:00:00Z,` + '\r\n';
+  delete f.sheet;
+  const c = correct(env, first.result.id);
+  assert.equal(c.ok, true, JSON.stringify(c));
+  assert.equal(c.result.links_copied, 0);
+  assert.equal(rows(env, 'BLD-links.csv').filter((l) => l.from_id === c.result.id).length, 0);
+});
