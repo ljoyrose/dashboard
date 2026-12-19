@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A photo turn kept on the device and refused later stayed on screen looking saved (Bugbot, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a turn kept on this device and refused later goes back to the turn in force @regression |

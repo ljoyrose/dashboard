@@ -3,6 +3,8 @@
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
 
+test.use({ allowedConsole: [/ERR_INTERNET_DISCONNECTED/] });   // the kept-turn tests cut the signal on purpose
+
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 function put(world, name, content) {
   const f = world.files.find((x) => x.name === name && !x.trashed);
@@ -14,10 +16,14 @@ function put(world, name, content) {
 async function open(page, guard, answer) {
   const URL_ = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
   await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', 'test-code-1'); } catch (e) {} }, URL_);
-  const sent = [];
-  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
-    sent.push(JSON.parse(route.request().postData() || '{}'));
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) });
+  const sent = [], net = { down: false, wait: null };   // answer: an object, or a function of the request body
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    if (net.down) return route.abort('internetdisconnected');
+    sent.push(b);
+    if (net.wait) await net.wait;
+    const a = typeof answer === 'function' ? answer(b) : answer;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(a) });
   });
   const w = guard.world;
   put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status,photo', ['sub-a,t,Dog A,Male,2021-03-02,Stud,entire,']));
@@ -36,7 +42,7 @@ async function open(page, guard, answer) {
   await card.locator('[data-photo-open]').click();
   await card.locator('[data-turn="1"]').click();
   await expect(img).toHaveAttribute('data-rot', '180');
-  return { sent, card, img, save: card.locator('[data-turn-save]') };
+  return { sent, net, card, img, save: card.locator('[data-turn-save]') };
 }
 
 test('photo turn: a refused Save puts the picture back to the turn in force and says Not saved @regression @live', async ({ page, guard }) => {
@@ -56,4 +62,52 @@ test('photo turn: already turned today puts the picture back and says Not turned
   await expect(card.locator('[data-photo-msg]')).toHaveText('Not turned: already turned today. Try again tomorrow.');
   await expect(img).toHaveAttribute('data-rot', '90');
   await expect(save).toBeHidden();
+});
+
+// Bugbot on PR 1445 (19 Dec 2026): the screen never shows a turn the save script did not confirm.
+// A turn kept on this device (no signal) and refused later goes back to the turn in force, with the reason.
+test('photo turn: a turn kept on this device and refused later goes back to the turn in force @regression', async ({ page, guard }) => {
+  let answer = { ok: false, code: 'INVALID', message: 'The value is not allowed.' };
+  const { net, card, img, save } = await open(page, guard, () => answer);
+  net.down = true;
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText(/Not sent yet/);
+  await expect(img).toHaveAttribute('data-rot', '180');   // kept: still turned while it waits
+  net.down = false;
+  await page.evaluate(() => hubFlush());
+  await expect(img).toHaveAttribute('data-rot', '90');
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Not turned: The value is not allowed.');
+  await expect(save).toBeHidden();
+});
+
+// A kept turn saved later becomes the turn in force here, so a later refusal puts back that turn, not an older one.
+test('photo turn: a kept turn saved later is the one a later refusal puts back @regression', async ({ page, guard }) => {
+  let answer = { ok: true, result: { status: 'saved', id: 'k9', at: '2026-12-19T10:00:00Z' } };
+  const { net, card, img, save } = await open(page, guard, () => answer);
+  net.down = true;
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText(/Not sent yet/);
+  net.down = false;
+  await page.evaluate(() => hubFlush());
+  await expect(card.locator('[data-photo-msg]')).toHaveText(/^Saved /);
+  answer = { ok: false, code: 'INVALID', message: 'The value is not allowed.' };
+  await card.locator('[data-turn="1"]').click();
+  await expect(img).toHaveAttribute('data-rot', '270');
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Not saved: The value is not allowed.');
+  await expect(img).toHaveAttribute('data-rot', '180');   // the turn saved earlier, not the older 90
+});
+
+// The turn arrows wait while a save is on its way, so a refusal can only put back the turn that was being saved.
+test('photo turn: the turn arrows wait while a save is on its way @regression', async ({ page, guard }) => {
+  let release;
+  const { net, card, save } = await open(page, guard, { ok: false, code: 'INVALID', message: 'The value is not allowed.' });
+  net.wait = new Promise((r) => { release = r; });
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Saving\u2026');
+  await expect(card.locator('[data-turn="1"]')).toBeDisabled();
+  await expect(card.locator('[data-turn="-1"]')).toBeDisabled();
+  release();
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Not saved: The value is not allowed.');
+  await expect(card.locator('[data-turn="1"]')).toBeEnabled();
 });
