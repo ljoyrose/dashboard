@@ -387,5 +387,27 @@
     return 'Downloaded ' + t.file + '.';
   }
 
-  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, template: template, download: download, KINDS: Object.keys(TEMPLATES), LOCATION_OFF: LOCATION_OFF, LOCATION_MIN: LOCATION_MIN, atLeast: atLeast };
+  /** One row's answer from the script: sets x.state (and x.why) and returns it. failText(r) says why a row was refused. */
+  /* 17 Dec 2026 (owner rule): Saved only when the script said saved; queued = waits for approval; DUPLICATE = already on file */
+  function mark(x, r, failText) {
+    var st = r && r.ok && r.result && r.result.status;
+    if (r && r.kept) x.state = 'kept';
+    else if (r && r.code === 'DUPLICATE') { x.state = 'have'; x.why = 'already on file'; }
+    else if (st === 'queued' || st === 'pending') x.state = 'waits';
+    else if (st === 'saved') x.state = 'saved';
+    else { x.state = 'bad'; x.why = 'not saved: ' + failText(r || {}); }
+    return x.state;
+  }
+
+  /** The finish line: {text, k}. c counts each state mark() gave, of n ready rows; bad lists 'row N (why)'. The style k follows
+   *  the counts, not the first word. */
+  function outcome(c, n, bad) {
+    var s = c.saved || 0, w = c.waits || 0, d = c.have || 0, kept = c.kept || 0, left = n - s - w - d - kept - bad.length;
+    return { k: bad.length ? 'bad' : w || kept || left > 0 ? 'wait' : s ? 'good' : '',
+      text: 'Saved ' + s + (w ? ', waiting for your approval ' + w : '') + (d ? ', already on file ' + d : '') + ', not saved ' + bad.length +
+        (kept ? ', not sent yet ' + kept + ' (kept on this device, sent by itself)' : '') + (left > 0 ? '. Stopped: ' + left + ' not sent' : '') + '.' +
+        (bad.length ? ' ' + bad.slice(0, 20).join('; ') + (bad.length > 20 ? '; and ' + (bad.length - 20) + ' more' : '') + '.' : '') };
+  }
+
+  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, template: template, download: download, mark: mark, outcome: outcome, KINDS: Object.keys(TEMPLATES), LOCATION_OFF: LOCATION_OFF, LOCATION_MIN: LOCATION_MIN, atLeast: atLeast };
 }));
