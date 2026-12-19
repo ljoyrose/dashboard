@@ -55,12 +55,13 @@
   }
   // DashKit.sections' plain titles: the first carries [[title, count, cls], ...] and the options; a <!--sme--> comment
   // ends the last group. Each title becomes its heading, a Back to menu goes before the next one, the menu before the first.
-  function up(w) {
+  var last = 0; // when the last press started or was last seen (ms); 0 = none yet
+  function up() {
     // A press already under way (mouse, finger or a held Space key) lands first: the menu row would move the control from
-    // under it. Look again every 100ms while anything is pressed, then wait 350ms more, as a tap's click can come a moment
-    // after the finger lifts. No listeners, so nothing can be missed or left waiting.
-    if (document.querySelector(':active')) return void setTimeout(up, 100, 1);
-    if (w === 1) return void setTimeout(up, 350, 2);
+    // under it. Look again every 100ms while anything is pressed, and until 400ms have passed with no new press (a tap's
+    // click can come a moment after the finger lifts; a quick second tap starts the wait again).
+    if (document.querySelector(':active')) last = Date.now();
+    if (Date.now() - last < 400) return void setTimeout(up, 100);
     [].forEach.call(document.querySelectorAll('[data-smf]:not([data-smf=""])'), function (first) {
       var c = JSON.parse(first.getAttribute('data-smf')), G = c[0], o = c[1] || {}, heads = [], parts = [], n = first, p = first.parentNode, i;
       for (; n && !(n.nodeType === 8 && n.data === 'sme'); n = n.nextSibling) {
@@ -107,6 +108,11 @@
   // One set of listeners however many times this file runs (a page that loads it twice must not jump twice).
   if (typeof document !== 'undefined' && document.addEventListener && !document.__sectionMenuOn) {
     document.__sectionMenuOn = 1;
+    // When a press starts (mouse, finger, key), for up()'s wait: a quick tap can begin and end between two looks.
+    ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { last = Date.now(); }, true); });
+    // A default box for the Show select (line, corners, surface), so a page with no select style still gets the house
+    // control. :where() weighs nothing, so any rule a page has for its own selects wins (CD Hub's .frow select).
+    if (!document.getElementById('smCss') && document.head) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'smCss', textContent: ':where([data-sm],[data-smj]){border:1px solid var(--ctl);border-radius:var(--radius);background:var(--surface);padding:0 8px}' }));
     document.addEventListener('change', function (e) {
       var s = e.target, id = s && s.getAttribute && s.getAttribute('data-sm'), t = null;
       if (!s || !s.value || !(id || s.hasAttribute('data-smj'))) return;
