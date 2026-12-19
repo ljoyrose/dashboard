@@ -10,7 +10,7 @@ test('count sums the numbers in .cnt counts, blanks and words count as 0', () =>
 
 test('html: a select with a placeholder and one option per group, a counted heading per group, Back to menu after each @regression', () => {
   const h = M.html([['Needs you', '<span class="cnt">2</span>'], ['Visits & access', '<p>x</p>', 7]], { id: 'cg' });
-  assert.match(h, /<select id="cgSel" data-sm="cg" style="min-height:44px;font-size:16px">/);
+  assert.match(h, /<select id="cgSel" data-sm="cg" style="min-height:max\(var\(--house-btn, 36px\), min\(44px, \(601px - 100vw\) \* 999\)\);font-size:16px">/);
   assert.match(h, /<option value="">a group…<\/option><option value="1">Needs you<\/option><option value="2">Visits &#38; access<\/option>/);
   assert.match(h, /<h3 class="cg" id="cg1">Needs you <span class="cnt">2<\/span><\/h3>/);
   assert.match(h, /<h3 class="cg" id="cg2">Visits &#38; access <span class="cnt">7<\/span><\/h3><p>x<\/p>/);
@@ -27,9 +27,9 @@ test('html: an optional count class rides on the count (e.g. the rose LATE ring)
   assert.match(M.html([['A', '', 2]]), /<span class="cnt">2<\/span>/);
 });
 
-test('jump: a select only, each option carries its target selector; placeholder first; 44px / 16px', () => {
+test('jump: a select only, each option carries its target selector; placeholder first; house height / 16px', () => {
   const h = M.jump([['Red (9)', 'details[data-group="Red"]'], ['Rex', '#rows article.dc:nth-of-type(2)']], { id: 'sgSel', pick: 'a group…' });
-  assert.match(h, /<select id="sgSel" data-smj style="min-height:44px;font-size:16px"><option value="">a group…<\/option>/);
+  assert.match(h, /<select id="sgSel" data-smj style="min-height:max\(var\(--house-btn, 36px\), min\(44px, \(601px - 100vw\) \* 999\)\);font-size:16px"><option value="">a group…<\/option>/);
   assert.match(h, /<option value="details\[data-group=&#34;Red&#34;\]">Red \(9\)<\/option>/);
   assert.match(h, /<option value="#rows article\.dc:nth-of-type\(2\)">Rex<\/option>/);
 });

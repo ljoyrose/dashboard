@@ -49,7 +49,7 @@ test('New idea: if section-menu.js cannot load, all four groups still show under
   await page.route(/section-menu\.js$/, (r) => r.abort());
   await open(page, guard);
   await expect(page.locator('#view select[data-sm]')).toHaveCount(0);
-  for (const n of ['About the idea', 'Who and reach', 'People and access', 'Sharing and money']) await expect(page.locator('#view h3').filter({ hasText: new RegExp('^' + n + '$') })).toHaveCount(1); // plain titles until the menu loads
+  for (const n of ['About the idea', 'Who and reach', 'People and access', 'Sharing and money']) await expect(page.locator('#view h2').filter({ hasText: new RegExp('^' + n + '$') })).toHaveCount(1); // plain titles, at the page's heading level
   await expect(page.locator('#q-PAY')).toHaveCount(1);
 });
 
