@@ -56,6 +56,12 @@
   // DashKit.sections' plain titles: the first carries [[title, count, cls], ...] and the options; a <!--sme--> comment
   // ends the last group. Each title becomes its heading, a Back to menu goes before the next one, the menu before the first.
   function up() {
+    // A press already under way (mouse or finger still down) lands first: the menu row would move the control from under it.
+    if (document.querySelector(':active')) {
+      var go = function () { document.removeEventListener('pointerup', go, true); document.removeEventListener('pointercancel', go, true); setTimeout(up); };
+      document.addEventListener('pointerup', go, true); document.addEventListener('pointercancel', go, true);
+      return;
+    }
     [].forEach.call(document.querySelectorAll('[data-smf]:not([data-smf=""])'), function (first) {
       var c = JSON.parse(first.getAttribute('data-smf')), G = c[0], o = c[1] || {}, heads = [], parts = [], n = first, p = first.parentNode, i;
       for (; n && !(n.nodeType === 8 && n.data === 'sme'); n = n.nextSibling) {

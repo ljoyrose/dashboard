@@ -102,9 +102,12 @@ test('a press under way when the menu arrives: the same button stays, and the pr
   await go.hover();
   await page.mouse.down();
   release();
-  await arrived(page);
-  await go.hover(); // the menu row pushed it down; the finger follows the button, as a hand does
+  await page.waitForFunction(() => !!window.SectionMenu);
+  await page.waitForTimeout(200);
+  // Bugbot on #1515 (19 Dec 2026): a press that stays where it started must still land, so nothing may move under it.
+  await expect(page.locator('#tkBox [data-smf]')).toHaveCount(2);
   await page.mouse.up();
+  await arrived(page);
   expect(await page.evaluate(() => [window.__go, document.getElementById('tkGo').__mine])).toEqual([1, 1]);
 });
 
