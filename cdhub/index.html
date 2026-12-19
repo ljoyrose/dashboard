@@ -6816,7 +6816,7 @@ function hubRefuse(id,j){
  hubLine(id,j);   /* its line says Not saved, not "will retry" */
  hubDrop(id);
 }
-/* a kept entry's line shows the answer, DUPLICATE too (19 Dec 2026) */
+/* a kept entry's line shows the answer (19 Dec 2026) */
 function hubLine(id,j){ var el=document.querySelector('[data-rid="'+id+'"]'); if(el){ el.removeAttribute('data-rid'); showSave(el,sinkMsg(j||{})); } }
 function hubAlreadyEnded(j){ return !!(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/already ended/i.test(j.message||'')); }
 /* A save the script does not know yet ("Unknown action": the Present row before the next script update) is kept, not
@@ -6850,7 +6850,7 @@ function hubSettle(id,j,auth){
   if(hubNote(id,j)>=HUB_BUSY_STOP&&!hubStop) hubStopSending('busy'); else hubBoxDraw(); }
  return done; }
 function hubSettle0(id,j,auth){
- if(j&&(j.ok||j.code==='DUPLICATE'||hubAlreadyEnded(j))){ HUB_AUTH_WAIT=null; if(j.code==='DUPLICATE') hubLine(id,j); hubDrop(id); return true; }
+ if(j&&(j.ok||j.code==='DUPLICATE'||hubAlreadyEnded(j))){ HUB_AUTH_WAIT=null; if(j.code==='DUPLICATE') hubLine(id,{ok:false,message:j.message}); hubDrop(id); return true; }
  if(j&&!j.ok&&j.code==='UNEXPECTED'){ hubCheckFirst(id); hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
  if(hubUnknownAction(id,j)){ var a=hubList(HUB_BOX); a.forEach(function(x){ if(x.id===id) x.later=1; }); try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
  if(j&&!j.ok&&hubTerminal(j)){ hubRefuse(id,j); return true; }

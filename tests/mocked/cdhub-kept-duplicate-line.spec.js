@@ -1,6 +1,7 @@
 // A kept entry answered "already in the records" (DUPLICATE: another entry with the same content is saved) is dropped from
 // the outbox. Its line said "Not sent yet" and kept saying it. The owner's rule: a status matches what the save script
-// said, so the line now shows the script's own wording, never a bare Saved and never "Not sent yet" (19 Dec 2026).
+// said. This entry was not added (the record is another entry), so the line says Not saved with the script's own words,
+// never Saved and never "Not sent yet" (19 Dec 2026).
 // Invented entry; the outbox answer is fed straight in.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 
@@ -14,7 +15,7 @@ test('a kept entry answered already in the records says so on its line, not Not 
     hubSettle0('rq-dup-1', { ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved (pr-9).' });
     return { line: line.textContent, rid: line.hasAttribute('data-rid'), box: hubList(HUB_BOX).length };
   });
-  expect(text.line).toBe('Saved (already in the records)');   // the script's own wording, never "Not sent yet"
+  expect(text.line).toBe('Not saved: This looks like the same entry as one already saved (pr-9).');   // the script's own words
   expect(text.rid).toBe(false);
   expect(text.box).toBe(0);
 });
