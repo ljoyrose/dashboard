@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Bugbot on #1478: a failed section-menu.js load left the Show menu empty and every Back to menu inert for the rest of the visit; now the slot says so, and Back to menu goes there and loads it again | "Compliance groups: a failed menu load says so; Back to menu goes there and loads it again" (tests/mocked/cdhub-compliance-groups.spec.js) |
