@@ -4800,6 +4800,7 @@ document.addEventListener('click',async function(ev){
  var wrap=t.closest('[data-turn-file]'), card=t.closest('article.dc'), img=card&&card.querySelector('img.dogphoto');
  var msg=card&&card.querySelector('[data-photo-msg]'), save=wrap.querySelector('[data-turn-save]'), file=wrap.getAttribute('data-turn-file');
  if(!img) return;
+ if(msg) delete msg.dataset.turnRid;   /* newer press owns it (19 Dec 2026) */
  var now=photoTurn(img.getAttribute('data-photo-id'));
  if(t.hasAttribute('data-turn')){
   var next=BLDPhotos.turned(+img.getAttribute('data-rot')||0,+t.getAttribute('data-turn'));

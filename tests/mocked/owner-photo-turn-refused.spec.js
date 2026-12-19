@@ -149,3 +149,24 @@ test('photo turn: a kept turn answered when its settle code cannot load says to 
   await page.evaluate(() => hubFlush());
   await expect(card.locator('[data-photo-msg]')).toHaveText('Not turned: reload the page to see the saved turn.');
 });
+
+// A newer turn saved while an older kept turn waits owns the card message: the older turn's answer cannot overwrite it.
+test('photo turn: a later saved turn keeps its Saved message when an earlier kept turn is refused @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the first turn is kept with no signal on purpose
+  let n = 0;
+  const { net, card, img, save } = await open(page, guard, (b) => (b.table === 'breeding_rule' && n++ === 0)
+    ? { ok: true, result: { status: 'saved', id: 'k9', at: '2026-12-19T10:00:00Z' } }
+    : { ok: false, code: 'INVALID', message: 'Already turned today.' });
+  net.down = true;
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText(/Not sent yet/);
+  net.down = false;
+  await card.locator('[data-turn="1"]').click();
+  await expect(img).toHaveAttribute('data-rot', '270');
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText('\u2713 Saved');
+  await page.evaluate(() => hubFlush());
+  await expect.poll(() => n).toBeGreaterThan(1);
+  await expect(card.locator('[data-photo-msg]')).toHaveText('\u2713 Saved');
+  await expect(img).toHaveAttribute('data-rot', '270');
+});
