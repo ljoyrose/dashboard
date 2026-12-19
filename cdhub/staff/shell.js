@@ -30,7 +30,24 @@
   var screen = document.getElementById('screen'), tabs = document.getElementById('tabs');
   var save = BLDSave.create({});
   save.deviceCode = true;
-  if (window.BLDOutboxLine) BLDOutboxLine.mount(save, screen, { above: tabs, room: screen });   // never lose an entry: what this phone still holds to send (20 Nov 2026)
+  var line = window.BLDOutboxLine ? BLDOutboxLine.mount(save, screen, { above: tabs, room: screen,
+    photos: function () { return window.BLDPhotoOutbox ? BLDPhotoOutbox.shared(save) : null; } }) : null;   // never lose an entry: what this phone still holds to send (20 Nov 2026)
+  /* THE PHOTO OUTBOX LOADS WHEN NEEDED (M16, 17 Dec 2026): lib/photo-outbox.js comes in when a photo already waits on this
+     device (sent from any screen, not only Jobs) or a screen first needs the box; a page with nothing waiting never loads it */
+  var boxP = null;
+  window.BLDStaffPhotoBox = function () {
+    return BLDStaffPhotoBox.p = boxP = boxP || new Promise(function (ok) {
+      var sc = document.createElement('script'); sc.src = 'lib/photo-outbox.js';
+      sc.onload = function () { var b = BLDPhotoOutbox.shared(save); if (b && line) b.ready.then(line.draw); ok(b); };
+      sc.onerror = function () { boxP = null; sc.remove(); ok(null); }; document.head.appendChild(sc);
+    });
+  };
+  // anything waiting? (never creates the store: an empty or missing one is left alone). .start: the box once this check ends
+  BLDStaffPhotoBox.start = new Promise(function (done) { try {
+    var rq = indexedDB.open('staff-photo-outbox');
+    rq.onupgradeneeded = function () { rq.transaction.abort(); }; rq.onerror = function () { done(null); };
+    rq.onsuccess = function () { var db = rq.result; try { var n = db.transaction('jobs').objectStore('jobs').count(); n.onsuccess = function () { db.close(); done(n.result ? BLDStaffPhotoBox() : null); }; n.onerror = function () { db.close(); done(null); }; } catch (e) { db.close(); done(null); } };
+  } catch (e) { done(null); } });   // no store on this device
   var modules = [], cleanup = null, dataP = null, started = false, join = null, urlTried = false, ownerNote = '', pauseRoute = 0;
   var CFG = window.DASH_CONFIG || {}, SCOPE = (CFG.scopes && CFG.scopes.read) || 'https://www.googleapis.com/auth/drive.readonly';
   var HUB_URL_KEYS = ['cdhub.sink.url', 'cdhub.save.url'], SAVE_URL_FILE = 'BLD-save-webapp.json';

@@ -12,6 +12,9 @@ const TYPE_H = ['id', 'tenant_id', 'type_key', 'label', 'target', 'asks_item', '
 const LOG_H = ['id', 'tenant_id', 'check_type_id', 'area_id', 'subject_id', 'item', 'amount', 'outcome', 'happened_at', 'note', 'taken_at', 'taken_by', 'corrects_id', 'photo', 'how_recorded', 'litter_id', 'note_for_id', 'item_id', 'time_given', 'grant_id', 'counts_due', 'covered_ids', 'exceptions'];
 const SET_H = ['id', 'tenant_id', 'type_key', 'record_as', 'every_days', 'frequency', 'site_scope', 'session_row', 'from_date', 'to_date', 'source', 'set_by', 'set_at'];
 const MIN = 60000;
+// 1.5.100 (17 Dec 2026, the owner said yes): change times are shared 10 minutes, so a hand edit in the sheet may take up
+// to 10 minutes to be seen; app saves at once (change-times-10min.test.js).
+const SHARE = 10 * MIN;
 
 function env0() {
   const env = standardEnv({ props: { TABLE_ON_check_type: 'true', TABLE_ON_check_log: 'true', TABLE_ON_check_setting: 'true' } });
@@ -75,12 +78,12 @@ test('a check setting edited by hand is used on the next save once the trust has
   assert.match(JSON.stringify(r), /Print sheet only/);
 });
 
-test('a lookup list edited by hand is read again: a removed room is refused on the next save', () => {
+test('a lookup list edited by hand is read again: a removed room is refused within 10 minutes', () => {
   const env = env0();
   assert.equal(tick(env, { check_type_id: 'cty-room-1', area_id: 'area-t1' }).ok, true);
   const a = env.file('BLD-area.csv')[0];
   a.content = a.content.split('\r\n').filter((l) => l.indexOf('area-t1,') !== 0).join('\r\n');
-  env.nowMs += 1 * MIN;   // inside the settings trust: the room list is still asked every save
+  env.nowMs += SHARE;   // inside the settings trust: the room list is asked again once the shared change time runs out
   const r = tick(env, { check_type_id: 'cty-room-1', area_id: 'area-t1' });
   assert.equal(r.ok, false, JSON.stringify(r));
   assert.match(JSON.stringify(r.fields || r), /area/);
@@ -114,17 +117,17 @@ test('a check setting edited by hand is always used within 10 minutes of the edi
     assert.ok(first !== null && first - editAt <= 10, 'edit at ' + editAt + ' first used at ' + first);
   });
 });
-test('a lookup list is never trusted: a room removed by hand is refused on the next save even right after a settings check', () => {
+test('a lookup list is never trusted: a room removed by hand is refused within 10 minutes, even right after a settings check', () => {
   const env = env0();
   assert.equal(tick(env, { check_type_id: 'cty-room-1', area_id: 'area-t1' }).ok, true);
   env.nowMs += 11 * MIN;
   assert.equal(tick(env, { check_type_id: 'cty-room-1', area_id: 'area-t2' }).ok, true);   // the settings check renews their trust
   const a = env.file('BLD-area.csv')[0];
   a.content = a.content.split('\r\n').filter((l) => l.indexOf('area-t1,') !== 0).join('\r\n');
-  env.nowMs += 1 * MIN;
+  env.nowMs += SHARE;
   assert.equal(tick(env, { check_type_id: 'cty-room-1', area_id: 'area-t1' }).ok, false);
 });
-test('a stale unchanged answer never extends the trust: Drive late to report an edit, the edit is used as soon as it reports', () => {
+test('a stale unchanged answer never extends the trust: Drive late to report an edit, the edit is used within 10 minutes of its report', () => {
   const env = env0();
   assert.equal(tick(env).ok, true);
   const f = env.file('BLD-check_setting.csv')[0];
@@ -138,9 +141,9 @@ test('a stale unchanged answer never extends the trust: Drive late to report an 
   frozen.setTime(Number(JSON.parse(env.cache['small:' + id]).at));
   [2, 1, 1, 5].forEach((m) => { env.nowMs += m * MIN; tick(env); assert.equal(JSON.parse(env.cache['small:' + id] || '{}').t || t0, t0, 'no renewal while Drive is late'); });
   late = false;                                              // Drive reports the edit
-  env.nowMs += 1 * MIN;
+  env.nowMs += SHARE;
   const r = tick(env);
-  assert.equal(r.ok, false, 'used on the first save after Drive reports it');
+  assert.equal(r.ok, false, 'used once the shared change time has run out');
 });
 
 test('a settings check that finds a sheet unchanged does not renew its trust, nor does the warm-up', () => {
@@ -157,25 +160,25 @@ test('a settings check that finds a sheet unchanged does not renew its trust, no
   assert.equal(JSON.parse(env.cache['small:' + id]).t, t0, 'the warm-up does not renew');
 });
 
-test('a check setting edited by hand is used on the very next check save, inside the trust window @regression', () => {
+test('a check setting edited by hand is used within 10 minutes, inside the trust window @regression', () => {
   const env = env0();
   assert.equal(tick(env).ok, true);
   env.nowMs += 1 * MIN;
   env.file('BLD-check_setting.csv')[0].content += printRow(env, 'next');
-  env.nowMs += 1 * MIN;
+  env.nowMs += SHARE;
   const r = tick(env);
-  assert.equal(r.ok, false, 'refused on the next save: ' + JSON.stringify(r));
+  assert.equal(r.ok, false, 'refused once the shared time has run out: ' + JSON.stringify(r));
   assert.match(JSON.stringify(r), /Print sheet only/);
 });
 
-test('Drive calls per check save stay pinned: one search, no sheet asked on its own, at 1, 2, 11, 12, 17 and 31 minutes', () => {
+test('Drive calls per check save stay pinned: no sheet asked on its own, and one search only once the 10-minute share has run out (saves at 1, 2, 11, 12, 17 and 31 minutes)', () => {
   const env = env0();
   const d = driveProbe(env);
   assert.equal(tick(env).ok, true);
-  [1, 1, 9, 1, 5, 14].forEach((m) => {   // saves at minutes 1, 2, 11, 12, 17 and 31
+  [[1, 0], [1, 0], [9, 1], [1, 0], [5, 0], [14, 1]].forEach(([m, want]) => {   // saves at minutes 1, 2, 11, 12, 17 and 31
     env.nowMs += m * MIN; d.reset();
     assert.equal(tick(env).ok, true);
     assert.deepEqual(d.one, {}, JSON.stringify(d.one));
-    assert.equal(d.searches, 1);
+    assert.equal(d.searches, want, 'searches at +' + m + ' min');
   });
 });

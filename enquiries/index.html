@@ -148,7 +148,6 @@
   function money(n) { return '£' + Number(n || 0).toFixed(0); }
   function cnt(n) { return '<span class="cnt' + (n >= 100 ? ' wide' : '') + '">' + n + '</span>'; }
 
-  /* ---------- data ---------- */
   function load() {
     if (!token) { tabs = null; return render(); }
     if (EXAMPLE) { tabs = EnquiriesExamples.build(); banner('Example mode: invented rows, nothing is sent. The page reads the real list once the sheet id is in config.js.', true); return render(); }
@@ -170,7 +169,6 @@
     }).catch(function (e) { banner('Not sent: ' + e.message); });
   }
 
-  /* ---------- pieces ---------- */
   function erow(e) {
     var dnc = Core.mayContact({}, e).ok ? '' : '<span class="badge no">Do not contact</span>';
     return '<a class="erow" href="#/e/' + esc(e.key) + '" data-enq="' + esc(e.key) + '"><span class="dot" style="--c:var(--ljr-' + (BAND_DOT[e.band] || 0) + ')" aria-hidden="true"></span>' +
@@ -219,7 +217,6 @@
     }).join('') + '</div>';
   }
 
-  /* ---------- views ---------- */
   var STEP_LABEL = { enquiries: 'Enquiries', calls_booked: 'Calls booked', calls_held: 'Calls held', deposits: 'Deposits', offers: 'Offers',
     balances: 'Balances', collected: 'Collected' };
   function monthName(m) { var d = new Date(m + '-01T12:00:00Z'); return isNaN(d) ? m : d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(/\bSept\b/, 'Sep'); }
@@ -247,20 +244,23 @@
       '<div class="acts"><a class="btn" href="#/results">All months</a></div></div>';
   }
   function pageResults(rv) {
-    var t = rv.total, x = rv.totalRates;
+    var t = rv.total, x = rv.totalRates, none = rv.months.filter(function (m) { return m.empty; });
     return '<p><a class="btn" href="#/home">← Home</a></p>' +
       '<div class="card" data-card="results-all"><h2>Results since ' + esc(monthName(rv.months.length ? rv.months[rv.months.length - 1].month : '')) + '</h2>' +
       '<p class="what"><b>' + t.enquiries + '</b> enquiries · <b>' + t.calls_held + '</b> calls held · <b>' + t.deposits + '</b> deposits · <b>' + t.collected + '</b> collected · ' +
       'deposits per 10 calls ' + (x.deposits_per_10_calls == null ? 'no data' : x.deposits_per_10_calls) + ' · median first reply ' + hoursText(rv.medianReplyAll) + '</p>' +
       '<p class="what">From the adult-dog sale: <b data-adult-sale>' + rv.adultSale + '</b>' + (rv.lostReasons ? ' · lost reasons: ' + esc(rv.lostReasons.replace(/:/g, ' ')) : '') + '</p></div>' +
-      rv.months.map(function (m) {
-        return '<div class="card" data-results-month="' + esc(m.month) + '"><h2>' + esc(monthName(m.month)) + (m.empty ? ' <span class="badge">no data</span>' : '') + '</h2>' + monthTable(m) +
-          (m.bySource.length ? '<p class="what"><b>By source:</b></p><ul class="plain" data-sources>' + m.bySource.map(function (s) {
-            var r = s.row;
-            return '<li data-source="' + esc(r.source) + '"><b>' + esc(r.source) + '</b>: ' + r.enquiries + ' enquiries, ' + r.calls_booked + ' booked, ' + r.calls_held + ' held, ' +
-              r.deposits + ' deposits, ' + r.collected + ' collected, ' + r.lost + ' lost · held to deposit ' + Core.pct(s.rates.steps[2].rate) + '</li>';
-          }).join('') + '</ul>' : '') + '</div>';
-      }).join('');
+      DashKit.sections(rv.months.filter(function (m) { return !m.empty; }).map(function (m) { return [monthName(m.month), monthCard(m, ''), m.total.enquiries]; })
+        .concat(none.length ? [['No data', '<details class="card" data-nodata><summary>' + none.map(function (m) { return esc(monthName(m.month)); }).join(', ') + '</summary>' +
+          none.map(function (m) { return monthCard(m, '<h2>' + esc(monthName(m.month)) + ' <span class="badge">no data</span></h2>'); }).join('') + '</details>', none.length]] : []), 0, render);
+  }
+  function monthCard(m, head) {
+    return '<div class="card" data-results-month="' + esc(m.month) + '">' + head + monthTable(m) +
+      (m.bySource.length ? '<p class="what"><b>By source:</b></p><ul class="plain" data-sources>' + m.bySource.map(function (s) {
+        var r = s.row;
+        return '<li data-source="' + esc(r.source) + '"><b>' + esc(r.source) + '</b>: ' + r.enquiries + ' enquiries, ' + r.calls_booked + ' booked, ' + r.calls_held + ' held, ' +
+          r.deposits + ' deposits, ' + r.collected + ' collected, ' + r.lost + ' lost · held to deposit ' + Core.pct(s.rates.steps[2].rate) + '</li>';
+      }).join('') + '</ul>' : '') + '</div>';
   }
   // Stage 15: alerts, worked out from the tabs on every read (Core.alertsView). Shown here only: nothing is written.
   var ALERT_LABEL = { 'hot-no-reply': 'Hot, no reply', 'blank-run': 'Engine', 'contact-blocked': 'Contact rule', 'call-no-prep': 'Call soon',
@@ -276,10 +276,10 @@
     var c = v.counts, t = function (k, n, href, id) { return '<a class="tile" href="' + href + '" data-count="' + id + '"><span class="k">' + k + '</span><span class="v">' + n + '</span></a>'; };
     return '<div class="tiles">' + t('New today', c.newToday, '#/list', 'newToday') + t('Hot', c.hot, Core.hashFor('list', { band: 'hot' }), 'hot') +
       t('Calls next 48 h', c.calls48, '#/today', 'calls48') + t('Follow-ups due', c.followupsDue, '#/today', 'followupsDue') + t('Open pups', c.openPups, '#/litters', 'openPups') + '</div>' +
-      alertsCard(Core.alertsView(tabs, {})) + pageToday(v) +
-      '<div class="card" data-card="new"><h2>New ' + cnt(v.fresh.length) + '</h2>' + list(v.fresh, 'Nothing new waiting for a reply.') + '</div>' +
-      '<div class="card" data-card="hot"><h2>Hot ' + cnt(v.hot.length) + '</h2>' + list(v.hot, 'No hot enquiries open.') + '</div>' +
-      resultsCard(Core.resultsView(tabs, {})) + waitingCard(v.waiting) + depositsCard(v.deposits) + saleCard(v.sale) +
+      DashKit.sections([['Act now', alertsCard(Core.alertsView(tabs, {})) + pageToday(v)],
+        ['Pipeline', '<div class="card" data-card="new"><h2>New ' + cnt(v.fresh.length) + '</h2>' + list(v.fresh, 'Nothing new waiting for a reply.') + '</div>' +
+          '<div class="card" data-card="hot"><h2>Hot ' + cnt(v.hot.length) + '</h2>' + list(v.hot, 'No hot enquiries open.') + '</div>' + depositsCard(v.deposits)],
+        ['Results and litters', resultsCard(Core.resultsView(tabs, {})) + waitingCard(v.waiting) + saleCard(v.sale), v.waiting.length]], 0, render) +
       '<a class="btn big" href="#/add" data-add>Add by hand</a>';
   }
   function pageToday(v) {
@@ -341,7 +341,6 @@
       : route.view === 'litters' ? pageLitters(v) : route.view === 'add' ? pageAdd() : route.view === 'results' ? pageResults(Core.resultsView(tabs, {})) : pageHome(v);
   }
 
-  /* ---------- taps ---------- */
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('button, a'); if (!t) return;
     var a = t.getAttribute('data-action'), act = t.getAttribute('data-act');
