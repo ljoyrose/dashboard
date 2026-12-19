@@ -18,13 +18,13 @@ test.describe('Factory next step', () => {
   test('an app with open lines: the first open line of its stage, and who it waits on', async ({ page, guard }) => {
     await card(page, guard, 'appa00001');
     await expect(page.locator('[data-next="step"]')).toHaveText('Next: Write the schema notes');
-    await expect(page.locator('[data-next="who"]')).toHaveText('Waits on: Claude');
+    await expect(page.locator('[data-next="who"]')).toHaveText('Waits on: Helper');
   });
 
   test('an app with no lines: its open decision is the next step', async ({ page, guard }) => {
     await card(page, guard, 'appb00001');
     await expect(page.locator('[data-next="step"]')).toHaveText('Next: Research merit OK?');
-    await expect(page.locator('[data-next="who"]')).toHaveText('Waits on: Lisa');
+    await expect(page.locator('[data-next="who"]')).toHaveText('Waits on: Owner');
   });
 
   test('nothing recorded: both say "not recorded" in grey words, inside the house read-only pill', async ({ page, guard }) => {

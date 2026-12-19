@@ -397,3 +397,13 @@ test.describe('Factory selected and focus lines', () => {
     await selected(page.locator('#view .ch.on'));
   });
 });
+
+// Bugbot on #1522 (19 Dec 2026): the helper's queue link used to read #/queue/Claude; since it shows as "Helper" an old link
+// must still list the helper's work, not an empty list.
+test('an old #/queue/Claude link still lists the helper\'s work, the same as #/queue/Helper', async ({ page, guard }) => {
+  await open(page, guard, '#/queue/Helper');
+  const n = await rows(page).count();
+  expect(n).toBeGreaterThan(0);
+  await page.goto('factory/#/queue/Claude');
+  await expect(rows(page)).toHaveCount(n);
+});
