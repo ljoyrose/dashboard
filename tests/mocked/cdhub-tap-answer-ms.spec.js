@@ -47,3 +47,11 @@ test('the save card shows the last answers in seconds, and nothing when there ar
   await expect(line).toHaveText('Last saves, sent to answered: 2.1 s \u00b7 3.4 s');
   await expect(line).toBeVisible();
 });
+
+test('a save the script accepted is still saved when keeping its time fails @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => { window.BLDLazy = { load: function () { throw new Error('no loader'); } }; });
+  const r = await page.evaluate((b) => sinkSend(b), body);
+  expect(r.ok).toBe(true);
+  expect(r.code).toBeUndefined();
+});
