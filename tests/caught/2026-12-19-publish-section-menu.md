@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Issue #1512: #1478 added section-menu.js at the repo root and cdhub loads it as ../section-menu.js, but pages.yml did not copy it, so the live site answered 404 and the Compliance menu never loaded | "every root-level file a page loads as ../name is copied by pages.yml" (tests/mocked/ci-guards.spec.js) |

@@ -233,6 +233,7 @@ function warmMissing_(out, title) {
 }
 function adminSaveWarmup() {
   var t0 = Date.now(), out = { at: new Date().toISOString(), kept: 0, read: 0, missing: 0, failed: 0, ms: 0 };
+  if (WARM_DEPLOY_) out.deploy = 1;   // 1.5.91: this run followed a publish (WARM AFTER A PUBLISH)
   var tenant = prop_(BLD.PROP.TENANT_ID), cache = null;
   try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
   if (!tenant || !cache) { out.failed = -1; return out; }
@@ -309,6 +310,7 @@ function adminSaveWarmup() {
   } finally {
     if (memo) { var keepAt = LKAT_; store_cacheEnd_(); LKAT_ = keepAt; }   // the kept sets go in one putAll here
   }
+  warmMovesLook_(out);   // 1.5.103 R2 (allowed by the owner 19 Dec 2026): the queue looked at, nothing applied (Sink.gs movesLook_)
   // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
   // made here, under the three files' change times, so that reading finds it (Specs.gs TEMP YOUNG BY CHANGE TIME).
   var tYoung = Date.now();
@@ -330,6 +332,7 @@ function adminSaveWarmup() {
   try { out.words = wordsRefresh_(tenant) ? 1 : 0; }   // STAFF WORDS: kept for every read (Read.gs)
   finally { Object.keys(WORDS_TIMING_).forEach(function (k) { out[k] = WORDS_TIMING_[k]; }); WORDS_TIMING_ = null; }
   out.words_ms = Date.now() - tWords;   // 6 Dec 2026: this step's own time on ?status=1 lastWarm (a number only)
+  try { store_warmHeads_(out); } catch (e) { out.failed++; }   // 1.5.103 (overseer 18 Dec 2026): the job log's kept header and filter mark (Store.gs)
   } finally { LKAT_ = wasAt; FIND_ABSENT_ = wasAbsent; }
   out.ms = Date.now() - t0;
   if (out.missing_names) Logger.log('Save warm-up could not find: ' + out.missing_names.join(', '));
@@ -358,6 +361,133 @@ function warmSmallTitles_() {
   return [TABLES.check_type && TABLES.check_type.file, 'BLD-check_setting.csv', TABLES.check_field && TABLES.check_field.file, BLD.RETENTION_FILE, TEMP_BAND_FILE_,
     SPECIES_FILE_, TABLES.breeding_rule && TABLES.breeding_rule.file];   // 1.5.70: the staff words read these (Read.gs WORDS FROM KEPT COPIES)
 }
+/**
+ * WARM AFTER A PUBLISH (1.5.91, 17 Dec 2026, overseer; TEST drill on 1.5.86: the first save after the publish took 23.6 s,
+ * find_file 5.7 s and pf_judge 5.0 s, against 4.1-4.3 s warm). The publish tool asks ?warm=deploy once VERSION is live.
+ * The first ask for a VERSION notes it and sets a one-off timer for the same warm-up, run on its own: the ask answers at
+ * once, no save lock is taken, a later ask for the same VERSION starts nothing, and a timer that cannot be set is only
+ * reported ('not_started'). lastWarm then shows deploy: 1. Numbers and a code only.
+ */
+var WARM_DEPLOY_KEY_ = 'WARM_DEPLOY_VERSION', WARM_ONCE_FN_ = 'adminSaveWarmupOnce', WARM_DEPLOY_ = false;
+function warmAfterDeploy_() {
+  var out = { ok: true, version: BLD.VERSION, warm: 'started' };
+  try {
+    var props = PropertiesService.getScriptProperties();
+    if (props.getProperty(WARM_DEPLOY_KEY_) === BLD.VERSION) { out.warm = 'done_before'; return out; }
+    ScriptApp.newTrigger(WARM_ONCE_FN_).timeBased().after(1000).create();
+    props.setProperty(WARM_DEPLOY_KEY_, BLD.VERSION);   // only once the timer is set, so a failed start can be asked again
+  } catch (e) { out.warm = 'not_started'; }
+  return out;
+}
+function adminSaveWarmupOnce() {
+  try { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === WARM_ONCE_FN_) ScriptApp.deleteTrigger(t); }); } catch (e) { /* the next run clears it */ }
+  try { refreshTimedJobs_(); } catch (e) { /* recorded inside; the warm-up still runs */ }
+  WARM_DEPLOY_ = true;
+  try { return adminSaveWarmup(); } finally { WARM_DEPLOY_ = false; }
+}
+/*
+ * TIMED JOBS FOLLOW A PUBLISH (19 Dec 2026, overseer; live 18-19 Dec on 1.5.100 and 1.5.101: the hourly file check kept
+ * running the code it was created with, skipping on the old 55-minute rule after each publish, while this one-off timer,
+ * made after the publish, ran the new code). Once per VERSION, this run re-creates each timed job that is on: the new
+ * trigger is made FIRST and only then the old ones are deleted, so a job that is on never ends off. A job that is off stays
+ * off. A job whose new trigger cannot be made keeps its old trigger (it still runs, on the old code) and ?status=1
+ * sheetWarnings says so until a later run succeeds. Kept in Script Properties: numbers, the version and a time only.
+ * 20 Dec 2026 (review on #1542): only this one-off timer runs the new code, and it clears itself first, so a failed run
+ * was never tried again for that VERSION. A run with a job not re-created, or a spare old trigger it could not delete, now
+ * sets one more one-off timer 15 minutes on (retry: 1), at most TRIGGER_REFRESH_TRIES_ runs per VERSION (tries).
+ */
+// 20 Dec 2026 (second review on #1542): the retry is its own timer (TRIGGER_RETRY_FN_), never the publish's one-off timer,
+// and it runs the code it was made with, so it does nothing (and clears itself) once a newer VERSION has been published:
+// it never deletes the new version's timer, and never re-creates the jobs on older code.
+var TRIGGER_REFRESH_KEY_ = 'TRIGGER_REFRESH_LAST', TRIGGER_REFRESH_TRIES_ = 3, TRIGGER_RETRY_MS_ = 15 * 60000, TRIGGER_RETRY_FN_ = 'adminTriggerRefreshRetry';
+/** a, b as '1.5.104': -1, 0 or 1 (a part missing or not a number counts as 0; any text after the numbers is later). */
+function versionCmp_(a, b) {
+  var pa = String(a || '').split(/[.-]/), pb = String(b || '').split(/[.-]/);
+  for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+    var x = pa[i] === undefined ? -1 : (/^\d+$/.test(pa[i]) ? Number(pa[i]) : Infinity), y = pb[i] === undefined ? -1 : (/^\d+$/.test(pb[i]) ? Number(pb[i]) : Infinity);
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+/** True when a VERSION later than this code's has been published (its warm-up ask or its refresh is on record). */
+function newerVersionLive_() {
+  try {
+    var props = PropertiesService.getScriptProperties(), last = null;
+    try { last = JSON.parse(props.getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { last = null; }
+    var seen = [props.getProperty(WARM_DEPLOY_KEY_), last && last.version];
+    return seen.some(function (v) { return v && versionCmp_(v, BLD.VERSION) > 0; });
+  } catch (e) { return false; }
+}
+// 20 Dec 2026 (third review on #1542): a stale retry removes only the timer that started it (the event's triggerUid), so a
+// newer version's own retry is never removed by older code; a current retry also clears any spare retry timers.
+function adminTriggerRefreshRetry(e) {
+  var uid = e && e.triggerUid ? String(e.triggerUid) : '', stale = newerVersionLive_();
+  try {
+    ScriptApp.getProjectTriggers().forEach(function (t) {
+      if (t.getHandlerFunction() !== TRIGGER_RETRY_FN_) return;
+      if (stale && triggerId_(t) !== uid) return;   // not ours to remove
+      ScriptApp.deleteTrigger(t);
+    });
+  } catch (x) { /* the next run clears it */ }
+  if (stale) return { skipped: 'newer' };
+  return refreshTimedJobs_();
+}
+var TRIGGER_JOBS_ = [
+  { key: 'trust', fn: 'adminTrustRenew', make: function (b) { return b.everyHours(1); } },
+  { key: 'warm', fn: 'adminSaveWarmup', make: function (b) { return b.everyHours(WARM_EVERY_H_); } },
+  { key: 'backup', fn: 'adminDailyBackup', make: function (b) { return b.everyDays(1).atHour(3); } }
+];
+function triggerId_(t) { try { return t.getUniqueId(); } catch (e) { return null; } }
+function refreshTimedJobs_() {
+  var props = PropertiesService.getScriptProperties(), last = null;
+  try { last = JSON.parse(props.getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { last = null; }
+  if (newerVersionLive_()) return { skipped: 'newer' };   // older code never re-creates the newer version's jobs
+  var same = !!(last && last.version === BLD.VERSION);
+  if (same && !last.failed && !last.kept_old) return last;   // once per VERSION (a failed or unfinished run tries again)
+  if (same && (last.tries || 1) >= TRIGGER_REFRESH_TRIES_) return last;   // 3 tries per VERSION; the warning stays
+  var out = { at: new Date().toISOString(), version: BLD.VERSION, refreshed: 0, kept_old: 0, failed: 0, count: {}, tries: (same ? (last.tries || 1) : 0) + 1, retry: 0 };
+  var done = function () {
+    // not finished: one retry timer, made by this (the new) code; it runs only this refresh, never the warm-up
+    if ((out.failed || out.kept_old) && out.tries < TRIGGER_REFRESH_TRIES_) {
+      try { ScriptApp.newTrigger(TRIGGER_RETRY_FN_).timeBased().after(TRIGGER_RETRY_MS_).create(); out.retry = 1; } catch (e) { /* the warning stays */ }
+    }
+    props.setProperty(TRIGGER_REFRESH_KEY_, JSON.stringify(out));
+    return out;
+  };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); } catch (e) { out.failed = TRIGGER_JOBS_.length; return done(); }
+  try {
+    TRIGGER_JOBS_.forEach(function (j) {
+      var mine = function () { return ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === j.fn; }); };
+      var old = mine();
+      if (!old.length) { out.count[j.key] = 0; return; }   // off stays off
+      var fresh;
+      try { fresh = j.make(ScriptApp.newTrigger(j.fn).timeBased()).create(); }
+      catch (e) { out.failed++; out.count[j.key] = old.length; return; }   // the old ones stay: the job stays on (not spares)
+      var fid = triggerId_(fresh);
+      mine().forEach(function (t) {
+        if (fid !== null && triggerId_(t) === fid) return;
+        try { ScriptApp.deleteTrigger(t); } catch (e) { out.kept_old++; }   // a spare left: the next run removes it
+      });
+      out.refreshed++;
+      out.count[j.key] = mine().length;
+    });
+  } finally { try { lock.releaseLock(); } catch (e) { /* released with the run */ } }
+  return done();
+}
+function lastTriggerRefresh_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { return null; }
+}
+function triggerRefreshWarnings_() {
+  var r = lastTriggerRefresh_();
+  if (!r || (!r.failed && !r.kept_old)) return [];
+  // 20 Dec 2026 (review on #1542): an install step does nothing while a trigger exists, so the remove step comes first
+  var fix = ' In the editor run adminRemoveTrustRenew then adminInstallTrustRenew (the same pair for SaveWarmup and DailyBackup), or switch the hourly file check off and on in Features.';
+  var out = [];
+  if (r.failed) out.push({ file: 'timed jobs', at: r.at, message: 'After the ' + r.version + ' publish, ' + r.failed + ' timed job(s) could not be re-created on the new code; they still run, on the old code.' + (r.retry ? ' Tried again in 15 minutes.' : '') + fix });
+  if (r.kept_old) out.push({ file: 'timed jobs', at: r.at, message: 'After the ' + r.version + ' publish, ' + r.kept_old + ' spare old trigger(s) could not be removed, so a timed job may run twice.' + (r.retry ? ' Tried again in 15 minutes.' : '') + fix });
+  return out;
+}
 function adminInstallSaveWarmup() {
   var existing = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'adminSaveWarmup'; });
   if (existing.length) { Logger.log('The save warm-up is already scheduled. Nothing changed.'); return; }
@@ -375,13 +505,16 @@ function adminRemoveSaveWarmup() {
  * in_find_file, because a checked file is trusted 65 min (Store.gs FIND_TRUST_S_) but the warm-up runs every 4 hours).
  * Every hour this asks Drive once for each file a save finds (lists, settings, tables, approvals queue) and renews its
  * trusted window. Nothing else: no list is read, no kept copy is written, no record is touched, no script lock is taken.
- * It skips when the warm-up ran under 55 minutes ago (that run already renewed every file), and a cache flag stops two
+ * It skips when the warm-up ran under 5 minutes ago (that run already renewed every file), and a cache flag stops two
  * runs overlapping. ?status=1 lastTrustRenew: at, ms, listed, renewed, fallback, missing, failed, skipped ('' | 'warm' | 'busy').
+ * 1.5.97 (17 Dec 2026, overseer yes): the skip was 55 minutes; a file is trusted 65, so after each warm-up a run skipped
+ * and the next came about 85 minutes after the warm-up, leaving about 20 minutes when a first save found its files again.
+ * (shipped as 1.5.99)
  * 1.5.60: one Drive listing for every file, not one check each (Store.gs ONE LISTING RENEWS EVERY TRUST).
  * The owner turns it on or off on the owner page (Features on/off); adminInstallTrustRenew / adminRemoveTrustRenew are the
  * same from the editor (docs/SETUP.md). Either way it never touches the warm-up's or the backup's schedule.
  */
-var TRUST_RENEW_FN_ = 'adminTrustRenew', TRUST_RENEW_KEY_ = 'save:trustrenew', TRUST_RENEW_RUN_ = 'trustrenew:run', TRUST_RENEW_SKIP_MS_ = 55 * 60000;
+var TRUST_RENEW_FN_ = 'adminTrustRenew', TRUST_RENEW_KEY_ = 'save:trustrenew', TRUST_RENEW_RUN_ = 'trustrenew:run', TRUST_RENEW_SKIP_MS_ = 5 * 60000;
 /** Every file title a save may find, once each: the lists, the settings tables, each table's own file, the queue. */
 function trustTitles_() {
   var seen = {}, out = [];
@@ -405,17 +538,31 @@ function adminTrustRenew() {
   if (!out.skipped && cache.get(TRUST_RENEW_RUN_)) out.skipped = 'busy';
   if (!out.skipped) {
     try { cache.put(TRUST_RENEW_RUN_, '1', 600); } catch (e) { /* the flag only stops an overlap */ }
+    // 1.5.99 (18 Dec 2026, overseer; live 03:28Z: 20.8 s, fallback 4): as in the warm-up (1.5.66), a title the listing
+    // finds absent is not searched for again in this run; the list is put back after, whatever happens
+    var wasAbsent = FIND_ABSENT_;
+    FIND_ABSENT_ = {};
     try {
       // 1.5.60: one Drive listing renews every file that is where it was; the rest get the full single-file check
       var r = store_trustRenewAll_(trustTitles_());
       out.listed = r.listed; out.renewed = r.renewed; out.fallback = r.fallback; out.missing = r.missing; out.failed = r.failed;
+      out.search_ms = r.search_ms; out.fallback_ms = r.fallback_ms;   // 18 Dec 2026: the listing and the single-file checks apart, numbers only
+      warmMovesLook_(out);   // 1.5.103 R2 (allowed by the owner 19 Dec 2026): the queue looked at, nothing applied (Sink.gs movesLook_)
     } finally {
+      FIND_ABSENT_ = wasAbsent;
       try { cache.remove(TRUST_RENEW_RUN_); } catch (e) { /* it lapses in 10 min */ }
     }
   }
   out.ms = Date.now() - t0;
   try { cache.put(TRUST_RENEW_KEY_, JSON.stringify(out), 21600); } catch (e) { /* only a help */ }
   return out;
+}
+/** 1.5.103 R2: the queue look of the warm-up and the hourly check, numbers only on their ?status=1 record:
+ *  moves_waiting (room moves waiting; -1 = could not look), moves_read (1 = the queue was read), moves_ms. */
+function warmMovesLook_(out) {
+  var t = Date.now(), r = null;
+  try { r = movesLook_(); } catch (e) { r = null; }
+  out.moves_waiting = r ? r.waiting : -1; out.moves_read = r ? r.read : 0; out.moves_ms = Date.now() - t;
 }
 /** True when the hourly file check is scheduled. Read from the project's real schedule, never a stored flag. */
 function trustRenewOn_() {

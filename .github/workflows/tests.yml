@@ -35,6 +35,8 @@ jobs:
   # one job ran about 53 of its 60 minutes; #814 was cut off at 60). Every test still runs; each runs in exactly one shard.
   # 27 Nov: with 4 or 6 plain shards, shard 1 took 28-36 min: cdhub-crawl.spec.js is 62 of the suite's 120 test-minutes
   # and sorts first. So it has its own lane of 4 shards (PW_LANE=crawl), and the rest has 4 (PW_LANE=rest); see playwright.config.js.
+  # 20 Dec 2026: the rest lane's 4 are parts by measured time, whole files each (PW_PART; tests/support/lanes.js), not --shard,
+  # which splits by test count and put the long files together (rest shards 396-913 s). The crawl lane keeps --shard.
   shards:
     name: Browser tests ${{ matrix.lane }} ${{ matrix.shard }}/${{ matrix.of }}
     runs-on: ubuntu-24.04
@@ -101,9 +103,10 @@ jobs:
         if: steps.scope.outputs.browser == 'true'
         # The desktop suite includes the route crawl (tests/mocked/route-crawl.spec.js): every top-level page,
         # and every hash route, tab, chip and SOP row, must stay on this origin and paint without hanging.
-        run: npx playwright test ${{ matrix.projects }} --shard=${{ matrix.shard }}/${{ matrix.of }} --reporter=blob,dot
+        run: npx playwright test ${{ matrix.projects }} ${{ matrix.lane == 'crawl' && format('--shard={0}/{1}', matrix.shard, matrix.of) || '' }} --reporter=blob,dot
         env:
           PW_LANE: ${{ matrix.lane }}
+          PW_PART: ${{ matrix.shard }}/${{ matrix.of }} # rest: this part's files by measured time (tests/support/lanes.js); crawl: ignored
           PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/report-${{ matrix.lane }}-${{ matrix.shard }}.zip
 
       - name: Docs-only branch or private-repo push - run the checks that need no browser (secret scan, CI guards)

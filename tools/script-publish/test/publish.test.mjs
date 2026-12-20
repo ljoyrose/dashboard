@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { publish, rollback, repoFiles, mergeContent, fileHash, hashMismatches, accessOf, versionNote, commitOf } from '../publish.mjs';
+import { warmAfterDeploy, publish, rollback, repoFiles, mergeContent, fileHash, hashMismatches, accessOf, versionNote, commitOf } from '../publish.mjs';
 
 const ENV = { GAS_CLIENT_ID: 'cid', GAS_CLIENT_SECRET: 'csec', GAS_REFRESH_TOKEN: 'rtok', GAS_SCRIPT_ID: 'SCRIPT1', GAS_DEPLOYMENT_ID: 'DEP1', GAS_STATUS_URL: 'https://example.test/exec' };
 
@@ -36,7 +36,10 @@ function google({ liveFiles = [{ name: 'Config', type: 'SERVER_JS', source: 'old
     if (m === 'PUT API/SCRIPT1/deployments/DEP1') { s.deployed = JSON.parse(opts.body).deploymentConfig.versionNumber; return res(200, {}); }
     if (m === 'GET API/SCRIPT1/deployments/OWN1') return res(200, { deploymentConfig: { versionNumber: s.ownerReads ? s.ownerReads(s) : s.owner, manifestFileName: 'appsscript' }, entryPoints: ep(s.ownerAccessAfterMove && s.owner !== previous ? s.ownerAccessAfterMove : s.ownerAccess, 'USER_ACCESSING') });
     if (m === 'PUT API/SCRIPT1/deployments/OWN1') { if (s.ownerPutFails) return res(500, {}); s.owner = JSON.parse(opts.body).deploymentConfig.versionNumber; return res(200, {}); }
-    if (url.startsWith('https://example.test/exec?status=1')) return res(200, { ok: true, version: served(s) });
+    if (url.startsWith('https://example.test/exec?status=1')) { s.lastServed = served(s); return res(200, { ok: true, version: s.lastServed }); }
+    // 20 Dec 2026: the warm-up answer carries the VERSION that answered it (Admin.gs warmAfterDeploy_); warmSeq gives the
+    // versions in turn (an old deployment answering first), else the version ?status=1 last served
+    if (url.startsWith('https://example.test/exec?warm=deploy')) { if (s.warmThrows) throw new Error('network'); if (s.warmFailFirst) { s.warmFailFirst--; throw new Error('network'); } const v = s.warmSeq && s.warmSeq.length ? s.warmSeq.shift() : s.lastServed; return res(200, { ok: true, version: v, warm: s.warmAnswer || 'started' }); }
     return res(404, {});
   };
   return s;
@@ -366,4 +369,77 @@ test('the unchanged check still asks once', async () => {
   const r = await publish({ env: ENV, fetchFn: g.fetch, dir: d, sha: 'abc', wait: async () => {} });
   assert.equal(r.status, 'unchanged');
   assert.equal(g.calls.filter((c) => c.includes('status=1')).length, 1);
+});
+
+// 1.5.91 WARM AFTER A PUBLISH: once ?status=1 says the new VERSION, the live script is asked once to warm up.
+test('@regression a publish asks the live script for one warm-up, after the status check says the new VERSION', async () => {
+  const g = google(); const lines = [];
+  const r = await run(g, { log: (l) => lines.push(l) });
+  assert.equal(r.status, 'published');
+  const warm = g.calls.filter((c) => c.includes('warm=deploy'));
+  assert.deepEqual(warm, ['GET https://example.test/exec?warm=deploy']);
+  assert.ok(g.calls.lastIndexOf(warm[0]) > g.calls.findIndex((c) => c.includes('status=1')), 'asked after the status check');
+  assert.ok(lines.some((l) => l === 'Warm-up after publish: started.'));
+});
+
+test('a warm-up ask that fails never changes the publish result', async () => {
+  const g = google(); g.warmThrows = true; const lines = [];
+  const r = await run(g, { log: (l) => lines.push(l) });
+  assert.equal(r.status, 'published');
+  assert.ok(lines.some((l) => /^Warm-up after publish: not asked/.test(l)));
+});
+
+test('no warm-up ask when nothing was published, or the publish was rolled back', async () => {
+  const g = google({ served: () => '1.3.0' });
+  await run(g).catch(() => {});
+  assert.equal(g.calls.filter((c) => c.includes('warm=deploy')).length, 0);
+});
+
+// 20 Dec 2026 (live 1.5.104, run after #1542): the one warm-up ask was answered by the OLD deployment (1.5.103, already warmed:
+// done_before), the tool took it as done, and the new version never warmed (its timed jobs stayed on the old code). The ask now
+// repeats, as the status check does, until the answer comes from the VERSION just published.
+test('@regression a warm-up answered by the old version is asked again until the new version answers', async () => {
+  const g = google(); g.warmSeq = ['1.3.0', '1.4.0']; const lines = [];
+  const r = await run(g, { log: (l) => lines.push(l) });
+  assert.equal(r.status, 'published');
+  assert.equal(g.calls.filter((c) => c.includes('warm=deploy')).length, 2, 'asked again');
+  assert.ok(lines.some((l) => /answered by VERSION 1\.3\.0/.test(l)), lines.join(' | '));
+  assert.ok(lines.some((l) => l === 'Warm-up after publish: started.'));
+});
+
+// 20 Dec 2026 (review on #1543): an ask that failed (network, timeout, unreadable answer) ended the loop; while the new
+// VERSION is being waited for, a failed ask is tried again like an old-version answer.
+test('@regression a warm-up ask that fails is tried again while the new version is awaited', async () => {
+  const g = google(); g.warmFailFirst = 1; const lines = [];
+  const r = await run(g, { log: (l) => lines.push(l) });
+  assert.equal(r.status, 'published');
+  assert.equal(g.calls.filter((c) => c.includes('warm=deploy')).length, 2, 'asked again after the failure');
+  assert.ok(lines.some((l) => l === 'Warm-up after publish: started.'), lines.join(' | '));
+});
+
+test('@regression a warm-up never answered by the new version gives up after the tries, and the publish stands', async () => {
+  const g = google(); g.warmSeq = ['1.3.0', '1.3.0', '1.3.0']; const lines = [];
+  const r = await run(g, { log: (l) => lines.push(l) });
+  assert.equal(r.status, 'published');
+  assert.equal(g.calls.filter((c) => c.includes('warm=deploy')).length, 2, 'statusTries asks');
+  assert.ok(lines.some((l) => /not answered by VERSION 1\.4\.0/.test(l)), lines.join(' | '));
+});
+
+test('@regression a publish with nothing to upload still asks for the warm-up of the served VERSION (a missed warm-up is recovered)', async () => {
+  const d = repoDir();
+  const g = google({ liveFiles: repoFiles(d), served: () => '1.4.0' }); g.warmAnswer = 'done_before'; const lines = [];
+  const r = await publish({ env: ENV, fetchFn: g.fetch, dir: d, sha: 'abc', wait: async () => {}, log: (l) => lines.push(l) });
+  assert.equal(r.status, 'unchanged');
+  assert.equal(g.calls.filter((c) => c.includes('warm=deploy')).length, 1);
+  assert.ok(lines.some((l) => l === 'Warm-up after publish: done_before.'), lines.join(' | '));
+});
+
+test('@regression the warm-up ask gives up at its limit even when the answer starts and then stalls, and aborts the request', async () => {
+  let signal = null; const lines = [];
+  const fetchFn = async (u, o) => { signal = o && o.signal; return { ok: true, text: () => new Promise(() => {}) }; };   // headers, then nothing
+  const t0 = Date.now();
+  await warmAfterDeploy(fetchFn, 'https://example.test/exec', (l) => lines.push(l), 50);
+  assert.ok(Date.now() - t0 < 2000, 'it did not wait for the stalled body');
+  assert.ok(lines.some((l) => /not asked \(slow\)/.test(l)), lines.join(' | '));
+  assert.equal(signal && signal.aborted, true, 'the request was aborted');
 });

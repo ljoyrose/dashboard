@@ -69,18 +69,21 @@ test('a room reading 6 minutes after the last does not read the dogs again when 
   assert.equal(c.n, 0, 'the kept count is still good: the three files are unchanged');
 });
 
-test('a dog\'s date of birth changed by hand is used on the next reading, however soon', () => {
+// 1.5.100 (17 Dec 2026, the owner said yes): change times are shared 10 minutes, so a hand edit in the sheet may take up
+// to 10 minutes to be seen; app saves at once (change-times-10min.test.js).
+const SHARE = 10 * MIN;
+test('a dog\'s date of birth changed by hand is used on a reading within 10 minutes', () => {
   const env = envT();
   const a = reading(env, 'area-t3-1');
   assert.equal(judged(env, a.result.id), 'tb-pup');
   const s = env.file('BLD-subject.csv')[0];
   s.content = s.content.replace('sub-test-p,' + fx.TENANT + ',Test P,2026-10-01', 'sub-test-p,' + fx.TENANT + ',Test P,2026-01-01');
-  env.nowMs += 1 * MIN;
+  env.nowMs += SHARE;
   const b = reading(env, 'area-t3-1');
   assert.equal(judged(env, b.result.id), 'tb-adult', 'the puppy is now an adult: the adult row applies');
 });
 
-test('a status or a room changed by hand is seen on the next reading', () => {
+test('a status or a room changed by hand is seen on a reading within 10 minutes', () => {
   ['BLD-subject_status.csv', 'BLD-occupancy.csv'].forEach((title) => {
     const env = envT();
     const a = reading(env, 'area-t3-1');
@@ -92,7 +95,7 @@ test('a status or a room changed by hand is seen on the next reading', () => {
       const occ = env.file(title)[0];
       occ.content = occ.content.replace(`occ-p1,${fx.TENANT},sub-test-p,area-t3-1,`, `occ-p1,${fx.TENANT},sub-test-p,area-t1,`);
     }
-    env.nowMs += 1 * MIN;
+    env.nowMs += SHARE;
     const b = reading(env, 'area-t3-1');
     assert.equal(judged(env, b.result.id), 'tb-adult', title + ': no puppy in the room any more');
   });
@@ -111,7 +114,7 @@ test('when a change time cannot be had the dogs are counted again, never the kep
     g.getId = () => f.getId(); g.getName = () => f.getName();
     return g;
   };
-  env.nowMs += 1 * MIN;
+  env.nowMs += SHARE;
   reading(env, 'area-t3-1');
   assert.ok(c.n >= 1, 'counted again: ' + c.n);
 });

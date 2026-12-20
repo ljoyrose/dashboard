@@ -98,7 +98,7 @@ async function roomAndPhoto(page, guard, code, shots) {
   await card.getByRole('button', { name: 'Place' }).click();
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
   await enterCode(page, code);
-  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved \d\d:\d\d$/);
+  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
   await expect(card.locator('[data-k="moved"] .sv-line.good svg')).toHaveCount(1);   // the tick on the item (tick on every save)
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ table: 'occupancy', action: 'add', code, fields: { subject_id: 'sub-test-pup-1', area_id: 'area-1' } });
@@ -155,7 +155,7 @@ test('an accepted staff code is kept on this device and not asked again in a new
   await card.getByRole('button', { name: 'Place' }).click();
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
   await enterCode(page, 'river-staff-441');
-  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved \d\d:\d\d$/);
+  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
   expect(await page.evaluate(() => localStorage.getItem('cdhub.staff.code'))).toBe('river-staff-441');
 
   await page.evaluate(() => sessionStorage.clear());
@@ -166,7 +166,7 @@ test('an accepted staff code is kept on this device and not asked again in a new
   const again = page.locator('.dc[data-dog="sub-test-pup-1"]');
   await again.getByRole('button', { name: 'Place' }).click();
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
-  await expect(again.locator('[data-k="moved"]')).toHaveText(/^Moved \d\d:\d\d$/);
+  await expect(again.locator('[data-k="moved"]')).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
   await expect(page.getByRole('dialog', { name: 'Staff code' })).toHaveCount(0);
   expect(sent).toHaveLength(2);
   expect(sent[1].code).toBe('river-staff-441');
@@ -205,7 +205,7 @@ test('save address: an empty first read is tried again, and the found address is
   setFile(guard.world, 'BLD-save-webapp.json', JSON.stringify({ url: SINK }));
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
   await enterCode(page, 'river-staff-441');
-  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved \d\d:\d\d$/);
+  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
   expect(sent).toHaveLength(1);
   expect(await page.evaluate(() => localStorage.getItem('cdhub.save.url'))).toBe(SINK);
 
@@ -216,7 +216,7 @@ test('save address: an empty first read is tried again, and the found address is
   const again = page.locator('.dc[data-dog="sub-test-pup-1"]');
   await again.getByRole('button', { name: 'Place' }).click();
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
-  await expect(again.locator('[data-k="moved"]')).toHaveText(/^Moved \d\d:\d\d$/);
+  await expect(again.locator('[data-k="moved"]')).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
   expect(sent).toHaveLength(2);
 });
 
@@ -231,7 +231,7 @@ async function saveOnce(page, guard) {
   await card.getByRole('button', { name: 'Place' }).click();
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
   await enterCode(page, CODE);
-  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved \d\d:\d\d$/);
+  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
   return sent;
 }
 

@@ -13,6 +13,7 @@ function errorBody_(ex) {
     var b = { ok: false, code: ex.code, message: ex.userMessage || ex.message };
     if (ex.fields) b.fields = ex.fields;
     if (ex.duplicate_of) b.duplicate_of = ex.duplicate_of;
+    if (ex.conflicts_with) { b.conflicts_with = ex.conflicts_with; b.kind = ex.kind; }   // 1.5.90 LINK_CONFLICT: the open row to end first
     return b;
   }
   Logger.log('Unexpected error: ' + (ex && ex.stack ? ex.stack : ex));
@@ -24,22 +25,22 @@ function errorBody_(ex) {
 
 /** POST = a save request or a read request (JSON body, sent as text/plain so the browser needs no pre-flight). */
 function doPost(e) {
-  SAVE_TIMING_ = {}; STORE_FILTER_SEEN_ = {}; AUTH_VIA_CODE_ = false;   // each request checks each table it opens for a filter once (Store.gs)
+  SAVE_TIMING_ = {}; STORE_FILTER_SEEN_ = {}; AUTH_VIA_CODE_ = false; TIMING_T0_ = Date.now(); TIMING_KEY_ = null;   // each request checks each table it opens for a filter once (Store.gs)
   try {
     var body = (e && e.postData && e.postData.contents) || '';
     if (body.length > BLD.LIMITS.MAX_PHOTO_CHARS) throw err_('BAD_REQUEST', 'That request was too large.');
     // Only a dog photo or a stored file may be larger than a normal save. The bytes are base64, so the quoted action cannot appear inside them.
     var big = body.length > BLD.LIMITS.MAX_BODY_CHARS;
-    if (big && body.indexOf('"dog_photo"') < 0 && body.indexOf('"file_add"') < 0) throw err_('BAD_REQUEST', 'That request was too large.');
+    if (big && body.indexOf('"dog_photo"') < 0 && body.indexOf('"file_add"') < 0 && body.indexOf('"file_add_link"') < 0) throw err_('BAD_REQUEST', 'That request was too large.');
     var req;
     try { req = JSON.parse(body); } catch (x) { throw err_('BAD_REQUEST', 'That request was not understood.'); }
     FIND_RIDS_ = req && typeof req === 'object' ? [String(req.request_id || '')].concat(Array.isArray(req.items) ? req.items.map(function (it) { return String((it && it.request_id) || ''); }) : []).filter(Boolean) : [];   // Store.gs TRUSTED FOR 10 MINUTES
-    if (big && (!req || (req.action !== 'dog_photo' && req.action !== 'file_add'))) throw err_('BAD_REQUEST', 'That request was too large.');
+    if (big && (!req || (req.action !== 'dog_photo' && req.action !== 'file_add' && req.action !== 'file_add_link'))) throw err_('BAD_REQUEST', 'That request was too large.');
     // 27 Nov 2026 (saves such as a gallery link_end took 19-60 s and left no timing): every action answered below,
     // before sinkHandle_, is timed too, under table 'action:<name>' (numbers and the action name only).
     var tEarly = 0;
     if (req && typeof req === 'object' && 'string' === typeof req.action && SINK_ACTIONS_.indexOf(req.action) < 0) {
-      tEarly = Date.now(); SAVE_TIMING_.table = 'action:' + String(req.action).slice(0, 40);
+      tEarly = TIMING_T0_ = Date.now(); SAVE_TIMING_.table = 'action:' + String(req.action).slice(0, 40);
     }
     try {
     if (req && typeof req === 'object' && req.action === 'dog_photo') return jsonOut_({ ok: true, result: sinkDogPhoto_(req) });
@@ -69,6 +70,7 @@ function doPost(e) {
     if (req && typeof req === 'object' && req.action === 'delegation_end') return jsonOut_({ ok: true, result: sinkDelegationEnd_(req) });
     if (req && typeof req === 'object' && req.action === 'file_add') return jsonOut_({ ok: true, result: sinkFileAdd_(req) });   // one file store (14 Nov 2026), OFF until TABLE_ON_files
     // record-to-record links (14 Nov 2026, the owner decision C; OFF until TABLE_ON_links is true)
+    if (req && typeof req === 'object' && req.action === 'file_add_link') return jsonOut_({ ok: true, result: sinkFileAddLink_(req) });   // 1.5.93: a photo kept and linked in one call (Files.gs)
     if (req && typeof req === 'object' && req.action === 'link_add') return jsonOut_({ ok: true, result: sinkLinkAdd_(req) });
     if (req && typeof req === 'object' && req.action === 'link_end') return jsonOut_({ ok: true, result: sinkLinkEnd_(req) });
     // edit / archive / delete a saved row with a code, logged (Q1/Q2, 15 Nov 2026; Edit.gs). OFF until RECORD_EDIT_ON is true
@@ -85,15 +87,21 @@ function doPost(e) {
     // in the queue (Sink.gs appendPendingEvent_) removes the mark at once, so it lands on the very next save. A pass
     // that finds any waiting move (applied or not) leaves no mark, so the next save looks again. A lost cache, or a row
     // added to the queue by hand, is picked up within 15 minutes, when the mark runs out.
-    var tMoves = Date.now(), movesCache = null;
-    try { movesCache = CacheService.getScriptCache(); } catch (ex) { movesCache = null; }
-    if (!movesCache || !movesCache.get(MOVES_NONE_KEY_)) {
+    // TIMED FROM BEFORE THE ROOM MOVES (1.5.103, 18 Dec 2026): the save's clock (tSave, the total on ?status=1) started
+    // after this pass, so a first save that read the whole queue showed a total without it. It starts here now; the
+    // pass keeps its own key (room_moves), and is inside the total.
+    var tSave = TIMING_T0_ = Date.now();   // 1.5.97: TIMING_T0_ (no timing lost)
+    // 1.5.103 R1 (18 Dec 2026; allowed by the owner 19 Dec 2026; Sink.gs MOVES_NONE_S_): the mark lasts 6 hours and holds the queue's
+    // write mark; both come in ONE getAll (the cost of the one get before), and the pass is skipped only while they
+    // match. The mark left is the write mark read BEFORE the pass, so a write to the queue during or after it is seen.
+    var tMoves = tSave, movesCache = null, movesGot = null, movesGen = null;
+    try { movesCache = CacheService.getScriptCache(); movesGot = movesCache.getAll([MOVES_NONE_KEY_, movesGenKey_()]) || {}; movesGen = movesGot[movesGenKey_()] || '0'; } catch (ex) { movesCache = null; movesGot = null; }
+    if (!movesGot || movesGot[MOVES_NONE_KEY_] == null || movesGot[MOVES_NONE_KEY_] !== movesGen) {
       var movesOut = null;
       try { movesOut = applyWaitingOccupancyMoves_(); } catch (ex) { Logger.log('applyWaitingOccupancyMoves_: ' + (ex && ex.message)); }
-      if (movesCache && movesOut && movesOut.waiting === 0) { try { movesCache.put(MOVES_NONE_KEY_, '1', MOVES_NONE_S_); } catch (ex) { /* only a speed-up */ } }
+      if (movesCache && movesGot && movesOut && movesOut.waiting === 0 && movesMarkDone_(movesGen)) { try { movesCache.put(MOVES_NONE_KEY_, movesGen, MOVES_NONE_S_); } catch (ex) { /* only a speed-up */ } }
       timing_('room_moves', Date.now() - tMoves);
     }
-    var tSave = Date.now();
     try {
       READ_ONCE_ = {};   // lists the save only reads are opened once (Store.gs READ ONCE PER SAVE)
       PROP_MEMO_ = {};   // script properties asked once in this save (Auth.gs SCRIPT PROPERTIES READ ONCE PER SAVE)
@@ -123,6 +131,7 @@ function doGet(e) {
   if (p.page === 'approve') return approvePage_();
   if (p.probe === 'change_search') return jsonOut_(probeChangeSearch_());   // TEST copy only: refused on live (Store.gs CHANGE SEARCH PROBE)
   if (p.probe === 'add_fields') return jsonOut_(probeAddFields_(p.key));   // TEST copy only: refused on live (Switches.gs ADD NEW FIELDS DRILL)
+  if (p.warm === 'deploy') return jsonOut_(warmAfterDeploy_());   // 1.5.91: the publish tool's ask (Admin.gs WARM AFTER A PUBLISH)
   if (p.status === '1') {
     var body = statusBody_();
     body.sideEffectFree = true;
@@ -132,10 +141,11 @@ function doGet(e) {
     body.slowestSave = slowestSave_();   // 1.5.74: the slowest save of the last 6 hours, numbers only
     body.lockHeld = lockHeld_();   // 1.5.75: a run that held the lock and was never let go of it (killed), numbers only
     try { body.lastWarm = JSON.parse(CacheService.getScriptCache().get('save:warm') || 'null'); } catch (e) { body.lastWarm = null; }   // the save warm-up's last run (Admin.gs 9): counts and ms only   // the same for the last reads, kept apart so reads never push saves out (1 Dec 2026)
+    body.lastTriggerRefresh = lastTriggerRefresh_();   // 19 Dec 2026: timed jobs re-created after a publish (Admin.gs): numbers, version, time
     try { body.lastTrustRenew = JSON.parse(CacheService.getScriptCache().get('save:trustrenew') || 'null'); } catch (e) { body.lastTrustRenew = null; }   // the hourly file check's last run (Admin.gs 10): numbers and a skip code only
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
     body.visibilityGaps = visGapsStatus_();   // staff-needed check_log columns no field_visibility row shows (names only; null = not known yet)
-    body.sheetWarnings = sheetFilterWarnings_().concat(fileMovedWarnings_());   // tables seen with a filter on, which slows every save (1 Dec 2026)
+    body.sheetWarnings = sheetFilterWarnings_().concat(fileMovedWarnings_(), linkCopyWarnings_(), triggerRefreshWarnings_());   // tables seen with a filter on, which slows every save (1 Dec 2026)
     return jsonOut_(body);
   }
   // GET NEVER WRITES (2 Dec 2026, staff-codes audit: a plain GET on the /exec address, from a link preview, a browser or a
@@ -156,6 +166,8 @@ function lastTiming_(t0) {
     var c = CacheService.getScriptCache();
     var t = {}; for (var k in SAVE_TIMING_) if (Object.prototype.hasOwnProperty.call(SAVE_TIMING_, k)) t[k] = SAVE_TIMING_[k];
     t.total = Date.now() - t0; t.at = Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19);
+    t.ms_at = Date.now();
+    if (key === 'save:timings' && TIMING_KEY_) { c.put(TIMING_KEY_, JSON.stringify(t), 21600); return; }   // its place was taken inside the lock
     if (key !== 'save:timings') {
       var rl = JSON.parse(c.get(key) || '[]'); rl.unshift(t); c.put(key, JSON.stringify(rl.slice(0, 10)), 21600);
       return;
@@ -164,13 +176,14 @@ function lastTiming_(t0) {
     // before anyone read it). Beside the last ten, the slowest save of the last 6 hours is kept: the same timing keys
     // and numbers as a list entry, nothing else. It rides the same cache trip as the list (one getAll, one putAll in
     // place of one get and one put), so a save makes no extra trip.
-    var got = c.getAll([key, SLOWEST_KEY_]) || {}, list = JSON.parse(got[key] || '[]');
+    key = TIMINGS_FREE_KEY_;   // never took the lock (refused before it, or BUSY): kept apart from the locked saves' entries
+    var got = c.getAll([key, SLOWEST_FREE_KEY_]) || {}, list = JSON.parse(got[key] || '[]');
     var nowMs = Date.now(), entry = {};
     for (var k2 in t) if (Object.prototype.hasOwnProperty.call(t, k2)) entry[k2] = t[k2];
     entry.ms_at = nowMs;
-    var slow = slowestAdd_(slowestKept_(got[SLOWEST_KEY_], nowMs), entry);
+    var slow = slowestAdd_(slowestKept_(got[SLOWEST_FREE_KEY_], nowMs), entry);
     list.unshift(t);
-    var o = {}; o[key] = JSON.stringify(list.slice(0, 10)); o[SLOWEST_KEY_] = JSON.stringify(slow);
+    var o = {}; o[key] = JSON.stringify(list.slice(0, 10)); o[SLOWEST_FREE_KEY_] = JSON.stringify(slow);
     c.putAll(o, 21600);
   } catch (e) { /* timings are only a help */ }
 }
@@ -179,11 +192,35 @@ function lastTiming_(t0) {
  *  Numbers and the table name only. The finished save's own entry follows it as usual. */
 function sinkLockedNote_(spec, req, lockWaitMs) {
   try {
-    var c = CacheService.getScriptCache(), list = JSON.parse(c.get('save:timings') || '[]');
-    list.unshift({ table: spec.key, action: 'correct', started: 'lock taken', lock_wait: lockWaitMs,
-      at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19) });
-    c.put('save:timings', JSON.stringify(list.slice(0, 10)), 21600);
+    var c = CacheService.getScriptCache(), k = timingSlot_(c);   // inside the lock: the index is never written by two at once
+    c.put(k, JSON.stringify({ table: spec.key, action: 'correct', started: 'lock taken', lock_wait: lockWaitMs, ms_at: Date.now(),
+      at: Utilities.formatDate(new Date(), BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(11, 19) }), 21600);
   } catch (e) { /* timings are only a help */ }
+}
+/* NO TIMING LOST (1.5.97, 17 Dec 2026, overseer; live 1.5.88 18:20Z: an owner correction and its resend finished 0.1 s
+ * apart and the second's write of the ten-entry list replaced the first's entry, so the 23 s correction left no numbers).
+ * A save that takes the lock gets its own cache key, named in an index that is only written INSIDE the lock, so two saves
+ * never write it at once; the save then writes its numbers to its own key after the lock (no read-modify-write). Its
+ * slowest-save check runs inside the lock too, on the time so far. Saves that never take the lock (refused before it, or
+ * BUSY) keep the old list and slowest under their own keys. ?status=1 shows the newest ten of both, by time. */
+var TIMINGS_IDX_KEY_ = 'save:timings_idx', TIMINGS_FREE_KEY_ = 'save:timings', SLOWEST_FREE_KEY_ = 'save:slowest_free', TIMING_T0_ = 0, TIMING_KEY_ = null;
+function timingSlot_(c) {
+  var k = 'save:tm:' + Date.now() + '-' + Math.floor(Math.random() * 1e6), idx = JSON.parse(c.get(TIMINGS_IDX_KEY_) || '[]');
+  idx.unshift(k); c.put(TIMINGS_IDX_KEY_, JSON.stringify(idx.slice(0, 10)), 21600);
+  return k;
+}
+/** Inside the lock, just before it is let go: this save's own key, and the slowest-save check on its time so far. */
+function timingInLock_() {
+  try {
+    if (!SAVE_TIMING_ || !SAVE_TIMING_.table || !TIMING_T0_ || TIMING_KEY_ || READ_ONLY_TIMED_.indexOf(SAVE_TIMING_.table) >= 0) return;
+    var c = CacheService.getScriptCache(), nowMs = Date.now(), entry = {}, got = c.getAll([TIMINGS_IDX_KEY_, SLOWEST_KEY_]) || {}, o = {};
+    var key = 'save:tm:' + nowMs + '-' + Math.floor(Math.random() * 1e6), idx = JSON.parse(got[TIMINGS_IDX_KEY_] || '[]');
+    for (var k in SAVE_TIMING_) if (Object.prototype.hasOwnProperty.call(SAVE_TIMING_, k)) entry[k] = SAVE_TIMING_[k];
+    entry.total = nowMs - TIMING_T0_; entry.ms_at = nowMs;
+    idx.unshift(key); o[TIMINGS_IDX_KEY_] = JSON.stringify(idx.slice(0, 10));
+    o[SLOWEST_KEY_] = JSON.stringify(slowestAdd_(slowestKept_(got[SLOWEST_KEY_], nowMs), entry));
+    c.putAll(o, 21600); TIMING_KEY_ = key;   // one cache read and one write inside the lock, as the list cost before
+  } catch (e) { TIMING_KEY_ = null; /* timings are only a help */ }
 }
 var SLOWEST_KEY_ = 'save:slowest', SLOWEST_KEEP_MS_ = 6 * 3600000, SLOWEST_MAX_ = 4;
 /* SLOWEST, THEN THE SLOWEST SINCE (1.5.76, overseer; LIVECHECK 14 Dec 00:10Z: the kept 9.3 s save passed 6 hours with no
@@ -207,7 +244,8 @@ function slowestAdd_(kept, entry) {
 /** The slowest save of the last 6 hours (?status=1 slowestSave), or null. Numbers and the table key only. */
 function slowestSave_() {
   try {
-    var nowMs = Date.now(), s = slowestKept_(CacheService.getScriptCache().get(SLOWEST_KEY_), nowMs)[0];
+    var nowMs = Date.now(), c = CacheService.getScriptCache(), s = slowestKept_(c.get(SLOWEST_KEY_), nowMs).concat(slowestKept_(c.get(SLOWEST_FREE_KEY_), nowMs))
+      .sort(function (x, y) { return (y.total || 0) - (x.total || 0); })[0];
     if (!s) return null;
     var out = {}; for (var k in s) if (Object.prototype.hasOwnProperty.call(s, k) && k !== 'ms_at') out[k] = s[k];
     out.age_min = Math.round((nowMs - s.ms_at) / 60000);
@@ -215,7 +253,14 @@ function slowestSave_() {
   } catch (e) { return null; }
 }
 function lastTimings_(key) {
-  try { return JSON.parse(CacheService.getScriptCache().get(key || 'save:timings') || '[]'); } catch (e) { return []; }
+  try {
+    var c = CacheService.getScriptCache();
+    if (key) return JSON.parse(c.get(key) || '[]');
+    var idx = JSON.parse(c.get(TIMINGS_IDX_KEY_) || '[]'), got = idx.length ? (c.getAll(idx) || {}) : {}, all = JSON.parse(c.get(TIMINGS_FREE_KEY_) || '[]');
+    idx.forEach(function (k) { try { if (got[k]) all.push(JSON.parse(got[k])); } catch (e) { /* skip */ } });
+    return all.sort(function (x, y) { return (y.ms_at || 0) - (x.ms_at || 0); }).slice(0, 10).map(function (t) {
+      var o = {}; for (var k2 in t) if (Object.prototype.hasOwnProperty.call(t, k2) && k2 !== 'ms_at') o[k2] = t[k2]; return o; });
+  } catch (e) { return []; }
 }
 /** Actions that only read: timed in their own list (lastReadTimings), never in place of a save's timing. */
 var READ_ONLY_TIMED_ = ['action:read', 'action:inspect_photo', 'action:code_check'];
@@ -300,7 +345,7 @@ function switchesStatus_() {
   var set = function (name) { return String(prop_(name) || '').trim() !== ''; };
   var add = function (o) { if (!seen[o.name + '|' + o.action]) { seen[o.name + '|' + o.action] = 1; out.push(o); } };
   var actions = { weighing: 'weighing', vaccination: 'vaccination, vaccination_void, vaccination_delete', dog_details: 'dog_details', subject_create: 'subject_create',
-    subject_link: 'subject_link, subject_link_end', files: 'file_add' };
+    subject_link: 'subject_link, subject_link_end', files: 'file_add, file_add_link' };
   Object.keys(DOGCARD_).forEach(function (k) {
     var n = BLD.PROP.TABLE_ON_PREFIX + DOGCARD_[k].on;
     add({ name: n, action: actions[k] || k, file: DOGCARD_[k].file, on: on(n) });

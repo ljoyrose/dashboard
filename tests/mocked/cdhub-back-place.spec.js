@@ -8,6 +8,7 @@ test('Back from a record returns to the same scroll place on Dogs, Areas, The ro
   for (const id of ['dogs', 'areas', 'round', 'compliance']) {
     await page.evaluate((v) => { location.hash = '#/' + v; }, id);
     await page.waitForFunction((v) => SHOWN === v && document.querySelector('#main a[href^="#/areas/"]'), id);
+    if (id === 'compliance') await page.locator('#cgSel').waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});   // its one redraw (group menu)
     await page.evaluate(() => document.querySelectorAll('#main details').forEach((d) => { d.open = true; }));
     const y = await page.evaluate(() => { const a = Array.from(document.querySelectorAll('#main a[href^="#/areas/"]')).filter((x) => x.offsetParent && x.getBoundingClientRect().top + scrollY > 300)[0];
       a.setAttribute('data-bk', '1'); scrollTo(0, a.getBoundingClientRect().top + scrollY - 250); return Math.round(scrollY); });

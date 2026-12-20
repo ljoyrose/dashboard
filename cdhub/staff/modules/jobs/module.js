@@ -46,21 +46,10 @@
      IndexedDB): kept in Drive, then joined to each saved row as evidence. A save kept on this phone (no signal) keeps its
      photos too; they join the row once the save is delivered. One outbox for the page. */
   var PO = null, poSeen = null;   // poSeen: the open screen's redraw of its photo lines
-  function photoOutbox(c) {
-    if (PO || !window.BLDPhotoOutbox || !c || !c.save || !c.save.outbox) return PO;
-    var box = c.save.outbox;
-    PO = BLDPhotoOutbox.create({ db: 'staff-photo-outbox',
-      send: { fileAdd: function (f, rid) { return c.save.act('file_add', f, rid); }, linkAdd: function (f, rid) { return c.save.linkAdd(f, rid); } },
-      inBox: function (rid) { return box.has ? box.has(rid) : true; }, onChange: function () { if (poSeen) poSeen(); },
-      /* a save waiting for the owner's approval: is its row in the records yet? (read that day's rows, fresh) */
-      rowThere: function (table, id, day) {
-        return c.save.read(table, { from: day, to: day }, { fresh: true }).then(function (r) { return r && r.ok ? (r.rows || []).some(function (x) { return x.id === id; }) : null; }, function () { return null; });
-      } });
-    if (box.onDelivered) box.onDelivered(function (item, j) {
-      if (!item || !item.body || item.body.table !== 'check_log') return;
-      var r = (j && j.result) || {}; PO.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id]);
-    });
-    PO.ready = PO.load();
+  function photoOutbox(c) {   // the page's one box (lib/photo-outbox.js shared): Temps and the outbox line use it too
+    if (PO || !window.BLDPhotoOutbox || !BLDPhotoOutbox.shared || !c || !c.save) return PO;
+    PO = BLDPhotoOutbox.shared(c.save);
+    if (PO) PO.listen(function () { if (poSeen) poSeen(); });
     return PO;
   }
   /* files loaded when first needed (Earlier, several days; job photos; the temperature round's photo helper), from beside this
@@ -184,10 +173,14 @@
       var today = c.today(), types = (typesRead.rows || []).filter(function (t) { return String(t.type_key || '').indexOf('round.') !== 0 && t.target !== 'item'; }), inForce = BLDDue.jobsInForce(types, today), byKey = {}, keyOf = BLDDue.familyKeyOf ? BLDDue.familyKeyOf(types, today) : {};
       inForce.forEach(function (t) { byKey[t.type_key] = t; });
       types.forEach(function (t) { if (!keyOf[t.id]) keyOf[t.id] = t.type_key; });
-      /* today's lines for a job, newest first; a corrected line gives way to its correction */
+      /* today's lines for a job, newest first; a corrected line gives way to its correction, and a Not needed and its Undo
+         (outcome needed, note_for_id the marker) both drop out, as if neither was saved (1.5.89) */
       function todays(key) {
         var replaced = {};
-        logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = true; });
+        logs.forEach(function (l) {
+          if (l.corrects_id) replaced[l.corrects_id] = true;
+          if (l.outcome === 'needed') { replaced[l.id] = true; if (l.note_for_id) replaced[l.note_for_id] = true; }
+        });
         return logs.filter(function (l) { return !replaced[l.id] && keyOf[l.check_type_id] === key && BLDDue.londonDate(l.happened_at || l.taken_at) === today && String(l.item || '').indexOf('[activity] ') !== 0; })   // a plan activity is not today's tick
           .sort(function (a, b) { return String(b.taken_at).localeCompare(String(a.taken_at)); });
       }
@@ -213,17 +206,19 @@
       var evCards = {}, JP = null;
       function evShow() { Object.keys(evCards).forEach(function (k) { evCards[k].draw(); }); }
       function jp() {
-        return lazy('photos.js', 'BLDJobsPhotos').then(function (L) {
+        return (window.BLDStaffPhotoBox ? BLDStaffPhotoBox() : Promise.resolve()).then(function () { return lazy('photos.js', 'BLDJobsPhotos'); }).then(function (L) {
           return JP = JP || (L ? L.screen({ c: c, today: today, target: target, EVP: EVP, cards: evCards, show: evShow, say: say, rules: rules, list: list, photoBox: photoBox, dmy: dmy,
             po: function () { return photoOutbox(c); }, evidence: function () { return lazy('../temperature/evidence.js', 'BLDTempEvidence'); },
             todays: todays, doneToday: doneToday, coveredBy: coveredBy, here: here }) : null);
         });
       }
-      var po0 = photoOutbox(c);
+      /* photos waiting on this device load the box at page start (shell.js): this screen waits for that check to end (.start),
+         even when it opens first, and never loads the box itself */
+      Promise.resolve(window.BLDStaffPhotoBox && (BLDStaffPhotoBox.start || BLDStaffPhotoBox.p)).then(function () { var po0 = photoOutbox(c);
       if (po0) { poSeen = evShow; po0.ready.then(function () {
         var tail = '|' + [target.subject_id, target.area_id, target.litter_id].join('/') + '|' + today;
         if (po0.jobs().some(function (j) { return j.key.slice(-tail.length) === tail; })) jp().then(function (J) { if (J) J.restore(); });
-      }); }
+      }); } });
       var kept = {}, paperDone = {};   // paperDone: type_key -> the last row saved from paper on this screen (an earlier day still gets its tick)
       function here(l) {
         if (target.litter_id) return l.litter_id === target.litter_id;
@@ -582,6 +577,11 @@
           roomName: function (r) { return r.code; }, rid: c.save.newRequestId,
           send: function (b) { return c.save.submit('check_log', b.fields, { action: b.action, requestId: b.request_id }).then(function (r) { return r && r.ok ? { ok: true, result: r } : r; }); },
           pqAdd: function (o) {
+            /* a row waiting for approval: the photo waits for it in this page's photo outbox, which joins it once approved
+               (Bugbot, PR 1444: this sender linked at once with no row id); resolves the box's job (j.mem: memory only) */
+            if (o.awaits && o.awaits.length) return window.BLDStaffPhotoBox ? BLDStaffPhotoBox().then(function (PO) {
+              return PO ? PO.add({ fromTable: o.fromTable, awaits: o.awaits.map(function (id) { return { table: o.fromTable, id: id, day: o.date }; }), date: o.date, file: o.file, label: 'Health check' }) : null;
+            }) : Promise.resolve(null);
             if (!send) return;
             send.fileAdd(o.file).then(function (f) { if (f && f.ok && f.id) send.linkAdd({ from_table: o.fromTable, from_id: o.fromId, role: 'evidence', to_table: 'files', to_id: f.id, from_date: o.date }); });
           } };
@@ -601,7 +601,8 @@
       /* one dog in a tick list: a dog with a line today shows a tick and the time */
       function dogRow(box, label, line) {
         var kids = [box, h('span', { text: label || '' })];
-        if (line) kids.push(h('span', { class: 'dog-done', html: line._queued ? '' : BLDDone.TICK }), h('span', { class: 'dog-at', text: line._queued ? 'Waiting' : BLDDone.hhmm(line.taken_at) }));
+        if (line) kids.push(line.outcome === 'not_needed' ? h('span', { class: 'dog-done', 'data-nn': '1', text: 'Not needed' }) : h('span', { class: 'dog-done', html: line._queued ? '' : BLDDone.TICK }),
+          h('span', { class: 'dog-at', text: line._queued ? 'Waiting' : BLDDone.hhmm(line.taken_at) }));   // not needed: never a tick (1.5.89)
         return h('label', { class: 'job-dog' }, kids);
       }
 

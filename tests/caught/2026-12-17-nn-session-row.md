@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A Not needed health-check session (dogs in covered_ids) would have left its dogs late, and could hide a real session that day | node test in cdhub-write/tests/due.test.js: @regression a Not needed session row covers the dogs it lists, and never hides a real session saved that day |
