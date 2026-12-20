@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A hub photo kept aside with no row stayed aside after Undo even once its row was noted (SPEED's review) | "@regression a photo kept aside with no row joins its row once it is noted, after Undo, and leaves the outbox" (tests/mocked/cdhub-job-photo-no-row.spec.js) |

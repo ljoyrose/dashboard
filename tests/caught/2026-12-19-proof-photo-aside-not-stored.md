@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A proof photo set aside while sending, whose store had failed, kept "✓ Photo kept with the record." on screen (Bugbot, PR 1530) | tests/mocked/cdhub-photo-kept-after-store.spec.js: a proof photo set aside while sending, whose store failed, never says kept @regression |
