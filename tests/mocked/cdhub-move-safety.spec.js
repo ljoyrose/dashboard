@@ -128,6 +128,21 @@ test('a queued Off-site closes the list, and the waiting line stays when Areas r
   expect(sent).toHaveLength(1);
 });
 
+test('a queued move answered while another page is open keeps its waiting line on return to Areas @regression', async ({ page, guard }) => {
+  const sent = await openHub(page, guard, 'queued');
+  let release; const gate = new Promise((r) => { release = r; });
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, async (route) => { await gate; return route.fallback(); });   // the answer waits
+  await row(page, 'area-1', 'sub-test-dog-1').getByRole('button', { name: 'Move…' }).click();
+  await page.locator('#main [data-move-panel] [data-move-to="area-2"]').click();
+  await page.evaluate(() => { location.hash = '#/dogs'; });                               // another page opened during the save
+  await expect(page).toHaveURL(/#\/dogs$/);
+  release();
+  await expect.poll(() => page.evaluate(() => !!(MOVE_NOTE && MOVE_NOTE.text === 'Sent, waiting for approval'))).toBe(true);
+  await page.evaluate(() => { location.hash = '#/areas'; });
+  await expect(page.locator('#main [data-room="area-1"] [data-move-note]')).toHaveText('Sent, waiting for approval');
+  expect(sent).toHaveLength(1);
+});
+
 test('an Undo the save script refuses keeps the dog where it is and brings Undo back @regression', async ({ page, guard }) => {
   const sent = await openHub(page, guard, ['saved', 'refused', 'saved']);
   await row(page, 'area-1', 'sub-test-dog-1').getByRole('button', { name: 'Move…' }).click();

@@ -67,10 +67,10 @@ function moveNote(pg){ var n=MOVE_NOTE; if(!n) return; if(n.q&&n.q!==(typeof pg=
 /* undo: the move back has no Undo of its own. Answers 'saved', 'sent' (waiting or kept) or '' (not sent) */
 async function applyDogMove(dogId, toId, msgEl, undo){
  if(!toId) return '';
- var d=CD._byId[dogId], from=(d&&!d.off&&d.area_id)||'';
+ var d=CD._byId[dogId], from=(d&&!d.off&&d.area_id)||'', pg0=movePage();   /* the page the move started on */
  tSay(msgEl,SAVING_MSG);
  var r=await sinkPost('occupancy',{subject_id:dogId,area_id:toId}), said=sinkMsg(r,'move');
- if(!sinkQueued(r,'saved')){ if(msgEl) showSave(msgEl,said); if(moveWaits(r)){ moveWaiting(dogId,msgEl,from,said); return 'sent'; } return ''; }   /* the list closes: no second tap */
+ if(!sinkQueued(r,'saved')){ if(msgEl) showSave(msgEl,said); if(moveWaits(r)){ moveWaiting(dogId,msgEl,from,said,pg0); return 'sent'; } return ''; }   /* the list closes: no second tap */
  var a=(CD.allAreas||CD.areas||[]).filter(function(x){ return x.id===toId; })[0];
  said='Moved to '+(a?a.code:toId)+' '+hhmmNow();
  if(d){ d.area_id=toId; d.room=toId; d.where=a?a.code:toId; d.off=''; }
@@ -88,14 +88,15 @@ async function applyDogMove(dogId, toId, msgEl, undo){
 }
 /* sent for approval, or kept to send later: either way it goes, so the list closes and the line stays */
 function moveWaits(r){ return sinkQueued(r)||!!(r&&r.kept); }
-function moveWaiting(dogId,msgEl,from,said){ var ph=msgEl&&msgEl.closest('[data-move-host]'); if(ph) ph.innerHTML='';
- CD._moved={id:dogId,text:said}; MOVE_NOTE={dog:dogId,host:ph?ph.getAttribute('data-move-host'):from,text:said,q:movePage()}; moveNote(); }
+/* pg: the page the move started on, so a page opened during the save does not end its line; the next page change after it does */
+function moveWaiting(dogId,msgEl,from,said,pg){ var ph=msgEl&&msgEl.closest('[data-move-host]'); if(ph) ph.innerHTML='';
+ CD._moved={id:dogId,text:said}; MOVE_NOTE={dog:dogId,host:ph?ph.getAttribute('data-move-host'):from,text:said,q:pg}; moveNote(pg); }
 async function applyDogOff(dogId, msgEl){
- var dd=CD._byId[dogId], from=(dd&&dd.area_id)||'';
+ var dd=CD._byId[dogId], from=(dd&&dd.area_id)||'', pg0=movePage();
  tSay(msgEl,SAVING_MSG);
  var r=await sinkPost('occupancy_out',{subject_id:dogId,off_site_kind:'temporary'});
  var said=sinkMsg(r,'move'); if(msgEl) showSave(msgEl,said);
- if(!(r.ok&&r.result&&r.result.status==='saved')){ if(moveWaits(r)) moveWaiting(dogId,msgEl,from,said); return; }
+ if(!(r.ok&&r.result&&r.result.status==='saved')){ if(moveWaits(r)) moveWaiting(dogId,msgEl,from,said,pg0); return; }
  CD._moved={id:dogId,text:sinkMsg(r,'move')}; MOVE_NOTE={dog:dogId,host:from,from:from,text:CD._moved.text,at:Date.now()};
  var d=CD._byId[dogId], date=CD._roundDate||todayISO();
  if(d){ d.area_id=''; d.room=''; d.off='temporary'; d.where='off site \u2014 temporary'; }
