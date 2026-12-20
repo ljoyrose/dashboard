@@ -3,7 +3,7 @@
    Each dog row keeps its name-and-colour button and its sex, age and litter line, and adds a second line: the size word
    and the chip number in full, in groups of three so it can be read aloud against a scanner. No chip on file: no chip
    part (no new wording). The cabin's strip adds The round's own words, "Takes … · N here", so both pages say the same.
-   Screen only: the printed page is unchanged. Uses the hub's globals (esc, dogMoveChip, ageDays, ageYM, litName,
+   Screen only: the printed page is unchanged. Uses the hub's globals (esc, dogMoveChip, ageDays, ageYM, litName, spG,
    sizeName, CD) at call time. */
 var BLDAreaWalk = (function () {
   var styled = 0;
@@ -34,7 +34,7 @@ var BLDAreaWalk = (function () {
   function dogLine(d, aid, sid, date) {
     if (!d) return '<div class="adog">' + dogMoveChip(d, aid, sid) + '</div>';
     var n = ageDays(d.dob, date), lit = d.birthLitter ? (CD.litters || []).filter(function (l) { return l.id === d.birthLitter; })[0] : null;
-    var bits = [/^f/i.test(d.sex || '') ? 'female' : /^m/i.test(d.sex || '') ? 'male' : '', n !== null ? ageYM(n) : '', lit ? 'litter ' + litName(lit) : ''].filter(Boolean);
+    var bits = [/^f/i.test(d.sex || '') ? 'female' : /^m/i.test(d.sex || '') ? 'male' : '', n !== null ? ageYM(n) : '', lit ? spG() + ' ' + litName(lit) : ''].filter(Boolean);
     var sz = d.sizeWord ? sizeName(d.sizeWord) : '', ch = chip(d.chip);
     var id = sz || ch ? '<div class="awid" data-awid="' + esc(sid) + '">'
       + (sz ? '<span class="awsz" data-awsz>' + esc(sz) + '</span>' : '')
