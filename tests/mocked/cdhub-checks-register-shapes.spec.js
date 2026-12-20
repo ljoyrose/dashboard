@@ -68,6 +68,8 @@ test('Compliance checks register: a whole-site paper row by part of day prints a
     'id,tenant_id,check_type_id,outcome,happened_at,taken_at,taken_by,how_recorded,time_given,covered_ids,exceptions',
     'cl-s,ten-test,ct-feed,recorded,2026-02-03T07:00:00Z,2026-02-05T18:00:00Z,Sample Staff A,paper,part:early_am,sub-test-dog-1,sub-test-dog-2:concern:limping'
   ].join('\n') + '\n');
+  // Printed at 07:00 on purpose, so the header's own '07:00' is in the file (the 20 Dec 2026 failure at 07:00).
+  await page.clock.setFixedTime(new Date('2026-03-02T07:00:00Z'));
   await page.goto('cdhub/');
   await signIn(page);
   await tabClick(page, '#nav button[data-go="compliance"]');
@@ -82,7 +84,11 @@ test('Compliance checks register: a whole-site paper row by part of day prints a
   expect(csv).toContain('2026-02-03,early am (part of day),Feeding,Test Dog One,recorded');
   expect(csv).toContain('At the time: limping');
   expect(csv).toContain('entered later from paper on 5 Feb 2026');
-  expect(csv).not.toContain('07:00');
+  // The record's stored 07:00Z placeholder must never print as a time. Only the record's own lines are checked: the
+  // header's 'Printed' line carries the real run time, which is 07:xx for a run between 07:00 and 07:59 (20 Dec 2026).
+  const recLines = csv.split(/\r?\n/).filter((l) => l.includes('Feeding'));
+  expect(recLines.length).toBeGreaterThan(0);
+  for (const l of recLines) expect(l).not.toContain('07:00');
 });
 
 test('register: days a daily check was owed with no record are one line per check and dog, the days as runs @regression', () => {

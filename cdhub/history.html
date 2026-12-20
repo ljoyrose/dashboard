@@ -181,7 +181,7 @@ span.miss{display:inline-block;border:1px solid var(--ljr-3);border-radius:var(-
 .rl{padding:8px 10px;margin:0 0 8px;border:1px solid var(--line);border-radius:var(--radius);font-size:var(--fs-small);font-variant-numeric:tabular-nums;background:var(--card)}
 .rl:last-child{margin-bottom:0}
 .rl b{font-weight:600}
-.rl .note{display:block;margin-top:2px}
+.rl .note,.irow .note{display:block;margin-top:2px}
 .evph{display:inline-block;vertical-align:middle;line-height:0}
 .evph img{width:40px;height:40px;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
 .oline{font-size:var(--fs-small);font-variant-numeric:tabular-nums;margin:0}
@@ -250,10 +250,6 @@ span.miss{display:inline-block;border:1px solid var(--ljr-3);border-radius:var(-
   <section class="dblock">
     <p class="dsec">Outside</p>
     <p class="oline" id="d-out">—</p>
-  </section>
-  <section class="dblock" id="d-rooms" style="display:none">
-    <p class="dsec">Rooms</p>
-    <div id="d-rooms-inner"></div>
   </section>
   <section class="dblock" id="d-areas" style="display:none">
     <p class="dsec">Indoors °C</p>
@@ -633,42 +629,13 @@ function openDrill(isoDate){
   var dLabel=parseInt(parts[2],10)+' '+MONTHS[parseInt(parts[1],10)-1]+' '+parts[0];
   el('d-title').textContent=dLabel;
   el('d-out').textContent=outsideLine(isoDate)||'—';
-  var rooms=dayRooms(isoDate);
-  var roomsEl=el('d-rooms');
+  /* 20 Dec 2026 (owner, "Indoors is tidier"): one Indoors table, no Rooms tiles. Each row is a room or a named
+     thermometer, with its photo and what was done; a renamed room has a row only on a day it has a reading. */
+  var rooms=dayRooms(isoDate), areasEl=el('d-areas');
   if(rooms.length){
-    el('d-rooms-inner').innerHTML=rooms.map(function(x){ return roomLine(x,true); }).join('');
-    evLoad(el('d-rooms-inner'));
-    roomsEl.style.display='';
-  }else{
-    roomsEl.style.display='none';
-    el('d-rooms-inner').innerHTML='';
-  }
-  var dayAreas=AREA_DAYS[isoDate]||{};
-  var areaIds=areasInWalk(Object.keys(dayAreas));
-  var areasEl=el('d-areas');
-  if(areaIds.length){
-    el('d-areas-inner').innerHTML='<table class="itable"><thead><tr>'
-      +'<th>Area</th><th>AM</th><th>PM</th><th>Status</th>'
-      +'</tr></thead><tbody>'
-      +areaIds.map(function(aid){
-        var ar=dayAreas[aid]||{},am=ar.am||{},pm=ar.pm||{};
-        var fmtSlot=function(t){
-          if(!t||(!t.min&&!t.max))return'<span style="color:var(--muted)">—</span>';
-          var color=compSlot(t,aid,isoDate,'am')==='ok'?'var(--ink)':'var(--muted)';
-          return'<span style="color:'+color+'">'+esc((t.min||'?')+' – '+(t.max||'?')+'°C')+'</span>';
-        };
-        var ast=areaStatusForArea(ar,isoDate,aid);
-        var spill=ast==='flag'?'<span class="pill ph">flag</span>'
-          :ast==='warn'?'<span class="pill po">warn</span>'
-          :'<span class="pill po">ok</span>';
-        return'<tr>'
-          +'<td style="font-weight:600;text-transform:capitalize">'+esc(areaName(aid))+'</td>'
-          +'<td>'+fmtSlot(am)+'</td>'
-          +'<td>'+fmtSlot(pm)+'</td>'
-          +'<td>'+spill+'</td>'
-          +'</tr>';
-      }).join('')
-      +'</tbody></table>';
+    el('d-areas-inner').innerHTML='<table class="itable"><thead><tr><th>Room</th><th>AM</th><th>PM</th></tr></thead><tbody>'
+      +rooms.map(indoorRow).join('')+'</tbody></table>';
+    evLoad(el('d-areas-inner'));
     areasEl.style.display='';
   }else{
     areasEl.style.display='none';
@@ -766,7 +733,8 @@ function slotState(t,aid,day,slot){
   if(t&&t.empty) return {k:'empty'};
   if(!neededOn(aid,day)) return {k:'none'};
   if(roomEmptyOn(unitArea(aid),day)) return {k:'empty'};   /* marked empty all day (room.empty row): never missed */
-  if(day===TODAY_STR&&(slot==='pm'||new Date().getHours()<12)) return {k:'due'};
+  /* 19 Dec 2026 (owner): today's AM and PM both show 'due' until entered; readings are often entered together later. Past days stay blank (27 Nov ruling). */
+  if(day===TODAY_STR) return {k:'due'};
   if(day>TODAY_STR) return {k:'due'};
   /* No reading, needed, day gone: blank, never marked missed (owner ruling 27 Nov: missed readings will be imported once
      saving is fixed; marking becomes a user setting later). */
@@ -841,13 +809,19 @@ function slotText(label,s){
   if(s.k==='eout') return '<span class="warn">'+esc(txt)+' · Room empty</span>';
   return esc(txt)+(s.k==='in'?' <span class="tick" aria-label="inside limit">✓</span>':'')+(s.empty?' <span class="due">(empty)</span>':'');
 }
-/* "H1 · AM 18.1–21.0 ✓ · PM 17.2–19.5 ✓"; outside the limit, "What was done" follows on the day panel. */
-function roomLine(x,withNotes){
-  var parts=[slotHtml('AM',x.am),slotHtml('PM',x.pm)].filter(Boolean);
-  var notes='';
-  var name=withNotes?String(x.name||'').replace(/ \(from [^)]+\)$/,''):x.name;
-  if(withNotes) [['AM',x.am],['PM',x.pm]].forEach(function(p){ if((p[1].k==='out'||p[1].k==='warm')&&p[1].note) notes+='<span class="note'+(p[1].k==='out'?' warn':'')+'">'+p[0]+' what was done: '+esc(p[1].note)+'</span>'; });
-  return '<div class="rl"><b>'+esc(name)+'</b> · '+parts.join(' · ')+notes+'</div>';
+/* One row of the day panel's Indoors table: the value in each slot (no AM/PM word, the header says it), its photo, and
+   for a reading outside the limit what was done. A room empty all day says Empty once across the row. */
+function indoorCell(s,label){
+  var h=slotText('',s).replace(/^((?:<span[^>]*>)?) /,'$1');
+  if(h&&s.photo) h+=evThumb(label,s.photo);
+  if((s.k==='out'||s.k==='warm')&&s.note) h+='<span class="note'+(s.k==='out'?' warn':'')+'">What was done: '+esc(s.note)+'</span>';
+  return h||'<span style="color:var(--muted)">\u2013</span>';
+}
+function indoorRow(x){
+  var name=String(x.name||'').replace(/ \(from [^)]+\)$/,'');
+  var cells=x.am.k==='empty'&&x.pm.k==='empty'?'<td colspan="2" class="due" data-k="empty">Empty</td>'
+    :'<td data-slot="am">'+indoorCell(x.am,'AM')+'</td><td data-slot="pm">'+indoorCell(x.pm,'PM')+'</td>';
+  return '<tr class="irow" data-unit="'+esc(x.aid)+'"><td style="font-weight:600">'+esc(name)+'</td>'+cells+'</tr>';
 }
 function outsideLine(day){
   var r=DAYS[day]; if(!r) return '';
@@ -996,7 +970,7 @@ function missingSlots(from,to){
         var r=ar[x.aid]&&ar[x.aid][s];
         if(r&&(hasVal(r.min)||hasVal(r.max)||r.empty)) return;
         if(!neededOn(x.aid,d)||roomEmptyOn(unitArea(x.aid),d)) return;
-        if(d===TODAY_STR&&(s==='pm'||new Date().getHours()<12)) return;   /* still due today */
+        if(d===TODAY_STR) return;   /* still due today, AM and PM (owner 19 Dec 2026) */
         out.push({day:d,u:x.aid,slot:s});
       });
     });
@@ -1139,7 +1113,9 @@ function buildRound(dateStr){
     return '<div class="rtile"><div class="rn">'+roomA(x,dateStr)+'</div><div class="rs">'+slotHtml('AM',x.am)+'</div><div class="rs">'+slotHtml('PM',x.pm)+'</div></div>';
   }).join('')+'</div>';
   var cell=function(s,v){ return '<td'+(s.k==='out'||s.k==='eout'||s.k==='swap'?' class="warn"':'')+'>'+esc(v||'—')+'</td>'; };
-  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+roomA(x,dateStr)+'</td>'+cell(x.am,x.am.lo)+cell(x.am,x.am.hi)+cell(x.pm,x.pm.lo)+cell(x.pm,x.pm.hi)+'</tr>'; }).join('');
+  /* a slot with no numbers says why in words: due or empty, never a dash (19 Dec 2026) */
+  var pair=function(s){ return s.k==='due'?'<td colspan="2" class="due" data-k="due">due</td>':s.k==='empty'?'<td colspan="2" class="due" data-k="empty">empty</td>':cell(s,s.lo)+cell(s,s.hi); };
+  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+roomA(x,dateStr)+'</td>'+(x.am.k==='empty'&&x.pm.k==='empty'?'<td colspan="4" class="due" data-k="empty">Empty</td>':pair(x.am)+pair(x.pm))+'</tr>'; }).join('');
   var table=rooms.length
     ?'<div class="rscroll" tabindex="0" role="region" aria-label="Indoor temperatures in degrees C"><table class="rtable"><thead><tr><th>Room</th><th>AM min</th><th>AM max</th><th>PM min</th><th>PM max</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     :'<p class="sub">No readings for this date.</p>'+ADD_ON_ROUND;

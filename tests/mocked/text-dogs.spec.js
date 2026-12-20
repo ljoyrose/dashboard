@@ -16,7 +16,7 @@ test('Dogs, Items, SOPs and Outstanding say what to know or do in short plain li
   const main = page.locator('#main');
   // the move list: the dog and "to:", the rooms speak for themselves
   const dog = await page.evaluate(() => (CD.dogs || []).filter((d) => d.area_id)[0].id);
-  const move = await page.evaluate((d) => { const x = CD._byId[d]; return movePickerHtml(x.area_id, d); }, dog);
+  const move = await page.evaluate(async (d) => { await BLDLazy.load(['move-list.js']); const x = CD._byId[d]; return movePickerHtml(x.area_id, d); }, dog);   // the move list loads later (move-list.js)
   expect(move).toMatch(/<b>Move .+ to:<\/b>/);
   expect(move).not.toMatch(/rooms with space, tap one, or Close/);
   // the dog card: notes not set up, no internal row names
