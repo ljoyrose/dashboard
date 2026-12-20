@@ -7419,7 +7419,7 @@ document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?
  var have=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,roundThermos(area,date).length>1)]; var msgEl=b.closest('.tmsg');
  if(have&&have.id&&msgEl) tempCorrectForm(msgEl,area,slot,th,have,date); });
 function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
- if(!sinkGoogle()||!have.id||msgEl.querySelector('.tcorr')) return;
+ if(!sinkGoogle()||!have.id||msgEl.querySelector('.tcorr,.tcorr-form')) return;
  var b=document.createElement('button'); b.type='button'; b.className='btn tcorr'; b.textContent='Amend';  /* the owner 30 Nov: "Amend", not "Correct", on every change button */
  b.addEventListener('click',function(){ tempCorrectForm(msgEl,areaId,slot,th,have,date); });
  msgEl.appendChild(document.createTextNode(' ')); msgEl.appendChild(b);

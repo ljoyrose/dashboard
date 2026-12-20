@@ -127,3 +127,15 @@ test('Amend after the Round moves to another day pre-fills that day\'s own saved
   await expect(pm.locator('.tc-min'), "day B's own pm reading").toHaveValue('21.4');
   await expect(pm.locator('.tc-max')).toHaveValue('23.9');
 });
+
+test('a typed-over number put back while still in the box is not offered by Amend, and Amend opens only one form @regression', async ({ page, guard }) => {
+  const { r } = await savedRound(page, guard, 780);
+  await r.mn.fill('12.6'); await r.mn.blur();   // stored as typed over
+  await r.mn.fill('0.1');   // put back, still in the box
+  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await expect(r.msg.locator('.tc-min'), 'never the withdrawn 12.6').toHaveValue('0.1');
+  await r.msg.locator('.tc-max').fill('0.4');
+  await page.waitForTimeout(200);
+  await expect(r.msg.getByRole('button', { name: 'Amend', exact: true }), 'no second Amend beside the open form').toHaveCount(0);
+  await expect(r.msg.locator('.tc-max'), 'what was typed in the form stays').toHaveValue('0.4');
+});
