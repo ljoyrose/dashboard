@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A passing Sheets error on the pre-check's two-row read was taken as a full grid, so a row added by hand below could be missed (PR review of 1.5.103) | node test in cdhub-write/tests/first-save-fast.test.js: @regression a pre-check read that fails for any other reason than a full grid still finds a row added by hand |

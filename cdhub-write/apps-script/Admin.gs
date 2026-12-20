@@ -310,6 +310,7 @@ function adminSaveWarmup() {
   } finally {
     if (memo) { var keepAt = LKAT_; store_cacheEnd_(); LKAT_ = keepAt; }   // the kept sets go in one putAll here
   }
+  warmMovesLook_(out);   // 1.5.103 R2 (allowed by the owner 19 Dec 2026): the queue looked at, nothing applied (Sink.gs movesLook_)
   // 8 Dec 2026 (live 1.5.43: the first room reading of the morning spent 5.2 s counting the rooms' dogs): today's count is
   // made here, under the three files' change times, so that reading finds it (Specs.gs TEMP YOUNG BY CHANGE TIME).
   var tYoung = Date.now();
@@ -331,6 +332,7 @@ function adminSaveWarmup() {
   try { out.words = wordsRefresh_(tenant) ? 1 : 0; }   // STAFF WORDS: kept for every read (Read.gs)
   finally { Object.keys(WORDS_TIMING_).forEach(function (k) { out[k] = WORDS_TIMING_[k]; }); WORDS_TIMING_ = null; }
   out.words_ms = Date.now() - tWords;   // 6 Dec 2026: this step's own time on ?status=1 lastWarm (a number only)
+  try { store_warmHeads_(out); } catch (e) { out.failed++; }   // 1.5.103 (overseer 18 Dec 2026): the job log's kept header and filter mark (Store.gs)
   } finally { LKAT_ = wasAt; FIND_ABSENT_ = wasAbsent; }
   out.ms = Date.now() - t0;
   if (out.missing_names) Logger.log('Save warm-up could not find: ' + out.missing_names.join(', '));
@@ -492,6 +494,7 @@ function adminTrustRenew() {
       var r = store_trustRenewAll_(trustTitles_());
       out.listed = r.listed; out.renewed = r.renewed; out.fallback = r.fallback; out.missing = r.missing; out.failed = r.failed;
       out.search_ms = r.search_ms; out.fallback_ms = r.fallback_ms;   // 18 Dec 2026: the listing and the single-file checks apart, numbers only
+      warmMovesLook_(out);   // 1.5.103 R2 (allowed by the owner 19 Dec 2026): the queue looked at, nothing applied (Sink.gs movesLook_)
     } finally {
       FIND_ABSENT_ = wasAbsent;
       try { cache.remove(TRUST_RENEW_RUN_); } catch (e) { /* it lapses in 10 min */ }
@@ -500,6 +503,13 @@ function adminTrustRenew() {
   out.ms = Date.now() - t0;
   try { cache.put(TRUST_RENEW_KEY_, JSON.stringify(out), 21600); } catch (e) { /* only a help */ }
   return out;
+}
+/** 1.5.103 R2: the queue look of the warm-up and the hourly check, numbers only on their ?status=1 record:
+ *  moves_waiting (room moves waiting; -1 = could not look), moves_read (1 = the queue was read), moves_ms. */
+function warmMovesLook_(out) {
+  var t = Date.now(), r = null;
+  try { r = movesLook_(); } catch (e) { r = null; }
+  out.moves_waiting = r ? r.waiting : -1; out.moves_read = r ? r.read : 0; out.moves_ms = Date.now() - t;
 }
 /** True when the hourly file check is scheduled. Read from the project's real schedule, never a stored flag. */
 function trustRenewOn_() {
