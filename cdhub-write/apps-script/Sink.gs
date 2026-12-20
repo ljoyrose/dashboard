@@ -1007,7 +1007,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var waiting = waitingRows_(pendState, spec);
   // the rows already accepted earlier in the same list save count too (1 Dec 2026: a dated stay is checked against them)
   var extra = (held && held.extra) || [];
-  if (spec.checkAgainst && req.action === 'add') spec.checkAgainst(v.clean, target.records.concat(waiting, extra), errors, { role: who.role, today: today });
+  if (spec.checkAgainst && req.action === 'add') spec.checkAgainst(v.clean, target.records.concat(waiting, extra), errors, { role: who.role, today: today, whoId: who.id || '', tenant: tenant });
 
   var correctsId = '', reason = '';
   if (req.action === 'correct') {
