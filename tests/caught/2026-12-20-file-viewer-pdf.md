@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A PDF could not be shown over the page on browsers with no inline PDF viewer, and a file too big or unreadable had no plain fallback | "a PDF is shown in the page where the browser can, else as Open PDF from the page copy; too big or unreadable offers Drive only as a fallback" (tests/mocked/file-view.spec.js) |
