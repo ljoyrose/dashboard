@@ -1,6 +1,6 @@
 // Area walk, part 1 (20 Dec 2026): in Areas each dog row shows what a walker checks against the dog in front of them,
 // the size word and the chip number in full in groups of three with the last 3 digits bold, "No chip on file" when there
-// is none (the owner 20 Dec 2026). The name opens the card; Move… opens the list. The cabin's strip says "Takes … · N here"
+// is none (the owner 20 Dec 2026). The name opens the card; Move… opens the list. The cabin strip has one count, "N here · max M"; "Takes …" is under Details
 // in The round's words. Screen only; the printed page is unchanged. area-walk.js is kept at install and loads before Areas
 // opens, so Areas works with no signal and never waits on a later open. Invented rows only.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
@@ -47,18 +47,22 @@ test('Areas: a dog row shows its size and its chip number in full in groups of t
   await expect(page.locator('#main [data-move-panel]')).toBeVisible();               // Move… opens the list; the name opens the card
 });
 
-test('Areas: the cabin strip says what the cabin takes and how many are here, in The round\'s words @regression', async ({ page, guard }) => {
+test('Areas: the cabin strip has one count, n here and the max; what it takes by size is under Details @regression', async ({ page, guard }) => {
   await openAreas(page, guard);
   const want = await page.evaluate(() => {
-    const d = CD._roundDate || todayISO(), who = inCabin('area-1', d), r = roomCheck('area-1', who, 'free', d);
-    return r.status === 'over' ? r.message : (r.alternatives ? 'Takes ' + r.alternatives + ' · ' : '') + who.length + ' here';
+    const d = CD._roundDate || todayISO(), who = inCabin('area-1', d), r = roomCheck('area-1', who, 'free', d), max = r.limit != null ? r.limit : capMax('area-1', 'free');
+    return { count: who.length + ' here' + (max != null ? ' · max ' + max : ''), takes: r.alternatives ? 'Takes ' + r.alternatives : '' };
   });
-  expect(want).toMatch(/^Takes .+ · 1 here$/);
-  await expect(page.locator('#main [data-strip="area-1"] [data-awtakes="area-1"]')).toHaveText(want);
-  await expect(page.locator('#main [data-strip="area-2"] [data-awtakes]')).toHaveCount(0);   // no flap chosen: nothing said
+  expect(want.count).toMatch(/^1 here · max \d+$/);
+  await expect(page.locator('#main [data-strip="area-1"] [data-headcount="area-1"]')).toHaveText(want.count);
+  await expect(page.locator('#main [data-strip="area-1"]')).not.toContainText('Takes');
+  expect(want.takes).toMatch(/^Takes .+/);
+  const card = page.locator('#main [data-room="area-1"]');
+  await card.locator('details.amore > summary').click();
+  await expect(card.locator('details.amore [data-takes="area-1"]')).toHaveText(want.takes);
 });
 
-test('Areas: the size and chip line and the capacity words are not printed, and nothing scrolls sideways at 390 px @regression', async ({ page, guard }) => {
+test('Areas: the size and chip line and the new count are not printed (the old count is), and nothing scrolls sideways at 390 px @regression', async ({ page, guard }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openAreas(page, guard);
   const dog = page.locator('#main [data-adog="sub-test-dog-1"]');
@@ -66,7 +70,8 @@ test('Areas: the size and chip line and the capacity words are not printed, and 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await page.emulateMedia({ media: 'print' });
   await expect(dog.locator('[data-awid]')).toBeHidden();
-  await expect(page.locator('#main [data-awtakes="area-1"]')).toBeHidden();
+  await expect(page.locator('#main [data-headcount="area-1"]')).toBeHidden();             // the printed card keeps its old count
+  await expect(page.locator('#main [data-headcount-print="area-1"]')).toHaveText(/^1(\/\d+)? dogs?$/);
 });
 
 test('Areas at 390 px: a 15-digit chip number shows all its digits, never cut, the last 3 bold @regression', async ({ page, guard }) => {

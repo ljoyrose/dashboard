@@ -5772,11 +5772,12 @@ function pageAreas(){
         return '<option value="'+m+'"'+(cur===m?' selected':'')+'>'
           +(m==='free'?'free access — flap open':'limited — flap shut')+'</option>';}).join('')
     +'</select><span class="mut asave" data-area="'+a.id+'"></span>'+tempMarks(roomTempRead(a.id,who,date))
-    +'<span class="pill'+(chk.status==='over'?' no':'')+'" data-headcount="'+esc(a.id)+'">'+who.length+(max!=null?'/'+max:'')+' '+dogWord(who.length===1&&max==null?1:2)+'</span>'
-    +(a.m2ok==='NO'?'<span class="pill w">m² unconfirmed</span>':'')+BLDAreaWalk.takes(a.id,chk,who.length,cur)
+    +BLDAreaWalk.takes(a.id,chk,who.length,max)
+    +'<span class="pill awprint'+(chk.status==='over'?' no':'')+'" data-headcount-print="'+esc(a.id)+'">'+who.length+(max!=null?'/'+max:'')+' '+dogWord(who.length===1&&max==null?1:2)+'</span>'   /* the printed card keeps its count */
+    +(a.m2ok==='NO'?'<span class="pill w">m² unconfirmed</span>':'')
     +'</div>'
     +'<details class="amore" data-more="'+esc(a.id)+'"'+(AREAFOCUS===a.id||BLDAreaWalk.wasOpen(a.id)?' open':'')+'><summary>Details</summary>'
-    +'<p class="mut" data-m2="'+esc(a.id)+'">'+esc(a.m2)+' m²</p>'
+    +'<p class="mut" data-m2="'+esc(a.id)+'">'+esc(a.m2)+' m²</p>'+BLDAreaWalk.takesBy(a.id,chk,cur)
     +(a.use&&hideSource(a.use)?'<p class="mut" data-use="'+esc(a.id)+'">'+esc(hideSource(a.use))+'</p>':'')
     +jobsHist({area_id:a.id});
    {

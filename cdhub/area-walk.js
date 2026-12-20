@@ -29,7 +29,8 @@ var BLDAreaWalk = (function () {
     + '.awid .awchip b{font-size:var(--fs-head);font-weight:600}'
     + '.awid .awchip .ricon{width:1em;height:1em;vertical-align:-.125em;margin-right:4px}'
     + '.astrip .awtakes{flex:1 0 100%}'
-    + '}@media print{.adog .awid,.adog .awst,.astrip .awtakes{display:none!important}}';
+    + '.astrip .awprint{display:none}'
+    + '}@media print{.adog .awid,.adog .awst,.astrip .awtakes{display:none!important}.astrip .awprint{display:inline-block!important}}';
 
   function style() {
     if (styled) return;
@@ -66,11 +67,12 @@ var BLDAreaWalk = (function () {
   }
 
   /* The round's capacity words for a cabin (index.html pageRound): only once the flap is chosen */
-  function takes(aid, chk, n, cur) {
-    if (!cur || !chk) return '';
-    var t = chk.status === 'over' ? chk.message : (chk.alternatives ? 'Takes ' + chk.alternatives + ' · ' : '') + n + ' here';
-    return t ? '<span class="mut awtakes" data-awtakes="' + esc(aid) + '">' + esc(t) + '</span>' : '';
+  /* one count (owner OK 20 Dec 2026): "<n> here · max <cap>", or the over-limit words; what it takes by size goes under Details */
+  function takes(aid, chk, n, max) {
+    var over = chk && chk.status === 'over', t = over ? chk.message : n + ' here' + (max != null ? ' · max ' + max : '');
+    return '<span class="' + (over ? 'pill no' : 'mut') + ' awtakes" data-headcount="' + esc(aid) + '">' + esc(t) + '</span>';
   }
+  function takesBy(aid, chk, cur) { return cur && chk && chk.alternatives ? '<p class="mut" data-takes="' + esc(aid) + '">Takes ' + esc(chk.alternatives) + '</p>' : ''; }
 
   /* Every way out of Areas comes back to the same place (MASTER 20 Dec 2026, Areas audit): a tap on a link in Areas notes, in
      this history entry, how far down the page was and which Details were open. Back to the entry draws Areas with those
@@ -89,5 +91,5 @@ var BLDAreaWalk = (function () {
     if (first && NAV === 'back_forward' && s.y) setTimeout(function () { if (SHOWN === 'areas') window.scrollTo(0, s.y); }, 0);   /* back from another page: the hub was loaded again; after the draw has put the page at the top */
   }   /* the note stays with this entry (Back draws Areas twice: popstate, then hashchange); the next way out writes it again */
 
-  return { style: style, chip: chip, dogLine: dogLine, takes: takes, wasOpen: wasOpen, returned: returned };
+  return { style: style, chip: chip, dogLine: dogLine, takes: takes, takesBy: takesBy, wasOpen: wasOpen, returned: returned };
 })();

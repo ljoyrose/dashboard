@@ -1,1 +1,1 @@
-| 20 Dec 2026 | Screen-only size, chip and capacity lines could print or push the page sideways at 390 px | "Areas: the size and chip line and the capacity words are not printed" (tests/mocked/cdhub-area-walk.spec.js) |
+| 20 Dec 2026 | Screen-only size, chip and capacity lines could print or push the page sideways at 390 px | "Areas: the size and chip line and the new count are not" (tests/mocked/cdhub-area-walk.spec.js) |
