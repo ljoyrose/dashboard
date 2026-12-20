@@ -227,6 +227,8 @@ const MANUAL = {
   finding: 'owner-only table, off until TABLE_ON_finding (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   credential: 'owner-only table, off until TABLE_ON_credential (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   credential_version: 'owner-only table, off until TABLE_ON_credential_version (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
+  duty_assignment: 'rota table, owner and rota managers only, off until TABLE_ON_duty_assignment (20 Dec 2026); covered by tests/rota-tables.test.js',
+  leave: 'holiday and sickness, off until TABLE_ON_leave (20 Dec 2026); covered by tests/rota-tables.test.js',
   fit_to_breed: 'owner-only table, off until TABLE_ON_fit_to_breed (29 Nov 2026); covered by tests/fit-to-breed-save.test.js',
   staff: 'proposed table: refused whatever its switch says (tested below)',
   parties: 'proposed table (BLD schema v2, 15 Nov 2026): refused whatever its switch says (tests/schema-v2.test.js)',

@@ -368,16 +368,88 @@
     function pt(x) { x = x * Math.PI / 180; return (c + rad * Math.sin(x)).toFixed(2) + ' ' + (c - rad * Math.cos(x)).toFixed(2); }
     return 'M' + pt(a) + 'A' + rad + ' ' + rad + ' 0 ' + (b - a > 180 ? 1 : 0) + ' 1 ' + pt(b);
   }
-  /** The score ring round the photo: each points band owns an arc sized by its points, filled as far as earned. */
+  /* The colour circle (tokens.css --ljr-rainbow, LJR slots 2 to 7), set out like the PPP circle.
+     Six equal slices. The middle of red is at 12 o'clock, then clockwise: orange upper right, yellow lower
+     right, green at the bottom, blue lower left, purple upper left. A section lands on a slice by its colour
+     word, or by the hue of a #hex. Pale, grey, white and black are not slices. White is the middle and the
+     rim. A slice with no section is still drawn in that rainbow colour, so purple shows when the scheme has
+     no purple section. A section that does exist fills its slice only as far as it is earned. Angle 0 is 12 o'clock. */
+  var RAINBOW = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
+  /** Rainbow word, or the hue of a saturated hex. Pale, grey, white, black and anything else are not a slice. */
+  function rainbowSlot(colour) {
+    var word = t(colour).toLowerCase();
+    if (RAINBOW.indexOf(word) >= 0) return word;
+    var hex = word.replace(/^#/, '');
+    if (hex.length === 3) hex = hex.replace(/(.)/g, '$1$1');
+    if (!/^[0-9a-f]{6}$/.test(hex)) return '';
+    var ch = function (i) { return parseInt(hex.slice(i, i + 2), 16) / 255; };
+    var r = ch(0), g = ch(2), b = ch(4);
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+    var s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    if (s < 0.25 || l > 0.82 || l < 0.15) return '';
+    var hue = 0;
+    if (d) {
+      if (max === r) hue = ((g - b) / d) % 6;
+      else if (max === g) hue = (b - r) / d + 2;
+      else hue = (r - g) / d + 4;
+      hue *= 60;
+      if (hue < 0) hue += 360;
+    }
+    if (hue < 15 || hue >= 345) return 'red';
+    if (hue < 45) return 'orange';
+    if (hue < 70) return 'yellow';
+    if (hue < 165) return 'green';
+    if (hue < 255) return 'blue';
+    return 'purple';
+  }
+  function bandScore(r, bands) {
+    var max = 0, earned = 0, gates = 0, passed = 0, any = false;
+    bands.forEach(function (b) {
+      if (t(b.kind) === 'status') return;
+      var lines = r.lines.filter(function (l) { return l.band_id === b.id; });
+      if (t(b.kind) === 'gate') {
+        if (!lines.length) return;
+        any = true;
+        gates += lines.length;
+        passed += lines.filter(function (l) { return l.gate_outcome === 'pass'; }).length;
+      } else if (t(b.kind) === 'points') {
+        lines.forEach(function (l) {
+          if (l.points_max === '') return;
+          any = true;
+          max += Number(l.points_max) || 0;
+          if (l.points !== '') earned += Number(l.points) || 0;
+        });
+      }
+    });
+    if (!any) return null;
+    var parts = [];
+    if (max > 0) parts.push(earned / max);
+    if (gates > 0) parts.push(passed / gates);
+    return { ratio: Math.max(0, Math.min(1, parts.reduce(function (s, n) { return s + n; }, 0) / parts.length)), weight: (max || 0) + gates };
+  }
+  function ringSlot(colour, from, to, ratio, stroke) {
+    var rad = 36, sw = 4;
+    /* Round caps, so each slice ends in a curve rather than a flat cut. The path is inset far enough that the caps still leave a white gap. */
+    var out = '<path data-bb-slot="' + colour + '" d="' + arc(42, rad, from, to) + '" fill="none" stroke-width="' + sw + '" stroke-linecap="round" style="stroke:var(--hov)"/>';
+    if (ratio > 0) out += '<path data-bb-fill="' + colour + '" d="' + arc(42, rad, from, from + (to - from) * ratio) + '" fill="none" stroke-width="' + sw + '" stroke-linecap="round" style="stroke:' + stroke + '"/>';
+    return out;
+  }
+  /** The score ring round the photo. Six slices whenever any section has a rainbow colour. */
   function ring(r) {
-    var st = bandStats(r), all = st.reduce(function (s, o) { return s + o.max; }, 0), a = 0, out = '';
-    if (!all) return '';
-    st.forEach(function (o) {
-      var span = 360 * o.max / all, from = a + 1, to = a + span - 1;
-      out += '<path d="' + arc(42, 38, from, to) + '" fill="none" stroke-width="6" style="stroke:var(--hov)"/>';
-      var got = Math.max(0, Math.min(1, o.earned / o.max));
-      if (got > 0) out += '<path d="' + arc(42, 38, from, from + (to - from) * got) + '" fill="none" stroke-width="6" style="stroke:' + bandColour(o.band) + '"/>';
-      a += span;
+    var bands = r.bands || [];
+    var placed = bands.some(function (b) { return t(b.kind) !== 'status' && rainbowSlot(b.colour); });
+    if (!placed) return '';
+    var slot = 360 / RAINBOW.length, shift = slot / 2;
+    var out = '<circle cx="42" cy="42" r="42" fill="var(--card)"/>';
+    RAINBOW.forEach(function (colour, n) {
+      var mine = sortBands(bands).filter(function (b) { return t(b.kind) !== 'status' && rainbowSlot(b.colour) === colour; });
+      /* 5 degrees each side: the round cap reaches back about 3 degrees, and a white gap remains. */
+      var from = n * slot - shift + 5, to = (n + 1) * slot - shift - 5;
+      var score = mine.length ? bandScore(r, mine) : null;
+      /* No section for this colour: paint the whole slice in the rainbow colour. It is part of the circle, not a missing score. */
+      var ratio = mine.length ? (score ? score.ratio : 0) : 1;
+      var stroke = mine.length ? bandColour(mine[0]) : ('var(' + BANDVAR[colour] + ')');
+      out += ringSlot(colour, from, to, ratio, stroke);
     });
     return '<svg class="bb-ring" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' + out + '</svg>';
   }
@@ -385,9 +457,9 @@
   /** The dog card's own photo (v.photoFor: the open main link, else the old photo cell unless that file ended); the old cell only without it. */
   function picOf(v, d) { if (!d) return ''; return v.photoFor ? v.photoFor(d) : (v.photoId ? v.photoId(d.photo) : ''); }
   /** The animal's photo in a circle, or a plain circle when there is none. The hub loads the picture. */
-  function photo(v, r) {
+  function photo(v, r, big) {
     var d = hubDog(v, r.subject_id), pic = picOf(v, d);
-    return '<span class="bb-ph">' + ring(r) + '<span class="bb-pic">' + (pic ? '<img class="dogphoto off" alt="" data-photo-id="' + v.esc(pic) + '" referrerpolicy="no-referrer">' : '') + '</span></span>';
+    return '<span class="bb-ph' + (big ? ' bb-ph-big' : '') + '"' + (big ? ' data-bb-ring-big="1"' : '') + '>' + ring(r) + '<span class="bb-pic">' + (pic ? '<img class="dogphoto off" alt="" data-photo-id="' + v.esc(pic) + '" referrerpolicy="no-referrer">' : '') + '</span></span>';
   }
   /** "3 yrs 7 mths" on the given day. */
   function age(dob, today) {
@@ -668,7 +740,7 @@
     };
     var sub = [sexWord(d.sex), age(r.dob, v.today)].filter(Boolean).join(' · ');
     /* no photo: a plain square; in the hub it is the Add photo button, which opens this dog's card photo (Take / Upload) */
-    var photoBox = pic ? '<span class="bb-dpic"><img class="dogphoto off" alt="" data-photo-id="' + esc(pic) + '" referrerpolicy="no-referrer"></span>'
+    var photoBox = pic ? photo(v, r, true)
       : v.photoFor ? '<button type="button" class="bb-dpic bb-dadd" data-go="dogs/' + esc(r.subject_id) + '" data-bb-photo="' + esc(r.subject_id) + '" aria-label="Add photo of ' + esc(r.name) + '">' + ic(ICON.camera, 24, 'var(--muted)') + '<span>Add photo</span></button>'
       : '<span class="bb-dpic" aria-hidden="true">' + ic(ICON.camera, 24, 'var(--muted)') + '</span>';
     var add = '';
@@ -762,7 +834,7 @@
     var openBtn = l.criterion_id ? ' <button type="button" class="bb-src" data-bb-edit="' + esc(l.criterion_id) + '">Open</button>' : '';
     /* the certificate at a glance: View beside Open when this result has one (its own, or the dog's Fit to Breed one) */
     var cert = r && l.evidence_id ? certsOf(v, l, r.subject_id).files.filter(function (f) { return f.url; })[0] : null;
-    if (cert) openBtn += ' <a class="bb-src" data-bb-cert-view href="' + esc(cert.url) + '" target="_blank" rel="noopener" aria-label="View certificate">' + ic(ICON.eye, 16) + 'View</a>';
+    if (cert) openBtn += ' <a class="bb-src" data-bb-cert-view' + (cert.fid ? ' data-bb-viewfile="' + esc(cert.fid) + '"' : '') + ' href="' + esc(cert.url) + '" target="_blank" rel="noopener" aria-label="View certificate">' + ic(ICON.eye, 16) + 'View</a>';
     return '<div class="bb-line" data-bb-crit="' + esc(l.criterion_id) + '"><span class="bb-mk">' + mark + '</span><span class="bb-l">' + (l.kind === 'gate' ? star() : '') + esc(l.label_then) + '</span>' + res
       + '<span class="bb-why">' + why + openBtn + '</span>'
       + (unverified ? '<span class="bb-prove">' + esc(toProve(r, l)) + '</span>' : '') + '</div>';
@@ -772,10 +844,22 @@
      here as one check_log row: that check type, this dog, the day, and an outcome the save script accepts. The evidence_match
      text is the scoring rule's matcher, never shown (the owner 29 Nov 2026: no internal codes on the page). */
   var CHECK_OUTCOMES = [['ok', 'Yes / OK'], ['concern', 'Concern'], ['not_done', 'Not done']];
+  /* A criterion may name its check by id (check_type_id=cty-x-1) or by its type_key (check_type_key=programme_looks, 20 Dec
+     2026: the live scheme does, so every version of the check is read). To save, a key is resolved to the check type version in
+     force today: the newest active one that has started, else the newest. */
+  function typeIdForKey(key) {
+    var types = (last && last.T && last.T['BLD-check_type.csv']) || [], today = (last && last.today) || '';
+    var mine = types.filter(function (c) { return t(c.type_key) === key && t(c.id) && !/^(false|no|0)$/i.test(t(c.active)); });
+    var started = mine.filter(function (c) { return !t(c.effective_from) || !today || t(c.effective_from) <= today; });
+    var pick = (started.length ? started : mine).sort(function (a, b) { return t(a.effective_from) < t(b.effective_from) ? 1 : t(a.effective_from) > t(b.effective_from) ? -1 : 0; })[0];
+    return pick ? t(pick.id) : '';
+  }
   function checkTypeOf(crit) {
     if (t(crit.evidence_source).replace(/\.csv$/, '') !== 'BLD-check_log') return '';
     var m = /^\s*check_type_id\s*=\s*([^;]+)/.exec(t(crit.evidence_match));
-    return m ? t(m[1]) : '';
+    if (m) return t(m[1]);
+    var k = /^\s*check_type_key\s*=\s*([^;]+)/.exec(t(crit.evidence_match));
+    return k ? typeIdForKey(t(k[1])) : '';
   }
   /* A save to a table switched off on the save script (4 Dec 2026): the button stays live (the tap is kept on this phone and
      held until the switch is on) and a note beside it says so. v.tableOff(table) gives the note, or '' when the table is on
@@ -877,7 +961,7 @@
     var files = c.files;
     return '<div class="card" data-bb-cert="' + esc(table + ':' + id) + '"><h4 class="bb-h">Certificate</h4>'
       + (files.length ? '<ul class="bb-certs">' + files.map(function (f) {
-        return '<li' + (f.other ? ' data-bb-cert-other' : '') + '>' + (f.other ? 'Certificate ' + esc(day(f.on)) : esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '')) + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
+        return '<li' + (f.other ? ' data-bb-cert-other' : '') + '>' + (f.other ? 'Certificate ' + esc(day(f.on)) : esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '')) + (f.url ? ' <a class="bb-src"' + (f.fid ? ' data-bb-viewfile="' + esc(f.fid) + '"' : '') + ' href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No certificate kept with this record yet.</p>')
       + (v.certOffer && v.canWrite && v.canWrite() ? '<button type="button" class="bb-src" data-bb-cert-add="' + esc(table) + '" data-bb-cert-id="' + esc(id) + '">Add certificate</button><div data-bb-cert-host></div>' : '')
       + '</div>';
@@ -1769,7 +1853,9 @@
 
   /* The look (owner's design, 13 Nov 2026): house tokens only; Lexend 400, 500 and 600; nothing under 14px; 12px corners;
      1px lines inside; 3px verdict line; no fill at rest, pale grey (--hov) on hover or tap, no outline; the name is 16px and the
-     score 18px (a Breed Better size, --bb-fs-name, so the house body size is unchanged). */
+     score 18px (a Breed Better size, --bb-fs-name, so the house body size is unchanged).
+     The name is a card title, so it is weight 600 (house.css: headings and card titles). Sex, age and the points line are meta:
+     weight 400, 14px, muted (tokens.css --fs-small). A list row keeps --house-pad under its section icons. */
   var STYLE = [
     '#bbRoot,.bb-sec{--bb-fs-name:16px;--bb-tabs-h:64px}',
     '.bb-v{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:var(--radius);border:1px solid;font-size:var(--fs-small);font-weight:500;white-space:nowrap;background:transparent}',
@@ -1783,15 +1869,16 @@
     '.bb-f{min-height:44px;padding:0 12px;display:inline-flex;align-items:center;gap:8px;font-weight:500}.bb-ico{padding:0;width:44px;justify-content:center}',
     '.bb-dog{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;width:100%;min-height:44px;padding:12px 12px 12px 15px;margin:0 0 8px;text-align:left;position:relative;overflow:hidden;box-sizing:border-box}',
     '.bb-dog::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--v,var(--line))}',
-    '.bb-name{font-weight:500;flex:1 1 auto;font-size:var(--bb-fs-name)}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small)}',
+    '.bb-name{font-weight:600;flex:1 1 auto;font-size:var(--bb-fs-name)}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small);font-weight:400}',
     '.bb-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
     /* list row: the row is one button; the section icons sit on top of it, in the info column */
-    '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative}.bb-ring{position:absolute;inset:0}',
-    '.bb-pic{position:absolute;inset:9px;border-radius:50%;background:var(--hov);overflow:hidden;display:block}',
+    '.bb-ph.bb-ph-big{width:132px;height:132px}.bb-ph.bb-ph-big .bb-ring{width:100%;height:100%}.bb-ph.bb-ph-big .bb-pic{inset:16px}',
+    '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative;border-radius:50%;background:var(--card)}.bb-ring{position:absolute;inset:0}',
+    '.bb-pic{position:absolute;inset:12px;border-radius:50%;background:var(--card);overflow:hidden;display:block}',
     '.bb-pic img{width:100%;height:100%;object-fit:cover;display:block}.bb-pic img.off{display:none}',
-    '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:var(--radius)}',
+    '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:50%}',
     '.bb-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}',
-    '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted)}',
+    '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted);font-weight:400}',
     '.bb-l1 .bb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.bb-sc{white-space:nowrap;font-size:var(--fs-small);color:var(--muted)}',
     '.bb-big{font-weight:600;font-size:var(--fs-figure);color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}',
@@ -1800,7 +1887,7 @@
     '.bb-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px}',
     /* dog page */
     '.bb-dhead{display:flex;align-items:center;gap:8px;margin:0 0 12px}.bb-dname{margin:0;font-size:var(--bb-fs-name);font-weight:600;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bb-nof{white-space:nowrap}',
-    '.bb-sub{margin:0}.bb-strong{font-weight:500}',
+    '.bb-sub{margin:0}.bb-strong{font-weight:600}',
     'details.bb-infobox>summary,details.bb-band>summary,details.bb-dna>summary,details.bb-showdone>summary{list-style:none}',
     'details>summary::-webkit-details-marker{display:none}',
     '.bb-infobox summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}',
@@ -1859,15 +1946,16 @@
       '.bb-f[aria-pressed=true],.bb-tab[aria-current=page],#main #bbRoot .bb-f[aria-pressed=true],#main #bbRoot .bb-tab[aria-current=page]{background:var(--card);box-shadow:inset 3px 0 0 var(--bb-hc,var(--ink))}.bb-f[aria-pressed=true]::before,.bb-tab[aria-current=page]>span::after{content:"\\2713";font-weight:600;color:var(--bb-hc,var(--ink))}',
       '.bb-tab[aria-current=page]>span{position:relative}.bb-tab[aria-current=page]>span::after{position:absolute;right:-4px;top:-4px;font-size:var(--fs-small)}',
       '.bb-f:disabled{opacity:.45;cursor:default;outline:none}.bb-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.bb-pn{display:inline-flex;align-items:center;gap:8px}',
-      '.bb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bb-top .bb-logo{width:40px;height:40px}',
-      '.bb-rb{height:3px;margin:8px 0 12px;border-radius:2px;background:linear-gradient(90deg,var(--ljr-7) 0 16.66%,var(--ljr-2) 0 33.33%,var(--ljr-3) 0 50%,var(--ljr-4) 0 66.66%,var(--ljr-5) 0 83.33%,var(--ljr-6) 0 100%)}',
+      '.bb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bb-top:focus-visible{border-radius:var(--radius)}.bb-top .bb-logo{width:40px;height:40px}',
+      /* House rainbow (tokens.css --ljr-rainbow): red on the left through to purple on the right. The old bar started at purple. */
+      '.bb-rb{height:3px;margin:8px 0 12px;border-radius:2px;background:var(--ljr-rainbow)}',
       '.bb-f:focus-visible,.bb-dog:focus-visible,.bb-src:focus-visible,.bb-chip:focus-visible{border-color:var(--ink);outline:none}',
       '.bb-dog{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:0 0 8px;text-align:left}',
       'a.bb-dog,div.bb-dog{box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius,12px);background:var(--card,transparent);color:inherit;text-decoration:none}a.bb-dog:hover,#main #bbRoot a.bb-dog:hover{background:var(--card);outline:1px solid var(--ink);outline-offset:-1px}',
-      '.bb-name{font-weight:500;flex:1 1 auto}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small)}',
+      '.bb-name{font-weight:600;flex:1 1 auto}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small);font-weight:400}',
       '.bb-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.bb-head h3{margin:0;font-weight:500}',
       '.bb-band{border-left:3px solid var(--bb,var(--line))}.bb-band summary{cursor:pointer;font-weight:500;display:flex;align-items:center;gap:8px;min-height:44px}',
-      '.bb-band{--bb-hc:var(--bb,var(--ink))}.bb-band>summary:hover{outline:1px solid var(--bb-hc);outline-offset:-1px;border-radius:inherit}.bb-band summary .cnt{margin-left:auto}.bb-band summary::-webkit-details-marker{display:none}.bb-band summary{list-style:none}',
+      '.bb-band{--bb-hc:var(--bb,var(--ink))}.bb-band>summary,.bb-infobox>summary{border-radius:inherit}.bb-showdone>summary{border-radius:var(--radius)}.bb-band>summary:hover,.bb-band>summary:focus-visible,.bb-band>summary:active{outline:1px solid var(--bb-hc);outline-offset:-1px}.bb-band summary .cnt{margin-left:auto}.bb-band summary::-webkit-details-marker{display:none}.bb-band summary{list-style:none}',
       '.bb-sic{width:30px;height:30px;flex:none;border:1px solid var(--line);border-radius:50%;display:inline-grid;place-items:center}',
       '.bb-res{display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-small);font-weight:500}',
       '.bb-secs{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 100%}.bb-secs i{width:26px;height:26px;border:1px solid var(--line);border-radius:50%;display:inline-grid;place-items:center}',
@@ -1878,17 +1966,18 @@
       /* list row and dog page (mock-up and Style, 12 Nov 2026): colour sits in lines and icons, never a fill at rest */
       '.bb-dog{position:relative;flex-wrap:nowrap;gap:12px;padding:12px 12px 12px 15px;overflow:hidden}',
       '.bb-dog::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--v,var(--line))}',
-      '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative}.bb-ring{position:absolute;inset:0}',
-      '.bb-pic{position:absolute;inset:9px;border-radius:50%;background:var(--hov);overflow:hidden;display:block}',
+      '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative;border-radius:50%;background:var(--card)}.bb-ring{position:absolute;inset:0}',
+      '.bb-ph.bb-ph-big{width:132px;height:132px}.bb-ph.bb-ph-big .bb-ring{width:100%;height:100%}.bb-ph.bb-ph-big .bb-pic{inset:16px}',
+      '.bb-pic{position:absolute;inset:12px;border-radius:50%;background:var(--card);overflow:hidden;display:block}',
       '.bb-pic img{width:100%;height:100%;object-fit:cover;display:block}.bb-pic img.off{display:none}',
-      '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:var(--radius)}',
+      '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:50%}',
       '.bb-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}',
-      '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted)}',
+      '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted);font-weight:400}',
       '.bb-l1 .bb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.bb-big{font-weight:600;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}',
       '.bb-vw{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:500;white-space:nowrap}',
       '.bb-star{flex-shrink:0;fill:var(--ljr-2);stroke:var(--ljr-2);stroke-width:1.5;stroke-linejoin:round;vertical-align:-2px;margin-right:4px}',
-      '.bb-infobox summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}.bb-strong{font-weight:500}',
+      '.bb-infobox summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}.bb-strong{font-weight:600}',
       '.bb-infobd{display:flex;gap:12px;align-items:center;margin:8px 0}',
       '.bb-chips{display:flex;flex-wrap:wrap;gap:6px}.bb-tag{border:1px solid var(--line);border-radius:var(--radius);padding:2px 10px;font-size:var(--fs-small)}',
       '.bb-vbox{position:relative;display:flex;flex-direction:column;gap:10px;border-left:3px solid var(--v,var(--line))}',
@@ -1937,7 +2026,7 @@
       + '#main button.bb-dpic,button.bb-dpic{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;cursor:pointer;color:var(--ink);font:inherit;font-size:var(--fs-small);font-weight:500;gap:4px}'
       + '.bb-dtext{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 auto}'
       + '#bbRoot h3.bb-dname,.bb-dname{margin:0;font-size:var(--fs-head);font-weight:600;line-height:1.3;overflow-wrap:anywhere}'
-      + '.bb-dsub{color:var(--muted);font-size:var(--fs-small)}'
+      + '.bb-dsub{color:var(--muted);font-size:var(--fs-small);font-weight:400}'
       + '.bb-dscore{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:500;margin-top:4px}'
       + '.bb-nav .bb-pn{gap:4px}}',
     /* 4 Dec 2026, Calendar: the due lists by dog, the dog's name at the heading size. Screen only. */
@@ -1949,7 +2038,14 @@
     '.bb-tabic{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}',
     '.bb-tabw{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.bb-tab[aria-current=page]{background:var(--hov);font-weight:600}.bb-tab[aria-current=page] .bb-tabic{border-color:transparent}',
-    '.bb-tab:focus-visible{border-color:var(--ink)}'
+    '.bb-tab:focus-visible{border-color:var(--ink)}',
+    /* 18 Dec 2026 (owner: Breed 7 icons sat on the row's bottom edge, and sex and age were heavier than the name).
+       CD Hub's "#main button" rule (padding 0 14px, weight 600, cdhub/index.html) outranks a single class, so the row's
+       own 12px pad never applied and sex and age inherited 600 while the name was 500. Two ids sit above that rule.
+       House (tokens.css / house.css): --house-pad inside a card, the name at card-title weight 600, meta at 400.
+       The left pad keeps the 3px colour bar (--house-bar) and then the same 12px. Screen only, every width. */
+    '@media screen{#main #bbRoot button.bb-dog{box-sizing:border-box;display:flex;flex-wrap:nowrap;align-items:center;gap:var(--house-gap);width:100%;min-height:44px;margin:0 0 8px;padding:var(--house-pad) var(--house-pad) var(--house-pad) calc(var(--house-pad) + var(--house-bar));font-weight:400;text-align:left;line-height:1.5}}',
+    '@media screen{#main #rows section.bb-sec button.bb-sechd{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;width:100%;min-height:44px;margin:0;padding:6px 11px;gap:6px 8px;font-weight:400;text-align:left;line-height:1.5}}'
   ];
   function cssText() { return STYLE.join('') + (Dna ? Dna.css() : ''); }
   function css() {
@@ -2559,6 +2655,14 @@
     });
     /* capture, so the state is set before the hub's own click handler changes the address and draws the page */
     document.addEventListener('click', function (e) {
+      /* View on a certificate: over this page, not in Drive (a phone would leave the hub); the link itself stays as the fallback */
+      var vf = e.target && e.target.closest && e.target.closest('a[data-bb-viewfile]');
+      if (vf && last && typeof last.viewFile === 'function') {
+        e.preventDefault();
+        var li = vf.closest('li'), nm = (li && li.textContent || '').replace(/\s*View\s*$/, '').trim() || 'Certificate';
+        Promise.resolve(last.viewFile(vf.getAttribute('data-bb-viewfile'), nm, vf.getAttribute('href'))).catch(function () { window.open(vf.getAttribute('href'), '_blank', 'noopener'); });
+        return;
+      }
       var cb = e.target.closest && e.target.closest('[data-bb-cert-add]');
       if (cb && last && last.certOffer) {
         e.preventDefault(); e.stopPropagation();

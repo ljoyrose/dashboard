@@ -17,11 +17,13 @@ function world() {
 const test = base.extend({ world: async ({}, use) => use(world()) });
 const KEYS = ['score_scheme', 'score_band', 'score_criterion', 'score_point'];
 
-async function open(page, on, sent) {
+async function open(page, on, sent, asTables) {
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
     if (route.request().method() === 'GET') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, saveEnabled: true, tables: [],
-        switches: KEYS.map((k) => ({ name: 'TABLE_ON_' + k, on })) }) });
+      // the live script lists a plain table's switch under "tables" (key, on), not under "switches" (20 Dec 2026)
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(asTables
+        ? { ok: true, saveEnabled: true, tables: KEYS.map((k) => ({ key: k, file: 'BLD-' + k + '.csv', on, mode: 'direct' })), switches: [] }
+        : { ok: true, saveEnabled: true, tables: [], switches: KEYS.map((k) => ({ name: 'TABLE_ON_' + k, on })) }) });
     }
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'scx-' + sent.length, at: '2026-12-04T10:00:00Z' } }) });
@@ -215,4 +217,17 @@ test('Move a check from a must-pass group to a points group: the answers keep th
   await form.getByRole('button', { name: 'Move' }).click();
   await expect.poll(() => sent.length).toBe(3);
   expect(sent.slice(1).map((b) => [b.fields.answer_match, b.fields.points, b.fields.gate_outcome])).toEqual([['in:Excellent|Good', '15', undefined], ['any', '0', undefined]]);
+});
+
+test('the switch is read from the tables list of the script too, as the live script sends it @regression', async ({ page }) => {
+  const sent = [];
+  const on = await open(page, true, sent, true);
+  await expect(on.locator('[data-bb-sys-add="section:s-test"]')).toBeEnabled();
+  await expect(on.locator('[data-bb-sys-amend="scheme:s-test"]')).toBeEnabled();
+});
+test('a table switched off in the tables list still says set-up saving is not on @regression', async ({ page }) => {
+  const sent = [];
+  const off = await open(page, false, sent, true);
+  await expect(off.locator('[data-bb-sys-add="section:s-test"]')).toBeDisabled();
+  await expect(off.locator('[data-bb-sys-add="section:s-test"]').locator('xpath=..')).toContainText('Saving set-up is not switched on yet.');
 });

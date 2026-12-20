@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Rota leave (review of #1548): a manager could use a change row to undo leave they may not approve, such as the owner's holiday or another manager's approval | a manager cannot use a change to undo leave they could not have approved @regression (cdhub-write/tests/rota-tables.test.js) |
