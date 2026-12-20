@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Moving a reading photo by ending the old link and then adding the new one could leave the photo on no reading if the add failed; link_move adds first and writes nothing on a failed add | node test in cdhub-write/tests/links.test.js: @regression link_move: a failed add leaves the old link in force and writes nothing |

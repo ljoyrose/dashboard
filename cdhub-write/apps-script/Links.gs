@@ -4,6 +4,7 @@
  *
  *   action 'link_add'  adds one BLD-links row: from_table/from_id -> to_table/to_id with a role.
  *   action 'link_end'  ends one row by filling its to_date (blank = today). Never deletes, never edits anything else.
+ *   action 'link_move' adds the same link from another record, then ends the old one, in one save (20 Dec 2026).
  *
  * Table names are the file stems (BLD-<table>.csv), so after the plural rename they follow the files. Both records
  * must exist in their files. The role is an owner rule row in BLD-breeding_rule (one rule list), in force today:
@@ -258,6 +259,47 @@ function sinkLinkEnd_(req) {
     linkEndOne_(read, rec, idx, to, reason, linksUtc_(now));
     return { status: 'saved', id: rowId, ended: to };
   });
+}
+
+// MOVE (20 Dec 2026, overseer for the owner: a reading photo moved to the right reading is never unlinked on the way).
+// action 'link_move' {id, from_id, from_table?, from_date?, to_date?, reason?}: ONE save under the lock. The new link
+// (same role and same file, from the record it moves to) is checked and added FIRST; only then is the old one ended.
+// If anything about the new link fails, nothing is written and the old link stays in force. The file itself is only
+// read: it is never deleted or trashed. Defaults: the new link starts when the old one did; the old one ends the day
+// before it started (never in force: the photo was on the wrong record); end_reason says where it moved to.
+function linkMoveCheck_(f, who, now) {
+  var rowId = String(f.id || '').trim();
+  if (!ID_RE_.test(rowId)) throw err_('INVALID', 'Say which link to move.');
+  var rerr = {}, reason = dogcardText_(f.reason, 'reason', rerr, 500);
+  if (Object.keys(rerr).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: rerr });
+  var to = String(f.to_date || '').trim();
+  if (to && !isRealDate_(to)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_date: 'Use a real date as YYYY-MM-DD.' } });
+  var old = linkMoveFind_(rowId);
+  var add = linkAddCheck_({ from_table: String(f.from_table || '').trim() || old.from_table, from_id: f.from_id,
+    to_table: old.to_table, to_id: old.to_id, role: old.role, sort: old.sort, note: old.note, source: old.source,
+    from_date: String(f.from_date || '').trim() || old.from_date }, who, now);
+  if (add.ft === old.from_table && add.fid === old.from_id) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { from_id: 'Choose a different record.' } });
+  return { rowId: rowId, reason: reason, to: to, add: add };
+}
+function linkMoveFind_(rowId) {
+  var read = linksRead_(), tenant = prop_(BLD.PROP.TENANT_ID), idx = -1;
+  read.records.forEach(function (r, i) { if (r.id === rowId && (!tenant || !r.tenant_id || r.tenant_id === tenant)) idx = i; });
+  if (idx < 0) throw err_('NOT_FOUND', 'That link was not found.');
+  var rec = read.records[idx];
+  rec._idx = idx; rec._read = read;
+  return rec;
+}
+function sinkLinkMove_(req) {
+  return linksEntry_(req, function (f, who, now, c) {
+    var old = linkMoveFind_(c.rowId);   // asked again inside the lock: it may have ended while this save waited
+    if (String(old.to_date || '')) throw err_('ALREADY_ENDED', 'That photo was already removed or moved, so nothing was changed.', { ended: String(old.to_date) });
+    var added = linkAddIn_(c.add, who, now);   // throws before writing on NOT_FOUND / DUPLICATE: the old link is untouched
+    var after = linkMoveFind_(c.rowId), earliest = linkEarliestEnd_(after);
+    var to = c.to || earliest;
+    if (to < earliest) to = earliest;
+    linkEndOne_(after._read, after, after._idx, to, c.reason || ('Moved to ' + added.id), linksUtc_(now));
+    return { status: 'saved', id: added.id, moved_from: c.rowId, ended: to };
+  }, linkMoveCheck_);
 }
 
 /**

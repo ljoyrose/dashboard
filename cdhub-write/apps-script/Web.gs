@@ -73,6 +73,7 @@ function doPost(e) {
     if (req && typeof req === 'object' && req.action === 'file_add_link') return jsonOut_({ ok: true, result: sinkFileAddLink_(req) });   // 1.5.93: a photo kept and linked in one call (Files.gs)
     if (req && typeof req === 'object' && req.action === 'link_add') return jsonOut_({ ok: true, result: sinkLinkAdd_(req) });
     if (req && typeof req === 'object' && req.action === 'link_end') return jsonOut_({ ok: true, result: sinkLinkEnd_(req) });
+    if (req && typeof req === 'object' && req.action === 'link_move') return jsonOut_({ ok: true, result: sinkLinkMove_(req) });   // 20 Dec 2026: Links.gs
     // edit / archive / delete a saved row with a code, logged (Q1/Q2, 15 Nov 2026; Edit.gs). OFF until RECORD_EDIT_ON is true
     if (req && typeof req === 'object' && req.action === 'record_edit') return jsonOut_({ ok: true, result: sinkRecordEdit_(req) });
     if (req && typeof req === 'object' && req.action === 'record_archive') return jsonOut_({ ok: true, result: sinkRecordArchive_(req) });

@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A moved photo must show only on the reading it moved to, never on both, and the old link must say where it went | node test in cdhub-write/tests/links.test.js: @regression link_move: the photo goes to the new record and the old link ends the day before it started, with the reason |

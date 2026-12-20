@@ -183,3 +183,63 @@ test('@regression a main photo replaced on a later day ends the day before the n
   assert.deepEqual(b.result.ended, [a.result.id]);
   assert.equal(rows(e)[0][8], '2026-12-16');   // in force 1 to 16 Dec, not ended at 30 Nov
 });
+
+// MOVE (20 Dec 2026): a photo moved to another record is added there first and only then ended on the old one, in one save.
+test('@regression link_move: a failed add leaves the old link in force and writes nothing', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-12-17' }), e.codes.owner);
+  assert.equal(a.ok, true, JSON.stringify(a));
+  const before = e.file('BLD-links.csv')[0].content;
+  assert.equal(post(e, 'link_move', { id: a.result.id, from_id: 'sub-test-x' }, e.codes.owner).code, 'NOT_FOUND');   // no such record
+  assert.equal(e.file('BLD-links.csv')[0].content, before);
+  const b = post(e, 'link_add', Object.assign(g('sub-test-b', 'fil-1'), { from_date: '2026-12-17' }), e.codes.owner);
+  assert.equal(b.ok, true, JSON.stringify(b));
+  const mid = e.file('BLD-links.csv')[0].content;
+  assert.equal(post(e, 'link_move', { id: a.result.id, from_id: 'sub-test-b' }, e.codes.owner).code, 'DUPLICATE');   // already there
+  assert.equal(e.file('BLD-links.csv')[0].content, mid);
+  const c = post(e, 'link_add', Object.assign(g('sub-test-b', 'fil-2'), { from_date: '2026-12-17' }), e.codes.owner);
+  assert.equal(c.ok, true, JSON.stringify(c));
+  const last = e.file('BLD-links.csv')[0].content;
+  const append = e.ctx.store_append_;
+  let tried = 0;
+  e.ctx.store_append_ = () => { tried += 1; throw new Error('sheet write failed'); };
+  let r;
+  try { r = post(e, 'link_move', { id: c.result.id, from_id: 'sub-test-a' }, e.codes.owner); }   // the add itself fails mid-save
+  finally { e.ctx.store_append_ = append; }
+  assert.equal(tried, 1, JSON.stringify(r));
+  assert.equal(r.ok, false);
+  assert.equal(e.file('BLD-links.csv')[0].content, last);
+  assert.equal(rows(e).filter((x) => x[8] === '').length, 3);   // every link still in force
+});
+
+test('@regression link_move: the photo goes to the new record and the old link ends the day before it started, with the reason', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-12-17' }), e.codes.owner);
+  const m = post(e, 'link_move', { id: a.result.id, from_id: 'sub-test-b' }, e.codes.owner);
+  assert.equal(m.ok, true, JSON.stringify(m));
+  assert.equal(m.result.moved_from, a.result.id);
+  const rs = rows(e);
+  assert.equal(rs.length, 2);
+  assert.deepEqual(rs[0].slice(3, 9), ['sub-test-a', 'gallery', 'files', 'fil-1', '2026-12-17', '2026-12-16']);   // never in force
+  assert.equal(rs[0][14], 'Moved to ' + m.result.id);
+  assert.deepEqual(rs[1].slice(2, 9), ['subject', 'sub-test-b', 'gallery', 'files', 'fil-1', '2026-12-17', '']);
+  assert.equal(rs[1][0], m.result.id);
+  assert.equal(post(e, 'link_move', { id: a.result.id, from_id: 'sub-test-b' }, e.codes.owner).code, 'ALREADY_ENDED');
+  assert.equal(rows(e).length, 2);
+  assert.equal(e.file('BLD-files.csv')[0].content.includes('fil-1'), true);   // the file is never touched
+});
+
+test('link_move: own date and reason kept; same record and an unknown link are refused; who_may of the kind applies', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-2'), { from_date: '2026-12-10' }), e.codes.owner);
+  assert.equal(post(e, 'link_move', { id: a.result.id, from_id: 'sub-test-a' }, e.codes.owner).code, 'INVALID');
+  assert.equal(post(e, 'link_move', { id: 'lnk-none', from_id: 'sub-test-b' }, e.codes.owner).code, 'NOT_FOUND');
+  const m = post(e, 'link_move', { id: a.result.id, from_id: 'sub-test-b', from_date: '2026-12-11', to_date: '2026-12-11', reason: 'Wrong slot' });
+  assert.equal(m.ok, true, JSON.stringify(m));   // staff may: gallery who_may is STAFF
+  const rs = rows(e);
+  assert.equal(rs[0][8], '2026-12-11');
+  assert.equal(rs[0][14], 'Wrong slot');
+  assert.equal(rs[1][7], '2026-12-11');
+  const k = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1', 'main'), { from_date: '2026-12-10' }), e.codes.owner);
+  assert.equal(post(e, 'link_move', { id: k.result.id, from_id: 'sub-test-b' }).code, 'NOT_ALLOWED');   // main: owner only
+});
