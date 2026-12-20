@@ -665,7 +665,11 @@ function thermoNeeded(aid,day){
   var T=window.BLDThermometer; if(!T||!THERMOS.length) return true;
   return THERMOS.some(function(t){ return t.area_id===aid&&T.neededOn(t,day,REQ); });
 }
+/* #room=<area id>&back=/<hub route>: one room's history, Back returns to where it was opened (owner OK 20 Dec 2026) */
+function hashArg(k){ var m=new RegExp('[#&]'+k+'=([^&]*)').exec(location.hash||''); try{ return m?decodeURIComponent(m[1]):''; }catch(e){ return ''; } }
+var ONLY_ROOM=hashArg('room'), BACK_TO=/^\/[\w\/.-]*$/.test(hashArg('back'))?hashArg('back'):'';
 function areasInWalk(extra){
+  if(ONLY_ROOM) return [ONLY_ROOM];
   var ids={};
   Object.keys(AREA_NAMES).forEach(function(id){ if(!isRetired(id)) ids[id]=1; });
   (extra||[]).forEach(function(id){ if(id) ids[id]=1; });
@@ -815,8 +819,7 @@ function indoorCell(s,label){
 }
 function indoorRow(x){
   var name=String(x.name||'').replace(/ \(from [^)]+\)$/,'');
-  var cells=x.am.k==='empty'&&x.pm.k==='empty'?'<td colspan="2" class="due" data-k="empty">Empty</td>'
-    :'<td data-slot="am">'+indoorCell(x.am,'AM')+'</td><td data-slot="pm">'+indoorCell(x.pm,'PM')+'</td>';
+  var cells='<td data-slot="am">'+indoorCell(x.am,'AM')+'</td><td data-slot="pm">'+indoorCell(x.pm,'PM')+'</td>';
   return '<tr class="irow" data-unit="'+esc(x.aid)+'"><td style="font-weight:600">'+esc(name)+'</td>'+cells+'</tr>';
 }
 function outsideLine(day){
@@ -848,7 +851,9 @@ function areaStatus(isoDate){
 function areaStatusNow(isoDate){
   var dayAreas=AREA_DAYS[isoDate];
   if(!dayAreas||!Object.keys(dayAreas).length)return'';
-  var st=Object.keys(dayAreas).map(function(aid){ return areaStatusForArea(dayAreas[aid],isoDate,aid); });
+  var ids=Object.keys(dayAreas).filter(function(aid){ return !ONLY_ROOM||unitArea(aid)===ONLY_ROOM; });   /* one room: only its readings colour a day */
+  if(!ids.length) return '';   /* that room has no reading that day: never painted as in limit */
+  var st=ids.map(function(aid){ return areaStatusForArea(dayAreas[aid],isoDate,aid); });
   return st.indexOf('flag')>=0?'flag':st.indexOf('warn')>=0?'warn':'ok';
 }
 /* ---- Month report (the owner 20 Nov 2026): one month, all rooms or one, ready to save as a PDF (the browser's own
@@ -1108,8 +1113,9 @@ function buildRound(dateStr){
   }).join('')+'</div>';
   var cell=function(s,v){ return '<td'+(s.k==='out'||s.k==='eout'||s.k==='swap'?' class="warn"':'')+'>'+esc(v||'—')+'</td>'; };
   /* a slot with no numbers says why in words: due or empty, never a dash (19 Dec 2026) */
+  /* an empty room says empty under AM and under PM: one cell across all four read as AM only (20 Dec 2026) */
   var pair=function(s){ return s.k==='due'?'<td colspan="2" class="due" data-k="due">due</td>':s.k==='empty'?'<td colspan="2" class="due" data-k="empty">empty</td>':cell(s,s.lo)+cell(s,s.hi); };
-  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+roomA(x,dateStr)+'</td>'+(x.am.k==='empty'&&x.pm.k==='empty'?'<td colspan="4" class="due" data-k="empty">Empty</td>':pair(x.am)+pair(x.pm))+'</tr>'; }).join('');
+  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+roomA(x,dateStr)+'</td>'+pair(x.am)+pair(x.pm)+'</tr>'; }).join('');
   var table=rooms.length
     ?'<div class="rscroll" tabindex="0" role="region" aria-label="Indoor temperatures in degrees C"><table class="rtable"><thead><tr><th>Room</th><th>AM min</th><th>AM max</th><th>PM min</th><th>PM max</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     :'<p class="sub">No readings for this date.</p>'+ADD_ON_ROUND;
@@ -1189,6 +1195,7 @@ function renderPage(){
       +'<button class="vt-btn on" data-vm="outdoor" onclick="setViewMode(\'outdoor\')">Outdoor temps</button>'
       +'<button class="vt-btn" data-vm="compliance" onclick="setViewMode(\'compliance\')">Compliance</button>'
       +'</div>':'')
+    +(ONLY_ROOM?'<p data-only-room>Showing <b>'+esc(areaName(ONLY_ROOM))+'</b> only \u00b7 <a href="./history.html">Show all rooms</a></p>':'')
     +'<div id="legend-wrap">'+legend()+'</div>'
     +'<div class="yr-row">'
     +yearButtons()
@@ -1200,7 +1207,7 @@ function renderPage(){
     +'<button class="tab" onclick="setView(\'b\',this)">Year strip</button>'
     +'<button class="tab" onclick="setView(\'c\',this)">Month cards</button>'
     +'<button class="tab" id="tabReport" onclick="setView(\'r\',this)">Report</button>'
-    +'<a class="btn" href="./index.html#/round">Back to the round</a>'
+    +(BACK_TO?'<a class="btn" href="./index.html#'+esc(BACK_TO)+'" data-back>Back</a>':'<a class="btn" href="./index.html#/round">Back to the round</a>')
     +'<button class="btn" type="button" data-rp-open onclick="TempsReport.open()">Print / PDF</button>'
     +'</div>'
     +'<div id="view-d" class="view on">'+buildRound(ROUND_DATE)+'</div>'

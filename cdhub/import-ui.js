@@ -240,6 +240,7 @@
       + (n.held ? ' · <span data-n="held"><b>' + n.held + '</b> held</span>' : '') + '</p>'
       + (stop ? '<p class="pill w" data-imp-stop>' + esc(stop) + '</p>' : '')
       + (p.note && !stop ? '<p data-imp-note>' + esc(p.note) + '</p>' : '')
+      + (p.unmatched ? '<p class="pill w" data-imp-unmatched>Not imported: ' + (p.unmatched.length === 1 ? 'column ' : p.unmatched.length + ' columns ') + p.unmatched.slice(0, 12).map(esc).join(', ') + (p.unmatched.length > 12 ? ' and ' + (p.unmatched.length - 12) + ' more' : '') + '. The template does not have ' + (p.unmatched.length === 1 ? 'it' : 'them') + '; what is in ' + (p.unmatched.length === 1 ? 'it' : 'them') + ' is not saved.</p>' : '')
       + (p.same && !stop ? '<p class="pill w" data-imp-same>' + p.same + (p.same === 1 ? ' row is' : ' rows are') + ' the same as an earlier row in this file (' + p.rows.filter(function (x) { return x.same; }).slice(0, 10).map(function (x) { return 'row ' + x.line + ' = row ' + x.same; }).join(', ') + '). Each is saved as its own record: remove a copy before importing.</p>' : '')
       + (old && !stop ? '<p data-imp-old>' + (old === 1 ? '1 row is' : old + ' rows are') + ' dated more than 7 days ago; saving confirms ' + (old === 1 ? 'it' : 'them') + '</p>' : '')
       + (bad.length ? '<ul data-imp-bad>' + bad.slice(0, 50).map(function (x) { return '<li>Row ' + x.line + ': ' + esc(x.why) + '</li>'; }).join('') + (bad.length > 50 ? '<li>and ' + (bad.length - 50) + ' more</li>' : '') + '</ul>' : '')

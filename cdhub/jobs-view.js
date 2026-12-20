@@ -719,16 +719,35 @@
     }).join('') + '</div>';
   }
 
-  function historyHtml(v, target, icon) {
-    var e = v.esc, rows = history(v, target), shown = rows.slice(0, 30);
-    return '<details class="dcs" data-history="' + e(target.litter_id || target.subject_id || target.area_id) + '"><summary>' + icon + '<span class="dcs-label">'
-      + (rows.length ? '<b>' + rows.length + '</b> job record' + (rows.length === 1 ? '' : 's') : '<span class="mut">no job records</span>') + '</span></summary><div class="dcs-bd">'
-      + (shown.length ? shown.map(function (r) {
-        return '<div class="dcs-row"><span class="mut">' + e(v.dmy(Due.londonDate(r.at) || String(r.at).slice(0, 10))) + '</span><b>' + e(r.label) + '</b>' + (r.outcome === 'ok' ? '' : '<span class="pill">' + e(OUTCOME[r.outcome] || r.outcome) + '</span>')
-          + [r.item, r.amount, r.note, r.by, howLabel(v, r.how, Due.londonDate(r.at) || String(r.at).slice(0, 10)), r.part, r.noTime && showLate(v, Due.londonDate(r.at) || String(r.at).slice(0, 10)) ? 'time not given' : ''].filter(Boolean).map(function (x) { return '<span class="mut">' + e(x) + '</span>'; }).join('')
-          + r.files.map(function (f) { return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-record-file title="' + e((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name)) + '">' + e(f.role) + '</a>'; }).join('') + '</div>';
-      }).join('') : '<span class="mut">No records</span>') + '</div></details>';
+  function rowHtml(v, r) {
+    var e = v.esc, day = Due.londonDate(r.at) || String(r.at).slice(0, 10);
+    return '<div class="dcs-row"><span class="mut">' + e(v.dmy(day)) + '</span><b>' + e(r.label) + '</b>' + (r.outcome === 'ok' ? '' : '<span class="pill">' + e(OUTCOME[r.outcome] || r.outcome) + '</span>')
+      + [r.item, r.amount, r.note, r.by, howLabel(v, r.how, day), r.part, r.noTime && showLate(v, day) ? 'time not given' : ''].filter(Boolean).map(function (x) { return '<span class="mut">' + e(x) + '</span>'; }).join('')
+      + r.files.map(function (f) { return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-record-file title="' + e((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name)) + '">' + e(f.role) + '</a>'; }).join('') + '</div>';
   }
+  /* 20 Dec 2026: a long list shows the newest 30 and says so; Show 30 more adds the next 30 in place (shownWords, more) */
+  var STEP = 30;
+  function shownWords(n, total) { return n < total ? '<span class="mut" data-history-shown> \u00b7 newest ' + n + ' shown</span>' : ''; }
+  function moreBtn(n, total) { return n < total ? '<button type="button" class="btn quiet" data-history-more>Show ' + Math.min(STEP, total - n) + ' more</button>' : ''; }
+  function historyHtml(v, target, icon) {
+    var e = v.esc, rows = history(v, target), shown = rows.slice(0, STEP), key = target.litter_id ? 'litter_id' : target.subject_id ? 'subject_id' : 'area_id';
+    return '<details class="dcs" data-history="' + e(target[key]) + '" data-history-key="' + key + '"><summary>' + icon + '<span class="dcs-label">'
+      + (rows.length ? '<b>' + rows.length + '</b> job record' + (rows.length === 1 ? '' : 's') + shownWords(shown.length, rows.length) : '<span class="mut">no job records</span>') + '</span></summary><div class="dcs-bd">'
+      + (shown.length ? shown.map(function (r) { return rowHtml(v, r); }).join('') + moreBtn(shown.length, rows.length) : '<span class="mut">No records</span>') + '</div></details>';
+  }
+  /* adds the next rows to an open list without redrawing it, so it stays open and where it was */
+  function historyMore(v, box) {
+    var t = {}, have = box.querySelectorAll('.dcs-row').length, btn = box.querySelector('[data-history-more]'), w = box.querySelector('[data-history-shown]');
+    t[box.getAttribute('data-history-key')] = box.getAttribute('data-history');
+    var rows = history(v, t), next = rows.slice(have, have + STEP), n = have + next.length;
+    if (btn) btn.insertAdjacentHTML('beforebegin', next.map(function (r) { return rowHtml(v, r); }).join(''));
+    if (w) w.outerHTML = shownWords(n, rows.length);
+    if (btn) { if (n < rows.length) btn.outerHTML = moreBtn(n, rows.length); else btn.remove(); }
+  }
+  if (typeof document !== 'undefined') document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-history-more]'), box = b && b.closest('[data-history]');
+    if (box && typeof jobsV === 'function') historyMore(jobsV(), box);
+  });
 
-  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, lateSoon: lateSoon, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
+  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, historyMore: historyMore, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, lateSoon: lateSoon, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
 }));

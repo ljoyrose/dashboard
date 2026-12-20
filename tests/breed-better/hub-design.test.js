@@ -226,6 +226,10 @@ test('look: only Lexend 400, 500 and 600; the name is 16px (a Breed Better size)
   for (const w of weights) assert.ok(['400', '500', '600'].includes(w), 'weight ' + w);
   assert.match(css, /--bb-fs-name:16px/);
   assert.match(css, /\.bb-name\{[^}]*font-size:var\(--bb-fs-name\)/);
+  assert.match(css, /\.bb-name\{[^}]*font-weight:600/);
+  assert.match(css, /\.bb-l2\{[^}]*font-weight:400/);
+  assert.match(css, /\.bb-pts,\.bb-why\{[^}]*font-weight:400/);
+  assert.match(css, /#main #bbRoot button\.bb-dog\{[^}]*padding:var\(--house-pad\) var\(--house-pad\) var\(--house-pad\) calc\(var\(--house-pad\) \+ var\(--house-bar\)\)/);
   assert.match(css, /\.bb-big\{[^}]*font-size:var\(--fs-figure\)/);
   for (const px of css.match(/font-size:\s*(\d+)px/g) || []) assert.ok(Number(px.replace(/\D/g, '')) >= 14, px);
   // the house selected look (main, 15 Nov 2026) is a 1px outline in the hub; at rest there is no outline
