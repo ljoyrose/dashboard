@@ -256,6 +256,26 @@
   function kinds(spec) {
     return CLASS.IMPORT.concat(CLASS.IMPORT_PENDING).filter(function (k) { return !!(spec && spec.tables && spec.tables[k]); });
   }
+  /** Which importable table this file's heading row belongs to, or '' when none is a clear match.
+      A per-job template names its job on the rule line ([fixed: check_type_id=...]). Extra columns are ignored. */
+  function detect(spec, text) {
+    if (/\[fixed: check_type_id=/.test(String(text || '').split(/\r?\n/).slice(0, 3).join('\n'))) return { key: 'check_log' };
+    var rows = csvRows(text), list = kinds(spec), best = '', bestHits = 0, bestCover = 0, tie = false;
+    for (var i = 0; i < Math.min(rows.length, 5); i++) {
+      var names = rows[i].map(low).filter(Boolean);
+      if (names.length < 2) continue;
+      list.forEach(function (k) {
+        var want = headings(spec.tables[k]).map(low);
+        var hits = names.filter(function (n) { return want.indexOf(n) >= 0; }).length;
+        var cover = hits / names.length;
+        if (hits < 2 || cover < 0.6) return;
+        if (hits > bestHits || (hits === bestHits && cover > bestCover + 1e-9)) { best = k; bestHits = hits; bestCover = cover; tie = false; }
+        else if (k !== best && hits === bestHits && Math.abs(cover - bestCover) < 1e-9) tie = true;
+      });
+      if (best) break;
+    }
+    return { key: tie ? '' : best };
+  }
 
-  return { fields: fields, template: template, exportCsv: exportCsv, check: check, counts: counts, kinds: kinds, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
+  return { fields: fields, template: template, exportCsv: exportCsv, check: check, counts: counts, kinds: kinds, detect: detect, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
 }));
