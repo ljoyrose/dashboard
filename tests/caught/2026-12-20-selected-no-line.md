@@ -1,1 +1,1 @@
-| 20 Dec 2026 | In the default look some selected or open controls (day-jobs switch, open Filter, Items filter, More menu page) drew no line | "@regression a selected control keeps a line in the default look" (tests/mocked/selected-look-line.spec.js) |
+| 20 Dec 2026 | Some selected or open controls (day-jobs switch, open Filter, Items filter) drew no line in a look | "@regression a selected control keeps a line in" (tests/mocked/selected-look-line.spec.js) |

@@ -1,5 +1,6 @@
-// Selected look, default "Colour side line": every selected or open control draws a line (the 3px side line, or a 1px line in
-// the other looks), never only bold words. Also: a colour a page sets for its own rows (--v) is not hidden by the house --hc.
+// Selected look (the owner, 20 Dec 2026: "B grey default"): with no choice, hover is the pale grey fill with no line and selected is
+// that fill plus a 1px quiet grey line, never ink, never purple. Colour side line and Colour line apply only when a person picks them;
+// the old saved "line" and "soft" mean the grey default. In every look a selected or open control draws a line, never only bold words. Also: a colour a page sets for its own rows (--v) is not hidden by the house --hc.
 // Invented rows only; pretend Google, Drive and save script.
 const fs = require('fs');
 const path = require('path');
@@ -15,7 +16,8 @@ const test = base.extend({ world: async ({}, use) => {
 } });
 test.use({ viewport: { width: 390, height: 844 } });
 
-async function open(page, hash) {
+async function open(page, hash, sel) {
+  if (sel !== undefined) await page.addInitScript((v) => localStorage.setItem('dash-look', JSON.stringify({ sel: v })), sel);
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, saveEnabled: true, tables: [], switches: [] }) }));
   await page.addInitScript(() => {
     localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/AKfyTEST_only_123/exec');
@@ -37,8 +39,9 @@ function lineOf(sel) {
   return shadow || side || outline ? 'line' : 'no line';
 }
 
-test('@regression a selected control keeps a line in the default look: day-jobs switch, Filter open, Items filter', async ({ page }) => {
-  await open(page, 'items');
+for (const [look, sel] of [['the grey default', undefined], ['Colour side line', 'side'], ['Colour line', 'cline']]) {
+test(`@regression a selected control keeps a line in ${look}: day-jobs switch, Filter open, Items filter`, async ({ page }) => {
+  await open(page, 'items', sel);
   await expect(page.locator('#itmPage')).toBeVisible();
   await page.evaluate(() => {   // the Items page's own filter button, as it draws one, beside a day-jobs switch and an open Filter
     const m = document.getElementById('itmPage'), d = document.createElement('div');
@@ -51,8 +54,8 @@ test('@regression a selected control keeps a line in the default look: day-jobs 
   expect(await page.evaluate(lineOf, '#tFb')).toBe('line');
 });
 
-test('@regression the More menu marks the page you are on with a line', async ({ page }) => {
-  await open(page, 'breed/dogs');
+test(`@regression the More menu marks the page you are on with a line, in ${look}`, async ({ page }) => {
+  await open(page, 'breed/dogs', sel);
   await expect(page.locator('#bbRoot .bb-tabs')).toBeVisible();
   await page.locator('nav.house-tabs [data-house-more]').click();
   const cur = page.locator('nav.house-tabs .house-more > [aria-current="page"]');
@@ -61,6 +64,7 @@ test('@regression the More menu marks the page you are on with a line', async ({
   }
   expect(await page.evaluate(lineOf, 'nav.house-tabs .house-more > [aria-current="page"]')).toBe('line');
 });
+}
 
 test('@regression Breed Better: the open tab keeps its line, and a dog row hovers in its own colour, not the house ink', async ({ page }) => {
   await open(page, 'breed/dogs');
@@ -76,4 +80,72 @@ test('@regression Breed Better: the open tab keeps its line, and a dog row hover
     return { outline: getComputedStyle(el).outlineColor, want };
   });
   expect(got.outline).toBe(got.want);
+});
+
+/** Runs in the page: what a .btn draws selected and on hover, beside the house ink and the purple tokens. */
+async function looks(page) {
+  await page.evaluate(() => {
+    const d = document.createElement('div');   // the house rule itself: outside the hub's own #main button rule (it keeps the card fill there)
+    d.setAttribute('data-slot', '7');   // inside the Ideas section, whose colour is purple
+    d.innerHTML = '<button type="button" class="btn" id="tSel" aria-pressed="true">On</button> <button type="button" class="btn" id="tHov">Plain</button>';
+    document.body.prepend(d);
+  });
+  await page.locator('#tHov').hover();
+  return page.evaluate(() => {
+    const col = (v) => { const p = document.createElement('span'); p.style.color = v; document.getElementById('main').appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; };
+    const a = getComputedStyle(document.getElementById('tSel')), h = getComputedStyle(document.getElementById('tHov')), af = getComputedStyle(document.getElementById('tSel'), '::after');
+    const seen = (st, w, c) => st !== 'none' && parseFloat(w) > 0 && !/rgba\(0, 0, 0, 0\)|transparent/.test(c);
+    return {
+      cls: document.documentElement.className, card: col('var(--card)'), grey: col('var(--hov-grey)'), press: col('var(--house-press)'),
+      bad: [col('var(--ink)'), col('var(--ljr-7)'), col('var(--ljr-7-text)'), '#76459E', '#A570D1'].map((x) => x[0] === '#' ? col(x) : x),
+      selBg: a.backgroundColor, selLine: seen(a.outlineStyle, a.outlineWidth, a.outlineColor) ? a.outlineColor : '',
+      side: seen(af.borderLeftStyle, af.borderLeftWidth, af.borderLeftColor) ? af.borderLeftColor : '',
+      hovBg: h.backgroundColor, hovLine: seen(h.outlineStyle, h.outlineWidth, h.outlineColor) ? h.outlineColor : '',
+    };
+  });
+}
+
+for (const [what, sel] of [['nothing saved', undefined], ['Calm', 'calm'], ['the old "line"', 'line'], ['the old "soft"', 'soft']]) {
+  test(`@regression grey by default (${what}): hover is the grey fill with no line; selected the grey fill and a quiet grey line, never ink or purple`, async ({ page }) => {
+    await open(page, 'items', sel);
+    await expect(page.locator('#itmPage')).toBeVisible();
+    const d = await looks(page);
+    expect(d.cls).not.toMatch(/\bsel-(side|line)\b/);
+    expect(d.hovBg).toBe(d.grey);
+    expect(d.hovLine).toBe('');
+    expect(d.selBg).toBe(d.grey);
+    expect(d.selLine).toBe(d.press);
+    expect(d.side).toBe('');
+    for (const c of d.bad) { expect(d.selLine).not.toBe(c); expect(d.hovLine).not.toBe(c); }
+  });
+}
+
+test('@regression Colour side line applies only when picked', async ({ page }) => {
+  await open(page, 'items', 'side');
+  await expect(page.locator('#itmPage')).toBeVisible();
+  const d = await looks(page);
+  expect(d.cls).toMatch(/\bsel-side\b/);
+  expect(d.selBg).toBe(d.card);
+  expect(d.side).not.toBe('');
+  expect(d.hovLine).not.toBe('');
+});
+
+test('@regression Colour line applies only when picked', async ({ page }) => {
+  await open(page, 'items', 'cline');
+  await expect(page.locator('#itmPage')).toBeVisible();
+  const d = await looks(page);
+  expect(d.cls).toMatch(/\bsel-line\b/);
+  expect(d.cls).not.toMatch(/\bsel-side\b/);
+  expect(d.selBg).toBe(d.card);
+  expect(d.selLine).not.toBe('');
+  expect(d.side).toBe('');
+});
+
+test('@regression the Look menu lists Calm first, then Colour side line, then Colour line', async ({ page }) => {
+  await open(page, 'items');
+  await expect(page.locator('#itmPage')).toBeVisible();
+  await page.locator('header').getByRole('button', { name: 'Look', exact: true }).click();
+  const g = page.locator('header [role="dialog"][aria-label="Look"]').getByRole('group', { name: 'Selected' });
+  await expect(g.getByRole('button')).toHaveText(['Calm', 'Colour side line', 'Colour line']);
+  await expect(g.getByRole('button', { name: 'Calm', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

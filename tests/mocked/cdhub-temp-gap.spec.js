@@ -123,7 +123,7 @@ test('Keep with an empty What was done? still saves; a reading 8 °C or more fro
   expect(s.map((b) => [b.fields.min_c, b.fields.max_c, b.fields.mitigation_note])).toEqual([['19.0', '30.0', undefined]]);
 });
 
-test('@regression a reading waiting on Check this reading keeps its numbers through a redraw, says Not saved yet, and Save asks again', async ({ page, guard }) => {
+test('@regression a reading waiting on Check this reading keeps its numbers through a redraw and asks the same question again', async ({ page, guard }) => {
   const sent = await open(page, guard);
   const r = await rooms(page);
   await tabClick(page, '#nav button[data-go="round"]');
@@ -135,10 +135,9 @@ test('@regression a reading waiting on Check this reading keeps its numbers thro
   await expect(page.locator('.tmin' + q)).toHaveValue('1.0');
   await expect(page.locator('.tmax' + q)).toHaveValue('1.0');
   const msg = page.locator('.tmsg' + q);
-  await expect(msg.locator('[data-tunsent]')).toHaveText('Not saved yet.');
+  await expect(msg.getByRole('alertdialog', { name: 'Check this reading' })).toBeVisible();   // the same question, no new words
   await expect(msg.locator('[data-tnone]')).toHaveCount(0);                    // not "No reading yet"
   expect(sent.filter((b) => b.table === 'area_reading')).toEqual([]);
-  await msg.getByRole('button', { name: 'Save' }).click();
   await msg.getByRole('alertdialog', { name: 'Check this reading' }).getByRole('button', { name: 'Keep' }).click();
   await msg.getByRole('button', { name: 'Save reading' }).click();
   await expect(msg).toContainText('Saved');

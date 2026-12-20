@@ -175,7 +175,11 @@ test('@regression on a Compliance job card, a photo that could not be read is sa
   const pick = page.locator('#compJobs .jc-act [data-ev-pick="food_bowls"]');
   await expect(pick).toHaveAttribute('data-ev-mode', 'optional');
   await expect(pick.locator('[data-ev-say]')).toBeHidden();                              // "Photo optional" stays quiet on the card
+  await page.setViewportSize({ width: 390, height: 844 });
+  const day = pick.locator('xpath=..').locator('input[type=date]');
+  const w0 = await day.evaluate((e) => e.getBoundingClientRect().width);
   await pick.locator('[data-ev-file]').setInputFiles([{ name: 'pretend-broken.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') }]);
   await expect(pick.locator('[data-ev-say]')).toBeVisible();
   await expect(pick.locator('[data-ev-say]')).toHaveText('1 could not be read here. Take the photo again.');
+  expect(await day.evaluate((e) => e.getBoundingClientRect().width), 'the date box stays whole on a phone').toBeGreaterThanOrEqual(w0 - 1);
 });

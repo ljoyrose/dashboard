@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A photo warning on a Compliance job card squeezed the date box on a phone | "@regression on a Compliance job card, a photo that could not be read" (tests/mocked/cdhub-job-evidence-photos.spec.js) |
