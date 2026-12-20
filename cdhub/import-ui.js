@@ -116,7 +116,8 @@
     var found = (u.heads || []).length ? ' The heading row found was: ' + u.heads.join(', ') + '.' : '';
     return '<p class="pill w" data-imp-unknown-msg>' + v.esc(expectText() + found) + '</p>'
       + '<p><label for="impPick">Record type</label> <select id="impPick" data-imp-pick>' + (pick || '') + '</select> '
-      + '<button type="button" class="btn" data-imp-pick-go>Check this type</button></p>';
+      + '<button type="button" class="btn" data-imp-pick-go>Check this type</button> '
+      + '<button type="button" class="btn quiet" data-imp-cancel>Cancel</button></p>';
   }
   /** The name shown beside a ref id in an export: the looked-up row's first name-like column. */
   function namer(t, T) {
@@ -268,8 +269,8 @@
   }
 
   function choose(main, v, file) {
-    var E = root.BLDImportEngine, m = main.querySelector('[data-imp-run-msg]'), gm = main.querySelector('[data-gaps-msg]');
-    var say = function (t) { RUN.msg = t; if (m) m.textContent = t; if (gm) gm.textContent = t; };
+    var E = root.BLDImportEngine, m = main.querySelector('[data-imp-run-msg]');
+    var say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
     clearPlans(v); draw(main, v);
     if (!E) return say('Not loaded. Try again.');
     if (file.size > 5 * 1024 * 1024) return say('That file is too big (5 MB at most).');
@@ -287,12 +288,17 @@
         if (found.key) return runEngine(main, v, text, found.key, S, seq);
         RUN.unknown = { text: text, heads: (gaps && gaps.heads && gaps.heads.length) ? gaps.heads : headsOf(text) };
         clearMsgs(main, v); draw(main, v);
+      }).catch(function () {
+        if (seq !== RUN.seq) return;
+        RUN.unknown = { text: text, heads: (gaps && gaps.heads && gaps.heads.length) ? gaps.heads : headsOf(text) };
+        say('The other record types could not load. Choose a missing-record type, or try again.');
+        draw(main, v);
       });
     }).catch(function () { if (seq === RUN.seq) say('The file could not be checked. Check the connection and try again.'); });
   }
   function checkChosen(main, v, value) {
     if (!RUN.unknown || !value) return;
-    var text = RUN.unknown.text, seq = RUN.seq, m = main.querySelector('[data-imp-run-msg]'), say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
+    var text = RUN.unknown.text, seq = RUN.seq = (RUN.seq || 0) + 1, m = main.querySelector('[data-imp-run-msg]'), say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
     say('Checking the file…');
     if (String(value).indexOf('gaps:') === 0) {
       var kind = String(value).slice(5);
@@ -312,13 +318,22 @@
     if (rm) rm.textContent = '';
   }
   function runGaps(main, v, text, kind, G, seq) {
-    var m = main.querySelector('[data-gaps-msg]'), say = function (t) { if (v.GAPS) v.GAPS.msg = t; if (m) m.textContent = t; RUN.msg = t; };
+    var m = main.querySelector('[data-gaps-msg]'), rm = main.querySelector('[data-imp-run-msg]');
+    var say = function (t) { if (v.GAPS) v.GAPS.msg = t; if (m) m.textContent = t; RUN.msg = t; if (rm) rm.textContent = t; };
     if (!G) return say('The import could not load. Check the connection and try again.');
+    var held = RUN.unknown;
     var ready = kind === 'location' && v.status ? v.status().then(function (j) { if (v.GAPS) v.GAPS.version = String((j || {}).version || ''); }) : Promise.resolve();
     return ready.then(function () {
       if (seq != null && seq !== RUN.seq) return;
+      var p = G.plan(v.gapsV ? v.gapsV() : {}, text, kind);
+      if (p.error && held) {
+        RUN.unknown = held; RUN.plan = null;
+        if (v.GAPS) v.GAPS.plan = null;
+        say(p.error); draw(main, v); if (v.gapsDraw) v.gapsDraw();
+        return;
+      }
       RUN.unknown = null; RUN.plan = null; draw(main, v);
-      if (v.GAPS) v.GAPS.plan = G.plan(v.gapsV ? v.gapsV() : {}, text, kind);
+      if (v.GAPS) v.GAPS.plan = p;
       clearMsgs(main, v); if (v.gapsDraw) v.gapsDraw();
     });
   }

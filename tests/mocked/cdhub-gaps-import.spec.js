@@ -532,7 +532,8 @@ test('Import & export, one Choose a CSV file: a temperatures file is still check
   expect(await counts(page)).toEqual({ ready: 1, have: 0, blank: 0, bad: 0 });
 });
 
-test('Import & export, one Choose a CSV file: a heading that matches no record type says what was expected, then offers a record-type choice @regression', async ({ page, guard }) => {
+test('Import & export, one Choose a CSV file: a heading that matches no record type says what was expected, then offers a record-type choice @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/status of 500/);
   await openGaps(page, guard);
   await page.locator('[data-imp-file]').setInputFiles({ name: 'unknown.csv', mimeType: 'text/csv', buffer: Buffer.from('alpha,beta,gamma\n1,2,3\n') });
   await expect(page.locator('[data-imp-unknown-msg]')).toContainText('A Temperatures file starts with date, room, thermometer, slot, min, max');
@@ -541,6 +542,20 @@ test('Import & export, one Choose a CSV file: a heading that matches no record t
   await expect(page.locator('[data-imp-pick]')).toBeVisible();
   await expect(page.locator('[data-gaps-go]')).toHaveCount(0);
   await expect(page.locator('[data-imp-go]')).toHaveCount(0);
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('');
+  await expect(page.locator('[data-gaps-msg]')).toHaveText('');
+  await page.locator('[data-imp-pick]').selectOption('gaps:temps');
+  await page.locator('[data-imp-pick-go]').click();
+  await expect(page.locator('[data-imp-unknown]')).toBeVisible();
+  await expect(page.locator('[data-imp-pick]')).toBeVisible();
+  await page.locator('[data-imp-unknown] [data-imp-cancel]').click();
+  await page.locator('[data-imp-file]').setInputFiles({ name: 'unknown.csv', mimeType: 'text/csv', buffer: Buffer.from('alpha,beta,gamma\n1,2,3\n') });
+  await expect(page.locator('[data-imp-pick]')).toBeVisible();
+  await page.locator('[data-imp-unknown] [data-imp-cancel]').click();
+  await page.route('**/import-specs.json', (route) => route.fulfill({ status: 500, body: 'no' }));
+  await page.locator('[data-imp-file]').setInputFiles({ name: 'unknown.csv', mimeType: 'text/csv', buffer: Buffer.from('alpha,beta,gamma\n1,2,3\n') });
+  await expect(page.locator('[data-imp-pick]')).toBeVisible();
+  await expect(page.locator('[data-imp-pick] option[value="gaps:temps"]')).toHaveCount(1);
 });
 
 test('Import a file: medicines given, matched on every column but the one the script stamps, read back from their export as already on file, a same row twice is flagged, and diet and feeding plans are read when needed @regression', async ({ page, guard }) => {
