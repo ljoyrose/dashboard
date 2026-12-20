@@ -114,11 +114,11 @@ test('signed in as the owner, a saved line says Amend, never Tell; staff keep th
   await r.mx.fill('12.5'); await r.mx.blur();
   await expect(r.msg).toContainText('Saved');
   await r.mn.fill('11.9'); await r.mn.blur();
-  await expect(r.msg).toContainText('Amend to correct it (the original is kept).');
+  await expect(r.msg).toContainText('Amend to change.');
   await expect(r.msg).not.toContainText('Tell');
   await page.evaluate(() => { window.TOKEN = ''; });
   await r.mn.fill('11.8'); await r.mn.blur();
-  await expect(r.msg).toContainText('Wrong? Tell');
+  await expect(r.msg).toContainText('Already saved. Wrong? Tell');
 });
 
 test('signed in as the owner, every saved reading line shows Amend without typing over it; staff lines do not @regression', async ({ page, guard }) => {

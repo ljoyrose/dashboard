@@ -40,7 +40,7 @@ for (const width of [390, 780]) {
     await expect(r.mn).not.toHaveClass(/\bbad\b/);
     const text = await r.msg.innerText();
     expect(/Not saved/.test(text) && /\bSaved\b/.test(text), `one meaning, not both: "${text}"`).toBe(false);
-    expect(text, 'says the typed number was not used and why').toMatch(/12\.6 not used: this reading is already saved \(0\.1–0\.2\)/);
+    expect(text, 'says the typed number was not used and why').toMatch(/^12\.6 not used\. Saved: 0\.1–0\.2\. Amend to change\./);
     expect(sent.length, 'nothing sent').toBe(n);
   });
 }
@@ -52,7 +52,7 @@ test('Amend after a number typed over a saved reading opens with that number, th
   const fmn = r.msg.locator('.tc-min'), fmx = r.msg.locator('.tc-max');
   await expect(fmn, 'the typed number is ready to send').toHaveValue('12.6');
   await expect(fmx).toHaveValue('0.2');
-  await expect(r.msg.locator('.tc-ref')).toHaveText('On record: 0.1–0.2');
+  await expect(r.msg.locator('.tc-ref')).toHaveText('Saved: 0.1–0.2');
   const n = sent.length;
   await r.msg.getByRole('button', { name: 'Send amendment' }).click();
   await expect(r.msg.locator('.tc-note'), 'in the line kept under Min and Max').toContainText('cannot be higher than the highest');

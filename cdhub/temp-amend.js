@@ -20,7 +20,7 @@ window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
  var multi=roundThermos(areaId,date).length>1, tk=roundKey(date,areaId)+'__'+slot+(multi?'@'+th:''), ov=Object.assign({},TOVER[tk]||{});   /* a number typed over the saved reading opens here (owner 19 Dec 2026) */
  ['min','max'].forEach(function(w){ var b=document.querySelector('.t'+w+'[data-area="'+areaId+'"][data-slot="'+slot+'"]'+(multi&&th?'[data-th="'+th+'"]':'')), f=b&&b===document.activeElement, v=f&&String(b.value).trim(), hv=String(have[w]==null?'':have[w]).trim(); if(v&&(hv===''||+v!==+hv)) ov[w]=v; else if(f&&b._typed){ delete ov[w]; if(TOVER[tk]) delete TOVER[tk][w]; } });   /* still in the box, not yet left */
  var mn=mk('tc-min','Amended lowest',d1(ov.min!=null?ov.min:have.min)), mx=mk('tc-max','Amended highest',d1(ov.max!=null?ov.max:have.max)), why=mk('tc-why','Why it is wrong','');
- var ref=document.createElement('span'); ref.className='mut tc-ref'; ref.textContent='On record: '+(have.min||'?')+'\u2013'+(have.max||'?');
+ var ref=document.createElement('span'); ref.className='mut tc-ref'; ref.textContent='Saved: '+(have.min||'?')+'\u2013'+(have.max||'?');
  why.placeholder='Why it is wrong';
  var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send amendment';
  var no=document.createElement('button'); no.type='button'; no.className='btn tc-cancel'; no.textContent='Cancel';

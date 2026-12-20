@@ -7381,7 +7381,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   if(df){ el.value=hv; el._typed=0; el.classList.remove('bad'); el._ns=1; setTimeout(function(){ el._ns=0; }); }
   if(msgEl){ Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
    /* one meaning (owner 19 Dec 2026, live: "Not saved: 12.6. Saved." said both): the typed number was not used, the saved reading stands */
-   if((df||!(el&&el._ns))&&!msgEl.querySelector('.tcorr-form')) tLine(msgEl,(df?(rv||'blank')+' not used: this reading is already saved ('+(have.min||'?')+'\u2013'+(have.max||'?')+'). ':'')+(sinkGoogle()&&have.id?(df?'':'Saved. ')+'Amend to correct it (the original is kept).':(df?'Wrong? Tell ':'already saved. Wrong? Tell ')+ownerName()+' \u2014 a saved reading is never changed here')); } return; }
+   if((df||!(el&&el._ns))&&!msgEl.querySelector('.tcorr-form')) tLine(msgEl,sinkGoogle()&&have.id?(df?(rv||'blank')+' not used. ':'')+'Saved: '+(have.min||'?')+'\u2013'+(have.max||'?')+'. Amend to change.':'Already saved. Wrong? Tell '+ownerName()+'.'); } return; }   /* the owner 20 Dec 2026: shortest words */
  if(!c.ok){ if(TYPED[tk]) TYPED[tk][which]='';   /* refused: an earlier number in this box is not saved by the other box */
   if(el) el.classList.add('bad'); tSay(msgEl,(which=='min'?'Min':'Max')+': '+(c.nan?'not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5')); return; }
  if(el) el.classList.remove('bad');
