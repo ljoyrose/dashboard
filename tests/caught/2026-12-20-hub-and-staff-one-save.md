@@ -1,0 +1,1 @@
+| 20 Dec 2026 | The hub page and the staff page on one device saved at the same moment and one was answered BUSY by the other's save | browser test in tests/mocked/cdhub-one-save-per-device.spec.js: "the hub and the staff page saving at once send one save at a time and both land @regression" |

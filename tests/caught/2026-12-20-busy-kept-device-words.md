@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A save kept after real busy answers said Kept on this phone in long words; the overseer asked for the short device wording | browser test in tests/mocked/cdhub-one-save-per-device.spec.js: "a real busy answer is kept with the short device words and goes again by itself later @regression" |

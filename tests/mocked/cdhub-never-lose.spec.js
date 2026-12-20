@@ -920,6 +920,8 @@ test('the bar says why an entry waits, and after 3 busy answers in a row stops t
     if (mode === 'drop') return route.abort('failed');
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'BUSY', message: 'Someone else is saving right now.' }) });
   });
+  // 20 Dec 2026 (overseer): busy retries now wait about 3, 8 and 20 s; the page clock skips the waits
+  await page.clock.install();
   await page.goto('cdhub/');
   await page.locator('#signinbtn').click();
   await page.evaluate(([url, a]) => {
@@ -932,7 +934,12 @@ test('the bar says why an entry waits, and after 3 busy answers in a row stops t
   await page.evaluate(() => hubFlush());
   await expect(bar.locator('[data-outbox-why-waits]')).toHaveText('No signal');
   mode = 'busy';
-  for (let i = 0; i < 3; i++) { await page.evaluate(() => hubFlush()); }
+  for (let i = 0; i < 3; i++) {
+    let done = false;
+    const f = page.evaluate(() => hubFlush()).then(() => { done = true; });
+    while (!done) { await page.clock.fastForward(5000); await new Promise((r) => setTimeout(r, 50)); }
+    await f;
+  }
   await expect(bar.locator('[data-outbox-chip]')).toHaveText('1 held · 1 busy, retrying · 1 temperature · paused');   // stopped by itself (4 Dec 2026: the chip says what is held and why)
   expect(await page.evaluate(() => localStorage.getItem('cdhub.outbox.stopped'))).toBe('busy');
   const n = sent.length;

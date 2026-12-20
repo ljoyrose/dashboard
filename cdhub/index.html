@@ -6700,10 +6700,19 @@ window.addEventListener('beforeunload',function(e){ if(sinkWaiting>0){ e.prevent
    BUSY three times and gave up (then the outbox stopped after 3 busy). While another request from this phone is still
    on its way, a BUSY is our own list: wait for it to answer, then try again, without using up a try. */
 function sinkOwnBusy(){ return SINK_LIVE.some(function(r){ return r.save; }); }
-function sinkFetchBusy(body,url,n){ return sinkFetchNow(body,url).then(function(j){
+/* 20 Dec 2026 (overseer): one save at a time per device (all tabs): lock 'cdhub-save' (staff page too), held while this
+   page has a save out (its lanes share it). Not got in 25 s: sent anyway; a BUSY then is ours, not counted. BUSY waits
+   ~3, 8, 20 s. Hide sends one entry. */
+var sinkLk=null;
+function sinkLocked(f){ var L=navigator.locks,h=sinkLk,c,t; if(!L||!window.AbortController) return f();
+ if(!h){ c=new AbortController(); t=setTimeout(function(){ c.abort(); },25e3); h=sinkLk={n:0};
+  h.p=new Promise(function(ok){ L.request('cdhub-save',{signal:c.signal},function(){ clearTimeout(t); ok(1); return new Promise(function(r){ h.end=r; }); }).catch(function(){ ok(0); }); }); }
+ h.n++;
+ return h.p.then(function(got){ return f().then(function(j){ if(!got&&j&&j.code==='BUSY') j.own=1; return j; }); }).finally(function(){ if(!--h.n){ if(sinkLk===h) sinkLk=null; if(h.end) h.end(); } }); }
+function sinkFetchBusy(body,url,n){ return sinkLocked(function(){ return sinkFetchNow(body,url); }).then(function(j){
  if(j&&j.ok===false&&j.code==='BUSY'&&sinkOwnBusy()){ var until=Date.now()+sinkWaitMs({items:new Array(SINK_MANY_MAX)});
   return (function wait(){ return new Promise(function(r){ setTimeout(r,500); }).then(function(){ return sinkOwnBusy()&&Date.now()<until?wait():null; }); })().then(function(){ return sinkFetchBusy(body,url,n); }); }
- if(j&&j.ok===false&&j.code==='BUSY'&&n<3) return new Promise(function(r){ setTimeout(r,1500+Math.floor(Math.random()*2500)); }).then(function(){ return sinkFetchBusy(body,url,n+1); });
+ if(j&&j.ok===false&&j.code==='BUSY'&&n<3) return new Promise(function(r){ setTimeout(r,n?n*12e3-4e3:1500+Math.floor(Math.random()*2500)); }).then(function(){ return sinkFetchBusy(body,url,n+1); });
  return j; }); }
 /* FRESH AFTER A SAVE (1 Dec 2026: a saved photo seemed gone after refresh, as Drive moved the sheet's modifiedTime 29
    minutes late and this page reuses a device copy whose modifiedTime has not moved). After a save the script accepted, the
@@ -6740,7 +6749,7 @@ function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOG
    After 5 hours it is no longer sent by itself. A refusal leaves the box as Not saved. Code and token are never kept. */
 var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3600000,
     HUB_RETRY={NETWORK:1,UNREACHABLE:1,BAD_ANSWER:1,TIMEOUT:1,BUSY:1,CHANGED_DURING_WRITE:1,LOG_FAILED:1,SAVE_OFF:1,TABLE_OFF:1,NOT_CONFIGURED:1,NOT_SET_UP:1,GOOGLE_UNREACHABLE:1,FOLDER_UNREACHABLE:1,NO_CODE:1},   /* 'not this time': kept and tried again; any other answered error is a refusal */
-    HUB_KEPT_MSG='Not sent yet, will retry. Kept on this phone: do not type it again.', hubInFlight={}, hubTimer=null, hubFlushing=null,
+    HUB_KEPT_MSG='Not sent yet. Kept on this device. Don\u2019t retype.', hubInFlight={}, hubTimer=null, hubFlushing=null,
     /* SIGN IN AGAIN (the owner 22 Nov 2026): a Google sign-in lasts about an hour. When it has ended, or the script says this
        sign-in may not save (or no one is signed in), the entry is kept, never refused: it waits until someone signs in
        again or enters a code, then goes by itself. It is not sent again with the same sign-in. A wrong staff code is still
@@ -6839,7 +6848,7 @@ function hubWhyOf(j){ var c=(j&&j.code)||'NETWORK';
  if(c==='NETWORK'||c==='TIMEOUT'||c==='UNREACHABLE'||c==='BAD_ANSWER'||c==='GOOGLE_UNREACHABLE'||c==='FOLDER_UNREACHABLE') return 'signal';
  return 'update'; }
 function hubNote(id,j){ var a=hubList(HUB_BOX), why=hubWhyOf(j), n=0;
- a.forEach(function(x){ if(x.id===id){ x.why=why; x.code=String((j&&j.code)||'NETWORK').slice(0,40); x.busyN=why==='busy'?(x.busyN||0)+1:0; n=x.busyN; } });
+ a.forEach(function(x){ if(x.id===id){ x.why=why; x.code=String((j&&j.code)||'NETWORK').slice(0,40); x.busyN=why==='busy'?(x.busyN||0)+!(j&&j.own):0; n=x.busyN; } });
  try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){}
  return n; }
 function hubSettle(id,j,auth){
@@ -7190,7 +7199,7 @@ function hubSendOnHide(){
  if(hubStop||!hubCanSend()) return 0;
  var url=sinkGet(SINK_URL_KEY); if(!SINK_RE.test(url)) return 0;
  var code=codeForSave()||'', g=sinkGoogle(), now=Date.now(), a=hubList(HUB_BOX), total=0, n=0, marked=false;
- a.forEach(function(x){ if(now-Date.parse(x.at)>=HUB_BOX_AUTO||SINK_BULK[x.id]) return;
+ a.forEach(function(x){ if(n||now-Date.parse(x.at)>=HUB_BOX_AUTO||SINK_BULK[x.id]) return;
   var b=Object.assign({},x.body,{code:code}); if(g) b.google_token=g; var t=JSON.stringify(b);
   if(t.length>HUB_HIDE_ONE||total+t.length>HUB_HIDE_ALL) return; total+=t.length; n++;
   if(!x.unsure){ x.unsure=true; marked=true; }

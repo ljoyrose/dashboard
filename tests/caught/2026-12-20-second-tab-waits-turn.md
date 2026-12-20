@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A save from a second tab, while the first tab's long save was on its way, knocked on the script and was answered BUSY instead of waiting its turn | browser test in tests/mocked/cdhub-one-save-per-device.spec.js: "a save from a second tab while the first tab has a long save on its way waits its turn and never stops the outbox @regression" |

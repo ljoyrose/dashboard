@@ -1,0 +1,1 @@
+| 20 Dec 2026 | As the hub page hid, every kept entry was handed to the browser at once (live: 16 kept readings in 2 s, answered BUSY) | browser test in tests/mocked/cdhub-one-save-per-device.spec.js: "as the page hides, one kept entry is handed to the browser, not every one at once @regression" |

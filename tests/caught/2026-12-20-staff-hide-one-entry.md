@@ -1,0 +1,1 @@
+| 20 Dec 2026 | As the staff page hid, every kept entry was handed to the browser at once (live: 16 kept readings in 2 s, answered BUSY) | node test in cdhub-write/tests/client.test.js: @regression outbox: as the page hides, only one kept entry is handed to the browser |

@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Two hub tabs on one device saved at the same moment and the second was answered BUSY by the first one's save (live 03:01-03:11Z: 20 BUSY on one device) | browser test in tests/mocked/cdhub-one-save-per-device.spec.js: "two hub tabs saving at once send one save at a time and both land, with no busy answer @regression" |

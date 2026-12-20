@@ -1521,6 +1521,28 @@ test('outbox: the send on hide leaves an entry 6 h old or more for the checked n
   assert.equal(s.outbox.count(), 2, 'both stay kept');
 });
 
+// 20 Dec 2026 (overseer; live: 16 kept readings went in 2 s as the page hid, and the script answered BUSY to them): one
+// kept entry per hide, not every one at once. The rest wait for the normal send, one at a time.
+test('outbox: as the page hides, only one kept entry is handed to the browser @regression', async () => {
+  const local = memStore(), posts = [];
+  const at = new Date(Date.now() - 60000).toISOString();
+  const body = (rid) => ({ v: 1, request_id: rid, table: 'area_reading', action: 'add', fields: { area_id: 'area-a', room_empty: 'yes' } });
+  local.setItem('bld.outbox', JSON.stringify(['r-hide1-0001', 'r-hide1-0002', 'r-hide1-0003'].map((id) => ({ id, body: body(id), at }))));
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, tables: [], proposed: [] }) };
+    posts.push({ keepalive: !!init.keepalive, rid: JSON.parse(init.body).request_id });
+    throw new TypeError('Load failed');
+  };
+  const ev = () => { const h = {}; return { addEventListener: (n, fn) => { (h[n] = h[n] || []).push(fn); }, fire: (n) => (h[n] || []).forEach((fn) => fn()) }; };
+  const doc = Object.assign(ev(), { hidden: false }), win = ev();
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, document: doc, window: win });
+  s.setScriptUrl(GOOD_URL); s.setCode('ABC');
+  posts.length = 0;
+  assert.equal(s.outbox.sendOnHide(), 1);
+  assert.deepEqual(posts.filter((p) => p.keepalive).map((p) => p.rid), ['r-hide1-0001']);
+  assert.equal(s.outbox.count(), 3, 'all stay kept');
+});
+
 // The owner 1 Dec 2026 (answer A): rooms, thermometers and tags are also kept on the phone, tied to the staff code.
 test('lists kept on the phone: only rooms, thermometers and tags; never the code, name or role; another code, sign out or a refusal forgets them', async () => {
   const store = {}, ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };

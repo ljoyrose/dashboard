@@ -243,10 +243,22 @@
     // random pause, up to BUSY_TRIES times, before the person is told.
     var BUSY_TRIES = 3;
     var BUSY_PAUSE_MS = opts && typeof opts.busyPauseMs === 'number' ? opts.busyPauseMs : null;   // tests only
+    // 20 Dec 2026 (overseer): one save at a time per device (all tabs): each send holds the lock 'cdhub-save', shared with
+    // the hub page. Not got in 25 s: sent anyway, and a BUSY then is ours (not counted towards BUSY_STOP). No lock in this
+    // browser: as before. A real BUSY waits about 3 s, then 8 s, then 20 s. Saving offline and the outbox are unchanged.
+    function devLock(f) {
+      var L = win.navigator && win.navigator.locks, c = L && win.AbortController ? new win.AbortController() : null, t;
+      if (!c) return f();
+      t = setTimeout(function () { c.abort(); }, 25000);
+      return L.request('cdhub-save', { signal: c.signal }, function () { clearTimeout(t); return f(); }).catch(function (e) {
+        if (!c.signal.aborted) throw e;
+        return f().then(function (j) { if (j && j.code === 'BUSY') j.own = 1; return j; });
+      });
+    }
     function busyRetry(sendOnce, tries) {
-      return sendOnce().then(function (j) {
+      return devLock(sendOnce).then(function (j) {
         if (j && j.ok === false && j.code === 'BUSY' && (tries || 0) < BUSY_TRIES) {
-          return new Promise(function (r) { setTimeout(r, BUSY_PAUSE_MS != null ? BUSY_PAUSE_MS : 1500 + Math.floor(Math.random() * 2500)); })
+          return new Promise(function (r) { setTimeout(r, BUSY_PAUSE_MS != null ? BUSY_PAUSE_MS : tries ? tries * 12000 - 4000 : 1500 + Math.floor(Math.random() * 2500)); })
             .then(function () { return busyRetry(sendOnce, (tries || 0) + 1); });
         }
         return j;
@@ -391,7 +403,7 @@
     }
     function busyCount(id, j) {
       var a = outboxRead(), n = 0;
-      a.forEach(function (x) { if (x.id === id) { x.busyN = j && j.code === 'BUSY' ? (x.busyN || 0) + 1 : 0; n = x.busyN; } });
+      a.forEach(function (x) { if (x.id === id) { x.busyN = j && j.code === 'BUSY' ? (x.busyN || 0) + (j.own ? 0 : 1) : 0; n = x.busyN; } });
       outboxWrite(a);
       return n;
     }
@@ -532,7 +544,7 @@
       if (!scriptUrl || !doFetch || !hasAuth() || authWait === authNow() || stoppedNow()) return 0;
       var now = Date.now(), a = outboxRead(), total = 0, n = 0, marked = false;
       a.forEach(function (x) {
-        if (now - Date.parse(x.at) >= Math.min(OUTBOX_AUTO_MS, HIDE_MAX_AGE_MS)) return;
+        if (n || now - Date.parse(x.at) >= Math.min(OUTBOX_AUTO_MS, HIDE_MAX_AGE_MS)) return;   // 20 Dec 2026 (overseer): one entry per hide, not all at once
         var text = JSON.stringify(withGoogle(Object.assign({}, x.body, { code: getCode() })));
         if (text.length > HIDE_ONE_MAX || total + text.length > HIDE_ALL_MAX) return;   // waits for the next normal send
         total += text.length; n++;
