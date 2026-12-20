@@ -844,10 +844,22 @@
      here as one check_log row: that check type, this dog, the day, and an outcome the save script accepts. The evidence_match
      text is the scoring rule's matcher, never shown (the owner 29 Nov 2026: no internal codes on the page). */
   var CHECK_OUTCOMES = [['ok', 'Yes / OK'], ['concern', 'Concern'], ['not_done', 'Not done']];
+  /* A criterion may name its check by id (check_type_id=cty-x-1) or by its type_key (check_type_key=programme_looks, 20 Dec
+     2026: the live scheme does, so every version of the check is read). To save, a key is resolved to the check type version in
+     force today: the newest active one that has started, else the newest. */
+  function typeIdForKey(key) {
+    var types = (last && last.T && last.T['BLD-check_type.csv']) || [], today = (last && last.today) || '';
+    var mine = types.filter(function (c) { return t(c.type_key) === key && t(c.id) && !/^(false|no|0)$/i.test(t(c.active)); });
+    var started = mine.filter(function (c) { return !t(c.effective_from) || !today || t(c.effective_from) <= today; });
+    var pick = (started.length ? started : mine).sort(function (a, b) { return t(a.effective_from) < t(b.effective_from) ? 1 : t(a.effective_from) > t(b.effective_from) ? -1 : 0; })[0];
+    return pick ? t(pick.id) : '';
+  }
   function checkTypeOf(crit) {
     if (t(crit.evidence_source).replace(/\.csv$/, '') !== 'BLD-check_log') return '';
     var m = /^\s*check_type_id\s*=\s*([^;]+)/.exec(t(crit.evidence_match));
-    return m ? t(m[1]) : '';
+    if (m) return t(m[1]);
+    var k = /^\s*check_type_key\s*=\s*([^;]+)/.exec(t(crit.evidence_match));
+    return k ? typeIdForKey(t(k[1])) : '';
   }
   /* A save to a table switched off on the save script (4 Dec 2026): the button stays live (the tap is kept on this phone and
      held until the switch is on) and a note beside it says so. v.tableOff(table) gives the note, or '' when the table is on
