@@ -660,6 +660,7 @@ label.dcs-row+.frow,.job-amt-row+.frow,.sop-ticks+.frow{margin-top:12px}   /* No
 .dday-cal .jcal-t{flex-wrap:wrap;row-gap:2px}.dday-cal .jcal-t>b{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
 .dday-cal .jcal-nav{flex-wrap:nowrap;gap:4px;margin-left:auto}.dday-cal .jcal-nav .btn{min-width:44px;min-height:44px;padding:0 8px}
 @media print{.dday-cal,.dday-notes button{display:none}}
+.rhist{margin:2px 0 6px}@media print{.rhist{display:none!important}}
 .ddue{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.ddue-h{margin-bottom:4px}
 .ddue-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:4px 0}.ddue-l{flex:1 1 180px;min-width:0}
 .ddue-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ddue-in{display:inline-flex;align-items:center;gap:6px}
@@ -6249,6 +6250,8 @@ function roundThermos(aid,date){ var all=T['BLD-thermometer.csv']||[];
  if(!window.BLDThermometer||!all.length) return [];
  return BLDThermometer.neededList(all.filter(function(t){ return t.area_id===aid; }),date,CD.req||[]); }
 function tSlotKey(slot,th,multi){ return 't_'+slot+(multi&&th?'@'+th:''); }
+/* that room's readings (owner OK 20 Dec 2026); not on the printed round sheet */
+function roundHistLink(aid){ return '<p class="rhist"><a class="cb" href="./history.html?area='+encodeURIComponent(aid)+'">Temperature history</a></p>'; }
 function roundTempHtml(aid,label,sel,date,k){
  var ths=roundThermos(aid,date), multi=ths.length>1, lines=multi?ths:[ths[0]||null];
  return lines.map(function(tm){ var th=tm?tm.id:'', nm=multi?(tm.name||tm.id):'', thA=th?' data-th="'+esc(th)+'"':'', lab=label+(nm?' '+nm:'');
@@ -6333,7 +6336,7 @@ function pageRound(){
        return '<div class="mut"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
          +esc(bd.b.band)+' \u2014 youngest: '+(bd.dog.id?'<a href="#/dogs/'+esc(bd.dog.id)+'" data-youngest>'+esc(bd.dog.name)+'</a>':esc(bd.dog.name))+', '+ageYM(bd.days)
          +'</div>'; })()
-   +roundTempHtml(aid,c.cabin,sel,date,k)
+   +roundTempHtml(aid,c.cabin,sel,date,k)+roundHistLink(aid)
    +'<div class="mut">'+(function(){
        if(!acc) return '';
        if(roomR.status==='over') return esc(roomR.message);
@@ -9514,6 +9517,7 @@ function goBody(id,push){
  labelControls(main);
  levelHeadings(main);
  chipsDraw(id); if(window.BLDMoveList) moveNote(id); if(id==='areas'&&window.BLDAreaWalk) BLDAreaWalk.returned();
+ if(HUB_BACK_Y){ var by=HUB_BACK_Y; HUB_BACK_Y=0; setTimeout(function(){ window.scrollTo(0,by); },0); }
  if(id==='compliance') bindCompliance();
  if(id==='imports') CDImports.bind(main,impV());
  if(id==='admin'){ AdminView.bind(admV()); bindNavMenu(); }
@@ -9804,8 +9808,10 @@ function tempsReportHash(){ if(/^#\/?m\/temperature\b/.test(location.hash||'')){
 tempsReportHash();
 function followHash(){ if(tempsReportHash()) return; if(LOAD.state==='ok'){ go((location.hash||('#/'+startView())).replace('#/',''),false); focusView(); } }
 try{ history.scrollRestoration='manual'; }catch(e){}
-/* a plain link (#/...) also gets a Back step from the browser: note how far down this page was first */
-document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[href^="#/"]'); if(!a) return;
+var HUB_BACK_Y=(function(){ try{ var n=performance.getEntriesByType('navigation')[0]; return n&&n.type==='back_forward'&&history.state&&history.state.y||0; }catch(e){ return 0; } })();
+/* a plain link (#/..., or the history page) also gets a Back step from the browser: note how far down this page was first.
+   Back from the history page loads the hub again: its first draw returns to that place (HUB_BACK_Y). */
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[href^="#/"],a[href^="./history.html"]'); if(!a) return;
  try{ history.replaceState(Object.assign({},history.state||{},{y:window.scrollY}),''); }catch(x){} },true);
 /* Back: redraw the page, then return to where you were on it */
 window.addEventListener('popstate',function(e){ followHash(); var y=e.state&&e.state.y; if(y) window.scrollTo(0,y); });

@@ -1,0 +1,1 @@
+| 20 Dec 2026 | The round room card had no way to that room temperature history; Back from history.html lost the place | "The round: each room card opens that room history" (tests/mocked/cdhub-areas-exits.spec.js) |
