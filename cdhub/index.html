@@ -1858,8 +1858,6 @@ function _breeders(){
 }
 function hasSired(id){ _breeders(); return !!(id&&_SIRE[id]); }
 function hasWhelped(id){ _breeders(); return !!(id&&_DAM[id]); }
-function siredCount(id){ _breeders(); return (id&&_SIRE[id])||0; }
-function whelpedCount(id){ _breeders(); return (id&&_DAM[id])||0; }
 function statusOf(d){
  var w=d.classification||'';
 
@@ -2414,7 +2412,6 @@ document.addEventListener('toggle',function(ev){
 },true);
 var DDUE_MSG={};   /* dog id -> {key, label, text}: the last save's line, kept across the redraw */
 function ddueType(key){ var list=BLDDue.jobsInForce(jobsV().types,todayISO()); for(var i=0;i<list.length;i++) if(list[i].type_key===key) return list[i]; return null; }
-function ddueYes(x){ return String(x).toLowerCase()==='true'; }
 function ddueRedraw(dog){ ddayRedraw(dog); }   /* Done redraws the whole jobs section */
 async function ddueDone(btn){
  var key=btn.getAttribute('data-ddue-done'), box=btn.closest('[data-k="due"]'), dog=box&&box.getAttribute('data-dog'), row=btn.closest('[data-ddue]'); if(!dog||!row) return;
@@ -6700,16 +6697,15 @@ window.addEventListener('beforeunload',function(e){ if(sinkWaiting>0){ e.prevent
    BUSY three times and gave up (then the outbox stopped after 3 busy). While another request from this phone is still
    on its way, a BUSY is our own list: wait for it to answer, then try again, without using up a try. */
 function sinkOwnBusy(){ return SINK_LIVE.some(function(r){ return r.save; }); }
-/* 20 Dec 2026 (overseer): one save at a time per device (all tabs): lock 'cdhub-save' (staff page too), held while this
-   page has a save out (its lanes share it). Not got in 25 s: sent anyway; a BUSY then is ours, not counted. BUSY waits
-   ~3, 8, 20 s. Hide sends one entry. */
-var sinkLk=null;
-function sinkLocked(f){ var L=navigator.locks,h=sinkLk,c,t; if(!L||!window.AbortController) return f();
- if(!h){ c=new AbortController(); t=setTimeout(function(){ c.abort(); },25e3); h=sinkLk={n:0};
-  h.p=new Promise(function(ok){ L.request('cdhub-save',{signal:c.signal},function(){ clearTimeout(t); ok(1); return new Promise(function(r){ h.end=r; }); }).catch(function(){ ok(0); }); }); }
+/* 20 Dec 2026 (overseer): one save at a time per device (all tabs), staff page too; this page's lanes share it. Not
+   got in 25 s: sent anyway, its BUSY not counted. BUSY waits ~3, 8, 20 s. */
+var sinkLk;
+function sinkLocked(f,a,b){ var L=navigator.locks,h=sinkLk,c; if(!L) return f(a,b);
+ if(!h){ c=new AbortController(); setTimeout(function(){ c.abort(); },25e3); h=sinkLk={n:0};
+  h.p=new Promise(function(k){ L.request('cdhub-save',{signal:c.signal},function(){ k(); return new Promise(function(r){ h.e=r; }); }).catch(k); }); }
  h.n++;
- return h.p.then(function(got){ return f().then(function(j){ if(!got&&j&&j.code==='BUSY') j.own=1; return j; }); }).finally(function(){ if(!--h.n){ if(sinkLk===h) sinkLk=null; if(h.end) h.end(); } }); }
-function sinkFetchBusy(body,url,n){ return sinkLocked(function(){ return sinkFetchNow(body,url); }).then(function(j){
+ return h.p.then(function(no){ return f(a,b).then(function(j){ if(j&&no) j.own=1; return j; }); }).finally(function(){ if(!--h.n){ sinkLk=0; h.e&&h.e(); } }); }
+function sinkFetchBusy(body,url,n){ return sinkLocked(sinkFetchNow,body,url).then(function(j){
  if(j&&j.ok===false&&j.code==='BUSY'&&sinkOwnBusy()){ var until=Date.now()+sinkWaitMs({items:new Array(SINK_MANY_MAX)});
   return (function wait(){ return new Promise(function(r){ setTimeout(r,500); }).then(function(){ return sinkOwnBusy()&&Date.now()<until?wait():null; }); })().then(function(){ return sinkFetchBusy(body,url,n); }); }
  if(j&&j.ok===false&&j.code==='BUSY'&&n<3) return new Promise(function(r){ setTimeout(r,n?n*12e3-4e3:1500+Math.floor(Math.random()*2500)); }).then(function(){ return sinkFetchBusy(body,url,n+1); });
