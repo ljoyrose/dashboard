@@ -115,3 +115,43 @@ test('Remove on an Empty reading leaves it Empty, and a removed photo never show
   expect(await page.evaluate(() => !!BLDPhotoEvidence.linkFor('rdg-2', '2026-01-05'))).toBe(false);
   await expect(page.locator('[data-photo-kept]').filter({ hasText: 'Photo saved' })).toHaveCount(0);
 });
+
+// MASTER 20 Dec 2026: after a Remove or Move in the viewer, History never shows the old photo as current, even for a moment.
+// It shows what happened in the photo's own space until its read of the records agrees; after 1 minute, "Updating…".
+test('back on History after a Remove, the photo shows Photo removed until the records agree, then Updating… after a minute @regression', async ({ page, guard }) => {
+  await page.addInitScript(() => localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/TESTSINK/exec'));
+  await page.route(/script\.google\.com\/macros\/s\/TESTSINK/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'x-1' } }) }));
+  await history(page, guard);
+  const tile = page.locator('.rtile').filter({ hasText: 'R1' });
+  await tile.locator('a.evph[data-rid="rdg-1"]').click();
+  await viewer(page).getByRole('button', { name: 'Remove photo' }).click({ timeout: 20000 });
+  await expect(viewer(page).locator('[data-pe-msg]')).toContainText('Photo removed from the reading.');
+  await viewer(page).getByRole('button', { name: 'Close' }).click();
+  await expect(page).toHaveURL(/cdhub\/history\.html$/, LOADED);
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  // the records read here still have the link (the pretend Drive is not changed by the pretend save script)
+  await expect(tile.locator('[data-ev-chg="rdg-1"]')).toHaveText('Photo removed');
+  await expect(tile.locator('a.evph[data-rid="rdg-1"]')).toHaveCount(0);   // never the old photo as current
+  const box1 = await tile.locator('[data-ev-chg="rdg-1"]').boundingBox();
+  expect([box1.width, box1.height]).toEqual([40, 40]);    // in the thumbnail's own 40×40 space (the pretend bytes are no real image)
+  await page.getByRole('button', { name: 'Report' }).click();
+  await expect(page.locator('#repOut [data-ev-chg="rdg-1"]').first()).toHaveText('Photo removed');
+  // a minute on, still not in the records: Updating…, never the photo
+  await page.evaluate(() => { const m = JSON.parse(sessionStorage.getItem('pe.changed')); m['rdg-1'].at -= 61000; sessionStorage.setItem('pe.changed', JSON.stringify(m)); });
+  await page.reload();
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await page.locator('#rdate').fill('2026-01-05');
+  await page.locator('#rdate').dispatchEvent('change');
+  await expect(tile.locator('[data-ev-chg="rdg-1"]')).toHaveText('Updating\u2026');
+  // the records agree (the link is ended): the mark is cleared and no photo shows
+  const links = guard.world.files.find((x) => x.name === 'BLD-links.csv');
+  links.content = links.content.replace('lnk-1,area_reading,rdg-1,evidence,files,file-1,2026-01-05,,', 'lnk-1,area_reading,rdg-1,evidence,files,file-1,2026-01-05,2026-01-04,');
+  links.size = String(links.content.length);
+  await page.reload();
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await page.locator('#rdate').fill('2026-01-05');
+  await page.locator('#rdate').dispatchEvent('change');
+  await expect(tile.locator('[data-ev-chg]')).toHaveCount(0);
+  await expect(tile.locator('a.evph')).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('pe.changed'))).toBe('{}');
+});

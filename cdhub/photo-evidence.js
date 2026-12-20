@@ -43,6 +43,15 @@
     document.head.appendChild(st);
   }
   function close() { var o = document.getElementById('pe-ov'); if (o) o.remove(); }
+  /* what changed, for the History page (this tab): until its own read agrees it shows "Photo removed" or "Photo moved" in
+     place of the photo, never the old photo as current. what '' = the reading (and those it corrects) has the photo again. */
+  function mark(rid, what, fid) {
+    try {
+      var m = JSON.parse(sessionStorage.getItem('pe.changed') || '{}'), f = rows('files').filter(function (x) { return x.id === fid; })[0] || {};
+      if (what) m[rid] = { w: what, f: String(f.drive_file_id || ''), at: Date.now() }; else chain(rid).forEach(function (x) { delete m[x]; });
+      sessionStorage.setItem('pe.changed', JSON.stringify(m));
+    } catch (x) {}
+  }
   /* opened from a link on the History page (#/round?photo=…&from=history): Close goes Back there, to the same place */
   var BACK = false;
   function shut() { close(); if (BACK) { BACK = false; history.back(); } }
@@ -109,7 +118,7 @@
       rm.disabled = true; say(o, 'Removing…');
       window.sinkSend({ action: 'link_end', fields: { id: l.id, to_date: end, reason: 'Photo removed from the reading' }, request_id: window.sinkRid() }).then(function (j) {
         if (!(j && j.ok)) { rm.disabled = false; say(o, 'Not removed: ' + ((j && j.message) || 'no answer. Try again.'), 'warn'); return; }
-        l.to_date = end; redraw(a, slot, th, day);
+        l.to_date = end; mark(l.from_id, 'removed', l.to_id); redraw(a, slot, th, day);
         var m = say(o, 'Photo removed from the reading. ', 'good'), u = document.createElement('button');
         u.type = 'button'; u.className = 'btn quiet'; u.textContent = 'Undo'; m.appendChild(u);
         var gone = setTimeout(function () { u.remove(); }, 10000);
@@ -118,7 +127,7 @@
           var lf = { from_table: 'area_reading', from_id: l.from_id, role: 'evidence', to_table: 'files', to_id: l.to_id, from_date: String(l.from_date || day).slice(0, 10) };
           window.sinkSend({ action: 'link_add', fields: lf, request_id: window.sinkRid() }).then(function (k) {
             if (!(k && k.ok)) { u.disabled = false; say(o, 'Not put back: ' + ((k && k.message) || 'no answer. Try again.'), 'warn').appendChild(u); return; }   // DUPLICATE included
-            var nl = Object.assign({ id: (k.result && k.result.id) || '' }, lf); rows('links').push(nl); l = nl;
+            var nl = Object.assign({ id: (k.result && k.result.id) || '' }, lf); rows('links').push(nl); l = nl; mark(lf.from_id, '');
             rm.disabled = false; say(o, '\u2713 Photo saved with the reading again.', 'good'); redraw(a, slot, th, day);
           });
         });
@@ -188,13 +197,13 @@
   /* end a link so it was never in force (save script 1.5.101): the day before it started */
   function endLink(l) { var end = window.dayMinus(String(l.from_date).slice(0, 10), 1);
     return window.sinkSend({ action: 'link_end', fields: { id: l.id, to_date: end, reason: 'Photo moved to another reading' }, request_id: window.sinkRid() })
-      .then(function (j) { if (j && j.ok) l.to_date = end; return j; }); }
+      .then(function (j) { if (j && j.ok) { l.to_date = end; mark(l.from_id, 'moved', l.to_id); } return j; }); }
   /* MOVE: the one place the move is sent. Until the save script's link_move is live: add the new link, then end the old. */
   function move(l, to) {
     var lf = { from_table: 'area_reading', from_id: to.id, role: 'evidence', to_table: 'files', to_id: l.to_id, from_date: String(to.period_start || '').slice(0, 10) };
     return window.sinkSend({ action: 'link_add', fields: lf, request_id: window.sinkRid() }).then(function (k) {
       if (!(k && k.ok && k.result && k.result.status === 'saved')) return { ok: false, why: (k && k.message) || 'no answer. Try again.' };   // DUPLICATE included
-      var nl = Object.assign({ id: k.result.id || '' }, lf); rows('links').push(nl);
+      var nl = Object.assign({ id: k.result.id || '' }, lf); rows('links').push(nl); mark(to.id, '');
       return endLink(l).then(function (j) { return j && j.ok ? { ok: true, link: nl } : { ok: false, half: true, old: l, link: nl }; });
     });
   }

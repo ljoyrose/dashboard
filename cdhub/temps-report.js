@@ -105,7 +105,7 @@
   }
 
   function photoId(id) { return /^[A-Za-z0-9_-]{10,}$/.test(String(id || '')) ? String(id) : ''; }
-  function photoLink(id, text, rid) { var d = photoId(id); return d ? '<a href="https://drive.google.com/file/d/' + d + '/view"' + (rid ? ' data-rid="' + e(rid) + '"' : '') + '>' + text + '</a>' : text; }   // on screen it opens the hub viewer; printed, the same Drive link
+  function photoLink(id, text, rid) { var d = photoId(id), cg = window.evChanged ? window.evChanged(rid, d) : ''; if (cg) return e(cg); return d ? '<a href="https://drive.google.com/file/d/' + d + '/view"' + (rid ? ' data-rid="' + e(rid) + '"' : '') + '>' + text + '</a>' : text; }   // on screen it opens the hub viewer; printed, the same Drive link
 
   /** C: the kept photos, 8 to a sheet, each with its reading and who checked it. */
   function photoPages(md) {
@@ -115,7 +115,8 @@
         + head('Room temperatures: photo evidence', MON[md.m] + ' ' + md.y) + '<div class="rp-phs">';
       md.photos.slice(i, i + per).forEach(function (x) {
         var c = chk[x.rid + '|' + x.photo], d = photoId(x.photo), cb = c ? who(c.by) : '';   // a check is one reading's; an id is never printed
-        h += '<div class="rp-ph">' + (d ? '<a href="https://drive.google.com/file/d/' + d + '/view" data-ev-photo="' + d + '"' + (x.rid ? ' data-rid="' + e(x.rid) + '"' : '') + '><img alt="Photo" width="150" height="110"></a>' : '')
+        var cg = window.evChanged ? window.evChanged(x.rid, d) : '';   // removed or moved in the viewer, not yet in the records read here
+        h += '<div class="rp-ph">' + (cg ? '<p class="mut">' + e(cg) + '</p>' : d ? '<a href="https://drive.google.com/file/d/' + d + '/view" data-ev-photo="' + d + '"' + (x.rid ? ' data-rid="' + e(x.rid) + '"' : '') + '><img alt="Photo" width="150" height="110"></a>' : '')
           + '<p><b>' + e(+x.iso.slice(8) + ' ' + MON[md.m].slice(0, 3)) + ' · ' + e(x.room) + ' · ' + x.slot + '</b><br>' + e((x.lo || '–') + '–' + (x.hi || '–')) + ' °C'
           + (x.by ? '<br>Taken by ' + e(x.by) : '') + '<br>' + (c ? 'Checked' + (cb ? ' by ' + e(cb) : '') + (c.on ? ', ' + e(+c.on.slice(8, 10) + ' ' + MON[+c.on.slice(5, 7) - 1].slice(0, 3) + ' ' + c.on.slice(0, 4)) : '') : 'Not checked yet') + '</p></div>';
       });
