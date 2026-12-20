@@ -217,7 +217,7 @@
       var o = choice();
       /* a photo removed or moved on this device that the records read here do not show yet: the paper copy waits, so it never
          carries this device's word for it, nor the old photo (20 Dec 2026) */
-      if (window.evChangedAny && window.evChangedAny()) { p.querySelector('#rpMsg').textContent = 'Photo change not in the records yet. Try again in a minute.'; return; }
+      if (window.evChangedAny && window.evChangedAny()) { p.querySelector('#rpMsg').textContent = 'Photo change updating. Print in a minute.'; return; }
       if (!o.summary && !o.table && !o.photos) { p.querySelector('#rpMsg').textContent = 'Tick at least one: summary calendars, room tables or photo evidence.'; return; }
       rep.innerHTML = build(o);
       var go = function () { fit(rep); document.body.classList.add('rp-printing'); window.print(); };

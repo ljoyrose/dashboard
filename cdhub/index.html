@@ -7605,6 +7605,7 @@ function roundPhotoAsk(q){ var p=new URLSearchParams(q); if(!p.get('photo')) ret
  PE_ASK={id:p.get('photo'),back:p.get('from')==='history'}; BLDLazy.load(['photo-evidence.js']).then(roundPhotoGo,function(){}); }
 function roundPhotoGo(){ var a=PE_ASK,P=window.BLDPhotoEvidence; if(!a||!P) return;
  if(LOAD.state!=='ok'){ if(/boot|loading/.test(LOAD.state)) P.wait(a.back); else P.close(); return; }
+ if(!LOAD.stale&&(LOAD.copy||LOAD.laterCopy||LOAD.later==='wait')){ P.wait(a.back); return; }   /* the device copy may be older: wait for this read, or open from the copy if the read fails */
  PE_ASK=null; try{ history.replaceState(history.state,'',location.pathname+'#/round'); }catch(e){}
  P.open(a.id,'','','','',a.back); }
 document.addEventListener('click',function(ev){   /* Photo saved opens it (photo-evidence.js, lazy) */

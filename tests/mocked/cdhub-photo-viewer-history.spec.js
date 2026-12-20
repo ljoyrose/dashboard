@@ -144,6 +144,11 @@ test('back on History after a Remove, the photo shows Photo removed until the re
   expect([box1.width, box1.height]).toEqual([40, 40]);    // in the thumbnail's own 40×40 space (the pretend bytes are no real image)
   await page.getByRole('button', { name: 'Report' }).click();
   await expect(page.locator('#repOut [data-ev-chg="rdg-1"]').first()).toHaveText('Photo removed');
+  // a forced print of the screen (Ctrl/⌘-P) carries the server-confirmed state, never the old photo
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('#repOut [data-ev-chg="rdg-1"]').first()).toBeVisible();
+  await expect(page.locator('a.evph[data-rid="rdg-1"]')).toHaveCount(0);
+  await page.emulateMedia({ media: 'screen' });
   // a minute on, still not in the records: Updating…, never the photo
   await page.evaluate(() => { const m = JSON.parse(sessionStorage.getItem('pe.changed')); m['rdg-1'].at -= 61000; sessionStorage.setItem('pe.changed', JSON.stringify(m)); });
   await page.reload();
@@ -241,7 +246,7 @@ test('while a photo change is not in the records yet, Print / Save as PDF waits 
   await page.locator('[data-rp-open]').click();
   await page.locator('#rpPhotos').check();
   await page.locator('#rpGo').click();
-  await expect(page.locator('#rpMsg')).toHaveText('Photo change not in the records yet. Try again in a minute.');
+  await expect(page.locator('#rpMsg')).toHaveText('Photo change updating. Print in a minute.');
   expect(await page.evaluate(() => window.PRINTED || 0)).toBe(0);
   // the records agree: the mark clears on the next read and the register prints from the records
   const links = guard.world.files.find((x) => x.name === 'BLD-links.csv');
@@ -253,4 +258,22 @@ test('while a photo change is not in the records yet, Print / Save as PDF waits 
   await page.locator('#rpGo').click();
   await expect.poll(() => page.evaluate(() => window.PRINTED || 0)).toBe(1);
   expect(await page.evaluate(() => /Photo removed|Photo moved|Updating/.test(document.body.innerText))).toBe(false);
+});
+
+// The hub draws first from this device's copy of the records, which can be older. A photo link waits for this read (or
+// opens from the copy only if the read fails), so the viewer never offers Remove or Move from out-of-date links.
+test('a photo link waits while the hub shows its device copy, opens once this read is in, and opens from the copy if the read fails @regression', async ({ page, guard }) => {
+  await world(page, guard);
+  await page.goto('cdhub/index.html#/round');
+  await expect(page.locator('#nav button[data-go]').first()).toBeVisible(LOADED);
+  await page.evaluate(() => BLDLazy.load(['photo-evidence.js']));
+  const ask = (load) => page.evaluate((l) => { Object.assign(LOAD, l); PE_ASK = { id: 'rdg-1', back: false }; roundPhotoGo(); }, load);
+  await ask({ copy: true, stale: '' });                                    // the device copy on screen, this read not in yet
+  await expect(viewer(page).locator('[data-pe-wait]')).toHaveText('Loading the photo\u2026');
+  await expect(viewer(page).locator('[data-pe-what]')).toHaveCount(0);
+  await page.evaluate(() => { Object.assign(LOAD, { copy: false, laterCopy: false, later: 'ok' }); roundPhotoGo(); });   // this read is in
+  await expect(viewer(page).getByRole('button', { name: 'Move to…' })).toBeVisible();
+  await page.evaluate(() => BLDPhotoEvidence.close());
+  await ask({ copy: true, stale: 'No answer from Drive.' });               // the read failed: the copy is the best there is
+  await expect(viewer(page).locator('[data-pe-what]')).toContainText('R1 · am · ');
 });

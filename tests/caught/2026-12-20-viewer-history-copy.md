@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A History photo link could open the viewer from the device's older copy of the records, without Remove or Move (found running the Move test) | tests/mocked/cdhub-photo-viewer-history.spec.js: a photo link waits while the hub shows its device copy, opens once this read is in, and opens from the copy if the read fails @regression |
