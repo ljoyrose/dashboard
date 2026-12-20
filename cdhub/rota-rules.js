@@ -227,8 +227,11 @@
   function newStatus(enteredBy, row, d, ctx) {
     var r = roleOf(enteredBy, d, ctx.roles);
     if (row.leave_type === 'sick') return canSeeSickness(enteredBy, d, ctx) ? 'approved' : '';
-    if (enteredBy === row.person_id && r !== 'OWNER') return 'requested';
-    return r === 'OWNER' || r === 'MANAGER' ? 'approved' : '';
+    if (enteredBy === row.person_id) return r === 'OWNER' ? 'approved' : (r ? 'requested' : '');
+    if (r !== 'OWNER' && r !== 'MANAGER') return '';
+    /* Recording someone else's holiday: it starts approved only when this person could approve it, so a manager
+       entering another manager's or the owner's holiday leaves it waiting for the owner. */
+    return canApprove(enteredBy, { person_id: row.person_id, leave_type: 'holiday', status: 'requested' }, d, ctx) ? 'approved' : 'requested';
   }
 
   /* ---------- the staff phone's own week (never colleagues, never sickness) ---------- */

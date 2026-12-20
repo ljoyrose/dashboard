@@ -159,6 +159,10 @@ test('who may edit, see sickness, and the status a new row starts with', () => {
   assert.equal(R.newStatus('p-mgr', { person_id: 'p-mgr', leave_type: 'holiday' }, day, c), 'requested');
   assert.equal(R.newStatus('p-mgr', { person_id: 'p-a', leave_type: 'holiday' }, day, c), 'approved');
   assert.equal(R.newStatus('p-own', { person_id: 'p-own', leave_type: 'holiday' }, day, c), 'approved');
+  assert.equal(R.newStatus('p-mgr', { person_id: 'p-mg2', leave_type: 'holiday' }, day, c), 'requested');   // another manager's: owner approves
+  assert.equal(R.newStatus('p-mgr', { person_id: 'p-own', leave_type: 'holiday' }, day, c), 'requested');   // the owner's: not a manager's to approve
+  assert.equal(R.newStatus('p-own', { person_id: 'p-mgr', leave_type: 'holiday' }, day, c), 'approved');
+  assert.equal(R.newStatus('p-a', { person_id: 'p-b', leave_type: 'holiday' }, day, c), '');   // staff cannot record others' leave
   assert.equal(R.newStatus('p-mgr', { person_id: 'p-a', leave_type: 'sick' }, day, c), 'approved');
   assert.equal(R.newStatus('p-a', { person_id: 'p-a', leave_type: 'sick' }, day, c), '');   // staff do not record sickness
 });
