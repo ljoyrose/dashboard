@@ -65,7 +65,10 @@
         else if (k !== force) continue;
       } else if (!k) continue;
       var cols = {}; names.forEach(function (n, i) { if (n && cols[n] == null) cols[n] = i; });
-      return { kind: k, cols: cols, heads: names.filter(Boolean), rows: rows.slice(h + 1), first: h + 2 };
+      /* the template's example rows (first cell starts EXAMPLE) are never saved: left out, their rows named in the preview */
+      var data = [], lines = [], examples = [];
+      rows.slice(h + 1).forEach(function (r, i) { if (/^EXAMPLE\b/.test(String(r[0] == null ? '' : r[0]).trim())) examples.push(h + 2 + i); else { data.push(r); lines.push(h + 2 + i); } });
+      return { kind: k, cols: cols, heads: names.filter(Boolean), rows: data, lines: lines, examples: examples, first: h + 2 };
     }
     return { kind: '', rows: rows, heads: [] };
   }
@@ -159,7 +162,7 @@
     var J = jobIndex(v), F = finders(v), have = onFile(v, J.famOf), out = [], site = [], seen = {};
     var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
     tab.rows.forEach(function (r, i) {
-      var x = { line: tab.first + i, date: (nondaily && get(r, 'done_on')) || get(r, 'date'), what: get(r, 'job') || get(r, 'job_key'), who: '', word: get(r, 'outcome'), state: 'bad', why: '', cells: cellsOf(tab, r) };
+      var x = { line: tab.lines ? tab.lines[i] : tab.first + i, date: (nondaily && get(r, 'done_on')) || get(r, 'date'), what: get(r, 'job') || get(r, 'job_key'), who: '', word: get(r, 'outcome'), state: 'bad', why: '', cells: cellsOf(tab, r) };
       var ids = { room: get(r, 'room_id'), dog: get(r, 'dog_id'), litter: get(r, 'litter_id'), item: get(r, 'item_id') };
       if (nondaily) { var tk = TARGET_KIND[low(get(r, 'target_kind'))]; if (tk && get(r, 'target_id')) ids[tk] = get(r, 'target_id'); }
       out.push(x);
@@ -214,7 +217,7 @@
     var F = finders(v), out = [], seen = {};
     var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
     tab.rows.forEach(function (r, i) {
-      var x = { line: tab.first + i, date: get(r, 'date'), what: 'Present', who: get(r, 'dog'), word: get(r, 'present'), state: 'bad', why: '', cells: cellsOf(tab, r) };
+      var x = { line: tab.lines ? tab.lines[i] : tab.first + i, date: get(r, 'date'), what: 'Present', who: get(r, 'dog'), word: get(r, 'present'), state: 'bad', why: '', cells: cellsOf(tab, r) };
       out.push(x);
       if (!x.date || !x.word) { x.state = 'blank'; x.why = 'not filled in'; return; }
       var iso = x.iso = Cal.isoOf(x.date), w = low(x.word), note = get(r, 'note');
@@ -247,7 +250,7 @@
     var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
     var lines = ['date,room,thermometer,slot,min,max,room_empty,note'];
     tab.rows.forEach(function (r, i) {
-      var x = { line: tab.first + i, date: get(r, 'date'), what: get(r, 'thermometer') || 'Room', who: get(r, 'room'), word: get(r, 'slot'), state: 'bad', why: '', cells: cellsOf(tab, r), temps: 1 };
+      var x = { line: tab.lines ? tab.lines[i] : tab.first + i, date: get(r, 'date'), what: get(r, 'thermometer') || 'Room', who: get(r, 'room'), word: get(r, 'slot'), state: 'bad', why: '', cells: cellsOf(tab, r), temps: 1 };
       out.push(x);
       if (!x.date || (!get(r, 'min') && !get(r, 'max') && !get(r, 'room_empty'))) { x.state = 'blank'; x.why = 'not filled in'; return; }
       sent.push(x);
@@ -291,7 +294,7 @@
     var where = function (r) { return r.area_id ? (roomName[r.area_id] || r.area_id) : r.off_site_kind ? 'off site (' + String(r.off_site_kind).replace(/_/g, ' ') + ')' : 'off site'; };
     tab.rows.forEach(function (r, i) {
       var dogId = get(r, 'dog_id') || get(r, 'subject_id'), roomId = get(r, 'room_id') || get(r, 'area_id');
-      var x = { line: tab.first + i, date: get(r, 'date'), what: get(r, 'room') || roomId, who: get(r, 'dog') || dogId, word: '', state: 'bad', why: '', cells: cellsOf(tab, r) };
+      var x = { line: tab.lines ? tab.lines[i] : tab.first + i, date: get(r, 'date'), what: get(r, 'room') || roomId, who: get(r, 'dog') || dogId, word: '', state: 'bad', why: '', cells: cellsOf(tab, r) };
       out.push(x);
       if (!x.date || !(get(r, 'dog') || dogId) || !(get(r, 'room') || roomId)) { x.state = 'blank'; x.why = 'not filled in'; return; }
       var iso = x.iso = Cal.isoOf(x.date);
@@ -336,7 +339,7 @@
   function plan(v, text, kind) {
     var tab = detect(text, kind);
     if (!tab.kind) return { kind: '', rows: [], error: 'The heading row was not found. A Temperatures file starts with date, room, thermometer, slot, min, max. Other missing-record files start with date and job (Daily jobs), done_on and job (Non-daily jobs), or the heading row from the Presence or Location template. Location may use last_known_room in place of room.' };
-    var p = { kind: tab.kind, name: NAMES[tab.kind], rows: [] };
+    var p = { kind: tab.kind, name: NAMES[tab.kind], rows: [], examples: tab.examples || [] };
     if (tab.kind === 'location') { if (!atLeast(v.scriptVersion, LOCATION_MIN)) p.off = LOCATION_OFF; else p.rows = locationRows(v, tab); return p; }
     if (tab.kind === 'temps' && !v.tempImport) return { kind: tab.kind, name: p.name, rows: [], error: 'The temperature import could not load. Check the connection and try again.' };
     p.rows = tab.kind === 'daily' ? jobRows(v, tab, false) : tab.kind === 'nondaily' ? jobRows(v, tab, true) : tab.kind === 'presence' ? presenceRows(v, tab) : tempRows(v, tab);
@@ -386,16 +389,20 @@
     if ((col === 'date' || col === 'done_on') && x.iso) return v.dmy ? v.dmy(x.iso) : x.iso;
     return raw;
   }
+  /** The example rows left out, by row: "Row 3 is the template's example: not imported." */
+  function exampleText(ex) {
+    return !ex || !ex.length ? '' : (ex.length === 1 ? 'Row ' + ex[0] + ' is' : 'Rows ' + ex.join(', ') + ' are') + " the template's example: not imported.";
+  }
   function previewHtml(v, p) {
-    var e = v.esc;
+    var e = v.esc, exN = exampleText(p.examples), exP = exN ? '<p class="mut" data-gaps-example>' + e(exN) + '</p>' : '';
     if (p.error) return '<p class="msg warn" data-gaps-error>' + e(p.error) + '</p>';
     if (p.off) return '<p data-gaps-kind="' + p.kind + '"><b>' + e(p.name) + '</b></p><p class="msg warn" data-gaps-off>' + e(p.off) + '</p>';
     var n = counts(p), rows = p.rows;
-    if (!rows.length) return '<p class="msg warn" data-gaps-error>No rows found under the heading row.</p>';
+    if (!rows.length) return exP + '<p class="msg warn" data-gaps-error>No rows found under the heading row' + (exN ? ' apart from the example. Add your own rows below it' : '') + '.</p>';
     var shown = rows.slice(0, PREVIEW_ROWS).concat(rows.slice(PREVIEW_ROWS).filter(function (x) { return x.state === 'bad'; }).slice(0, PROBLEM_ROWS));
     var why = Object.keys(n.why).map(function (k) { return k + ' ' + n.why[k]; }).join(' · ');
     var cols = previewCols(p);
-    return '<p data-gaps-kind="' + p.kind + '"><b>' + e(p.name) + '</b> · ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' checked. Nothing is saved until you press Import.</p>'
+    return '<p data-gaps-kind="' + p.kind + '"><b>' + e(p.name) + '</b> · ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' checked. Nothing is saved until you press Import.</p>' + exP
       + '<ul class="gaps-n" data-gaps-counts><li data-n="ready">To import: <b>' + n.ready + '</b></li><li data-n="have">Already on file: <b>' + n.have + '</b></li>'
       + '<li data-n="blank">Not filled in: <b>' + n.blank + '</b></li><li data-n="bad">Problem: <b>' + n.bad + '</b>' + (why ? ' <span class="mut" data-gaps-why>(' + e(why) + ')</span>' : '') + '</li></ul>'
       + '<style>@media(max-width:899.98px){.gaps-t thead{display:none}.gaps-t tr{display:flex;flex-wrap:wrap;gap:2px 10px;padding:6px 0;border-top:1px solid var(--line)}.gaps-t td{padding:0;overflow-wrap:anywhere}.gaps-t td:first-child::before{content:"Row "}.gaps-t td[data-col]::before{content:attr(data-col) " ";color:var(--mut,inherit)}}</style>'
@@ -409,27 +416,35 @@
       + '<button class="btn quiet" type="button" data-gaps-cancel>Cancel</button></p>';
   }
 
-  /* ---- Download a template: line 1 a plain rule (detect() leaves it out), line 2 the heading row. No example rows. */
+  /* ---- Download a template: line 1 a plain rule (detect() leaves it out), line 2 the heading row, then example rows whose
+     first cell starts EXAMPLE (20 Dec 2026, owner): they show what a filled-in row looks like and are never saved. */
   var DATES = 'date as 17/11/2026 or 2026-11-17';
   var TEMPLATES = {
     daily: { head: 'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id',
+      ex: [['EXAMPLE 17/11/2026', 'Room clean', 'Room 1', '', '', 'done']],
       rule: 'Daily jobs: one row per job and day. Needed: ' + DATES + '; job (its name or job_key); outcome (done, concern or not done - concern and not done need a note). Add room, dog or litter when the job is for one. Ids win over names.' },
     nondaily: { head: 'done_on,job,room,dog,litter,outcome,note,last_done,due_from,every_days,job_key,target_kind,target_id',
+      ex: [['EXAMPLE 17/11/2026', 'Nail trim', '', 'ANIMAL_A', '', 'concern', 'Split nail, checked']],
       rule: 'Non-daily jobs: one row per job done. Needed: done_on (' + DATES + '); job (its name or job_key); outcome (done, concern or not done - concern and not done need a note). Add room, dog or litter when the job is for one, or target_kind (room, dog or litter) and target_id. Ids win over names.' },
     itemjobs: { head: 'date,job,item,outcome,note,job_key,item_id',
+      ex: [['EXAMPLE 17/11/2026', 'Bed wash', '12', 'done']],
       rule: 'Item jobs: one row per job, item and day. Needed: ' + DATES + '; job (its name or job_key); item (its number or name, or item_id); outcome (done, concern or not done - concern and not done need a note). The item must be the kind the job is for. Ids win over names.' },
     presence: { head: 'date,room,dog,present,note,dog_id,room_id',
+      ex: [['EXAMPLE 17/11/2026', 'Room 1', 'ANIMAL_A', 'not here', 'At the vet']],
       rule: 'Presence: one row per dog and day. Needed: ' + DATES + '; dog; present (present or not here - not here needs a note). Ids win over names.' },
     temps: { head: 'date,room,thermometer,slot,min,max,room_empty,note,room_id,thermometer_id',
+      ex: [['EXAMPLE 17/11/2026', 'Room 1', '', 'day', '16.5', '21.0'], ['EXAMPLE 17/11/2026', 'Room 2', '', 'overnight', '', '', 'yes']],
       rule: 'Temperatures: one row per room, thermometer and slot. Needed: ' + DATES + '; room (its code); slot (overnight or day); min and max in degrees C (e.g. 18.5), or room_empty yes. Name the thermometer when the room has more than one. Ids win over names.' },
     location: { head: 'date,dog,room,note,last_known_room,dog_id,room_id',
+      ex: [['EXAMPLE 17/11/2026', 'ANIMAL_A', 'Room 1']],
       rule: 'Location: one row per dog and day it was in a room. Needed: ' + DATES + '; dog; room. Ids win over names.' }
   };
   /** {name, file, text} for one tab's template (by kind, or by its button's name), or null. Built only when the owner presses. */
   function template(kind) {
     for (var k in NAMES) if (NAMES[k] === kind) kind = k;
     var t = TEMPLATES[kind]; if (!t) return null;
-    return { name: NAMES[kind], file: 'import-' + NAMES[kind].toLowerCase().replace(/[^a-z]+/g, '-') + '.csv', text: q(t.rule) + '\r\n' + t.head + '\r\n' };
+    var one = sp().one.replace(/^./, function (c) { return c.toUpperCase(); });   // the example's placeholder name, in the hub's species word
+    return { name: NAMES[kind], file: 'import-' + NAMES[kind].toLowerCase().replace(/[^a-z]+/g, '-') + '.csv', text: q(t.rule) + '\r\n' + t.head + '\r\n' + (t.ex || []).map(function (r) { return r.map(function (c) { return q(c === 'ANIMAL_A' ? one + ' A' : c); }).join(','); }).join('\r\n') + '\r\n' };
   }
 
   /** The page's Download a template buttons: saves the CSV made here (nothing fetched or kept) and says what was saved. */
@@ -462,5 +477,5 @@
         (bad.length ? ' ' + bad.slice(0, 20).join('; ') + (bad.length > 20 ? '; and ' + (bad.length - 20) + ' more' : '') + '.' : '') };
   }
 
-  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, template: template, download: download, mark: mark, outcome: outcome, KINDS: Object.keys(TEMPLATES), LOCATION_OFF: LOCATION_OFF, LOCATION_MIN: LOCATION_MIN, atLeast: atLeast };
+  return { exampleText: exampleText, detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, template: template, download: download, mark: mark, outcome: outcome, KINDS: Object.keys(TEMPLATES), LOCATION_OFF: LOCATION_OFF, LOCATION_MIN: LOCATION_MIN, atLeast: atLeast };
 }));

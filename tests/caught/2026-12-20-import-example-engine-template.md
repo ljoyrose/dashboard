@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Import templates had no example row, so staff could not see which words a column takes (done, not yes or true). Each template now has an EXAMPLE row that is never imported | node test in tests/gaps-import/example-row.test.js: every record-type template has an EXAMPLE row that check() leaves out @regression |

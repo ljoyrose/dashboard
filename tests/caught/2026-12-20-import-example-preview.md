@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Import templates had no example row, so staff could not see which words a column takes (done, not yes or true). Each template now has an EXAMPLE row that is never imported | playwright test in tests/mocked/cdhub-gaps-import.spec.js: Import a downloaded template with its EXAMPLE row kept: the example is named @regression |
