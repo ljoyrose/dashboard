@@ -333,3 +333,11 @@ test('History: with saved scores switched on, a score saved for a date replaces 
   View.open('');
   assert.match(html, /data-bb-hist="2026-01-05"[\s\S]*?7 of 15, saved/);
 });
+
+test('section card headers keep rounded corners on hover, click and keyboard focus (20 Dec 2026)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'breed-better', 'hub-view.js'), 'utf8');
+  // the header takes the card's radius always, not only while hovered, so its outline is never square inside a rounded card
+  assert.match(src, /\.bb-band>summary,\.bb-infobox>summary\{border-radius:inherit\}/);
+  assert.match(src, /\.bb-band>summary:hover,\.bb-band>summary:focus-visible,\.bb-band>summary:active\{outline:1px solid var\(--hc\);outline-offset:-1px\}/);
+  assert.match(src, /\.bb-showdone>summary\{border-radius:var\(--radius\)\}/);
+});
