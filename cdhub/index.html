@@ -544,9 +544,9 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
  .tmp{display:block}
  .tslot{--tp:64px;display:grid;grid-template-columns:2.5em 5.5em 5.5em 5.5em minmax(0,1fr) var(--tp);column-gap:8px;row-gap:2px;align-items:center}
  .tslot+.tslot{margin-top:8px}
- .tslot>.sl{grid-area:1/1}.tslot>.tmin{grid-area:1/2}.tslot>.tmax{grid-area:1/3}.tslot>.tact{grid-area:1/4;display:flex;min-width:0;align-self:stretch}
+ .tslot>.sl{grid-area:1/1}.tslot>.tbx:nth-child(2){grid-area:1/2}.tslot>.tbx:nth-child(3){grid-area:1/3}.tslot>.tact{grid-area:1/4;display:flex;min-width:0;align-self:stretch}
  .tslot input{min-width:0;padding:0 8px}
- .tslot input.tmin,.tslot input.tmax{background-repeat:no-repeat;background-position:right 8px center;background-size:auto 1em;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='12'%3E%3Ctext x='0' y='11' font-size='12' fill='%23767670' font-family='sans-serif'%3E%C2%B0C%3C/text%3E%3C/svg%3E");padding-right:30px}
+ .tbx{position:relative;min-width:0}.tbx>input{width:100%;padding-right:30px}.tbx::after{content:"\B0 C";position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:var(--fs-small);pointer-events:none}
  #main .tact>.btn{flex:1;min-width:0;padding:0 4px}
  .tslot>.tmsg,.tpw{grid-column:2/6;min-width:0;min-height:20px;line-height:20px;overflow-wrap:anywhere}.tslot>.tmsg{grid-row:2}.tpw{grid-row:3;grid-column:2/-1;font-size:var(--fs-small)}
  /* AMEND HAS THE WHOLE ROW (the owner 2 Dec 2026, a folding phone: after Amend the max box was a sliver at the card edge and
@@ -569,7 +569,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
    side, then status and photo. 2 Dec 2026: at 600px the one-line row left the status about 24px and Empty stood 43px wide. */
 @media screen and (max-width:719px){
  .tslot{grid-template-columns:repeat(3,minmax(0,5.5em)) minmax(0,1fr) var(--tp);column-gap:6px}
- .tslot>.sl{grid-area:1/1/2/-1}.tslot>.tmin{grid-area:2/1}.tslot>.tmax{grid-area:2/2}.tslot>.tact{grid-area:2/3}
+ .tslot>.sl{grid-area:1/1/2/-1}.tslot>.tbx:nth-child(2){grid-area:2/1}.tslot>.tbx:nth-child(3){grid-area:2/2}.tslot>.tact{grid-area:2/3}
  .tphoto>:not(.tpw){grid-column:5;grid-row:2/4}
  .tslot>.tmsg{grid-column:1/5;grid-row:3}.tpw{grid-column:1/-1;grid-row:4}.tslot>.tmsg.tmsg-amend{grid-column:1/-1;grid-row:4}.tslot:has(.tmsg-amend) .tpw{grid-row:5}
 }
@@ -6356,8 +6356,8 @@ function roundTempHtml(aid,label,sel,date,k){
         return ' <span class="pill no" title="'+esc(act)+'">'+(v==='low'?'below band':'above band')+'</span>'
           +(act?' <span class="mut">'+esc(act)+'</span>':''); };
       return '<div class="tslot" data-slot="'+slot+'"><span class="sl">'+slot+'</span>'
-       +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
-       +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
+       +'<span class="tbx"><input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'"></span>'
+       +'<span class="tbx"><input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'"></span>'
        +'<span class="tact">'+(t.at?(!t.empty&&t.id&&sinkGoogle()?'<button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':''):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>')+'</span>'
        +roundPhotoCtl(aid,slot,th,date,t)
        +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved'):'')+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+'</span></div>'; }).join('')
