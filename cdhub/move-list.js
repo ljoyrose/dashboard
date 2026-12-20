@@ -21,7 +21,7 @@ function movePickerHtml(fromId, dogId){
  var d=CD._byId[dogId], rooms=spaceCabins(fromId,dogId), size=d&&d.sizeWord?d.sizeWord:'dog';
  /* Heading: tapping a dog's name opens this list; without a label it read as a stray section (the owner 30 Nov) */
  var head='<p class="movehead"><b>Move '+esc((d&&d.name)||dogId)+' to:</b>'
-  +(d?' <a class="cb" href="#/dogs/'+esc(dogId)+'" data-move-card="'+esc(dogId)+'">Open '+esc(shownDogName(d)||'the dog')+'\u2019s card</a>':'')+'</p>';   /* the dog's card one tap away (1 Dec 2026, no dead ends) */
+  +(d?' <a class="cb" href="#/dogs/'+esc(dogId)+'" data-move-card="'+esc(dogId)+'">Open '+esc(shownDogName(d)||'the '+dogWord(1))+'\u2019s card</a>':'')+'</p>';   /* the dog's card one tap away (1 Dec 2026, no dead ends) */
  /* Off-site: a new occupancy_out row, as on the staff page; only for a dog that is in a cabin now */
  var offBtn=d&&d.room&&!d.off?'<button type="button" class="cb" data-move-off="'+esc(dogId)+'">Off-site</button>':'';
  if(!rooms.length) return '<div class="movepick" data-move-panel>'+head+'<p class="mut">No cabin has space</p>'+offBtn+'<button type="button" class="cb" data-move-cancel>Close</button><span class="mut" data-move-msg></span></div>';
