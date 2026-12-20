@@ -4469,11 +4469,12 @@ function galleryRetile(li,f,mainId,dates,ended,lite){
 }
 /* the BB animal header shows the same main photo: changed in place after Make main, Remove or a first photo */
 function bbHeadPhotoSync(dog,ph){
- var h=document.querySelector('.bb-dhead[data-bb-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"]'), box=h&&h.querySelector('.bb-dpic'); if(!box) return;
+ var h=document.querySelector('.bb-dhead[data-bb-dog="'+(window.CSS&&CSS.escape?CSS.escape(dog):dog)+'"]'), box=h&&(h.querySelector('.bb-ph-big .bb-pic')||h.querySelector('.bb-dpic')); if(!box) return;
  var id=cardPhotoId(CD._byId[dog]||{id:dog},ph), img=box.querySelector('img.dogphoto');
  if(!id){ if(img) img.remove(); return; }
  if(img&&img.getAttribute('data-photo-id')===id) return;
- if(!img){ var s=document.createElement('span'); s.className='bb-dpic'; img=document.createElement('img'); img.className='dogphoto off'; img.alt=''; img.setAttribute('referrerpolicy','no-referrer'); s.appendChild(img); box.replaceWith(s); }
+ if(!img){ img=document.createElement('img'); img.className='dogphoto off'; img.alt=''; img.setAttribute('referrerpolicy','no-referrer');
+  if(box.classList.contains('bb-pic')) box.appendChild(img); else { var s=document.createElement('span'); s.className='bb-dpic'; s.appendChild(img); box.replaceWith(s); } }
  img.setAttribute('data-photo-id',id);
  if(memShow(img,id)) return;
  loadGalleryThumb(img);
