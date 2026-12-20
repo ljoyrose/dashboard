@@ -70,3 +70,16 @@ test('temperature history for one room: only that room is shown, Back returns to
   await expect(page.locator('a[data-back]')).toHaveCount(0);
   await expect(page.locator('a.btn[href="./index.html#/round"]')).toHaveText('Back to the round');
 });
+
+test('temperature history for one room: another room\'s flagged reading (min above max) does not colour the calendar @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, guard);
+  const f = guard.world.files.find((x) => x.name === 'BLD-area_reading.csv');
+  f.content = READINGS + 'rdg-2,area-r2,2026-01-05T09:00:00Z,2026-01-05T00:00:00+00:00,40.0,30.0,,camera,\n'; f.size = String(f.content.length);
+  await page.goto('cdhub/history.html?all');
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  expect(await page.evaluate(() => areaStatus('2026-01-05'))).not.toBe('ok');   // all rooms: R2 is flagged
+  await page.goto('cdhub/history.html?one#room=area-r1&back=%2Fround');
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  expect(await page.evaluate(() => areaStatus('2026-01-05'))).toBe('ok');   // R1 only: within its limit
+});

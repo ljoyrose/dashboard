@@ -38,3 +38,17 @@ test('a room: each dog has Open card, Temperature history opens that room only a
   const rooms = await page.locator('#main .card[data-area] a[data-thist]').evaluateAll((as) => as.map((a) => [a.closest('[data-area]').getAttribute('data-area'), a.getAttribute('href')]));
   expect(rooms).toEqual([[areaId, `./history.html#room=${encodeURIComponent(areaId)}&back=%2Fround`]]);   // only a room with a thermometer
 });
+
+test('The round: a temperature-only place (a corridor) also links to its own history @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await page.evaluate(() => {
+    CD.areas = CD.areas.concat([{ id: 'area-c', code: 'Corridor 1', cabin: 'Corridor 1', group_sort: '9' }]);
+    CD.req = (CD.req || []).concat([{ need_type: 'room.no_dogs', target_table: 'area', target_id: 'area-c', from_date: '2020-01-01', to_date: '' },
+      { need_type: 'room.in_use', target_table: 'area', target_id: 'area-c', from_date: '2020-01-01', to_date: '' }]);
+    T['BLD-thermometer.csv'] = [{ id: 'th-c', name: 'Pretend C', area_id: 'area-c' }];
+    go('round');
+  });
+  await expect(page.locator('#main .card[data-temp-only][data-area="area-c"] a[data-thist="area-c"]')).toHaveAttribute('href', './history.html#room=area-c&back=%2Fround');
+});

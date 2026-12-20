@@ -5791,6 +5791,7 @@ function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
   +(lim?'<div class="mut" data-temp-limit>'+lim+'</div>':'')
   +'<div class="filt" style="margin:4px 0 0"><a class="cb" href="#/round" data-round-focus="'+esc(aid)+'" data-round-what="temp">Add reading</a> <a class="cb" href="'+tHistHref(aid,'/areas/'+aid)+'" data-thist="'+esc(aid)+'">Temperature history</a></div></div>'; }
 /* Temperature history for one room; Back returns to where it was opened (owner OK 20 Dec 2026) */
+function roundHistLink(aid){ return '<div class="filt" style="margin:4px 0 0"><a class="cb" href="'+tHistHref(aid,'/round')+'" data-thist="'+esc(aid)+'">Temperature history</a></div>'; }
 function tHistHref(aid,back){ return './history.html#room='+encodeURIComponent(aid)+'&back='+encodeURIComponent(back); }
 /* "Add a dog" / "Add reading" on a room (1 Dec 2026, no dead ends): open the round at that room's card, ready to type */
 var ROUND_FOCUS=null;
@@ -6421,13 +6422,13 @@ function pageRound(){
        return (roomR.alternatives?('Takes '+esc(roomR.alternatives)+' · '):'')+sel.length+' here';
      })()
    +(over?' <button type="button" class="pill no" data-over-move="'+esc(aid)+'">over its limit</button>':'')+'</div>'
-   +(roundThermos(aid,date).length?'<div class="filt" style="margin:4px 0 0"><a class="cb" href="'+tHistHref(aid,'/round')+'" data-thist="'+esc(aid)+'">Temperature history</a></div>':'')
+   +(roundThermos(aid,date).length?roundHistLink(aid):'')
    +'</div>';
  });
  h+='</div>';
  var only=roundTempOnly(date);
  if(only.length) h+='<h3 class="rtonly">Temperature only</h3>'+only.map(function(a){ var k=roundKey(date,a.id);
-   return '<div class="card" data-area="'+esc(a.id)+'" data-temp-only=""><h4>'+esc(a.code||a.id)+'</h4>'+roundTempHtml(a.id,a.code||a.id,[],date,k)+'</div>'; }).join('');
+   return '<div class="card" data-area="'+esc(a.id)+'" data-temp-only=""><h4>'+esc(a.code||a.id)+'</h4>'+roundTempHtml(a.id,a.code||a.id,[],date,k)+roundHistLink(a.id)+'</div>'; }).join('');
  return h;
 }
 function ageDays(iso,onISO){ if(!iso||!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;

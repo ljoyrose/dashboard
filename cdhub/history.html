@@ -878,7 +878,7 @@ function areaStatus(isoDate){
 function areaStatusNow(isoDate){
   var dayAreas=AREA_DAYS[isoDate];
   if(!dayAreas||!Object.keys(dayAreas).length)return'';
-  var st=Object.keys(dayAreas).map(function(aid){ return areaStatusForArea(dayAreas[aid],isoDate,aid); });
+  var st=Object.keys(dayAreas).filter(function(aid){ return !ONLY_ROOM||unitArea(aid)===ONLY_ROOM; }).map(function(aid){ return areaStatusForArea(dayAreas[aid],isoDate,aid); });   /* one room: only its readings colour a day */
   return st.indexOf('flag')>=0?'flag':st.indexOf('warn')>=0?'warn':'ok';
 }
 /* ---- Month report (the owner 20 Nov 2026): one month, all rooms or one, ready to save as a PDF (the browser's own
