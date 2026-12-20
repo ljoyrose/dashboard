@@ -55,7 +55,7 @@ function openOverMove(fromId, near){
 }
 
 
-function movePage(){ return location.hash.replace(/^#\//,'').split('/')[0]||'areas'; }
+function movePage(){ return location.hash.replace(/^#\//,'').split(/[/?]/)[0]||'areas'; }
 /* a move waiting (approval, or kept to send later) keeps its line on every redraw; a page other than its own (q) or the one
    last shown (seen) ends it */
 function moveNote(pg){ var n=MOVE_NOTE; if(!n) return; var p=typeof pg==='string'?pg:movePage();
@@ -80,7 +80,7 @@ async function applyDogMove(dogId, toId, msgEl, undo){
  occ.push({id:r.result.id||'',subject_id:dogId,area_id:toId,moved_in:date,moved_out:'',classification:(prev&&prev.classification)||'',off_site_kind:''});   /* rooms list dogs from these rows: shown in its new room at once, as The round does */ k=roundKey(date,toId), cur=ROUND[k]||(ROUND[k]={areaId:toId,date:date,access:''});
  cur.subjects=(cur.subjects||[]).filter(function(x){ return x!==dogId; }).concat([dogId]);
  Object.keys(ROUND).forEach(function(kk){ var o=ROUND[kk]; if(o!==cur&&o.date===date&&o.subjects) o.subjects=o.subjects.filter(function(x){ return x!==dogId; }); });
- var page=(location.hash.replace(/^#\//,'').split('/')[0]||'areas');
+ var page=movePage();
  if(page==='round') CD._roundMsg={area:toId,text:said};
  CD._moved={id:dogId,text:said};   /* the dog card shows the tick after it redraws */
  var mh=msgEl&&msgEl.closest('[data-move-host]');
@@ -104,7 +104,7 @@ async function applyDogOff(dogId, msgEl){
  if(d){ d.area_id=''; d.room=''; d.off='temporary'; d.where='off site \u2014 temporary'; }
  (T['BLD-occupancy.csv']||(T['BLD-occupancy.csv']=[])).push({id:r.result.id||'',subject_id:dogId,area_id:'',moved_in:date,moved_out:'',off_site_kind:'temporary'});   /* leaves its room at once */
  Object.keys(ROUND).forEach(function(kk){ var o=ROUND[kk]; if(o.date===date&&o.subjects) o.subjects=o.subjects.filter(function(x){ return x!==dogId; }); });
- var page=(location.hash.replace(/^#\//,'').split('/')[0]||'areas');
+ var page=movePage();
  go(page==='dogs'?'dogs':(page==='round'?'round':'areas'), false);
 }
 
