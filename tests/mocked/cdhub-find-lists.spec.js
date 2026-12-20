@@ -13,6 +13,7 @@ test.describe('CD Hub: find and sort on Areas and Do', () => {
     await signIn(page);
     await page.evaluate(() => go('areas'));
     const cards = page.locator('[data-find-of="areas"] [data-room]');
+    await expect(cards.first()).toBeVisible();   // Areas loads area-walk.js on its first open
     const all = await cards.count();
     expect(all).toBeGreaterThan(1);
     const box = page.locator('[data-find-in="areas"]');

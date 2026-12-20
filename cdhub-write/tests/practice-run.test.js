@@ -227,6 +227,8 @@ const MANUAL = {
   finding: 'owner-only table, off until TABLE_ON_finding (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   credential: 'owner-only table, off until TABLE_ON_credential (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
   credential_version: 'owner-only table, off until TABLE_ON_credential_version (29 Nov 2026); covered by tests/inspection-credential-save.test.js',
+  duty_assignment: 'rota table, owner and rota managers only, off until TABLE_ON_duty_assignment (20 Dec 2026); covered by tests/rota-tables.test.js',
+  leave: 'holiday and sickness, off until TABLE_ON_leave (20 Dec 2026); covered by tests/rota-tables.test.js',
   fit_to_breed: 'owner-only table, off until TABLE_ON_fit_to_breed (29 Nov 2026); covered by tests/fit-to-breed-save.test.js',
   staff: 'proposed table: refused whatever its switch says (tested below)',
   parties: 'proposed table (BLD schema v2, 15 Nov 2026): refused whatever its switch says (tests/schema-v2.test.js)',
@@ -351,6 +353,7 @@ test('status=1: no side effects (no waiting move applied, no file written) and e
   assert.deepEqual(changed(s1, sums(env)), []); assert.equal(env.writes.length, w1);
   assert.ok(!env.text('BLD-occupancy.csv').includes('occ-test-x'), 'a GET applied nothing');
   delete env.cache['moves:none'];   // a row added by hand waits for the 15-minute mark to run out (Web.gs ROOM MOVES ONLY WHEN SOME WAIT)
+  // 1.5.103 R1 (18 Dec 2026; allowed by the owner 19 Dec 2026): that mark now lives 6 hours; removing it stands for it running out
   post(env, { table: 'occupancy', action: 'add', code: env.codes.staff, fields: { subject_id: 'sub-test-e', area_id: 'area-t1' } });   // any save
   assert.ok(env.text('BLD-occupancy.csv').includes('occ-test-x'), 'the next save applied it');
 });

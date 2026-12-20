@@ -19,7 +19,7 @@ const RULES = {
   words: {
     never: [/\bOK\b/, /In range/i, /Out of range/i, /Submitted/i, /camera/i, /typed/i, /photo/i, /corrected/i,
       /taken by/i, /entered by/i, /Feels like/i, /Max °C/, /Min °C/, /\bactual\b/i, /source/i],
-    roomLine: /^[^·]+ · (AM (\d+\.\d–\d+\.\d( ✓)?|missed|due))?( · )?(PM (\d+\.\d–\d+\.\d( ✓)?|missed|due))?/,
+    indoorCell: /^(\d+\.\d–\d+\.\d( ✓)?|due|empty|–)$/,
     outsideLine: /^-?\d+(\.\d)? \/ -?\d+(\.\d)? °C(, rain \d+(\.\d)? mm)?$/,
     dayTitle: /^\d{1,2} [A-Z][a-z]{2} \d{4}$/,   // 2 Mar 2026
   },
@@ -134,10 +134,15 @@ test('information: one short line per room, a tick inside the limit, the unit on
   await expect(drill.locator('#d-title')).toHaveText('5 Jan 2026');
   await expect(drill.locator('#d-out')).toHaveText('5.3 / -1.9 °C, rain 0 mm');
   await expect(drill.locator('#d-out')).toHaveText(RULES.words.outsideLine);
-  const lines = drill.locator('.rl');
-  await expect(lines).toHaveText(['R1 · AM 12.0–15.0 ✓ · PM 12.5–16.0 ✓', 'R2 · AM 12.0–15.0 ✓ · PM 12.5–16.0 ✓', 'R3 · AM 12.0–15.0 ✓ · PM 12.5–16.0 ✓', 'R4 · AM 12.0–15.0 ✓ · PM 12.5–16.0 ✓']);   // the owner 18 Nov 2026: no "(retired …)" in the calendar
-  for (const t of await lines.allTextContents()) { expect(t).toMatch(RULES.words.roomLine); expect(t).not.toContain('°C'); }
+  // 20 Dec 2026 (owner, "Indoors is tidier"): one Indoors table, no Rooms tiles; the header says AM and PM once.
+  const lines = drill.locator('tr.irow');
+  await expect(lines.locator('td:first-child')).toHaveText(['R1', 'R2', 'R3', 'R4']);   // the owner 18 Nov 2026: no "(retired …)" in the calendar
+  await expect(lines.locator('[data-slot="am"]')).toHaveText(Array(4).fill('12.0–15.0 ✓'));
+  await expect(lines.locator('[data-slot="pm"]')).toHaveText(Array(4).fill('12.5–16.0 ✓'));
+  for (const t of await lines.locator('[data-slot]').allTextContents()) { expect(t).toMatch(RULES.words.indoorCell); expect(t).not.toContain('°C'); }
   await expect(drill.getByText('Indoors °C')).toHaveCount(1);
+  await expect(drill.getByText('Rooms', { exact: true })).toHaveCount(0);
+  await expect(drill.locator('.rl')).toHaveCount(0);
   for (const view of ['The round', 'Heat map', 'Year strip', 'Month cards', 'Report']) {
     if (await page.locator('#drill .dclose').isVisible()) await page.locator('#drill .dclose').click();
     await page.getByRole('button', { name: view }).click();
@@ -204,18 +209,18 @@ test('audit: each day matches its rows; a slot with no reading is blank, never m
   }
 
   await openDay(page, '2026-01-06');
-  await expect(page.locator('#drill .rl', { hasText: 'R2' })).toContainText('AM 14.0–27.0');
-  await expect(page.locator('#drill .rl', { hasText: 'R2' }).locator('.warn')).toHaveCount(0);
-  await expect(page.locator('#drill .rl', { hasText: 'R2' }).locator('.cool-act')).toContainText('over the limit: cooling action');
-  await expect(page.locator('#drill .rl', { hasText: 'R2' })).toContainText('AM what was done: Fan on, door open');
+  await expect(page.locator('#drill tr.irow', { hasText: 'R2' }).locator('[data-slot="am"]')).toContainText('14.0–27.0');
+  await expect(page.locator('#drill tr.irow', { hasText: 'R2' }).locator('.warn')).toHaveCount(0);
+  await expect(page.locator('#drill tr.irow', { hasText: 'R2' }).locator('.cool-act')).toContainText('over the limit: cooling action');
+  await expect(page.locator('#drill tr.irow', { hasText: 'R2' }).locator('[data-slot="am"]')).toContainText('What was done: Fan on, door open');
   await page.locator('#drill .dclose').click();
   await openDay(page, '2026-01-10');
-  await expect(page.locator('#drill .rl', { hasText: 'R1' })).toContainText('PM 9.0–14.0');
-  await expect(page.locator('#drill .rl', { hasText: 'R1' })).not.toContainText('what was done');
+  await expect(page.locator('#drill tr.irow', { hasText: 'R1' }).locator('[data-slot="pm"]')).toContainText('9.0–14.0');
+  await expect(page.locator('#drill tr.irow', { hasText: 'R1' })).not.toContainText(/what was done/i);
   await page.locator('#drill .dclose').click();
   await openDay(page, '2026-01-07');
-  await expect(page.locator('#drill .rl', { hasText: 'R3' })).not.toContainText('missed');
-  await expect(page.locator('#drill .rl', { hasText: 'R3' }).locator('.warn')).toHaveCount(0);
+  await expect(page.locator('#drill tr.irow', { hasText: 'R3' })).not.toContainText('missed');
+  await expect(page.locator('#drill tr.irow', { hasText: 'R3' }).locator('.warn')).toHaveCount(0);
   await page.locator('#drill .dclose').click();
 
   // The retired room is never missed after its last reading (10/01).
@@ -297,14 +302,14 @@ test('audit: Room empty is covered, never missed; an outside reading in an empty
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   await page.locator('.yr-btn[data-yr="2026"]').click();
   await openDay(page, '2026-01-07');
-  await expect(page.locator('#drill .rl', { hasText: 'R3' })).toContainText('PM empty');
-  await expect(page.locator('#drill .rl', { hasText: 'R3' }).locator('.warn')).toHaveCount(0);
+  await expect(page.locator('#drill tr.irow', { hasText: 'R3' }).locator('[data-slot="pm"]')).toContainText('empty');
+  await expect(page.locator('#drill tr.irow', { hasText: 'R3' }).locator('.warn')).toHaveCount(0);
   await page.locator('#drill .dclose').click();
   expect((await day(page, '2026-01-07').getAttribute('class')).split(' ')[1]).toBe('allok');   // the only gap was an empty room
   await openDay(page, '2026-01-08');
-  await expect(page.locator('#drill .rl', { hasText: 'R1' }).locator('.warn').first()).toHaveText('AM 8.0–14.0 · Room empty');
-  await expect(page.locator('#drill .rl', { hasText: 'R1' })).not.toContainText('what was done');
-  await expect(page.locator('#drill .rl', { hasText: 'R2' })).toContainText('AM 12.0–15.0 ✓ (empty)');
+  await expect(page.locator('#drill tr.irow', { hasText: 'R1' }).locator('.warn').first()).toHaveText('8.0–14.0 · Room empty');
+  await expect(page.locator('#drill tr.irow', { hasText: 'R1' })).not.toContainText(/what was done/i);
+  await expect(page.locator('#drill tr.irow', { hasText: 'R2' }).locator('[data-slot="am"]')).toContainText('12.0–15.0 ✓ (empty)');
   await page.locator('#drill .dclose').click();
   const want = expected();
   await page.getByRole('button', { name: 'Month cards' }).click();
@@ -325,12 +330,12 @@ test('audit: a room marked empty by a room.empty row shows empty AM and PM, its 
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   await page.locator('.yr-btn[data-yr="2026"]').click();
   await openDay(page, '2026-01-10');   // R1 had 11.0-15.0 and 9.0-14.0 (outside) that day
-  const r1 = page.locator('#drill .rl', { hasText: 'R1' });
-  await expect(r1).toContainText('AM empty');
-  await expect(r1).toContainText('PM empty');
+  const r1 = page.locator('#drill tr.irow', { hasText: 'R1' });
+  await expect(r1.locator('[data-slot="am"]')).toContainText('empty');   // empty all day: said under AM and under PM
+  await expect(r1.locator('[data-slot="pm"]')).toContainText('empty');
   await expect(r1).not.toContainText(/\d+\.\d/);
   await expect(r1.locator('.warn')).toHaveCount(0);
-  await expect(page.locator('#drill .rl', { hasText: 'R2' })).toContainText('AM 12.0–15.0 ✓');   // other rooms unchanged
+  await expect(page.locator('#drill tr.irow', { hasText: 'R2' }).locator('[data-slot="am"]')).toContainText('12.0–15.0 ✓');   // other rooms unchanged
   await page.locator('#drill .dclose').click();
   expect((await day(page, '2026-01-10').getAttribute('class')).split(' ')[1]).toBe('allok');   // R1's outside reading is hidden
   // 8 Jan: no reading anywhere. A day with nothing to open is not a button; it is never marked missed.
@@ -412,14 +417,14 @@ test('audit: a room holding a puppy under 4 weeks is judged by the puppy band th
   await openDay(page, '2026-01-05');
   // Temps A (the owner 17 Nov 2026): R1 holds a 4-day-old puppy. The room is judged on the adult row (12.0–15.0 is in);
   // 26–28 is for the bed spot, and with no bed spot reading the slot says so - never outside.
-  const r1 = page.locator('#drill .rl', { hasText: 'R1' });
+  const r1 = page.locator('#drill tr.irow', { hasText: 'R1' });
   await expect(r1.locator('.warn')).toHaveCount(0);
-  await expect(r1).toContainText('AM 12.0–15.0 ✓');
+  await expect(r1.locator('[data-slot="am"]')).toContainText('12.0–15.0 ✓');
   await expect(r1.locator('.cool-act')).toHaveCount(0);   // the owner 18 Nov 2026: no "bed spot not recorded" words
   await expect(r1).not.toContainText('bed spot not recorded');
   // R2 has no dogs: the adult band, 12.0–15.0 is in
-  await expect(page.locator('#drill .rl', { hasText: 'R2' })).toContainText('AM 12.0–15.0 ✓');
-  await expect(page.locator('#drill .rl', { hasText: 'R2' }).locator('.warn')).toHaveCount(0);
+  await expect(page.locator('#drill tr.irow', { hasText: 'R2' }).locator('[data-slot="am"]')).toContainText('12.0–15.0 ✓');
+  await expect(page.locator('#drill tr.irow', { hasText: 'R2' }).locator('.warn')).toHaveCount(0);
   await page.locator('#drill .dclose').click();
   // A bed spot reading is judged on the puppy row: 24.5 is below 26 (outside), 27.0 is inside.
   const spotRows = 'id,area_id,taken_at,period_start,min_c,max_c,spot_c,read_method\n'
@@ -430,10 +435,10 @@ test('audit: a room holding a puppy under 4 weeks is judged by the puppy band th
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   await page.locator('.yr-btn[data-yr="2026"]').click();
   await openDay(page, '2026-01-07');
-  const s1 = page.locator('#drill .rl', { hasText: 'R1' });
-  await expect(s1.locator('.warn').first()).toHaveText('AM 12.0–15.0 · bed spot 24.5 below the puppy limit');
-  await expect(s1).toContainText('PM 12.0–15.0 ✓');
-  await expect(s1).not.toContainText('PM 12.0–15.0 ✓ · puppies: bed spot not recorded');
+  const s1 = page.locator('#drill tr.irow', { hasText: 'R1' });
+  await expect(s1.locator('.warn').first()).toHaveText('12.0–15.0 · bed spot 24.5 below the puppy limit');
+  await expect(s1.locator('[data-slot="pm"]')).toContainText('12.0–15.0 ✓');
+  await expect(s1.locator('[data-slot="pm"]')).not.toContainText('12.0–15.0 ✓ · puppies: bed spot not recorded');
 });
 
 test('audit: a reading with max lower than min is flagged, even when both figures are inside the limit', async ({ page, guard }) => {
@@ -451,10 +456,10 @@ test('audit: a reading with max lower than min is flagged, even when both figure
   await page.locator('.yr-btn[data-yr="2026"]').click();
   expect((await day(page, '2026-01-05').getAttribute('class')).split(' ')[1]).toBe('warn');
   await openDay(page, '2026-01-05');
-  const r1 = page.locator('#drill .rl', { hasText: 'R1' });
-  await expect(r1.locator('.warn').first()).toHaveText('AM 22.0–18.0 · max lower than min');
-  await expect(r1).toContainText('PM 12.5–16.0 ✓');
-  await expect(r1).not.toContainText('AM 22.0–18.0 ✓');
+  const r1 = page.locator('#drill tr.irow', { hasText: 'R1' });
+  await expect(r1.locator('.warn').first()).toHaveText('22.0–18.0 · max lower than min');
+  await expect(r1.locator('[data-slot="pm"]')).toContainText('12.5–16.0 ✓');
+  await expect(r1.locator('[data-slot="am"]')).not.toContainText('22.0–18.0 ✓');
   const dir = process.env.MINMAX_SHOTS_DIR || test.info().outputDir;
   fs.mkdirSync(dir, { recursive: true });
   await page.locator('#drill').screenshot({ path: path.join(dir, 'history-swapped.png') });
@@ -530,12 +535,12 @@ test('audit: July and August indoor days colour from the readings; outside-limit
   });
   expect(drillBox.radius).not.toBe('0px');
   expect(drillBox.border).toBe('1px');
-  const outLine = page.locator('#drill .rl', { hasText: 'R1' }).locator('.warn').first();
-  await expect(outLine).toHaveText('AM 8.5–22.0');
+  const outLine = page.locator('#drill tr.irow', { hasText: 'R1' }).locator('.warn').first();
+  await expect(outLine).toHaveText('8.5–22.0');
   await expect(outLine).not.toHaveClass(/\bmiss\b/);
-  await expect(page.locator('#drill')).not.toContainText('what was done');
+  await expect(page.locator('#drill')).not.toContainText(/what was done/i);
   await expect(page.locator('#drill')).not.toContainText('(from');
-  const rowFrame = await page.locator('#drill .rl').first().evaluate((el) => getComputedStyle(el).borderTopWidth);
+  const rowFrame = await page.locator('#drill tr.irow td').first().evaluate((el) => getComputedStyle(el).borderBottomWidth);
   expect(rowFrame).toBe('1px');
   await page.locator('#drill .dclose').click();
   await expect(page.locator('#view-a span.miss, #view-a .d.miss')).toHaveCount(0);   // no missed mark anywhere
@@ -734,8 +739,8 @@ test('a corrected temperature replaces the original on the page and the print; t
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   await page.locator('.yr-btn[data-yr="2026"]').click();
   await openDay(page, '2026-01-05');
-  const r1 = page.locator('#drill .rl', { hasText: 'R1' });
-  await expect(r1).toContainText('AM 12.0–15.0');
+  const r1 = page.locator('#drill tr.irow', { hasText: 'R1' });
+  await expect(r1.locator('[data-slot="am"]')).toContainText('12.0–15.0');
   await expect(r1).not.toContainText('9.0');
   await page.locator('#drill .dclose').click();
   await page.evaluate(() => { window.print = () => {}; });
