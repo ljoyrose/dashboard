@@ -56,8 +56,10 @@ function openOverMove(fromId, near){
 
 
 function movePage(){ return location.hash.replace(/^#\//,'').split('/')[0]||'areas'; }
-/* a move waiting (approval, or kept to send later) keeps its line on every redraw of that page; leaving the page ends it */
-function moveNote(pg){ var n=MOVE_NOTE; if(!n) return; if(n.q&&n.q!==(typeof pg==='string'?pg:movePage())){ MOVE_NOTE=null; return; }
+/* a move waiting (approval, or kept to send later) keeps its line on every redraw; a page other than its own (q) or the one
+   last shown (seen) ends it */
+function moveNote(pg){ var n=MOVE_NOTE; if(!n) return; var p=typeof pg==='string'?pg:movePage();
+ if(n.q){ if(p!==n.q&&p!==n.seen){ MOVE_NOTE=null; return; } n.seen=p; }
  var live=n.from&&Date.now()-n.at<1e4, h=document.querySelector('[data-move-host="'+CSS.escape(n.host)+'"]');
  if(!live&&!n.q) MOVE_NOTE=null;
  var u=live?' <button type="button" class="cb" data-move-undo>Undo</button>':'';
@@ -90,7 +92,7 @@ async function applyDogMove(dogId, toId, msgEl, undo){
 function moveWaits(r){ return sinkQueued(r)||!!(r&&r.kept); }
 /* pg: the page the move started on, so a page opened during the save does not end its line; the next page change after it does */
 function moveWaiting(dogId,msgEl,from,said,pg){ var ph=msgEl&&msgEl.closest('[data-move-host]'); if(ph) ph.innerHTML='';
- CD._moved={id:dogId,text:said}; MOVE_NOTE={dog:dogId,host:ph?ph.getAttribute('data-move-host'):from,text:said,q:pg}; moveNote(pg); }
+ CD._moved={id:dogId,text:said}; MOVE_NOTE={dog:dogId,host:ph?ph.getAttribute('data-move-host'):from,text:said,q:pg,seen:movePage()}; moveNote(); }
 async function applyDogOff(dogId, msgEl){
  var dd=CD._byId[dogId], from=(dd&&dd.area_id)||'', pg0=movePage();
  tSay(msgEl,SAVING_MSG);
