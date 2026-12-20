@@ -18,6 +18,9 @@ async function signIn(page) {
   await expect(page.locator('#signinbtn')).toBeEnabled();
   await page.locator('#signinbtn').click();
   await expect(page.locator('#livepill')).not.toHaveText('signed out');
+  // The pill leaves "signed out" while the read is still running ("…"). Wait for the folder listing and every read to
+  // finish, so a test that then changes the pretend Drive or saves does not race the hub's own first read.
+  await page.waitForFunction(() => ['boot', 'signin', 'loading'].indexOf(LOAD.state) < 0 && READING === 0 && Array.isArray(window._driveFiles));
 }
 
 function watchWrites(page, bag) {
