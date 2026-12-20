@@ -38,7 +38,7 @@ async function openHub(page, guard, answer) {
 }
 const row = (page, room, dog) => page.locator(`#main [data-room="${room}"] [data-adog="${dog}"]`);
 
-test('a tap on a dog\'s name in a room opens its card and moves nothing; the room list opens only from Move… @regression @live', async ({ page, guard }) => {
+test('a tap on the dog name in a room opens its card and moves nothing; the room list opens only from Move… @regression @live', async ({ page, guard }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const sent = await openHub(page, guard, 'saved');
   await expect(page.locator('#main [data-move-panel]')).toHaveCount(0);                  // closed by default
