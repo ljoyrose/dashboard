@@ -381,8 +381,112 @@ function warmAfterDeploy_() {
 }
 function adminSaveWarmupOnce() {
   try { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === WARM_ONCE_FN_) ScriptApp.deleteTrigger(t); }); } catch (e) { /* the next run clears it */ }
+  try { refreshTimedJobs_(); } catch (e) { /* recorded inside; the warm-up still runs */ }
   WARM_DEPLOY_ = true;
   try { return adminSaveWarmup(); } finally { WARM_DEPLOY_ = false; }
+}
+/*
+ * TIMED JOBS FOLLOW A PUBLISH (19 Dec 2026, overseer; live 18-19 Dec on 1.5.100 and 1.5.101: the hourly file check kept
+ * running the code it was created with, skipping on the old 55-minute rule after each publish, while this one-off timer,
+ * made after the publish, ran the new code). Once per VERSION, this run re-creates each timed job that is on: the new
+ * trigger is made FIRST and only then the old ones are deleted, so a job that is on never ends off. A job that is off stays
+ * off. A job whose new trigger cannot be made keeps its old trigger (it still runs, on the old code) and ?status=1
+ * sheetWarnings says so until a later run succeeds. Kept in Script Properties: numbers, the version and a time only.
+ * 20 Dec 2026 (review on #1542): only this one-off timer runs the new code, and it clears itself first, so a failed run
+ * was never tried again for that VERSION. A run with a job not re-created, or a spare old trigger it could not delete, now
+ * sets one more one-off timer 15 minutes on (retry: 1), at most TRIGGER_REFRESH_TRIES_ runs per VERSION (tries).
+ */
+// 20 Dec 2026 (second review on #1542): the retry is its own timer (TRIGGER_RETRY_FN_), never the publish's one-off timer,
+// and it runs the code it was made with, so it does nothing (and clears itself) once a newer VERSION has been published:
+// it never deletes the new version's timer, and never re-creates the jobs on older code.
+var TRIGGER_REFRESH_KEY_ = 'TRIGGER_REFRESH_LAST', TRIGGER_REFRESH_TRIES_ = 3, TRIGGER_RETRY_MS_ = 15 * 60000, TRIGGER_RETRY_FN_ = 'adminTriggerRefreshRetry';
+/** a, b as '1.5.104': -1, 0 or 1 (a part missing or not a number counts as 0; any text after the numbers is later). */
+function versionCmp_(a, b) {
+  var pa = String(a || '').split(/[.-]/), pb = String(b || '').split(/[.-]/);
+  for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+    var x = pa[i] === undefined ? -1 : (/^\d+$/.test(pa[i]) ? Number(pa[i]) : Infinity), y = pb[i] === undefined ? -1 : (/^\d+$/.test(pb[i]) ? Number(pb[i]) : Infinity);
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+/** True when a VERSION later than this code's has been published (its warm-up ask or its refresh is on record). */
+function newerVersionLive_() {
+  try {
+    var props = PropertiesService.getScriptProperties(), last = null;
+    try { last = JSON.parse(props.getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { last = null; }
+    var seen = [props.getProperty(WARM_DEPLOY_KEY_), last && last.version];
+    return seen.some(function (v) { return v && versionCmp_(v, BLD.VERSION) > 0; });
+  } catch (e) { return false; }
+}
+// 20 Dec 2026 (third review on #1542): a stale retry removes only the timer that started it (the event's triggerUid), so a
+// newer version's own retry is never removed by older code; a current retry also clears any spare retry timers.
+function adminTriggerRefreshRetry(e) {
+  var uid = e && e.triggerUid ? String(e.triggerUid) : '', stale = newerVersionLive_();
+  try {
+    ScriptApp.getProjectTriggers().forEach(function (t) {
+      if (t.getHandlerFunction() !== TRIGGER_RETRY_FN_) return;
+      if (stale && triggerId_(t) !== uid) return;   // not ours to remove
+      ScriptApp.deleteTrigger(t);
+    });
+  } catch (x) { /* the next run clears it */ }
+  if (stale) return { skipped: 'newer' };
+  return refreshTimedJobs_();
+}
+var TRIGGER_JOBS_ = [
+  { key: 'trust', fn: 'adminTrustRenew', make: function (b) { return b.everyHours(1); } },
+  { key: 'warm', fn: 'adminSaveWarmup', make: function (b) { return b.everyHours(WARM_EVERY_H_); } },
+  { key: 'backup', fn: 'adminDailyBackup', make: function (b) { return b.everyDays(1).atHour(3); } }
+];
+function triggerId_(t) { try { return t.getUniqueId(); } catch (e) { return null; } }
+function refreshTimedJobs_() {
+  var props = PropertiesService.getScriptProperties(), last = null;
+  try { last = JSON.parse(props.getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { last = null; }
+  if (newerVersionLive_()) return { skipped: 'newer' };   // older code never re-creates the newer version's jobs
+  var same = !!(last && last.version === BLD.VERSION);
+  if (same && !last.failed && !last.kept_old) return last;   // once per VERSION (a failed or unfinished run tries again)
+  if (same && (last.tries || 1) >= TRIGGER_REFRESH_TRIES_) return last;   // 3 tries per VERSION; the warning stays
+  var out = { at: new Date().toISOString(), version: BLD.VERSION, refreshed: 0, kept_old: 0, failed: 0, count: {}, tries: (same ? (last.tries || 1) : 0) + 1, retry: 0 };
+  var done = function () {
+    // not finished: one retry timer, made by this (the new) code; it runs only this refresh, never the warm-up
+    if ((out.failed || out.kept_old) && out.tries < TRIGGER_REFRESH_TRIES_) {
+      try { ScriptApp.newTrigger(TRIGGER_RETRY_FN_).timeBased().after(TRIGGER_RETRY_MS_).create(); out.retry = 1; } catch (e) { /* the warning stays */ }
+    }
+    props.setProperty(TRIGGER_REFRESH_KEY_, JSON.stringify(out));
+    return out;
+  };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); } catch (e) { out.failed = TRIGGER_JOBS_.length; return done(); }
+  try {
+    TRIGGER_JOBS_.forEach(function (j) {
+      var mine = function () { return ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === j.fn; }); };
+      var old = mine();
+      if (!old.length) { out.count[j.key] = 0; return; }   // off stays off
+      var fresh;
+      try { fresh = j.make(ScriptApp.newTrigger(j.fn).timeBased()).create(); }
+      catch (e) { out.failed++; out.count[j.key] = old.length; return; }   // the old ones stay: the job stays on (not spares)
+      var fid = triggerId_(fresh);
+      mine().forEach(function (t) {
+        if (fid !== null && triggerId_(t) === fid) return;
+        try { ScriptApp.deleteTrigger(t); } catch (e) { out.kept_old++; }   // a spare left: the next run removes it
+      });
+      out.refreshed++;
+      out.count[j.key] = mine().length;
+    });
+  } finally { try { lock.releaseLock(); } catch (e) { /* released with the run */ } }
+  return done();
+}
+function lastTriggerRefresh_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { return null; }
+}
+function triggerRefreshWarnings_() {
+  var r = lastTriggerRefresh_();
+  if (!r || (!r.failed && !r.kept_old)) return [];
+  // 20 Dec 2026 (review on #1542): an install step does nothing while a trigger exists, so the remove step comes first
+  var fix = ' In the editor run adminRemoveTrustRenew then adminInstallTrustRenew (the same pair for SaveWarmup and DailyBackup), or switch the hourly file check off and on in Features.';
+  var out = [];
+  if (r.failed) out.push({ file: 'timed jobs', at: r.at, message: 'After the ' + r.version + ' publish, ' + r.failed + ' timed job(s) could not be re-created on the new code; they still run, on the old code.' + (r.retry ? ' Tried again in 15 minutes.' : '') + fix });
+  if (r.kept_old) out.push({ file: 'timed jobs', at: r.at, message: 'After the ' + r.version + ' publish, ' + r.kept_old + ' spare old trigger(s) could not be removed, so a timed job may run twice.' + (r.retry ? ' Tried again in 15 minutes.' : '') + fix });
+  return out;
 }
 function adminInstallSaveWarmup() {
   var existing = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'adminSaveWarmup'; });
