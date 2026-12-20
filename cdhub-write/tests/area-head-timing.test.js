@@ -194,3 +194,14 @@ test('a queued correction reports cor_queue; a plain add reports no cor_ key @re
   assert.equal(a.ok, true, JSON.stringify(a));
   assert.deepEqual(Object.keys(a.result.timing).filter((k) => k.indexOf('cor_') === 0), [], 'no cor_ key on an add');
 });
+
+test('a whole-column read names each column read and its time as in_fc_ keys inside in_full_cols @regression', () => {
+  const env = build();
+  env.ctx.SAVE_TIMING_ = {};
+  env.ctx.store_readTail_(AR, 50, ['id', 'period_start']);
+  const t = env.ctx.SAVE_TIMING_, head = env.file(AR)[0].sheet[0];
+  const keys = Object.keys(t).filter((k) => /^in_fc_/.test(k)).sort();
+  assert.deepEqual(keys, ['in_fc_' + (head.indexOf('id') + 1), 'in_fc_' + (head.indexOf('period_start') + 1)].sort());
+  keys.forEach((k) => assert.equal(typeof t[k], 'number'));
+  assert.equal(typeof t.in_full_cols, 'number');
+});

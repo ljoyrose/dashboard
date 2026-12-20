@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A back-dated list save spent 18.6 s reading whole columns of the temperature log and nothing said which column (live 1.5.102 01:35Z) | node test in cdhub-write/tests/area-head-timing.test.js: @regression a whole-column read names each column read and its time as in_fc_ keys inside in_full_cols |

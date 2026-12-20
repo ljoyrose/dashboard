@@ -729,12 +729,14 @@ function store_readTail_(title, n, fullCols) {
   (fullCols || []).forEach(function (c) {
     var j = head.indexOf(c);
     if (j < 0 || lr < 2) { full[c] = []; return; }
+    var tC = Date.now();   // 20 Dec 2026 (overseer): each whole column timed as in_fc_<its column number> (temporary diagnostics)
     var dt = types && types[j] === 'datetime';
     var col = dt ? sh.getRange(2, j + 1, lr - 1, 1).getValues() : sh.getRange(2, j + 1, lr - 1, 1).getDisplayValues();
     // 20 Nov 2026 (saves took 49-98 s, most of it here): every old date was turned into London text on every save,
     // about 62,000 times. These columns are only ever compared as instants (Date.parse in Sink.gs), so the plain
     // UTC form, which costs almost nothing, gives the same answers.
     full[c] = col.map(function (x) { var v = x[0]; return dt ? (store_isDate_(v) ? v.toISOString() : String(v === undefined || v === null ? '' : v)) : v; });
+    timing_('in_fc_' + (j + 1), Date.now() - tC);
   });
   if (fullCols && fullCols.length) timing_('in_full_cols', Date.now() - tFull);
   var tText = Date.now(), text = store_rowsText_(rows);
