@@ -457,9 +457,9 @@
   /** The dog card's own photo (v.photoFor: the open main link, else the old photo cell unless that file ended); the old cell only without it. */
   function picOf(v, d) { if (!d) return ''; return v.photoFor ? v.photoFor(d) : (v.photoId ? v.photoId(d.photo) : ''); }
   /** The animal's photo in a circle, or a plain circle when there is none. The hub loads the picture. */
-  function photo(v, r) {
+  function photo(v, r, big) {
     var d = hubDog(v, r.subject_id), pic = picOf(v, d);
-    return '<span class="bb-ph">' + ring(r) + '<span class="bb-pic">' + (pic ? '<img class="dogphoto off" alt="" data-photo-id="' + v.esc(pic) + '" referrerpolicy="no-referrer">' : '') + '</span></span>';
+    return '<span class="bb-ph' + (big ? ' bb-ph-big' : '') + '"' + (big ? ' data-bb-ring-big="1"' : '') + '>' + ring(r) + '<span class="bb-pic">' + (pic ? '<img class="dogphoto off" alt="" data-photo-id="' + v.esc(pic) + '" referrerpolicy="no-referrer">' : '') + '</span></span>';
   }
   /** "3 yrs 7 mths" on the given day. */
   function age(dob, today) {
@@ -740,7 +740,7 @@
     };
     var sub = [sexWord(d.sex), age(r.dob, v.today)].filter(Boolean).join(' · ');
     /* no photo: a plain square; in the hub it is the Add photo button, which opens this dog's card photo (Take / Upload) */
-    var photoBox = pic ? '<span class="bb-dpic"><img class="dogphoto off" alt="" data-photo-id="' + esc(pic) + '" referrerpolicy="no-referrer"></span>'
+    var photoBox = pic ? photo(v, r, true)
       : v.photoFor ? '<button type="button" class="bb-dpic bb-dadd" data-go="dogs/' + esc(r.subject_id) + '" data-bb-photo="' + esc(r.subject_id) + '" aria-label="Add photo of ' + esc(r.name) + '">' + ic(ICON.camera, 24, 'var(--muted)') + '<span>Add photo</span></button>'
       : '<span class="bb-dpic" aria-hidden="true">' + ic(ICON.camera, 24, 'var(--muted)') + '</span>';
     var add = '';
@@ -834,7 +834,7 @@
     var openBtn = l.criterion_id ? ' <button type="button" class="bb-src" data-bb-edit="' + esc(l.criterion_id) + '">Open</button>' : '';
     /* the certificate at a glance: View beside Open when this result has one (its own, or the dog's Fit to Breed one) */
     var cert = r && l.evidence_id ? certsOf(v, l, r.subject_id).files.filter(function (f) { return f.url; })[0] : null;
-    if (cert) openBtn += ' <a class="bb-src" data-bb-cert-view href="' + esc(cert.url) + '" target="_blank" rel="noopener" aria-label="View certificate">' + ic(ICON.eye, 16) + 'View</a>';
+    if (cert) openBtn += ' <a class="bb-src" data-bb-cert-view' + (cert.fid ? ' data-bb-viewfile="' + esc(cert.fid) + '"' : '') + ' href="' + esc(cert.url) + '" target="_blank" rel="noopener" aria-label="View certificate">' + ic(ICON.eye, 16) + 'View</a>';
     return '<div class="bb-line" data-bb-crit="' + esc(l.criterion_id) + '"><span class="bb-mk">' + mark + '</span><span class="bb-l">' + (l.kind === 'gate' ? star() : '') + esc(l.label_then) + '</span>' + res
       + '<span class="bb-why">' + why + openBtn + '</span>'
       + (unverified ? '<span class="bb-prove">' + esc(toProve(r, l)) + '</span>' : '') + '</div>';
@@ -949,7 +949,7 @@
     var files = c.files;
     return '<div class="card" data-bb-cert="' + esc(table + ':' + id) + '"><h4 class="bb-h">Certificate</h4>'
       + (files.length ? '<ul class="bb-certs">' + files.map(function (f) {
-        return '<li' + (f.other ? ' data-bb-cert-other' : '') + '>' + (f.other ? 'Certificate ' + esc(day(f.on)) : esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '')) + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
+        return '<li' + (f.other ? ' data-bb-cert-other' : '') + '>' + (f.other ? 'Certificate ' + esc(day(f.on)) : esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '')) + (f.url ? ' <a class="bb-src"' + (f.fid ? ' data-bb-viewfile="' + esc(f.fid) + '"' : '') + ' href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No certificate kept with this record yet.</p>')
       + (v.certOffer && v.canWrite && v.canWrite() ? '<button type="button" class="bb-src" data-bb-cert-add="' + esc(table) + '" data-bb-cert-id="' + esc(id) + '">Add certificate</button><div data-bb-cert-host></div>' : '')
       + '</div>';
@@ -1860,10 +1860,11 @@
     '.bb-name{font-weight:600;flex:1 1 auto;font-size:var(--bb-fs-name)}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small);font-weight:400}',
     '.bb-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
     /* list row: the row is one button; the section icons sit on top of it, in the info column */
+    '.bb-ph.bb-ph-big{width:132px;height:132px}.bb-ph.bb-ph-big .bb-ring{width:100%;height:100%}.bb-ph.bb-ph-big .bb-pic{inset:16px}',
     '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative;border-radius:50%;background:var(--card)}.bb-ring{position:absolute;inset:0}',
     '.bb-pic{position:absolute;inset:12px;border-radius:50%;background:var(--card);overflow:hidden;display:block}',
     '.bb-pic img{width:100%;height:100%;object-fit:cover;display:block}.bb-pic img.off{display:none}',
-    '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:var(--radius)}',
+    '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:50%}',
     '.bb-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}',
     '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted);font-weight:400}',
     '.bb-l1 .bb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -1933,7 +1934,7 @@
       '.bb-f[aria-pressed=true],.bb-tab[aria-current=page],#main #bbRoot .bb-f[aria-pressed=true],#main #bbRoot .bb-tab[aria-current=page]{background:var(--card);box-shadow:inset 3px 0 0 var(--hc,var(--ink))}.bb-f[aria-pressed=true]::before,.bb-tab[aria-current=page]>span::after{content:"\\2713";font-weight:600;color:var(--hc,var(--ink))}',
       '.bb-tab[aria-current=page]>span{position:relative}.bb-tab[aria-current=page]>span::after{position:absolute;right:-4px;top:-4px;font-size:var(--fs-small)}',
       '.bb-f:disabled{opacity:.45;cursor:default;outline:none}.bb-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.bb-pn{display:inline-flex;align-items:center;gap:8px}',
-      '.bb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bb-top .bb-logo{width:40px;height:40px}',
+      '.bb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bb-top:focus-visible{border-radius:var(--radius)}.bb-top .bb-logo{width:40px;height:40px}',
       /* House rainbow (tokens.css --ljr-rainbow): red on the left through to purple on the right. The old bar started at purple. */
       '.bb-rb{height:3px;margin:8px 0 12px;border-radius:2px;background:var(--ljr-rainbow)}',
       '.bb-f:focus-visible,.bb-dog:focus-visible,.bb-src:focus-visible,.bb-chip:focus-visible{border-color:var(--ink);outline:none}',
@@ -1942,7 +1943,7 @@
       '.bb-name{font-weight:600;flex:1 1 auto}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small);font-weight:400}',
       '.bb-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.bb-head h3{margin:0;font-weight:500}',
       '.bb-band{border-left:3px solid var(--bb,var(--line))}.bb-band summary{cursor:pointer;font-weight:500;display:flex;align-items:center;gap:8px;min-height:44px}',
-      '.bb-band{--hc:var(--bb,var(--ink))}.bb-band>summary:hover{outline:1px solid var(--hc);outline-offset:-1px;border-radius:inherit}.bb-band summary .cnt{margin-left:auto}.bb-band summary::-webkit-details-marker{display:none}.bb-band summary{list-style:none}',
+      '.bb-band{--hc:var(--bb,var(--ink))}.bb-band>summary,.bb-infobox>summary{border-radius:inherit}.bb-showdone>summary{border-radius:var(--radius)}.bb-band>summary:hover,.bb-band>summary:focus-visible,.bb-band>summary:active{outline:1px solid var(--hc);outline-offset:-1px}.bb-band summary .cnt{margin-left:auto}.bb-band summary::-webkit-details-marker{display:none}.bb-band summary{list-style:none}',
       '.bb-sic{width:30px;height:30px;flex:none;border:1px solid var(--line);border-radius:50%;display:inline-grid;place-items:center}',
       '.bb-res{display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-small);font-weight:500}',
       '.bb-secs{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 100%}.bb-secs i{width:26px;height:26px;border:1px solid var(--line);border-radius:50%;display:inline-grid;place-items:center}',
@@ -1954,9 +1955,10 @@
       '.bb-dog{position:relative;flex-wrap:nowrap;gap:12px;padding:12px 12px 12px 15px;overflow:hidden}',
       '.bb-dog::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--v,var(--line))}',
       '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative;border-radius:50%;background:var(--card)}.bb-ring{position:absolute;inset:0}',
+      '.bb-ph.bb-ph-big{width:132px;height:132px}.bb-ph.bb-ph-big .bb-ring{width:100%;height:100%}.bb-ph.bb-ph-big .bb-pic{inset:16px}',
       '.bb-pic{position:absolute;inset:12px;border-radius:50%;background:var(--card);overflow:hidden;display:block}',
       '.bb-pic img{width:100%;height:100%;object-fit:cover;display:block}.bb-pic img.off{display:none}',
-      '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:var(--radius)}',
+      '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:50%}',
       '.bb-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}',
       '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted);font-weight:400}',
       '.bb-l1 .bb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -2641,6 +2643,14 @@
     });
     /* capture, so the state is set before the hub's own click handler changes the address and draws the page */
     document.addEventListener('click', function (e) {
+      /* View on a certificate: over this page, not in Drive (a phone would leave the hub); the link itself stays as the fallback */
+      var vf = e.target && e.target.closest && e.target.closest('a[data-bb-viewfile]');
+      if (vf && last && typeof last.viewFile === 'function') {
+        e.preventDefault();
+        var li = vf.closest('li'), nm = (li && li.textContent || '').replace(/\s*View\s*$/, '').trim() || 'Certificate';
+        Promise.resolve(last.viewFile(vf.getAttribute('data-bb-viewfile'), nm, vf.getAttribute('href'))).catch(function () { window.open(vf.getAttribute('href'), '_blank', 'noopener'); });
+        return;
+      }
       var cb = e.target.closest && e.target.closest('[data-bb-cert-add]');
       if (cb && last && last.certOffer) {
         e.preventDefault(); e.stopPropagation();

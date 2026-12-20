@@ -1,0 +1,58 @@
+// IN-PAGE FILE VIEWER (20 Dec 2026): a kept photo, scan or PDF opens over the hub page (not in Drive, which a phone leaves the hub
+// for). A picture shows as a picture; a PDF shows in the page where the browser can, else as "Open PDF" from this page's own copy;
+// a file over the limit or unreadable offers the Drive address only as a fallback. Close and Escape put focus back. Invented bytes only.
+const { test: base, expect } = require('../support/test');
+const { buildWorld } = require('../support/world');
+
+const test = base.extend({ world: async ({}, use) => use(buildWorld()) });
+test.use({ viewport: { width: 390, height: 844 } });
+
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+async function ready(page) {
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();   // the hub hides everything until it is signed in
+  await page.waitForFunction(() => typeof BLDLazy !== 'undefined' && !document.documentElement.classList.contains('dash-locked'));
+  await page.evaluate(() => BLDLazy.load(['file-view.js']));
+}
+
+test('a picture opens over the page, Close and Escape remove it and give focus back @regression', async ({ page }) => {
+  await ready(page);
+  await page.evaluate((b64) => {
+    const b = document.createElement('button'); b.id = 'opener'; b.textContent = 'o'; document.body.appendChild(b); b.focus();
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    BLDFileView.open({ title: 'Certificate', fetchBlob: () => Promise.resolve(new Blob([bytes], { type: 'image/png' })) });
+  }, PNG);
+  const box = page.locator('[data-fv]');
+  await expect(box).toBeVisible();
+  await expect(box.locator('img[data-fv-img]')).toBeVisible();
+  await box.locator('[data-fv-close]').click();
+  await expect(box).toHaveCount(0);
+  await expect(page.locator('#opener')).toBeFocused();
+  await page.evaluate(() => BLDFileView.open({ title: 'x', fetchBlob: () => Promise.resolve(new Blob(['a'], { type: 'text/plain' })) }));
+  await expect(page.locator('[data-fv]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-fv]')).toHaveCount(0);
+});
+
+test('a PDF is shown in the page where the browser can, else as Open PDF from the page copy; too big or unreadable offers Drive only as a fallback @regression', async ({ page }) => {
+  await ready(page);
+  const pdf = (inline) => page.evaluate((can) => {
+    Object.defineProperty(navigator, 'pdfViewerEnabled', { value: can, configurable: true });
+    BLDFileView.open({ title: 'Cert', fetchBlob: () => Promise.resolve(new Blob(['%PDF-1.4'], { type: 'application/pdf' })) });
+  }, inline);
+  await pdf(true);
+  await expect(page.locator('[data-fv] iframe[data-fv-pdf]')).toBeVisible();
+  await page.locator('[data-fv-close]').click();
+  await pdf(false);
+  const open = page.locator('[data-fv] a[data-fv-pdf-open]');
+  await expect(open).toBeVisible();
+  expect(await open.getAttribute('href')).toMatch(/^blob:/);   // the page's own copy, never a Drive address
+  await page.locator('[data-fv-close]').click();
+  await page.evaluate(() => BLDFileView.open({ title: 'Big', maxBytes: 3, fallbackUrl: 'https://drive.google.com/file/d/x/view', fetchBlob: () => Promise.resolve(new Blob(['abcdef'], { type: 'image/png' })) }));
+  await expect(page.locator('[data-fv] [data-fv-msg]')).toContainText('too big');
+  await expect(page.locator('[data-fv] a', { hasText: 'Open in Drive' })).toBeVisible();
+  await page.locator('[data-fv-close]').click();
+  await page.evaluate(() => BLDFileView.open({ title: 'Bad', fetchBlob: () => Promise.reject(new Error('no')) }));
+  await expect(page.locator('[data-fv] [data-fv-msg]')).toContainText('could not be read');
+  await expect(page.locator('[data-fv] a', { hasText: 'Open in Drive' })).toHaveCount(0);   // no address given: none offered
+});
