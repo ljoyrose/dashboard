@@ -244,7 +244,7 @@ test('Send now sends the kept round taps as one list, not one at a time @regress
     hubBoxDraw();
   }, SINK);
   const bar = page.locator('#hub-outbox');
-  await expect(bar.locator('[data-outbox-waiting="3"]')).toContainText('held here, not sent');   // stopped (3 Dec 2026 wording)
+  await expect(bar.locator('[data-outbox-waiting="3"]')).toContainText('held on this device, not sent');   // stopped (3 Dec 2026 wording)
   await bar.locator('[data-outbox-send]').click();
   await expect(bar).toBeHidden();
   expect(sent.map((b) => b.action), urls.join('\n')).toEqual(['add_many']);
@@ -784,7 +784,7 @@ test('a kept Present tap is sent before old entries are looked up in the records
 test('the top line says what is waiting and for how long', async ({ page }) => {
   await page.goto('cdhub/');
   await page.evaluate(([a, b]) => { localStorage.setItem('cdhub.outbox', JSON.stringify([a, b])); hubStop = true; hubChipOpen = true; hubBoxDraw(); }, [PRESENT('cd-present-000002', 22), PRESENT('cd-present-000003', 3)]);
-  await expect(page.locator('#hub-outbox [data-outbox-waiting="2"]')).toContainText('2 held here, not sent.');   // 3 Dec 2026: was "2 paused."
+  await expect(page.locator('#hub-outbox [data-outbox-waiting="2"]')).toContainText('2 held on this device, not sent.');   // 3 Dec 2026: was "2 paused."
   await expect(page.locator('#hub-outbox [data-outbox-what]')).toHaveText('Round: present / not here ×2 · waiting 22 min');
 });
 
@@ -864,7 +864,7 @@ test('stop sending: the bar says the entry is held on this phone and offers only
   await expect(bar.locator('[data-outbox-stop]')).toBeVisible();   // while it is trying, Stop sending is there
   await bar.locator('[data-outbox-stop]').click();
   await bar.locator('[data-outbox-chip]').click();   // R4: stopped shows a small chip; tap it for the detail
-  await expect(bar.locator('[data-outbox-held]')).toHaveText('1 held here, not sent. Press Send now when ready.');
+  await expect(bar.locator('[data-outbox-held]')).toHaveText('1 held on this device, not sent. Press Send now when ready.');
   await expect(bar.locator('[data-outbox-stop]')).toHaveCount(0);
   await expect(bar.locator('[data-outbox-send]')).toHaveText('Send now');
   await expect(bar.locator('[data-outbox-what]')).toBeVisible();   // what waits, and since when, still shown

@@ -312,7 +312,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(page.locator('#sinkcard')).toContainText('Saving on this device: on');
     await page.locator('#sinkoff').click();
     expect(await page.evaluate(() => sinkOn())).toBe(false);   // switching off here wins over the staff page's set-up
-    await expect(page.locator('#sinkcard')).toContainText('The save address is already here');
+    await expect(page.locator('#sinkcard')).toContainText('The save address is already on this device');
     await expect(page.locator('#sinkurl')).toBeHidden();
     await page.locator('#sinkcode').fill('pretend-code-2');
     await page.locator('#sinkon').click();
