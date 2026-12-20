@@ -7,14 +7,15 @@
  *   the room itself is one line.
  * - A reading names its thermometer (thermometer_id); a blank one counts for a room's only thermometer.
  * - links (BLD-area_link): an old room's reading also counts for the room it became (BLDAreaLink.expand).
- * - Words match the round: "AM 12.0–15.0 ✓", "AM Outside 8.5–15.0", "AM empty", "AM due", "AM missed".
- *   state is 'in' | 'out' | 'nolimit' | 'empty' | 'due' | 'missed' for the caller's colour (never a fill).
+ * - Words match the round: "AM 12.0–15.0 ✓", "AM Outside 8.5–15.0", "AM empty", "AM due".
+ *   state is 'in' | 'out' | 'nolimit' | 'empty' | 'due' | 'none' for the caller's colour (never a fill).
+ * - Today: AM and PM 'due' until entered (owner 19 Dec 2026); past days 'none' (27 Nov ruling).
  * - The limit comes from temperature_band rows only (min_temp/max_temp or min_c/max_c), never typed here, and only
  *   rows in force on the day count (from_date blank or <= day, to_date blank or >= day; the owner 12 Nov 2026). Two in
  *   force: the later from_date wins.
  *   Rows with ages need opts.youngestDays (the youngest dog in the room today); without it, an age-banded
  *   limit is null with source 'by age'.
- * opts: { hour (0-23, London, default now), youngestDays, req (BLD-requirement rows, to keep only thermometers
+ * opts: { today (YYYY-MM-DD, London, default now), youngestDays, req (BLD-requirement rows, to keep only thermometers
  *   needed today via BLDThermometer.neededOn) }.
  * Pure functions; works in a browser (window.BLDAreaTempLine, after capacity.js, area-link.js and thermometer.js) and in Node.
  */
@@ -45,7 +46,7 @@
   function dp(n) { return n === null ? '–' : n.toFixed(1); }
   function day(v) { var s = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
   function slotOf(r) { var at = String(r.period_start || r.taken_at || ''), hr = parseInt(at.slice(11, 13), 10); return isNaN(hr) || hr < 12 ? 'am' : 'pm'; }
-  function londonHour() { return parseInt(new Date().toLocaleString('en-GB', { timeZone: ((typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London'), hour: '2-digit', hour12: false }), 10); }
+  function londonDay() { return new Date().toLocaleDateString('en-CA', { timeZone: (typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London' }); }
 
   /** The limit in force on day d (YYYY-MM-DD; blank = every row): the room's own rows first, else the general rows;
    *  by the youngest dog's age when rows have ages; the later from_date first. */
@@ -68,8 +69,8 @@
     }
     return { lo: num(pick.min_temp != null ? pick.min_temp : pick.min_c), hi: num(pick.max_temp != null ? pick.max_temp : pick.max_c), source: pick.id || pick.band || '' };
   }
-  function slotState(r, half, lim, hour) {
-    if (!r) return { state: half === 'am' && hour >= 12 ? 'missed' : 'due', text: half.toUpperCase() + (half === 'am' && hour >= 12 ? ' missed' : ' due') };
+  function slotState(r, half, lim, past) {
+    if (!r) return past ? { state: 'none', text: half.toUpperCase() + ' –' } : { state: 'due', text: half.toUpperCase() + ' due' };
     var lo = num(r.min_c), hi = num(r.max_c), empty = String(r.room_empty || '').toLowerCase() === 'yes', H = half.toUpperCase();
     if (lo === null && hi === null) return { state: empty ? 'empty' : 'in', text: H + (empty ? ' empty' : ' done') };
     var range = dp(lo) + '–' + dp(hi);
@@ -81,7 +82,7 @@
 
   function lineFor(areaId, readings, thermos, links, bands, today, opts) {
     opts = opts || {};
-    var hour = opts.hour != null ? opts.hour : londonHour(), d = day(today);
+    var d = day(today), past = d < (opts.today || londonDay());
     var lim = limitFor(areaId, bands, opts.youngestDays, d);
     var all = (thermos || []).filter(function (t) { return t && t.area_id; });
     var mine = all.filter(function (t) { return t.area_id === areaId; });
@@ -100,9 +101,9 @@
         // own reading beats a linked copy; else the later one
         if (!was || (was.linked_from && !r.linked_from) || (!!was.linked_from === !!r.linked_from && String(r.taken_at || '') >= String(was.taken_at || ''))) got[s] = r;
       });
-      var am = slotState(got.am, 'am', lim, hour), pm = slotState(got.pm, 'pm', lim, hour);
+      var am = slotState(got.am, 'am', lim, past), pm = slotState(got.pm, 'pm', lim, past);
       return { label: mine.length > 1 ? String(t.name || t.id) : '', am: am, pm: pm, text: am.text + ' · ' + pm.text,
-        ok: am.state !== 'out' && pm.state !== 'out' && am.state !== 'missed' };
+        ok: am.state !== 'out' && pm.state !== 'out' };
     });
     return { lines: lines, limit: lim };
   }
