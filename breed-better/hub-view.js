@@ -834,7 +834,7 @@
     var openBtn = l.criterion_id ? ' <button type="button" class="bb-src" data-bb-edit="' + esc(l.criterion_id) + '">Open</button>' : '';
     /* the certificate at a glance: View beside Open when this result has one (its own, or the dog's Fit to Breed one) */
     var cert = r && l.evidence_id ? certsOf(v, l, r.subject_id).files.filter(function (f) { return f.url; })[0] : null;
-    if (cert) openBtn += ' <a class="bb-src" data-bb-cert-view href="' + esc(cert.url) + '" target="_blank" rel="noopener" aria-label="View certificate">' + ic(ICON.eye, 16) + 'View</a>';
+    if (cert) openBtn += ' <a class="bb-src" data-bb-cert-view' + (cert.fid ? ' data-bb-viewfile="' + esc(cert.fid) + '"' : '') + ' href="' + esc(cert.url) + '" target="_blank" rel="noopener" aria-label="View certificate">' + ic(ICON.eye, 16) + 'View</a>';
     return '<div class="bb-line" data-bb-crit="' + esc(l.criterion_id) + '"><span class="bb-mk">' + mark + '</span><span class="bb-l">' + (l.kind === 'gate' ? star() : '') + esc(l.label_then) + '</span>' + res
       + '<span class="bb-why">' + why + openBtn + '</span>'
       + (unverified ? '<span class="bb-prove">' + esc(toProve(r, l)) + '</span>' : '') + '</div>';
@@ -949,7 +949,7 @@
     var files = c.files;
     return '<div class="card" data-bb-cert="' + esc(table + ':' + id) + '"><h4 class="bb-h">Certificate</h4>'
       + (files.length ? '<ul class="bb-certs">' + files.map(function (f) {
-        return '<li' + (f.other ? ' data-bb-cert-other' : '') + '>' + (f.other ? 'Certificate ' + esc(day(f.on)) : esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '')) + (f.url ? ' <a class="bb-src" href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
+        return '<li' + (f.other ? ' data-bb-cert-other' : '') + '>' + (f.other ? 'Certificate ' + esc(day(f.on)) : esc((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name) || 'Certificate') + (f.on ? ' · ' + esc(day(f.on)) : '')) + (f.url ? ' <a class="bb-src"' + (f.fid ? ' data-bb-viewfile="' + esc(f.fid) + '"' : '') + ' href="' + esc(f.url) + '" target="_blank" rel="noopener">View</a>' : '') + '</li>';
       }).join('') + '</ul>' : '<p class="mut">No certificate kept with this record yet.</p>')
       + (v.certOffer && v.canWrite && v.canWrite() ? '<button type="button" class="bb-src" data-bb-cert-add="' + esc(table) + '" data-bb-cert-id="' + esc(id) + '">Add certificate</button><div data-bb-cert-host></div>' : '')
       + '</div>';
@@ -2643,6 +2643,14 @@
     });
     /* capture, so the state is set before the hub's own click handler changes the address and draws the page */
     document.addEventListener('click', function (e) {
+      /* View on a certificate: over this page, not in Drive (a phone would leave the hub); the link itself stays as the fallback */
+      var vf = e.target && e.target.closest && e.target.closest('a[data-bb-viewfile]');
+      if (vf && last && typeof last.viewFile === 'function') {
+        e.preventDefault();
+        var li = vf.closest('li'), nm = (li && li.textContent || '').replace(/\s*View\s*$/, '').trim() || 'Certificate';
+        Promise.resolve(last.viewFile(vf.getAttribute('data-bb-viewfile'), nm, vf.getAttribute('href'))).catch(function () { window.open(vf.getAttribute('href'), '_blank', 'noopener'); });
+        return;
+      }
       var cb = e.target.closest && e.target.closest('[data-bb-cert-add]');
       if (cb && last && last.certOffer) {
         e.preventDefault(); e.stopPropagation();
