@@ -244,7 +244,7 @@
       return th && !(mine.length === 1 && (low(mine[0].name) === low(th) || low(mine[0].id) === low(th))) ? ' · ' + th : ''; };
     tab.rows.forEach(function (r, i) {
       var mn = get(r, 'min'), mx = get(r, 'max'), t = I.temp, room = get(r, 'room_id') || get(r, 'room');
-      var x = { line: tab.first + i, date: get(r, 'date'), word: get(r, 'slot'), state: 'bad', why: '', who: (get(r, 'room') || get(r, 'room_id')) + named(room, get(r, 'thermometer') || get(r, 'thermometer_id')),
+      var x = { line: tab.first + i, date: get(r, 'date'), word: get(r, 'slot'), state: 'bad', why: '', who: (get(r, 'room') || get(r, 'room_id')) + named(room, get(r, 'thermometer_id') || get(r, 'thermometer')),
         what: [mn || mx ? (t(mn) || mn) + '–' + (t(mx) || mx) : '', /^yes$/i.test(get(r, 'room_empty')) ? 'Empty' : '', get(r, 'note')].filter(Boolean).join(' · ') };
       out.push(x);
       if (!x.date || (!get(r, 'min') && !get(r, 'max') && !get(r, 'room_empty'))) { x.state = 'blank'; x.why = 'not filled in'; return; }

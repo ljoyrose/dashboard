@@ -52,3 +52,8 @@ test('Temperatures preview: a refused row keeps the thermometer that caused it, 
   const p = G.plan(v, HEAD + '2026-12-18,T1,Nope,overnight,18,20,,,,\r\n2026-12-25,,,overnight,18,20,,,TEST-A1,\r\n');
   assert.deepEqual(cells(G.previewHtml(v, p)).map((c) => c[3]), ['T1 · Nope', 'TEST-A1']);
 });
+
+test('Temperatures preview: a thermometer id wins over its name, as in the import @regression', () => {
+  const p = G.plan(v, HEAD + '2026-12-25,T1,T1,overnight,18,20,,,,TEST-NOPE\r\n');
+  assert.equal(cells(G.previewHtml(v, p))[0][3], 'T1 · TEST-NOPE');
+});
