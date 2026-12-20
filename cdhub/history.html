@@ -808,10 +808,22 @@ function evidenceMap(links,files){
   });
   return out;
 }
-function evThumb(label,id){
+function evThumb(label,id,rid){
   if(!/^[A-Za-z0-9_\-]{10,}$/.test(String(id||''))) return '';
-  return ' <a class="evph" href="https://drive.google.com/file/d/'+esc(id)+'/view" target="_blank" rel="noopener" data-ev-photo="'+esc(id)+'" aria-label="'+esc(label)+' photo kept with the reading, opens the full photo"><img alt="'+esc(label)+' photo" width="40" height="40"></a>';
+  return ' <a class="evph" href="https://drive.google.com/file/d/'+esc(id)+'/view" target="_blank" rel="noopener" data-ev-photo="'+esc(id)+'"'+(rid?' data-rid="'+esc(rid)+'"':'')+' aria-label="'+esc(label)+' photo kept with the reading, opens the photo"><img alt="'+esc(label)+' photo" width="40" height="40"></a>';
 }
+/* A kept photo opens the hub's photo viewer (Remove, Move), in this tab; Close there comes back here (20 Dec 2026).
+   The link itself stays the Drive copy, so print and the month report are unchanged; with a key held it opens Drive. */
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-rid]'); if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button) return;
+  e.preventDefault();
+  try{ sessionStorage.setItem('hist.back',JSON.stringify({v:CUR_VIEW,d:ROUND_DATE,ry:REP.y,rm:REP.m,y:window.scrollY})); }catch(x){}
+  location.href='./index.html#/round?photo='+encodeURIComponent(a.getAttribute('data-rid'))+'&from=history'; });
+/* Back from the viewer: the same tab, day, month and place on the page (it is drawn again, so the browser cannot) */
+function histBack(){ var b=null; try{ b=JSON.parse(sessionStorage.getItem('hist.back')||'null'); sessionStorage.removeItem('hist.back'); }catch(x){} if(!b) return;
+  if(b.d&&b.d!==ROUND_DATE) setRoundDate(b.d);
+  if(b.ry!=null&&(b.ry!==REP.y||b.rm!==REP.m)){ REP.y=b.ry; REP.m=b.rm; el('view-r').innerHTML=buildReport(); evLoad(el('view-r')); }
+  var t=document.querySelector('.tab[onclick*="\''+b.v+'\'"]'); if(t) setView(b.v,t);
+  window.scrollTo(0,b.y||0); }
 /* The thumbnails' bytes come through Drive with the signed-in token (the Shared Drive is private), once per photo. */
 var EV_URL={};
 function evLoad(root){
@@ -822,7 +834,7 @@ function evLoad(root){
     p.then(function(u){ img.src=u; }).catch(function(){ delete EV_URL[id]; img.replaceWith(document.createTextNode('Photo')); });
   });
 }
-function slotHtml(label,s){ var h=slotText(label,s); return h&&s.photo?h+evThumb(label,s.photo):h; }
+function slotHtml(label,s){ var h=slotText(label,s); return h&&s.photo?h+evThumb(label,s.photo,s.rid):h; }
 function slotText(label,s){
   if(s.k==='none') return '';
   if(s.k==='miss') return '<span class="warn miss">'+label+' missed</span>';
@@ -939,7 +951,7 @@ function repRoom(R,y,m){
     var spot=[r.am.spot,r.pm.spot].filter(Boolean).join(' / ');
     var note=[r.am.note?(r.pm.note?'AM: ':'')+r.am.note:'',r.pm.note?(r.am.note?'PM: ':'')+r.pm.note:''].filter(Boolean).join(' · ');
     var bad=repBad(r.am)||repBad(r.pm);
-    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d">'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+(r.am.photo?evThumb('AM',r.am.photo):'')+(r.pm.photo?evThumb('PM',r.pm.photo):'')+'</td><td>'+esc(note)+'</td></tr>';
+    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d">'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+(r.am.photo?evThumb('AM',r.am.photo,r.am.rid):'')+(r.pm.photo?evThumb('PM',r.pm.photo,r.pm.rid):'')+'</td><td>'+esc(note)+'</td></tr>';
   }).join('');
   return '<section class="rep-room" data-unit="'+esc(R.u)+'"><h3>'+esc(R.name)+'</h3>'
     +'<p class="rep-sum">'+R.read+' readings · lowest '+(R.lo===null?'–':dpIndoor(R.lo))+' °C · highest '+(R.hi===null?'–':dpIndoor(R.hi))+' °C · '
@@ -1235,6 +1247,7 @@ function renderPage(){
   /* #report (CD Hub's Temps report links, and the staff Temps address) opens the report straight away */
   evLoad(el('main'));
   if(/^#report\b/.test(location.hash||'')){ var t=el('tabReport'); if(t) setView('r',t); }
+  histBack();
 }
 </script>
 <script src="temps-report.js"></script>

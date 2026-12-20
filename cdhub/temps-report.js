@@ -101,11 +101,11 @@
     if (s.k === 'miss') return '<td class="miss">MISS</td>';
     if (s.k === 'empty') return '<td class="empty">empty</td>';
     var bad = s.k === 'out' || s.k === 'swap';
-    return '<td class="' + (bad ? 'out' : 'in') + '"' + (s.photo ? ' data-rp-photo' : '') + '>' + e(s.lo || '–') + '–' + e(s.hi || '–') + (bad ? '!' : '') + (s.empty ? ' E' : '') + (s.photo ? ' ' + photoLink(s.photo, 'P') : '') + '</td>';
+    return '<td class="' + (bad ? 'out' : 'in') + '"' + (s.photo ? ' data-rp-photo' : '') + '>' + e(s.lo || '–') + '–' + e(s.hi || '–') + (bad ? '!' : '') + (s.empty ? ' E' : '') + (s.photo ? ' ' + photoLink(s.photo, 'P', s.rid) : '') + '</td>';
   }
 
   function photoId(id) { return /^[A-Za-z0-9_-]{10,}$/.test(String(id || '')) ? String(id) : ''; }
-  function photoLink(id, text) { var d = photoId(id); return d ? '<a href="https://drive.google.com/file/d/' + d + '/view">' + text + '</a>' : text; }
+  function photoLink(id, text, rid) { var d = photoId(id); return d ? '<a href="https://drive.google.com/file/d/' + d + '/view"' + (rid ? ' data-rid="' + e(rid) + '"' : '') + '>' + text + '</a>' : text; }   // on screen it opens the hub viewer; printed, the same Drive link
 
   /** C: the kept photos, 8 to a sheet, each with its reading and who checked it. */
   function photoPages(md) {
@@ -115,7 +115,7 @@
         + head('Room temperatures: photo evidence', MON[md.m] + ' ' + md.y) + '<div class="rp-phs">';
       md.photos.slice(i, i + per).forEach(function (x) {
         var c = chk[x.rid + '|' + x.photo], d = photoId(x.photo), cb = c ? who(c.by) : '';   // a check is one reading's; an id is never printed
-        h += '<div class="rp-ph">' + (d ? '<a href="https://drive.google.com/file/d/' + d + '/view" data-ev-photo="' + d + '"><img alt="Photo" width="150" height="110"></a>' : '')
+        h += '<div class="rp-ph">' + (d ? '<a href="https://drive.google.com/file/d/' + d + '/view" data-ev-photo="' + d + '"' + (x.rid ? ' data-rid="' + e(x.rid) + '"' : '') + '><img alt="Photo" width="150" height="110"></a>' : '')
           + '<p><b>' + e(+x.iso.slice(8) + ' ' + MON[md.m].slice(0, 3)) + ' · ' + e(x.room) + ' · ' + x.slot + '</b><br>' + e((x.lo || '–') + '–' + (x.hi || '–')) + ' °C'
           + (x.by ? '<br>Taken by ' + e(x.by) : '') + '<br>' + (c ? 'Checked' + (cb ? ' by ' + e(cb) : '') + (c.on ? ', ' + e(+c.on.slice(8, 10) + ' ' + MON[+c.on.slice(5, 7) - 1].slice(0, 3) + ' ' + c.on.slice(0, 4)) : '') : 'Not checked yet') + '</p></div>';
       });

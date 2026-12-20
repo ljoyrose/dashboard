@@ -43,11 +43,27 @@
     document.head.appendChild(st);
   }
   function close() { var o = document.getElementById('pe-ov'); if (o) o.remove(); }
+  /* opened from a link on the History page (#/round?photo=…&from=history): Close goes Back there, to the same place */
+  var BACK = false;
+  function shut() { close(); if (BACK) { BACK = false; history.back(); } }
+  /* the newest reading that replaces this one: a link names the reading the photo was kept with */
+  function current(id) { var rs = rows('area_reading'); for (var k = 0, n; k < 20 && (n = rs.filter(function (x) { return x.corrects_id === id; })[0]); k++) id = n.id; return id; }
+  /* drawn at once while the hub loads, so a link from History never shows a blank page */
+  function wait(back) {
+    BACK = !!back; if (document.getElementById('pe-ov')) return;
+    var o = document.createElement('div'); o.id = 'pe-ov'; o.className = 'pe-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Photo kept with the reading');
+    o.innerHTML = '<div class="pe-box"><p class="mut" data-pe-wait>' + (navigator.onLine === false ? 'Offline: the photo can\u2019t load.' : 'Loading the photo\u2026') + '</p><p class="pe-acts"><button type="button" class="btn" data-pe-close>Close</button></p></div>';
+    document.body.appendChild(o);
+    o.addEventListener('click', function (ev) { if (ev.target === o || ev.target.closest('[data-pe-close]')) shut(); });
+  }
   function say(o, t, cls) { var m = o.querySelector('[data-pe-msg]'); m.className = 'msg' + (cls ? ' ' + cls : ''); m.textContent = t; return m; }
 
-  function show(id, date, area, slot, th) {
-    close();
-    var day = date || today(), l = linkFor(id, day), fid = l ? l.to_id : '', f = rows('files').filter(function (x) { return x.id === fid; })[0] || {};
+  function show(id, date, area, slot, th, back) {
+    close(); BACK = !!back;
+    id = current(id);
+    var at = String((rows('area_reading').filter(function (x) { return x.id === id; })[0] || {}).period_start || '');
+    if (!slot) slot = { '00:00': 'am', '12:00': 'pm' }[at.slice(11, 16)] || '';
+    var day = date || at.slice(0, 10) || today(), l = linkFor(id, day), fid = l ? l.to_id : '', f = rows('files').filter(function (x) { return x.id === fid; })[0] || {};
     var r = rows('area_reading').filter(function (x) { return x.id === id; })[0] || {};
     var room = ((window.CD && (CD.allAreas || CD.areas)) || []).filter(function (x) { return x.id === (area || r.area_id); })[0];
     var drive = String(f.drive_file_id || ''), view = drive ? 'https://drive.google.com/file/d/' + encodeURIComponent(drive) + '/view' : '';
@@ -66,11 +82,11 @@
       + '<p class="pe-acts" data-pe-moveto hidden></p>'
       + '<p class="msg" role="status" data-pe-msg></p></div>';
     document.body.appendChild(o);
-    o.addEventListener('click', function (ev) { if (ev.target === o || ev.target.closest('[data-pe-close]')) close(); });
+    o.addEventListener('click', function (ev) { if (ev.target === o || ev.target.closest('[data-pe-close]')) shut(); });
 
     var pic = o.querySelector('[data-pe-pic]'), src = chain(id).map(function (x) { return (window.PQ_PIC || {})[x]; }).filter(Boolean)[0] || '';   // a corrected reading: the photo taken for the one it corrects
     function put(u) {
-      if (!u) { pic.innerHTML = '<span class="mut">The photo could not be shown here.' + (view ? ' Open in Drive shows it.' : '') + '</span>'; return; }
+      if (!u) { pic.innerHTML = '<span class="mut">' + (navigator.onLine === false ? 'Offline: the photo can\u2019t load.' : 'The photo could not be shown here.') + (view ? ' Open in Drive shows it.' : '') + '</span>'; return; }
       pic.innerHTML = '<img alt="Photo kept with the reading" data-pe-img>'; pic.firstChild.src = u;
     }
     if (src) put(src);
@@ -183,5 +199,5 @@
     });
   }
   function redraw(a, s, th, date) { try { window.roundPhotoCtlRedraw(a, s, th, date); } catch (x) {} }
-  window.BLDPhotoEvidence = { open: show, linkFor: linkFor };
+  window.BLDPhotoEvidence = { open: show, wait: wait, close: close, linkFor: linkFor };
 })();

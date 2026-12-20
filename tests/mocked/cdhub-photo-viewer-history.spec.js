@@ -1,0 +1,117 @@
+// PHOTO VIEWER FROM HISTORY (20 Dec 2026): a kept photo on the Temperature history page (round tiles, the month report
+// table and its photo pages) and on Compliance opens the hub's one photo viewer, with Remove and Move, instead of only the
+// Drive copy. History links to cdhub/#/round?photo=<reading>&from=history; the viewer shows at once with "Loading the
+// photo…", never over the sign-in (the ask is kept through it), and Close goes Back to History where it was. The links
+// themselves stay the Drive copy, so print and the month report PDF are unchanged. Invented rooms, readings and files.
+const { test, expect } = require('../support/test');
+
+const LOADED = { timeout: 20000 };
+const NOW = new Date('2026-01-12T20:00:00');
+const PHOTO = 'drvPhotoKeptAbc123XYZ';
+const ROOMS = 'id,code,group_sort\narea-r1,R1,1\narea-r2,R2,2\n';
+const BANDS = 'id,band,age_from_days,age_to_days,min_temp,max_temp,from_date,to_date\ntb-a,Adult,0,,10,26,,\n';
+const READINGS = 'id,area_id,taken_at,period_start,min_c,max_c,spot_c,read_method,mitigation_note,room_empty\n'
+  + 'rdg-1,area-r1,2026-01-05T09:00:00Z,2026-01-05T00:00:00+00:00,12.0,15.0,,camera,,\n'
+  + 'rdg-2,area-r2,2026-01-05T09:05:00Z,2026-01-05T00:00:00+00:00,,,,typed,,yes\n';
+const FILES = 'id,kind,mime,drive_file_id,taken_on\nfile-1,photo,image/jpeg,' + PHOTO + ',2026-01-05\n';
+const LINKS = 'id,from_table,from_id,role,to_table,to_id,from_date,to_date,set_by\n'
+  + 'lnk-1,area_reading,rdg-1,evidence,files,file-1,2026-01-05,,\n';
+const viewer = (page) => page.getByRole('dialog', { name: 'Photo kept with the reading' });
+
+async function world(page, guard, signedIn = true) {
+  const a0 = guard.world.files.find((x) => x.name === 'BLD-area.csv');
+  const upsert = (id, name, content, mimeType) => {
+    const f = guard.world.files.find((x) => x.name === name);
+    if (f) { f.content = content; f.size = String(content.length); }
+    else guard.world.file(id, name, content, { parents: a0.parents.slice(), driveId: a0.driveId, mimeType: mimeType || 'text/csv' });
+  };
+  upsert('bld-area', 'BLD-area.csv', ROOMS);
+  upsert('bld-readings', 'BLD-area_reading.csv', READINGS);
+  upsert('bld-band', 'BLD-temperature_band.csv', BANDS);
+  upsert('bld-links', 'BLD-links.csv', LINKS);
+  upsert('bld-files', 'BLD-files.csv', FILES);
+  upsert(PHOTO, 'kept-photo.jpg', 'pretend-jpeg-bytes', 'image/jpeg');
+  await page.clock.setFixedTime(NOW);
+  if (signedIn) await page.addInitScript(() => localStorage.setItem('ljr-dash-auth', JSON.stringify({ access_token: 'FAKE-TEST-TOKEN', expires_at: Date.now() + 1800000, scope: 'https://www.googleapis.com/auth/drive.readonly' })));
+  await page.route(/https:\/\/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export\?/, (route) => route.fulfill({ status: 200, contentType: 'text/csv', body: 'on_date,max_temp,min_temp,rain_value\n' }));
+}
+async function history(page, guard) {
+  await world(page, guard);
+  await page.goto('cdhub/history.html');
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await page.locator('#rdate').fill('2026-01-05');
+  await page.locator('#rdate').dispatchEvent('change');
+}
+
+test('a History photo opens the hub viewer with Remove and Move; Close goes Back to History where it was @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 412, height: 260 });   // short, so the page scrolls
+  await history(page, guard);
+  const thumb = page.locator('.rtile a.evph[data-rid="rdg-1"]');
+  await expect(thumb).toHaveAttribute('href', 'https://drive.google.com/file/d/' + PHOTO + '/view');   // the link itself is unchanged
+  await thumb.scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => window.scrollY);
+  expect(y).toBeGreaterThan(0);
+  await thumb.click();
+  await expect(page).toHaveURL(/cdhub\/index\.html#\/round$/, LOADED);   // the ask is used once: a redraw never opens it again
+  await expect(viewer(page).locator('[data-pe-what]')).toContainText('R1 · am · ', LOADED);
+  await expect(viewer(page).getByRole('button', { name: 'Remove photo' })).toBeVisible();
+  await expect(viewer(page).getByRole('button', { name: 'Move to…' })).toBeVisible();
+  await viewer(page).getByRole('button', { name: 'Close' }).click();
+  await expect(page).toHaveURL(/cdhub\/history\.html$/, LOADED);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+});
+
+test('the month report table and its photo pages open the same viewer; printed, the links are the Drive copy @regression', async ({ page, guard }) => {
+  await history(page, guard);
+  await page.getByRole('button', { name: 'Report' }).click();
+  const cellLink = page.locator('#repOut a[data-rid="rdg-1"]').first();
+  await expect(cellLink).toHaveAttribute('href', 'https://drive.google.com/file/d/' + PHOTO + '/view');
+  await page.emulateMedia({ media: 'print' });
+  expect(await page.evaluate(() => document.body.innerText.indexOf('index.html#'))).toBe(-1);   // no hub address in the print
+  await page.emulateMedia({ media: 'screen' });
+  await cellLink.click();
+  await expect(viewer(page).getByRole('button', { name: 'Remove photo' })).toBeVisible(LOADED);
+});
+
+test('a photo link opened signed out keeps the ask through the sign-in, with nothing over the sign-in button @regression', async ({ page, guard }) => {
+  await world(page, guard, false);
+  await page.goto('cdhub/index.html#/round?photo=rdg-1&from=history');
+  await expect(page.locator('#signinbtn')).toBeEnabled(LOADED);
+  await expect(viewer(page)).toHaveCount(0);
+  await page.locator('#signinbtn').click();
+  await expect(viewer(page).locator('[data-pe-what]')).toContainText('R1 · am · ', LOADED);
+});
+
+test('offline, a photo link shows the photo cannot load, never a blank page @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED|ERR_FAILED/);   // the photo is cut off on purpose
+  await world(page, guard);
+  await page.route(/drive\/v3\/files\/drvPhotoKept[^?]*\?alt=media/, (route) => route.abort());
+  await page.goto('cdhub/index.html#/round?photo=rdg-1');
+  await expect(viewer(page).locator('[data-pe-what]')).toContainText('R1', LOADED);
+  await page.context().setOffline(true);
+  await page.evaluate(() => { BLDPhotoEvidence.open('rdg-1'); });
+  await expect(viewer(page).locator('[data-pe-pic]')).toContainText('Offline: the photo can\u2019t load.');
+  await page.context().setOffline(false);
+});
+
+test('Remove on an Empty reading leaves it Empty, and a removed photo never shows Photo saved', async ({ page, guard }) => {
+  await world(page, guard);
+  await page.goto('cdhub/index.html#/round');
+  await expect(page.locator('#nav button[data-go]').first()).toBeVisible(LOADED);
+  const sent = [];
+  await page.evaluate(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/TESTSINK/exec'); });
+  await page.route(/script\.google\.com\/macros\/s\/TESTSINK/, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'x-' + sent.length } }) });
+  });
+  await page.evaluate(() => { T['BLD-links.csv'].push({ id: 'lnk-e', from_table: 'area_reading', from_id: 'rdg-2', role: 'evidence', to_table: 'files', to_id: 'file-1', from_date: '2026-01-05' }); });
+  await page.evaluate(() => BLDLazy.load(['photo-evidence.js']).then(() => BLDPhotoEvidence.open('rdg-2')));
+  await viewer(page).getByRole('button', { name: 'Remove photo' }).click();
+  await expect(viewer(page).locator('[data-pe-msg]')).toContainText('Photo removed from the reading.');
+  expect(sent.filter((b) => b.action === 'link_end').map((b) => b.fields)).toEqual([expect.objectContaining({ id: 'lnk-e', to_date: '2026-01-04' })]);
+  expect(sent.some((b) => b.action === 'area_reading_add' || /reading/.test(b.action || ''))).toBe(false);   // the reading itself is not touched
+  const r = await page.evaluate(() => T['BLD-area_reading.csv'].filter((x) => x.id === 'rdg-2')[0]);
+  expect(r.room_empty).toBe('yes');
+  expect(await page.evaluate(() => !!BLDPhotoEvidence.linkFor('rdg-2', '2026-01-05'))).toBe(false);
+  await expect(page.locator('[data-photo-kept]').filter({ hasText: 'Photo saved' })).toHaveCount(0);
+});

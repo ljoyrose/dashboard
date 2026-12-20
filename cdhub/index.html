@@ -7598,8 +7598,18 @@ function roundReadTips(why){ return ROUND_READ_TIPS.map(function(t){ return {tip
  .sort(function(a,b){ return b.n-a.n; }).slice(0,2).map(function(x){ return x.tip; }); }
 function roundKeepOn(date){ var P=window.BLDEvidencePhoto; return !!(P&&P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)); }
 function roundReadTools(){ return BLDLazy.load(['staff/modules/temperature/reader.js','staff/modules/temperature/evidence.js']).then(function(){ return window.BLDTempEvidence&&window.BLDTempReader?{E:window.BLDTempEvidence,R:window.BLDTempReader}:null; },function(){ return null; }); }
+/* #/round?photo=<reading>&from=history: a photo on the History page opens here, with Remove and Move (20 Dec 2026).
+   A box shows at once while the hub loads; none over the sign-in, which keeps the ask; Close goes Back to History. */
+var PE_ASK=null;
+function roundPhotoAsk(q){ var p=new URLSearchParams(q); if(!p.get('photo')) return;
+ PE_ASK={id:p.get('photo'),back:p.get('from')==='history'}; BLDLazy.load(['photo-evidence.js']).then(roundPhotoGo,function(){}); }
+function roundPhotoGo(){ var a=PE_ASK,P=window.BLDPhotoEvidence; if(!a||!P) return;
+ if(LOAD.state!=='ok'){ if(/boot|loading/.test(LOAD.state)) P.wait(a.back); else P.close(); return; }
+ PE_ASK=null; try{ history.replaceState(history.state,'',location.pathname+'#/round'); }catch(e){}
+ P.open(a.id,'','','','',a.back); }
 document.addEventListener('click',function(ev){   /* Photo saved opens it (photo-evidence.js, lazy) */
  var v=ev.target&&ev.target.closest?ev.target.closest('[data-photo-view]'):null; if(!v) return;
+ if(v.tagName==='A'){ if(ev.ctrlKey||ev.metaKey||ev.shiftKey) return; ev.preventDefault(); }   /* a Drive link opens the viewer; with a key held, Drive */
  BLDLazy.load(['photo-evidence.js']).then(function(){ var c=v.closest('.tphoto')||v; BLDPhotoEvidence.open(v.getAttribute('data-photo-view'),v.getAttribute('data-date'),c.getAttribute('data-area'),c.getAttribute('data-slot'),c.getAttribute('data-th')||''); },function(){ v.title='Could not load. Select it again.'; });
 });
 document.addEventListener('click',function(ev){
@@ -8341,7 +8351,7 @@ function prItem(x,owner){
  if(owner&&x.state==='unchecked') b='<button type="button" class="btn" data-pr-check>Matches photo</button> <button type="button" class="btn quiet" data-pr-amend>Amend reading</button>';
  if(owner&&x.state==='checked') b='<button type="button" class="btn" data-pr-show>Show to inspector</button> <button type="button" class="btn quiet" data-pr-amend>Amend reading</button>';
  if(owner&&x.state==='shown') b='<button type="button" class="btn quiet" data-pr-withdraw>Withdraw</button>';
- return '<li data-pr-item="'+esc(x.reading+'|'+x.file)+'" data-pr-state="'+x.state+'"><a class="evph" href="https://drive.google.com/file/d/'+esc(x.drive)+'/view" target="_blank" rel="noopener" aria-label="Open the full photo"><img alt="Kept photo" width="56" height="56" data-pr-thumb="'+esc(x.drive)+'"></a> '
+ return '<li data-pr-item="'+esc(x.reading+'|'+x.file)+'" data-pr-state="'+x.state+'"><a class="evph" href="https://drive.google.com/file/d/'+esc(x.drive)+'/view" target="_blank" rel="noopener" data-photo-view="'+esc(x.reading)+'" aria-label="Open the full photo"><img alt="Kept photo" width="56" height="56" data-pr-thumb="'+esc(x.drive)+'"></a> '
   +'<b>'+esc(x.areaName)+'</b> · '+esc(prWhen(x.at))+' · '+esc((x.min||'–')+'–'+(x.max||'–'))+' °C'+(x.by?' <span class="mut">by '+esc(x.by)+'</span>':'')
   +'<br>'+st+(b?'<br>'+b:'')+' <span class="msg" role="status" data-pr-msg></span></li>';
 }
@@ -9530,7 +9540,7 @@ function goBody(id,push){
  var keepY=(push===false&&SHOWN===String(id||''))?window.scrollY:0;   /* redraw of the same page keeps its place */
  var prevShown=SHOWN, leaveY=window.scrollY; pill(); SHOWN=LOAD.state==='ok'?String(id||''):''; if(LOAD.state!=='ok') chipsDraw('');   /* a page drawn before the rows land is not kept: the start row decides once they do */
  var full=String(id||''), qi=full.indexOf('?');
- if(qi>0){ if(full.slice(0,qi)==='admin'&&typeof AdminView!=='undefined') AdminView.query(full.slice(qi+1)); full=full.slice(0,qi); id=full; }   /* #/admin?visit_tag= opens that visit */
+ if(qi>0){ if(full.slice(0,qi)==='admin'&&typeof AdminView!=='undefined') AdminView.query(full.slice(qi+1)); if(full.slice(0,qi)==='round') roundPhotoAsk(full.slice(qi+1)); full=full.slice(0,qi); id=full; }   /* #/admin?visit_tag= opens that visit */
  var sub=null, m=/^(\w+)\/([\w.%-]+)$/.exec(full);
  if(m){ id=m[1]; try{ sub=decodeURIComponent(m[2]); }catch(e){ sub=m[2]; } }
  if(id==='yearly') YP.sub=sub||'';
@@ -9758,6 +9768,7 @@ function goBody(id,push){
  Array.prototype.forEach.call(document.querySelectorAll('[data-find-in]'),function(b){ findApply(b.getAttribute('data-find-in')); });
  if(window.DashKit&&DashKit.fold&&DashKit.fold.run) DashKit.fold.run();
  window.scrollTo(0,keepY);
+ roundPhotoGo();
  if(id==='round'&&ROUND_FOCUS){ var rf=ROUND_FOCUS; ROUND_FOCUS=null; roundFocus(rf); setTimeout(function(){ if(SHOWN==='round') roundFocus(rf); },80); }   /* again once a second draw (hashchange) has run */
  if(id==='litters'&&!sub&&LIT_Y!=null){ if(push===false){ var ly=LIT_Y; window.scrollTo(0,ly); setTimeout(function(){ if(SHOWN==='litters'&&!/#\/litters\//.test(location.hash)) window.scrollTo(0,ly); },60); } else LIT_Y=null; }   /* back from a litter card: the list where it was */
  var hb=document.getElementById('hubBack'); HubNav.back.sync(hb); setTimeout(function(){ HubNav.back.sync(hb); },0);

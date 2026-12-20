@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A History photo opened only the Drive copy: no Remove or Move for a photo on the wrong reading (the owner) | tests/mocked/cdhub-photo-viewer-history.spec.js: offline, a photo link shows the photo cannot load, never a blank page @regression |

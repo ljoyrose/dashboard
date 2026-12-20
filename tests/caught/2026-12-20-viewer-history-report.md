@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A History photo opened only the Drive copy: no Remove or Move for a photo on the wrong reading (the owner) | tests/mocked/cdhub-photo-viewer-history.spec.js: the month report table and its photo pages open the same viewer; printed, the links are the Drive copy @regression |
