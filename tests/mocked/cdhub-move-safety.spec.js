@@ -22,7 +22,9 @@ async function openHub(page, guard, answer) {
   const sent = [];
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
     sent.push(JSON.parse(route.request().postData() || '{}'));
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: answer, id: 'occ-' + sent.length } }) });
+    const say = Array.isArray(answer) ? answer[Math.min(sent.length, answer.length) - 1] : answer;   // one answer per save, in order
+    const body = say === 'refused' ? { ok: false, code: 'REFUSED_TEST', message: 'Refused (test)' } : { ok: true, result: { status: say, id: 'occ-' + sent.length } };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
   await page.addInitScript(() => {
     localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/AKfyTEST_only_123/exec');
@@ -104,14 +106,67 @@ test('Off-site from a room: the dog leaves the room at once with Undo, and Undo 
   expect(sent[1]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-test-dog-1', area_id: 'area-1' } });
 });
 
+// Review of the move list (20 Dec 2026): a waiting Off-site closes the list like a waiting room move, and a waiting line
+// stays on every redraw of the page until the page is left.
+test('a queued Off-site closes the list, and the waiting line stays when Areas redraws @regression', async ({ page, guard }) => {
+  const sent = await openHub(page, guard, 'queued');
+  await row(page, 'area-1', 'sub-test-dog-1').getByRole('button', { name: 'Move…' }).click();
+  await page.locator('#main [data-move-panel] [data-move-off]').click();
+  const note = page.locator('#main [data-room="area-1"] [data-move-note]');
+  await expect(note).toHaveText('Sent, waiting for approval');
+  await expect(page.locator('#main [data-move-panel]')).toHaveCount(0);                  // no second tap
+  await expect(row(page, 'area-1', 'sub-test-dog-1')).toBeVisible();
+  await page.evaluate(() => go('areas', false));                                          // a redraw keeps it
+  await expect(note).toHaveText('Sent, waiting for approval');
+  await page.evaluate(() => go('areas', false));
+  await expect(note).toHaveText('Sent, waiting for approval');
+  await page.evaluate(() => { location.hash = '#/dogs'; });
+  await expect(page).toHaveURL(/#\/dogs$/);
+  await page.evaluate(() => { location.hash = '#/areas'; });
+  await expect(row(page, 'area-1', 'sub-test-dog-1')).toBeVisible();
+  await expect(note).toHaveCount(0);                                                      // leaving the page ends it
+  expect(sent).toHaveLength(1);
+});
+
+test('an Undo the save script refuses keeps the dog where it is and brings Undo back @regression', async ({ page, guard }) => {
+  const sent = await openHub(page, guard, ['saved', 'refused', 'saved']);
+  await row(page, 'area-1', 'sub-test-dog-1').getByRole('button', { name: 'Move…' }).click();
+  await page.locator('#main [data-move-panel] [data-move-to="area-2"]').click();
+  const note = page.locator('#main [data-room="area-1"] [data-move-note]');
+  await note.getByRole('button', { name: 'Undo' }).click();
+  await expect(note).toContainText('Refused (test)');
+  await expect(note).not.toContainText('Moved to Test Cabin A');
+  await expect(row(page, 'area-2', 'sub-test-dog-1')).toBeVisible();                     // not moved back
+  await note.getByRole('button', { name: 'Undo' }).click();                               // Undo again, now saved
+  await expect(row(page, 'area-1', 'sub-test-dog-1')).toBeVisible();
+  await expect(note).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
+  expect(sent).toHaveLength(3);
+});
+
+test('Undo on the dog card moves it back once and offers no second Undo @regression', async ({ page, guard }) => {
+  const sent = await openHub(page, guard, 'saved');
+  await page.evaluate(() => { location.hash = '#/dogs/sub-test-dog-1'; });
+  const card = page.locator('#main .dc[data-dog="sub-test-dog-1"]');
+  await card.locator('[data-cabin-move]').first().click();
+  await page.locator('#main [data-move-panel] [data-move-to="area-2"]').click();
+  const line = page.locator('#main .dc[data-dog="sub-test-dog-1"] [data-k="moved"]');
+  await expect(line).toHaveText(/^Moved to Test Cabin B \d\d:\d\d ?Undo$/);
+  await line.getByRole('button', { name: 'Undo' }).click();
+  await expect(line).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
+  await expect(page.locator('#main [data-move-undo]')).toHaveCount(0);                    // an Undo has no Undo
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-test-dog-1', area_id: 'area-1' } });
+});
+
 // The owner 20 Dec 2026, "can't get back to area": the name opens the dog's card; Back returns to Areas where it was.
 test('Back from a dog card opened from its name returns to Areas at the same scroll position @regression', async ({ page, guard }) => {
   await page.setViewportSize({ width: 390, height: 420 });
   await openHub(page, guard, 'saved');
   const name = row(page, 'area-2', 'sub-test-dog-2').locator('[data-dog-open]');
-  await name.evaluate((el) => { const top = el.getBoundingClientRect().top + scrollY - 150; scrollTo(0, top); });
+  await expect.poll(() => name.evaluate((el) => { scrollTo(0, el.getBoundingClientRect().top + scrollY - 150); return scrollY; })).toBeGreaterThan(100);   // scrolled, not at the top (once the page has drawn)
+  await page.waitForTimeout(300);
   const y = await page.evaluate(() => scrollY);
-  expect(y).toBeGreaterThan(100);                                                         // the page is scrolled, not at the top
+  expect(y).toBeGreaterThan(100);
   await name.click();
   await expect(page).toHaveURL(/#\/dogs\/sub-test-dog-2$/);
   await page.goBack();
