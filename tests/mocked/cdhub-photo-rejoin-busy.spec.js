@@ -7,6 +7,8 @@ const { SINK } = require('../support/dog-photo-world');
 test('@regression a row noted while another photo is still sending joins its kept-aside photo straight after, not 60 seconds later', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  await page.route(SINK + '?status=1', (route) => route.fulfill({ status: 200, contentType: 'application/json',   // the version ask before a photo:
+    body: JSON.stringify({ ok: true, switches: [] }) }));                                                         // no version, so the two calls
   const sent = [];
   let release; const held = new Promise((r) => { release = r; });
   await page.route(SINK, async (route) => {
