@@ -53,7 +53,10 @@ var TABLES = {
     perms: { add: ROLE_ALL, correct: ['OWNER'] },
     // Owner 27 Nov 2026: once a correction is approved and written, the reading it corrects is deleted (copy kept in the
     // approvals log). See deleteCorrected_ in Sink.gs.
-    deleteOnCorrect: true,
+    // 1.5.98 (17 Dec 2026; the owner, 12:06Z: "do not delete anything unless I specify"; an amend at 18:20Z lost its photo
+    // because the reading it was linked to was deleted): OFF. The reading corrected stays; every reader shows the correction
+    // in its place (corrects_id), and the original's file links are copied to the correction (linkCopyOnCorrect_).
+    deleteOnCorrect: false,
     ownerCorrectDirect: true,   // 29 Nov 2026 (owner): an OWNER correction is written at once (then the original is deleted, above); others queue
     ownerEditable: true,
     alwaysPending: false,
@@ -544,9 +547,7 @@ var TABLES = {
     dupSkip: function (r) { return r.outcome === 'note'; },   // a note is in addition to done: never a duplicate, never blocks one
     stamp: function (row, ctx) { row.taken_at = ctx.nowIso; row.taken_by = ctx.who; },
     checkRow: function (row, errors, lookups) {
-      if ((row.outcome === 'concern' || row.outcome === 'not_done' || row.outcome === 'part_done') && row.note === '' && !errors.note) {
-        errors.note = row.outcome === 'part_done' ? 'Say briefly what is left to do.' : 'Say briefly what the concern is or why it was not done.';
-      }
+      // a concern, not done or part done saves with or without a note (the owner 17 Dec 2026: "all reasons are optional")
       // a note added to a record already saved (13 Nov 2026: "in addition to done rather than instead")
       if (row.outcome === 'note') {
         if (row.note === '' && !errors.note) errors.note = 'Type the note.';
@@ -649,7 +650,6 @@ var TABLES = {
       if (row.prescription_id && !ID_RE_.test(row.prescription_id)) errors.prescription_id = 'That is not a valid id.';
       if (row.planned_at && !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(row.planned_at)) errors.planned_at = 'Use the planned time as YYYY-MM-DDTHH:MM.';
       if ((row.planned_at || row.outcome) && !row.course_id) errors.course_id = 'Say which course this dose belongs to.';
-      if (row.outcome === 'not_given' && String(row.outcome_reason || '').length < 3) errors.outcome_reason = 'Say why it was not given.';
       if (row.course_id && row.planned_at && !row.corrects_id && !errors.planned_at) {
         var gone = {};
         records.forEach(function (r) { if (r.corrects_id) gone[r.corrects_id] = 1; });
@@ -662,7 +662,6 @@ var TABLES = {
       if (!orig) errors.corrects_id = 'That dose was not found.';
       else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That dose is for another dog.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That dose has already been amended or removed. Change the newer one.';
-      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it needs amending.';
     },
     // Optional 23rd column 'request_id' (after end_reason): once the owner adds that header, every row keeps the request
     // id it was saved with and a resend of any age is answered as saved, not written twice (Sink.gs, requestIdCol).
@@ -756,7 +755,6 @@ var TABLES = {
       if (!orig) errors.corrects_id = 'That course was not found.';
       else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That course is for another dog.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That course has already been changed. Change the newer one.';
-      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why the course changes.';
     }
   },
 
@@ -809,7 +807,6 @@ var TABLES = {
       if (!orig) errors.corrects_id = 'That prescription was not found.';
       else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That prescription is for another dog.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That prescription has already been changed. Change the newer one.';
-      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it changes.';
     }
   },
 
@@ -867,7 +864,6 @@ var TABLES = {
       var orig = records.filter(function (r) { return r.id === row.corrects_id; })[0];
       if (!orig) errors.corrects_id = 'That batch was not found.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That batch has already been changed. Change the newer one.';
-      if (!row.end_reason && String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it changes.';
     }
   },
 
@@ -921,7 +917,6 @@ var TABLES = {
       if (!orig) errors.corrects_id = 'That diet row was not found.';
       else if (orig.subject_id !== row.subject_id) errors.corrects_id = 'That diet row is for another dog.';
       else if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) errors.corrects_id = 'That row has already been amended. Amend the newer one.';
-      if (String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it is wrong.';
     }
   },
 
@@ -1060,7 +1055,6 @@ var TABLES = {
       if (!orig) errors.corrects_id = 'That line was not found.';
       else if (hidden[row.corrects_id]) errors.corrects_id = 'That line has already been amended. Amend the newer one.';
       else if (orig.feeding_plan_id !== row.feeding_plan_id) errors.corrects_id = 'That line is on another plan.';
-      if (String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it is wrong.';
     }
   },
 
@@ -1301,7 +1295,6 @@ var TABLES = {
       if (!errors.audience_id && VIS_NEVER_AUDIENCE_.indexOf(row.audience_id) >= 0) errors.audience_id = 'Only an outside viewer can be set here. Staff and owner access is not changed from ' + BLD.PRODUCT_SCORES_NAME + '.';
       if (!errors.field_name && VIS_NEVER_SHARED_.indexOf(row.field_name) >= 0) errors.field_name = 'Points, the target, ranking, notes and programme answers are never shown outside.';
       else if (!errors.field_name && VIS_SHAREABLE_.indexOf(row.field_name) < 0) errors.field_name = 'Only records, grades, due dates and must-pass results can be shared.';
-      if (!errors.to_date && row.to_date && !row.reason) errors.reason = 'Say why it ends.';
     }
   },
 
@@ -1334,7 +1327,6 @@ var TABLES = {
     stamp: function (row, ctx) { row.set_on = setupUtc_(ctx.nowIso); row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       setupDates_(row, errors, 'from_date');
-      if (!errors.to_date && row.to_date && !row.end_reason) errors.end_reason = 'Say why it ends.';
     },
     checkAgainst: function (row, records, errors) {
       var words = {};
@@ -2774,7 +2766,6 @@ function setupAgainst_(row, records, errors, what, keyCol) {
   if (!orig) errors.corrects_id = 'That ' + what + ' row was not found.';
   else if (hidden[row.corrects_id]) errors.corrects_id = 'That row has already been amended. Amend the newer one.';
   else if (keyCol && orig[keyCol] && row[keyCol] && orig[keyCol] !== row[keyCol]) errors.corrects_id = 'That row is for another ' + what + '.';
-  if (String(row.change_reason || '').length < 3) errors.change_reason = 'Say briefly why it is wrong.';
 }
 function checkKindKey_(row, errors, col, eg) {
   if (!errors[col] && row[col] !== '' && !/^[a-z][a-z0-9_]{1,39}$/.test(row[col])) errors[col] = 'Use lower-case letters, numbers and underscores, e.g. ' + eg + '.';
@@ -2831,7 +2822,7 @@ var RETIRED_TABLES = {
   }
 };
 
-/** dogId:not_here | dogId:concern:words | dogId:note:words. Concern and note need a few words. Returns the cleaned text. */
+/** dogId:not_here | dogId:concern[:words] | dogId:note[:words]. Words are optional (the owner 17 Dec 2026). Returns the cleaned text. */
 function checkExceptions_(raw, errors, lookups) {
   var parts = String(raw || '').split('|'), out = [], seen = {}, i;
   for (i = 0; i < parts.length; i++) {
@@ -2840,7 +2831,6 @@ function checkExceptions_(raw, errors, lookups) {
     var bits = bit.split(':'), id = bits[0].trim(), kind = String(bits[1] || '').trim(), text = bits.slice(2).join(':').trim();
     if (!ID_RE_.test(id)) { errors.exceptions = 'Each exception starts with the dog\'s id.'; return raw; }
     if (kind !== 'not_here' && kind !== 'concern' && kind !== 'note') { errors.exceptions = 'An exception is not here, a concern, or a note.'; return raw; }
-    if ((kind === 'concern' || kind === 'note') && !text) { errors.exceptions = 'Say briefly what the concern or note is.'; return raw; }
     if (seen[id]) { errors.exceptions = 'A dog can only have one exception on a round.'; return raw; }
     if (lookups && lookups.subject && !lookups.subject[id]) { errors.exceptions = 'That dog was not found.'; return raw; }
     seen[id] = 1;

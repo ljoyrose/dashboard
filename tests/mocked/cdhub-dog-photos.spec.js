@@ -230,7 +230,7 @@ test.describe('CD Hub dog photos', () => {
     await expect(two.locator('[data-photo-msg]')).toHaveText('Saving the photo…');
     await expect(two.locator('input[data-dog-photo][data-photo-src="upload"]')).toBeDisabled();
     await page.clock.fastForward('03:00');
-    await expect(two.locator('[data-photo-msg]')).toContainText(/Not sent yet, will retry|no answer from the save script/i);
+    await expect(two.locator('[data-photo-msg]')).toContainText(/Not sent yet\. Will retry\.|no answer from the save script/i);
     await expect(two.locator('input[data-dog-photo][data-photo-src="upload"]')).toBeEnabled();
     await expect(two.locator('input[data-dog-photo][data-photo-src="camera"]')).toBeEnabled();
   });
@@ -278,7 +278,7 @@ test.describe('CD Hub dog photos', () => {
     const two = card(page, 'Pretend Two');
     await two.locator('input[data-dog-photo][data-photo-src="upload"]').setInputFiles(png);
     await page.locator('[data-crop-use]').click();
-    await expect(two.locator('[data-photo-msg]')).toHaveText('Not sent yet, will retry');   // the save is kept on the phone and retried
+    await expect(two.locator('[data-photo-msg]')).toHaveText('Not sent yet. Will retry.');   // the save is kept on the phone and retried
     await expect(two.locator('img.dogphoto')).toHaveCount(0);
     await expect(two.locator('[data-paw]')).toBeVisible();
     await expect(two.locator('.nm')).toHaveText('Pretend Two');

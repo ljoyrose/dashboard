@@ -393,7 +393,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     const area = await min.getAttribute('data-area');
     const max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await min.fill('abc'); await min.blur();
-    await expect(page.locator('.tmp').first()).toContainText('Not a number. Type e.g. 18.5');
+    await expect(page.locator('.tmp').first()).toContainText('Min: not a number. Type e.g. 18.5');
     await expect(min).toHaveClass(/bad/);
     await min.fill('11,3'); await min.blur();
     await expect(min).toHaveValue('11.3');
@@ -702,7 +702,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await page.route(SINK, async (route) => {
       const b = JSON.parse(route.request().postData() || '{}'); bodies.push(b);
       if (!dup) await gate;   // the save script is slow (9-16 s live)
-      const out = dup ? { ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.' } : { ok: true, result: { status: 'saved', id: 'ar-new', at: '2026-11-11T09:00:00Z' } };
+      const out = dup ? { ok: false, code: 'DUPLICATE', duplicate_of: 'ar-pm-rec', message: 'This looks like the same entry as one already saved.' } : { ok: true, result: { status: 'saved', id: 'ar-new', at: '2026-11-11T09:00:00Z' } };
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
     });
     await page.evaluate(() => go('round'));
@@ -719,13 +719,14 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(line).not.toContainText('Not saved');
     release();
     await expect(line).toContainText(/Saved \d\d:\d\d/);
-    dup = true;   // a reading the records already hold is answered DUPLICATE: it is saved
+    dup = true;   // a reading the records already hold, with the same numbers, is answered DUPLICATE: it is saved (H8: other numbers say Not saved)
+    await page.evaluate((a) => { (T['BLD-area_reading.csv'] = T['BLD-area_reading.csv'] || []).push({ id: 'ar-pm-rec', area_id: a, period_start: '2026-11-11T12:00:00Z', min_c: '12.0', max_c: '14.0', room_empty: '' }); }, area);
     await page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`).fill('12.0');
     await page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`).blur();
     await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).fill('14.0');
     await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).blur();
     await expect.poll(() => bodies.length).toBe(2);
-    await expect(line).toContainText('Saved (already in the records)');
+    await expect(line).toHaveText(/pm.*Saved/);
     await expect(line).not.toContainText('Not saved');
   });
 

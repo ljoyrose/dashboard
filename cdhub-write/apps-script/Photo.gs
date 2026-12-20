@@ -122,7 +122,9 @@ function sinkDogPhotoLocked_(req) {
     store_setSubjectPhoto_(slot, fileId);
     timing_('write', Date.now() - tWrite);
   } catch (err) {
-    try { created.setTrashed(true); } catch (x) { /* cell was not changed; the new file may still be in the folder */ }
+    // 1.5.96 (the owner 17 Dec 2026: nothing is deleted unless the owner says so; the bin empties after 30 days): the new
+    // file is renamed ZZ_DUP_<name> and left in its folder, never binned. Renaming keeps its id, so nothing that points at it breaks.
+    try { if (!/^ZZ_DUP_/.test(created.getName())) created.setName('ZZ_DUP_' + created.getName()); } catch (x) { /* the file keeps its own name */ }
     throw err;
   }
   return { status: 'saved', subject_id: subjectId, file_id: fileId };

@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A hub job photo whose one save came back queued with no id, beside a row found, would join that row and be deleted (Bugbot on the staff twin) | "@regression a job photo whose one save came back queued with no id, beside a row found, joins that row and stays aside" (tests/mocked/cdhub-job-photo-no-row.spec.js) |

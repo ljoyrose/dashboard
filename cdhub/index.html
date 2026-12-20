@@ -29,7 +29,6 @@
 <script src="staff/lib/kept-check.js"></script>
 <script src="meds-rows.js"></script>
 <script src="med-course.js"></script>
-<script src="photo-review.js"></script>
 <script src="check-rules.js"></script>
 <script src="staff/lib/date-words.js"></script>
 <script src="staff/lib/list-sort.js"></script>
@@ -66,8 +65,6 @@
    Dark frame top and bottom. Greys follow Warm clear (default) or Cool clear, read from Studio's Look ('dash-look', read only).
    Screens are built on generic Bloodline foundation concepts (record, round, check, rule, place, person, document);
    animal-only parts are marked "kit: animal". ==== */
-/* Greys, lines, frame, radius, the control line, counts, date pills, tabs and the hover rule: ../tokens.css through ../house.css,
-   the same on every hub. CD Hub's own names below: the LJR7 slots, the kit (sex) colours and the old short names. */
 :root{--sel-fill:var(--hov);
  --p0:var(--ljr-0);--p2:var(--ljr-2);--p3:var(--ljr-3);--p4:var(--ljr-4);--p5:var(--ljr-5);--p6:var(--ljr-6);--p7:var(--ljr-7);--p8:var(--ljr-8);
  --unk:var(--ljr-0);
@@ -116,7 +113,7 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .card.acc2>:is(h4,.hx4):first-child::before,.card.acc5>:is(h4,.hx4):first-child::before{content:"";width:10px;height:10px;border-radius:50%;flex:none;border:1px solid var(--ljr-2);background:var(--ljr-2-tint)}
 .card.acc5>:is(h4,.hx4):first-child::before{border-color:var(--ljr-5);background:var(--ljr-5-tint)}
 .card .card{box-shadow:none}
-.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.dj-n):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{
+.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main a.dchip,#main button:not(.tile):not(.ttl):not(.dj-n):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{
  font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);
  min-height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;box-sizing:border-box;line-height:1.2}
 .filt input,.sbox input,.tmp input,#rdate,.frow input{font-weight:400;cursor:text}
@@ -126,7 +123,7 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .filt select,.fpanel select,.sortsel{padding:0 10px}
 .btn[disabled],#main button[disabled]{cursor:not-allowed;opacity:.6}
 @media (hover:hover){.filt select:hover, .fpanel select:hover, .frow select:hover {background:var(--hov);}
-.btn:hover, .cb:hover, .ci:hover, .tl:hover, .next button:hover, .sfb:hover, .achip:hover, #main button:not(.tile):not(.ttl):not(.dj-n):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add):hover, .sortsel:hover, .mrow.go:hover {background:var(--hov);}}
+.btn:hover, .cb:hover, .ci:hover, .tl:hover, .next button:hover, .sfb:hover, .achip:hover, #main a.dchip:hover, #main button:not(.tile):not(.ttl):not(.dj-n):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add):hover, .sortsel:hover, .mrow.go:hover {background:var(--hov);}}
 .sfb[aria-pressed="true"],.fbtn[aria-expanded="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;}
 .sfb[aria-pressed="true"]::after{content:"\2713";margin-left:2px}
 .sv-line{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}.sv-ic{display:inline-flex}.sv-ic svg{width:16px;height:16px}
@@ -140,7 +137,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
 .sbox input:is(:focus,:focus-visible){outline:none!important}
 .sbox:focus-within{border-color:var(--ink)}
 /* any touch screen too (17 Nov 2026: the folding phone open is 860px wide) */
-@media (max-width:544px),(pointer:coarse){.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main button:not(.tile):not(.ttl):not(.dj-n):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.filt textarea,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{min-height:44px}}
+@media (max-width:544px),(pointer:coarse){.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main a.dchip,#main button:not(.tile):not(.ttl):not(.dj-n):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.filt textarea,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{min-height:44px}}
 a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-height:44px;min-width:44px}   /* the On site count and a room name in a heading are 44px to tap (1 Dec 2026) */
 .pill{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:var(--radius);font-size:var(--fs-small);font-weight:600;border:1px solid var(--press);white-space:nowrap;color:var(--ink);background:transparent;vertical-align:middle}
 .pill.ok{border-color:var(--ljr-5-text);box-sizing:border-box;width:var(--house-count-w);padding:0 var(--house-count-pad);line-height:var(--house-count-lh);justify-content:center;flex:none}
@@ -266,6 +263,7 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 .rgroup{margin:8px 0}.rgroup>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.rgroup>summary h4{margin:0;flex:1}.rgroup[hidden]{display:none}
 .compfold>summary h3{margin:0;flex:1}
 .gaps-n{margin:6px 0;padding-left:18px}.gaps-go{display:flex;flex-wrap:wrap;gap:8px}.gaps-go .btn{min-height:44px}
+select[data-imp-kind],select[data-imp-job],select[data-exp-kind]{min-height:44px;box-sizing:border-box}   /* import/export Record type and One job pickers are 44px to select (20 Dec 2026) */
 .compadd .frow>label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;max-width:100%;min-width:0}.compadd .frow>label>input,.compadd .frow>label>select{flex:1 1 10em;min-width:0;max-width:100%}   /* a Compliance form box fits a 360px phone (2 Dec 2026) */
 .compadd{margin:8px 0}.compadd>summary{display:inline-flex;align-items:center;list-style:none;cursor:pointer}.compadd>summary::-webkit-details-marker{display:none}.compadd[open]>summary{margin-bottom:8px}
 /* 17 Nov 2026: these folds (Compliance, Items, Jobs, Settings) drew a small black triangle while the card beside them has the house
@@ -453,7 +451,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 /* size from weight: a full-height 3px line in the size colour (the owner's size_colour.* rows) and a badge on the photo */
 /* 12 Nov 2026: the size colour is the photo's frame (orange, green, blue); no line down the card, no word on the photo */
 .dc.sz .ph{border:3px solid var(--sz,var(--press))}
-.dchip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;margin:0 4px 4px 0;border:3px solid var(--sz,var(--press));border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-small);cursor:pointer}
+.dchip{text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;margin:0 4px 4px 0;border:3px solid var(--sz,var(--press));border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-small);cursor:pointer}
 .dchip .mut{font-weight:400}
 .movepick{margin-top:8px;display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .movepick .movehead{margin:0}
@@ -751,7 +749,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
    at least their 40px. "All figures" keeps its triangle (line-height, not flex). Screen only. */
 /* 3 Dec 2026 (Areas, the owner): the cabin code big, the dogs as the main line, one status strip, the rest folded; other places
    as one compact table; a found dog's cabin is ringed; the group headers stick. Screen only: print is untouched. */
-@media screen{#main .acab .acode{font-size:var(--fs-head);margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);cursor:pointer;list-style:none;color:var(--ink)}details.amore>summary::-webkit-details-marker{display:none}details.amore[open]>summary{margin-bottom:6px}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 4px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
+@media screen{#main .acab .acode{font-size:var(--fs-head);margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog>[data-move-dog].btn{margin-left:auto}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);cursor:pointer;list-style:none;color:var(--ink)}details.amore>summary::-webkit-details-marker{display:none}details.amore[open]>summary{margin-bottom:6px}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 4px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
 @media screen{.meds .med-mon>summary{min-height:max(40px,var(--house-btn))}details.allfig>summary{min-height:var(--house-btn);line-height:var(--house-btn);cursor:pointer}}
 .meds .med-dose{padding:6px 12px 12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
 .meds .med-sub{font-size:.85em}
@@ -984,13 +982,23 @@ var LAZY={
  /* Items (owner): items-view.js, about 74 KB, loads when Items or Compliance opens, not on first open (4 Dec 2026). */
  items:{src:['items-view.js'],ready:function(){return typeof CDItems!=='undefined';},
   files:['BLD-items.csv','BLD-item_kinds.csv','BLD-links.csv','BLD-check_field.csv','BLD-check_value.csv','BLD-readings.csv','BLD-reading_kinds.csv','BLD-reading_limits.csv','BLD-files.csv']},
+ /* Socialisation, about 99 KB: for its page, a job box while such a job is set up (socif), Home's lines via socSoon (16 Dec 2026) */
+ soc:{src:['soc-plan.js','soc-page.js'],ready:function(){return typeof BLDSocPlan!=='undefined'&&typeof pageSoc==='function';},files:[]},
+ socif:{src:['soc-plan.js','soc-page.js'],ready:function(){return LAZY.soc.ready()||!socWanted();},files:[]},
+ pr:{src:['photo-review.js'],ready:function(){return typeof BLDPhotoReview!=='undefined';},files:[]},   /* Temperature photos: loads with Compliance (17 Dec 2026) */
  dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq','jobcal'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
+var LAZY_FOR={breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif','pr'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
 var LAZY_ERR='';
+function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }
+function socSoon(){ var z=LAZY.soc; if(z.ask||z.ready()||!currentLitters().length) return; z.ask=1;
+ var run=function(){ setTimeout(function(){ BLDLazy.load(z.src).then(function(){ CD._needs=null; if(LOAD.state!=='ok') return;
+  navPatch();
+  var main=function(){ if(SHOWN!=='map') return; if(typing()) addEventListener('focusout',function(){ setTimeout(main,0); },{once:true}); else go('map',false); }; main(); },function(){ z.ask=0; });   /* only Main is drawn again: another page keeps what is open on it */ },2000); };   /* 2 s after the page's own load: not part of first open */
+ if(document.readyState==='complete') run(); else addEventListener('load',run,{once:true}); }
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
 function lazyWait(id){
@@ -1012,12 +1020,12 @@ wantLater('BLD-rule_group.csv');   /* rules B: the owner's rule groups (17 Nov 2
 /* A check type is left off Compliance when its row says so: group "Breed Better", or a note that starts
    "Breed Better:". Every version of that type_key is left off, with its records. Other pages still read the rows. */
 function bbOnlyType(t){ return !!t&&['breed better',BB_NAME.toLowerCase()].some(function(b){ return String(t.group||'').trim().toLowerCase()===b||String(t.note||'').trim().toLowerCase().replace(/\s*:/,':').indexOf(b+':')===0; }); }
-function compJobsV(){ var v=jobsV(), keys={}, ids={};
+function compJobsV(){ var v=jobsV(), keys={}, ids={}; v.built=CD._built;
  v.types.forEach(function(t){ if(bbOnlyType(t)&&String(t.type_key||'').trim()) keys[String(t.type_key).trim()]=1; });
  v.types=v.types.filter(function(t){ var off=bbOnlyType(t)||!!keys[String(t.type_key||'').trim()]; if(off) ids[t.id]=1; return !off; });
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
  return v; }
-var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1};
+var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
 /* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
 var LIVE_PAGES={compliance:1,yearly:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
@@ -1448,7 +1456,6 @@ function armBootSlow(ticket){
   }, BOOT_SLOW_MS);
 }
 function endBootWait(ticket){ if(ticket===bootTicket) clearTimeout(bootSlowTimer); }
-/* one shared queue: readSlot(fn) runs fn when fewer than `limit` reads are under way, in the order asked */
 function readQueue(limit){
   var running=0, q=[];
   function kick(){ while(running<limit&&q.length){ var it=q.shift(); running++;
@@ -1484,7 +1491,7 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-function redrawAfterRead(){ if(LOAD.state!=='ok') return; if(typing()){ document.getElementById('nav').innerHTML=navHtml(); pill(); dietPaint(); return; }
+function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()){ document.getElementById('nav').innerHTML=navHtml(); pill(); dietPaint(); return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
@@ -1666,7 +1673,7 @@ function build(){
   (T['BLD-check_log.csv']||[]).forEach(function(r){
     var t=medType[r.check_type_id]; if(!t) return;
     if(doseEnded(r)) return;
-    if(r.outcome==='note'&&r.note_for_id) return;
+    if(r.outcome==='note'&&r.note_for_id||/needed$/.test(r.outcome)) return;
     if(String(t.type_key||'').toLowerCase()!=='medicine'&&(r.outcome==='not_done'||r.outcome==='part_done')) return;
     if(copiedDose[String(r.id||'').toLowerCase()]) return;
     if(BLDMedRows.procedureDrug(r.item,r.note)) return;
@@ -1919,9 +1926,8 @@ async function sinkAct(action,fields){
  if(!j.ok&&/^Unknown action/.test(j.message||'')) j.message='The save script has not been updated for this yet. Nothing was saved.';
  return j;
 }
-/* A file save with no answer (lost signal, or the long wait ran out) may still have saved, and a photo is too big to keep on
-   this phone to send later, so it would sit with no link. It is sent once more: the script finds the same bytes and answers
-   with the same files id (already: true), so the link that follows is still written in the same flow. */
+/* A file save with no answer may have saved; a photo is too big to keep for later, so it is sent once more: the script
+   matches the bytes and answers with the same files id (already: true), so the link still follows. */
 async function fileAddSure(fields){
  var j=await sinkAct('file_add',fields);
  if(j&&!j.ok&&!j.kept&&(j.code==='NETWORK'||j.code==='BAD_ANSWER')) j=await sinkAct('file_add',fields);
@@ -2418,6 +2424,7 @@ async function ddueDone(btn){
  var msg=row.querySelector('[data-ddue-rmsg]'); if(!msg){ msg=document.createElement('span'); msg.className='ddue-rmsg'; msg.setAttribute('data-ddue-rmsg',''); msg.setAttribute('role','status'); row.appendChild(msg); }
  var it=row.querySelector('[data-ddue-item]'), am=row.querySelector('[data-ddue-amount]'), nt=row.querySelector('[data-ddue-note]');
  if(it) extra.item=it.value.trim(); if(nt) extra.note=nt.value.trim();
+ if(window.BLDSocPlan){ var sn=BLDSocPlan.readBox(row,extra.note); if(sn) extra.note=sn; }
  if(am){ var a=am.value.trim().replace(',','.');
   if(!a){ msg.textContent='Type the amount first. Nothing was sent.'; am.focus(); return; }
   if(!/^\d+(\.\d+)?$/.test(a)||!(parseFloat(a)>0)){ msg.textContent='The amount must be a number, like 12.1. Nothing was sent.'; am.focus(); return; }
@@ -2514,6 +2521,7 @@ function needsToday(){
  closedAudit(date).forEach(function(x){ if(x.dogs) out.push({title:x.label+' is closed but in use',sub:x.message,date:date,tone:'late',go:'compliance',kind:'rule'}); });
  /* foundation: repeating job (every_days over 1) with a late dog, room or litter: one line per job, most late first, at most 6 (2 Dec 2026). Opens Compliance > Jobs. */
  lateJobRows().forEach(function(x){ out.push(x); });
+ if(LAZY.soc.ready()){ try{ BLDSocPlan.homeLines(socView()).forEach(function(x){ out.push(x); }); }catch(e){ console.warn('Socialisation lines:',e); } }
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
  (CD.work||[]).filter(function(r){return r.status==='BLOCKED' && CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).forEach(function(r){
@@ -2534,7 +2542,7 @@ function needsToday(){
 }
 function lateJobRows(){
  if(typeof BLDJobsView==='undefined'||!BLDJobsView.lateJobs) return [];
- var list; try{ list=BLDJobsView.lateJobs(compJobsV()); }catch(e){ return []; }
+ var list; try{ list=/^(map|work)$/.test(SHOWN)||!BLDJobsView.lateSoon?BLDJobsView.lateJobs(compJobsV()):BLDJobsView.lateSoon(compJobsV,function(){ CD._needs=null; navPatch(); chipsDraw(SHOWN.split('/')[0]); }); }catch(e){ return []; }
  var noun={dog:'dog',room:'room',litter:'litter'};
  var rows=list.slice(0,6).map(function(r){ var n=r.late, w=noun[r.kind];
   return {title:r.label+': '+(w?plural(n,w)+' late':(r.kind==='mixed'?n+' late':'late')),sub:((r.names||[]).length?r.names.join(', ')+' \u00b7 ':'')+(BLDJobsView.timing(r)||''),tone:'late',go:r.sop?'sops/'+encodeURIComponent(r.sop):'compliance/compJobs',kind:'job'}; });
@@ -2944,9 +2952,7 @@ function showList(key){
   });
  });
 }
-/* Place a dog : pick a cabin, check the room's limits with the dog's size from its latest weight, then
-   one move row through the save script (the same path as The round). Replaces the old "flag" (it wrote to a database
-   that no longer exists) and the "not in a cabin" Save that wrote the Drive file straight from the browser. */
+/* Place a dog: pick a cabin, check the room's limits by the dog's size, then one move row through the save script. */
 function placeCell(d){
  return '<select class="cb placesel" aria-label="Cabin for '+esc(d.name||'')+'"><option value="">cabin\u2026</option>'
   +CD.areas.filter(isLiveCabin).map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(a.code)+'</option>'; }).join('')
@@ -3106,7 +3112,7 @@ function medChangeForm(row,dogId,t,kind){
   :'<div class="dcs-row"><label>Date<input type="date" name="on" value="'+esc(t.on)+'" max="'+todayLondon()+'"></label><label style="flex:2">Product<input type="text" name="product" value="'+esc(t.product||'')+'" required></label></div>'
    +'<div class="dcs-row"><label>Dose<input type="text" name="dose" value="'+esc(t.dose||'')+'" required></label><label>Route<input type="text" name="route" value="'+esc(t.route||'')+'"></label></div>'
    +'<div class="dcs-row"><label>Batch<input type="text" name="batch" value="'+esc(t.batch||'')+'"></label><label>Use by<input type="date" name="use_by" value="'+esc(t.useBy||'')+'"></label></div>'
-   +'<label>Why amend it<input type="text" name="why" required minlength="3" placeholder="e.g. wrong dose typed"></label>'
+   +'<label>Why amend it (optional)<input type="text" name="why" placeholder="e.g. wrong dose typed"></label>'
    +'<p class="mut">Saves a new row; the old one is kept on the record.</p><button type="submit">Save amendment</button>';
  f.addEventListener('submit',function(e){ e.preventDefault(); saveMedChange(f,dogId,t,kind); });
  row.appendChild(f); var first=f.querySelector('input,select'); if(first) first.focus();
@@ -3127,7 +3133,7 @@ async function saveMedChange(f,dogId,t,kind){
  var rid=f.getAttribute('data-med-rid')||sinkRid(); f.setAttribute('data-med-rid',rid);
  showSave(msg,SAVING_MSG); btn.disabled=true;
  var r=await sinkSend({table:'dispense',action:'add',fields:fields,request_id:rid});
- if(r&&r.ok&&r.result&&r.result.id){
+ if(sinkSaved(r)){
   var row=Object.assign({id:r.result.id,tenant_id:'',subject_id:dogId},fields); delete row.change_reason;
   (T['BLD-dispense.csv']||(T['BLD-dispense.csv']=[])).push(row);
   var d=CD._byId[dogId], at=hhmmNow(), dose=f.closest('.med-dose');
@@ -3137,7 +3143,7 @@ async function saveMedChange(f,dogId,t,kind){
    if(dose){ dose.outerHTML=medDoseHtml(t).replace('<div class="med-acts">','<div class="mut med-sub" role="status" data-k="med-amended-now">Amended '+esc(at)+'</div><div class="med-acts">'); } }
   return; }
  showSave(msg,sinkMsg(r));
- if(!(r&&r.kept)){ btn.disabled=false; f.removeAttribute('data-med-rid'); }
+ if(!(r&&r.kept||sinkQueued(r))){ btn.disabled=false; f.removeAttribute('data-med-rid'); }
 }
 document.addEventListener('input',function(e){ var box=e.target.closest&&e.target.closest('details.meds'); if(box&&e.target.matches('[data-med-q]')) medFilter(box); });
 document.addEventListener('change',function(e){ var box=e.target.closest&&e.target.closest('details.meds'); if(box&&e.target.matches('[data-med-p]')) medFilter(box); });
@@ -3193,7 +3199,7 @@ function medDueHtml(dogIds,o){
 }
 /* "N missed" opens its doses; the squares open a key (14 Dec 2026) */
 function medMissedHtml(plan,n){ if(!n) return '';
- return '<details class="med-missd" data-k="med-missed"><summary class="med-miss">'+n+' missed</summary><ul>'+plan.filter(function(s){ return s.st==='missed'||s.st==='not_given'; }).map(function(s){ return '<li>'+esc(dmyShort(s.at.slice(0,10))+' '+s.at.slice(11,16))+(s.st==='not_given'?' · not given':'')+'</li>'; }).join('')+'</ul></details>'; }
+ return '<details class="med-missd" data-k="med-missed"><summary class="med-miss">'+n+' missed</summary><ul>'+plan.filter(function(s){ return s.st==='missed'; }).map(function(s){ return '<li>'+esc(dmyShort(s.at.slice(0,10))+' '+s.at.slice(11,16))+'</li>'; }).join('')+'</ul></details>'; }
 function medKeyHtml(plan,sq){ var seen={}, k=plan.filter(function(s){ return !seen[s.st]&&(seen[s.st]=1); }).map(function(s){ return '<span><i class="mk mk-'+s.st+'"></i> '+esc(({late:'given late',later:'to come'})[s.st]||MED_ST_WORDS[s.st]||s.st.replace('_',' '))+'</span>'; }).join('');
  return '<details class="mqd" data-k="med-key"><summary aria-label="Key to the dose squares"><span class="mqs" aria-hidden="true">'+sq+'</span></summary><p class="mqs">'+k+'</p></details>'; }
 function medCoursesHtml(d){
@@ -3214,8 +3220,8 @@ async function medSend(table,fields,btn,msg){
  var rid=btn.getAttribute('data-med-rid')||sinkRid(); btn.setAttribute('data-med-rid',rid);
  showSave(msg,SAVING_MSG); btn.disabled=true;
  var r=await sinkSend({table:table,action:'add',fields:fields,request_id:rid});
- if(r&&r.ok&&r.result&&r.result.id){ btn.removeAttribute('data-med-rid'); return r.result.id; }
- showSave(msg,sinkMsg(r)); if(!(r&&r.kept)){ btn.disabled=false; btn.removeAttribute('data-med-rid'); }
+ if(sinkSaved(r)){ btn.removeAttribute('data-med-rid'); return r.result.id; }
+ showSave(msg,sinkMsg(r)); if(!(r&&r.kept||sinkQueued(r))){ btn.disabled=false; btn.removeAttribute('data-med-rid'); }
  return null;
 }
 function medMsg(host){ var m=host.querySelector(':scope > [data-med-msg]'); if(!m){ m=document.createElement('span'); m.className='mut'; m.setAttribute('data-med-msg',''); m.setAttribute('role','status'); host.appendChild(m); } return m; }
@@ -3316,7 +3322,7 @@ document.addEventListener('submit',async function(e){
  var row=box.querySelector('[data-k="med-rx"][data-rx="'+id+'"] .med-acts'); if(row) hubProofOffer(row,'prescription',id,'prescription.jpg','Prescription: '+fields.product,medRxSender(id,fields.issued_on));
 });
 function medRxSender(id,day){
- return {fileAdd:function(f){ return pqAdd({fromTable:'prescription',fromId:id,area:'',slot:'',th:'',date:day||todayISO(),file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
+ return {fileAdd:function(f){ return pqAdd({fromTable:'prescription',fromId:id,area:'',slot:'',th:'',date:day||todayISO(),file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting',job:j}; }); },
   linkAdd:function(){ return Promise.resolve({ok:true}); }};
 }
 document.addEventListener('click',function(e){
@@ -3428,10 +3434,10 @@ async function saveMed(evt,dogId,nameSlug,form){
  var rid=form.getAttribute('data-med-rid')||sinkRid(); form.setAttribute('data-med-rid',rid);   /* a second tap resends the same request */
  showSave(msg,SAVING_MSG); btn.disabled=true; msg.setAttribute('data-rid',rid);
  var r=await sinkSend({table:'dispense',action:'add',fields:fields,request_id:rid});
- if(r&&r.ok&&r.result&&r.result.id){ form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); showSave(msg,'Saved '+hhmmNow()); medAddedNow(form,r.result.id,fields); medProof(form,r.result.id,fields); return false; }
+ if(sinkSaved(r)){ form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); showSave(msg,'Saved '+hhmmNow()); medAddedNow(form,r.result.id,fields); medProof(form,r.result.id,fields); return false; }
  if(r&&!r.ok&&(r.code==='TABLE_OFF'||r.code==='FILE_NOT_ALLOWED')){ medUnkeep(rid); form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); return saveMedDirect(form,btn,msg,fields); }
  showSave(msg,sinkMsg(r));
- if(!(r&&r.kept)){ btn.disabled=false; form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); }   /* refused: fix and save again (a new request) */
+ if(!(r&&r.kept||sinkQueued(r))){ btn.disabled=false; form.removeAttribute('data-med-rid'); msg.removeAttribute('data-rid'); }   /* refused: fix and save again (a new request) */
  return false;
 }
 /* 2 Dec 2026 (owner found it live): a dose added here saved, but the card kept "Nothing given yet" and Export left it out
@@ -3457,7 +3463,7 @@ function medUnkeep(rid){ hubDrop(rid); var rf=hubList(HUB_REFUSED), b=rf.filter(
 /* Proof for a saved dose (label, batch, vet note): sent through the photo outbox, so it is kept on the phone until linked. */
 function medProof(form,id,fields){ hubProofOffer(form,'dispense',id,'medicine.jpg','Medicine given: '+fields.product,medQueuedSender(id,fields.given_on)); }
 function medQueuedSender(id,day){
- return {fileAdd:function(f){ return pqAdd({fromTable:'dispense',fromId:id,area:'',slot:'',th:'',date:day||todayISO(),file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
+ return {fileAdd:function(f){ return pqAdd({fromTable:'dispense',fromId:id,area:'',slot:'',th:'',date:day||todayISO(),file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting',job:j}; }); },
   linkAdd:function(){ return Promise.resolve({ok:true}); }};
 }
 /* The old write (until the owner turns TABLE_ON_dispense on): the whole file read and written back through Drive. */
@@ -3652,7 +3658,8 @@ function dEditForm(d){
 /* DIET (feeding 1b): its code and BLD-diet.csv load when a dog card first needs them, not on first open (OV13 4 Dec 2026) */
 var DIET={st:'',rows:null,list:null};
 function dietOn(){ return typeof CDDiet!=='undefined'&&DIET.rows!==null; }
-function dietRead(){ var k='BLD-diet.csv',f=(window._driveFiles||[]).filter(function(x){ return x.name===k; })[0],st=fileStamp(f);
+function dietRead(){ return tableRead('BLD-diet.csv'); }
+function tableRead(k){ var f=(window._driveFiles||[]).filter(function(x){ return x.name===k; })[0],st=fileStamp(f);
  if(!f) return Promise.resolve([]);
  if(st&&READ_MOD[k]===st&&typeof READ_TXT[k]=='string'&&!freshNeeded(k)) return Promise.resolve(parseCSV(READ_TXT[k]));
  return readOnceMore(function(){ return readDriveFile(f); }).then(function(t){ if(t&&t.rows) return t.rows; READ_TXT[k]=t=String(t||''); if(st) READ_MOD[k]=st; return parseCSV(t.replace(/^﻿/,'')); }); }
@@ -4021,7 +4028,6 @@ function cardPhotoId(d,ph){
    as before. Sorting never changes; only the label is hidden. */
 var PHOTO_DATES_ME='photos.show_dates.owner', PHOTO_DATES_ALL='photos.show_dates';
 function photoDatesOn(iso){ var r=breedRule(PHOTO_DATES_ME,iso)||breedRule(PHOTO_DATES_ALL,iso); return !r||String(r.value)!=='0'; }
-/* The Photos list itself is staff/lib/gallery.js (BLDGallery), shared with BB; this is the hub's adapter */
 function galA(dates){ return {esc:esc,photoId:dogPhotoId,dateText:dmyShort,fileName:fileShown,msgHtml:saveHtml,dates:dates}; }
 function galleryItem(f,mainId,dates,ended,lite){ return BLDGallery.item(f,mainId,dates,ended,lite,galA(dates)); }
 /* a file's name as shown: no machine tag, no ending (the owner 4 Dec 2026); the Drive file is never renamed */
@@ -4481,8 +4487,7 @@ function cardPhotoSync(dog,ph){
  if(memShow(img,id)) return;
  loadGalleryThumb(img);
 }
-/* A record's small main-photo thumbnail off the dog card (items): the main photo (else the latest gallery photo) as a
-   button that opens its gallery, or an "Add photo" button when it has none. data-gal-open names the record. */
+/* A record's main-photo thumbnail (else latest gallery photo) opens its gallery; none = Add photo. data-gal-open names it. */
 function recThumbHtml(table,id){
  var tb=galTable(table), m=BLDPhotos.mainOrLatest(recPhotos(tb,id)), drive=m&&dogPhotoId(m.drive_file_id), q=' data-gal-open="'+esc(id)+'" data-gal-table="'+esc(tb)+'"';
  if(!drive) return '<button type="button" class="btn gthumb-add"'+q+' data-k="add-photo">Add photo</button>';
@@ -4504,10 +4509,8 @@ function recThumbSync(table,id,ph){
  });
  if(m) Array.prototype.forEach.call(document.querySelectorAll('[data-rec-edit="'+q(id)+'"][data-gal-table="'+q(tb)+'"]'),function(b){ b.setAttribute('data-file',m.id); });
 }
-/* Remove one gallery photo in place: the tile goes at once, the dog list is not redrawn (the scroll position stays) and an
-   empty gallery leaves the card. When it was the main photo the next gallery photo becomes main (link_add main; the script
-   ends the old main link); with no next photo the main link ends too and the card shows none. A refused save puts it all
-   back and says why. Resolves true when saved. */
+/* Remove one gallery photo in place (no list redraw). If it was main, the next gallery photo becomes main, else none.
+   A refused save puts it back and says why. Resolves true when saved. */
 function galleryOpenMains(dog,table){
  return (T['BLD-links.csv']||[]).filter(function(l){ return l&&BLDPhotos.sameTable(l.from_table,galTable(table))&&l.from_id===dog&&l.role==='main'&&!String(l.to_date||'').trim(); });
 }
@@ -4889,7 +4892,6 @@ function photoSquareB64(draw){
  for(var q=0.8;q>0.05;q=Math.round((q-0.1)*10)/10){ var u=c.toDataURL('image/jpeg',q); b=u.slice(u.indexOf(',')+1); if(b.length<=PHOTO_MAX_B64) return b; }
  return b.length<=PHOTO_MAX_B64?b:'';
 }
-/* The crop step. Resolves {mime,b64} on Save (and on Skip when opts.skip, uncropped), null on Cancel. Drag to move, pinch / wheel / slider to zoom, Rotate 90. */
 function photoCrop(src,was,opts){
  opts=opts||{};
  return new Promise(function(resolve){
@@ -4977,8 +4979,7 @@ function photoCrop(src,was,opts){
 /* Upload goes through the save script (the same address and staff code as The round), which puts the file in the
    Shared Drive folder named by Script Properties and writes that file id into the photo cell. The page never
    holds the folder id and never changes who can see the file. */
-/* Take photo: on a phone or tablet the input's capture opens the camera app. On a laptop or desktop (no touch pointer) the
-   page opens the camera itself (getUserMedia), so Take photo works on any device. The frame is handled like a picked file. */
+/* Take photo: touch devices open the camera app; others use getUserMedia here. The frame is handled like a picked file. */
 function photoCamera(){
  return new Promise(function(resolve){
   var md=navigator.mediaDevices;
@@ -5336,7 +5337,7 @@ function drawDogs(){
           :'<span class="mut">'+esc(d.where||(d.off?'off site':'—'))+'</span>'
            /* no room yet (pups too) or off site: Place opens the same cabin picker (13 Nov 2026) */
            +(st.code==='DE'||st.code==='CL'?'':' <button type="button" class="cb" data-cabin-move="'+esc(d.id)+'" data-from="">Place</button>'))
-        +(CD._moved&&CD._moved.id===d.id?' <span class="mut" data-k="moved" role="status">'+saveHtml(CD._moved.text)+'</span>':'')
+        +(CD._moved&&CD._moved.id===d.id?' <span class="mut" data-k="moved" role="status">'+saveHtml(CD._moved.text)+(MOVE_NOTE&&MOVE_NOTE.dog===d.id&&MOVE_NOTE.from&&Date.now()-MOVE_NOTE.at<1e4?' <button type="button" class="cb" data-move-undo>Undo</button>':'')+'</span>':'')
       +'</div>'
       +dogLinksHtml(d)
       +dogGroupsLine(d)
@@ -5481,99 +5482,23 @@ function capFor(aid,band,access){ var a=CD.cap[aid]; if(!a||!access) return null
  var c=(a[access]||{})[band]; return (c && c.n!=='' && c.n!=null)?c.n:null; }
 
 function hideSource(s){ return BLDDisplay.hideSource(s); }
-function dogMoveChip(d, fromId, sid){
+function dogMoveChip(d, fromId, sid, open){   /* open: the name opens the card; Move… is its own button (the owner 20 Dec 2026) */
  if(!d) return '<span class="pill i">'+esc(sid)+'</span>';
  var szC=d.pupColour||(d.sizeWord&&CD.sizeColour?CD.sizeColour[d.sizeWord]:'');
  var col=(typeof colourLabel==='function'?colourLabel(d):'')||'';
- return '<button type="button" class="dchip" data-move-dog="'+esc(d.id)+'" data-from="'+esc(fromId||'')+'"'
+ return (open?'<a class="dchip" href="#/dogs/'+esc(d.id)+'" data-dog-open="'+esc(d.id)+'"':'<button type="button" class="dchip" data-move-dog="'+esc(d.id)+'" data-from="'+esc(fromId||'')+'"')
   +(d.sizeWord?' data-size="'+esc(d.sizeWord)+'"':'')+(szC?' style="--sz:'+esc(szC)+'"':'')
-  +' aria-label="'+esc((d.name||d.id)+(col?' '+col:''))+', move">'+esc(d.name||d.id)+(col?' <span class="mut">'+esc(col)+'</span>':'')+'</button>';
+  +' aria-label="'+esc((d.name||d.id)+(col?' '+col:''))+(open?', open card':', move')+'">'+esc(d.name||d.id)+(col?' <span class="mut">'+esc(col)+'</span>':'')+(open?'</a>':'</button>');
 }
 function dogFact(id){
  var d=CD._byId[id]||{}, dam='';
  (CD.litters||[]).forEach(function(l){ if(d.birthLitter&&l.id===d.birthLitter) dam=l.dam_subject_id||''; });
  return {id:id,size:d.sizeWord||'',damId:dam};
 }
-function spaceCabins(fromId, dogId, date){
- date=date||CD._roundDate||todayISO();
- var add=dogFact(dogId), cap=T['BLD-area_capacity.csv']||[], out=[];
- liveCabins(date).forEach(function(a){
-  if(a.id===fromId) return;
-  var acc=(ROUND[roundKey(date,a.id)]||{}).access||accessOf(a.id);
-  if(!acc) return;
-  var dogs=roomDogs(inCabin(a.id,date).filter(function(id){ return id!==dogId; }),date);
-  var fp=BLDCapacity.freePlaces({areaId:a.id,access:acc,capacity:cap,dogs:dogs,add:add,date:date});
-  if(fp.ok&&fp.free>=1) out.push({area:a,free:fp.free,size:fp.size});
- });
- out.sort(function(a,b){ return b.free-a.free||String(a.area.code).localeCompare(String(b.area.code),'en',{numeric:true}); });
- return out;
-}
-function movePickerHtml(fromId, dogId){
- var d=CD._byId[dogId], rooms=spaceCabins(fromId,dogId), size=d&&d.sizeWord?d.sizeWord:'dog';
- /* Heading: tapping a dog's name opens this list; without a label it read as a stray section (the owner 30 Nov) */
- var head='<p class="movehead"><b>Move '+esc((d&&d.name)||dogId)+' to:</b>'
-  +(d?' <a class="cb" href="#/dogs/'+esc(dogId)+'" data-move-card="'+esc(dogId)+'">Open '+esc(shownDogName(d)||'the dog')+'\u2019s card</a>':'')+'</p>';   /* the dog's card one tap away (1 Dec 2026, no dead ends) */
- /* Off-site: a new occupancy_out row, as on the staff page; only for a dog that is in a cabin now */
- var offBtn=d&&d.room&&!d.off?'<button type="button" class="cb" data-move-off="'+esc(dogId)+'">Off-site</button>':'';
- if(!rooms.length) return '<div class="movepick" data-move-panel>'+head+'<p class="mut">No cabin has space</p>'+offBtn+'<button type="button" class="cb" data-move-cancel>Close</button><span class="mut" data-move-msg></span></div>';
- return '<div class="movepick" data-move-panel>'+head+rooms.map(function(x){
-  return '<button type="button" class="mopt" data-move-to="'+esc(x.area.id)+'" data-move-dog="'+esc(dogId)+'">'
-   +esc(x.area.code)+': '+x.free+' '+esc(x.size||size)+' free</button>';
- }).join('')+offBtn+'<button type="button" class="cb" data-move-cancel>Close</button><span class="mut" data-move-msg></span></div>';
-}
-function overPickerHtml(fromId){
- var date=CD._roundDate||todayISO(), who=inCabin(fromId,date);
- if(!who.length) return '<div class="movepick" data-move-panel><p class="mut">empty</p><button type="button" class="cb" data-move-cancel>Close</button></div>';
- return '<div class="movepick" data-move-panel>'+who.map(function(sid){ return dogMoveChip(CD._byId[sid],fromId,sid); }).join(' ')
-  +'<button type="button" class="cb" data-move-cancel>Close</button></div>';
-}
-function moveHost(fromId, near){
- var h=document.querySelector('[data-move-host="'+fromId+'"]');
- if(h) return h;
- var wrap=near&&near.closest? (near.closest('.card')||near.parentNode):null;
- if(!wrap) return null;
- var el=document.createElement('div'); el.setAttribute('data-move-host',fromId); wrap.appendChild(el); return el;
-}
-function openMovePicker(fromId, dogId, near){
- var h=moveHost(fromId,near); if(!h) return;
- /* One move list open at a time: opening one closes any other room's list */
- Array.prototype.forEach.call(document.querySelectorAll('[data-move-host]'),function(o){ if(o!==h&&o.querySelector('[data-move-panel]')) o.innerHTML=''; });
- h.innerHTML=movePickerHtml(fromId,dogId);
-}
-function openOverMove(fromId, near){
- var h=moveHost(fromId,near); if(!h) return;
- h.innerHTML=overPickerHtml(fromId);
-}
-
-
-async function applyDogMove(dogId, toId, msgEl){
- if(!toId) return;
- tSay(msgEl,SAVING_MSG);
- var r=await sinkPost('occupancy',{subject_id:dogId,area_id:toId});
- if(!(r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ if(msgEl) showSave(msgEl,sinkMsg(r,'move')); return; }
- var d=CD._byId[dogId], a=(CD.allAreas||CD.areas||[]).filter(function(x){ return x.id===toId; })[0];
- if(d){ d.area_id=toId; d.room=toId; d.where=a?a.code:toId; }
- var date=CD._roundDate||todayISO(), k=roundKey(date,toId), cur=ROUND[k]||(ROUND[k]={areaId:toId,date:date,access:''});
- cur.subjects=(cur.subjects||[]).filter(function(x){ return x!==dogId; }).concat([dogId]);
- Object.keys(ROUND).forEach(function(kk){ var o=ROUND[kk]; if(o!==cur&&o.date===date&&o.subjects) o.subjects=o.subjects.filter(function(x){ return x!==dogId; }); });
- var page=(location.hash.replace(/^#\//,'').split('/')[0]||'areas');
- if(page==='round') CD._roundMsg={area:toId,text:sinkMsg(r,'move')};
- CD._moved={id:dogId,text:sinkMsg(r,'move')};   /* the dog card shows the tick after it redraws */
- if(msgEl) showSave(msgEl,sinkMsg(r,'move'));
- go(page==='dogs'?'dogs':(page==='round'?'round':'areas'), false);
-}
-async function applyDogOff(dogId, msgEl){
- tSay(msgEl,SAVING_MSG);
- var r=await sinkPost('occupancy_out',{subject_id:dogId,off_site_kind:'temporary'});
- if(msgEl) showSave(msgEl,sinkMsg(r,'move'));
- if(!(r.ok&&r.result&&r.result.status==='saved')) return;
- CD._moved={id:dogId,text:sinkMsg(r,'move')};
- var d=CD._byId[dogId], date=CD._roundDate||todayISO();
- if(d){ d.area_id=''; d.room=''; d.off='temporary'; d.where='off site \u2014 temporary'; }
- Object.keys(ROUND).forEach(function(kk){ var o=ROUND[kk]; if(o.date===date&&o.subjects) o.subjects=o.subjects.filter(function(x){ return x!==dogId; }); });
- var page=(location.hash.replace(/^#\//,'').split('/')[0]||'areas');
- go(page==='dogs'?'dogs':(page==='round'?'round':'areas'), false);
-}
+/* The last move's line (the owner 20 Dec 2026: Move behind a button, Undo not confirm, rule 6): "Moved to X HH:MM" with Undo
+   for 10 s, in the room the dog left (else on its card), kept across a redraw. Moved only on the save script's saved;
+   queued = waiting for approval: the dog stays where it is and the line says so. */
+var MOVE_NOTE=null;   /* the move code itself is in move-list.js (lazy, kept at install) */
 /* Present / not here is one check_log for the dog for the day, against cty-round_presence-1 when
    that row is in force, else the original Present row (round.presence or round_presence). A later round the same day,
    including a thermometer round, does not write another row: the line says Done today. Correct writes one new row
@@ -5587,6 +5512,10 @@ function presenceType(date){ var rows=(T['BLD-check_type.csv']||[]).filter(isPre
  if(window.BLDDue&&BLDDue.mainOf){ var m=BLDDue.mainOf(rows,date); if(m) return m; }
  rows.sort(function(a,b){ return String(a.effective_from||'').localeCompare(String(b.effective_from||'')); });
  return rows.length?rows[0]:null; }
+/* The earliest Present row not switched off, whatever the day: the owner's historical import only (gaps-import.js ownerImport). */
+function presenceFirst(){ var rows=(T['BLD-check_type.csv']||[]).filter(isPresenceType).filter(function(r){ return String(r.active).toLowerCase()!=='false'; });
+ rows.sort(function(a,b){ return String(a.effective_from||'').localeCompare(String(b.effective_from||'')); });
+ return rows[0]||null; }
 function londonDayOf(iso){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso)); }catch(e){ return String(iso||'').slice(0,10); } }
 function presenceIdSet(){ var ids={};
  (T['BLD-check_type.csv']||[]).forEach(function(r){ if(!isPresenceType(r)) return; ids[r.id]=1;
@@ -5780,18 +5709,21 @@ function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
  var young=null; (who||[]).forEach(function(sid){ var d=CD._byId[sid], n=d?ageDays(d.dob,date):null; if(n!==null&&(young===null||n<young)) young=n; });
  var r=BLDAreaTempLine.lineFor(aid,T['BLD-area_reading.csv']||[],T['BLD-thermometer.csv']||[],T['BLD-area_link.csv']||[],T['BLD-temperature_band.csv']||[],date,{youngestDays:young,req:CD.req||[]});
  if(!r.lines.length) return '<div class="mut" data-temp-none="'+esc(aid)+'" style="margin-top:6px">No thermometer in this room.</div>';   /* never blank (1 Dec 2026) */
- function part(x){ var c=x.state==='out'?'pill no':x.state==='missed'?'pill w':''; return '<span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+esc(x.text)+'</span>'; }
+ function part(x){ var c=x.state==='out'?'pill no':x.state==='due'?'pill w':''; return '<span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+esc(x.text)+'</span>'; }
  var lim=r.limit&&r.limit.lo!==null?'Limit '+r.limit.lo.toFixed(1)+'\u2013'+r.limit.hi.toFixed(1)+' \u00b0C':(r.limit&&r.limit.source==='by age'?'Limit by age':'');
  return '<div class="tline" data-temp="'+esc(aid)+'" style="margin-top:6px"><b>Temperature</b>'
   +r.lines.map(function(l){ return '<div>'+(l.label?esc(l.label)+' ':'')+part(l.am)+' \u00b7 '+part(l.pm)+'</div>'; }).join('')
   +(lim?'<div class="mut" data-temp-limit>'+lim+'</div>':'')
-  +'<div class="filt" style="margin:4px 0 0"><a class="cb" href="#/round" data-round-focus="'+esc(aid)+'" data-round-what="temp">Add reading</a> <a class="cb" href="./history.html">Temperature history</a></div></div>'; }
+  +'<div class="filt" style="margin:4px 0 0"><a class="cb" href="#/round" data-round-focus="'+esc(aid)+'" data-round-what="temp">Add reading</a> <a class="cb" href="'+tHistHref(aid,'/areas/'+aid)+'" data-thist="'+esc(aid)+'">Temperature history</a></div></div>'; }
+/* Temperature history for one room; Back returns to where it was opened (owner OK 20 Dec 2026) */
+function roundHistLink(aid){ return '<div class="filt" style="margin:4px 0 0"><a class="cb" href="'+tHistHref(aid,'/round')+'" data-thist="'+esc(aid)+'">Temperature history</a></div>'; }
+function tHistHref(aid,back){ return './history.html#room='+encodeURIComponent(aid)+'&back='+encodeURIComponent(back); }
 /* "Add a dog" / "Add reading" on a room (1 Dec 2026, no dead ends): open the round at that room's card, ready to type */
 var ROUND_FOCUS=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
  card.scrollIntoView({block:'start'});
- var el=f.what==='add'?card.querySelector('.radd'):card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
+ var el=f.what==='add'?card.querySelector('.radd'):(f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')))||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
  var date=CD._roundDate||todayISO();
  var all=liveCabins(date);
@@ -5875,7 +5807,7 @@ function otherPlacesHtml(cabins,date){ if(AREAFOCUS) return '';
  if(!rest.length) return '';
  /* the owner 3 Dec 2026: one row per place (name | AM | PM | Add reading); "Limit by age" only where dogs go */
  function cell(r,half){ if(!r||!r.lines.length) return '<span class="mut">–</span>';
-  return r.lines.map(function(l){ var x=l[half], c=x.state==='out'?'pill no':x.state==='missed'?'pill w':'';
+  return r.lines.map(function(l){ var x=l[half], c=x.state==='out'?'pill no':x.state==='due'?'pill w':'';
    return '<div><span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+(l.label?esc(l.label)+' ':'')+esc(String(x.text).replace(/^(AM|PM) ?/,''))+'</span></div>'; }).join(''); }
  return '<section class="card" data-other-places><h3>Other places</h3><table class="oplaces"><thead><tr><th scope="col">Place</th><th scope="col">AM</th><th scope="col">PM</th><th scope="col"><span class="sr">Add reading</span></th></tr></thead><tbody>'
   +rest.map(function(a){ var dogs=BLDOccupancy.takesDogs(a,date,CD.req||[]), r=roomTempRead(a.id,[],date);
@@ -5889,7 +5821,7 @@ function otherPlacesHtml(cabins,date){ if(AREAFOCUS) return '';
 function areaDogLine(d,aid,sid,date){ if(!d) return '<div class="adog">'+dogMoveChip(d,aid,sid)+'</div>';
  var n=ageDays(d.dob,date), lit=d.birthLitter?(CD.litters||[]).filter(function(l){ return l.id===d.birthLitter; })[0]:null;
  var bits=[/^f/i.test(d.sex||'')?'female':/^m/i.test(d.sex||'')?'male':'', n!==null?ageYM(n):'', lit?'litter '+litName(lit):''].filter(Boolean);
- return '<div class="adog" data-adog="'+esc(sid)+'">'+dogMoveChip(d,aid,sid)+(bits.length?' <span class="mut">'+esc(bits.join(' · '))+'</span>':'')+'</div>'; }
+ return '<div class="adog" data-adog="'+esc(sid)+'">'+dogMoveChip(d,aid,sid,1)+(bits.length?' <span class="mut">'+esc(bits.join(' · '))+'</span>':'')+' <button type="button" class="btn quiet" data-move-dog="'+esc(sid)+'" data-from="'+esc(aid)+'">Move\u2026</button></div>'; }
 function capMax(aid,mode){ var best=null; (mode?[mode]:['free','limited']).forEach(function(m){ var a=(CD.cap[aid]||{})[m]||{};
  bandsFor(aid).forEach(function(b){ var k=BLDCapacity.band(b), c=a[b], n=c?parseInt(c.n,10):0; if(!k||/pups/.test(k)||!(n>0)) return; if(best===null||n>best) best=n; }); });
  return mode||best===null?best:null; }   /* no flap chosen: no single maximum */
@@ -5969,15 +5901,15 @@ function notesOf(kind,id){ var key=kind==='litter'?'litter_note':'dog_note', ids
  (T['BLD-check_type.csv']||[]).forEach(function(r){ if(r.type_key===key) ids[r.id]=1; });
  return (T['BLD-check_log.csv']||[]).filter(function(r){ return ids[r.check_type_id]&&r[col]===id&&r.note; })
   .sort(function(a,b){ var x=String(a.happened_at||a.taken_at||''), y=String(b.happened_at||b.taken_at||''); return x<y?1:x>y?-1:0; }); }
-function notesHtml(kind,id){ var k=kind+':'+id, t=noteType(kind), list=notesOf(kind,id), when=function(r){ var w=String(r.happened_at||r.taken_at||''); if(!w) return ''; if(w.length<=10) return dmy(w); var d=w.slice(0,10); try{ d=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(w)); }catch(e){} return dmy(d)+' '+hhmmOf(w); };   /* London day and time */
+function notesHtml(kind,id){ var k=kind+':'+id, t=noteType(kind), list=notesOf(kind,id), p0=list.filter(function(r){return!r._queued})[0], when=function(r){ var w=String(r.happened_at||r.taken_at||''); if(!w) return ''; if(w.length<=10) return dmy(w); var d=w.slice(0,10); try{ d=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(w)); }catch(e){} return dmy(d)+' '+hhmmOf(w); };   /* London day and time */
  return '<details class="dcs notes" data-k="notes" data-note-for="'+esc(k)+'"'+(NOTE_MSG[k]||NOTE_DRAFT[k]?' open':'')+'><summary><span class="dcs-label">Notes'+(list.length?' ('+list.length+')':'')+'</span></summary><div class="dcs-bd">'
-  +(list.length?'<ul class="ctl" data-note-list>'+list.map(function(r){ return '<li><b>'+esc(when(r))+'</b> '+esc(r.note)+(r.taken_by?' <span class="mut">by '+esc(String(r.taken_by).replace(/@.*/,''))+'</span>':'')+'</li>'; }).join('')+'</ul>'
+  +(list.length?'<ul class="ctl" data-note-list>'+list.map(function(r){ return '<li><b>'+esc(when(r))+'</b> '+esc(r.note)+(r._queued?' <i>waiting for approval</i>':'')+(r.taken_by?' <span class="mut">by '+esc(String(r.taken_by).replace(/@.*/,''))+'</span>':'')+'</li>'; }).join('')+'</ul>'
    :'<p class="mut" data-note-empty>No notes yet. Add the first one below.</p>')
   +(t?'<form class="dcs-form" novalidate data-note-form="'+esc(k)+'"><label>Note <textarea name="note" rows="3" data-note-text>'+esc(NOTE_DRAFT[k]||'')+'</textarea></label>'
     +'<button type="submit" class="btn">Save note</button><p class="mut" data-note-msg role="status">'+(NOTE_MSG[k]?saveHtml(NOTE_MSG[k]):'')+'</p></form>'
    :'<p class="mut" data-note-off>Notes are not set up yet.</p>')
   +'</div></details>'
-  +(list.length?'<p class="note-print" data-note-print>Latest note, '+esc(when(list[0]))+': '+esc(list[0].note)+'</p>':''); }   /* print only: the latest note on one line (1 Dec 2026, print audit) */
+  +(p0?'<p class="note-print" data-note-print>Latest note, '+esc(when(p0))+': '+esc(p0.note)+'</p>':''); }   /* print only: the latest note on one line (1 Dec 2026, print audit) */
 function notesRedraw(kind,id){ if(kind==='litter'){ if(typeof showLitterCard==='function'&&document.querySelector('.litcard[data-litter="'+CSS.escape(id)+'"]')) showLitterCard(id); }
  else { var y=window.scrollY; drawDogs(); window.scrollTo(0,y); } }
 document.addEventListener('input',function(e){ var el=e.target; if(!el||!el.hasAttribute||!el.hasAttribute('data-note-text')) return; var f=el.closest('[data-note-form]'); if(f) NOTE_DRAFT[f.getAttribute('data-note-form')]=el.value; });
@@ -5991,7 +5923,7 @@ document.addEventListener('submit',async function(ev){ var f=ev.target&&ev.targe
  var r=await sinkPost('check_log',fields), ok=r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued');
  btn.disabled=false;
  if(ok||r.kept){ delete NOTE_DRAFT[k]; }
- if(ok){ var row={id:(r.result&&r.result.id)||'',check_type_id:t.id,outcome:'recorded',note:text,happened_at:at,taken_at:at,taken_by:''}; row[kind==='litter'?'litter_id':'subject_id']=id; (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push(row); }
+ if(ok){ var row={id:(r.result&&r.result.id)||'',check_type_id:t.id,outcome:'recorded',note:text,happened_at:at,taken_at:at,taken_by:''}; row[kind==='litter'?'litter_id':'subject_id']=id; row._queued=sinkQueued(r); (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push(row); }
  NOTE_MSG[k]=ok?sinkMsg(r):notSavedMsg(r);
  notesRedraw(kind,id);
  var m2=document.querySelector('[data-note-form="'+CSS.escape(k)+'"] [data-note-msg]'); if(m2) showSave(m2,NOTE_MSG[k]); else showSave(msg,NOTE_MSG[k]);
@@ -6238,15 +6170,16 @@ function hereNow(){ return CD.dogs.filter(function(d){
 
 function roundKey(date,areaId){ return date+'__'+areaId; }
 function keptReadings(date){
- var rows=areasOn(date).map(function(ar){ var r=ROUND[roundKey(date,ar.id)]||{};
-   return {a:ar, am:r.t_am, pm:r.t_pm}; }).filter(function(x){ return x.am||x.pm; });
- var cell=function(t,bd){ if(!t) return '<span class="mut">—</span>'; if(t.empty&&!t.min&&!t.max) return '<span class="kr" data-empty>Room empty</span>'; var mt=t.empty?' \u2014 Room empty':'', st=tempState(t.min,t.max,bd,t.spot,date), sw=st==='swap'||st==='unread', ur=st==='unread', unk=st==='unknown', wm=st==='warm', ns=st==='nospot'; if(sw) st='hot'; if(wm||ns) st='ok';
+ /* Round order; today = due (owner 19 Dec 2026) */
+ var seen={}, R=function(a){ return ROUND[roundKey(date,a.id)]||{}; }, ord=roundOrder(date); ord.forEach(function(a){ seen[a.id]=1; });
+ var rows=ord.concat(areasOn(date).filter(function(a){ return !seen[a.id]&&(R(a).t_am||R(a).t_pm); })).map(function(a){ return {a:a,am:R(a).t_am,pm:R(a).t_pm,e:typeof BLDOccupancy!=='undefined'&&BLDOccupancy.emptyOn(a.id,date,CD.req||T['BLD-requirement.csv']||[])}; }), today=date===todayISO();
+ var cell=function(t,bd,e){ if(!t) return e?'<span class="kr" data-empty>Room empty</span>':today?'<span class="pill w" data-due>due</span>':'<span class="mut">—</span>'; if(t.empty&&!t.min&&!t.max) return '<span class="kr" data-empty>Room empty</span>'; var mt=t.empty?' \u2014 Room empty':'', st=tempState(t.min,t.max,bd,t.spot,date), sw=st==='swap'||st==='unread', ur=st==='unread', unk=st==='unknown', wm=st==='warm', ns=st==='nospot'; if(sw) st='hot'; if(wm||ns) st='ok';
    return '<span class="kr '+(st==='hot'?'late':st)+'"><span class="ic '+(st==='hot'?'late':st)+'" aria-hidden="true"></span>'+esc((t.min||'?')+'–'+(t.max||'?'))+' °C'+(ur?' \u2014 Check: not a number':sw?' \u2014 max lower than min':unk?' \u2014 no limit set':wm?' \u2014 over the limit: cooling action':ns?' \u2014 puppies: bed spot not recorded':'')+mt+'</span>'; };
  return '<section class="card" id="kept-readings"><h3>Readings</h3>'
   +(CD.tempHeaderBad?'<p class="kr late" role="alert" data-hdrbad>Room temperatures sheet out of order: '+esc(CD.tempHeaderBad)+'. Put the heading row back on row 1.</p>':'')
   +(rows.length
     ?'<table class="kt"><thead><tr><th>Room</th><th>Morning</th><th>Evening</th></tr></thead><tbody>'
-      +rows.map(function(x){ var bd=roomBand(x.a.id,date); return '<tr><td>'+roomLink(x.a.id,x.a.code||x.a.id)+'</td><td>'+cell(x.am,bd)+'</td><td>'+cell(x.pm,bd)+'</td></tr>'; }).join('')
+      +rows.map(function(x){ var bd=roomBand(x.a.id,date); return '<tr><td>'+roomLink(x.a.id,x.a.code||x.a.id)+'</td><td>'+cell(x.am,bd,x.e)+'</td><td>'+cell(x.pm,bd,x.e)+'</td></tr>'; }).join('')
       +'</tbody></table>'
     :'<p class="mut">No readings for '+esc(dmy(date))+'.</p>')
 +'</section>'; }
@@ -6344,6 +6277,7 @@ function roundTempHtml(aid,label,sel,date,k){
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
    their own temperature-only cards at the end of the round, so every needed thermometer can be read here. */
+function roundOrder(date){ return walkList().map(function(c){ return c.area; }).concat(roundTempOnly(date)); }
 function roundTempOnly(date){
  var walk={}; walkList().forEach(function(c){ walk[c.area.id]=1; });
  return areasOn(date).filter(function(a){ return !walk[a.id]&&!isFieldsRow(a)&&roundThermos(a.id,date).length; })
@@ -6396,13 +6330,13 @@ function pageRound(){
    +'</div>'
    +'<div class="chips" style="margin-bottom:6px">'
    +(sel.length?sel.map(function(sid){ var d=CD._byId[sid], sv=presenceForDog(date,sid)||savedRound[sid], fixing=r.fix&&r.fix[sid], seen=fixing&&r.seen&&r.seen[sid]!==undefined?r.seen[sid]:(sv?sv.state:(r.seen?r.seen[sid]:''));
-       return '<span class="drow">'+dogMoveChip(d,aid,sid)
+       return '<span class="drow">'+dogMoveChip(d,aid,sid,1)
         +'<span class="herebtns'+(seen?' on':'')+'">'
         +'<button type="button" class="cb" data-here="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='here')+'">present</button>'
         +'<button type="button" class="cb" data-nothere="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='not')+'">not here</button>'
         +'</span><input class="inp" type="text" maxlength="200" data-pwhy="'+esc(sid)+'" aria-label="Why not here (optional)" placeholder="Why not here (optional)" hidden style="display:none;max-width:16em">'
         +'<span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Amend</button>':'')+'</span></span>'; }).join('')
-     :'<span class="mut">empty</span>')+'</div>'+medDueHtml(sel,{k:'round-med',title:'Medicines due',names:true})+(sel.length&&presenceSessionOn(presenceType(date),date)?'<div class="filt" style="margin:2px 0 6px"><button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present in this room</button></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
+     :'<span class="mut">empty</span>')+(sel.length?' <button type="button" class="btn quiet" data-over-move="'+esc(aid)+'">Move\u2026</button>':'')+'</div>'+medDueHtml(sel,{k:'round-med',title:'Medicines due',names:true})+(sel.length&&presenceSessionOn(presenceType(date),date)?'<div class="filt" style="margin:2px 0 6px"><button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present in this room</button></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
    +(function(){ var bd=bandFor(sel,date);
        if(!bd) return sel.length?'<div class="mut">no date of birth for anyone in here \u2014 no band can be set</div>':'';
        return '<div class="mut"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
@@ -6415,12 +6349,13 @@ function pageRound(){
        return (roomR.alternatives?('Takes '+esc(roomR.alternatives)+' · '):'')+sel.length+' here';
      })()
    +(over?' <button type="button" class="pill no" data-over-move="'+esc(aid)+'">over its limit</button>':'')+'</div>'
+   +(roundThermos(aid,date).length?roundHistLink(aid):'')
    +'</div>';
  });
  h+='</div>';
  var only=roundTempOnly(date);
  if(only.length) h+='<h3 class="rtonly">Temperature only</h3>'+only.map(function(a){ var k=roundKey(date,a.id);
-   return '<div class="card" data-area="'+esc(a.id)+'" data-temp-only=""><h4>'+esc(a.code||a.id)+'</h4>'+roundTempHtml(a.id,a.code||a.id,[],date,k)+'</div>'; }).join('');
+   return '<div class="card" data-area="'+esc(a.id)+'" data-temp-only=""><h4>'+esc(a.code||a.id)+'</h4>'+roundTempHtml(a.id,a.code||a.id,[],date,k)+roundHistLink(a.id)+'</div>'; }).join('');
  return h;
 }
 function ageDays(iso,onISO){ if(!iso||!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
@@ -6456,9 +6391,7 @@ var SINK_URL_KEY='cdhub.sink.url', SINK_CODE_KEY='cdhub.sink.code', SAVE_KEEP_KE
    and the address kept on this device, and stops the staff page's copy being reused here (15 Nov 2026).
    #join=<code>&url=<address> still fills the card. */
 var SINK_RE=/^https:\/\/script\.google\.com\/(a\/macros\/[a-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/, SINK_OFF_KEY='cdhub.save.off', SINK_OFF_OLD='cdhub.sink.off';
-/* Storage tidy, stage 2: "Switch off here" is now kept as cdhub.save.off.
-   A phone switched off before this still has the old cdhub.sink.off, so either one means off. Only the new one is written;
-   switching back on clears both, or the old flag would keep the phone off for good. Old keys are removed in the last stage. */
+/* "Switch off here" is kept as cdhub.save.off; the old cdhub.sink.off still means off. Only the new one is written; on clears both. */
 function offHere(){ return !!(sinkRaw(SINK_OFF_KEY)||sinkRaw(SINK_OFF_OLD)); }
 function setOffHere(on){ if(on) sinkSet(SINK_OFF_KEY,'1'); else { sinkSet(SINK_OFF_KEY,''); if(sinkRaw(SINK_OFF_OLD)) sinkSet(SINK_OFF_OLD,''); } actingDraw(); }
 var STAFF_MEM='', STAFF_REJECTED='', STAFF_ASK=null, STAFF_TYPED='';   /* STAFF_TYPED: a code typed in this tab's code box (never a remembered one) */
@@ -6489,8 +6422,7 @@ function sinkUrlOldLine(){ var o=null; try{ o=JSON.parse(sinkRaw(SINK_URL_OLD_KE
  return '<p class="mut" data-save-url-old>Old save address (no longer used): '+esc(short)+'</p>'; }
 /* The save address is private: after sign-in it is read from BLD-save-webapp.json ({"url":"https://script.google.com/.../exec"})
    in the Drive folder, or from the public config when that is set. Missing file: the address box shows as before.
-   The file may also carry set_at (a date) and set_by (a role, never a name); they are for people reading the file and
-   nothing here depends on them. */
+   Its set_at and set_by (a role, never a name) are for people only. */
 var SAVE_URL_FILE='BLD-save-webapp.json';
 function saveUrlLoad(cachedOnly){   /* cachedOnly: the boot prefetch, which never lists the folder again */
  if(SINK_RE.test(CD.saveUrl||'')) return Promise.resolve(CD.saveUrl);
@@ -6634,7 +6566,7 @@ async function sinkGate(){
  if(c){ sinkSet(SINK_CODE_KEY,c); setOffHere(false); } if(SINK_RE.test(u)) sinkSet(SINK_URL_KEY,u); })();
 function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:function(x){ for(var i=0;i<x.length;i++) x[i]=Math.floor(Math.random()*256); return x; }}).getRandomValues(a);
  return 'cd'+Array.prototype.map.call(a,function(b){ return ('0'+b.toString(16)).slice(-2); }).join(''); }
-/* One POST. Sent as text/plain so the browser needs no pre-flight. Returns {ok, result} or {ok:false, code, message, fields}. */
+/* one POST, text/plain (no pre-flight): {ok, result} or {ok:false, code, message, fields} */
 /* One POST with a time limit (the owner 12 Nov 2026: "saving..." never resolved). 17 Nov 2026: 40 s became 150 s - live saves took 17-127 s
    (the server finished and wrote the row after the phone had said "no answer"). No answer in 150 s = said plainly, may still have saved. */
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
@@ -6673,7 +6605,7 @@ function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'', 
    (a round typed faster than it saves), up to SINK_MANY_MAX (6) go together as one list save; each keeps its own request id and gets its
    own answer. A script that does not know list saves yet (before v24) answers BAD_REQUEST once, and they go one by one. */
 function sinkPump(L){ if(L.pumping) return; L.pumping=true;
- /* Wait until this turn's saves are all queued (Send now puts the whole outbox on the queue, then one list goes). */
+ /* wait until this turn's saves are queued; then one list goes */
  Promise.resolve().then(function(){ return sinkDrain(L); }); }
 async function sinkDrain(L){ try { while(L.q.length){
   if(L===SINK_LANES.bulk){ while(sinkTodayBusy()) await new Promise(function(r){ setTimeout(r,300); }); }   /* today's saves first */
@@ -6688,7 +6620,7 @@ async function sinkDrain(L){ try { while(L.q.length){
   if(j&&j.ok&&j.result&&Array.isArray(j.result.items)){
    var by={}; j.result.items.forEach(function(x){ if(x&&x.request_id) by[x.request_id]=x; });
    group.forEach(function(q){ var x=by[q.body.request_id]; q.res(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields,duplicate_of:x.duplicate_of}); });
-  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; L.q=group.concat(L.q); }   /* a script with no list save yet ('Unknown action'): nothing was saved and nothing is refused; the same entries go one by one */
+  } else if(j&&j.code==='BAD_REQUEST'){ sinkNoMany=true; L.q=group.concat(L.q); }   /* no list save yet ('Unknown action'): nothing saved or refused; send one by one */
   else group.forEach(function(q){ q.res(j); });
  }
  } finally { L.sending=[]; L.pumping=false; if(L.q.length) sinkPump(L); } }
@@ -6723,15 +6655,16 @@ function freshAfterSave(body){
  names.forEach(function(n){ o[n]=until; });
  try{ localStorage.setItem(FRESH_KEY,JSON.stringify(o)); }catch(e){}
 }
-/* Requests on their way, so one begun before the phone slept can be cancelled when the page is shown again (hubLetGo). */
+/* requests on their way: hubLetGo cancels one begun before sleep */
 var SINK_LIVE=[];
 function sinkAbortBefore(t){ SINK_LIVE.slice().forEach(function(r){ if(r.at<t){ try{ r.ac.abort(); }catch(e){} } }); }
 function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortController():null, tm=ac?setTimeout(function(){ ac.abort(); },sinkWaitMs(body)):0;
  var live=ac?{ac:ac,at:Date.now(),save:!(body&&body.action==='read')}:null; if(live) SINK_LIVE.push(live);
  var gone=function(){ if(live){ var i=SINK_LIVE.indexOf(live); if(i>=0) SINK_LIVE.splice(i,1); } };
  return fetch(url||sinkGet(SINK_URL_KEY),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac?ac.signal:undefined})
-  .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
+  .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(live&&live.save) tapMs(Date.now()-live.at); if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.':'no connection. Try again.'}; }); }
+function tapMs(m){ try{ BLDLazy.load(['tap-ms.js']).then(function(){ BLDTapMs.go(m); },function(){}); }catch(e){} }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
 /* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
    only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
@@ -6739,7 +6672,7 @@ function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOG
    After 5 hours it is no longer sent by itself. A refusal leaves the box as Not saved. Code and token are never kept. */
 var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3600000,
     HUB_RETRY={NETWORK:1,UNREACHABLE:1,BAD_ANSWER:1,TIMEOUT:1,BUSY:1,CHANGED_DURING_WRITE:1,LOG_FAILED:1,SAVE_OFF:1,TABLE_OFF:1,NOT_CONFIGURED:1,NOT_SET_UP:1,GOOGLE_UNREACHABLE:1,FOLDER_UNREACHABLE:1,NO_CODE:1},   /* 'not this time': kept and tried again; any other answered error is a refusal */
-    HUB_KEPT_MSG='Not sent yet, will retry. Kept on this phone: do not type it again.', hubInFlight={}, hubTimer=null, hubFlushing=null,
+    HUB_KEPT_MSG='Not sent yet. Kept on this device. Don\u2019t retype.', hubInFlight={}, hubTimer=null, hubFlushing=null,
     /* SIGN IN AGAIN (the owner 22 Nov 2026): a Google sign-in lasts about an hour. When it has ended, or the script says this
        sign-in may not save (or no one is signed in), the entry is kept, never refused: it waits until someone signs in
        again or enters a code, then goes by itself. It is not sent again with the same sign-in. A wrong staff code is still
@@ -6757,7 +6690,7 @@ function hubHidden(v){ try{ if(v===undefined) return sessionStorage.getItem('cdh
 function hubStopRead(){ try{ return localStorage.getItem(HUB_STOP_KEY)||''; }catch(e){ return ''; } }
 function hubStopSave(why){ try{ if(why) localStorage.setItem(HUB_STOP_KEY,why); else localStorage.removeItem(HUB_STOP_KEY); }catch(e){} }
 if(hubStopRead()) hubStop=true;
-/* Who would send now, without asking anyone: the Google sign-in or the code this phone holds. */
+/* who sends now: the Google sign-in or this device's code */
 /* SAVED UNDER A CODE (the owner 30 Nov 2026: a reading saved as "Emergency" after the Google sign-in ended, unseen). When
    a save on a page that was signed in with Google goes with a staff code instead, the top line names whose code it was. */
 var hubCodeWho=null, hubCodeWhy='';   /* why the code was used: 'ended' (sign-in ran out) or 'refused' (the script did not accept it as an owner) */
@@ -6784,19 +6717,27 @@ function hubPut(k,a){ var ok=true; try{ if(a.length) localStorage.setItem(k,JSON
    "Not saved", never "kept" (29 Nov 2026: a photo that got no answer said it was kept, and was lost). */
 function hubKeep(body){ var b; try{ b=JSON.parse(JSON.stringify(body)); }catch(e){ return false; } delete b.code; delete b.google_token;
  if(JSON.stringify(b).length>60000) return false;
- if(/^pq[a-z0-9]+-(f|l\d*)$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
+ if(/^pq[a-z0-9]+-(f|fl|l\d*)$/.test(String(b.request_id||''))) return false;   /* the photo outbox (pqRun) keeps and resends its own */
  var all=hubList(HUB_BOX), was=all.filter(function(x){ return x.id===b.request_id; })[0], a=all.filter(function(x){ return x.id!==b.request_id; });
  var item={id:b.request_id,body:b,at:new Date().toISOString()}; if(was&&was.unsure) item.unsure=true; a.push(item); return hubPut(HUB_BOX,a); }
 /* SAVED, NOT "NOT SAVED" (22 Nov 2026): a try with no answer may have saved; a resend answered DUPLICATE means it did. */
 function hubUnsure(id,j){ if(!(j&&!j.ok&&(j.code==='NETWORK'||j.code==='BAD_ANSWER'))) return;
  var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id&&!x.unsure){ x.unsure=true; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } }
-function hubAnswer(id,j){ if(!(j&&j.ok===false&&j.code==='DUPLICATE')) return j;
- var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0];
+function hubAnswer(id,j,b){ if(!(j&&j.ok===false&&j.code==='DUPLICATE')) return j;
+ var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0]; b=it?it.body:b;
+ if(b&&b.table==='area_reading') return tempDupAnswer(b.fields||{},j);
  return it&&it.unsure?{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:new Date().toISOString()}}:j; }
+/* DUPLICATE IS THE RECORD'S, NOT THIS DEVICE'S (17 Dec 2026, save audit H8): a reading answered "already saved" for its slot
+   is compared with the record. Same numbers: saved. Other numbers, or not on this page: Not saved, with what is recorded. */
+function tempDupAnswer(f,j){ var hr=function(t){ return Date.parse(t); }, id=j.duplicate_of||'', rec=(T['BLD-area_reading.csv']||[]).filter(function(r){ return id?r.id===id:r.area_id===f.area_id&&hr(r.period_start)===hr(f.period_start)&&(r.thermometer_id||'')===(f.thermometer_id||''); })[0];
+ if(rec&&rec.empty_by_rule) rec=null;   /* shown as Room empty by a rule: its numbers are not on the page */
+ var n=function(v){ return v===''||v==null?'':(+v).toFixed(1); };
+ if(rec&&n(rec.min_c)===n(f.min_c)&&n(rec.max_c)===n(f.max_c)&&roomEmpty(rec)===roomEmpty(f)) return {ok:true,result:{status:'saved',id:rec.id||id,at:rec.taken_at||'',repeat:true}};
+ return {ok:false,code:'DUPLICATE_DIFF',duplicate_of:id,message:rec?'already recorded as '+(roomEmpty(rec)?'room empty':n(rec.min_c)+'\u2013'+n(rec.max_c)):'this slot already has a reading in the records. Refresh to see it.'}; }
 function hubDrop(id){ var a=hubList(HUB_BOX), b=a.filter(function(x){ return x.id!==id; }); if(b.length!==a.length) hubPut(HUB_BOX,b); }
-/* After an answer: saved (or already saved) and refused leave the box; 'not this time' (or no answer) keeps it. true = settled. */
+/* saved or refused leave the box; no answer keeps it. true = settled */
 function hubHasFields(j){ var f=j&&j.fields; return !!(f&&typeof f==='object'&&!Array.isArray(f)&&Object.keys(f).length); }
-/* A check that failed is finished: no code, a validation code, or any reply that names a field. Sending it again fails the same way. */
+/* a failed check (no code, validation, or a named field) would fail again */
 function hubTerminal(j){ if(!j||j.ok) return false; if(hubHasFields(j)||!j.code||HUB_TERMINAL[j.code]) return true; return false; }
 function hubRefuse(id,j){
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0];
@@ -6804,6 +6745,7 @@ function hubRefuse(id,j){
   if(hubHasFields(j)) Object.keys(j.fields).forEach(function(k){ errs[k]=j.fields[k]; });
   rf.push({id:id,at:it.at,table:it.body.table||'',action:it.body.action||'',fields:it.body.fields||{},errors:errs,code:(j&&j.code)||'',message:(j&&(j.message||j.code))||''});
   hubPut(HUB_REFUSED,rf.slice(-50)); }
+ var el=document.querySelector('[data-rid="'+id+'"]'); if(el){ el.removeAttribute('data-rid'); showSave(el,sinkMsg(j||{})); }   /* its line says Not saved, not "will retry" */
  hubDrop(id);
 }
 function hubAlreadyEnded(j){ return !!(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/already ended/i.test(j.message||'')); }
@@ -6850,6 +6792,7 @@ function hubStopSending(why){ hubStop=true; hubChipOpen=false; hubStopSave(why==
 /* A kept entry was delivered later: the round shows it as saved without a reload. */
 function hubDelivered(item,j){
  var f=item.body.fields||{};
+ if(item.body.table==='area_reading') hubAsideCover(f,j);
  if(item.body.table==='check_log'&&j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id]);   /* job evidence waiting for this save */
  medsImportDelivered(item,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
@@ -6866,9 +6809,8 @@ function hubDelivered(item,j){
  var el=document.querySelector('[data-rid="'+item.id+'"]'); if(el) showSave(el,sinkMsg(j));
  if(item.body.table==='dispense'&&j&&j.ok&&j.result&&j.result.id){ var fm=document.querySelector('form[data-med-rid="'+item.id+'"]'); if(fm){ fm.removeAttribute('data-med-rid'); medProof(fm,j.result.id,item.body.fields||{}); } }   /* a dose confirmed later: its proof can be added now */
 }
-/* Send every kept entry again, oldest first. They are all queued first, so Send now is lists of up to SINK_MANY_MAX (6) rather than
-   one request per row. A script that has no list save yet (before v24) still answers once and they go one by one.
-   {old:true} also sends those past 5 hours. Resolves to how many are still kept. */
+/* Send every kept entry again, oldest first, as lists of up to SINK_MANY_MAX (one by one before v24). {old:true} also
+   sends those past 5 hours. Resolves to how many are still kept. */
 /* QUIET RENEWAL: a Google sign-in lasts about an hour. While this page is open and the owner saves with Google (no
    staff code), it is renewed quietly from 5 minutes before it ends, and as soon as a kept save waits for it, so the save
    goes within about a minute without a reload. At most one try every 5 minutes. If Google cannot renew it quietly, the
@@ -6881,7 +6823,7 @@ function hubQuietRenew(){
  if(!auth.requestSilent()){ hubRenewing=false; return false; }
  return true; }
 setInterval(hubQuietRenew,60000);
-/* One read through the save script for the check before a resend: {ok, rows, truncated}. Reads never wait for saves. */
+/* one read for the check before a resend: {ok, rows, truncated}; never waits for saves */
 function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
  return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
 /* OLD ENTRIES CHECKED, NOT SENT (the owner 30 Nov 2026: "11 not confirmed" although every reading was on the sheet). An
@@ -6956,9 +6898,9 @@ var hubFlushRun=null, HUB_FLUSH_MAX=SINK_WAIT_BASE+SINK_MANY_MAX*SINK_WAIT_PER_R
 function hubFlushStale(now){ var r=hubFlushRun; return !!r&&((hubHiddenAt&&hubHiddenAt>r.at)||now-r.at>HUB_FLUSH_MAX); }
 function hubLetGo(){ var r=hubFlushRun; if(!r) return; hubFlushRun=null; hubFlushing=null; r.ids.forEach(function(id){ delete hubInFlight[id]; });
  sinkAbortBefore(hubHiddenAt>r.at?hubHiddenAt:Date.now()-SINK_WAIT_BASE); }   /* its request, still holding the line, is cancelled too */
-/* The save address and the sign-in check before a send: never more than 20 s (a Drive read with no answer held every send). */
+/* save address and sign-in check before a send: at most 20 s */
 function hubGateLimited(){ var t; return Promise.race([sinkGate(),new Promise(function(r){ t=setTimeout(function(){ r({ok:false,code:'NETWORK'}); },20000); })]).then(function(g){ clearTimeout(t); return g; }); }
-/* Kept entries are tried every 30 s while the page is shown, besides on open, signal back and page shown again. */
+/* kept entries: tried every 30 s while shown, and on open, signal back, page shown */
 /* THE WAIT IS REAL (4 Dec 2026: "waiting under a minute" stayed for 6 minutes while a send was under way: nothing redrew
    the line). Every 30 s the age on the line is worked out again, sending or not; only that text changes. */
 function hubAgeRefresh(){ var el=document.querySelector('#hub-outbox [data-outbox-what]'); if(!el) return; var now=Date.now();
@@ -6967,7 +6909,7 @@ setInterval(hubAgeRefresh,30000);
 function hubTick(){ hubAgeRefresh(); if(document.hidden||hubStop||!hubList(HUB_BOX).length) return; if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); }
 setInterval(hubTick,30000);
 document.addEventListener('visibilitychange',function(){ if(document.hidden) hubHiddenAt=Date.now(); });
-/* The line at the top of every page: what this phone still holds to send, and anything the records refused. Fewest words. */
+/* top line: what is still to send, and anything refused. Fewest words. */
 /* What the entries not confirmed are (1 Dec 2026: 338 waited on an old copy of the hub and nobody could see what they were).
    Read only: by kind, with the first and last day. Temperatures and daily checks are looked up in the records before
    any resend; the other kinds are not, so they are listed for a person to check first. */
@@ -6982,14 +6924,35 @@ var HUB_ASIDE='cdhub.outbox.aside', HUB_ASIDE_MS=8*86400000, hubAsk='';
 function hubKinds(list){ var by={}, order=[];
  list.forEach(function(x){ var b=x.body||{}, k=HUB_KIND[b.table]||HUB_KIND[b.action]||(b.table?tableWord(b.table):(b.action||'other')); if(!by[k]){ by[k]=0; order.push(k); } by[k]++; });
  return order.map(function(k){ return by[k]+' '+k; }).join(', '); }
-function hubAsideList(){ var now=Date.now(); return hubList(HUB_ASIDE).filter(function(x){ return now-Date.parse(x.asideAt)<HUB_ASIDE_MS; }); }
+function hubAsideList(){ var now=Date.now(); return hubList(HUB_ASIDE).filter(function(x){ return !x.coveredAt&&now-Date.parse(x.asideAt)<HUB_ASIDE_MS; }); }
+/* RESENT AND SAVED (the owner 17 Dec 2026): once the same reading (room, thermometer, day and half day) is saved again, its
+   removed copy is marked covered: it leaves the line and Undo (Undo would send it twice) and stays kept, never dropped.
+   A blank thermometer matches any (older and one-thermometer readings leave it out). Only a reading in the records counts:
+   saved, or DUPLICATE (already there); a queued one waits for approval and covers nothing. */
+function hubSameSlot(a,b){ a=a||{}; b=b||{}; return !!(a.area_id&&a.period_start&&a.area_id===b.area_id&&String(a.period_start).slice(0,13)===String(b.period_start||'').slice(0,13)
+ &&(!a.thermometer_id||!b.thermometer_id||a.thermometer_id===b.thermometer_id)); }
+function hubAsideCover(f,r){ if(!(r&&((r.ok&&r.result&&r.result.status==='saved')||r.code==='DUPLICATE'))) return;
+ var all=hubList(HUB_ASIDE), at=new Date().toISOString(), hit=false;
+ all.forEach(function(x){ var t=x.body?x.body.table:x.table, xf=x.body?x.body.fields:x.fields; if(!x.coveredAt&&t==='area_reading'&&hubSameSlot(f,xf)){ x.coveredAt=at; hit=true; } });
+ if(hit) hubPut(HUB_ASIDE,all); }
 function hubSetAside(list,from){ if(!list.length) return; var at=new Date().toISOString();
+ if(from==='refused') pqNs(list.map(function(x){ return x.id; })).forEach(function(j){ j.aside=at; pqPut(j); });   /* 18 Dec: its photos, named on Not saved till now */
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).concat(list.map(function(x){ return Object.assign({},x,{asideAt:at,asideFrom:from}); }))); }
-function hubUndoAside(){ var a=hubAsideList();
+/* CLOSE (the owner 17 Dec 2026: after resending, the "2 removed" line stayed with Undo its only button, for 8 days).
+   Close hides the line on this phone and deletes nothing: the entries stay kept aside. A later removal shows it again. */
+var HUB_ASIDE_CLOSED='cdhub.outbox.aside.closed';
+/* 17 Dec 18:20Z (the owner removed ONE, the line said "2 removed"): only what was set aside after the last Close is shown,
+   counted, named and put back by Undo; photos set aside (pqAside) count with it */
+function hubAsideShown(ph){ var c=''; try{ c=localStorage.getItem(HUB_ASIDE_CLOSED)||''; }catch(e){}
+ var now=Date.now(), nm=ph?pqNs(hubList(HUB_REFUSED).map(function(x){ return x.id; })):[], a=ph?(PQ||[]).filter(function(j){ return j.aside&&now-Date.parse(j.aside)<HUB_ASIDE_MS&&nm.indexOf(j)<0; }):hubAsideList(); return a.filter(function(x){ return !c||String(ph?x.aside:x.asideAt)>c; }); }
+function hubAsideClose(){ var last=''; hubAsideList().concat(hubAsideShown(1).map(function(j){ return {asideAt:j.aside}; })).forEach(function(x){ if(String(x.asideAt)>last) last=String(x.asideAt); });
+ try{ if(last) localStorage.setItem(HUB_ASIDE_CLOSED,last); }catch(e){} hubBoxDraw(); }
+function hubUndoAside(){ var a=hubAsideShown();
+ hubAsideShown(1).forEach(function(j){ delete j.aside; delete j.why; pqPut(j); pqRedraw(j); });   /* its Round slot shows it waiting again */
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
   var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
   if(back.length) hubPut(p[0],now.concat(back)); });
- hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); }
+ hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); pqRun(); }   /* after the refusals are back */
 function hubAskRow(list,what){ return '<div class="hob-row" data-outbox-ask><span>Remove '+list.length+' '+what+': '+esc(hubKinds(list))+'? They are not in the records.</span>'
  +'<button type="button" class="btn danger" data-outbox-ask-yes>Remove</button><button type="button" class="btn" data-outbox-ask-no>Keep</button></div>'; }
 function hubOldKinds(list){
@@ -7008,7 +6971,7 @@ function hubOldKinds(list){
 function hubRoomCode(id){ var all=(typeof CD!=='undefined'&&CD&&(CD.allAreas||CD.areas))||[], a=all.filter(function(x){ return x.id===id; })[0];
  return a?String(a.code||a.id):String(id||'').replace(/^area-/,''); }
 function hubWhatOf(b){ b=b||{}; var f=b.fields||{};
- /* R4: name the entry. A correction says which room and which part of the day it corrects, e.g. "Correction: 3B.4/5 am". */
+ /* R4: name the entry; a correction names room and part of day ("Correction: 3B.4/5 am") */
  if(b.action==='correct'){ var ps=String(f.period_start||''), hr=/T(\d{2})/.exec(ps);
   return 'Correction: '+(f.area_id?hubRoomCode(f.area_id):(b.table||'entry'))+(hr?(parseInt(hr[1],10)<12?' am':' pm'):''); }
  if(b.table==='check_log'&&/round[._]presence/.test(String(f.check_type_id||''))){ var pn=String(f.dog_ids||'').split('|').filter(Boolean).length; return pn?'Present \u00b7 '+pn+' '+dogWord(pn):'Round: present / not here'; }
@@ -7037,10 +7000,17 @@ function hubSpan(items){
 /* PHOTOS WAITING SHOW IN THE OUTBOX LINE (2 Dec 2026): a photo kept on this phone (the photo outbox) counts there too, so
    nobody clears the phone or leaves thinking all is sent. A photo whose reading is not typed yet says so. */
 function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
- var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !roundSlotSaved(j.area,j.slot,j.th,j.date); }catch(e){ return true; } }).length, n=q.length;
+ var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !pqSaved(j); }catch(e){ return true; } }).length, n=q.length;
  return '<div class="hob-row"><span data-outbox-photos="'+n+'"'+(need?' data-outbox-photos-need="'+need+'"':'')+'>'+n+' photo'+(n>1?'s':'')+' waiting'
   +(need===n?': type '+(n>1?'their readings':'its reading')+' on the Round to send '+(n>1?'them':'it')+'.':need?' to send ('+need+' need'+(need>1?'':'s')+' '+(need>1?'their readings':'its reading')+' typed on the Round).':' to send.')
-  +' Kept on this phone.</span>'+(n>need?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'; }
+  +(q.every(function(j){ return j.mem===false; })?' Kept on this phone.':'')+'</span>'+(n>need?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'
+  +(window.BLDOutboxPhotos?BLDOutboxPhotos.rows(q):(BLDLazy.load(['outbox-photos.js']).then(hubBoxDraw,function(){}),'')); }   /* 17 Dec: one row each, with a way to it and out of it */
+/* A photo read before its reading was typed joins its own day, room, slot and thermometer's saved reading, never another's. */
+function pqRows(){ var rows=T['BLD-area_reading.csv']||[]; return window.BLDAreaTempLine&&BLDAreaTempLine.inForce?BLDAreaTempLine.inForce(rows):rows; }   /* a corrected reading is replaced */
+function pqSlotOf(r){ var at=String(r.period_start||r.taken_at||''); return {day:at.slice(0,10),slot:(parseInt(at.slice(11,13),10)||0)<12?'am':'pm'}; }
+function pqSaved(j){ var r=pqRows().filter(function(r){ var s=pqSlotOf(r);
+  return r.id&&r.area_id===j.area&&s.day===j.date&&s.slot===j.slot&&((r.thermometer_id||'')===(j.th||'')||(!r.thermometer_id&&roundThermos(j.area,j.date).length<2)); }).pop();   /* a reading naming none is the room's only thermometer's */
+ return r?{id:r.id,at:r.taken_at||''}:!j.th||roundThermos(j.area,j.date).length>1?roundSlotSaved(j.area,j.slot,j.th,j.date):null; }   /* the Round's copy only where it keeps thermometers apart */
 /* HIDE MEANS SMALL (the owner 4 Dec 2026, 06:06: "Hide is not really doing much": with older entries or refusals waiting the
    whole bar stayed up). Hidden, the line is ONE small chip at the foot that still says what is held and why, e.g.
    "42 held · 30 switched off · 11 daily checks". Hiding never removes anything; Remove stays its own button. */
@@ -7088,12 +7058,13 @@ function hubBoxDraw(){
  if(old) h+=hubOldKinds(oldItems);
  hubGroups(rf).forEach(function(g){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
-  var ids=g.items.map(function(x){ return x.id; }).join('|');
+  var ids=g.items.map(function(x){ return x.id; }).join('|'), ph=pqNs(ids.split('|')).length;
   var detail=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' ')+': '+g.errors[k]; }).join(' ')||g.message;
   var days=g.items.map(function(x){ var at=(x.fields||{}).happened_at; return at?dmyShort(at.slice(0,10))+' '+hhmmOf(at):''; }).filter(Boolean).filter(function(v,i,a){ return a.indexOf(v)===i; });
   var again=/^(confirm_unusual,)?happened_at$/.test(Object.keys(g.errors).sort().join())&&g.items.every(function(x){ return /round[._]presence/.test(String((x.fields||{}).check_type_id||'')); });   /* 14 Dec 2026 */
   h+='<div class="hob-row"><span data-outbox-refused="'+esc(ids)+'">Not saved: '+esc(g.job)+(days.length?' for '+esc(days.join(', ')):'')+(n>1?' \u00b7 '+n+' times':'')+(when?' \u00b7 '+esc(when):'')
-   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))+'</span>'
+   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))
+   +(ph?' <span data-outbox-refused-photos>'+ph+' photo(s) kept aside on this device.</span>':'')+'</span>'
    +(again?'<button type="button" class="btn" data-outbox-again="'+esc(ids)+'">Send again</button>':'')
    +'<button type="button" class="btn quiet" data-outbox-why>Show what\u2019s wrong</button>'
    +'<button type="button" class="btn quiet" data-outbox-ok="'+esc(ids)+'">OK</button></div>'
@@ -7101,8 +7072,8 @@ function hubBoxDraw(){
  });
  h+=hubPhotoRow();
  if(rf.length) h+=hubAsk==='refused'?hubAskRow(rf,'not saved'):'<div class="hob-row"><button type="button" class="btn quiet" data-outbox-clear>Clear all</button></div>';
- var aside=hubAsideList().length;
- if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+aside+' removed: kept aside on this phone, not sent.</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button></div>';
+ var asl=hubAsideShown(), asA=hubAsideShown(1), asp=asA.length, nw=function(w){ return asA.filter(function(j){ return j.why===w; }).length; }, anr=nw('no row'), arp=nw('replaced'), ans=nw('not sent'), rm=asl.length+asp-anr-arp-ans, aside=asl.length+asp;
+ if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+[rm||arp?[rm?rm+' removed':'',arp?arp+' replaced by a newer photo':''].filter(Boolean).join('; ')+': kept aside on this device, not sent.':'',anr?anr+' not joined to a record: kept aside on this device.':'',ans?ans+' waiting for a record that was not saved: kept aside on this device.':''].filter(Boolean).join(' ')+'</span><span class="mut" data-outbox-aside-what>'+esc((asl.length?hubKinds(asl):'')+(asl.length&&asp?', ':'')+(asp?asp+' photo'+(asp>1?'s':''):''))+'</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button><button type="button" class="btn quiet" data-outbox-aside-close>Close</button></div>';
  if(!hubStop&&h&&items.length&&!act) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-hide>Hide</button></div>';
  if(hubStop&&h&&h.indexOf('data-outbox-chip-close')<0) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-chip-close>Hide</button></div>';   /* stopped: Hide is always there */
  box.innerHTML=h; box.hidden=!h; box.classList.remove('hob-small'); hubBoxSpace(box); }
@@ -7133,9 +7104,11 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
   if(was==='old'){ var all=hubList(HUB_BOX), gone=all.filter(function(x){ return now-Date.parse(x.at)>=HUB_BOX_AUTO; }); hubSetAside(gone,'box'); hubPut(HUB_BOX,all.filter(function(x){ return gone.indexOf(x)<0; })); }
   else if(was==='refused'){ hubSetAside(hubList(HUB_REFUSED),'refused'); hubPut(HUB_REFUSED,[]); } }
  else if(t.hasAttribute('data-outbox-undo')){ hubUndoAside(); }
+ else if(t.hasAttribute('data-outbox-aside-close')){ hubAsideClose(); }
+ else if(t.closest('[data-outbox-photo]')&&window.BLDOutboxPhotos){ BLDOutboxPhotos.click(t); }
  else if(t.hasAttribute('data-outbox-why')){ hubWhy=!hubWhy; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
-  BLDLazy.load(['outbox-again.js']).then(function(){ var r=BLDOutboxAgain.pick(hubList(HUB_REFUSED),aid); r.send.forEach(hubKeep); hubPut(HUB_REFUSED,r.keep); hubStop=false; hubFlush(); },function(){ t.textContent='Could not load: select again'; }); }
+  BLDLazy.load(['outbox-again.js']).then(function(){ return BLDOutboxAgain.again(t,aid); },function(){ t.textContent='Could not load: select again'; }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
 window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
@@ -7201,8 +7174,8 @@ var TABLE_WORDS={fit_to_breed:'Fit to Breed',check_log:'Daily checks',area_readi
  weighing:'Weights',vaccination:'Vaccinations',dispense:'Medicines',inspection:'Inspections',finding:'Findings',credential:'Requirements',credential_version:'Renewals',breeding_rule:'Setting'};
 function tableWord(k){ k=String(k||''); if(TABLE_WORDS[k]) return TABLE_WORDS[k]; var w=k.replace(/_/g,' '); return w.charAt(0).toUpperCase()+w.slice(1); }
 function sinkTableOff(k){ var l=SINK_TABLES.learned[k]; return !!k&&typeof l==='number'&&Date.now()-l<SINK_OFF_MS; }
-function sinkOffNote(k){ return tableWord(k)+' is switched off on the save script: saves are kept on this phone and go when it\u2019s on'; }
-function sinkHeldWords(k){ return 'Kept on this phone: '+tableWord(k)+' is switched off on the save script'; }
+function sinkOffNote(k){ return tableWord(k)+' is switched off on the save script: saves are kept on this device and go when it\u2019s on'; }
+function sinkHeldWords(k){ return 'Kept on this device: '+tableWord(k)+' is switched off on the save script'; }
 /* hold a kept entry: not sent by itself, only by Send now */
 function hubHold(id){ var a=hubList(HUB_BOX), hit=false; a.forEach(function(x){ if(x.id===id){ x.held='off'; x.why='off'; hit=true; } }); if(hit){ try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} } return hit; }
 /* a save named by its action: its one table, so switched off it is held too */
@@ -7232,7 +7205,7 @@ async function sinkSend(body){
  var rid=body.request_id;
  hubInFlight[rid]=1;
  try{
-  var j=hubAnswer(rid,await sinkFetch(body,g.url)); hubUnsure(rid,j);
+  var j=hubAnswer(rid,await sinkFetch(body,g.url),body); hubUnsure(rid,j);
   if(sinkNoteOff(body,j)){ var hk=held&&hubHold(rid); hubBoxDraw(); return sinkHeldAnswer(body,hk); }   /* switched off: kept and held for Send now */
   if(sinkGoogleRefused(j,g)){ SINK_GOOGLE_NO=true; hubGoogleOk(false); delete hubInFlight[rid]; return sinkSend(body); }   /* not an owner account: ask the code instead */
   if(j&&(j.code==='BAD_CODE'||j.code==='NO_CODE')){ if(g.code) noteBadCode(g.code); } else if(j&&j.ok){ if(g.code) keepStaffCode(g.code); keepSaveUrl(g.url); hubNoteWho(j,g); }
@@ -7248,7 +7221,7 @@ async function sinkSend(body){
    most SINK_MANY_MAX (6), one after another. A list of 17 once held the lane 6 minutes and nothing landed (the script's own
    limit); lists of 6 answer well inside it, and what one list saves stays saved if a later one has no answer. Each item
    keeps its own request id and answer; returns one answer per item. */
-/* A fixed request id for one All done today item: day, action, job and dog or room (8-64 letters, digits, - or _). */
+/* fixed request id for one All done today item (day, action, job, dog or room) */
 function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|'), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
  return 'jd'+String(day||'').replace(/-/g,'')+'-'+(h>>>0).toString(36)+(h2>>>0).toString(36); }
@@ -7278,7 +7251,7 @@ async function sinkSendMany(bodies){
  try{
   return bodies.map(function(b,i){ var rid=b.request_id, x=by[rid], j=whole[rid];
    var a=j&&j.ok?(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields}):(j||{ok:false,code:'NETWORK'});
-   a=hubAnswer(rid,a); hubUnsure(rid,a);
+   a=hubAnswer(rid,a,b); hubUnsure(rid,a);
    if(sinkNoteOff(b,a)){ return sinkHeldAnswer(b,held[i]&&hubHold(rid)); }
    var settled=hubSettle(rid,a,auth);
    if(settled||a.ok) return a;
@@ -7292,16 +7265,19 @@ async function sinkPost(table,fields,rid){
 /* 29 Nov 2026: a save on its way says so; an answer that the entry is already in the records is a save (9 Dec 2026:
    in a job's list too, and the rest still go). */
 var SAVING_MSG='Saving\u2026 (can take up to a minute)';
+/* queued = approvals, not saved */
+function sinkQueued(r,s){ r=r&&r.ok&&r.result; return !!r&&r.status===(s||'queued'); }
+function sinkSaved(r){ return sinkQueued(r,'saved')&&r.result.id; }
 function sinkMsg(r,kind){
  if(r&&r.ok===false&&r.code==='DUPLICATE') return 'Saved (already in the records)';
  if(r&&r.off) return r.message;
- if(r&&r.kept&&r.code==='TABLE_OFF') return 'Kept on this phone: switched off on the save script';
+ if(r&&r.kept&&r.code==='TABLE_OFF') return 'Kept on this device: saving is off.';
  if(r&&r.kept&&r.later) return HUB_PRESENT_LATER;
  if(r&&r.kept&&r.signIn) return 'Not sent yet: sign in again';
  if(r&&r.kept&&r.code==='UNEXPECTED') return 'Not sent yet (not confirmed): the records are checked before it goes again. Do not type it again.';
- if(r&&r.kept) return 'Not sent yet, will retry';
+ if(r&&r.kept) return 'Not sent yet. Will retry.';
  if(r.ok&&r.result&&r.result.status==='saved') return (kind==='move'?'Moved ':'Saved ')+hhmmNow();
- if(r.ok&&r.result&&r.result.status==='queued') return kind==='move'?'Moved, still waiting. Open Compliance, then Who has access, then the owner page.':'Sent, waiting for approval';
+ if(r.ok&&r.result&&r.result.status==='queued') return 'Sent, waiting for approval';
  var f=r.fields?Object.keys(r.fields).map(function(k){ return r.fields[k]; }).join(' '):'';
  return 'Not saved: '+(f||r.message||r.code||'error');
 }
@@ -7311,8 +7287,8 @@ function hhmmOf(iso){ try{ return new Intl.DateTimeFormat('en-GB',{timeZone:'Eur
 function hhmmNow(){ return new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit'}).format(new Date()); }
 var SV_TICK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>',
     SV_CLOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
-function saveHtml(text){ text=String(text||''); if(!text) return '';
- var k=/^(Saved|Corrected|Moved|Removed|Archived|Deleted|Done today)\b/.test(text)&&!/still waiting/.test(text)?'good':/^Not sent yet/.test(text)?'wait':/^Not saved/.test(text)?'bad':/waiting/i.test(text)?'wait':'';
+function saveHtml(text,k0){ text=String(text||''); if(!text) return '';
+ var k=k0!=null?k0:/^(Saved|Corrected|Moved|Removed|Archived|Deleted|Done today)\b/.test(text)&&!/still waiting/.test(text)?'good':/^Not sent yet/.test(text)?'wait':/^Not saved/.test(text)?'bad':/waiting/i.test(text)?'wait':'';
  if(!k) return esc(text);
  return '<span class="sv-line '+k+'" data-saved="'+k+'"><span class="sv-ic">'+(k==='good'?SV_TICK:k==='wait'?SV_CLOCK:'')+'</span><span>'+esc(text)+'</span></span>'; }
 function showSave(el,text){ if(el) el.innerHTML=saveHtml(text); }
@@ -7323,35 +7299,39 @@ function isoAt(dateISO,hh){ var d=new Date(dateISO+'T'+hh+':00:00'), off=-d.getT
 function tGo(m,rid){var b=m&&m.querySelector('.rempty');if(m){m.textContent=SAVING_MSG;m.setAttribute('data-rid',rid)}return b}
 function tDone(m,b,r){showSave(m,sinkMsg(r));var k=r.ok&&r.result&&/^(saved|queued)$/.test(r.result.status);if(b&&!k&&!r.kept&&r.code!=='DUPLICATE')m.prepend(b,' ');return k}
 function tSay(m,s){if(!m)return;var b=m.querySelector('.rempty'),x=document.createElement('span');x.className='tsay';x.textContent=s;m.textContent='';if(b)m.append(b,' ');if(s)m.append(x)}
+function d1(v){ v=String(v==null?'':v).replace(',','.'); return v===''||isNaN(+v)?v:(+v).toFixed(1); }   /* a stored 11 shows as 11.0, so Amend passes the 1 dp rule */
 function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) return {ok:true,val:''};   /* "25,3" = 25.3 (OV11 15 Nov 2026) */
  if(!/^-?\d+(\.\d+)?$/.test(v)) return {ok:false,nan:true};
- if(!/^-?\d{1,2}(\.\d)?$/.test(v)) return {ok:false};
+ if(!/^-?\d{1,2}\.\d$/.test(v)) return {ok:false};   /* 1 dp: "19" is not 19.0 (17 Dec) */
  var n=parseFloat(v); if(n<-30||n>60) return {ok:false};
  return {ok:true,val:n.toFixed(1)}; }
 var TYPED={};   /* min/max typed on this page but not yet saved as a pair: TYPED[date__area__slot]={min,max} */
 async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  var c=temp1dp(raw);
- if(!c.ok){ if(el) el.classList.add('bad'); tSay(msgEl,c.nan?'Not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5'); return; }
- if(el) el.classList.remove('bad');
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), tk=k+'__'+slot+(multi?'@'+th:'');
  var have=(ROUND[k]&&ROUND[k][sk])||{}, thSel=multi&&th?'[data-th="'+th+'"]':'';
+ /* saved: shows what is saved (17 Dec) */
+ if(have.at){ var hv=String(have[which]||'').replace(',','.'), rv=String(raw).trim().replace(',','.'), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); if(df){ el.value=hv; el._ns=1; setTimeout(function(){ el._ns=0; }); }
+  if(msgEl){ Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
+   if(df||!(el&&el._ns)) msgEl.textContent=(df?'Not saved: '+(rv||'blank')+'. ':'')+(sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'); } return; }
+ if(!c.ok){ if(TYPED[tk]) TYPED[tk][which]='';   /* refused: an earlier number in this box is not saved by the other box */
+  if(el) el.classList.add('bad'); tSay(msgEl,(which=='min'?'Min':'Max')+': '+(c.nan?'not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5')); return; }
+ if(el) el.classList.remove('bad');
  var t=TYPED[tk]||(TYPED[tk]={min:'',max:''});
- if(!have.at){ t[which]=c.val; if(el) el.value=c.val; }
+ t[which]=c.val; if(el) el.value=c.val;
  /* max lower than min = typed the wrong way round: say so loudly, mark both boxes, save nothing (the owner, 7 Nov 2026) */
- var pair=document.querySelectorAll('.tmin[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel+', .tmax[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel);
- var sw=!have.at&&window.BLDTempPair&&window.BLDTempPair.swapped(t.min,t.max);
+ var pq='[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel, pair=document.querySelectorAll('.tmin'+pq+',.tmax'+pq);
+ var sw=window.BLDTempPair&&window.BLDTempPair.swapped(t.min,t.max);
  Array.prototype.forEach.call(pair,function(b){ if(!sw&&b.classList.contains('swap')) b.classList.remove('bad'); b.classList.toggle('swap',sw); if(sw) b.classList.add('bad'); });
  if(msgEl){ msgEl.classList.toggle('swapalert',sw); if(sw) msgEl.setAttribute('role','alert'); else msgEl.removeAttribute('role'); }
  if(sw){ tSay(msgEl,window.BLDTempPair.message); return; }
  var ps=isoAt(date,slot==='am'?'00':'12');
- if(have.at&&msgEl) Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
- if(have.at){ if(msgEl) msgEl.textContent=sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'; return; }
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'); return; }
  if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
  if(t.busy) return; t.busy=true;
  var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
  var rid=sinkRid(),eb=tGo(msgEl,rid);   /* a kept reading delivered later updates this line */
- var r=await sinkPost('area_reading',f,rid);
+ var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  t.busy=!!r.kept;   /* kept on the phone: typing it again would send a second reading */
  if(tDone(msgEl,eb,r)){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
@@ -7374,43 +7354,12 @@ function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
  b.addEventListener('click',function(){ tempCorrectForm(msgEl,areaId,slot,th,have,date); });
  msgEl.appendChild(document.createTextNode(' ')); msgEl.appendChild(b);
 }
-function tempCorrectForm(msgEl,areaId,slot,th,have,date){
- var box=document.createElement('span'); box.className='tcorr-form'; msgEl.classList.add('tmsg-amend');
- var mk=function(cls,label,val){ var i=document.createElement('input'); i.className=cls; i.setAttribute('aria-label',label); i.value=val==null?'':String(val); if(cls!=='tc-why'){ i.inputMode='decimal'; i.size=5; } return i; };
- var mn=mk('tc-min','Amended lowest',have.min), mx=mk('tc-max','Amended highest',have.max), why=mk('tc-why','Why it is wrong','');
- why.placeholder='Why it is wrong';
- var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send amendment';
- var out=document.createElement('span'); out.className='tc-msg'; out.setAttribute('role','status');
- var lab=function(text,inp,cls){ var l=document.createElement('label'); if(cls) l.className=cls; var t=document.createElement('span'); t.className='mut'; t.textContent=text; l.appendChild(t); l.appendChild(inp); return l; };
- [lab('Min',mn),lab('Max',mx),lab('Why',why,'tc-why-l'),go,out].forEach(function(x){ box.appendChild(x); box.appendChild(document.createTextNode(' ')); });
- msgEl.textContent=''; msgEl.appendChild(box); mn.focus();
- go.addEventListener('click',async function(){
-  var a=temp1dp(mn.value), z=temp1dp(mx.value), reason=why.value.trim();
-  if(!a.ok||!z.ok||a.val===''||z.val===''){ out.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
-  if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ out.textContent=window.BLDTempPair.message; return; }
-  if(!reason){ out.textContent='Say why it is wrong'; return; }
-  go.disabled=true; out.textContent='sending\u2026';
-  var f={area_id:areaId,min_c:a.val,max_c:z.val,period_start:isoAt(date,slot==='am'?'00':'12')}; if(th) f.thermometer_id=th;
-  var r=await sinkSend({table:'area_reading',action:'correct',corrects_id:have.id,reason:reason,fields:f,request_id:sinkRid()});
-  if(r.ok&&r.result&&r.result.status==='saved'){   /* the owner's own correction saves direct (owner 29 Nov 2026): replace it in place */
-   var multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), thSel=multi&&th?'[data-th="'+th+'"]':'';
-   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''}), nv={min:a.val,max:z.val,at:r.result.at||new Date().toISOString(),id:r.result.id||''};
-   cur['t_'+slot]=nv; if(multi) cur[sk]=nv;
-   keptRow(areaId,f.period_start,th?{min_c:a.val,max_c:z.val,thermometer_id:th,corrects_id:have.id}:{min_c:a.val,max_c:z.val,corrects_id:have.id},r);
-   Array.prototype.forEach.call(document.querySelectorAll('.tmin[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=a.val; });
-   Array.prototype.forEach.call(document.querySelectorAll('.tmax[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=z.val; });
-   showSave(out,'Amended '+hhmmNow()); roundRefresh(date); return;
-  }
-  showSave(out,sinkMsg(r));
-  if(!(r.ok||r.kept)) go.disabled=false;
- });
-}
+function tempCorrectForm(m,a,s,t,h,d){ BLDLazy.load(['temp-amend.js']).then(function(){ BLDTempAmend(m,a,s,t,h,d); },function(){ if(m) m.textContent='Amend could not load. Check the connection, then select Amend again.'; }); }   /* the form is in temp-amend.js, loaded on first use */
 /* After a save (the owner 12 Nov 2026: "0 with a temperature" and "No readings" right after an H1 reading that HAD saved):
    the new row joins the page's copy of the sheet, and the count and Kept readings are drawn again at once. */
 function keptRow(areaId,ps,f,r){ var rows=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]);
  rows.push(Object.assign({id:(r.result&&r.result.id)||'',area_id:areaId,period_start:ps,taken_at:(r.result&&r.result.at)||new Date().toISOString()},f)); }
-/* After a Round reading or Empty mark is saved, offer a photo of it (shared helper staff/lib/evidence-photo.js). The reading
-   is already saved; the photo joins it as evidence. Same switch as staff Temps: rule row job.temps_keep_photo = yes (no row = off). */
+/* After a Round reading or Empty mark is saved, offer a photo of it as evidence (staff/lib/evidence-photo.js); switch job.temps_keep_photo. */
 function roundPhoto(areaId,slot,th,r,date,msgEl){
  var P=window.BLDEvidencePhoto, id=r&&r.result&&r.result.id;
  if(!P||!id||r.result.status!=='saved'||!msgEl||!P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)) return;
@@ -7422,13 +7371,15 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  roundPhotoClear(areaId,slot,th);   /* one photo block per slot (1 Dec 2026): the reader box and an older offer go */
  var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,row.nextSibling);
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];
- P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'\u2713 Photo kept with the reading.',
-  onKept:function(){ if(!pqFor(areaId,slot,th||'',date)) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send. It is kept on this phone and sent when there is signal.'; } }});
+ /* the owner 17 Dec 2026: a photo taken for a reading is always kept (put in the outbox when read), no Keep tap */
+ P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
+  onKept:function(){ var j=pqFor(areaId,slot,th||'',date); if(!j){ host.remove(); return; } var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent=j.mem?PQ_NOT_STORED:'Photo waiting to send (kept on this device). It is sent when there is signal.'; } }});
 }
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
    photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
    numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
-   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
+   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026).
+   Replaced 17 Dec 2026 (the owner): always kept; job.temps_keep_photo only shows the Photo button. */
 var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
@@ -7439,15 +7390,16 @@ var ROUND_HELD={};
    line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
    photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
    the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
-var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0;
+var PQ_NOT_STORED='Photo waiting to send (keep this page open: this device could not store it).';   /* never "kept" when the store failed (19 Dec 2026) */
+var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0, PQ_SENDING={}, PQ_PIC={};   /* PQ_PIC: reading id -> photo, for the thumbnail */
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
  r.onupgradeneeded=function(){ r.result.createObjectStore('jobs',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }
 function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(function(res,rej){ var tx=db.transaction('jobs',mode), q=fn(tx.objectStore('jobs'));
  tx.oncomplete=function(){ db.close(); res(q&&'result' in q?q.result:undefined); }; tx.onerror=tx.onabort=function(){ db.close(); rej(tx.error); }; }); }); }
 function pqPut(j){ return pqTx('readwrite',function(st){ st.put(j); }).then(function(){ j.mem=false; },function(){ j.mem=true; }); }
 function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catch(function(){}); }
-function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return (j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
-function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold; }):[]; }
+function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return !j.aside&&(j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
+function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold&&!j.aside; }):[]; }
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} try{ hubBoxDraw(); }catch(e){} }
 /* Add a photo for a slot: stored first, then sent. Resolves once the first try has finished. */
@@ -7455,11 +7407,12 @@ function pqAdd(o){ var j={id:o.id||pqId(),hold:!!o.hold,key:o.key||'',thumb:o.th
  PQ.push(j); pqRedraw(j); return pqPut(j).then(function(){ pqRedraw(j); return pqRun(); }).then(function(){ return j; }); }
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
-  for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold) continue;
+  for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold||j.aside) continue;
    /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept on this phone is waited for; once it
       is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
-   if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
-    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });
+   j.noRow=j.notSent=0; if(j.lost&&j.lost.length){ j.rids=(j.rids||[]).concat(j.lost); j.lost=[]; }   /* re-checked each pass */
+   if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[], nsx=hubList(HUB_REFUSED).concat(hubList(HUB_ASIDE).filter(function(x){ return x.asideFrom==='refused'; }));
+    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); if(!sr.ids.length){ (j.lost=j.lost||[]).push(r); j.noRow=1; } } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); else{ (j.lost=j.lost||[]).push(r); if(nsx.some(function(x){ return x.id===r; })) j.notSent=1; else j.noRow=1; } });   /* refused (the owner 17 Dec: nothing lost silently): kept aside, not sent */
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
    /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" already has its row's id; the
       photo waits until that row is in the records as read from Drive (a row added here for a queued save is marked _queued,
@@ -7467,56 +7420,84 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
     j.awaits.forEach(function(a){ if(lg.some(function(r){ return r.id===a&&!r._queued; })){ j.ids=j.ids||[]; if(j.ids.indexOf(a)<0) j.ids.push(a); } else still.push(a); });
     if(still.length!==j.awaits.length){ j.awaits=still; await pqPut(j); } }
-   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
+   if((j.noRow||j.notSent)&&!(j.ids||[]).length&&!(j.rids||[]).length&&!(j.awaits||[]).length){ await pqNoRow(j); continue; }   /* 18 Dec: gone with no row or refused: kept aside */
+   if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; pqDrop(j)&&i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
    else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
-   else if(!j.fromId){ var sv=roundSlotSaved(j.area,j.slot,j.th,j.date); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
+   else if(!j.fromId){ var sv=pqSaved(j); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
+   PQ_SENDING[j.id]=1; pqRedraw(j);
+   /* ONE CALL when the script is 1.5.93+; else the two calls below */
+   if(!SW.ver)await sinkSwitches(),SW.err=!1;var tos0=(j.ids?j.ids:[j.fromId]).filter(function(x){ return (j.linked||[]).indexOf(x)<0; });
+   if(!j.fileId&&tos0.length&&tos0.length<21&&pqOne()){ j.linking=1; var r1=await sinkSend({action:'file_add_link',fields:Object.assign({},j.file,{link:{from_table:j.fromTable||'area_reading',from_ids:tos0,role:'evidence',from_date:j.date}}),request_id:j.id+'-fl'}); j.linking=0;   /* it links: a retake meanwhile sets it aside, never drops it */
+    if(!(r1&&r1.ok&&r1.result&&r1.result.id)){ j.err=r1&&!r1.kept&&r1.code!=='NETWORK'&&r1.code!=='NO_CODE'?String(r1.message||''):''; if(j.aside){ j.aside=new Date().toISOString(); await pqPut(j); } pqRedraw(j); continue; }
+    j.fileId=r1.result.id; j.err=''; j.linked=j.linked||[];
+    (r1.result.links||[]).forEach(function(x){ if(tos0.indexOf(x.from_id)>=0&&j.linked.indexOf(x.from_id)<0) j.linked.push(x.from_id); var lf={from_table:j.fromTable||'area_reading',from_id:x.from_id,role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date}; if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:x.id||''},lf)); });
+    if(j.aside&&tos0.every(function(x){ return j.linked.indexOf(x)>=0; })) j.aside=0;   /* set aside while its one call was on its way: it is linked, so it is done */
+    await pqPut(j); }
    if(!j.fileId){ var r=await sinkSend({action:'file_add',fields:j.file,request_id:j.id+'-f'});
     if(!(r&&r.ok&&r.result&&r.result.id)){ j.err=r&&!r.kept&&r.code!=='NETWORK'&&r.code!=='NO_CODE'?String(r.message||''):''; pqRedraw(j); continue; }
+    if(PQ.indexOf(j)<0){ i--; continue; }   /* replaced while sending */
     j.fileId=r.result.id; j.err=''; await pqPut(j); }
+   if(j.aside) continue;   /* removed while sending (17 Dec): no link, kept aside; Undo sends it on */
    /* ONE LINK, EVEN WHEN SENT TWICE (2 Dec 2026): a link already in the records, or the script's DUPLICATE ("That link is
       already there"), counts as done: the photo leaves the outbox and the line says Photo kept. One file, one link per row
       (a job for several dogs: one row each); the first link keeps its old request id. */
+   if(PQ.indexOf(j)<0){ i--; continue; }
    var tos=j.ids?j.ids:[j.fromId], failed=false; j.linked=j.linked||[];
-   for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue;
+   for(var k=0;k<tos.length;k++){ if(j.linked.indexOf(tos[k])>=0) continue; if(j.aside){ failed=true; break; }
     var lf={from_table:j.fromTable||'area_reading',from_id:tos[k],role:'evidence',to_table:'files',to_id:j.fileId,from_date:j.date};
-    var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')});
+    j.linking=1; var had=pqLinkHad(lf), l=had?{ok:true,result:{id:had.id||''}}:await sinkSend({action:'link_add',fields:lf,request_id:j.id+'-l'+(k?k:'')}); j.linking=0;
     if(l&&!l.ok&&l.code==='DUPLICATE') l={ok:true,result:{id:''}};
-    if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; pqRedraw(j); failed=true; break; }
+    if(!(l&&l.ok)){ j.err=l&&!l.kept&&l.code!=='NETWORK'&&l.code!=='NO_CODE'?String(l.message||''):''; if(j.aside){ j.aside=new Date().toISOString(); await pqPut(j); }
+     pqRedraw(j); failed=true; break; }
     if(!pqLinkHad(lf)) (T['BLD-links.csv']=T['BLD-links.csv']||[]).push(Object.assign({id:(l.result||{}).id||''},lf));
     j.linked.push(tos[k]); if(tos.length>1) await pqPut(j); }
-   if(failed||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join: the photo stays kept */
-   PQ.splice(PQ.indexOf(j),1); i--; await pqDel(j.id); pqRedraw(j); }
- })().catch(function(){}).then(function(){ PQ_BUSY=null; if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
+   if(j.aside&&!failed&&j.linked.length>=tos.length) j.aside=0;
+   if(failed||j.aside||(j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue;   /* more rows still to join, or removed meanwhile: the photo stays kept */
+   if(j.noRow||j.notSent){ await pqNoRow(j); continue; }   /* rows found joined; kept aside, never deleted */
+   if(j.file&&j.file.data_base64&&j.fromId&&/^image\/(jpeg|png|webp|gif)$/.test(j.file.mime||'image/jpeg')) PQ_PIC[j.fromId]='data:'+(j.file.mime||'image/jpeg')+';base64,'+j.file.data_base64;   /* a PDF or HEIC is not drawn */
+   pqDrop(j)&&i--; await pqDel(j.id); delete PQ_SENDING[j.id]; pqRedraw(j); }
+ })().catch(function(){}).then(function(){ PQ_BUSY=null; PQ_SENDING={}; PQ.forEach(pqRedraw); if(pqLive().length&&!PQ_TIMER) PQ_TIMER=setTimeout(function(){ PQ_TIMER=0; pqRun(); },60000); });
  return PQ_BUSY; }
+function pqOne(){ var v=String(SW.ver||'').split('.').map(Number); return v.length===3&&v[0]*1e6+v[1]*1e3+v[2]>=1005093; }   /* unknown = no */
 /* The open link already in the records for this photo (same from, to and role), or null. */
+/* Take a job out of the outbox list only if it is still there (18 Dec 2026: splice(-1) took the last job instead). */
+function pqDrop(j){ var x=PQ.indexOf(j); if(x<0) return false; PQ.splice(x,1); return true; }
+/* not-sent photos of these refused saves */
+function pqNs(ids){ return PQ.filter(function(j){ return j.aside&&j.why==='not sent'&&(j.lost||[]).some(function(r){ return ids.indexOf(r)>=0; }); }); }
+function pqNoRow(j){ var m=pqRidMap(); if((j.lost||[]).some(function(r){ return m[r]&&m[r].ids&&m[r].ids.length; })) return pqPut(j);   /* row noted mid-send: next pass joins */
+ j.aside=new Date().toISOString(); j.why=j.notSent?'not sent':'no row'; return pqPut(j).then(function(){ pqRedraw(j); }); }
 function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ return x.from_table===lf.from_table&&x.from_id===lf.from_id&&x.to_table===lf.to_table&&x.to_id===lf.to_id&&x.role===lf.role&&(!x.to_date||String(x.to_date).slice(0,10)>String(lf.from_date||'')); })[0]||null; }
-/* Saves kept on this phone and delivered later: request id -> the row ids they made, so a photo waiting for one can join it.
-   Small (ids only), kept 14 days. */
+/* Delivered kept saves: request id -> row ids (14 days), so a waiting photo can join them. */
 var PQ_RID_KEY='cdhub.pq.rids';
 function pqRidMap(){ try{ var m=JSON.parse(localStorage.getItem(PQ_RID_KEY)||'{}'); return m&&typeof m==='object'?m:{}; }catch(e){ return {}; } }
 function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now};
  Object.keys(m).forEach(function(k){ if(now-(m[k].at||0)>14*864e5) delete m[k]; });
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
- if(PQ.some(function(j){ return j.rids&&j.rids.indexOf(rid)>=0; })) pqRun(); }
+ var go=0; PQ.forEach(function(j){ if(j.rids&&j.rids.indexOf(rid)>=0) go=1; else if(j.lost&&j.lost.indexOf(rid)>=0){ go=1; if(j.aside&&(j.why==='no row'||j.why==='not sent')){ delete j.aside; delete j.why; pqPut(j); } } }); if(go) Promise.resolve(PQ_BUSY).then(pqRun); }   /* aside for this save: joins now */
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
- (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
+ (all||[]).forEach(function(j){ j.mem=false; if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); });   /* read back from storage: stored (19 Dec 2026) */ PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&PQ.length) pqRun(); });   /* back to the app: send what waits now, not in a minute */
 if(window.indexedDB) pqLoad();
 /* The Round's keep offer sends through the photo outbox too: the file is stored, then sent and linked by pqRun. */
 function roundQueuedSender(area,slot,th,date,fromId){
- return {fileAdd:function(f){ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:fromId,file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
+ return {fileAdd:function(f){ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:fromId,file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting',job:j}; }); },
   linkAdd:function(){ return Promise.resolve({ok:true}); }};
 }
-function roundProofKept(id,date){ if(!id) return false; var day=date||todayISO();
- return (T['BLD-links.csv']||[]).some(function(l){ return l.from_table==='area_reading'&&l.from_id===id&&l.role==='evidence'&&(!l.to_date||String(l.to_date).slice(0,10)>day); }); }
+/* EVIDENCE FOLLOWS A CORRECTION (17 Dec 2026: an amended reading lost its photo, linked to the reading it corrects):
+   a link from the reading or from any reading it corrects, along the chain, counts. */
+function roundProofKept(id,date){ if(!id) return false; var day=date||todayISO(), ids=[id], rs=T['BLD-area_reading.csv']||[];
+ for(var k=0;k<20;k++){ var r=rs.filter(function(x){ return x.id===ids[ids.length-1]; })[0]; if(!r||!r.corrects_id||ids.indexOf(r.corrects_id)>=0) break; ids.push(r.corrects_id); }
+ return (T['BLD-links.csv']||[]).some(function(l){ return l.from_table==='area_reading'&&ids.indexOf(l.from_id)>=0&&l.role==='evidence'&&(!l.to_date||String(l.to_date).slice(0,10)>day); }); }
 function roundPhotoCtl(aid,slot,th,date,t){
  if(!roundKeepOn(date)) return '';
  var thA=th?' data-th="'+esc(th)+'"':'', at=' data-area="'+aid+'" data-slot="'+slot+'"'+thA;
  var job=pqFor(aid,slot,th,date);
- var inner=job?'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):job.mem?' (keep this page open: the phone could not store it)':'')+'</span>'
+ /* the owner 17 Dec 2026: the photo has its own words; Photo saved only once link_add answered */
+ /* kept only once stored: until its write has finished it says Photo saving (19 Dec 2026) */
+ var inner=job?((PQ_SENDING[job.id]||job.mem==null)&&!job.err?'<span class="mut" data-photo-saving>Photo saving\u2026</span>':'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):'')+(job.mem?' (keep this page open: the phone could not store it)':job.err?'':' (kept on this device)')+'</span>')
   :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
-  :roundProofKept(t.id,date)?'<span class="mut" data-photo-kept>\u2713 Photo kept</span>'
+  :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="28" height="28" src="'+PQ_PIC[t.id]+'"> ':'')+'\u2713 Photo saved</button>'
   :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
  return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
 function roundPhotoCtlRedraw(area,slot,th,date){
@@ -7533,20 +7514,26 @@ function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).le
 /* PROOF, NOT A READ (the owner 1 Dec 2026): once min and max are typed or saved for a slot, Photo keeps the picture as proof
    of that reading. The reader never runs and never says "could not be read". Saved: offered at once with Keep photo, linked
    to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
-function roundProof(area,slot,th,date,photo){
- var saved=roundSlotSaved(area,slot,th,date);
- roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
- return pqAdd({area:area,slot:slot,th:th,date:date,fromId:saved?saved.id:'',file:{kind:'photo',mime:'image/jpeg',data_base64:photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}});
+function roundProof(area,slot,th,date,photo,keepBox){
+ var saved=roundSlotSaved(area,slot,th,date), old=pqFor(area,slot,th,date);
+ if(old&&old.linking){ old.aside=new Date().toISOString(); old.why='replaced'; pqPut(old); old=null; }   /* link on its way: aside, not lost */
+ else if(old&&!(old.linked&&old.linked.length)) pqDrop(old); else old=null;   /* 17 Dec 2026: a newer picture replaces the one still waiting, never a second (stored first, then the old one deleted) */
+ if(keepBox){ var of=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(of) of.remove(); } else roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
+ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:saved?saved.id:'',file:{kind:'photo',mime:'image/jpeg',data_base64:photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}}).then(function(n){ if(old) pqDel(old.id); return n; });
 }
 function roundTyped(area,slot,th){ var thSel=th?'[data-th="'+th+'"]':'', q=function(c){ var i=document.querySelector('.'+c+'[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); return !!(i&&String(i.value).trim()); };
  return q('tmin')&&q('tmax'); }
-/* At most two plain tips from the reader's reasons (reader.js), most common first. Numbers and reasons only, never pixels. */
+/* at most two plain tips from reader.js reasons, most common first; never pixels */
 var ROUND_READ_TIPS=[[/runs off the box/g,'Hold the phone a little further back.'],[/digits too small|too small|no digits seen/g,'Fill the frame with the thermometer\u2019s display.'],
  [/too dark or too flat/g,'Use more light, and avoid glare on the screen.'],[/decimal point not seen|small tenths digit not seen|a digit could not be read|not 1 decimal place/g,'Hold the phone straight on to the display.']];
 function roundReadTips(why){ return ROUND_READ_TIPS.map(function(t){ return {tip:t[1],n:(String(why).match(t[0])||[]).length}; }).filter(function(x){ return x.n; })
  .sort(function(a,b){ return b.n-a.n; }).slice(0,2).map(function(x){ return x.tip; }); }
 function roundKeepOn(date){ var P=window.BLDEvidencePhoto; return !!(P&&P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)); }
 function roundReadTools(){ return BLDLazy.load(['staff/modules/temperature/reader.js','staff/modules/temperature/evidence.js']).then(function(){ return window.BLDTempEvidence&&window.BLDTempReader?{E:window.BLDTempEvidence,R:window.BLDTempReader}:null; },function(){ return null; }); }
+document.addEventListener('click',function(ev){   /* Photo saved opens it (photo-evidence.js, lazy) */
+ var v=ev.target&&ev.target.closest?ev.target.closest('[data-photo-view]'):null; if(!v) return;
+ BLDLazy.load(['photo-evidence.js']).then(function(){ var c=v.closest('.tphoto')||v; BLDPhotoEvidence.open(v.getAttribute('data-photo-view'),v.getAttribute('data-date'),c.getAttribute('data-area'),c.getAttribute('data-slot'),c.getAttribute('data-th')||''); },function(){ v.title='Could not load. Select it again.'; });
+});
 document.addEventListener('click',function(ev){
  var b=ev.target&&ev.target.closest?ev.target.closest('.rphoto'):null; if(!b) return;
  var area=b.getAttribute('data-area'), slot=b.getAttribute('data-slot'), th=b.getAttribute('data-th')||'', row=b.closest('.tmp'); if(!row) return;
@@ -7565,16 +7552,18 @@ document.addEventListener('change',function(ev){
  var inp=ev.target; if(!inp||!inp.matches||!inp.matches('[data-rread]')) return;
  var box=inp.closest('[data-round-read]'), parts=box.getAttribute('data-round-read').split('|'), area=parts[0], slot=parts[1], th=parts[2]||'';
  var f=inp.files&&inp.files[0]; inp.value=''; if(!f) return;
+ var sk='#'+area+'|'+slot+'|'+th, seq=ROUND_HELD[sk]=(ROUND_HELD[sk]||0)+1, old=function(){ return ROUND_HELD[sk]!==seq; };   /* 18 Dec 2026: only the latest picture counts; a slower earlier read is dropped */
  var msg=box.querySelector('[data-rread-msg]'), date=(CD._roundDate||todayISO()), multi=roundThermos(area,date).length>1;
  var thSel=th?'[data-th="'+th+'"]':'', hk=roundKey(date,area)+'__'+slot+(th?'@'+th:'');
  var proof=box.hasAttribute('data-proof')||!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
  msg.textContent=proof?'Keeping the photo\u2026':'Reading the photo\u2026';
  roundReadTools().then(function(t){
   if(!t){ msg.textContent=proof?'The photo could not be opened.':'The photo reader could not load. Type min and max.'; return; }
-  if(proof){ t.E.readFile(f,null,function(res){ if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
+  if(proof){ t.E.readFile(f,null,function(res){ if(old()) return; if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
   t.E.readFile(f,t.R,function(res){
+   if(old()) return;
    if(res.error){ msg.textContent=res.error+' Type min and max.'; return; }
-   ROUND_HELD[hk]=res.photo;
+   roundProof(area,slot,th,date,res.photo,1);   /* kept at once, sent once the reading saves; an offer from a save meanwhile goes */
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    /* NOT READ, STILL KEPT (the owner 2 Dec 2026, room H6: the reader failed, the screen filled with its log, and the photo
@@ -7582,8 +7571,6 @@ document.addEventListener('change',function(ev){
       this slot's reading and is sent and linked as proof the moment that reading saves (pqRun), with no extra tap. One plain
       line, at most two tips; what the reader tried is in a closed "Details for support" fold and the console. */
    if(!res.read){
-    delete ROUND_HELD[hk];
-    pqAdd({area:area,slot:slot,th:th,date:date,fromId:'',file:{kind:'photo',mime:'image/jpeg',data_base64:res.photo,name:'reading-'+area+'-'+slot+'.jpg',taken_on:date,source:'Round reading'}});
     msg.textContent='Couldn\u2019t read the numbers. Type min and max below; your photo is kept.';
     var tips=roundReadTips(res.why||'');
     if(tips.length){ var tl=document.createElement('span'); tl.className='mut rread-tips'; tl.setAttribute('data-rread-tips',''); tl.textContent=' '+tips.join(' '); msg.appendChild(tl); }
@@ -7610,8 +7597,7 @@ function roundSavedText(date){ var rows=liveCabins(), n=rows.length, c=function(
 function roundRefresh(date){
  var st=document.getElementById('rstat'); if(st) st.textContent=roundSavedText(date);
  var kr=document.getElementById('kept-readings'); if(kr) kr.outerHTML=keptReadings(date); }
-/* Empty cabin : one area_reading row with room_empty = yes for that slot. It is the evidence (date,
-   slot, who: the save script stamps taken_at and taken_by), needs no temperature, and Compliance counts it as covered. */
+/* Empty cabin: one area_reading row, room_empty = yes, for that slot; the script stamps when and who; no temperature; Compliance counts it covered. */
 async function roomEmptySave(areaId,slot,msgEl,th){
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), have=(ROUND[k]&&ROUND[k][sk])||{};
  if(have.at){ if(msgEl) msgEl.textContent='already saved'; return; }
@@ -7619,7 +7605,7 @@ async function roomEmptySave(areaId,slot,msgEl,th){
  if(Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon can be marked from 12:00':'That time has not arrived yet.'); return; }
  var f={area_id:areaId,room_empty:'yes',period_start:ps}; if(th) f.thermometer_id=th;
  var rid=sinkRid(),eb=tGo(msgEl,rid);
- var r=await sinkPost('area_reading',f,rid);
+ var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  if(tDone(msgEl,eb,r)){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
   var ev={min:'',max:'',at:r.result.at||new Date().toISOString(),empty:true,id:r.result.status==='saved'?(r.result.id||''):''};
@@ -7637,7 +7623,8 @@ async function roundAddLitter(areaId,litterId,msgEl){
  var ok=0, bad='';
  for(var i=0;i<ids.length;i++){ tSay(msgEl,'saving '+(i+1)+' of '+ids.length+'\u2026');
   var r=await sinkPost('occupancy',{subject_id:ids[i],area_id:areaId});
-  if(r.ok&&r.result&&r.result.status==='saved'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; } else { bad=sinkMsg(r); break; } }
+  if(r.ok&&r.result&&r.result.status==='saved'||r.code==='DUPLICATE'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; }
+  else { bad=sinkMsg(r); if(r.kept&&ids[i+1]) bad+='; '+(ids.length-i-1)+' not moved: move again once sent'; break; } }   /* H6: never queued behind another move */
  var date=(CD._roundDate||todayISO()), k=roundKey(date,areaId), cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
  cur.subjects=CD.dogs.filter(function(x){ return x.area_id===areaId; }).map(function(x){ return x.id; });
  CD._roundMsg={area:areaId,text:ok+' moved'+(bad?'; stopped: '+bad:' \u2713')};
@@ -7691,7 +7678,7 @@ function sinkCard(){
   +(hideCode?'':'<input id="sinkcode" type="password" autocomplete="off" placeholder="your staff code" aria-label="Your staff code" value="'+(remembered?'\u2022\u2022\u2022\u2022\u2022\u2022':'')+'">')
   +(owner&&urlSet?'':'<button type="button" class="btn" id="sinkon">Use these</button> ')+'<button type="button" class="btn" id="sinkoff">Switch off here</button>'
   +'<span class="mut" id="sinkmsg" role="status"></span></div>'
-  +(deviceLine()?'<p class="mut" data-device-line data-meta>'+deviceLine()+'</p>':'')+'</div>';   /* a side note: last */
+  +(sinkRaw('cdhub.tapms')?'<p class="mut" data-tap-ms data-meta></p>':'')+(deviceLine()?'<p class="mut" data-device-line data-meta>'+deviceLine()+'</p>':'')+'</div>'+(setTimeout(tapMs),'');   /* a side note: last */
 }
 /* Decide: the records waiting on the owner, each with one action. A medicine ask shows the record; anything else opens Do at that item. */
 function pageDecide(){
@@ -7959,6 +7946,7 @@ function sopCardHtml(r){
 /* One check_log save, the same fields as a tap on The Board → Jobs. The queue keeps the request id, so a retry does not save twice. */
 var SAVE_MEM={};
 function saveMem(key,sig){ var m=SAVE_MEM[key]; if(!m||m.sig!==sig) m=SAVE_MEM[key]={sig:sig,rids:[],from:0}; return m; }
+function bldRest(f){ return BLDLazy.load(['keep-rest.js']).then(function(){ return f(BLDKeepRest); },function(){ return '; the rest not kept: try again once sent'; }); }   /* H6 */
 function pushCheckLog(logs, fields, res){ var n0=logs.length; pushCheckLog0(logs, fields, res);
  if(res&&res.status==='queued') for(var i=n0;i<logs.length;i++) logs[i]._queued=1; }   /* waiting for the owner's approval: shown here, not yet in the records (job evidence waits for the real row) */
 function pushCheckLog0(logs, fields, res){
@@ -7976,7 +7964,8 @@ async function sendPlans(memKey, plans, msg){
   var r=await sinkSend({table:'check_log',action:plans[i].action,fields:plans[i].fields,request_id:rid});
   last=r;
   if(r&&r.ok===false&&r.code==='DUPLICATE'){ pushCheckLog(logs,plans[i].fields,{id:r.duplicate_of||''}); added++; dupN++; mem.from=i+1; continue; }
-  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(r&&r.kept) kept.push(rid); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
+  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
+   if(r&&r.kept){ if(plans[i+1]) bad+=await bldRest(function(K){ return K.plans(plans,i,mem,r,kept); }); else kept.push(rid); } if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   pushCheckLog(logs, plans[i].fields, r.result||{}); added++; mem.from=i+1;
   if(r.result.status==='saved') ids=ids.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
   else if(r.result.status==='queued') queued=queued.concat(r.result.ids&&r.result.ids.length?r.result.ids:[r.result.id]);
@@ -7997,6 +7986,7 @@ function skippedWords(root, ids){
 function readExtra(root, prefix){
  var extra={}, item=root.querySelector('[data-'+prefix+'-item]'), amount=root.querySelector('[data-'+prefix+'-amount]'), note=root.querySelector('[data-'+prefix+'-note]');
  if(item) extra.item=item.value.trim(); if(amount) extra.amount=amount.value.trim(); if(note) extra.note=note.value.trim();
+ if(window.BLDSocPlan){ var sn=BLDSocPlan.readBox(root,extra.note); if(sn) extra.note=sn; }
  return extra;
 }
 /* Record a due or never-recorded SOP check. Same payload as The Board → Jobs, on the chosen day (today is the real time). */
@@ -8038,7 +8028,8 @@ async function sopChecked(btn){
   var rid=mem.rids[i]||sinkRid(); mem.rids[i]=rid; mem.from=i;
   if(msg){ msg.textContent='Saving '+(i+1)+' of '+plan.steps.length+'\u2026'; msg.setAttribute('data-rid', rid); }
   var r=await sinkSend({table:step.table,action:step.action,fields:fields,request_id:rid});
-  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},''); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
+  if(!(r&&r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued'))){ bad=sinkMsg(r||{},'');
+   if(r&&r.kept&&plan.steps[i+1]) bad+=await bldRest(function(K){ return K.sop(plan,i,mem,typeId); }); if(!(r&&(r.code==='NETWORK'||r.kept))) mem.rids[i]=''; break; }
   var res=r.result||{};
   if(step.table==='check_type'){ typeId=res.id||typeId; (T['BLD-check_type.csv']||(T['BLD-check_type.csv']=[])).push(Object.assign({id:typeId}, fields)); }
   else (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push({id:res.id||'',check_type_id:fields.check_type_id,outcome:fields.outcome,how_recorded:fields.how_recorded,happened_at:fields.happened_at,note:fields.note||'',taken_at:res.at||fields.happened_at,taken_by:res.who||''});
@@ -8195,10 +8186,10 @@ function drawSopsBody(){
 }
 /* COMPLIANCE (under More). First screen: the breeder's own breeding rules (owner, 8 Nov 2026). Problems first, then the
    rules in force with history, then the box to add a change. Owner only; a change is a new dated row, never an edit. */
-/* Compliance: room temperatures for the last N days, best to worst (in range, Room empty (flagged, never counted), out of range, missing; missing only on
-   days a thermometer's need rows cover). N = compliance.look_back_days in force today; no row = not run, and the page says so.
-   A reading with a thermometer_id is its own line. Linked rooms (BLDAreaLink.expand): an old room's reading in the link's dates
-   counts for the new room; the room's own reading wins; linked readings are never averaged (lowest MIN, highest MAX). */
+/* Room temperatures, last N days (compliance.look_back_days; no row: not run, said so), best to worst: in range, Room empty
+   (never counted), out of range, missing (only on days a thermometer's need rows cover). A thermometer_id reading is its own line.
+   Linked rooms (BLDAreaLink.expand): an old room's reading counts for the new one in the link's dates; the room's own wins;
+   never averaged (lowest MIN, highest MAX). */
 function compReadings(){ var rd=T['BLD-area_reading.csv']||[], ln=T['BLD-area_link.csv']||[];
  return (typeof BLDAreaLink!=='undefined'&&ln.length)?BLDAreaLink.expand(rd,ln):rd; }
 var COMP_DAYS_KEY='compliance.look_back_days';
@@ -8227,7 +8218,7 @@ function compTemps(win){   /* win: {n,set}; Urgent passes one day (today) so it 
   if(st==='ok'||st==='unknown'||st==='warm'||st==='nospot'){ out.ok++; return; }   /* Temps A: warm = cooling action, nospot = bed spot not recorded; neither is outside */
   var x={day:p[0],slot:p[2],area:r.area_id,label:code[r.area_id]||r.area_id,th:r.thermometer_id?(tname[r.thermometer_id]||r.thermometer_id):'',from:(r.from||[]).map(function(a){ return code[a]||a; }),min:r.min_c,max:r.max_c,st:st};
   (roomEmpty(r)?out.empty:out.bad).push(x); });
- if(th) days.forEach(function(d){ ['am','pm'].forEach(function(s){ if(s>'am'&&d==today&&hhmmNow()<'12') return; BLDThermometer.missingOn(th,rd,d,req,s).filter(function(t){ return !BLDOccupancy.emptyOn(t.area_id,d,req); }).forEach(function(t){ out.miss.push({day:d,slot:s,name:t.name||t.id,area:t.area_id,label:code[t.area_id]||t.area_id}); }); }); });
+ if(th) days.forEach(function(d){ ['am','pm'].forEach(function(s){ if(d==today) return;   /* today: due, not missing (owner 19 Dec 2026) */ BLDThermometer.missingOn(th,rd,d,req,s).filter(function(t){ return !BLDOccupancy.emptyOn(t.area_id,d,req); }).forEach(function(t){ out.miss.push({day:d,slot:s,name:t.name||t.id,area:t.area_id,label:code[t.area_id]||t.area_id}); }); }); });
  out.on=!!th; out.win=win; return out;
 }
 function compTempsHtml(){
@@ -8308,7 +8299,7 @@ function bindPhotoReview(){
   if(b.hasAttribute('data-pr-amend')){ prAmend(li,x,msg); return; }
   b.disabled=true; msg.textContent='Saving…';
   var r;
-  if(b.hasAttribute('data-pr-check')) r=await prLinkAdd(x,'evidence_checked');
+  if(b.hasAttribute('data-pr-check')){ r=x.via?await prLinkAdd(x,'evidence'):{ok:true}; if(r.ok) r=await prLinkAdd(x,'evidence_checked'); }   /* via: its reading was removed, so link it first */
   else if(b.hasAttribute('data-pr-show')) r=await prLinkAdd(x,'inspector_view');
   else { var k=await sinkSend({action:'link_end',fields:{id:x.shown.id,to_date:todayISO(),reason:'Withdrawn from inspectors'},request_id:sinkRid()});
    r=k&&k.ok&&k.result&&k.result.status==='saved'?{ok:true}:{ok:false,msg:sinkMsg(k||{})};
@@ -8321,13 +8312,12 @@ function bindPhotoReview(){
 function prAmend(li,x,msg){
  if(li.querySelector('.pr-amend')) return;
  var f=document.createElement('span'); f.className='pr-amend';
- f.innerHTML='<input class="pr-min" aria-label="Lowest on the photo" inputmode="decimal" size="5" value="'+esc(x.min)+'"> <input class="pr-max" aria-label="Highest on the photo" inputmode="decimal" size="5" value="'+esc(x.max)+'"> <input class="pr-why" aria-label="Why it is wrong" placeholder="Why it is wrong"> <button type="button" class="btn" data-pr-send>Save amendment</button>';
+ f.innerHTML='<input class="pr-min" aria-label="Lowest on the photo" inputmode="decimal" size="5" value="'+esc(d1(x.min))+'"> <input class="pr-max" aria-label="Highest on the photo" inputmode="decimal" size="5" value="'+esc(d1(x.max))+'"> <input class="pr-why" aria-label="Why it is wrong" placeholder="Why it is wrong"> <button type="button" class="btn" data-pr-send>Save amendment</button>';
  msg.parentNode.insertBefore(f,msg);
  f.querySelector('[data-pr-send]').addEventListener('click',async function(){
   var a=temp1dp(f.querySelector('.pr-min').value), z=temp1dp(f.querySelector('.pr-max').value), why=f.querySelector('.pr-why').value.trim(), go=this;
   if(!a.ok||!z.ok||a.val===''||z.val===''){ msg.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
   if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ msg.textContent=window.BLDTempPair.message; return; }
-  if(!why){ msg.textContent='Say why it is wrong'; return; }
   go.disabled=true; msg.textContent='Saving…';
   var old=(T['BLD-area_reading.csv']||[]).filter(function(r){ return r.id===x.reading; })[0]||{};
   var fl={area_id:x.area,min_c:a.val,max_c:z.val,period_start:old.period_start||x.at}; if(old.thermometer_id) fl.thermometer_id=old.thermometer_id;
@@ -8386,8 +8376,7 @@ function saveBlob(b,name){ var a=document.createElement('a'); a.href=URL.createO
 function medsExportV(){ return {T:T,dogs:CD.dogs||[],byId:CD._byId||{},kennel:kennelNow(),who:window.TOKEN?'Owner':'Staff',today:todayISO(),saveBlob:saveBlob,
  driveBlob:function(id){ if(!window.TOKEN) return Promise.reject(new Error('not signed in'));
   return driveGet(id).then(function(r){ if(!r.ok) throw new Error('Drive answered '+r.status); return r.blob(); }); }}; }
-/* An Export button in every dog's Medicines bar (added here, so the bar's own code is unchanged), and Export on the register.
-   The panel (meds-export-ui.js) loads on the first press, so the hub's first load is no heavier. */
+/* Export in each dog's Medicines bar and on the register; the panel (meds-export-ui.js) loads on first press. */
 function medsExportBtns(){ Array.prototype.forEach.call(document.querySelectorAll('.meds .med-bar'),function(bar){ if(bar.querySelector('[data-med-act="export"]')) return;
  var b=document.createElement('button'); b.type='button'; b.className='btn'; b.setAttribute('data-med-act','export'); b.textContent='Export\u2026';
  var sum=bar.querySelector('[data-k="med-sum"]'); if(sum) bar.insertBefore(b,sum); else bar.appendChild(b); }); }
@@ -8557,10 +8546,7 @@ document.addEventListener('click',async function(ev){
   donePhotoHub(key,res);
  } else { b.disabled=false; b.textContent='Done today'; var kept=r&&r.kept?evAfter(key,v.today,[],[r.requestId]):''; var p=document.createElement('p'); p.className='msg bad'; p.setAttribute('data-jcal-msg',''); p.textContent=sinkMsg(r||{},'')+kept; b.closest('.jcal').appendChild(p); }
 });
-/* Import missing records (Compliance): one tab of the template sheet as CSV. gaps-import.js sorts every row (to import,
-   already on file, not filled in, problem); nothing is saved before the press. Saves go through the outbox in the Import
-   lane (SINK_BULK), up to SINK_MANY_MAX at a time, so plain adds go as one list save. A row not saved stays ready, and the
-   checked file stays, so Import can be pressed again. */
+/* Import missing records (Compliance): gaps-import.js sorts the CSV; saves go in the Import lane (SINK_BULK); a row not saved stays ready. */
 var GAPS={plan:null,busy:false,stop:false,msg:'',version:''};
 /* The save script's status (?status=1: no code, no data); {} = no answer, so nothing is imported. Location reads its
    version (gaps-import.js LOCATION_MIN), import-ui.js its table switches. */
@@ -8569,28 +8555,19 @@ function gapsStatus(){
   return fetch(u+'?status=1',{method:'GET',redirect:'follow'}).then(function(r){ return r.json(); }).then(function(j){ return j||{}; }).catch(function(){ return {}; }); };
  var wait=new Promise(function(ok){ setTimeout(function(){ ok({}); },15000); });
  return Promise.race([(SINK_RE.test(sinkGet(SINK_URL_KEY))?Promise.resolve():Promise.resolve(saveUrlLoad()).catch(function(){})).then(ask),wait]); }
-function gapsLoad(src,name){ return window[name]?Promise.resolve(window[name]):new Promise(function(ok){ var s=document.createElement('script'); s.src=src; s.onload=function(){ ok(window[name]||null); }; s.onerror=function(){ ok(null); }; document.head.appendChild(s); }); }
+/* one load per file: a call while it is on its way shares that promise (Bugbot via the overseer 17 Dec 2026); a failed load can be tried again */
+var GL={};
+function gapsLoad(src,name){ return window[name]?Promise.resolve(window[name]):GL[src]||(GL[src]=new Promise(function(ok){ var s=document.createElement('script'); s.src=src; s.onload=function(){ if(!window[name]) delete GL[src]; ok(window[name]||null); }; s.onerror=function(){ delete GL[src]; ok(null); }; document.head.appendChild(s); })); }
 function gapsV(){ var v=jobsV();
  v.rooms=CD.allAreas||[]; v.subjects=CD.dogs||[]; v.litterList=(CD.litters||[]).map(function(l){ return {id:l.id,name:litName(l)}; });
  v.presenceType=presenceType; v.presenceOn=function(d,sid){ return !!presenceForDog(d,sid); };
+ v.ownerImport=true; v.presenceFirst=presenceFirst;   /* owner only (More > Import and export): a day before a job's first row uses its earliest row */
  v.tempImport=window.BLDTempImport; v.tempAreas=v.rooms.map(function(a){ return {id:a.id,code:a.code,label:a.cabin}; });
  v.occupancy=T['BLD-occupancy.csv']||[]; v.items=T['BLD-items.csv']; v.scriptVersion=GAPS.version;
  v.thermos=T['BLD-thermometer.csv']||[]; v.readings=T['BLD-area_reading.csv']||[]; v.isoAt=isoAt;   /* nowHour: gaps-import.js */
  return v; }
 function gapsPreview(){ return GAPS.plan&&window.BLDGapsImport?BLDGapsImport.previewHtml(jobsV(),GAPS.plan):''; }
 function gapsDraw(){ var out=document.querySelector('[data-gaps-preview]'); if(out) out.innerHTML=gapsPreview(); }
-document.addEventListener('change',function(ev){
- var inp=ev.target.closest&&ev.target.closest('[data-gaps-file]'); if(!inp||!inp.files||!inp.files[0]||GAPS.busy) return;
- var f=inp.files[0], m=document.querySelector('[data-gaps-msg]'); GAPS.plan=null; GAPS.msg=''; gapsDraw();
- if(f.size>5*1024*1024){ if(m) m.textContent='That file is too big (5 MB at most).'; return; }
- if(m) m.textContent='Reading the file…';
- Promise.all([gapsLoad('gaps-import.js','BLDGapsImport'),gapsLoad('staff/modules/temperature/readings-import.js','BLDTempImport'),f.text()]).then(function(a){
-  if(!a[0]||a[0].detect(a[2]).kind!=='location') return a;
-  return gapsStatus().then(function(j){ GAPS.version=String(j.version||''); return a; });   /* Location only: which save script is live */
- }).then(function(a){
-  if(m) m.textContent=a[0]?'':'The import could not load. Check the connection and try again.';
-  if(a[0]){ GAPS.plan=a[0].plan(gapsV(),a[2]); gapsDraw(); } });
-});
 document.addEventListener('click',function(ev){
  var t=ev.target.closest&&ev.target.closest('[data-gaps-tpl]'),m=document.querySelector('[data-gaps-msg]');
  if(t) return gapsLoad('gaps-import.js','BLDGapsImport').then(function(G){ if(m) m.textContent=G?G.download(t.textContent):'Not loaded. Try again.'; });
@@ -8598,11 +8575,11 @@ document.addEventListener('click',function(ev){
  if(GAPS.busy){ GAPS.stop=true; c.disabled=true; c.textContent='Stopping…'; return; }
  GAPS.plan=null; GAPS.msg=''; gapsDraw();
  if(m) m.textContent='Cancelled. Nothing was saved. Choose another file.';
- var inp=document.querySelector('[data-gaps-file]'); if(inp) inp.value='';
+ var inp=document.querySelector('[data-imp-file]'); if(inp) inp.value='';
 });
 document.addEventListener('click',async function(ev){
  var b=ev.target.closest&&ev.target.closest('[data-gaps-go]'); if(!b||b.disabled||GAPS.busy||!GAPS.plan) return;
- var ready=GAPS.plan.rows.filter(function(x){ return x.state==='ready'; }), m=document.querySelector('[data-gaps-msg]'), saved=0, kept=0, bad=[];
+ var ready=GAPS.plan.rows.filter(function(x){ return x.state==='ready'; }), m=document.querySelector('[data-gaps-msg]'), c={}, bad=[], G=BLDGapsImport;
  ready.sort(function(a,b){ return (a.seq||0)-(b.seq||0); });   /* Location: oldest first, the order the rows were checked in */
  var logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), rd=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]), occ=T['BLD-occupancy.csv']||(T['BLD-occupancy.csv']=[]);
  GAPS.busy=true; GAPS.stop=false; b.disabled=true;
@@ -8612,19 +8589,16 @@ document.addEventListener('click',async function(ev){
   if(m) m.textContent='Saving '+(i+1)+(part.length>1?'–'+(i+part.length):'')+' of '+ready.length+'…';
   await Promise.all(part.map(function(x){ var rid=x.rid||sinkRid(); SINK_BULK[rid]=1;
    return sinkSend({request_id:rid,table:x.table,action:x.action,fields:Object.assign({},x.fields)}).then(function(r){ delete SINK_BULK[rid];
-    if(r&&(r.ok||r.code==='DUPLICATE')){ saved++; x.state='saved';
-     if(r.ok&&r.result&&r.result.status==='saved'){ if(x.table==='check_log') pushCheckLog(logs,x.fields,r.result);
+    var st=G.mark(x,r,importFailText); c[st]=(c[st]||0)+1;   /* gaps-import.js: Saved only when the script said saved */
+    if(st==='saved'){ if(x.table==='check_log') pushCheckLog(logs,x.fields,r.result);
       else if(x.table==='occupancy'){ occ.push({id:r.result.id||'',subject_id:x.fields.subject_id,area_id:x.fields.area_id,moved_in:x.fields.moved_in,moved_out:x.fields.moved_out||'',classification:'',off_site_kind:''});
        var d=!x.fields.moved_out&&CD._byId&&CD._byId[x.fields.subject_id]; if(d) d.area_id=x.fields.area_id; }   /* a move is the dog's room now; a past stay changes nothing */
-      else rd.push(Object.assign({id:r.result.id||'',taken_at:r.result.at||new Date().toISOString()},x.fields)); } }
-    else if(r&&r.kept){ kept++; x.state='kept'; }
-    else bad.push('row '+x.line+' ('+importFailText(r||{})+')');
+      else rd.push(Object.assign({id:r.result.id||'',taken_at:r.result.at||new Date().toISOString()},x.fields)); }
+    else if(st==='bad') bad.push('row '+x.line+' ('+x.why.slice(11)+')');
    }); }));
  }
- var left=ready.length-saved-kept-bad.length;
- var text=(bad.length?'Not saved '+bad.length+', saved '+saved:kept?'Not sent yet '+kept+' (kept on this phone, sent by itself), saved '+saved:'Saved '+saved+', not saved 0')
-  +(bad.length&&kept?', not sent yet '+kept+' (kept on this phone, sent by itself)':'')+(left?'. Stopped: '+left+' not sent':'')+'.'+(bad.length?' '+bad.slice(0,20).join('; ')+(bad.length>20?'; and '+(bad.length-20)+' more':'')+'.':'');
- GAPS.busy=false; GAPS.stop=false; GAPS.msg=saveHtml(text); gapsDraw();
+ var o=G.outcome(c,ready.length,bad);
+ GAPS.busy=false; GAPS.stop=false; GAPS.msg=saveHtml(o.text,o.k); gapsDraw();
  if(m){ m.innerHTML=GAPS.msg; m.setAttribute('data-gaps-done',''); }
  var w=document.getElementById('jobCals'); if(w) w.outerHTML=jobCalHtml();
 });
@@ -8645,8 +8619,9 @@ function hubProofOffer(after,fromTable,id,name,source,send){
  var P=window.BLDEvidencePhoto; if(!P||!after||!id||!after.parentNode) return;
  var old=after.parentNode.querySelector('[data-proof-for="'+fromTable+'"]'); if(old) old.remove();
  var host=document.createElement('div'); host.setAttribute('data-proof-for',fromTable); after.parentNode.insertBefore(host,after.nextSibling);
- P.offer(host,{send:send||hubPhotoSender(),fromTable:fromTable,fromIds:[id],day:todayLondon(),name:name,source:source,
-  onKept:function(){ if(!PQ.some(function(j){ return j.fromId===id; })) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send. It is kept on this phone and sent when there is signal.'; } },
+ var mine=null, s=send||hubPhotoSender(), sq={fileAdd:function(f,rid){ return s.fileAdd(f,rid).then(function(r){ if(r&&r.job) mine=r.job; return r; }); },linkAdd:s.linkAdd};
+ P.offer(host,{send:sq,fromTable:fromTable,fromIds:[id],day:todayLondon(),name:name,source:source,
+  onKept:function(){ var j=mine; if(!j||PQ.indexOf(j)<0) return;   /* this offer's own photo, nothing else (19 Dec 2026) */ var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent=j.mem?PQ_NOT_STORED:'Photo waiting to send. It is kept on this phone and sent when there is signal.'; } },
   title:'Add proof',hint:fromTable==='vaccination'?'A photo or PDF of the vaccination card, or skip.':'A photo or PDF of the label or the vet\u2019s note, or skip.'});
 }
 function donePhotoHub(key,res){
@@ -8675,15 +8650,18 @@ function evBack(){ var t='|'+todayLondon(); PQ.forEach(function(j){ if(!j.hold||
 /* Required and none added: say so beside the photo control and do not save. true = stop. */
 function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PICK[id]||[]).length) return false;
  evSay(id,'Add a photo first: this job needs one.'); return true; }
-/* After a Done save: ids = the rows saved now, rids = request ids of saves kept on this phone. The photos go to the photo
-   outbox and the picker empties. Returns the words to add to the line ('' when there were none). */
+/* After a Done save: ids = rows saved now, rids = saves kept here. Photos go to the photo outbox; returns words for the line. */
 function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean); awaits=(awaits||[]).filter(Boolean);
  if(!ph.length||(!ids.length&&!rids.length&&!awaits.length)) return '';
  delete EV_PICK[id]; evRedraw(id);
- ph.forEach(function(p,i){ var o={fromTable:'check_log',ids:ids.slice(),rids:rids.slice(),awaits:awaits.length?awaits.slice():null,date:day,file:Object.assign({},p.fields,{name:key+'-'+(i+1)+'.jpg',taken_on:todayLondon(),source:'Job done: '+key})}, j=evJob(p);
-  if(j){ Object.assign(j,o,{hold:false}); pqPut(j).then(pqRun); } else pqAdd(o); });
- var n=ph.length; if(awaits.length&&!ids.length&&!rids.length) return ' '+n+' photo'+(n===1?'':'s')+' kept on this phone: '+(n===1?'it joins':'they join')+' the record once the owner approves it.';
- return ' '+n+' photo'+(n===1?'':'s')+(rids.length?' kept on this phone: '+(n===1?'it goes':'they go')+' with the save.':' on '+(n===1?'its':'their')+' way.'); }
+ var js=[]; ph.forEach(function(p,i){ var o={fromTable:'check_log',ids:ids.slice(),rids:rids.slice(),awaits:awaits.length?awaits.slice():null,date:day,file:Object.assign({},p.fields,{name:key+'-'+(i+1)+'.jpg',taken_on:todayLondon(),source:'Job done: '+key})}, j=evJob(p);
+  if(j){ Object.assign(j,o,{hold:false}); pqPut(j).then(pqRun); } else { pqAdd(o); j=PQ[PQ.length-1]; } js.push(j); });
+ var n=ph.length, one=n===1, w=' '+n+' photo'+(one?'':'s'), way=w+' on '+(one?'its':'their')+' way.';
+ /* kept only once stored (20 Dec 2026) */
+ if(js.some(function(j){ return j.mem; })) return w+' waiting to send (keep this page open: this device could not store '+(one?'it':'them')+').';
+ if(js.some(function(j){ return j.mem==null; })) return way;
+ if(awaits.length&&!ids.length&&!rids.length) return w+' kept on this phone: '+(one?'it joins':'they join')+' the record once the owner approves it.';
+ return rids.length?w+' kept on this phone: '+(one?'it goes':'they go')+' with the save.':way; }
 document.addEventListener('change',function(e){ var t=e.target; if(!(t&&t.matches&&t.matches('input[data-ev-file]'))) return;
  var key=t.getAttribute('data-ev-file'), files=Array.prototype.slice.call(t.files||[]); t.value=''; if(!files.length||!window.BLDEvidencePhoto) return;
  BLDEvidencePhoto.readPhotos(files,{day:todayLondon(),source:'Job done: '+key}).then(function(r){ r.photos.forEach(function(p){ p.poId=pqId(); pqAdd({id:p.poId,hold:1,key:key+'|'+todayLondon(),thumb:p.thumb,fromTable:'check_log',file:p.fields}); });
@@ -8725,7 +8703,7 @@ function ckrMissedHtml(x){ var m=x.missed||[]; if(!m.length) return '';
   return '<li data-ckr-miss><b>'+esc(l.check)+'</b> \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+esc(l.subject)+'</a>':esc(l.subject))+': '+esc(l.when)+' <span class="mut">('+l.count+' day'+(l.count===1?'':'s')+')</span></li>'; }).join('')+'</ul>'; }
 function ckrListHtml(R,x){ return ckrListHtml1(R,x)+ckrMissedHtml(x); }
 function ckrListHtml1(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
- if(!x.lines.length) return '<p class="mut" data-ckr-empty>No checks recorded this month. Checks are done in the staff app, or with Done today on the calendars at the top of this page.</p><p><button type="button" class="cb" data-ckr-tocal>Go to the calendars</button></p>';
+ if(!x.lines.length) return '<p class="mut" data-ckr-empty>No checks recorded this month. Checks are done in the staff app, or with Done today on the calendars under Needs you.</p><p><button type="button" class="cb" data-ckr-tocal>Go to the calendars</button></p>';
  return '<ul class="ctl" data-ckr-lines>'+x.lines.map(function(l){ var d=l.sid&&(CD._byId||{})[l.sid];
   return '<li data-ckr-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time?' '+esc(l.time):l.part?' '+esc(l.part):'')+'</b> '+c(l,'check')+' \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+c(l,'subject')+'</a>':c(l,'subject'))
    +': '+c(l,'result')+(l.note?' <span class="mut">'+esc(l.note)+'</span>':'')+(l.by?' <span class="mut">by '+esc(l.by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
@@ -8774,38 +8752,46 @@ function pageCompliance(){
  da.forEach(function(x){ probs.push({who:x.dam,t:'Mated too young',s:'Mated '+dmy(x.on)+(x.est?spT(' (estimated from the {g}, no mating row)'):'')+', born '+dmy(x.dob)+'. Your rule: '+x.months+' months.'}); });
  lc.forEach(function(x){ probs.push({who:x.dam,t:spT('Too many {g}s'),s:capFirst(spT('{g} '))+x.n+' ('+litName(x.litter)+', '+dmy(litDob(x.litter))+'). Your rule: '+x.max+'.'}); });
  var h='<h2>Compliance</h2><p class="sub help">Data checks, your rules and room limits.</p>';
- h+=jobCalHtml();
  var asAt=/^\d{4}-\d{2}-\d{2}$/.test(COMP.asAt)&&COMP.asAt<=today?COMP.asAt:today, past=asAt!==today;
  h+='<div class="frow" id="asAtRow"><label for="compAsAt">What was true on</label> <input id="compAsAt" type="date" max="'+today+'" value="'+asAt+'">'
   +(past?' <button type="button" class="btn" id="compAsAtToday">Back to today</button>':'')+'</div>'
   +(past?'<p class="mut" id="asAtNote">Showing '+esc(dmy(asAt))+'.</p>':'');
- h+=compUrgentHtml(today)+compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt);
- h+=checksCard();
+ var rec=compStateHtml(asAt)+compFindingsHtml(asAt)+compInspectionsHtml(asAt)+checksCard(), need=compUrgentHtml(today);
  var pb='';
  if(da.unest&&breedRuleRows('min_dam_age_months').length) pb+='<p id="damAgeUnest"><span class="pill w">not set</span> Days from mating to due date \u00b7 '+da.unest+spT(' {g}')+(da.unest===1?'':'s')+' with no mating row not checked for the youngest age.</p>';
  pb+=probs.length?'<ul class="notes" data-calm="off">'+probs.map(function(p){ return '<li><b><a href="#/dogs/'+esc(p.who)+'" data-dog-link>'+esc(nameOf(p.who)||p.who)+'</a></b> — '+esc(p.t)+'<br><span class="mut">'+esc(p.s)+'</span></li>'; }).join('')+'</ul>'
    :(BREED_RULES.some(function(b){ return breedRuleRows(b[0]).length; })?'<p class="mut">Nothing breaks the rules you have set.</p>':'');
- h+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
+ need+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
  var rl=roomAudit(today), cl=closedAudit(today), clBad=cl.filter(function(x){ return x.dogs; });
- h+=compFold('compRooms','rooms','Room limits'+cntPill(rl.over.length+clBad.length),''
+ var rooms=compFold('compRooms','rooms','Room limits'+cntPill(rl.over.length+clBad.length),''
   +(rl.over.length?'<ul class="notes" data-calm="off">'+rl.over.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+(x.reasons.length?'<br><span class="mut">Reason given: '+esc(x.reasons.join('; '))+'</span>':'<br><span class="mut">No reason recorded</span>')+'</li>'; }).join('')+'</ul>':'<p class="mut">No room is over its limit.</p>')
   +(rl.unknown.length?'<p><span class="pill w">'+rl.unknown.length+' cannot be checked</span></p><ul class="notes" data-calm="off">'+rl.unknown.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'</li>'; }).join('')+'</ul>':'')
   +(cl.length?'<ul class="ctl" data-k="closed">'+cl.map(function(x){ return '<li data-room="'+esc(x.areaId)+'" data-state="'+(x.dogs?'bad':(x.shut?'shut':'open'))+'">'+(x.dogs?'<span class="pill no">in use</span> ':'')+'<b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'<br><span class="mut">Rule: closed while '+esc(x.whenLabel)+' is in use, from '+esc(dmy(x.from))+(x.src&&hideSource(x.src)?' ('+esc(hideSource(x.src))+')':'')+'</span></li>'; }).join('')+'</ul>':'')
   +'<p><a href="#/areas">Open Areas</a></p>');
- h+=BLDJobsView.complianceHtml(compJobsV(),cntPill);
- h+=compTempsHtml()+compPhotosHtml()+compMedsHtml()+compChecksRegHtml();
- if(typeof CDItems!=='undefined') h+=CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO());   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
- h+=compRulesHtml(today);
- h+=compFold('compAdd','add','Add a rule or a change',''
+ need+=BLDJobsView.complianceHtml(compJobsV(),cntPill)+rooms+jobCalHtml();
+ rec+=compTempsHtml()+compPhotosHtml();
+ var regs=compMedsHtml()+compChecksRegHtml();
+ var itm=typeof CDItems!=='undefined'?CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO()):''; rec+=itm;   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */
+ var rules=compRulesHtml(today)+compFold('compAdd','add','Add a rule or a change',''
   +'<p class="mut help">A change starts after the last version\u2019s date. Only the owner can save.</p>'
   +'<div class="frow"><select id="brKey"><option value="">choose a rule…</option>'+BREED_RULES.concat(SETTING_RULES).map(function(b){ return '<option value="'+b[0]+'">'+esc(spT(b[1]+' ('+b[2]+')'))+'</option>'; }).join('')+'</select> '
   +'<input id="brVal" type="number" inputmode="numeric" min="1" max="999" step="1" placeholder="number" aria-label="number" style="width:7em"> '
   +'<input id="brFrom" type="date" value="'+today+'" aria-label="in force from"> '
   +'<input id="brSrc" type="text" placeholder="source, e.g. licence condition" aria-label="source" style="min-width:14em"> '
   +'<button type="button" id="brSave">Save rule</button></div><p id="brMsg" class="mut" aria-live="polite"></p>');
- h+=compRehearsalHtml()+compAccessHtml()+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
- return h;
+ var recN=+((/pill no">(\d+)/.exec(itm)||[])[1]||0); rec.replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ recN+=+d; });
+ return h+compGroups([['Needs you',need],['Records',rec,recN],['Registers',regs],['Rules',rules],['Visits & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last (4 Dec 2026) */
 }
+/* long page in groups (owner 17 Dec 2026): drawn at once; the Show select fills its slot later, no redraw */
+var SMW={};
+function secSlot(id,L,o){ SMW[id]=[L,o]; if(window.SectionMenu) return SectionMenu.jump(L,Object.assign({id:id+'Sel'},o)); secFill(); return ''; }
+/* not loaded (19 Dec 2026): Back to menu goes there and loads it again */
+function secFill(f){ gapsLoad('../section-menu.js','SectionMenu').then(function(M){ for(var k in SMW){ var s=document.querySelector('[data-sm-slot="'+k+'"]'); if(s&&!s.querySelector(M?'select':'select,p')) s.innerHTML=M?M.jump(SMW[k][0],Object.assign({id:k+'Sel'},SMW[k][1])):'<p class="mut" tabindex="-1">The menu did not load.</p>'; } if(f&&f.isConnected) (f.querySelector('select')||f.firstChild).focus(); }); }
+document.addEventListener('click',function(e){ var b=!window.SectionMenu&&e.target.closest&&e.target.closest('[data-sm-back]'); if(b&&(b=document.querySelector('[data-sm-slot="'+b.getAttribute('data-sm-back')+'"]'))){ b.scrollIntoView(); secFill(b); } });
+function cntPill0(c){ return '<span class="cnt'+(String(c).length>2?' wide':'')+'">'+c+'</span>'; }
+function compGroups(G,id){ id=id||'cg'; var n=function(x){ var t=0; String(x).replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ t+=+d; }); return t; };
+ return '<div data-sm-slot="'+id+'">'+secSlot(id,G.map(function(g,i){ return [g[0],'#'+id+(i+1)]; }))+'</div>'
+  +G.map(function(g,i){ return '<h3 class="cg" id="'+id+(i+1)+'">'+esc(g[0])+' '+cntPill0(g[2]!=null?g[2]:n(g[1]))+'</h3>'+g[1]+'<button type="button" class="btn quiet" data-sm-back="'+id+'">Back to menu</button>'; }).join(''); }
 /* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
    "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
    with a dog in it, a room over its limit, a temperature out of range today. Overdue crucial requirements join when
@@ -9172,8 +9158,8 @@ document.addEventListener('change',function(ev){
  if(id==='ypPeriod'||id==='ypMonth'||id==='ypYear') ypApplyCounts();
 });
 window.addEventListener('afterprint',function(){ document.body.classList.remove('yp-printing'); });
-var PAGES={decide:pageDecide,work:pageWork,shape:pageShape,map:pageMap,round:pageRound,today:pageToday,dogs:pageDogs,areas:pageAreas,litters:pageLitters,buyers:pageBuyers,sops:pageSops,compliance:pageCompliance,yearly:pageYearly};
-var SECTIONS=[['map','Live feed'],['decide','Decide'],['work','Outstanding'],['shape','Table map'],['today','Today'],['round','The round'],['dogs','Dogs'],['areas','Areas'],['litters','Litters'],['buyers','Assocs'],['sops','SOPs'],['compliance','Compliance'],['yearly','Yearly print']];
+var PAGES={decide:pageDecide,work:pageWork,shape:pageShape,map:pageMap,round:pageRound,today:pageToday,dogs:pageDogs,areas:pageAreas,litters:pageLitters,buyers:pageBuyers,sops:pageSops,compliance:pageCompliance,yearly:pageYearly,soc:function(){ return pageSoc(); }};
+var SECTIONS=[['map','Live feed'],['decide','Decide'],['work','Outstanding'],['shape','Table map'],['today','Today'],['round','The round'],['dogs','Dogs'],['areas','Areas'],['litters','Litters'],['buyers','Assocs'],['sops','SOPs'],['compliance','Compliance'],['yearly','Yearly print'],['soc','Socialisation']];
 function label(id){ for(var i=0;i<SECTIONS.length;i++) if(SECTIONS[i][0]===id) return SECTIONS[i][1]; return id; }
 
 function cntPill(n,cls){ return '<span class="cnt'+(String(n).length>2?' wide':'')+(cls?' '+cls:'')+'">'+(n===0||n==='0'?'':n)+'</span>'; }
@@ -9186,7 +9172,7 @@ function sinkSwitches(){
  var u=sinkGet(SINK_URL_KEY);
  if(!SINK_RE.test(u)) return Promise.resolve(null);   /* no save address yet: not asked, not an error */
  var ask=fetch(u+'?status=1',{method:'GET',redirect:'follow'}).then(function(r){ return r.json(); }).then(function(j){
-   if(!j||!Array.isArray(j.switches)) throw new Error('no switches'); SW.list=j.switches; SW.at=Date.now(); SW.err=false; return SW.list; });
+   if(!j||!Array.isArray(j.switches)) throw new Error('no switches'); SW.list=j.switches; SW.ver=j.version; SW.at=Date.now(); SW.err=false; return SW.list; });
  var wait=new Promise(function(ok,no){ setTimeout(function(){ no(new Error('timeout')); },15000); });
  SW.busy=Promise.race([ask,wait]).catch(function(){ SW.err=true; return null; }).then(function(x){ SW.busy=null; return x; });
  return SW.busy; }
@@ -9272,7 +9258,7 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
   mainFile:function(id){ return BLDPhotos.mainOrLatest(recPhotos('items',id)); },
   edit:function(id){ var m=BLDPhotos.mainOrLatest(recPhotos('items',id)); return m&&dogPhotoId(m.drive_file_id)?'<button type="button" class="btn" data-rec-edit="'+esc(id)+'" data-gal-table="items" data-file="'+esc(m.id)+'">Edit photo</button><span class="mut" data-rec-msg aria-live="polite"></span>':''; },
   crop:function(file){ return photoDecode(file).then(function(src){ return !src||src.error?src:photoCrop(src,file.size?photoBytes(file.size):'',{skip:true}); }); }}, photoLoad:function(root){ return BLDPhotoLoad.fill(root); }}; }
-function impV(){ return {T:T,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,GAPS:GAPS,status:gapsStatus,
+function impV(){ return {T:T,read:tableRead,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,gapsDraw:gapsDraw,gapsV:gapsV,gapsLoad:gapsLoad,GAPS:GAPS,status:gapsStatus,
  sink:{send:sinkSend,rid:sinkRid,bulk:SINK_BULK,fail:importFailText,many:SINK_MANY_MAX}}; }
 PAGES.imports=function(){ return CDImports.page(impV()); };
 PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
@@ -9438,6 +9424,12 @@ function focusView(){
 
 function cdIn(on){ document.documentElement.classList.toggle('cd-in',on); actingDraw(on); ['cdRefresh','cdSignout'].forEach(function(id){ document.getElementById(id).classList.toggle('hidden',!on); }); }
 /* Marks the open view in More and its section's tab on the bar. */
+/* Redraws only tabs whose drawn markup changed (words, counts, late marks): a tab under the pointer keeps its hover. */
+function navPatch(){ var nav=document.getElementById('nav'), t=document.createElement('div'); t.innerHTML=navHtml();
+ var old=nav.children, neu=Array.prototype.slice.call(t.children), put=function(n,o){ n._src=n.outerHTML; if(o) nav.replaceChild(n,o); else nav.appendChild(n); };
+ if(old.length!==neu.length){ nav.innerHTML=''; neu.forEach(function(n){ put(n); }); }
+ else neu.forEach(function(n,i){ if(old[i]._src!==n.outerHTML) put(n,old[i]); });
+ navCurrent(SHOWN); }
 function navCurrent(id){
  var sec=HubNav.sectionOf(id);
  Array.prototype.forEach.call(document.querySelectorAll('#nav [data-go]'),function(b){
@@ -9453,7 +9445,7 @@ function go(id,push){
 }
 function goBody(id,push){
  var keepY=(push===false&&SHOWN===String(id||''))?window.scrollY:0;   /* redraw of the same page keeps its place */
- var prevShown=SHOWN, leaveY=window.scrollY; pill(); SHOWN=LOAD.state==='ok'?String(id||''):''; chipsDraw('');   /* a page drawn before the rows land is not kept: the start row decides once they do */
+ var prevShown=SHOWN, leaveY=window.scrollY; pill(); SHOWN=LOAD.state==='ok'?String(id||''):''; if(LOAD.state!=='ok') chipsDraw('');   /* a page drawn before the rows land is not kept: the start row decides once they do */
  var full=String(id||''), qi=full.indexOf('?');
  if(qi>0){ if(full.slice(0,qi)==='admin'&&typeof AdminView!=='undefined') AdminView.query(full.slice(qi+1)); full=full.slice(0,qi); id=full; }   /* #/admin?visit_tag= opens that visit */
  var sub=null, m=/^(\w+)\/([\w.%-]+)$/.exec(full);
@@ -9495,11 +9487,10 @@ function goBody(id,push){
  if(medGo) CD._medGo={month:{jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,med:0}[sub], token:sub};
  else if(id==='dogs') CD._medGo=null;
  cdIn(true);
- document.getElementById('nav').innerHTML=navHtml();
  if(id==='breed'&&sub&&typeof BBHubView!=='undefined') BBHubView.open(sub);   /* #/breed/<dog id> opens that dog */
  if(id==='enquiries'&&typeof CDEnquiries!=='undefined') CDEnquiries.open(sub||'home');
  /* A read up to COMP_FRESH_MS old is shown at once with its time; an older one is read again first. */
- if(LIVE_PAGES[id]&&!LOAD.copy&&!READING&&readAgeMs()>COMP_FRESH_MS&&TOKEN&&Date.now()<TOKEN_EXP){ load(); return; }
+ if(LIVE_PAGES[id]&&!LOAD.copy&&!READING&&readAgeMs()>COMP_FRESH_MS&&TOKEN&&Date.now()<TOKEN_EXP){ navPatch(); load(); return; }
  var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'?LOAD.later:'');
  var lzErr='';
  if(!wait){ var lz=lazyWait(id); if(lz&&lz.err){ wait='err'; lzErr='This page could not load: '+lz.err; } else if(lz) wait='loading'; }
@@ -9507,16 +9498,17 @@ function goBody(id,push){
   main.innerHTML='<div class="card" id="cdWait" style="margin-top:24px"><h2 class="hx4">'+esc(label(id))+'</h2>'
    +(wait==='err'?'<p>'+(lzErr?esc(lzErr):'These records could not be read. '+esc(LOAD.laterErr||''))+'.</p><p class="cd-retry"><button data-reload="1">Try again</button></p>'
     :'<p class="mut">'+(wait==='live'?'Reading the live records. This page shows the copy on this device only when it is under 5 minutes old.':'Getting these records ready…')+'</p>')+'</div>';
-  navCurrent(id);
-  chipsDraw(id); goPush(id,sub,full,push,prevShown,leaveY); return;   /* the wait card is a stop on Back too */
+  navPatch(); navCurrent(id);
+  chipsDraw(id); if(window.BLDMoveList) moveNote(id); goPush(id,sub,full,push,prevShown,leaveY); return;   /* the wait card is a stop on Back too */
  }
+ navPatch();
  main.innerHTML=(LOAD.stale?'<p class="card acc4" role="status" style="margin-top:16px">Showing the copy on this device ('+esc(agoText(LOAD.storedAt))+'). The live read failed on '+esc(LOAD.staleWhat||'the records')+': '+esc(LOAD.stale)+'. <button data-reload="1">Try again</button></p>':'')+(LOAD.soft?'<div class="card acc4" role="status" data-soft-read style="margin-top:16px"><p style="margin:0">'+esc(LOAD.soft)+' <button data-reload="1">Try again</button></p>'+softWhich(LOAD.softList)+'</div>':'')+PAGES[id]();
  if(id==='enquiries'&&typeof CDEnquiries!=='undefined') CDEnquiries.bind(main, enqV());
  if(id==='breed') loadDogPhotos();
  navCurrent(id);
  labelControls(main);
  levelHeadings(main);
- chipsDraw(id);
+ chipsDraw(id); if(window.BLDMoveList) moveNote(id);
  if(id==='compliance') bindCompliance();
  if(id==='imports') CDImports.bind(main,impV());
  if(id==='admin'){ AdminView.bind(admV()); bindNavMenu(); }
@@ -9660,9 +9652,9 @@ function goBody(id,push){
   var sFc=document.getElementById('sinkforgetcode');
   if(sFc) sFc.addEventListener('click',function(){ forgetStaffCode(); go('round',false); actingNote('The staff code was removed from this device. Saving stays on.'); });
   Array.prototype.forEach.call(document.querySelectorAll('.tmin, .tmax'),function(el){
-   var which=(el.className.indexOf('tmin')>=0)?'min':'max';
-   var msg=document.querySelector('.tmsg[data-area="'+el.dataset.area+'"][data-slot="'+el.dataset.slot+'"]'+(el.dataset.th?'[data-th="'+el.dataset.th+'"]':''));
-   var h=function(){ tempSave(el.dataset.area,el.dataset.slot,which,el.value,el,msg,el.dataset.th||''); };
+   var d=el.dataset, which=(el.className.indexOf('tmin')>=0)?'min':'max';
+   var msg=document.querySelector('.tmsg[data-area="'+d.area+'"][data-slot="'+d.slot+'"]'+(d.th?'[data-th="'+d.th+'"]':''));
+   var h=function(){ tempSave(d.area,d.slot,which,el.value,el,msg,d.th||''); };
    el.addEventListener('change',h); el.addEventListener('blur',h); });
   Array.prototype.forEach.call(document.querySelectorAll('.rdel'),function(el){
    el.addEventListener('click',function(){
@@ -9702,19 +9694,18 @@ function goPush(id,sub,full,push,prevShown,leaveY){
 /* Add photo on the BB dog page (4 Dec 2026): opens that dog's card with its photo menu (Take / Upload) open. */
 var DOGPHOTO='';
 document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-go]'); if(b){ DOGPHOTO=b.getAttribute('data-bb-photo')||''; go(b.dataset.go); focusView(); } });
+/* Move list, Off-site and Undo (move-list.js): loaded 3 s after the page, kept at install so it opens with no signal.
+   A tap before it has loaded marks the button busy at once (no size change) and acts when it arrives. */
+var MOVE_SEL='[data-move-undo],[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog]', MOVE_JS=['move-list.js'];
+function moveLazy(t){ if(window.BLDMoveList) return BLDMoveList.click(t);
+ t.setAttribute('aria-busy','true');
+ BLDLazy.load(MOVE_JS).then(function(){ t.removeAttribute('aria-busy'); BLDMoveList.click(t); },function(){ t.removeAttribute('aria-busy');
+  var h=t.closest('.card')||t.parentNode; if(h&&!h.querySelector('[data-move-fail]')) h.insertAdjacentHTML('beforeend','<p class="mut" role="status" data-move-fail>Move list didn\u2019t load. Try again with signal.</p>'); }); }
+addEventListener('load',function(){ setTimeout(function(){ BLDLazy.load(MOVE_JS).then(null,function(){}); },3000); },{once:true});
 document.addEventListener('click',function(e){
- var t=e.target&&e.target.closest&&e.target.closest('[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog],[data-here],[data-nothere],[data-pcorrect],[data-pall],[data-pall-site],[data-pwhy-apply]');
+ var t=e.target&&e.target.closest&&e.target.closest(MOVE_SEL+',[data-here],[data-nothere],[data-pcorrect],[data-pall],[data-pall-site],[data-pwhy-apply]');
  if(!t) return;
- if(t.hasAttribute('data-move-cancel')){
-  var h=t.closest('[data-move-host]'); if(h) h.innerHTML='';
-  else if(t.closest('[data-move-panel]')&&t.closest('[data-move-panel]').parentNode) t.closest('[data-move-panel]').parentNode.innerHTML='';
-  return;
- }
- if(t.hasAttribute('data-over-move')){ openOverMove(t.getAttribute('data-over-move'), t); return; }
- if(t.hasAttribute('data-move-to')){ var msg=t.parentNode&&t.parentNode.querySelector('[data-move-msg]'); applyDogMove(t.getAttribute('data-move-dog'), t.getAttribute('data-move-to'), msg); return; }
- if(t.hasAttribute('data-move-off')){ applyDogOff(t.getAttribute('data-move-off'), t.parentNode&&t.parentNode.querySelector('[data-move-msg]')); return; }
- if(t.hasAttribute('data-cabin-move')){ var did=t.getAttribute('data-cabin-move'), d=CD._byId[did]; openMovePicker((d&&d.area_id)||'', did, t); return; }
- if(t.hasAttribute('data-move-dog')){ openMovePicker(t.getAttribute('data-from')||'', t.getAttribute('data-move-dog'), t); return; }
+ if(t.matches(MOVE_SEL)){ moveLazy(t); return; }
  if(t.hasAttribute('data-pcorrect')){ var paid=t.getAttribute('data-area'), psid=t.getAttribute('data-pcorrect'), pdate=CD._roundDate||todayISO(), pk=roundKey(pdate,paid), pcur=ROUND[pk]||(ROUND[pk]={areaId:paid,date:pdate});
   pcur.fix=pcur.fix||{}; pcur.fix[psid]=1; var pm=document.querySelector('[data-hsave="'+CSS.escape(paid+'|'+psid)+'"]'); if(pm) pm.textContent='Tap present or not here to amend today'; return; }
  if(t.hasAttribute('data-pall-site')){ t.disabled=true; presentAllSite().then(function(){ t.disabled=false; },function(){ t.disabled=false; }); return; }

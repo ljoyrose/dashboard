@@ -1,0 +1,1 @@
+| 17 Dec 2026 | In a one-thermometer room a photo carrying that thermometer never joined a reading that names none, so it waited for good | tests/mocked/cdhub-outbox-photos.spec.js: a room with one thermometer: a reading that names none is that thermometer's, and the photo sends with it on its own @regression |

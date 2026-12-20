@@ -125,6 +125,7 @@ function makeEnv(opts = {}) {
       const bad = hit && (env.breakSetContent === true || (env.breakSetContent === 'once' && !env.brokeOnce && (env.brokeOnce = true)));
       f.content = bad ? s.slice(0, -1) : s;
     },
+    setName(n) { f.title = n; return this; },
     setTrashed(v) { if (f.failTrash) throw new Error('trash failed'); f.trashed = !!v; return this; },
     isTrashed: () => !!f.trashed,
     makeCopy(name, dest) { env.copies.push({ from: f.title, name }); const c = { id: 'copy' + (++idc), title: name, content: f.content }; dest.files.push(c); return wrap(c); }
@@ -167,9 +168,12 @@ function makeEnv(opts = {}) {
       removeAll: (keys) => { env.cacheCalls.removeAll = (env.cacheCalls.removeAll || 0) + 1; keys.forEach((k) => { delete env.cache[k]; }); }
     }) },
     ScriptApp: {
-      getProjectTriggers: () => env.triggers,
-      deleteTrigger: (t) => { env.triggers.splice(env.triggers.indexOf(t), 1); },
-      newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, everyHours() { return this; }, atHour() { return this; }, create() { const t = { getHandlerFunction: () => fn }; env.triggers.push(t); return t; } })
+      getProjectTriggers: () => env.triggers.slice(),   // 20 Dec 2026: a copy, as Apps Script returns (deleting while looping skipped entries)
+      deleteTrigger: (t) => { if (env.breakDeleteTrigger && env.breakDeleteTrigger === t.getHandlerFunction()) throw new Error('Trigger busy'); (env.triggerLog = env.triggerLog || []).push('delete:' + t.getHandlerFunction()); env.triggers.splice(env.triggers.indexOf(t), 1); },
+      newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, everyHours(h) { this.h = h; return this; }, atHour() { return this; }, after(ms) { this.ms = ms; return this; }, create() {
+        // 19 Dec 2026 (trigger refresh): each trigger has its own id, as Apps Script's do; env.breakNewTrigger = a handler name whose create throws
+        if (env.breakNewTrigger && env.breakNewTrigger === fn) throw new Error('Too many triggers');
+        env.triggerSeq = (env.triggerSeq || 0) + 1; const uid = 'trg-' + env.triggerSeq; const t = { getHandlerFunction: () => fn, getUniqueId: () => uid, hours: this.h }; env.triggers.push(t); (env.triggerLog = env.triggerLog || []).push('create:' + fn); return t; } })
     },
     LockService: { getScriptLock: () => ({ waitLock() { if (env.lockBusy) throw new Error('lock busy'); }, releaseLock() {} }) },
     Session: { getActiveUser: () => ({ getEmail: () => env.email }), getScriptTimeZone: () => 'Europe/London' },   // the project setting

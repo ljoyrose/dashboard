@@ -146,7 +146,7 @@ test.describe('CD Hub: entry boxes on The round and Areas (saving not set up, so
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="${slot}"]`);
     await box.fill('12.34');
     await box.blur();
-    await expect(msg.locator('.tsay')).toHaveText('1 decimal place only, e.g. 18.5');
+    await expect(msg.locator('.tsay')).toHaveText('Min: 1 decimal place only, e.g. 18.5');
     await expect(box).toHaveClass(/\bbad\b/);
     await box.fill('12.5');
     await box.blur();
@@ -201,7 +201,7 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
     await tab(page, 'round');
     const mn = page.locator('.tmin[data-slot="pm"]').first();
     const area = await mn.getAttribute('data-area');
-    await mn.fill('20'); await mn.blur();
+    await mn.fill('20.0'); await mn.blur();
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`);
     await mx.fill('19.9'); await mx.blur();
     await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="pm"] .tsay`)).toHaveText('The lowest reading cannot be higher than the highest reading.');
@@ -476,8 +476,8 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     await tab(page, 'round');
     const box = page.locator('.tmin[data-slot="am"]').first();
     const area = await box.getAttribute('data-area');
-    await box.fill('11'); await box.blur();
-    await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12');
+    await box.fill('11.0'); await box.blur();
+    await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12.0');
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).blur();
     await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"] [data-saved="bad"]`)).toHaveText('Not saved: The low reading must be below the high reading.');
   });
@@ -516,7 +516,7 @@ test.describe('CD Hub: slow and failed reads', () => {
     await expect(page.locator('#livepill')).toHaveText('…');
     await expect(page.locator('#nav button[data-go]')).toHaveCount(0);
     await expect(page.locator('#livepill')).toContainText('live');
-    await expect(page.locator('#nav button[data-go]')).toHaveCount(14);   // Yearly print added beside Items; Decide added in Main. Enquiries and Staff under More; Table map and Assocs off it (the owner 13 Nov)
+    await expect(page.locator('#nav button[data-go]')).toHaveCount(15);   // Socialisation added under Compliance. Yearly print beside Items; Decide in Main. Enquiries and Staff under More; Table map and Assocs off it (the owner 13 Nov)
   });
 
   test('after a failed read, Try again reads the folder again and the tables load', async ({ page, guard, allowedConsole }) => {
@@ -529,7 +529,7 @@ test.describe('CD Hub: slow and failed reads', () => {
     guard.world.failWith = null;
     await page.locator('#main button[data-reload]').click();
     await expect(page.locator('#livepill')).toContainText('live');
-    await expect(page.locator('#nav button[data-go]')).toHaveCount(14);   // Yearly print added beside Items; Decide added in Main. Enquiries and Staff under More; Table map and Assocs off it (the owner 13 Nov)
+    await expect(page.locator('#nav button[data-go]')).toHaveCount(15);   // Socialisation added under Compliance. Yearly print beside Items; Decide in Main. Enquiries and Staff under More; Table map and Assocs off it (the owner 13 Nov)
   });
 });
 

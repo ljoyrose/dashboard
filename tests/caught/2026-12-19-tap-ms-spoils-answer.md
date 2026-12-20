@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Tap-to-answer review (Bugbot): keeping a save's time ran inside the answer handler, so a failure there would have turned a save the script accepted into "did not answer properly" and kept it for retry | "a save the script accepted is still saved when keeping its time fails" (tests/mocked/cdhub-tap-answer-ms.spec.js) |
