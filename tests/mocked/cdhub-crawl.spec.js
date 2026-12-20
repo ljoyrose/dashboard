@@ -33,7 +33,9 @@ const MONTH_SLOTS = 3;   // the most Dogs medicine months the Map may link to (t
 // screen, Temperatures page, staff page: about 160 s) always end the second; this order puts about 970 s of walking in
 // each shard, the two longest first so the shard's two workers start one each. Every walk still runs; only the order changes.
 // Entries: a number is that start-screen slot; 'm1'..'m3' is that medicine month from the Map.
-const WALK_ORDER = ['m1', 'm2', 13, 5, 14, 7, 4, 9, 15, 16, 'm3', 3, 2, 6, 1, 12, 10, 8, 11];
+// 20 Dec 2026 (PR #1542 run 50633233174): phone shards 948 / 1225 s, slots 3, 2 and 6 together in the second; slot 6 swapped
+// with slot 4, so about 1080 / 1095 s phone and 1057 / 957 s desktop.
+const WALK_ORDER = ['m1', 'm2', 13, 5, 14, 7, 6, 9, 15, 16, 'm3', 3, 2, 4, 1, 12, 10, 8, 11];
 if (SLOTS + MONTH_SLOTS > 24) throw new Error('the click map (tools/cdhub-click-map/make.js) adds up parts 0-24 only');
 {
   const want = [...Array.from({ length: SLOTS }, (_, i) => String(i + 1)), ...Array.from({ length: MONTH_SLOTS }, (_, i) => 'm' + (i + 1))].sort();
