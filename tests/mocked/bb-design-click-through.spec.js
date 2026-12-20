@@ -446,8 +446,11 @@ photoTest('Breed Better dog page header shows the main photo large, the name as 
   await page.goto('cdhub/#/breed/score.sub-test-dog-1');
   const head = page.locator('#bbRoot [data-subject-head]');
   await expect(head.locator('img[data-photo-id]')).toHaveAttribute('data-photo-id', MAIN);
-  const box = await head.locator('.bb-dpic').boundingBox();
-  expect(box.width).toBeGreaterThanOrEqual(88);
+  // 20 Dec 2026: the header photo is the round photo with the score ring, larger than the list's (84px), not a square
+  const box = await head.locator('.bb-ph-big').boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(120);
+  await expect(head.locator('.bb-ph-big svg.bb-ring')).toHaveCount(1);
+  expect(await head.locator('.bb-ph-big .bb-pic').evaluate((e) => getComputedStyle(e).borderRadius)).toBe('50%');
   const name = head.locator('h3[data-subject]');
   const nameText = (await name.textContent()).trim();
   expect(nameText.length).toBeGreaterThan(0);

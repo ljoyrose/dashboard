@@ -913,3 +913,23 @@ test('the product name on screen and in new saves comes from BB_NAME only', () =
   assert.deepStrictEqual(left, [], 'Use BB_NAME (hub-view.js: nm()) for the name on screen');
   assert.match(fs.readFileSync(path.join(__dirname, '../../cdhub/hub-nav.js'), 'utf8'), /^var BB_NAME = '[^']+';/m);
 });
+
+test('a check named by type_key (check_type_key=programme_looks) gets the job-log form and the many-dogs screen, on the check version in force today (20 Dec 2026)', () => {
+  const T = tables({
+    'BLD-score_criterion.csv': [{ id: 'c', scheme_id: 's1', band_id: 'g', label: 'Fits', evidence_source: 'BLD-check_log', evidence_match: 'check_type_key=programme_looks', answer_field: 'outcome', date_field: 'happened_at', reads: 'latest' }],
+    'BLD-score_point.csv': [{ id: 'p', criterion_id: 'c', answer_match: 'in:yes|ok', gate_outcome: 'pass' }, { id: 'q', criterion_id: 'c', answer_match: 'any', gate_outcome: 'fail' }],
+    'BLD-check_type.csv': [{ id: 'cty-programme_looks-1', type_key: 'programme_looks', active: 'true', effective_from: '2026-01-01' },
+      { id: 'cty-programme_looks-2', type_key: 'programme_looks', active: 'true', effective_from: '2026-11-01' },
+      { id: 'cty-programme_looks-3', type_key: 'programme_looks', active: 'true', effective_from: '2027-06-01' },
+      { id: 'cty-other-1', type_key: 'other', active: 'true', effective_from: '2026-01-01' }]
+  });
+  View.setState({ edit: 'c' });
+  const v = { T, today: '2026-12-20', esc, canWrite: () => true, saveCheck: () => Promise.resolve() };
+  View.open('a1'); View.setState({ edit: 'c' });
+  const html = View.page(v);
+  View.open('');
+  assert.match(html, /data-bb-ctype="cty-programme_looks-2"/);   // the newest version that has started, not the future one
+  assert.match(html, /data-bb-many="c"/);
+  assert.match(html, /<select name="outcome"/);
+  assert.match(html, /Yes \/ OK/);
+});
