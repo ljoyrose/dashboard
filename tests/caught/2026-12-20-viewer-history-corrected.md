@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A photo kept with a corrected-away reading could not be reached from History to Move it (the owner, 17 Dec) | tests/mocked/cdhub-photo-viewer-history.spec.js: a photo kept with a corrected-away reading opens from History through the correction, with Move offered @regression |

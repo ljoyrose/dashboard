@@ -817,7 +817,10 @@ function evChgLoad(map){ try{ EV_CHG=JSON.parse(sessionStorage.getItem('pe.chang
   try{ sessionStorage.setItem('pe.changed',JSON.stringify(EV_CHG)); }catch(x){} }
 function evChgText(c){ return Date.now()-c.at>60000?'Updating\u2026':c.w==='moved'?'Photo moved':'Photo removed'; }
 window.evChanged=function(rid,id){ var c=rid&&EV_CHG[rid]; return c&&c.f===id?evChgText(c):''; };
+var EV_PAUSE=null;   /* hidden page: no reads; they go on when it is shown again */
+document.addEventListener('visibilitychange',function(){ if(!document.hidden&&EV_PAUSE!=null){ var n=EV_PAUSE; EV_PAUSE=null; evChgTick(n); } });
 function evChgTick(n){ if(!Object.keys(EV_CHG).length||n>30) return; setTimeout(async function(){
+  if(document.hidden){ EV_PAUSE=n; return; }
   evChgLoad(evidenceMap(await optionalCsv('BLD-links.csv'),await optionalCsv('BLD-files.csv')));
   document.querySelectorAll('[data-ev-chg]').forEach(function(b){ var c=EV_CHG[b.getAttribute('data-ev-chg')]; if(!c) b.remove(); else b.textContent=evChgText(c); });
   evChgTick(n+1); },20000); }
@@ -830,14 +833,14 @@ function evThumb(label,id,rid){
    The link itself stays the Drive copy, so print and the month report are unchanged; with a key held it opens Drive. */
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-rid]'); if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button) return;
   e.preventDefault();
-  try{ sessionStorage.setItem('hist.back',JSON.stringify({v:CUR_VIEW,d:ROUND_DATE,ry:REP.y,rm:REP.m,y:window.scrollY})); }catch(x){}
+  try{ sessionStorage.setItem('hist.back',JSON.stringify({v:CUR_VIEW,d:ROUND_DATE,ry:REP.y,rm:REP.m,y:window.scrollY,at:Date.now()})); }catch(x){}
   location.href='./index.html#/round?photo='+encodeURIComponent(a.getAttribute('data-rid'))+'&from=history'; });
 /* Back from the viewer: the same tab, day, month and place on the page (it is drawn again, so the browser cannot) */
-function histBack(){ var b=null; try{ b=JSON.parse(sessionStorage.getItem('hist.back')||'null'); sessionStorage.removeItem('hist.back'); }catch(x){} if(!b) return;
+function histBack(){ var b=null; try{ b=JSON.parse(sessionStorage.getItem('hist.back')||'null'); sessionStorage.removeItem('hist.back'); }catch(x){} if(!b||!(Date.now()-b.at<1800000)) return;   /* left some other way: not hours later */
   if(b.d&&b.d!==ROUND_DATE) setRoundDate(b.d);
   if(b.ry!=null&&(b.ry!==REP.y||b.rm!==REP.m)){ REP.y=b.ry; REP.m=b.rm; el('view-r').innerHTML=buildReport(); evLoad(el('view-r')); }
   var t=document.querySelector('.tab[onclick*="\''+b.v+'\'"]'); if(t) setView(b.v,t);
-  window.scrollTo(0,b.y||0); }
+  requestAnimationFrame(function(){ window.scrollTo(0,b.y||0); }); }
 /* The thumbnails' bytes come through Drive with the signed-in token (the Shared Drive is private), once per photo. */
 var EV_URL={};
 function evLoad(root){
