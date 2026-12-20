@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A move waiting for approval said "Moved, still waiting" and showed the dog in its new room before the server saved it | "a queued move never says Moved: the dog stays" (tests/mocked/cdhub-move-safety.spec.js) |
