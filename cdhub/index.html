@@ -526,6 +526,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
 .fgrp .key{margin:0}
 .tmp{display:grid;grid-template-columns:auto repeat(2,minmax(0,160px)) minmax(0,1fr);gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
 .tmp .sl{font-size:var(--fs-small);color:var(--muted);font-weight:600}
+.tmp[data-round-here]{outline:2px solid var(--ink);outline-offset:4px}
 .tmp input{width:100%;text-align:right;padding:0 10px;font-variant-numeric:tabular-nums}
 .tmp input.bad{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .tmp .msg.swapalert{font-weight:600;border:1px solid var(--ljr-2);background:var(--ljr-2-tint);border-radius:6px;padding:2px 6px}
@@ -5793,8 +5794,10 @@ function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
 var ROUND_FOCUS=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
- card.scrollIntoView({block:'start'});
- var el=f.what==='add'?card.querySelector('.radd'):(f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')))||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
+ var at=f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')), row=at&&at.closest('.tmp');
+ /* Open on a waiting photo: its row in view and marked (19 Dec 2026) */
+ if(row){ row.scrollIntoView({block:'center'}); row.setAttribute('data-round-here',''); setTimeout(function(){ row.removeAttribute('data-round-here'); },3000); } else card.scrollIntoView({block:'start'});
+ var el=f.what==='add'?card.querySelector('.radd'):at||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
  var date=CD._roundDate||todayISO();
  var all=liveCabins(date);
