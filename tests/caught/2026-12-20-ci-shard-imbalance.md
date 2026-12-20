@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Browser test shards split by test count in file order, so the long files and walks sat together: shards ran 309 to 913 s and the required check waited 16-18 min for the slowest | "the rest lane parts hold every rest spec file exactly once, and the plan is made for the same number of parts" (tests/mocked/ci-guards.spec.js) |

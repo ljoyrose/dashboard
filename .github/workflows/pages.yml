@@ -71,9 +71,10 @@ jobs:
         run: bash tools/ci-local/browser-deps.sh deps # drops a third-party apt source that 403s; tries twice
       - name: Run the same tests as the required check (this shard)
         # Same suite as the required check, including the route crawl (tests/mocked/route-crawl.spec.js).
-        run: npx playwright test ${{ matrix.projects }} --shard=${{ matrix.shard }}/${{ matrix.of }}
+        run: npx playwright test ${{ matrix.projects }} ${{ matrix.lane == 'crawl' && format('--shard={0}/{1}', matrix.shard, matrix.of) || '' }}
         env:
           PW_LANE: ${{ matrix.lane }}
+          PW_PART: ${{ matrix.shard }}/${{ matrix.of }} # rest: this part's files by measured time (tests/support/lanes.js); crawl: ignored
       - name: Write the short summary
         if: always()
         run: node tests/support/summary.js test-results/results.json

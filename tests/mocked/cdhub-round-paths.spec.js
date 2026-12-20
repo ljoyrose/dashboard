@@ -157,7 +157,7 @@ test.describe('CD Hub: The round controls', () => {
     await expect(page.locator('h2').first()).toHaveText('The round');
     await expect(page.locator('.card[data-area="area-1"]')).toContainText('1. Test Cabin A');
     await expect(page.locator('.card[data-area="area-1"]')).toContainText('here');
-    await expect(page.locator('#main a[href="./history.html"]')).toHaveText('Temperature history');   // all rooms; each card also has its own
+    await expect(page.locator('#main a[href="./history.html"]')).toHaveText('Temperature history');   // all rooms
 
     await page.locator('#rdate').fill('2026-01-15');
     await page.locator('#rdate').dispatchEvent('change');

@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Second review of the timed-jobs refresh: a retry timer made by one version could fire after the next publish, delete the new version's one-off timer and re-create the jobs on the older code | a retry left from an older version does nothing after a newer publish, and leaves its timer alone (cdhub-write/tests/trigger-refresh.test.js) |
