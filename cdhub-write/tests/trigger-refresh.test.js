@@ -85,7 +85,8 @@ test('@regression a job that cannot be re-created keeps its old trigger, and ?st
 // 20 Dec 2026 (review on #1542): only the publish's one-off timer runs the new code, and it clears itself first, so a failed
 // refresh was never tried again for that VERSION. A failed or unfinished run now sets one more one-off timer (at most 3
 // tries per VERSION); a spare old trigger counts as unfinished and is warned about; the warning names remove-then-install.
-const runOnce = (env) => { const t = of(env, 'adminSaveWarmupOnce'); assert.equal(t.length, 1, 'one one-off timer set'); env.ctx.adminSaveWarmupOnce(); };
+const RETRY = 'adminTriggerRefreshRetry';
+const runOnce = (env) => { const t = of(env, RETRY); assert.equal(t.length, 1, 'one retry timer set'); env.ctx[RETRY](); };
 test('@regression a failed refresh sets its own retry timer, and the retry re-creates the job on the new code', () => {
   const env = setUp({ trust: true });
   env.breakNewTrigger = HANDLERS.trust;
@@ -96,7 +97,7 @@ test('@regression a failed refresh sets its own retry timer, and the retry re-cr
   const st = status(env);
   assert.equal(st.lastTriggerRefresh.failed, 0, JSON.stringify(st.lastTriggerRefresh));
   assert.equal(st.lastTriggerRefresh.tries, 2);
-  assert.equal(of(env, 'adminSaveWarmupOnce').length, 0, 'no timer left once it worked');
+  assert.equal(of(env, RETRY).length, 0, 'no retry timer left once it worked');
 });
 
 test('@regression the retries stop after 3 tries for one VERSION, and the warning stays', () => {
@@ -104,7 +105,7 @@ test('@regression the retries stop after 3 tries for one VERSION, and the warnin
   env.breakNewTrigger = HANDLERS.trust;
   env.ctx.adminSaveWarmupOnce();
   runOnce(env); runOnce(env);
-  assert.equal(of(env, 'adminSaveWarmupOnce').length, 0, 'no fourth try');
+  assert.equal(of(env, RETRY).length, 0, 'no fourth try');
   const st = status(env);
   assert.equal(st.lastTriggerRefresh.tries, 3);
   assert.ok(st.sheetWarnings.some((w) => w.file === 'timed jobs'));
@@ -124,6 +125,27 @@ test('@regression a spare old trigger that could not be deleted is tried again a
   st = status(env);
   assert.equal(st.lastTriggerRefresh.kept_old, 0);
   assert.ok(!st.sheetWarnings.some((w) => w.file === 'timed jobs'));
+});
+
+// 20 Dec 2026 (second review on #1542): a retry made by one version can fire after the next publish. It runs the code it
+// was made with, so it must not touch the new version's one-off timer, nor re-create the jobs on its older code.
+test('@regression a retry left from an older version does nothing after a newer publish, and leaves its timer alone', () => {
+  const env = setUp({ trust: true });
+  env.breakNewTrigger = HANDLERS.trust;
+  env.ctx.adminSaveWarmupOnce();   // fails, sets a retry for this VERSION
+  env.breakNewTrigger = null;
+  const was = env.ctx.BLD.VERSION;
+  // the next version is published: its web app notes it and sets its own one-off timer
+  env.ctx.BLD.VERSION = was + '-next';
+  env.ctx.doGet({ parameter: { warm: 'deploy' } });
+  assert.equal(of(env, 'adminSaveWarmupOnce').length, 1, 'the new one-off timer is set');
+  // the old retry fires, running the OLD code
+  env.ctx.BLD.VERSION = was;
+  const before = ids(env, HANDLERS.trust);
+  env.ctx[RETRY]();
+  assert.deepEqual(ids(env, HANDLERS.trust), before, 'the old code made and deleted nothing');
+  assert.equal(of(env, 'adminSaveWarmupOnce').length, 1, 'the new version\'s timer is still there');
+  assert.equal(of(env, RETRY).length, 0, 'the stale retry cleared itself');
 });
 
 test('@regression the warning tells the remove step first, then the install step', () => {

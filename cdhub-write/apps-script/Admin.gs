@@ -396,7 +396,32 @@ function adminSaveWarmupOnce() {
  * was never tried again for that VERSION. A run with a job not re-created, or a spare old trigger it could not delete, now
  * sets one more one-off timer 15 minutes on (retry: 1), at most TRIGGER_REFRESH_TRIES_ runs per VERSION (tries).
  */
-var TRIGGER_REFRESH_KEY_ = 'TRIGGER_REFRESH_LAST', TRIGGER_REFRESH_TRIES_ = 3, TRIGGER_RETRY_MS_ = 15 * 60000;
+// 20 Dec 2026 (second review on #1542): the retry is its own timer (TRIGGER_RETRY_FN_), never the publish's one-off timer,
+// and it runs the code it was made with, so it does nothing (and clears itself) once a newer VERSION has been published:
+// it never deletes the new version's timer, and never re-creates the jobs on older code.
+var TRIGGER_REFRESH_KEY_ = 'TRIGGER_REFRESH_LAST', TRIGGER_REFRESH_TRIES_ = 3, TRIGGER_RETRY_MS_ = 15 * 60000, TRIGGER_RETRY_FN_ = 'adminTriggerRefreshRetry';
+/** a, b as '1.5.104': -1, 0 or 1 (a part missing or not a number counts as 0; any text after the numbers is later). */
+function versionCmp_(a, b) {
+  var pa = String(a || '').split(/[.-]/), pb = String(b || '').split(/[.-]/);
+  for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+    var x = pa[i] === undefined ? -1 : (/^\d+$/.test(pa[i]) ? Number(pa[i]) : Infinity), y = pb[i] === undefined ? -1 : (/^\d+$/.test(pb[i]) ? Number(pb[i]) : Infinity);
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+/** True when a VERSION later than this code's has been published (its warm-up ask or its refresh is on record). */
+function newerVersionLive_() {
+  try {
+    var props = PropertiesService.getScriptProperties(), last = null;
+    try { last = JSON.parse(props.getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { last = null; }
+    var seen = [props.getProperty(WARM_DEPLOY_KEY_), last && last.version];
+    return seen.some(function (v) { return v && versionCmp_(v, BLD.VERSION) > 0; });
+  } catch (e) { return false; }
+}
+function adminTriggerRefreshRetry() {
+  try { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === TRIGGER_RETRY_FN_) ScriptApp.deleteTrigger(t); }); } catch (e) { /* the next run clears it */ }
+  return refreshTimedJobs_();   // does nothing once a newer VERSION is published
+}
 var TRIGGER_JOBS_ = [
   { key: 'trust', fn: 'adminTrustRenew', make: function (b) { return b.everyHours(1); } },
   { key: 'warm', fn: 'adminSaveWarmup', make: function (b) { return b.everyHours(WARM_EVERY_H_); } },
@@ -406,14 +431,15 @@ function triggerId_(t) { try { return t.getUniqueId(); } catch (e) { return null
 function refreshTimedJobs_() {
   var props = PropertiesService.getScriptProperties(), last = null;
   try { last = JSON.parse(props.getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { last = null; }
+  if (newerVersionLive_()) return { skipped: 'newer' };   // older code never re-creates the newer version's jobs
   var same = !!(last && last.version === BLD.VERSION);
   if (same && !last.failed && !last.kept_old) return last;   // once per VERSION (a failed or unfinished run tries again)
   if (same && (last.tries || 1) >= TRIGGER_REFRESH_TRIES_) return last;   // 3 tries per VERSION; the warning stays
   var out = { at: new Date().toISOString(), version: BLD.VERSION, refreshed: 0, kept_old: 0, failed: 0, count: {}, tries: (same ? (last.tries || 1) : 0) + 1, retry: 0 };
   var done = function () {
-    // not finished: one more one-off timer, on the new code (it runs this again, then the warm-up)
+    // not finished: one retry timer, made by this (the new) code; it runs only this refresh, never the warm-up
     if ((out.failed || out.kept_old) && out.tries < TRIGGER_REFRESH_TRIES_) {
-      try { ScriptApp.newTrigger(WARM_ONCE_FN_).timeBased().after(TRIGGER_RETRY_MS_).create(); out.retry = 1; } catch (e) { /* the warning stays */ }
+      try { ScriptApp.newTrigger(TRIGGER_RETRY_FN_).timeBased().after(TRIGGER_RETRY_MS_).create(); out.retry = 1; } catch (e) { /* the warning stays */ }
     }
     props.setProperty(TRIGGER_REFRESH_KEY_, JSON.stringify(out));
     return out;
