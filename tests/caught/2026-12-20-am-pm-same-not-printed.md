@@ -1,0 +1,1 @@
+| 20 Dec 2026 | The owner's AM = PM screen note must never appear on the printed or PDF register | "@regression AM = PM: never on the printed or PDF register" (tests/mocked/history-am-pm-same.spec.js) |

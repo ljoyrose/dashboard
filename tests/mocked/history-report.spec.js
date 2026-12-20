@@ -43,7 +43,8 @@ async function open(page, guard, hash) {
   await page.goto('cdhub/history.html' + (hash || ''));
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
 }
-const dayRow = (room, words) => room.locator('tbody tr').filter({ has: room.page().locator('td:first-child', { hasText: new RegExp('^' + words + '$') }) });
+// The date cell may carry the owner's AM = PM screen note (20 Dec 2026), drawn after the date; R1 on 3 Nov is such a day.
+const dayRow = (room, words) => room.locator('tbody tr').filter({ has: room.page().locator('td:first-child', { hasText: new RegExp('^' + words + '(AM = PM)?$') }) });
 async function pickMonth(page, value) {
   await page.getByRole('button', { name: 'Report' }).click();
   await page.locator('#repMonth').selectOption(value);

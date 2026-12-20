@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A day whose AM and PM readings were exactly the same (a possible copied reading) was not marked for the owner on the Temperatures register | "@regression AM = PM: the owner register marks only a day whose AM and PM min and max are exactly the same" (tests/mocked/history-am-pm-same.spec.js) |

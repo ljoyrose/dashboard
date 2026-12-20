@@ -200,9 +200,11 @@ span.miss{display:inline-block;border:1px solid var(--ljr-3);border-radius:var(-
 .rep-tab th,.rep-tab td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
 .rep-tab th{color:var(--muted);font-weight:600;white-space:nowrap}
 .rep-tab .rep-d{white-space:nowrap}
+.rep-tab .rep-d[data-ampm]::after{content:'AM = PM';display:block;font-size:var(--fs-small);color:var(--muted);font-weight:400}   /* drawn by CSS: the date text itself stays the same */
 .rep-bad td{color:var(--ljr-3-text);font-weight:600}
 @media print{
   @page{size:A4;margin:12mm}
+  .rep-tab .rep-d[data-ampm]::after{content:none!important;display:none!important}   /* AM = PM is an owner screen note, never printed (20 Dec 2026) */
   body.print-report>*:not(.wrap){display:none!important}
   body.print-report #main>*:not(#view-r){display:none!important}
   body.print-report #view-r{display:block!important}
@@ -933,13 +935,19 @@ function repData(y,m,only){
   }
   return units.map(function(u){ return by[u]; }).filter(function(R){ return R.rows.length; });
 }
+/* AM = PM (20 Dec 2026, the owner, Q2): a day whose AM and PM readings are exactly the same, min and max, gets a small
+   muted note on this owner page so a copied reading can be looked at. Screen only (hidden in print); empty, missed and
+   unread slots never count; a corrected reading is already replaced by its correction here. */
+function repSame(a,p){ if(!a||!p||!isRead(a.k)||!isRead(p.k)||a.unread||p.unread||a.empty||p.empty) return false;
+  var n=function(v){ var x=parseFloat(v); return isNaN(x)?null:x; };
+  return n(a.lo)!==null&&n(a.hi)!==null&&n(a.lo)===n(p.lo)&&n(a.hi)===n(p.hi); }
 function repRoom(R,y,m){
   var rows=R.rows.map(function(r){
     var a=repWord(r.am), p=repWord(r.pm), res=a&&p&&a!==p?'AM '+a+' · PM '+p:(a||p);
     var spot=[r.am.spot,r.pm.spot].filter(Boolean).join(' / ');
     var note=[r.am.note?(r.pm.note?'AM: ':'')+r.am.note:'',r.pm.note?(r.am.note?'PM: ':'')+r.pm.note:''].filter(Boolean).join(' · ');
     var bad=repBad(r.am)||repBad(r.pm);
-    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d">'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+(r.am.photo?evThumb('AM',r.am.photo):'')+(r.pm.photo?evThumb('PM',r.pm.photo):'')+'</td><td>'+esc(note)+'</td></tr>';
+    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d"'+(repSame(r.am,r.pm)?' data-ampm':'')+'>'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+(r.am.photo?evThumb('AM',r.am.photo):'')+(r.pm.photo?evThumb('PM',r.pm.photo):'')+'</td><td>'+esc(note)+'</td></tr>';
   }).join('');
   return '<section class="rep-room" data-unit="'+esc(R.u)+'"><h3>'+esc(R.name)+'</h3>'
     +'<p class="rep-sum">'+R.read+' readings · lowest '+(R.lo===null?'–':dpIndoor(R.lo))+' °C · highest '+(R.hi===null?'–':dpIndoor(R.hi))+' °C · '
