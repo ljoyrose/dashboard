@@ -85,7 +85,7 @@ test("Amend shows on every saved slot: one saved just now on this page, and whil
 test('Amend tapped straight after typing over a saved box (no leaving the box first) opens the form @regression', async ({ page, guard }) => {
   const { r } = await savedRound(page, guard, 780);
   await r.mn.fill('12.6');   // still in the box
-  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await expect(r.msg.locator('.tc-min'), 'the form opened on the first tap').toBeVisible();
   await expect(r.msg.locator('.tc-min')).toHaveValue('12.6');
 });
@@ -95,14 +95,14 @@ test('a typed-over number put back to the saved one is withdrawn: Amend opens wi
   await r.mn.fill('12.6'); await r.mn.blur();
   await expect(r.msg).toContainText('12.6 not used');
   await r.mn.fill('0.1'); await r.mn.blur();
-  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await expect(r.msg.locator('.tc-min'), 'never the withdrawn 12.6').toHaveValue('0.1');
 });
 
 test('an amendment kept on the device can still be closed, and the line keeps saying it is not sent yet @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);
   const { r } = await savedRound(page, guard, 780);
-  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await r.msg.locator('.tc-max').fill('0.3');
   await page.unroute(/^https:\/\/script\.google\.com\/macros\//);
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => route.abort());
@@ -123,7 +123,7 @@ test('Amend after the Round moves to another day pre-fills that day\'s own saved
     CD._roundDate = B; go('round', false);
   }, area);
   const pm = page.locator(`.tmsg[data-area="${area}"][data-slot="pm"]`);
-  await pm.getByRole('button', { name: 'Amend', exact: true }).click();
+  await pm.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await expect(pm.locator('.tc-min'), "day B's own pm reading").toHaveValue('21.4');
   await expect(pm.locator('.tc-max')).toHaveValue('23.9');
 });
@@ -132,11 +132,11 @@ test('a typed-over number put back while still in the box is not offered by Amen
   const { r } = await savedRound(page, guard, 780);
   await r.mn.fill('12.6'); await r.mn.blur();   // stored as typed over
   await r.mn.fill('0.1');   // put back, still in the box
-  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await expect(r.msg.locator('.tc-min'), 'never the withdrawn 12.6').toHaveValue('0.1');
   await r.msg.locator('.tc-max').fill('0.4');
   await page.waitForTimeout(200);
-  await expect(r.msg.getByRole('button', { name: 'Amend', exact: true }), 'no second Amend beside the open form').toHaveCount(0);
+  await expect(r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }), 'one Amend, never a second beside the open form').toHaveCount(1);
   await expect(r.msg.locator('.tc-max'), 'what was typed in the form stays').toHaveValue('0.4');
 });
 
@@ -145,6 +145,6 @@ test('going back into a box that only shows the saved number again does not with
   await r.mn.fill('12.6'); await r.mn.blur();
   await expect(r.mn).toHaveValue('0.1');   // the page put the saved number back
   await r.mn.focus();   // back in the box, nothing typed
-  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await expect(r.msg.locator('.tc-min'), 'the typed 12.6 is still offered').toHaveValue('12.6');
 });
