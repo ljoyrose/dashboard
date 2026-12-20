@@ -58,7 +58,9 @@ function openOverMove(fromId, near){
 function moveNote(){ var n=MOVE_NOTE; if(!n) return; var live=n.from&&Date.now()-n.at<1e4, h=document.querySelector('[data-move-host="'+CSS.escape(n.host)+'"]');
  if(!live) MOVE_NOTE=null;
  var u=live?' <button type="button" class="cb" data-move-undo>Undo</button>':'';
- if(h&&!h.querySelector('[data-move-panel]')) h.innerHTML='<p class="mut" data-move-note role="status">'+saveHtml(n.text)+u+'</p>';
+ var card=h&&h.closest('[data-room]'), rs=card&&card.querySelector('[data-awst="'+CSS.escape(n.dog)+'"]');   /* still in that room (Areas): its own reserved line, so no row moves */
+ if(rs){ rs.innerHTML='<span data-move-note>'+saveHtml(n.text)+u+'</span>'; if(!h.querySelector('[data-move-panel]')) h.innerHTML=''; }
+ else if(h&&!h.querySelector('[data-move-panel]')) h.innerHTML='<p class="mut" data-move-note role="status">'+saveHtml(n.text)+u+'</p>';
  else if(!h){ var c=document.querySelector('.dc[data-dog="'+CSS.escape(n.dog)+'"] [data-k="moved"]'); if(c) c.innerHTML=saveHtml(n.text)+u; }
  if(live) setTimeout(moveNote,n.at+10050-Date.now()); }
 async function applyDogMove(dogId, toId, msgEl){

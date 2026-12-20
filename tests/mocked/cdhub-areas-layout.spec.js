@@ -21,7 +21,7 @@ test('Areas: a cabin card shows the code, then its dogs with sex and age, one st
   const dog = card.locator('[data-adog="sub-test-dog-1"]');
   await expect(dog).toContainText('Test Dog One');
   await expect(dog).toContainText('female');
-  await expect(dog.locator(':scope > .mut')).toHaveText(/female · \d+y/);
+  await expect(dog.locator(':scope > .awmeta')).toHaveText(/female · \d+y/);
   const strip = card.locator('[data-strip="area-1"]');
   await expect(strip.locator('select.aacc')).toBeVisible();
   await expect(strip.locator('[data-headcount="area-1"]')).toHaveText(/^1(\/\d+)? dogs?$/);

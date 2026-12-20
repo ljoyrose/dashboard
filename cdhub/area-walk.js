@@ -7,16 +7,29 @@
    sizeName, CD) at call time. */
 var BLDAreaWalk = (function () {
   var styled = 0;
+  /* Row layout agreed with LAYOUT 20 Dec 2026 (rule 9, no layout shift): a 2-column grid, name | Move… (fixed 6.5em, so every
+     row's button lines up); then size (fixed 5.5em, kept when blank) | chip number; then sex · age · litter; then a status
+     line that is always there (20px), so a move's Saving… / Not sent yet never pushes the rows below. Rows 6px apart with a
+     1px line, none after the last; content capped at 40em so Move… stays near the name on a wide screen. Screen only. */
   var CSS = '@media screen{'
-    + '.adog .awid{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 4px 4px}'
+    + '.adogs:has(.awrow){gap:0;margin:0}'
+    + '.adog.awrow{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;column-gap:8px;row-gap:4px;align-items:center;max-width:40em;padding:6px 0;border-bottom:1px solid var(--line)}'
+    + '.adog.awrow:last-child{border-bottom:0}'
+    + '.awrow>.awid,.awrow>.awmeta,.awrow>.awst{grid-column:1/-1;margin:0}'
+    + '.awrow .awname{min-width:0;display:flex}'
+    + '.awrow .awname .dchip{flex:1 1 auto;min-width:0}'
+    + '.awrow .awmove .btn{width:100%;margin:0}'
+    + '.awrow .awst{min-height:20px;line-height:20px}'
+    + '.movepick [data-move-msg]{display:block;min-height:20px}'   /* Saving… fills a line that is already there */
+    + '.awid{display:grid;grid-template-columns:5.5em minmax(0,1fr);column-gap:8px;align-items:baseline}'
     + '.awid .awsz{font-weight:600}'
     /* the owner 20 Dec 2026: the full number, never cut; the last 3 digits bold and larger (the first 6-9 are usually the same).
        House font with fixed-width digits (one font, sizes 14/15/18 only); it may wrap between groups, never hides the end. */
-    + '.awid .awchip{display:inline;font-size:var(--fs-body);font-variant-numeric:tabular-nums;letter-spacing:.02em;overflow-wrap:anywhere}'
+    + '.awid .awchip{min-width:0;font-size:var(--fs-body);font-variant-numeric:tabular-nums;letter-spacing:.02em;overflow-wrap:anywhere}'
     + '.awid .awchip b{font-size:var(--fs-head);font-weight:600}'
     + '.awid .awchip .ricon{width:1em;height:1em;vertical-align:-.125em;margin-right:4px}'
     + '.astrip .awtakes{flex:1 0 100%}'
-    + '}@media print{.adog .awid,.astrip .awtakes{display:none!important}}';
+    + '}@media print{.adog .awid,.adog .awst,.astrip .awtakes{display:none!important}}';
 
   function style() {
     if (styled) return;
@@ -42,13 +55,14 @@ var BLDAreaWalk = (function () {
     var n = ageDays(d.dob, date), lit = d.birthLitter ? (CD.litters || []).filter(function (l) { return l.id === d.birthLitter; })[0] : null;
     var bits = [/^f/i.test(d.sex || '') ? 'female' : /^m/i.test(d.sex || '') ? 'male' : '', n !== null ? ageYM(n) : '', lit ? spG() + ' ' + litName(lit) : ''].filter(Boolean);
     var sz = d.sizeWord ? sizeName(d.sizeWord) : '', ch = chip(d.chip);
-    var id = '<div class="awid" data-awid="' + esc(sid) + '">'
-      + (sz ? '<span class="awsz" data-awsz>' + esc(sz) + '</span>' : '')
+    var id = '<div class="awid" data-awid="' + esc(sid) + '"><span class="awsz" data-awsz>' + esc(sz) + '</span>'   /* blank size keeps its column */
       + (ch ? '<span class="awchip" data-awchip><svg class="ricon" aria-hidden="true"><use href="#i-chip"/></svg><span class="sr">Microchip </span>' + ch + '</span>'
         : '<span class="awchip mut" data-awchip-none>No chip on file</span>')   /* the owner 20 Dec 2026 */
       + '</div>';
-    return '<div class="adog" data-adog="' + esc(sid) + '">' + dogMoveChip(d, aid, sid, 1) + (bits.length ? ' <span class="mut">' + esc(bits.join(' · ')) + '</span>' : '')
-      + ' <button type="button" class="btn quiet" data-move-dog="' + esc(sid) + '" data-from="' + esc(aid) + '">Move\u2026</button>' + id + '</div>';   /* the name opens the card; Move… opens the list (20 Dec 2026) */
+    return '<div class="adog awrow" data-adog="' + esc(sid) + '"><div class="awname">' + dogMoveChip(d, aid, sid, 1) + '</div>'
+      + '<div class="awmove"><button type="button" class="btn quiet" data-move-dog="' + esc(sid) + '" data-from="' + esc(aid) + '">Move\u2026</button></div>'   /* the name opens the card; Move… opens the list (20 Dec 2026) */
+      + id + '<div class="awmeta mut">' + esc(bits.join(' \u00b7 ')) + '</div>'
+      + '<p class="awst mut" data-awst="' + esc(sid) + '" role="status"></p></div>';
   }
 
   /* The round's capacity words for a cabin (index.html pageRound): only once the flap is chosen */

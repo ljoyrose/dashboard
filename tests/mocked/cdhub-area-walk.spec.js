@@ -37,11 +37,11 @@ test('Areas: a dog row shows its size and its chip number in full in groups of t
   await expect(dog.locator('[data-awchip]')).toHaveText('Microchip 900 000 000 000 107');
   await expect(dog.locator('[data-awchip] b')).toHaveText('107');                    // the digits that tell dogs apart
   await expect(dog.locator('[data-awchip] .sr')).toHaveText('Microchip ');          // said to a screen reader, not shown
-  await expect(dog.locator(':scope > .mut')).toHaveText(/female · \d+y/);          // the sex and age line is as before
+  await expect(dog.locator(':scope > .awmeta')).toHaveText(/female · \d+y/);          // the sex and age line is as before
   const two = page.locator('#main [data-adog="sub-test-dog-2"]');
   await expect(two).toBeVisible();
   await expect(two.locator('[data-awchip-none]')).toHaveText('No chip on file');
-  await expect(two.locator('[data-awsz]')).toHaveCount(0);                           // no weight: no size word
+  await expect(two.locator('[data-awsz]')).toHaveText('');                            // no weight: no size word; its column is kept
   await expect(page.locator('#main [data-move-panel]')).toHaveCount(0);
   await dog.getByRole('button', { name: 'Move…' }).click();
   await expect(page.locator('#main [data-move-panel]')).toBeVisible();               // Move… opens the list; the name opens the card
@@ -94,4 +94,38 @@ test('Areas works with no signal: area-walk.js is kept at install, loads before 
   await page.evaluate(() => go('areas'));
   await expect(page.locator('#main [data-room="area-1"]')).toBeVisible();
   expect(await page.evaluate(() => window.__waits)).toBe(0);                          // no "Getting these records ready…"
+});
+
+// Rule 9 (LAYOUT 20 Dec 2026): a status never moves a control. Each row keeps a status line, Move… a fixed column and the
+// size a fixed column, so the name, Move… and the chip number stay put when a move is waiting, and line up row to row.
+test('Areas rows: the name, Move and chip number keep their place when a move status appears, and line up with or without a chip @regression', async ({ page, guard }) => {
+  walkWorld(guard.world);
+  setFile(guard.world, 'BLD-area_access.csv', 'id,area_id,access_type\nax-1,area-1,free\nax-2,area-2,free\n');
+  setFile(guard.world, 'BLD-area_capacity.csv', 'id,area_id,access_type,size_band,max_dogs,from_date,to_date,basis\n'
+    + 'cap-1,area-1,free,medium,3,2026-01-01,,invented\ncap-2,area-2,free,medium,3,2026-01-01,,invented\n');
+  const wt = guard.world.files.find((x) => x.name === 'BLD-weight.csv' && !x.trashed);
+  setFile(guard.world, 'BLD-weight.csv', wt.content.replace(/\s*$/, '\n') + 'sub-test-dog-2,2026-03-01,15.0,kg,,,invented\n');   // a known size, so Test Cabin B has a place
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'queued', id: 'occ-1' } }) }));
+  await page.addInitScript(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/AKfyTEST_only_123/exec'); localStorage.setItem('cdhub.sink.code', 'test-code-1'); });
+  for (const w of [390, 780]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    if (w === 390) await HUBS.cdhub.open(page, guard);
+    await page.evaluate(() => go('areas'));
+    const room = page.locator('#main [data-room="area-1"]');
+    await expect(room.locator('[data-adog]').first()).toBeVisible();
+    const boxes = () => page.locator('#main').evaluate((c) => [...c.querySelectorAll('[data-adog]')].map((r) => ['[data-dog-open]', '[data-move-dog]', '[data-awchip],[data-awchip-none]', '[data-awsz]']
+      .map((s) => { const b = r.querySelector(s).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top + scrollY), Math.round(b.width)]; })));   // page, not screen, position
+    const before = await boxes();
+    expect(before.length).toBeGreaterThan(1);
+    for (const r of before) {                                                          // Move… and the size/chip columns line up row to row
+      expect(r[1][0]).toBe(before[0][1][0]); expect(r[1][2]).toBe(before[0][1][2]);
+      expect(r[2][0]).toBe(before[0][2][0]); expect(r[3][0]).toBe(before[0][3][0]);
+    }
+    if (w === 780) break;
+    await room.locator('[data-adog="sub-test-dog-1"] [data-move-dog]').click();
+    await page.locator('#main [data-move-panel] [data-move-to="area-2"]').click();
+    const st = room.locator('[data-awst="sub-test-dog-1"]');
+    await expect(st).toHaveText('Sent, waiting for approval');                         // in the row's own line
+    expect(await boxes()).toEqual(before);                                             // nothing moved
+  }
 });
