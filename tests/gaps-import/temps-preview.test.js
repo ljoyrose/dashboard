@@ -37,3 +37,13 @@ test('Temperatures preview: a row not sent yet says it is kept on this device', 
   assert.match(G.previewHtml(v, p), /kept on this device/);
   assert.doesNotMatch(G.previewHtml(v, p), /phone/);
 });
+
+test('Temperatures preview: a row marked empty that also has temperatures shows both, as both are saved @regression', () => {
+  const p = G.plan(v, HEAD + '2026-12-18,T1,,overnight,12,14,yes,,,\r\n');
+  assert.equal(cells(G.previewHtml(v, p))[0][2], '12.0–14.0 · Empty');
+});
+
+test('Temperatures preview: a row not checked yet (not filled in, or refused) still shows a one-thermometer room once @regression', () => {
+  const p = G.plan(v, HEAD + '2026-12-18,T1,T1,overnight,,,,,,\r\n2026-12-25,T1,T1,overnight,18,20,,,,\r\n2026-12-18,T2,Floor,day,,,,,,\r\n');
+  assert.deepEqual(cells(G.previewHtml(v, p)).map((c) => c[3]), ['T1', 'T1', 'T2 · Floor']);
+});
