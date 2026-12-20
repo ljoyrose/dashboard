@@ -153,3 +153,22 @@ test('a proof photo keeps its own status when another photo is queued before its
   await page.locator('[data-proof-for="prescription"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send (keep this page open: this device could not store it).');
 });
+
+// A Done photo chosen earlier whose store failed, or one still being stored, never reads "kept on this phone".
+test('the Done line says kept on this phone only for photos that are stored @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const out = await page.evaluate(() => {
+    const day = todayLondon(), r = {};
+    window.pqPut = () => new Promise(() => {});   // the write after Done is still running
+    EV_PICK['job-a'] = [{ fields: {}, poId: 'pq-a' }]; PQ.push({ id: 'pq-a', hold: 1, mem: true, key: 'job-a|' + day });   // chosen earlier, store failed
+    r.failed = evAfter('job-a', day, [], ['rid-a']);
+    EV_PICK['job-b'] = [{ fields: {}, poId: 'pq-b' }]; PQ.push({ id: 'pq-b', hold: 1, mem: false, key: 'job-b|' + day });   // chosen earlier, stored
+    r.stored = evAfter('job-b', day, [], ['rid-b']);
+    EV_PICK['job-c'] = [{ fields: {} }];   // chosen with no stored job yet: its store starts now
+    r.pending = evAfter('job-c', day, [], ['rid-c']);
+    return r;
+  });
+  expect(out.failed).toBe(' 1 photo waiting to send (keep this page open: this device could not store it).');
+  expect(out.stored).toBe(' 1 photo kept on this phone: it goes with the save.');
+  expect(out.pending).toBe(' 1 photo on its way.');
+});
