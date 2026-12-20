@@ -386,10 +386,6 @@
    "Kept on this phone: do not type again.",
    "removed: kept aside on this phone, not sent."
   ],
-  "cdhub/staff/lib/scan.js": [
-   "No camera found on this phone.",
-   "This phone cannot use the camera here."
-  ],
   "cdhub/staff/lib/screens.js": [
    "Tap Moved for any"
   ],
