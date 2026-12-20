@@ -152,12 +152,20 @@
     }
   }
   /** The script's repeat guard plus the day: the script only guards a short window, history needs the day too. */
+  /* SAVE AUDIT H1 (17 Dec 2026): a table whose script key is its id alone (medicines given, courses, batches,
+     prescriptions, diets, feeding) has no repeat guard, so a re-imported row is matched on every template column. */
+  function whole(t) { return !t.dupKey.length || (t.dupKey.length === 1 && t.dupKey[0] === 'id'); }
+  var STAMPED = { given_by: 1 };   // the script may write its own value over these (Specs.gs stamp), so a file's never matches
   function dupCols(t) {
+    if (whole(t)) return fields(t).filter(function (f) { return !STAMPED[f.name]; }).map(function (f) { return f.name; });
     var k = t.dupKey.filter(function (c) { return c !== 'id'; }), dated = function (c) { return t.input[c] && /date/.test(t.input[c].type); };
     if (!k.some(dated)) { var d = Object.keys(t.input).filter(dated)[0]; if (d) k.push(d); }
     return k;
   }
-  function dupOf(t, f) { return dupCols(t).map(function (k) { var x = String(f[k] == null ? '' : f[k]); return t.input[k] && /date/.test(t.input[k].type) ? x.slice(0, 10) : x; }).join('|'); }
+  function dupOf(t, f, cols) {   // a whole-row match keeps a datetime's time: two doses on one day are two records
+    var w = whole(t);
+    return (cols || dupCols(t)).map(function (k) { var x = String(f[k] == null ? '' : f[k]).trim(), ty = t.input[k] && t.input[k].type; return ty === 'date' || (!w && /date/.test(ty)) ? x.slice(0, 10) : x; }).join('|');
+  }
 
   /** {key, rows, error, off}: error = nothing can be imported (the heading, approval or a switch); rows = every data row. */
   function check(spec, key, text, ctx) {
@@ -182,9 +190,9 @@
     var queued = classOf(key) === 'IMPORT_PENDING';
     if (t.pending && !queued) out.error = 'These records wait for approval: they are not imported here. Nothing was saved.';
     else if (ctx.isOn && ctx.isOn(key) === false) out.off = 'Not switched on yet: nothing will be saved.';
-    var have = {}, seen = {}, dupOn = t.dupKey.length && !(t.dupKey.length === 1 && t.dupKey[0] === 'id');
+    var have = {}, seen = {}, dc = dupCols(t);
     // a correction's content is on file too: an exported file (no corrects_id column) reads back as already there
-    if (dupOn) (ctx.existing || []).forEach(function (r) { have[dupOf(t, r)] = 1; if (r.corrects_id) have[dupOf(t, Object.assign({}, r, { corrects_id: '' }))] = 1; });
+    (ctx.existing || []).forEach(function (r) { have[dupOf(t, r, dc)] = 1; if (r.corrects_id) have[dupOf(t, Object.assign({}, r, { corrects_id: '' }), dc)] = 1; });
     var fs = fields(t), today = ctx.today || new Date().toISOString().slice(0, 10), find = ctx.find || {};
     data.forEach(function (r, n) {
       var get = function (c) { return fixed[c] && cols[c] == null ? fixed[c] : cols[c] == null ? '' : String(r[cols[c]] == null ? '' : r[cols[c]]).trim(); };
@@ -227,10 +235,11 @@
       // a time more than 7 days back is a warning on save (Validate.gs PERIOD_MAX_AGE_HOURS): history is why we import
       var weekAgo = new Date(Date.parse(today + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10);
       if (fs.some(function (f) { return f.def.type === 'datetime' && x.fields[f.name] && x.fields[f.name].slice(0, 10) < weekAgo; })) x.fields.confirm_unusual = 'yes';
-      var dk = dupOn ? dupOf(t, x.fields) : '';
-      if (dupOn && have[dk]) { x.state = 'have'; x.why = 'already on file'; return; }
-      if (dupOn && seen[dk]) { x.why = 'repeated in this file (row ' + seen[dk] + ')'; return; }
-      if (dupOn) seen[dk] = x.line;
+      var dk = dupOf(t, x.fields, dc);
+      if (have[dk]) { x.state = 'have'; x.why = 'already on file'; return; }
+      if (seen[dk] && !whole(t)) { x.why = 'repeated in this file (row ' + seen[dk] + ')'; return; }
+      if (seen[dk]) { x.same = seen[dk]; out.same = (out.same || 0) + 1; }   // two doses on one day can be real: flagged, not blocked
+      else seen[dk] = x.line;
       x.state = 'ready';
     });
     if (queued && !out.off) {
