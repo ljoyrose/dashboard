@@ -665,7 +665,11 @@ function thermoNeeded(aid,day){
   var T=window.BLDThermometer; if(!T||!THERMOS.length) return true;
   return THERMOS.some(function(t){ return t.area_id===aid&&T.neededOn(t,day,REQ); });
 }
+/* #room=<area id>&back=/<hub route>: one room's history, Back returns to where it was opened (owner OK 20 Dec 2026) */
+function hashArg(k){ var m=new RegExp('[#&]'+k+'=([^&]*)').exec(location.hash||''); try{ return m?decodeURIComponent(m[1]):''; }catch(e){ return ''; } }
+var ONLY_ROOM=hashArg('room'), BACK_TO=/^\/[\w\/.-]*$/.test(hashArg('back'))?hashArg('back'):'';
 function areasInWalk(extra){
+  if(ONLY_ROOM) return [ONLY_ROOM];
   var ids={};
   Object.keys(AREA_NAMES).forEach(function(id){ if(!isRetired(id)) ids[id]=1; });
   (extra||[]).forEach(function(id){ if(id) ids[id]=1; });
@@ -848,7 +852,9 @@ function areaStatus(isoDate){
 function areaStatusNow(isoDate){
   var dayAreas=AREA_DAYS[isoDate];
   if(!dayAreas||!Object.keys(dayAreas).length)return'';
-  var st=Object.keys(dayAreas).map(function(aid){ return areaStatusForArea(dayAreas[aid],isoDate,aid); });
+  var ids=Object.keys(dayAreas).filter(function(aid){ return !ONLY_ROOM||unitArea(aid)===ONLY_ROOM; });   /* one room: only its readings colour a day */
+  if(!ids.length) return '';   /* that room has no reading that day: never painted as in limit */
+  var st=ids.map(function(aid){ return areaStatusForArea(dayAreas[aid],isoDate,aid); });
   return st.indexOf('flag')>=0?'flag':st.indexOf('warn')>=0?'warn':'ok';
 }
 /* ---- Month report (the owner 20 Nov 2026): one month, all rooms or one, ready to save as a PDF (the browser's own
@@ -1100,12 +1106,8 @@ function buildMonthCards(y){
 /* a room name opens that room in the CD Hub (1 Dec 2026, no dead ends); a room no longer in use stays plain text */
 function roomA(x,day){ return x.aid&&roomInUse(x.aid,day)?'<a class="rlink" href="./index.html#/areas/'+encodeURIComponent(x.aid)+'" data-room-link="'+esc(x.aid)+'">'+esc(x.name)+'</a>':esc(x.name); }
 var ADD_ON_ROUND='<a class="btn" href="./index.html#/round" data-add-reading>Add a reading on The round</a>';
-/* ?area=<id> (Areas "Temperature history", 20 Dec 2026): The round view shows that cabin only, with an All rooms link */
-var AREA_ONLY=(function(){ try{ return new URLSearchParams(location.search).get('area')||''; }catch(e){ return ''; } })();
 function buildRound(dateStr){
-  var rooms=dayRooms(dateStr), only='';
-  if(AREA_ONLY){ var all=rooms; rooms=all.filter(function(x){ return x.aid===AREA_ONLY; });
-    only='<p class="sub" data-area-only="'+esc(AREA_ONLY)+'">Showing '+esc(rooms.length?rooms[0].name:'this room')+' only \u00b7 <a href="./history.html" data-all-rooms>All rooms</a></p>'; }
+  var rooms=dayRooms(dateStr);
   var dateInput='<div class="rdate"><label for="rdate">Date</label><input id="rdate" type="date" value="'+esc(dateStr)+'" onchange="setRoundDate(this.value)"></div>';
   var tiles='<div class="rtiles">'+rooms.map(function(x){
     return '<div class="rtile"><div class="rn">'+roomA(x,dateStr)+'</div><div class="rs">'+slotHtml('AM',x.am)+'</div><div class="rs">'+slotHtml('PM',x.pm)+'</div></div>';
@@ -1118,7 +1120,7 @@ function buildRound(dateStr){
     ?'<div class="rscroll" tabindex="0" role="region" aria-label="Indoor temperatures in degrees C"><table class="rtable"><thead><tr><th>Room</th><th>AM min</th><th>AM max</th><th>PM min</th><th>PM max</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     :'<p class="sub">No readings for this date.</p>'+ADD_ON_ROUND;
   var out=outsideLine(dateStr);
-  return dateInput+only
+  return dateInput
     +'<section class="sec"><h3>Indoors °C</h3>'+(rooms.length?tiles:'')+table+'</section>'
     +'<section class="sec"><h3>Outside</h3><p class="oline">'+esc(out||'No outside reading')+'</p></section>';
 }
@@ -1193,6 +1195,7 @@ function renderPage(){
       +'<button class="vt-btn on" data-vm="outdoor" onclick="setViewMode(\'outdoor\')">Outdoor temps</button>'
       +'<button class="vt-btn" data-vm="compliance" onclick="setViewMode(\'compliance\')">Compliance</button>'
       +'</div>':'')
+    +(ONLY_ROOM?'<p data-only-room>Showing <b>'+esc(areaName(ONLY_ROOM))+'</b> only \u00b7 <a href="./history.html">Show all rooms</a></p>':'')
     +'<div id="legend-wrap">'+legend()+'</div>'
     +'<div class="yr-row">'
     +yearButtons()
@@ -1204,7 +1207,7 @@ function renderPage(){
     +'<button class="tab" onclick="setView(\'b\',this)">Year strip</button>'
     +'<button class="tab" onclick="setView(\'c\',this)">Month cards</button>'
     +'<button class="tab" id="tabReport" onclick="setView(\'r\',this)">Report</button>'
-    +'<a class="btn" href="./index.html#/round">Back to the round</a>'
+    +(BACK_TO?'<a class="btn" href="./index.html#'+esc(BACK_TO)+'" data-back>Back</a>':'<a class="btn" href="./index.html#/round">Back to the round</a>')
     +'<button class="btn" type="button" data-rp-open onclick="TempsReport.open()">Print / PDF</button>'
     +'</div>'
     +'<div id="view-d" class="view on">'+buildRound(ROUND_DATE)+'</div>'

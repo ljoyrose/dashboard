@@ -1,6 +1,6 @@
 // Areas exits (MASTER 20 Dec 2026, from the Areas usability audit): every way out of Areas comes back to the same place.
-// "Add reading" opens The round at that cabin; "Temperature history" opens that cabin's readings (history.html?area=…, with an
-// All rooms link). Back from either returns to Areas at the scroll it was left at. Invented rows only; nothing live.
+// "Add reading" opens The round at that cabin; "Temperature history" opens that cabin's readings (history.html#room=…).
+// The device Back from either returns to Areas at the scroll it was left at. Invented rows only; nothing live.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 
 async function areasScrolled(page, guard, aid) {
@@ -32,13 +32,11 @@ test('Areas: Back from Add reading returns to Areas at the same scroll position 
   await backAt(page, y);
 });
 
-test('Areas: Temperature history opens that cabin\'s readings with an All rooms link; Back returns to Areas at the same scroll @regression', async ({ page, guard }) => {
+test('Areas: device Back from a cabin Temperature history returns to Areas at the same scroll @regression', async ({ page, guard }) => {
   await page.route(/https:\/\/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export\?/, (route) => route.fulfill({ status: 200, contentType: 'text/csv', body: 'date,time,room,temp\n' }));
   const { link, y } = await areasScrolled(page, guard, 'area-2');
   await link('Temperature history').click();
-  await expect(page).toHaveURL(/history\.html\?area=area-2/);
-  await expect(page.locator('[data-area-only="area-2"]')).toContainText('only');
-  await expect(page.getByRole('link', { name: 'All rooms' })).toHaveAttribute('href', './history.html');
-  await page.locator('header #hubBack').click();                                       // the page's own Back
+  await expect(page).toHaveURL(/history\.html#room=area-2/);
+  await page.goBack();                                                                 // the device Back: a whole page load
   await backAt(page, y);
 });
