@@ -428,9 +428,10 @@
     return { ratio: Math.max(0, Math.min(1, parts.reduce(function (s, n) { return s + n; }, 0) / parts.length)), weight: (max || 0) + gates };
   }
   function ringSlot(colour, from, to, ratio, stroke) {
-    var rad = 36;
-    var out = '<path data-bb-slot="' + colour + '" d="' + arc(42, rad, from, to) + '" fill="none" stroke-width="6" style="stroke:var(--hov)"/>';
-    if (ratio > 0) out += '<path data-bb-fill="' + colour + '" d="' + arc(42, rad, from, from + (to - from) * ratio) + '" fill="none" stroke-width="6" style="stroke:' + stroke + '"/>';
+    var rad = 36, sw = 4;
+    /* Round caps, so each slice ends in a curve rather than a flat cut. The path is inset far enough that the caps still leave a white gap. */
+    var out = '<path data-bb-slot="' + colour + '" d="' + arc(42, rad, from, to) + '" fill="none" stroke-width="' + sw + '" stroke-linecap="round" style="stroke:var(--hov)"/>';
+    if (ratio > 0) out += '<path data-bb-fill="' + colour + '" d="' + arc(42, rad, from, from + (to - from) * ratio) + '" fill="none" stroke-width="' + sw + '" stroke-linecap="round" style="stroke:' + stroke + '"/>';
     return out;
   }
   /** The score ring round the photo. Six slices whenever any section has a rainbow colour. */
@@ -442,7 +443,8 @@
     var out = '<circle cx="42" cy="42" r="42" fill="var(--card)"/>';
     RAINBOW.forEach(function (colour, n) {
       var mine = sortBands(bands).filter(function (b) { return t(b.kind) !== 'status' && rainbowSlot(b.colour) === colour; });
-      var from = n * slot - shift + 1, to = (n + 1) * slot - shift - 1;
+      /* 5 degrees each side: the round cap reaches back about 3 degrees, and a white gap remains. */
+      var from = n * slot - shift + 5, to = (n + 1) * slot - shift - 5;
       var score = mine.length ? bandScore(r, mine) : null;
       /* No section for this colour: paint the whole slice in the rainbow colour. It is part of the circle, not a missing score. */
       var ratio = mine.length ? (score ? score.ratio : 0) : 1;

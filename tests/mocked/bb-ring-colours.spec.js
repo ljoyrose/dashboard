@@ -63,6 +63,11 @@ for (const w of [390, 1280]) {
       const half = await part.evaluate(ringFacts);
       expect(got.fills).toEqual(['red', 'orange', 'yellow', 'green', 'blue', 'purple']);
       expect(got.slots.map((s) => s.colour)).toEqual(['red', 'orange', 'yellow', 'green', 'blue', 'purple']);
+      const stroke = await full.evaluate((svg) => {
+        const p = svg.querySelector('[data-bb-fill="red"]');
+        return { width: p.getAttribute('stroke-width'), cap: p.getAttribute('stroke-linecap') };
+      });
+      expect(stroke, 'option I: a thinner round outline').toEqual({ width: '4', cap: 'round' });
       const red = got.slots[0], green = got.slots[3], purple = got.slots[5];
       expect(red.x, 'red starts left of 12 o\'clock').toBeLessThan(42);
       expect(red.x2, 'red ends right of 12 o\'clock').toBeGreaterThan(42);
