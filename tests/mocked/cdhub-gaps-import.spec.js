@@ -181,6 +181,18 @@ test('Import missing records, Temperatures: readings go through the readings imp
   await expect(page.locator('[data-gaps-preview] thead')).toContainText('max');
   await expect(page.locator('[data-gaps-preview]')).not.toContainText('Who or where');
   expect(await counts(page)).toEqual({ ready: 2, have: 1, blank: 1, bad: 1 });
+  // the values are checked before Import; a one-thermometer room shows its code once (owner, 20 Dec 2026)
+  const tr = page.locator('.gaps-t tbody tr');
+  await expect(tr.nth(0).locator('td')).toHaveText([/\d/, /\d{1,2} \w{3} \d{4}/, 'Room 1', '', 'overnight', '15', '20', '', '', 'ready']);
+  await expect(tr.nth(3).locator('td').nth(5)).toHaveText('16.5');
+  await expect(tr.nth(3).locator('td').nth(6)).toHaveText('22');
+  await expect(tr.nth(3).locator('td').nth(8)).toHaveText('Heater on');
+  for (const width of [390, 600, 780, 840]) {   // below 900 px each row is a line, with no sideways scroll
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator('.gaps-t thead')).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator('[data-gaps-go]').click();
   await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 2, not saved 0.');
   const ps = await page.evaluate((d) => [isoAt(d, '00'), isoAt(d, '12')], day(2));
@@ -500,7 +512,8 @@ test('Import & export, one Choose a CSV file: a temperatures sheet with a title 
   await expect(heads).toHaveText(['Row', 'date', 'room', 'thermometer', 'slot', 'min', 'max', 'room_empty', 'note', 'status']);
   await expect(page.locator('[data-gaps-preview] tr[data-state="ready"]')).toContainText('15.5');
   await expect(page.locator('[data-gaps-preview] tr[data-state="ready"]')).toContainText('20.0');
-  await expect(page.locator('[data-gaps-preview] tr[data-state="ready"]')).toContainText('Thermo 1');
+  await expect(page.locator('[data-gaps-preview] tr[data-state="ready"]')).toContainText('Room 1');
+  await expect(page.locator('[data-gaps-preview] tr[data-state="ready"]')).not.toContainText('Thermo 1');
   await expect(page.locator('[data-imp-unknown]')).toBeHidden();
   expect(bodies).toEqual([]);
   await page.locator('[data-gaps-go]').click();

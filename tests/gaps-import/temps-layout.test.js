@@ -48,7 +48,7 @@ test('the temperatures preview shows date, room, thermometer, slot, min, max, ro
   assert.doesNotMatch(html, /<th>What<\/th>/);
   assert.match(html, /15\.5/);
   assert.match(html, /20\.0/);
-  assert.match(html, /TEST thermo/);
+  assert.match(html, /TEST-R1/);
   assert.match(html, />PM</);
 });
 
@@ -67,7 +67,7 @@ test('a ready row named only by ids shows those ids in the preview', () => {
   assert.equal(temps.rows[0].state, 'ready');
   const tempsHtml = G.previewHtml(v, temps);
   assert.match(tempsHtml, /TEST-R1/);
-  assert.match(tempsHtml, /TEST-T1/);
+  assert.match(tempsHtml, /<th>thermometer<\/th>/);
   const types = [{ id: 'TEST-J1', type_key: 'test_room_clean', label: 'TEST room cleaned', target: 'area', active: 'true', effective_from: '2020-01-01', every_days: '1' }];
   const daily = G.plan(Object.assign({}, v, { types }), 'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id\n10/11/2026,,,,,done,,test_room_clean,TEST-R1,,\n');
   assert.equal(daily.rows[0].state, 'ready');

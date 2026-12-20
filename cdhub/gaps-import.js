@@ -247,21 +247,23 @@
     var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
     var lines = ['date,room,thermometer,slot,min,max,room_empty,note'];
     tab.rows.forEach(function (r, i) {
-      var x = { line: tab.first + i, date: get(r, 'date'), what: get(r, 'thermometer') || 'Room', who: get(r, 'room'), word: get(r, 'slot'), state: 'bad', why: '', cells: cellsOf(tab, r) };
+      var x = { line: tab.first + i, date: get(r, 'date'), what: get(r, 'thermometer') || 'Room', who: get(r, 'room'), word: get(r, 'slot'), state: 'bad', why: '', cells: cellsOf(tab, r), temps: 1 };
       out.push(x);
       if (!x.date || (!get(r, 'min') && !get(r, 'max') && !get(r, 'room_empty'))) { x.state = 'blank'; x.why = 'not filled in'; return; }
       sent.push(x);
       lines.push([get(r, 'date'), get(r, 'room_id') || get(r, 'room'), get(r, 'thermometer_id') || get(r, 'thermometer'), get(r, 'slot'), get(r, 'min'), get(r, 'max'), get(r, 'room_empty'), get(r, 'note')].map(q).join(','));
     });
-    if (!sent.length) return out;
+    if (!sent.length) { out.forEach(function (x) { x.thermoShow = thermoShown(v, x); }); return out; }
     I.parse({ today: v.today, nowHour: v.nowHour != null ? v.nowHour : londonHour(), areas: v.tempAreas, thermos: v.thermos, readings: v.readings, londonIso: v.isoAt }, lines.join('\r\n') + '\r\n').forEach(function (p, k) {
       var x = sent[k]; if (!x) return;
-      x.iso = p.iso; if (p.roomCode) x.who = p.roomCode; if (p.thermoName) x.what = p.thermoName;
+      x.iso = p.iso;
+      if (p.roomCode) x.who = p.roomCode; if (p.thermoName) x.what = p.thermoName;
       if (p.hh) x.word = p.hh === '00' ? 'Overnight' : 'Day';
       if (p.ok) { x.state = 'ready'; x.table = 'area_reading'; x.action = 'add'; x.fields = I.fields(p); x.rid = I.requestId(p); }
       else if (/^already recorded/.test(p.why)) { x.state = 'have'; x.why = 'already on file'; }
       else x.why = p.why;
     });
+    out.forEach(function (x) { x.thermoShow = thermoShown(v, x); });
     return out;
   }
 
@@ -366,8 +368,19 @@
   }
   var ID_OF = { job: ['job_key'], room: ['room_id', 'area_id'], dog: ['dog_id', 'subject_id'], litter: ['litter_id'], item: ['item_id'], thermometer: ['thermometer_id'] };
   var TARGET_COL = { room: 'room', area: 'room', dog: 'dog', subject: 'dog', litter: 'litter', item: 'item', items: 'item' };
+  /* A room's only thermometer is left blank: its code would repeat the room (owner, 20 Dec 2026). An unknown one, or one of several, stays. */
+  function thermoShown(v, x) {
+    var th = x.cells ? (x.cells.thermometer_id || x.cells.thermometer || '') : '';
+    if (!th) return '';
+    var room = x.cells ? (x.cells.room_id || x.cells.room || '') : '';
+    var a = (v.tempAreas || []).filter(function (a) { return [a.code, a.label, a.id].some(function (k) { return k && low(k) === low(room); }); })[0];
+    var mine = a ? (v.thermos || []).filter(function (h) { return h.area_id === a.id; }) : [];
+    if (mine.length === 1 && (low(mine[0].name) === low(th) || low(mine[0].id) === low(th))) return '';
+    return th;
+  }
   function cellText(v, x, col) {
     var raw = x.cells && x.cells[col] != null ? x.cells[col] : '';
+    if (x.temps && col === 'thermometer') return x.thermoShow != null ? x.thermoShow : (x.cells && (x.cells.thermometer_id || x.cells.thermometer)) || '';
     if (!raw && ID_OF[col] && x.cells) ID_OF[col].some(function (k) { if (x.cells[k]) { raw = x.cells[k]; return true; } return false; });
     if (!raw && x.cells && x.cells.target_id && TARGET_COL[low(x.cells.target_kind)] === col) raw = x.cells.target_id;
     if ((col === 'date' || col === 'done_on') && x.iso) return v.dmy ? v.dmy(x.iso) : x.iso;
@@ -385,9 +398,10 @@
     return '<p data-gaps-kind="' + p.kind + '"><b>' + e(p.name) + '</b> · ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' checked. Nothing is saved until you press Import.</p>'
       + '<ul class="gaps-n" data-gaps-counts><li data-n="ready">To import: <b>' + n.ready + '</b></li><li data-n="have">Already on file: <b>' + n.have + '</b></li>'
       + '<li data-n="blank">Not filled in: <b>' + n.blank + '</b></li><li data-n="bad">Problem: <b>' + n.bad + '</b>' + (why ? ' <span class="mut" data-gaps-why>(' + e(why) + ')</span>' : '') + '</li></ul>'
+      + '<style>@media(max-width:899.98px){.gaps-t thead{display:none}.gaps-t tr{display:flex;flex-wrap:wrap;gap:2px 10px;padding:6px 0;border-top:1px solid var(--line)}.gaps-t td{padding:0;overflow-wrap:anywhere}.gaps-t td:empty{display:none}.gaps-t td:first-child::before{content:"Row "}}</style>'
       + '<div class="scroll"><table class="jcal-imp-t gaps-t"><thead><tr><th>Row</th>' + cols.map(function (c) { return '<th>' + e(c) + '</th>'; }).join('') + '<th>status</th></tr></thead><tbody>'
       + shown.map(function (x) {
-        var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? (x.why || 'already on file') : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'kept' ? 'not sent yet (kept on this phone)' : '<span class="warn">' + e(x.why) + '</span>';
+        var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? (x.why || 'already on file') : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'kept' ? 'not sent yet (kept on this device)' : '<span class="warn">' + e(x.why) + '</span>';
         return '<tr data-state="' + x.state + '"><td>' + x.line + '</td>' + cols.map(function (c) { return '<td>' + e(cellText(v, x, c)) + '</td>'; }).join('') + '<td>' + (x.state === 'bad' ? st : e(st)) + '</td></tr>';
       }).join('') + '</tbody></table></div>'
       + (shown.length < rows.length ? '<p data-gaps-more>' + (rows.length - shown.length) + ' more rows checked and not shown.</p>' : '')
