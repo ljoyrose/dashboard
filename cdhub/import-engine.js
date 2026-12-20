@@ -30,6 +30,7 @@
     IMPORT_PENDING: ['person', 'household', 'household_member', 'subject_owner', 'sale', 'occupancy_out'],
     HOLD: [],   // a table that waits for approval and is not imported until the owner says
     NEVER: ['code_vaults', 'qr_tag', 'credential', 'credential_version',                          // secrets
+      'duty_assignment', 'leave',                                                                  // rota and health: entered on the Rota page
       'field_visibility',                                                                          // privacy: ask the owner first
       'area_link', 'breeding_rule', 'check_field', 'check_setting', 'check_type', 'requirement',    // rules and settings
       'retention_setting', 'score_band', 'score_criterion', 'score_point', 'score_scheme', 'subject_status', 'thermometer',

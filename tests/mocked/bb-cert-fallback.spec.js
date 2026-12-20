@@ -76,3 +76,39 @@ test('each result line with a certificate has View beside Open, and Open shows C
   await line.getByRole('button', { name: 'Open' }).click();
   await expect(page.locator('[data-bb-cert] [data-bb-cert-other]')).toHaveText(/^Certificate 13 Aug 2026 View$/);
 });
+
+// IN-PAGE VIEWER (20 Dec 2026): View on a certificate opens the file over the page, read with the signed-in token, so a phone does not
+// leave the hub for Drive. No new tab; the link stays as the fallback if the file cannot be read.
+const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+async function toCertLine(page, before) {
+  await open(page);
+  if (before) await before();
+  await certRows(page, [{ clg: 'clg-a', dog: DOG, on: '2026-08-13' }]);
+  await page.evaluate((d) => {
+    T['BLD-fit_to_breed.csv'] = (T['BLD-fit_to_breed.csv'] || []).concat([{ id: 'ftb-new', subject_id: d, handling_finding: 'tolerant', assessed_on: '2026-08-13' }]);
+    history.replaceState(null, '', '#/breed/score.' + d); go('breed/score.' + d, false);
+  }, DOG);
+  const band = page.locator('details.bb-band', { hasText: 'Handling' });
+  await band.locator('summary').first().click();
+  const line = band.locator('.bb-line', { hasText: 'Handling' });
+  if (!(await line.first().isVisible())) await band.locator('details summary', { hasText: 'Show done' }).first().click();
+  return line.locator('a[data-bb-cert-view]');
+}
+test('View on a certificate shows the picture over the page, with no new tab @regression', async ({ page, context }) => {
+  await page.route('**/files/DRIVEcertclga*', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
+  const view = await toCertLine(page);
+  await expect(view).toHaveAttribute('data-bb-viewfile', 'DRIVEcertclga');
+  const pages = context.pages().length;
+  await view.click();
+  await expect(page.locator('[data-fv] img[data-fv-img]')).toBeVisible();
+  expect(context.pages().length).toBe(pages);
+  await page.locator('[data-fv-close]').click();
+  await expect(page.locator('[data-fv]')).toHaveCount(0);
+});
+test('when the viewer cannot read the file (no token, no connection) View opens the Drive address in a new tab, as before @regression', async ({ page }) => {
+  const view = await toCertLine(page, () => page.evaluate(() => { window.bbViewFile = () => Promise.reject(new Error('no token')); }));
+  await page.evaluate(() => { document.querySelector('a[data-bb-viewfile]').setAttribute('href', 'about:blank#DRIVEcertclga'); });
+  const [popup] = await Promise.all([page.waitForEvent('popup'), view.click()]);
+  expect(popup.url()).toContain('about:blank');
+  await expect(page.locator('[data-fv]')).toHaveCount(0);
+});

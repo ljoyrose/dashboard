@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Reading the switch from the tables list must not turn set-up saving on when the table is off | "a table switched off in the tables list still says set-up saving is not on" (tests/mocked/bb-setup-forms.spec.js) |

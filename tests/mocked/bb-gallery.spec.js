@@ -61,13 +61,13 @@ test('the Breed Better animal view shows the dog card Photos below the scores, a
   expect(after).toBe(true);
   const g = part.locator('details.gal');
   await expect(g.locator('> summary')).toHaveText('Photos (2)');
-  await expect(page.locator('#bbRoot .bb-dhead .bb-dpic img')).toHaveAttribute('data-photo-id', DRIVES[0]);
+  await expect(page.locator('#bbRoot .bb-dhead .bb-ph-big .bb-pic img')).toHaveAttribute('data-photo-id', DRIVES[0]);
   await g.locator('> summary').click();
   await expect(g.locator('.gi[data-file="fil-1"] img.galph')).toHaveAttribute('data-loaded', /.*/);
   await g.locator('.gi[data-file="fil-1"] [data-gal-main]').click();
   await expect(g.locator('[data-gal-msg]')).toContainText('Saved');
   expect(sent.filter((b) => b.action === 'link_add' && b.fields && b.fields.role === 'main' && b.fields.to_id === 'fil-1')).toHaveLength(1);
-  await expect(page.locator('#bbRoot .bb-dhead .bb-dpic img')).toHaveAttribute('data-photo-id', DRIVES[1]);
+  await expect(page.locator('#bbRoot .bb-dhead .bb-ph-big .bb-pic img')).toHaveAttribute('data-photo-id', DRIVES[1]);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(wide).toBe(true);
 });
