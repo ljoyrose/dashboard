@@ -358,7 +358,7 @@
       + '<style>@media(max-width:899.98px){.gaps-t thead{display:none}.gaps-t tr{display:flex;flex-wrap:wrap;gap:2px 10px;padding:6px 0;border-top:1px solid var(--line)}.gaps-t td{padding:0;overflow-wrap:anywhere}.gaps-t td:empty{display:none}.gaps-t td:first-child::before{content:"Row "}}</style>'
       + '<div class="scroll"><table class="jcal-imp-t gaps-t"><thead><tr><th>Row</th><th>Date</th><th>What</th><th>Who or where</th><th></th><th></th></tr></thead><tbody>'
       + shown.map(function (x) {
-        var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? (x.why || 'already on file') : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'kept' ? 'not sent yet (kept on this device)' : '<span class="warn">' + e(x.why) + '</span>';
+        var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? (x.why || 'already on file') : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'waits' ? 'waiting for your approval' : x.state === 'kept' ? 'not sent yet (kept on this device)' : '<span class="warn">' + e(x.why) + '</span>';
         return '<tr data-state="' + x.state + '"><td>' + x.line + '</td><td>' + e(x.iso ? (v.dmy ? v.dmy(x.iso) : x.iso) : x.date) + '</td><td>' + e(x.what) + '</td><td>' + e(x.who) + '</td><td>' + e(WORD[OUTCOME[low(x.word)]] || x.word) + '</td><td>' + (x.state === 'bad' ? st : e(st)) + '</td></tr>';
       }).join('') + '</tbody></table></div>'
       + (shown.length < rows.length ? '<p data-gaps-more>' + (rows.length - shown.length) + ' more rows checked and not shown.</p>' : '')
@@ -397,5 +397,27 @@
     return 'Downloaded ' + t.file + '.';
   }
 
-  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, template: template, download: download, KINDS: Object.keys(TEMPLATES), LOCATION_OFF: LOCATION_OFF, LOCATION_MIN: LOCATION_MIN, atLeast: atLeast };
+  /** One row's answer from the script: sets x.state (and x.why) and returns it. failText(r) says why a row was refused. */
+  /* 17 Dec 2026 (owner rule): Saved only when the script said saved; queued = waits for approval; DUPLICATE = already on file */
+  function mark(x, r, failText) {
+    var st = r && r.ok && r.result && r.result.status;
+    if (r && r.kept) x.state = 'kept';
+    else if (r && r.code === 'DUPLICATE') { x.state = 'have'; x.why = 'already on file'; }
+    else if (st === 'queued' || st === 'pending') x.state = 'waits';
+    else if (st === 'saved') x.state = 'saved';
+    else { x.state = 'bad'; x.why = 'not saved: ' + failText(r || {}); }
+    return x.state;
+  }
+
+  /** The finish line: {text, k}. c counts each state mark() gave, of n ready rows; bad lists 'row N (why)'. The style k follows
+   *  the counts, not the first word. */
+  function outcome(c, n, bad) {
+    var s = c.saved || 0, w = c.waits || 0, d = c.have || 0, kept = c.kept || 0, left = n - s - w - d - kept - bad.length;
+    return { k: bad.length ? 'bad' : w || kept || left > 0 ? 'wait' : s ? 'good' : '',
+      text: 'Saved ' + s + (w ? ', waiting for your approval ' + w : '') + (d ? ', already on file ' + d : '') + ', not saved ' + bad.length +
+        (kept ? ', not sent yet ' + kept + ' (kept on this device, sent by itself)' : '') + (left > 0 ? '. Stopped: ' + left + ' not sent' : '') + '.' +
+        (bad.length ? ' ' + bad.slice(0, 20).join('; ') + (bad.length > 20 ? '; and ' + (bad.length - 20) + ' more' : '') + '.' : '') };
+  }
+
+  return { detect: detect, plan: plan, counts: counts, previewHtml: previewHtml, template: template, download: download, mark: mark, outcome: outcome, KINDS: Object.keys(TEMPLATES), LOCATION_OFF: LOCATION_OFF, LOCATION_MIN: LOCATION_MIN, atLeast: atLeast };
 }));
