@@ -36,7 +36,7 @@ async function saveAndOpenAmend(r, min, max) {
   await r.mx.fill(max); await r.mx.blur();
   await expect(r.msg).toContainText('Saved');
   await r.mx.fill('19.0'); await r.mx.blur();   // typing over a saved box: the owner is offered Amend
-  await r.msg.getByRole('button', { name: 'Amend' }).click();
+  await r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
 }
 
 for (const width of [360, 412, 600, 768, 860, 1440]) {
@@ -50,7 +50,7 @@ for (const width of [360, 412, 600, 768, 860, 1440]) {
       const saved = sent.find((b) => b.table === 'area_reading' && b.action === 'add');
       const before = { mn: await r.mn.boundingBox(), mx: await r.mx.boundingBox() };
       await r.mx.fill('13.0'); await r.mx.blur();
-      await r.msg.getByRole('button', { name: 'Amend' }).click();
+      await r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
       const fmn = r.msg.locator('.tc-min'), fmx = r.msg.locator('.tc-max');
       await expect(fmn).toBeEditable(); await expect(fmx).toBeEditable();
       const card = await r.msg.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," tmp ")][1]').boundingBox();
@@ -131,12 +131,12 @@ test('signed in as the owner, every saved reading line shows Amend without typin
   }
   await page.evaluate(() => go('round', false));   // the Round drawn again, as when it is opened later
   for (const slot of ['am', 'pm']) {
-    const amend = row(slot).msg.getByRole('button', { name: 'Amend' });
+    const amend = row(slot).msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true });
     await expect(amend).toBeVisible();
     const b = await amend.boundingBox();
     expect(b.height).toBeGreaterThanOrEqual(36);
   }
-  await row('pm').msg.getByRole('button', { name: 'Amend' }).click();
+  await row('pm').msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await expect(row('pm').msg.locator('.tc-max')).toHaveValue('12.5');
   await row('pm').msg.locator('.tc-max').fill('14.0');
   await row('pm').msg.locator('.tc-why').fill('max typed wrong');
@@ -146,5 +146,5 @@ test('signed in as the owner, every saved reading line shows Amend without typin
   expect(sent.find((b) => b.action === 'correct').corrects_id).toBe('rd-' + (sent.indexOf(pmSaved) + 1));
   await page.evaluate(() => { window.TOKEN = ''; go('round', false); });   // staff on the same phone
   await expect(row('am').msg).toContainText('saved');
-  await expect(row('am').msg.getByRole('button', { name: 'Amend' })).toHaveCount(0);
+  await expect(row('am').msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true })).toHaveCount(0);
 });

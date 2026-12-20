@@ -29,7 +29,7 @@ for (const run of RUNS) {
       await mn.fill('12.1'); await mn.blur(); await mx.fill('12.5'); await mx.blur();
       await expect(msg).toContainText('Saved');
       await mx.fill('13.0'); await mx.blur();
-      await msg.getByRole('button', { name: 'Amend' }).click();
+      await msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
       await expect(msg.locator('.tc-max')).toBeVisible();
       await page.locator(`.rphoto[data-area="${area}"][data-slot="am"]`).click();
       await expect(page.locator(`[data-round-read^="${area}|am"]`)).toBeVisible();

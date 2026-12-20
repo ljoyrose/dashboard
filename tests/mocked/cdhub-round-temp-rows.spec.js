@@ -26,7 +26,7 @@ async function openRound(page, world, width) {
 const rows = (page) => page.evaluate(() => Array.from(document.querySelectorAll('.tmp')).map((g) => {
   const at = (sel) => Array.from(g.querySelectorAll(sel)).map((e) => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) }; });
   const c = g.closest('article, section') || g.parentElement;
-  return { sl: at('.sl'), min: at('input.tmin'), max: at('input.tmax'), msg: at('.tmsg'), ph: at('.tphoto'), right: Math.round(c.getBoundingClientRect().right), text: g.innerText };
+  return { sl: at('.sl'), min: at('input.tmin'), max: at('input.tmax'), msg: at('.tmsg'), ph: at('.tphoto>:not(.tpw)'), right: Math.round(c.getBoundingClientRect().right), text: g.innerText };
 }));
 
 for (const width of [360, 412, 860, 1440]) {
@@ -54,7 +54,7 @@ for (const width of [360, 412, 860, 1440]) {
     const before = await boxes();
     await page.evaluate(() => { document.querySelectorAll('.tmp .tmsg').forEach((m, i) => { m.textContent = i % 2 ? '' : 'Saved 16:00 · max lower than min, tell the owner'; }); document.querySelectorAll('.tmp .tphoto').forEach((p, i) => { if (i % 2) p.remove(); else p.innerHTML = '<span class="mut">Photo waiting to send</span>'; }); });
     expect(await boxes(), 'min and max keep their place and width when the status or photo changes').toEqual(before);
-    const photo = await page.evaluate(() => Array.from(document.querySelectorAll('.tmp .tphoto')).map((e) => Math.round(e.getBoundingClientRect().left)));
+    const photo = await page.evaluate(() => Array.from(document.querySelectorAll('.tmp .tphoto>:not(.tpw)')).map((e) => Math.round(e.getBoundingClientRect().left)));
     if (width >= 720) expect(new Set(photo).size, 'the photo column is in the same place on every card').toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });

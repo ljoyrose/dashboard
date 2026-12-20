@@ -34,7 +34,7 @@ async function openRound(page, guard, width, answer) {
   await r.mx.fill('16.8'); await r.mx.blur();
   await expect(r.msg).toContainText('Saved');
   await page.evaluate(() => go('round', false));   // the Round drawn again, as when it is opened later: every saved line offers Amend
-  await r.msg.getByRole('button', { name: 'Amend' }).click();
+  await r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await expect(r.msg.locator('.tc-min')).toBeVisible();
   return { sent, r };
 }
@@ -57,7 +57,7 @@ for (const width of [412, 780]) {
     await expect(r.mx).toHaveValue('19.3');
     const shown = await page.locator(`input:visible`).evaluateAll((els) => els.filter((e) => e.value === '19.3').length);
     expect(shown, '19.3 shows once, in the reading box').toBe(1);
-    await expect(r.msg.getByRole('button', { name: 'Amend' })).toBeVisible();
+    await expect(r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true })).toBeVisible();
     expect(sent.filter((b) => b.action === 'correct')).toHaveLength(1);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(over, 'no sideways scroll').toBeLessThanOrEqual(0);
@@ -82,7 +82,7 @@ test('Cancel closes the amend form, sends nothing, and puts the saved line and A
   await r.msg.getByRole('button', { name: 'Cancel' }).click();
   await expect(r.msg.locator('.tcorr-form')).toHaveCount(0);
   await expect(r.msg).toContainText(/saved/i);
-  await expect(r.msg.getByRole('button', { name: 'Amend' })).toBeVisible();
+  await expect(r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true })).toBeVisible();
   expect(sent.length, 'nothing sent').toBe(before);
   await expect(r.mn).toHaveValue('15.9');
   await expect(r.mx).toHaveValue('16.8');
@@ -94,7 +94,7 @@ test('the save script\'s photo_note shows under what changed; with none, no line
   const a = await openRound(page, guard, 412, (route, b) => (n++ ? saved() : saved({ photo_note: note }))(route, b));
   await amend(a.r);
   await expect(a.r.msg.locator('.tc-pnote')).toHaveText(note);
-  await a.r.msg.getByRole('button', { name: 'Amend' }).click();
+  await a.r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await a.r.msg.locator('.tc-max').fill('19.4');
   await a.r.msg.getByRole('button', { name: 'Send amendment' }).click();
   await expect(a.r.msg.locator('.tc-hist')).toBeVisible();
@@ -103,9 +103,11 @@ test('the save script\'s photo_note shows under what changed; with none, no line
 
 // The owner 19 Dec 2026: the thermometer photo sits in its own right-hand column on every slot row, the same size, as tall as
 // the reading boxes and never tight to the numbers; a row without a photo keeps the column, so nothing jumps.
+// Later the same day (owner, "the image is tiny"; rule 9): one fixed square tile, bigger than the boxes, level with their top,
+// the same size with or without a picture.
 const THUMB = 'iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAACrUlEQVR4nO3bXUhTYRzH8f9xGr1oLGFsiUGvIhFEwSpFA6GiiMAu6qYuKmjFHIOtVdpCjZCMswpNmwkT04souoroIroIjJUygmylvZAVJl1viYsc60I4SKC/wTlnBv0+d8/hgf/hy3MO7MCU8j21QnPLW+gb+NcxEMBAAAMBDAQwEMBAAAMBDAQwEMBAAAMBDAQwEMBAAAMBDAQwEMBAAAMBDAQwEMBAAAMBDAQwEMBAAAMBDATkZ7PpVqje7PtYKO5A6/wbeIIABgIYCGAggIEABgIYCGAggIEABgIYCMjqt9g8Jn9O9nZ2Dw28uPPovohkMpneju5P7z/mWyzuep99pWNm25tXr+/19BcsKkin00dPnSjbWK73xnNF7wm6Gry0tmy9oigzyycPHy9euqSlI7T/UG1/OKJt61LbvMGzTdev1J33hdU2nUNzSW8gf1PDvoMHtOXzp89q9u4Wka07nBtmHZPC5UXJREJEkonkr6mUzqG5pPcRsxavmL2cGP8eiw7Goi+XFRUec5/Urrv8nkbvOUdpyY/xCX9zg86huWTwS3r697TNbmu+0bpzV01Ybdeu94Uj3mDgWqTTc+HM0EDU2KGmMjiQtdjqrKoQEWdVxdfPY9r1b2NftlVXisj26spYdNDYoaYyONCmLZtHhuMiMjIcX71ujYikplIiUrKqdDT+TkQ+vB21OezGDjWV3nfQXw4fP9Kltj/ou5tnsbj8HhEJNbZcVC+7fHU9N2+LiKLI6YDX2KGmUrL5xyG/SdOcGAhgIICBAAYCGAhgIICBAAYCGAhgIICBAAYCGAhgIICBgKw+mP3PeIIABgIYCGAggIEABgIYCGAggIEABgIYCGAggIEABgIYCGAggIEABgIYCGAggIEABgIYCGAggIEABgIYCGAg4A+oqYm8EvFOMQAAAABJRU5ErkJggg==';
 for (const width of [390, 600, 780, 840]) {
-  test(`the photo column: every slot's photo control ends at the same right edge, on its reading's row, as tall as the boxes (${width}px) @regression`, async ({ page, guard }) => {
+  test(`the photo column: every slot's photo tile ends at the same right edge, level with its reading's boxes, one square size bigger than the boxes (${width}px) @regression`, async ({ page, guard }) => {
     const { r } = await openRound(page, guard, width, saved());
     await r.msg.getByRole('button', { name: 'Cancel' }).click();
     const area = await r.mn.getAttribute('data-area');
@@ -118,14 +120,16 @@ for (const width of [390, 600, 780, 840]) {
     }, [area, THUMB]);
     await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="pm"] img`)).toBeVisible();
     const m = await page.evaluate(() => [...document.querySelectorAll('#main .tphoto')].map((p) => {
-      const b = p.querySelector('button'), im = b && b.querySelector('img'), x = (im || b).getBoundingClientRect();
+      const b = p.querySelector(':scope>:not(.tpw)'), im = b && b.querySelector('img'), x = b.getBoundingClientRect();
       const inp = document.querySelector(`.tmin[data-area="${p.dataset.area}"][data-slot="${p.dataset.slot}"]`).getBoundingClientRect();
-      return { right: Math.round(p.closest('.card').getBoundingClientRect().right - x.right), mid: Math.abs((x.top + x.bottom) / 2 - (inp.top + inp.bottom) / 2), img: !!im, h: Math.round(x.height), boxH: Math.round(inp.height) };
+      return { right: Math.round(p.closest('.card').getBoundingClientRect().right - x.right), top: Math.abs(x.top - inp.top), img: !!im, w: Math.round(x.width), h: Math.round(x.height), boxH: Math.round(inp.height) };
     }));
     expect(m.length).toBeGreaterThanOrEqual(2);
     expect(new Set(m.map((x) => x.right)).size, 'one right edge for every photo control').toBe(1);
-    for (const x of m) expect(x.mid, 'on its reading row').toBeLessThanOrEqual(4);
-    for (const x of m.filter((y) => y.img)) expect(x.h, 'the thumbnail is as tall as the boxes').toBe(x.boxH);
+    expect(m.some((y) => y.img), 'one slot has its picture').toBe(true);
+    for (const x of m) expect(x.top, 'level with its reading boxes').toBeLessThanOrEqual(1);
+    expect(new Set(m.map((x) => x.w + 'x' + x.h)).size, 'one size, with or without a picture').toBe(1);
+    for (const x of m) { expect(x.w, 'square').toBe(x.h); expect(x.h, 'bigger than the boxes').toBeGreaterThan(x.boxH); }
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(over, 'no sideways scroll').toBeLessThanOrEqual(0);
   });

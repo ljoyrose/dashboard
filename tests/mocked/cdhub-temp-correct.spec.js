@@ -38,7 +38,7 @@ test('owner Correct on a saved reading sends corrects_id and shows it waiting fo
   expect(saved, 'the reading was saved first').toBeTruthy();
   await mn.fill('19.0'); await mn.blur();
   await expect(msg).toContainText('Saved. Amend to correct it (the original is kept).');   // the owner is never told to tell themselves (2 Dec 2026)
-  await msg.getByRole('button', { name: 'Amend' }).click();
+  await msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await expect(msg.locator('.tc-min')).toHaveValue('18.0');
   await msg.locator('.tc-min').fill('17.5');
   await msg.locator('.tc-why').fill('misread the dial');
@@ -59,7 +59,7 @@ test('owner Correct saved direct shows Corrected and replaces the reading in pla
   await mx.fill('23.0'); await mx.blur();
   await expect(msg).toContainText('Saved');
   await mn.fill('19.0'); await mn.blur();
-  await msg.getByRole('button', { name: 'Amend' }).click();
+  await msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await msg.locator('.tc-min').fill('17.5');
   await msg.locator('.tc-why').fill('misread the dial');
   await msg.getByRole('button', { name: 'Send amendment' }).click();
@@ -85,7 +85,7 @@ test('without an owner sign-in the saved line has no Correct button @regression'
   await mn.fill('19.0'); await mn.blur();
   await expect(msg).toContainText('already saved. Wrong? Tell');
   await expect(msg).toContainText('a saved reading is never changed here');
-  await expect(msg.getByRole('button', { name: 'Amend' })).toHaveCount(0);
+  await expect(msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true })).toHaveCount(0);
 });
 
 test('an approved correction replaces its original in the Round day view @regression', async ({ page, guard }) => {
@@ -123,7 +123,7 @@ test('Amend with an empty Why sends a correcting row with corrects_id and says w
   await expect(msg).toContainText('Saved');
   const saved = sent.find((b) => b.table === 'area_reading' && b.action === 'add');
   await mx.focus(); await mx.blur();   // back on the saved line: Amend is offered
-  await msg.getByRole('button', { name: 'Amend' }).click();
+  await msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await msg.locator('.tc-max').fill('19.3');
   await msg.getByRole('button', { name: 'Send amendment' }).click();   // no Why typed
   await expect(msg.locator('.tc-hist')).toContainText(/Amended: max 19\.0 \u2192 19\.3 at \d\d:\d\d/);
@@ -140,7 +140,7 @@ test('Amend: a quick reason fills Why, and a refusal for the reason is shown at 
   await mx.fill('19.0'); await mx.blur();
   await expect(msg).toContainText('Saved');
   await mx.focus(); await mx.blur();
-  await msg.getByRole('button', { name: 'Amend' }).click();
+  await msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await msg.locator('.tc-pick').selectOption('Saved before I finished typing');
   await expect(msg.locator('.tc-why')).toHaveValue('Saved before I finished typing');
   await msg.locator('.tc-pick').selectOption('o');   // Other: Why is cleared for typing
@@ -163,7 +163,7 @@ test('Amend on an older reading stored as whole numbers shows them with 1 decima
   await expect(msg).toContainText('Saved');
   await page.evaluate(() => { Object.values(ROUND).forEach((r) => { Object.keys(r).forEach((k) => { if (/^t_am/.test(k) && r[k] && r[k].at) { r[k].min = '16'; r[k].max = '19'; } }); }); });   // as an older record holds them
   await mx.focus(); await mx.blur();
-  await msg.getByRole('button', { name: 'Amend' }).click();
+  await msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
   await expect(msg.locator('.tc-min')).toHaveValue('16.0');
   await expect(msg.locator('.tc-max')).toHaveValue('19.0');
   await msg.locator('.tc-max').fill('19.3');
