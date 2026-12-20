@@ -714,10 +714,12 @@ function store_readTail_(title, n, fullCols) {
   // B (19 Dec 2026, overseer; live 1.5.100: a photo's repeat check read 4 columns of ~2,800 rows one call each, 2.7 s):
   // checked text columns that sit within STORE_SPAN_MAX_ of each other come from ONE call, the same display values.
   if (span) spanVals = sh.getRange(2, span.from + 1, lr - 1, span.to - span.from + 1).getDisplayValues();
+  var dsp = span ? null : store_dateSpanRead_(sh, fullCols, head, types, lr);   // 20 Dec 2026 (overseer), below
   (fullCols || []).forEach(function (c) {
     var j = head.indexOf(c);
     if (j < 0 || lr < 2) { full[c] = []; return; }
     if (spanVals) { full[c] = spanVals.map(function (x) { return x[j - span.from]; }); return; }
+    if (dsp && dsp.full[c]) { full[c] = dsp.full[c]; return; }
     var dt = types && types[j] === 'datetime';
     var col = dt ? sh.getRange(2, j + 1, lr - 1, 1).getValues() : sh.getRange(2, j + 1, lr - 1, 1).getDisplayValues();
     // 20 Nov 2026 (saves took 49-98 s, most of it here): every old date was turned into London text on every save,
@@ -730,7 +732,7 @@ function store_readTail_(title, n, fullCols) {
   timing_('in_text', Date.now() - tText);
   return { file: file, kind: 'sheet', tab: sh, text: text, size: text.length, header: head, records: records,
            rowNums: nums, width: w, lastRow: lr, shown: rows, types: types,
-           tail: true, tailFrom: from, full: full, complete: from === 2 };
+           tail: true, tailFrom: from, full: full, complete: from === 2, fullRange: dsp && dsp.range ? dsp.range : null };
 }
 
 var STORE_SPAN_MAX_ = 12;   // widest run of columns read in one call for the checked columns (B, 19 Dec 2026)
@@ -744,6 +746,95 @@ function store_colSpan_(cols, head, types, lr) {
   var from = Math.min.apply(null, js), to = Math.max.apply(null, js);
   if (to - from + 1 > STORE_SPAN_MAX_ || to - from + 1 >= head.length) return null;
   return { from: from, to: to };
+}
+
+/* 20 Dec 2026 (overseer): whole read in one range, dates as text. Live 20 Dec 01:12-01:35Z: back-dated temperature lists
+ * read id, area_id, thermometer_id, period_start and taken_at of all ~31,900 rows one column per call, the two date
+ * columns as real dates (in_full_cols 18-37 s, the save lock held that long). When the checked columns include a date
+ * column, ALL of them now come from ONE range of every row, as shown text (in_span_all). Every row is still read, so a
+ * repeat is never missed. Each date's text is turned into the same text the real-date read gives (store_dtText_):
+ *   - blank, or an ISO time with its zone (a text cell): kept exactly as it is, as before;
+ *   - the sheet's own date format, yyyy-mm-dd hh:mm (or hh:mm:ss), London time: the instant it shows, in the same UTC
+ *     form (toISOString). The shown minute hides the seconds, so each such value also carries the range of instants it
+ *     can be (fullRange). A London hour that happens twice (late October) or never (late March) carries both.
+ *   - anything else (a dd/mm/yyyy text, a number, any other format): cannot be read with certainty, so the date columns
+ *     are read again exactly as before, one call each (span_date_fallback = 1).
+ * Before a repeat check, a row whose answer could turn on the hidden seconds has its own dates read again exactly
+ * (spanSettle_, Sink.gs). Same answers, same messages. Set STORE_SPAN_DATES_ false to read as before. */
+var STORE_SPAN_DATES_ = true;
+function store_dateSpanRead_(sh, cols, head, types, lr) {
+  if (!STORE_SPAN_DATES_ || !cols || !types || lr < 2) return null;
+  var js = cols.map(function (c) { return head.indexOf(c); }).filter(function (j) { return j >= 0; });
+  if (js.length < 2 || !js.some(function (j) { return types[j] === 'datetime'; })) return null;
+  var from = Math.min.apply(null, js), to = Math.max.apply(null, js), t0 = Date.now();
+  var vals = sh.getRange(2, from + 1, lr - 1, to - from + 1).getDisplayValues();
+  timing_('in_span_all', Date.now() - t0);
+  var full = {}, range = {}, sure = true;
+  cols.forEach(function (c) {
+    var j = head.indexOf(c);
+    if (j < 0 || full[c]) return;
+    if (types[j] !== 'datetime') { full[c] = vals.map(function (x) { return x[j - from]; }); return; }
+    var out = [], rg = [], loose = false;
+    for (var i = 0; i < vals.length && sure; i++) {
+      var d = store_dtText_(vals[i][j - from]);
+      if (!d) { sure = false; break; }
+      out.push(d.v); rg.push(d.r || null); if (d.r) loose = true;
+    }
+    if (!sure) return;
+    full[c] = out; if (loose) range[c] = rg;
+  });
+  if (!sure) {   // the date columns are left out: store_readTail_ reads them one call each, as before
+    timing_('span_date_fallback', 1);
+    cols.forEach(function (c) { var j = head.indexOf(c); if (j >= 0 && types[j] === 'datetime') delete full[c]; });
+    return { full: full, range: null };
+  }
+  return { full: full, range: Object.keys(range).length ? range : null };
+}
+/** A date column's shown text -> {v: the text the real-date read gives, r: [lo, hi] ms it can be, or none when exact};
+ *  null when it cannot be read with certainty. */
+var STORE_BST_ = {};   // a year's BST start and end (UTC ms), worked out once
+var STORE_DT_SHOWN_RE_ = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?$/;
+function store_dtText_(s) {
+  s = String(s === undefined || s === null ? '' : s);
+  if (s === '' || ISO_DT_RE_.test(s)) return { v: s };   // a blank or a text cell: the real-date read gives the same text
+  var m = STORE_DT_SHOWN_RE_.exec(s);
+  if (!m || BLD.TZ !== 'Europe/London') return null;
+  var y = +m[1], mo = +m[2] - 1, d = +m[3], h = +m[4], mi = +m[5], sec = m[6] === undefined ? 0 : +m[6];
+  if (y < 1997 || y > 2099) return null;
+  var u = Date.UTC(y, mo, d, h, mi, sec), c = new Date(u);
+  if (c.getUTCMonth() !== mo || c.getUTCDate() !== d || c.getUTCHours() !== h || c.getUTCMinutes() !== mi || c.getUTCSeconds() !== sec) return null;
+  // the wall time as GMT (u) or as BST (u - 1 h): whichever London really shows there
+  var e = STORE_BST_[y] || (STORE_BST_[y] = [store_lastSundayUtc_(y, 2) + 3600000, store_lastSundayUtc_(y, 9) + 3600000]);
+  var bstOn = function (ms) { return ms >= e[0] && ms < e[1]; };
+  var gmt = !bstOn(u), bst = bstOn(u - 3600000);
+  var at = gmt && !bst ? u : bst && !gmt ? u - 3600000 : null;
+  var p = m[6] === undefined ? 60000 : 1000;   // what the shown text hides; rounded or cut, the cell is inside this
+  var lo = (at === null ? u - 3600000 : at) - p / 2, hi = (at === null ? u : at) + p - 1;
+  var asText = Date.parse(s);   // a text cell, not a date: the old read kept the text and it was read as local time
+  if (!isNaN(asText)) { lo = Math.min(lo, asText); hi = Math.max(hi, asText); }
+  return { v: new Date(at === null ? u - 3600000 : at).toISOString(), r: [lo, hi] };
+}
+/** A date column's real value, the way store_readTail_ has always read it (a real date in UTC form, else its text). */
+function store_dtCell_(v) { return store_isDate_(v) ? v.toISOString() : String(v === undefined || v === null ? '' : v); }
+/** Rows (indexes into t.full) whose dates could change an answer: their own date cells read exactly, one call a row. */
+function store_spanExact_(t, idx) {
+  var cols = Object.keys(t.fullRange || {}), js = cols.map(function (c) { return t.header.indexOf(c); });
+  if (!cols.length) return;
+  var from = Math.min.apply(null, js), to = Math.max.apply(null, js);
+  idx.forEach(function (i) {
+    var got = t.tab.getRange(i + 2, from + 1, 1, to - from + 1).getValues()[0];
+    cols.forEach(function (c, k) { t.full[c][i] = store_dtCell_(got[js[k] - from]); t.fullRange[c][i] = null; });
+  });
+  timing_('span_date_exact', idx.length);
+}
+/** Every date column of a one-range read again exactly, one call each, as before (span_date_fallback). */
+function store_spanDatesOld_(t) {
+  Object.keys(t.fullRange || {}).forEach(function (c) {
+    var j = t.header.indexOf(c), col = t.tab.getRange(2, j + 1, t.lastRow - 1, 1).getValues();
+    t.full[c] = col.map(function (x) { return store_dtCell_(x[0]); });
+  });
+  t.fullRange = null;
+  timing_('span_date_fallback', 1);
 }
 
 /** Rows from..to of a Sheet tab as records, the same way store_readTail_ reads its tail (blank rows left out; a real date

@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Dates read as text: a date in any form other than the sheet's own (a dd/mm/yyyy text, a number, other text) cannot be turned into the same instant with certainty, so the dates must be read as before and the fallback counted | a date text that cannot be read with certainty reads the dates as before (cdhub-write/tests/full-read-one-range.test.js) |

@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Live back-filled temperature lists (01:12-01:35Z): the repeat check read id, room, thermometer, slot and time of every row one column per call, the two times as real dates (in_full_cols 18-37 s, the save lock held that long) | a back-dated list reads all its checked columns of every row in ONE call (cdhub-write/tests/full-read-one-range.test.js) |

@@ -62,9 +62,14 @@ function makeEnv(opts = {}) {
   const lastRow = (f) => { for (let i = f.sheet.length - 1; i >= 0; i--) if ((f.sheet[i] || []).some((x) => x !== '')) return i + 1; return 0; };
   const lastCol = (f) => f.sheet.reduce((m, r) => { let c = 0; (r || []).forEach((x, j) => { if (x !== '') c = j + 1; }); return Math.max(m, c); }, 0);
   // London wall-clock text of a real date, as a Sheet in Europe/London shows yyyy-mm-dd hh:mm
-  const london = (d) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value])); return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute; };
+  // 20 Dec 2026: one formatter for every cell (making one per cell was most of a big sheet's read time in tests)
+  const londonFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const london = (d) => { const p = Object.fromEntries(londonFmt.formatToParts(d).map((x) => [x.type, x.value])); return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute; };
   const shown = (v, fm) => {
     if (v === undefined || v === null || v === '') return '';
+    // 20 Dec 2026: a date cell given another format by hand shows that format (seconds; a UK dd/mm/yyyy date)
+    if (v instanceof Date && fm === 'yyyy-mm-dd hh:mm:ss') return london(v) + ':' + String(Math.floor(((v.getTime() % 60000) + 60000) % 60000 / 1000)).padStart(2, '0');
+    if (v instanceof Date && fm === 'dd/mm/yyyy hh:mm:ss') { const l = london(v); return l.slice(8, 10) + '/' + l.slice(5, 7) + '/' + l.slice(0, 4) + l.slice(10) + ':' + String(Math.floor(((v.getTime() % 60000) + 60000) % 60000 / 1000)).padStart(2, '0'); }
     if (v instanceof Date) return london(v);
     if (typeof v === 'number') return fm === '0.0' ? v.toFixed(1) : fm === '0' ? v.toFixed(0) : String(v);
     return String(v);

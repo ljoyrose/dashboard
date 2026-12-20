@@ -728,6 +728,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
     if (!sameHeader_(read.target.header, spec.columns)) {
       throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
     }
+    if (read.target.fullRange) store_spanDatesOld_(read.target);   // 20 Dec 2026 (overseer): no shown dates here
     pool = dupRows_(read);
     fillIds_(read, ids);
   }
@@ -906,6 +907,57 @@ function windowReachesTail_(spec, read, nowMs) {
   return isNaN(t) || Math.abs(nowMs - t) < BLD.LIMITS.DUP_WINDOW_MIN * 60000;
 }
 
+/* 20 Dec 2026 (overseer): whole read in one range, dates as text (store_dateSpanRead_, Store.gs). A date shown to the
+ * minute hides its seconds, so before the repeat checks each row is asked: could the hidden part change its answer
+ * (findDuplicate_: every dupKey the same and taken_at inside the window; sameSlot_: same room, thermometer and slot)?
+ * Rows that could have their own date cells read exactly (at most SPAN_EXACT_MAX_ rows, timing span_date_exact);
+ * more than that, or a table whose repeat rule is not one of these two, reads every date again as before
+ * (span_date_fallback). Returns the rows to check when anything was read again, else null (nothing changed). */
+var SPAN_EXACT_MAX_ = 20;
+function spanSettle_(spec, read, clean, late, nowMs) {
+  var t = read && read.target;
+  if (!t || !t.fullRange) return null;
+  var odd = !clean || spec.dupNewestBy || spec.dupDateCols || spec.dupDayCol || spec.dupSkip, unsure = [];
+  var cols = Object.keys(t.fullRange), n = t.fullRange[cols[0]].length;
+  for (var i = 0; i < n && !odd && unsure.length <= SPAN_EXACT_MAX_; i++) {
+    var loose = false;
+    for (var k = 0; k < cols.length; k++) if (t.fullRange[cols[k]][i]) loose = true;
+    if (loose && spanMaybe_(spec, t, i, clean, late, nowMs)) unsure.push(i);
+  }
+  if (odd || unsure.length > SPAN_EXACT_MAX_) store_spanDatesOld_(t);
+  else if (unsure.length) store_spanExact_(t, unsure);
+  else return null;
+  return fastRecords_(t);
+}
+/** Could row i's answer turn on what its shown dates hide? (Inside: 1 yes, 0 no, 2 could be either.) */
+function spanMaybe_(spec, t, i, clean, late, nowMs) {
+  var r = {}, c;
+  for (c in t.full) r[c] = t.full[c][i];
+  var rg = function (k) { return t.fullRange[k] ? t.fullRange[k][i] : null; };
+  var and = function (a, b) { return a === 0 || b === 0 ? 0 : (a === 2 || b === 2 ? 2 : 1); };
+  var at = function (k, want) {   // the shown date the same instant as want?
+    var x = rg(k);
+    if (!x) return null;
+    return isNaN(want) || want < x[0] || want > x[1] ? 0 : 2;
+  };
+  var dup = 1, k;
+  for (k = 0; dup && k < (spec.dupKey || []).length; k++) {
+    var key = spec.dupKey[k], y = clean[key] || '';
+    var a = r[key] && y ? at(key, Date.parse(y)) : null;
+    dup = and(dup, a === null ? (dupSame_(spec, key, r, clean) ? 1 : 0) : a);
+  }
+  if (dup && spec.dupTimeCol) {
+    var w = BLD.LIMITS.DUP_WINDOW_MIN * 60000, x = rg(spec.dupTimeCol), tm;
+    if (!x) { tm = Date.parse(r[spec.dupTimeCol]); tm = !isNaN(tm) && Math.abs(nowMs - tm) < w ? 1 : 0; }
+    else tm = x[0] > nowMs - w && x[1] < nowMs + w ? 1 : (x[1] <= nowMs - w || x[0] >= nowMs + w ? 0 : 2);
+    dup = and(dup, tm);
+  }
+  if (dup === 2) return true;
+  if (!late || !clean[late.field] || Date.parse(clean[late.field]) >= nowMs - BLD.LIMITS.PERIOD_MAX_AGE_HOURS * 3600000) return false;
+  if (r.area_id !== clean.area_id || (r.thermometer_id || '') !== (clean.thermometer_id || '')) return false;
+  return at(late.field, Date.parse(clean[late.field])) === 2;
+}
+
 /** Every row of a fast read, as records holding only the columns read for every row. */
 function fastRecords_(read) {
   var cols = Object.keys(read.full), n = cols.length ? read.full[cols[0]].length : 0, out = [];
@@ -1034,6 +1086,8 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     if (again) return { status: 'saved', table: spec.key, file: spec.file, id: again.id || '', at: '', who: who.who, repeat: true };
   }
   if (req.action === 'add') {
+    var settled = spanSettle_(spec, read, v.clean, late, nowMs);   // 20 Dec 2026 (overseer): dates as text, see below
+    if (settled) all = settled;
     var dup = findDuplicate_(spec, v.clean, all.concat(waiting, extra), nowMs, today) || (late ? sameSlot_(late, v.clean, all.concat(waiting, extra), nowMs) : null);
     // a repeat of a setting already in force (dupRepeat): answered as saved, nothing written (4 Dec 2026)
     if (dup && spec.dupRepeat) return { status: 'saved', table: spec.key, file: spec.file, id: dup.id || '', at: '', who: who.who, repeat: true };
