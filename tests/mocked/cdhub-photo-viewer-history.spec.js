@@ -230,3 +230,27 @@ test('a Move through History: the old cell says Photo moved, the new one shows t
   await expect(pm.locator('[data-ev-chg]')).toHaveCount(0);
   await expect(am.locator('[data-ev-chg], a.evph')).toHaveCount(0);
 });
+
+// REGISTERS review: "Photo removed", "Photo moved" and "Updating…" are this device's, not the records'. The printed register
+// never carries them, nor the old photo: Print waits until the records read here agree.
+test('while a photo change is not in the records yet, Print / Save as PDF waits and prints nothing @regression', async ({ page, guard }) => {
+  await world(page, guard);
+  await page.addInitScript((f) => { sessionStorage.setItem('pe.changed', JSON.stringify({ 'rdg-1': { w: 'removed', f, at: Date.now() } })); window.print = () => { window.PRINTED = (window.PRINTED || 0) + 1; }; }, PHOTO);
+  await page.goto('cdhub/history.html');
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await page.locator('[data-rp-open]').click();
+  await page.locator('#rpPhotos').check();
+  await page.locator('#rpGo').click();
+  await expect(page.locator('#rpMsg')).toHaveText('Photo change not in the records yet. Try again in a minute.');
+  expect(await page.evaluate(() => window.PRINTED || 0)).toBe(0);
+  // the records agree: the mark clears on the next read and the register prints from the records
+  const links = guard.world.files.find((x) => x.name === 'BLD-links.csv');
+  links.content = links.content.replace('lnk-1,area_reading,rdg-1,evidence,files,file-1,2026-01-05,,', 'lnk-1,area_reading,rdg-1,evidence,files,file-1,2026-01-05,2026-01-04,');
+  links.size = String(links.content.length);
+  await page.reload();
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await page.locator('[data-rp-open]').click();
+  await page.locator('#rpGo').click();
+  await expect.poll(() => page.evaluate(() => window.PRINTED || 0)).toBe(1);
+  expect(await page.evaluate(() => /Photo removed|Photo moved|Updating/.test(document.body.innerText))).toBe(false);
+});
