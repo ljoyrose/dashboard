@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A photo waiting in the outbox for a reading not typed yet showed "3A.1/2 · evening · 19 Dec", not which reading it waited for, after the typed reading had gone to the other slot | "a photo whose reading is not typed yet says which reading it waits for" (tests/mocked/cdhub-outbox-photos.spec.js) |
