@@ -5784,7 +5784,7 @@ function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
  var young=null; (who||[]).forEach(function(sid){ var d=CD._byId[sid], n=d?ageDays(d.dob,date):null; if(n!==null&&(young===null||n<young)) young=n; });
  var r=BLDAreaTempLine.lineFor(aid,T['BLD-area_reading.csv']||[],T['BLD-thermometer.csv']||[],T['BLD-area_link.csv']||[],T['BLD-temperature_band.csv']||[],date,{youngestDays:young,req:CD.req||[]});
  if(!r.lines.length) return '<div class="mut" data-temp-none="'+esc(aid)+'" style="margin-top:6px">No thermometer in this room.</div>';   /* never blank (1 Dec 2026) */
- function part(x){ var c=x.state==='out'?'pill no':x.state==='missed'?'pill w':''; return '<span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+esc(x.text)+'</span>'; }
+ function part(x){ var c=x.state==='out'?'pill no':x.state==='due'?'pill w':''; return '<span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+esc(x.text)+'</span>'; }
  var lim=r.limit&&r.limit.lo!==null?'Limit '+r.limit.lo.toFixed(1)+'\u2013'+r.limit.hi.toFixed(1)+' \u00b0C':(r.limit&&r.limit.source==='by age'?'Limit by age':'');
  return '<div class="tline" data-temp="'+esc(aid)+'" style="margin-top:6px"><b>Temperature</b>'
   +r.lines.map(function(l){ return '<div>'+(l.label?esc(l.label)+' ':'')+part(l.am)+' \u00b7 '+part(l.pm)+'</div>'; }).join('')
@@ -5879,7 +5879,7 @@ function otherPlacesHtml(cabins,date){ if(AREAFOCUS) return '';
  if(!rest.length) return '';
  /* the owner 3 Dec 2026: one row per place (name | AM | PM | Add reading); "Limit by age" only where dogs go */
  function cell(r,half){ if(!r||!r.lines.length) return '<span class="mut">–</span>';
-  return r.lines.map(function(l){ var x=l[half], c=x.state==='out'?'pill no':x.state==='missed'?'pill w':'';
+  return r.lines.map(function(l){ var x=l[half], c=x.state==='out'?'pill no':x.state==='due'?'pill w':'';
    return '<div><span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+(l.label?esc(l.label)+' ':'')+esc(String(x.text).replace(/^(AM|PM) ?/,''))+'</span></div>'; }).join(''); }
  return '<section class="card" data-other-places><h3>Other places</h3><table class="oplaces"><thead><tr><th scope="col">Place</th><th scope="col">AM</th><th scope="col">PM</th><th scope="col"><span class="sr">Add reading</span></th></tr></thead><tbody>'
   +rest.map(function(a){ var dogs=BLDOccupancy.takesDogs(a,date,CD.req||[]), r=roomTempRead(a.id,[],date);
@@ -6242,15 +6242,16 @@ function hereNow(){ return CD.dogs.filter(function(d){
 
 function roundKey(date,areaId){ return date+'__'+areaId; }
 function keptReadings(date){
- var rows=areasOn(date).map(function(ar){ var r=ROUND[roundKey(date,ar.id)]||{};
-   return {a:ar, am:r.t_am, pm:r.t_pm}; }).filter(function(x){ return x.am||x.pm; });
- var cell=function(t,bd){ if(!t) return '<span class="mut">—</span>'; if(t.empty&&!t.min&&!t.max) return '<span class="kr" data-empty>Room empty</span>'; var mt=t.empty?' \u2014 Room empty':'', st=tempState(t.min,t.max,bd,t.spot,date), sw=st==='swap'||st==='unread', ur=st==='unread', unk=st==='unknown', wm=st==='warm', ns=st==='nospot'; if(sw) st='hot'; if(wm||ns) st='ok';
+ /* Round order; today = due (owner 19 Dec 2026) */
+ var seen={}, R=function(a){ return ROUND[roundKey(date,a.id)]||{}; }, ord=roundOrder(date); ord.forEach(function(a){ seen[a.id]=1; });
+ var rows=ord.concat(areasOn(date).filter(function(a){ return !seen[a.id]&&(R(a).t_am||R(a).t_pm); })).map(function(a){ return {a:a,am:R(a).t_am,pm:R(a).t_pm,e:typeof BLDOccupancy!=='undefined'&&BLDOccupancy.emptyOn(a.id,date,CD.req||T['BLD-requirement.csv']||[])}; }), today=date===todayISO();
+ var cell=function(t,bd,e){ if(!t) return e?'<span class="kr" data-empty>Room empty</span>':today?'<span class="pill w" data-due>due</span>':'<span class="mut">—</span>'; if(t.empty&&!t.min&&!t.max) return '<span class="kr" data-empty>Room empty</span>'; var mt=t.empty?' \u2014 Room empty':'', st=tempState(t.min,t.max,bd,t.spot,date), sw=st==='swap'||st==='unread', ur=st==='unread', unk=st==='unknown', wm=st==='warm', ns=st==='nospot'; if(sw) st='hot'; if(wm||ns) st='ok';
    return '<span class="kr '+(st==='hot'?'late':st)+'"><span class="ic '+(st==='hot'?'late':st)+'" aria-hidden="true"></span>'+esc((t.min||'?')+'–'+(t.max||'?'))+' °C'+(ur?' \u2014 Check: not a number':sw?' \u2014 max lower than min':unk?' \u2014 no limit set':wm?' \u2014 over the limit: cooling action':ns?' \u2014 puppies: bed spot not recorded':'')+mt+'</span>'; };
  return '<section class="card" id="kept-readings"><h3>Readings</h3>'
   +(CD.tempHeaderBad?'<p class="kr late" role="alert" data-hdrbad>Room temperatures sheet out of order: '+esc(CD.tempHeaderBad)+'. Put the heading row back on row 1.</p>':'')
   +(rows.length
     ?'<table class="kt"><thead><tr><th>Room</th><th>Morning</th><th>Evening</th></tr></thead><tbody>'
-      +rows.map(function(x){ var bd=roomBand(x.a.id,date); return '<tr><td>'+roomLink(x.a.id,x.a.code||x.a.id)+'</td><td>'+cell(x.am,bd)+'</td><td>'+cell(x.pm,bd)+'</td></tr>'; }).join('')
+      +rows.map(function(x){ var bd=roomBand(x.a.id,date); return '<tr><td>'+roomLink(x.a.id,x.a.code||x.a.id)+'</td><td>'+cell(x.am,bd,x.e)+'</td><td>'+cell(x.pm,bd,x.e)+'</td></tr>'; }).join('')
       +'</tbody></table>'
     :'<p class="mut">No readings for '+esc(dmy(date))+'.</p>')
 +'</section>'; }
@@ -6348,6 +6349,7 @@ function roundTempHtml(aid,label,sel,date,k){
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
    their own temperature-only cards at the end of the round, so every needed thermometer can be read here. */
+function roundOrder(date){ return walkList().map(function(c){ return c.area; }).concat(roundTempOnly(date)); }
 function roundTempOnly(date){
  var walk={}; walkList().forEach(function(c){ walk[c.area.id]=1; });
  return areasOn(date).filter(function(a){ return !walk[a.id]&&!isFieldsRow(a)&&roundThermos(a.id,date).length; })
@@ -8287,7 +8289,7 @@ function compTemps(win){   /* win: {n,set}; Urgent passes one day (today) so it 
   if(st==='ok'||st==='unknown'||st==='warm'||st==='nospot'){ out.ok++; return; }   /* Temps A: warm = cooling action, nospot = bed spot not recorded; neither is outside */
   var x={day:p[0],slot:p[2],area:r.area_id,label:code[r.area_id]||r.area_id,th:r.thermometer_id?(tname[r.thermometer_id]||r.thermometer_id):'',from:(r.from||[]).map(function(a){ return code[a]||a; }),min:r.min_c,max:r.max_c,st:st};
   (roomEmpty(r)?out.empty:out.bad).push(x); });
- if(th) days.forEach(function(d){ ['am','pm'].forEach(function(s){ if(s>'am'&&d==today&&hhmmNow()<'12') return; BLDThermometer.missingOn(th,rd,d,req,s).filter(function(t){ return !BLDOccupancy.emptyOn(t.area_id,d,req); }).forEach(function(t){ out.miss.push({day:d,slot:s,name:t.name||t.id,area:t.area_id,label:code[t.area_id]||t.area_id}); }); }); });
+ if(th) days.forEach(function(d){ ['am','pm'].forEach(function(s){ if(d==today) return;   /* today: due, not missing (owner 19 Dec 2026) */ BLDThermometer.missingOn(th,rd,d,req,s).filter(function(t){ return !BLDOccupancy.emptyOn(t.area_id,d,req); }).forEach(function(t){ out.miss.push({day:d,slot:s,name:t.name||t.id,area:t.area_id,label:code[t.area_id]||t.area_id}); }); }); });
  out.on=!!th; out.win=win; return out;
 }
 function compTempsHtml(){
