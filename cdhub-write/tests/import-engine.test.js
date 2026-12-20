@@ -20,7 +20,8 @@ const CTX = {
     subject: lookup([]), litter: lookup([]), check_log_item: lookup([])
   }
 };
-const fill = (key, lines) => E.template(S, key).text + lines.join('\r\n') + '\r\n';
+// the plain template (no example row), so the line numbers below stay the spreadsheet's; the example row has its own test
+const fill = (key, lines) => E.template(S, key).base + lines.join('\r\n') + '\r\n';
 
 test('every table in the specs is classified on purpose; the import list is pinned', () => {
   const all = [].concat(E.CLASS.IMPORT, E.CLASS.IMPORT_PENDING, E.CLASS.HOLD, E.CLASS.NEVER);
@@ -48,7 +49,10 @@ test('every importable table has a template: rule line, then headings', () => {
   for (const key of E.kinds(S)) {
     const t = E.template(S, key);
     const rows = E.csvRows(t.text);
-    assert.equal(rows.length, 2, key);
+    // 20 Dec 2026 (owner: "yes add to all templates in import"): the download has one EXAMPLE row; the plain base has none
+    assert.equal(rows.length, 3, key);
+    assert.match(rows[2][0], /^EXAMPLE\b/, key);
+    assert.equal(E.csvRows(t.base).length, 2, key);
     assert.match(rows[0][0], new RegExp('^' + key + ': one row per record'));
     assert.deepEqual(rows[1], E.headings(S.tables[key]), key);
     assert.ok(!rows[1].includes('corrects_id') && !rows[1].includes('id') && !rows[1].includes('tenant_id'), key);

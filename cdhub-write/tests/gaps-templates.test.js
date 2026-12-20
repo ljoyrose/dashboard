@@ -44,17 +44,22 @@ for (const kind of ['daily', 'nondaily', 'presence', 'temps', 'location']) {
     assert.match(t.file, /^import-[a-z-]+\.csv$/);
     assert.match(lines[0], /^".+Ids win over names\."$/);
     assert.match(lines[0], /17\/11\/2026/);
-    assert.deepEqual(lines.slice(2), ['']);   // no example rows
+    // 20 Dec 2026 (owner: "yes add to all templates in import"): one EXAMPLE row after the heading, never imported
+    const ex = lines.slice(2, -1);
+    assert.ok(ex.length >= 1 && ex.every((l) => /^"?EXAMPLE\b/.test(l)), ex.join(' | '));
+    assert.equal(lines[lines.length - 1], '');
     assert.equal(G.detect(t.text).kind, kind);
     const p = G.plan(v, t.text);
     assert.equal(p.kind, kind);
     assert.ok(!p.error && !p.off, p.error || p.off);
     assert.deepEqual(p.rows, []);
+    assert.deepEqual(p.examples, ex.map((_, i) => 3 + i));   // the example rows are named, not imported
   });
   test(`${kind} template filled with one valid row sorts as ready, a date-only row as not filled in`, () => {
     const p = G.plan(v, filled(kind));
     assert.ok(!p.error && !p.off, p.error || p.off);
     assert.deepEqual(p.rows.map((x) => x.state + (x.why ? ' ' + x.why : '')), ['ready', 'blank not filled in']);
-    assert.equal(p.rows[0].line, 3);   // the sheet row: rule line 1, heading 2
+    const exN = G.template(kind).text.split('\r\n').slice(2, -1).length;
+    assert.equal(p.rows[0].line, 3 + exN);   // the sheet row: rule line 1, heading 2, then the example rows
   });
 }
