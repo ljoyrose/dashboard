@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Live 1.5.104: the publish tool's one warm-up ask was answered by the old deployment (1.5.103, already warmed: done_before) and taken as done, so the new version never warmed and its timed jobs were not re-created on the new code | a warm-up answered by the old version is asked again until the new version answers (tools/script-publish/test/publish.test.mjs) |
