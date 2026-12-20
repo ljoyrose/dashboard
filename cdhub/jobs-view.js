@@ -67,8 +67,8 @@
           var r = rows[j.type_key] = rows[j.type_key] || { key: j.type_key, label: j.label, late: 0, due: 0, ok: 0, as_needed: 0, last_done: '' };
           if (j.status === 'late') r.late++;
           else if (j.status === 'today' || j.status === 'never') r.due++;
-          else r[j.status]++;
-          if (j.last_done > r.last_done) r.last_done = j.last_done;
+          else if (j.nn) r.nn = 1; else r[j.status]++;   // not needed
+          if (!j.nn && j.last_done > r.last_done) r.last_done = j.last_done;
         });
       });
     }
@@ -84,7 +84,7 @@
     v.types.forEach(function (t) { if (!keyOf[t.id]) keyOf[t.id] = t.type_key; });
     v.logs.forEach(function (l) {
       var k = keyOf[l.check_type_id], d = Due.londonDate(l.happened_at || l.taken_at);
-      if (!k || !d || d > v.today || l.outcome === 'note' || l.outcome === 'not_done' || l.outcome === 'part_done') return;
+      if (!k || !d || d > v.today || /^(note|not_done|part_done|(not_)?needed)$/.test(l.outcome)) return;
       if (String(l.item || '').indexOf('[activity] ') === 0) return;   // a plan activity is not the job's own tick (as in due.js)
       if (!lastOf[k] || d > lastOf[k]) lastOf[k] = d;
     });
@@ -280,7 +280,7 @@
   function needsRecord(r) {
     if (!r || r.none_now === 'no_litter') return false;
     if (r.due || r.late) return true;
-    return !r.last_done;
+    return !r.last_done && !r.nn;
   }
   function openJob(j) {
     if (!j) return false;
@@ -410,7 +410,7 @@
       if (Due.perDogSite(t)) target = { dogs: [dogOne(v, d)] };
       var j = jobFor(v, target, t.type_key);
       if (!j) return null;
-      return { kind: 'dog', id: d.id, area_id: d.area_id || d.areaId || '', label: d.name || d.label || d.id, due: openJob(j), late: j.status === 'late' };
+      return { kind: 'dog', id: d.id, area_id: d.area_id || d.areaId || '', label: d.name || d.label || d.id, due: openJob(j), late: j.status === 'late', nn: j.nn };
     }
     if (Due.perDogSite(t)) {
       var covered = {}, out = [];
@@ -425,21 +425,21 @@
       return areas.map(function (a) {
         var j = jobFor(v, areaTarget(a, dogs), t.type_key);
         if (!j) return null;
-        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late' };
+        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late', nn: j.nn };
       }).filter(Boolean);
     }
     if (t.target === 'either') {
       return dogs.map(dogItem).filter(Boolean).concat(areas.map(function (a) {
         var j = jobFor(v, areaTarget(a, dogs), t.type_key);
         if (!j) return null;
-        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late' };
+        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late', nn: j.nn };
       }).filter(Boolean));
     }
     if (t.target === 'litter') {
       return litters.map(function (l) {
         var j = jobFor(v, { litter_id: l.id, born: l.dob || l.born_on || l.born || '' }, t.type_key);
         if (!j) return null;
-        return { kind: 'litter', id: l.id, label: l.name || l.label || 'Litter', due: openJob(j), late: j.status === 'late' };
+        return { kind: 'litter', id: l.id, label: l.name || l.label || 'Litter', due: openJob(j), late: j.status === 'late', nn: j.nn };
       }).filter(Boolean);
     }
     if (t.target === 'none') {
@@ -664,7 +664,7 @@
       (v.logs || []).forEach(function (l) { if (ids[l.check_type_id] && String(l.item || '').indexOf('[activity] ') !== 0) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
     }
     var doneRows = done.map(function (p) {
-      var how = own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;
+      var how = p.nn ? 'not needed' : own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;
       return '<label class="dcs-row sop-done" data-sop-row><input type="checkbox" checked disabled data-sop-was="' + e(row.key) + '"> ' + e(p.label) + ' <span class="mut" data-sop-how>' + how + '</span></label>';
     }).join('');
     var ticks = many ? items.map(function (p) {

@@ -121,6 +121,7 @@ test('a reading saved while the photo call waited is found; the file is made onl
 
 test('a reading deleted (corrected) while the photo call waited: NOT_FOUND, no file row, no link', () => {
   const e = env(); const f = e.file(R)[0];
+  e.ctx.TABLES.area_reading.deleteOnCorrect = true;   // the delete path, behind its switch (off from 1.5.98)
   during(e, () => { f.sheet.splice(f.sheet.findIndex((x, i) => i > 0 && x[f.sheet[0].indexOf('id')] === 'rdg-a'), 1); });
   const r = call(e, ['rdg-a']);
   assert.equal(r.code, 'NOT_FOUND', JSON.stringify(r));

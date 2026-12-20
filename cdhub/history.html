@@ -762,7 +762,8 @@ function slotState(t,aid,day,slot){
   if(t&&t.empty) return {k:'empty'};
   if(!neededOn(aid,day)) return {k:'none'};
   if(roomEmptyOn(unitArea(aid),day)) return {k:'empty'};   /* marked empty all day (room.empty row): never missed */
-  if(day===TODAY_STR&&(slot==='pm'||new Date().getHours()<12)) return {k:'due'};
+  /* 19 Dec 2026 (owner): today's AM and PM both show 'due' until entered; readings are often entered together later. Past days stay blank (27 Nov ruling). */
+  if(day===TODAY_STR) return {k:'due'};
   if(day>TODAY_STR) return {k:'due'};
   /* No reading, needed, day gone: blank, never marked missed (owner ruling 27 Nov: missed readings will be imported once
      saving is fixed; marking becomes a user setting later). */
@@ -990,7 +991,7 @@ function missingSlots(from,to){
         var r=ar[x.aid]&&ar[x.aid][s];
         if(r&&(hasVal(r.min)||hasVal(r.max)||r.empty)) return;
         if(!neededOn(x.aid,d)||roomEmptyOn(unitArea(x.aid),d)) return;
-        if(d===TODAY_STR&&(s==='pm'||new Date().getHours()<12)) return;   /* still due today */
+        if(d===TODAY_STR) return;   /* still due today, AM and PM (owner 19 Dec 2026) */
         out.push({day:d,u:x.aid,slot:s});
       });
     });
@@ -1133,7 +1134,9 @@ function buildRound(dateStr){
     return '<div class="rtile"><div class="rn">'+roomA(x,dateStr)+'</div><div class="rs">'+slotHtml('AM',x.am)+'</div><div class="rs">'+slotHtml('PM',x.pm)+'</div></div>';
   }).join('')+'</div>';
   var cell=function(s,v){ return '<td'+(s.k==='out'||s.k==='eout'||s.k==='swap'?' class="warn"':'')+'>'+esc(v||'—')+'</td>'; };
-  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+roomA(x,dateStr)+'</td>'+cell(x.am,x.am.lo)+cell(x.am,x.am.hi)+cell(x.pm,x.pm.lo)+cell(x.pm,x.pm.hi)+'</tr>'; }).join('');
+  /* a slot with no numbers says why in words: due or empty, never a dash (19 Dec 2026) */
+  var pair=function(s){ return s.k==='due'?'<td colspan="2" class="due" data-k="due">due</td>':s.k==='empty'?'<td colspan="2" class="due" data-k="empty">empty</td>':cell(s,s.lo)+cell(s,s.hi); };
+  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+roomA(x,dateStr)+'</td>'+(x.am.k==='empty'&&x.pm.k==='empty'?'<td colspan="4" class="due" data-k="empty">Empty</td>':pair(x.am)+pair(x.pm))+'</tr>'; }).join('');
   var table=rooms.length
     ?'<div class="rscroll" tabindex="0" role="region" aria-label="Indoor temperatures in degrees C"><table class="rtable"><thead><tr><th>Room</th><th>AM min</th><th>AM max</th><th>PM min</th><th>PM max</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     :'<p class="sub">No readings for this date.</p>'+ADD_ON_ROUND;
