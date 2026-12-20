@@ -224,6 +224,7 @@ function linkEndMany_(f, who, now) {
   var rerr = {}, reason = dogcardText_(f.reason, 'reason', rerr, 500);
   if (Object.keys(rerr).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: rerr });
   var saved = [], already = [];
+  try {
   for (var n = 0; n < list.length; n++) {
     var one = list[n] || {}, rowId = String(one.id || '').trim(), to = String(one.to_date || '').trim() || today;
     if (!ID_RE_.test(rowId) || !isRealDate_(to)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { id: 'Say which link to end.' } });
@@ -237,7 +238,12 @@ function linkEndMany_(f, who, now) {
     linkEndOne_(read, rec, idx, to, reason, linksUtc_(now));
     saved.push(rowId);
   }
-  return { status: 'saved', ids: saved, already: already };
+  } catch (e) {
+    // a later item refused: the ends already written are logged before the refusal goes back (Bugbot on #1464)
+    endEventsLog_('link', saved, who, now, reason);
+    throw e;
+  }
+  return { status: 'saved', ids: saved, already: already, logged: endEventsLog_('link', saved, who, now, reason) };
 }
 function sinkLinkEnd_(req) {
   return linksEntry_(req, function (f, who, now) {
@@ -256,7 +262,7 @@ function sinkLinkEnd_(req) {
     if (String(rec.to_date || '')) return { status: 'saved', id: rowId, ended: String(rec.to_date), already: true };
     if (to < linkEarliestEnd_(rec)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_date: 'The end date cannot be more than a day before the start date.' } });   // 1.5.101: from_date - 1 = never in force
     linkEndOne_(read, rec, idx, to, reason, linksUtc_(now));
-    return { status: 'saved', id: rowId, ended: to };
+    return { status: 'saved', id: rowId, ended: to, logged: endEventsLog_('link', [rowId], who, now, reason) };
   });
 }
 
