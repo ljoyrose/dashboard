@@ -136,7 +136,8 @@ test('@regression a reading saved while its picture is still being read leaves n
   await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
   const min = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`), max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
   await min.fill('11.3'); await min.blur(); await max.fill('13.2'); await max.blur();
-  await expect(page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`)).toContainText('Add photo');   // the save's offer
+  await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`)).toContainText('Saved');
+  await expect(page.locator('[data-round-photo]'), 'no offer box after a save (owner 20 Dec 2026)').toHaveCount(0);
   free();
   await expect(page.locator(`[data-round-photo^="${area}|am"]`)).toHaveCount(0);   // the read picture is the photo: the offer goes
   await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');

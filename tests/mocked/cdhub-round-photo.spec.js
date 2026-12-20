@@ -20,7 +20,7 @@ async function open(page, guard, rules) {
   await page.evaluate(() => go('round'));
   await page.locator('#rdate').fill('2026-11-11');
   await page.locator('#rdate').dispatchEvent('change');
-  await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; }, rules);
+  await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; go('round', false); }, rules);   // drawn with the rule, as when it comes with the data
   return sent;
 }
 async function typeReading(page) {
@@ -36,11 +36,13 @@ test.describe('CD Hub Round: photo after a reading', () => {
   test('a saved reading offers a photo; a chosen photo is kept and linked to the reading @regression @live', async ({ page, guard }) => {
     const sent = await open(page, guard, [RULE]);
     const area = await typeReading(page);
-    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
-    await expect(offer).toContainText('Add photo');
+    await page.locator(`.tphoto[data-area="${area}"][data-slot="am"] .rphoto`).click();   // the tile's Add photo: no offer box after a save (owner 20 Dec 2026)
+    const offer = page.locator(`[data-round-read^="${area}|am"]`);
+    await expect(offer.locator('input[data-rread="choose"]')).toHaveCount(1);
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading']);   // the reading is saved before any photo
-    await offer.locator('input[type=file]').setInputFiles({ name: 'thermometer.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-    await expect(page.locator(`[data-round-photo^="${area}|am"]`)).toHaveCount(0);   // linked: the offer goes; the line has the photo's words (17 Dec 2026)
+    await offer.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermometer.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await expect(page.locator(`[data-round-read^="${area}|am"]`)).toHaveCount(0);   // linked: the offer goes; the line has the photo's words (17 Dec 2026)
+    await expect.poll(() => sent.some((b) => b.action === 'link_add')).toBe(true);
     const file = sent.find((b) => b.action === 'file_add'), link = sent.find((b) => b.action === 'link_add');
     expect(file.fields).toMatchObject({ kind: 'photo', mime: 'image/jpeg', taken_on: '2026-11-11' });
     expect(link.fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_table: 'files', to_id: 'fil-1' });
@@ -49,7 +51,8 @@ test.describe('CD Hub Round: photo after a reading', () => {
   test('Skip leaves the saved reading and sends nothing more', async ({ page, guard }) => {
     const sent = await open(page, guard, [RULE]);
     const area = await typeReading(page);
-    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
+    await page.locator(`.tphoto[data-area="${area}"][data-slot="am"] .rphoto`).click();   // the tile's Add photo: no offer box after a save (owner 20 Dec 2026)
+    const offer = page.locator(`[data-round-read^="${area}|am"]`);
     await offer.getByRole('button', { name: 'Skip' }).click();
     await expect(offer).toHaveCount(0);
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading']);
@@ -60,7 +63,7 @@ test.describe('CD Hub Round: photo after a reading', () => {
     const empty = page.locator('.rempty[data-slot="am"]').first();
     const area = await empty.getAttribute('data-area');
     await empty.click();
-    await expect(page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`)).toContainText('Add photo');
+    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"] .rphoto`)).toHaveText('Add photo');   // the tile offers it (owner 20 Dec 2026)
   });
 
   test('a photo taken for a slot marked Empty is kept and linked to it, then shows as saved (owner 19 Dec 2026) @regression', async ({ page, guard }) => {
@@ -68,8 +71,9 @@ test.describe('CD Hub Round: photo after a reading', () => {
     const empty = page.locator('.rempty[data-slot="am"]').first();
     const area = await empty.getAttribute('data-area');
     await empty.click();
-    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
-    await offer.locator('input[type=file]').setInputFiles({ name: 'empty-room.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await page.locator(`.tphoto[data-area="${area}"][data-slot="am"] .rphoto`).click();   // the tile's Add photo: no offer box after a save (owner 20 Dec 2026)
+    const offer = page.locator(`[data-round-read^="${area}|am"]`);
+    await offer.locator('input[data-rread="choose"]').setInputFiles({ name: 'empty-room.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
     await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
     const reading = sent.find((b) => b.table === 'area_reading'), link = sent.find((b) => b.action === 'link_add');
     expect(reading.fields.room_empty).toBe('yes');
@@ -220,10 +224,10 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await btn.click();
     await expect(page.locator(`[data-round-read^="${area}|am"]`)).toHaveCount(1);
     await typeReading(page);
-    const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
-    await expect(offer).toContainText('Add photo');
+    const offer = page.locator(`[data-round-read^="${area}|am"]`);   // the open Photo box is the photo step: no second box after the save (owner 20 Dec 2026)
+    await expect(offer.locator('input[data-rread="choose"]')).toHaveCount(1);
     await expect(page.locator('[data-round-photo], [data-round-read]')).toHaveCount(1);   // the reader box made way
-    await offer.locator('input[type=file]').first().setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await offer.locator('input[data-rread="choose"]').first().setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
     await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
     await expect(page.locator('body')).not.toContainText('could not be read');
     expect(sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
@@ -371,4 +375,17 @@ test('Round half-tenths unit @regression @live: Choose photo of the unit with ha
   await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 17.5, max 23.9. Check them against the photo.');
   await expect(page.locator(`.tmax[data-area="${area}"][data-slot="am"]`)).toHaveValue('23.9');
   await expect(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`)).toHaveValue('17.5');
+});
+
+// The owner 20 Dec 2026 ("all as recommended"): after a save no "Add photo" box drops in under the room. The slot's own
+// photo tile says Add photo; the next room's card does not move (rule 9).
+test('a save adds no photo box under the room: the tile says Add photo and the next room stays put @regression', async ({ page, guard }) => {
+  await open(page, guard, [RULE]);
+  const top = () => page.evaluate(() => { const c = document.querySelectorAll('#main .card:has(.tmp)'); return Math.round(c[1].getBoundingClientRect().top - c[0].getBoundingClientRect().top); });   // from the room above: the Readings table may grow
+  const before = await top();
+  const area = await typeReading(page);
+  await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`)).toContainText('Saved');
+  await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"] .rphoto`)).toHaveText('Add photo');
+  await expect(page.locator('[data-round-photo]')).toHaveCount(0);
+  expect(await top(), 'the next room did not move down from the room saved').toBe(before);
 });

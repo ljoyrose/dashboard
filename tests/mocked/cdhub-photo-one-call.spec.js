@@ -30,7 +30,7 @@ async function open(page, guard, ver, answer) {
   await page.evaluate(() => go('round'));
   await page.locator('#rdate').fill('2026-11-11');
   await page.locator('#rdate').dispatchEvent('change');
-  await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; }, [RULE]);
+  await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; go('round', false); }, [RULE]);   // drawn with the rule, as when it comes with the data
   return sent;
 }
 async function readingThenPhoto(page) {
@@ -39,15 +39,16 @@ async function readingThenPhoto(page) {
   await min.fill('11.3'); await min.blur();
   await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('13.2');
   await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).blur();
-  const offer = page.locator(`[data-round-photo^="${area}|am"] [data-ev-photo]`);
-  await expect(offer).toContainText('Add photo');
-  await offer.locator('input[type=file]').setInputFiles({ name: 'thermometer.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await page.locator(`.tphoto[data-area="${area}"][data-slot="am"] .rphoto`).click();   // the tile's Add photo: no offer box after a save (owner 20 Dec 2026)
+  const offer = page.locator(`[data-round-read^="${area}|am"]`);
+  await expect(offer.locator('input[data-rread="choose"]')).toHaveCount(1);
+  await offer.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermometer.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   return { area, offer };
 }
 
 // Linked: the offer goes and the line, drawn again, says Photo saved (the Round's photo words since 17 Dec 2026)
 async function saidSaved(page, area) {
-  await expect(page.locator(`[data-round-photo^="${area}|am"]`)).toHaveCount(0);
+  await expect(page.locator(`[data-round-read^="${area}|am"]`)).toHaveCount(0);
   await page.evaluate(() => go('round', false));
   await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('\u2713 Photo saved');
 }
@@ -79,7 +80,7 @@ test.describe('CD Hub Round: a proof photo in one call', () => {
       body: JSON.stringify({ ok: false, code: 'NOT_FOUND', message: 'That record was not found, so nothing was saved.' }) }));
     const { area, offer } = await readingThenPhoto(page);
     await expect.poll(() => sent.filter((b) => b.action === 'file_add_link').length).toBe(1);
-    await expect(offer).not.toContainText('Photo kept');
+    await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).not.toContainText('Photo saved');   // refused: never said saved
     await page.evaluate(() => go('round', false));
     await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('Photo waiting to send');
     expect(await page.evaluate(() => PQ.length)).toBe(1);

@@ -7461,12 +7461,12 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  if(pqFor(areaId,slot,th||'',date)){ pqRun(); return; }   /* a proof photo is already on its way for this slot */
  var hk0=roundKey(date,areaId)+'__'+slot+(th?'@'+th:'');
  if(!ROUND_HELD[hk0]&&document.querySelector('[data-round-read="'+pk+'"][data-proof]')) return;   /* a proof box still waiting for its picture is the one photo block */
- roundPhotoClear(areaId,slot,th);   /* one photo block per slot (1 Dec 2026): the reader box and an older offer go */
- var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,row.nextSibling);
+ /* the owner 20 Dec 2026 ("all as recommended"): no offer box after a save, one step fewer. A picture already taken is
+    kept at once; otherwise the slot's photo tile says Add photo. */
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];
+ if(!held) return;
  /* the owner 17 Dec 2026: a photo taken for a reading is always kept (put in the outbox when read), no Keep tap */
- P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
-  onKept:function(){ if(!pqFor(areaId,slot,th||'',date)){ host.remove(); return; } var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send (kept on this device). It is sent when there is signal.'; } }});
+ roundProof(areaId,slot,th||'',date,held).then(function(){ roundPhotoCtlRedraw(areaId,slot,th||'',date); pqRun(); });
 }
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
    photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the

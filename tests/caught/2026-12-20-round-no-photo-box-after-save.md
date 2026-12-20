@@ -1,0 +1,1 @@
+| 20 Dec 2026 | After a Round save an "Add photo / or skip" box dropped in under the room and pushed the next room down, a step the slot's own photo tile already offers | "a save adds no photo box under the room: the tile says Add photo and the next room stays put" (tests/mocked/cdhub-round-photo.spec.js) |
