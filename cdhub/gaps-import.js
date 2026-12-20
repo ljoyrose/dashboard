@@ -53,16 +53,26 @@
     if (has(h, 'date') && has(h, 'dog') && (has(h, 'last_known_room') || has(h, 'room'))) return 'location';
     return '';
   }
-  /** The tab: {kind, cols {name: index}, rows (data rows), first (the sheet row number of the first data row)}. */
-  function detect(text) {
+  /** The tab: {kind, cols {name: index}, heads (heading names), rows (data rows), first (the sheet row number of the first data row)}.
+      force (optional) is a kind the owner picked after detection failed: the heading row must still match that kind. */
+  function detect(text, force) {
     var rows = Cal.csvRows(text);
     for (var h = 0; h < Math.min(rows.length, 5); h++) {
       var names = rows[h].map(low), k = kindOf(names);
-      if (!k) continue;
+      if (force) {
+        if (k !== force && !(force === 'itemjobs' && k === 'daily') && !(force === 'daily' && k === 'daily')) continue;
+        if (force === 'itemjobs' && k === 'daily') k = 'daily';
+        else if (k !== force) continue;
+      } else if (!k) continue;
       var cols = {}; names.forEach(function (n, i) { if (n && cols[n] == null) cols[n] = i; });
-      return { kind: k, cols: cols, rows: rows.slice(h + 1), first: h + 2 };
+      return { kind: k, cols: cols, heads: names.filter(Boolean), rows: rows.slice(h + 1), first: h + 2 };
     }
-    return { kind: '', rows: rows };
+    return { kind: '', rows: rows, heads: [] };
+  }
+  function cellsOf(tab, r) {
+    var o = {}, c = tab.cols || {};
+    Object.keys(c).forEach(function (k) { o[k] = String(r[c[k]] == null ? '' : r[c[k]]).trim(); });
+    return o;
   }
   function daysOld(v, iso) { return (Date.parse(v.today + 'T00:00:00Z') - Date.parse(iso + 'T00:00:00Z')) / 864e5; }
   function q(s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; }
@@ -149,7 +159,7 @@
     var J = jobIndex(v), F = finders(v), have = onFile(v, J.famOf), out = [], site = [], seen = {};
     var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
     tab.rows.forEach(function (r, i) {
-      var x = { line: tab.first + i, date: (nondaily && get(r, 'done_on')) || get(r, 'date'), what: get(r, 'job') || get(r, 'job_key'), who: '', word: get(r, 'outcome'), state: 'bad', why: '' };
+      var x = { line: tab.first + i, date: (nondaily && get(r, 'done_on')) || get(r, 'date'), what: get(r, 'job') || get(r, 'job_key'), who: '', word: get(r, 'outcome'), state: 'bad', why: '', cells: cellsOf(tab, r) };
       var ids = { room: get(r, 'room_id'), dog: get(r, 'dog_id'), litter: get(r, 'litter_id'), item: get(r, 'item_id') };
       if (nondaily) { var tk = TARGET_KIND[low(get(r, 'target_kind'))]; if (tk && get(r, 'target_id')) ids[tk] = get(r, 'target_id'); }
       out.push(x);
@@ -204,7 +214,7 @@
     var F = finders(v), out = [], seen = {};
     var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
     tab.rows.forEach(function (r, i) {
-      var x = { line: tab.first + i, date: get(r, 'date'), what: 'Present', who: get(r, 'dog'), word: get(r, 'present'), state: 'bad', why: '' };
+      var x = { line: tab.first + i, date: get(r, 'date'), what: 'Present', who: get(r, 'dog'), word: get(r, 'present'), state: 'bad', why: '', cells: cellsOf(tab, r) };
       out.push(x);
       if (!x.date || !x.word) { x.state = 'blank'; x.why = 'not filled in'; return; }
       var iso = x.iso = Cal.isoOf(x.date), w = low(x.word), note = get(r, 'note');
@@ -237,7 +247,7 @@
     var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
     var lines = ['date,room,thermometer,slot,min,max,room_empty,note'];
     tab.rows.forEach(function (r, i) {
-      var x = { line: tab.first + i, date: get(r, 'date'), what: get(r, 'thermometer') || 'Room', who: get(r, 'room'), word: get(r, 'slot'), state: 'bad', why: '' };
+      var x = { line: tab.first + i, date: get(r, 'date'), what: get(r, 'thermometer') || 'Room', who: get(r, 'room'), word: get(r, 'slot'), state: 'bad', why: '', cells: cellsOf(tab, r) };
       out.push(x);
       if (!x.date || (!get(r, 'min') && !get(r, 'max') && !get(r, 'room_empty'))) { x.state = 'blank'; x.why = 'not filled in'; return; }
       sent.push(x);
@@ -279,7 +289,7 @@
     var where = function (r) { return r.area_id ? (roomName[r.area_id] || r.area_id) : r.off_site_kind ? 'off site (' + String(r.off_site_kind).replace(/_/g, ' ') + ')' : 'off site'; };
     tab.rows.forEach(function (r, i) {
       var dogId = get(r, 'dog_id') || get(r, 'subject_id'), roomId = get(r, 'room_id') || get(r, 'area_id');
-      var x = { line: tab.first + i, date: get(r, 'date'), what: get(r, 'room') || roomId, who: get(r, 'dog') || dogId, word: '', state: 'bad', why: '' };
+      var x = { line: tab.first + i, date: get(r, 'date'), what: get(r, 'room') || roomId, who: get(r, 'dog') || dogId, word: '', state: 'bad', why: '', cells: cellsOf(tab, r) };
       out.push(x);
       if (!x.date || !(get(r, 'dog') || dogId) || !(get(r, 'room') || roomId)) { x.state = 'blank'; x.why = 'not filled in'; return; }
       var iso = x.iso = Cal.isoOf(x.date);
@@ -321,9 +331,9 @@
       tempImport, tempAreas, thermos, readings, isoAt, nowHour (else London now), occupancy (BLD-occupancy rows), scriptVersion,
       ownerImport (the owner's historical import: a day before a job's first row uses its earliest row) and presenceFirst
       (the earliest Present row, for that import). */
-  function plan(v, text) {
-    var tab = detect(text);
-    if (!tab.kind) return { kind: '', rows: [], error: 'The heading row was not found. Download one tab of the template as CSV: Daily jobs, Non-daily jobs, Presence, Temperatures or Location.' };
+  function plan(v, text, kind) {
+    var tab = detect(text, kind);
+    if (!tab.kind) return { kind: '', rows: [], error: 'The heading row was not found. A Temperatures file starts with date, room, thermometer, slot, min, max. Other missing-record files start with date and job (Daily jobs), done_on and job (Non-daily jobs), date, room and present (Presence), or date and room (Location).' };
     var p = { kind: tab.kind, name: NAMES[tab.kind], rows: [] };
     if (tab.kind === 'location') { if (!atLeast(v.scriptVersion, LOCATION_MIN)) p.off = LOCATION_OFF; else p.rows = locationRows(v, tab); return p; }
     if (tab.kind === 'temps' && !v.tempImport) return { kind: tab.kind, name: p.name, rows: [], error: 'The temperature import could not load. Check the connection and try again.' };
@@ -335,21 +345,42 @@
     (p.rows || []).forEach(function (x) { n[x.state]++; if (x.state === 'bad') why[x.why] = (why[x.why] || 0) + 1; });
     n.why = why; return n;
   }
+  /* Preview columns follow the detected type, so the owner checks the file's own values before Import. Save fields are unchanged. */
+  var PREVIEW_COLS = {
+    temps: ['date', 'room', 'thermometer', 'slot', 'min', 'max', 'room_empty', 'note'],
+    daily: ['date', 'job', 'room', 'dog', 'litter', 'item', 'outcome', 'note'],
+    nondaily: ['done_on', 'job', 'room', 'dog', 'litter', 'outcome', 'note'],
+    presence: ['date', 'room', 'dog', 'present', 'note'],
+    location: ['date', 'dog', 'room', 'note']
+  };
+  function previewCols(p) {
+    var want = PREVIEW_COLS[p.kind] || [], seen = {};
+    (p.rows || []).forEach(function (x) { Object.keys(x.cells || {}).forEach(function (k) { seen[k] = 1; }); });
+    if (p.kind === 'temps') return want;
+    if (p.kind === 'nondaily' && !seen.done_on && seen.date) want = ['date'].concat(want.filter(function (c) { return c !== 'done_on'; }));
+    return want.filter(function (c) { return seen[c] || c === 'date' || c === 'done_on' || c === 'job'; });
+  }
+  function cellText(v, x, col) {
+    var raw = x.cells && x.cells[col] != null ? x.cells[col] : '';
+    if ((col === 'date' || col === 'done_on') && x.iso) return v.dmy ? v.dmy(x.iso) : x.iso;
+    return raw;
+  }
   function previewHtml(v, p) {
     var e = v.esc;
     if (p.error) return '<p class="msg warn" data-gaps-error>' + e(p.error) + '</p>';
-    if (p.off) return '<p data-gaps-kind="' + p.kind + '">Tab: <b>' + e(p.name) + '</b></p><p class="msg warn" data-gaps-off>' + e(p.off) + '</p>';
+    if (p.off) return '<p data-gaps-kind="' + p.kind + '"><b>' + e(p.name) + '</b></p><p class="msg warn" data-gaps-off>' + e(p.off) + '</p>';
     var n = counts(p), rows = p.rows;
     if (!rows.length) return '<p class="msg warn" data-gaps-error>No rows found under the heading row.</p>';
     var shown = rows.slice(0, PREVIEW_ROWS).concat(rows.slice(PREVIEW_ROWS).filter(function (x) { return x.state === 'bad'; }).slice(0, PROBLEM_ROWS));
     var why = Object.keys(n.why).map(function (k) { return k + ' ' + n.why[k]; }).join(' · ');
-    return '<p data-gaps-kind="' + p.kind + '">Tab: <b>' + e(p.name) + '</b> · ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' checked. Nothing is saved until you press Import.</p>'
+    var cols = previewCols(p);
+    return '<p data-gaps-kind="' + p.kind + '"><b>' + e(p.name) + '</b> · ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' checked. Nothing is saved until you press Import.</p>'
       + '<ul class="gaps-n" data-gaps-counts><li data-n="ready">To import: <b>' + n.ready + '</b></li><li data-n="have">Already on file: <b>' + n.have + '</b></li>'
       + '<li data-n="blank">Not filled in: <b>' + n.blank + '</b></li><li data-n="bad">Problem: <b>' + n.bad + '</b>' + (why ? ' <span class="mut" data-gaps-why>(' + e(why) + ')</span>' : '') + '</li></ul>'
-      + '<div class="scroll"><table class="jcal-imp-t gaps-t"><thead><tr><th>Row</th><th>Date</th><th>What</th><th>Who or where</th><th></th><th></th></tr></thead><tbody>'
+      + '<div class="scroll"><table class="jcal-imp-t gaps-t"><thead><tr><th>Row</th>' + cols.map(function (c) { return '<th>' + e(c) + '</th>'; }).join('') + '<th>status</th></tr></thead><tbody>'
       + shown.map(function (x) {
         var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? (x.why || 'already on file') : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'kept' ? 'not sent yet (kept on this phone)' : '<span class="warn">' + e(x.why) + '</span>';
-        return '<tr data-state="' + x.state + '"><td>' + x.line + '</td><td>' + e(x.iso ? (v.dmy ? v.dmy(x.iso) : x.iso) : x.date) + '</td><td>' + e(x.what) + '</td><td>' + e(x.who) + '</td><td>' + e(WORD[OUTCOME[low(x.word)]] || x.word) + '</td><td>' + (x.state === 'bad' ? st : e(st)) + '</td></tr>';
+        return '<tr data-state="' + x.state + '"><td>' + x.line + '</td>' + cols.map(function (c) { return '<td>' + e(cellText(v, x, c)) + '</td>'; }).join('') + '<td>' + (x.state === 'bad' ? st : e(st)) + '</td></tr>';
       }).join('') + '</tbody></table></div>'
       + (shown.length < rows.length ? '<p data-gaps-more>' + (rows.length - shown.length) + ' more rows checked and not shown.</p>' : '')
       + '<p class="gaps-go">' + (n.ready ? '<button class="btn" type="button" data-gaps-go>Import ' + n.ready + ' row' + (n.ready === 1 ? '' : 's') + '</button> ' : '')

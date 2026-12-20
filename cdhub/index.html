@@ -8636,18 +8636,6 @@ function gapsV(){ var v=jobsV();
  return v; }
 function gapsPreview(){ return GAPS.plan&&window.BLDGapsImport?BLDGapsImport.previewHtml(jobsV(),GAPS.plan):''; }
 function gapsDraw(){ var out=document.querySelector('[data-gaps-preview]'); if(out) out.innerHTML=gapsPreview(); }
-document.addEventListener('change',function(ev){
- var inp=ev.target.closest&&ev.target.closest('[data-gaps-file]'); if(!inp||!inp.files||!inp.files[0]||GAPS.busy) return;
- var f=inp.files[0], m=document.querySelector('[data-gaps-msg]'); GAPS.plan=null; GAPS.msg=''; gapsDraw();
- if(f.size>5*1024*1024){ if(m) m.textContent='That file is too big (5 MB at most).'; return; }
- if(m) m.textContent='Reading the file…';
- Promise.all([gapsLoad('gaps-import.js','BLDGapsImport'),gapsLoad('staff/modules/temperature/readings-import.js','BLDTempImport'),f.text()]).then(function(a){
-  if(!a[0]||a[0].detect(a[2]).kind!=='location') return a;
-  return gapsStatus().then(function(j){ GAPS.version=String(j.version||''); return a; });   /* Location only: which save script is live */
- }).then(function(a){
-  if(m) m.textContent=a[0]?'':'The import could not load. Check the connection and try again.';
-  if(a[0]){ GAPS.plan=a[0].plan(gapsV(),a[2]); gapsDraw(); } });
-});
 document.addEventListener('click',function(ev){
  var t=ev.target.closest&&ev.target.closest('[data-gaps-tpl]'),m=document.querySelector('[data-gaps-msg]');
  if(t) return gapsLoad('gaps-import.js','BLDGapsImport').then(function(G){ if(m) m.textContent=G?G.download(t.textContent):'Not loaded. Try again.'; });
@@ -8655,7 +8643,7 @@ document.addEventListener('click',function(ev){
  if(GAPS.busy){ GAPS.stop=true; c.disabled=true; c.textContent='Stopping…'; return; }
  GAPS.plan=null; GAPS.msg=''; gapsDraw();
  if(m) m.textContent='Cancelled. Nothing was saved. Choose another file.';
- var inp=document.querySelector('[data-gaps-file]'); if(inp) inp.value='';
+ var inp=document.querySelector('[data-imp-file]'); if(inp) inp.value='';
 });
 document.addEventListener('click',async function(ev){
  var b=ev.target.closest&&ev.target.closest('[data-gaps-go]'); if(!b||b.disabled||GAPS.busy||!GAPS.plan) return;
@@ -9341,7 +9329,7 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
   mainFile:function(id){ return BLDPhotos.mainOrLatest(recPhotos('items',id)); },
   edit:function(id){ var m=BLDPhotos.mainOrLatest(recPhotos('items',id)); return m&&dogPhotoId(m.drive_file_id)?'<button type="button" class="btn" data-rec-edit="'+esc(id)+'" data-gal-table="items" data-file="'+esc(m.id)+'">Edit photo</button><span class="mut" data-rec-msg aria-live="polite"></span>':''; },
   crop:function(file){ return photoDecode(file).then(function(src){ return !src||src.error?src:photoCrop(src,file.size?photoBytes(file.size):'',{skip:true}); }); }}, photoLoad:function(root){ return BLDPhotoLoad.fill(root); }}; }
-function impV(){ return {T:T,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,GAPS:GAPS,status:gapsStatus,
+function impV(){ return {T:T,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,gapsDraw:gapsDraw,gapsV:gapsV,gapsLoad:gapsLoad,GAPS:GAPS,status:gapsStatus,
  sink:{send:sinkSend,rid:sinkRid,bulk:SINK_BULK,fail:importFailText,many:SINK_MANY_MAX}}; }
 PAGES.imports=function(){ return CDImports.page(impV()); };
 PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
