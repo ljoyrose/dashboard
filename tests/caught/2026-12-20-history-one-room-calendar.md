@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Temperature history for one room: another room's flagged reading still coloured the calendar day (review) | tests/mocked/history-room-links.spec.js "temperature history for one room: another room" |

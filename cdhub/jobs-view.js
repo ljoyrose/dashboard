@@ -67,8 +67,8 @@
           var r = rows[j.type_key] = rows[j.type_key] || { key: j.type_key, label: j.label, late: 0, due: 0, ok: 0, as_needed: 0, last_done: '' };
           if (j.status === 'late') r.late++;
           else if (j.status === 'today' || j.status === 'never') r.due++;
-          else r[j.status]++;
-          if (j.last_done > r.last_done) r.last_done = j.last_done;
+          else if (j.nn) r.nn = 1; else r[j.status]++;   // not needed
+          if (!j.nn && j.last_done > r.last_done) r.last_done = j.last_done;
         });
       });
     }
@@ -84,7 +84,7 @@
     v.types.forEach(function (t) { if (!keyOf[t.id]) keyOf[t.id] = t.type_key; });
     v.logs.forEach(function (l) {
       var k = keyOf[l.check_type_id], d = Due.londonDate(l.happened_at || l.taken_at);
-      if (!k || !d || d > v.today || l.outcome === 'note' || l.outcome === 'not_done' || l.outcome === 'part_done') return;
+      if (!k || !d || d > v.today || /^(note|not_done|part_done|(not_)?needed)$/.test(l.outcome)) return;
       if (String(l.item || '').indexOf('[activity] ') === 0) return;   // a plan activity is not the job's own tick (as in due.js)
       if (!lastOf[k] || d > lastOf[k]) lastOf[k] = d;
     });
@@ -280,7 +280,7 @@
   function needsRecord(r) {
     if (!r || r.none_now === 'no_litter') return false;
     if (r.due || r.late) return true;
-    return !r.last_done;
+    return !r.last_done && !r.nn;
   }
   function openJob(j) {
     if (!j) return false;
@@ -410,7 +410,7 @@
       if (Due.perDogSite(t)) target = { dogs: [dogOne(v, d)] };
       var j = jobFor(v, target, t.type_key);
       if (!j) return null;
-      return { kind: 'dog', id: d.id, area_id: d.area_id || d.areaId || '', label: d.name || d.label || d.id, due: openJob(j), late: j.status === 'late' };
+      return { kind: 'dog', id: d.id, area_id: d.area_id || d.areaId || '', label: d.name || d.label || d.id, due: openJob(j), late: j.status === 'late', nn: j.nn };
     }
     if (Due.perDogSite(t)) {
       var covered = {}, out = [];
@@ -425,21 +425,21 @@
       return areas.map(function (a) {
         var j = jobFor(v, areaTarget(a, dogs), t.type_key);
         if (!j) return null;
-        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late' };
+        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late', nn: j.nn };
       }).filter(Boolean);
     }
     if (t.target === 'either') {
       return dogs.map(dogItem).filter(Boolean).concat(areas.map(function (a) {
         var j = jobFor(v, areaTarget(a, dogs), t.type_key);
         if (!j) return null;
-        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late' };
+        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late', nn: j.nn };
       }).filter(Boolean));
     }
     if (t.target === 'litter') {
       return litters.map(function (l) {
         var j = jobFor(v, { litter_id: l.id, born: l.dob || l.born_on || l.born || '' }, t.type_key);
         if (!j) return null;
-        return { kind: 'litter', id: l.id, label: l.name || l.label || 'Litter', due: openJob(j), late: j.status === 'late' };
+        return { kind: 'litter', id: l.id, label: l.name || l.label || 'Litter', due: openJob(j), late: j.status === 'late', nn: j.nn };
       }).filter(Boolean);
     }
     if (t.target === 'none') {
@@ -663,7 +663,7 @@
       (v.logs || []).forEach(function (l) { if (ids[l.check_type_id] && String(l.item || '').indexOf('[activity] ') !== 0) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
     }
     var doneRows = done.map(function (p) {
-      var how = own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;
+      var how = p.nn ? 'not needed' : own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;
       return '<label class="dcs-row sop-done" data-sop-row><input type="checkbox" checked disabled data-sop-was="' + e(row.key) + '"> ' + e(p.label) + ' <span class="mut" data-sop-how>' + how + '</span></label>';
     }).join('');
     var ticks = many ? items.map(function (p) {
@@ -719,16 +719,35 @@
     }).join('') + '</div>';
   }
 
-  function historyHtml(v, target, icon) {
-    var e = v.esc, rows = history(v, target), shown = rows.slice(0, 30);
-    return '<details class="dcs" data-history="' + e(target.litter_id || target.subject_id || target.area_id) + '"><summary>' + icon + '<span class="dcs-label">'
-      + (rows.length ? '<b>' + rows.length + '</b> job record' + (rows.length === 1 ? '' : 's') : '<span class="mut">no job records</span>') + '</span></summary><div class="dcs-bd">'
-      + (shown.length ? shown.map(function (r) {
-        return '<div class="dcs-row"><span class="mut">' + e(v.dmy(Due.londonDate(r.at) || String(r.at).slice(0, 10))) + '</span><b>' + e(r.label) + '</b>' + (r.outcome === 'ok' ? '' : '<span class="pill">' + e(OUTCOME[r.outcome] || r.outcome) + '</span>')
-          + [r.item, r.amount, r.note, r.by, howLabel(v, r.how, Due.londonDate(r.at) || String(r.at).slice(0, 10)), r.part, r.noTime && showLate(v, Due.londonDate(r.at) || String(r.at).slice(0, 10)) ? 'time not given' : ''].filter(Boolean).map(function (x) { return '<span class="mut">' + e(x) + '</span>'; }).join('')
-          + r.files.map(function (f) { return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-record-file title="' + e((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name)) + '">' + e(f.role) + '</a>'; }).join('') + '</div>';
-      }).join('') : '<span class="mut">No records</span>') + '</div></details>';
+  function rowHtml(v, r) {
+    var e = v.esc, day = Due.londonDate(r.at) || String(r.at).slice(0, 10);
+    return '<div class="dcs-row"><span class="mut">' + e(v.dmy(day)) + '</span><b>' + e(r.label) + '</b>' + (r.outcome === 'ok' ? '' : '<span class="pill">' + e(OUTCOME[r.outcome] || r.outcome) + '</span>')
+      + [r.item, r.amount, r.note, r.by, howLabel(v, r.how, day), r.part, r.noTime && showLate(v, day) ? 'time not given' : ''].filter(Boolean).map(function (x) { return '<span class="mut">' + e(x) + '</span>'; }).join('')
+      + r.files.map(function (f) { return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-record-file title="' + e((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name)) + '">' + e(f.role) + '</a>'; }).join('') + '</div>';
   }
+  /* 20 Dec 2026: a long list shows the newest 30 and says so; Show 30 more adds the next 30 in place (shownWords, more) */
+  var STEP = 30;
+  function shownWords(n, total) { return n < total ? '<span class="mut" data-history-shown> \u00b7 newest ' + n + ' shown</span>' : ''; }
+  function moreBtn(n, total) { return n < total ? '<button type="button" class="btn quiet" data-history-more>Show ' + Math.min(STEP, total - n) + ' more</button>' : ''; }
+  function historyHtml(v, target, icon) {
+    var e = v.esc, rows = history(v, target), shown = rows.slice(0, STEP), key = target.litter_id ? 'litter_id' : target.subject_id ? 'subject_id' : 'area_id';
+    return '<details class="dcs" data-history="' + e(target[key]) + '" data-history-key="' + key + '"><summary>' + icon + '<span class="dcs-label">'
+      + (rows.length ? '<b>' + rows.length + '</b> job record' + (rows.length === 1 ? '' : 's') + shownWords(shown.length, rows.length) : '<span class="mut">no job records</span>') + '</span></summary><div class="dcs-bd">'
+      + (shown.length ? shown.map(function (r) { return rowHtml(v, r); }).join('') + moreBtn(shown.length, rows.length) : '<span class="mut">No records</span>') + '</div></details>';
+  }
+  /* adds the next rows to an open list without redrawing it, so it stays open and where it was */
+  function historyMore(v, box) {
+    var t = {}, have = box.querySelectorAll('.dcs-row').length, btn = box.querySelector('[data-history-more]'), w = box.querySelector('[data-history-shown]');
+    t[box.getAttribute('data-history-key')] = box.getAttribute('data-history');
+    var rows = history(v, t), next = rows.slice(have, have + STEP), n = have + next.length;
+    if (btn) btn.insertAdjacentHTML('beforebegin', next.map(function (r) { return rowHtml(v, r); }).join(''));
+    if (w) w.outerHTML = shownWords(n, rows.length);
+    if (btn) { if (n < rows.length) btn.outerHTML = moreBtn(n, rows.length); else btn.remove(); }
+  }
+  if (typeof document !== 'undefined') document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-history-more]'), box = b && b.closest('[data-history]');
+    if (box && typeof jobsV === 'function') historyMore(jobsV(), box);
+  });
 
-  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, lateSoon: lateSoon, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
+  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, historyMore: historyMore, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, lateSoon: lateSoon, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
 }));

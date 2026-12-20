@@ -3,6 +3,7 @@
 // joins the saved row once the hub's outbox delivers it. Invented dogs and rows only (Dog A); pretend save script and Drive.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { openCard, SINK } = require('../support/dog-jobs-world');
+test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });   // 19 Dec 2026: the photo outbox asks ?status
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 

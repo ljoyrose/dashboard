@@ -192,6 +192,18 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await openBB(page);
       const row = page.locator('#bbList .bb-dog').first();
       expect(await row.locator('.bb-name').evaluate((e) => getComputedStyle(e).fontSize)).toBe('16px');
+      expect(await row.locator('.bb-name').evaluate((e) => getComputedStyle(e).fontWeight)).toBe('600');
+      expect(await row.locator('.bb-l2').evaluate((e) => getComputedStyle(e).fontWeight)).toBe('400');
+      expect(await row.locator('.bb-l2 span').first().evaluate((e) => getComputedStyle(e).fontWeight)).toBe('400');
+      expect(await row.locator('.bb-pts').evaluate((e) => getComputedStyle(e).fontWeight)).toBe('400');
+      const space = await row.evaluate((el) => {
+        const icons = el.querySelector('.bb-secs');
+        const pad = getComputedStyle(el).paddingBottom;
+        const gap = el.getBoundingClientRect().bottom - icons.getBoundingClientRect().bottom;
+        return { pad, gap };
+      });
+      expect(space.pad, 'house pad under the row').toBe('12px');
+      expect(space.gap, 'icons clear the bottom edge').toBeGreaterThanOrEqual(12);
       expect(await row.locator('.bb-big').evaluate((e) => getComputedStyle(e).fontSize)).toBe('18px');
       await expect(row.locator('.bb-big')).toHaveText('77');
       await expect(row).toContainText('77 of 82');
@@ -434,8 +446,11 @@ photoTest('Breed Better dog page header shows the main photo large, the name as 
   await page.goto('cdhub/#/breed/score.sub-test-dog-1');
   const head = page.locator('#bbRoot [data-subject-head]');
   await expect(head.locator('img[data-photo-id]')).toHaveAttribute('data-photo-id', MAIN);
-  const box = await head.locator('.bb-dpic').boundingBox();
-  expect(box.width).toBeGreaterThanOrEqual(88);
+  // 20 Dec 2026: the header photo is the round photo with the score ring, larger than the list's (84px), not a square
+  const box = await head.locator('.bb-ph-big').boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(120);
+  await expect(head.locator('.bb-ph-big svg.bb-ring')).toHaveCount(1);
+  expect(await head.locator('.bb-ph-big .bb-pic').evaluate((e) => getComputedStyle(e).borderRadius)).toBe('50%');
   const name = head.locator('h3[data-subject]');
   const nameText = (await name.textContent()).trim();
   expect(nameText.length).toBeGreaterThan(0);
@@ -505,4 +520,62 @@ test('Breed Better Calendar counts jump to their lists above the month, and no t
   await ins.click();
   await expect(page).toHaveURL(/#\/admin/);   // Settings; the box itself is checked in cdhub-admin.spec.js (an owner world)
   await expect(page.locator('#main h2')).toContainText('Settings');
+});
+
+/* 18 Dec 2026: the list row's icons sat on the bottom edge, and sex and age were heavier than the name.
+   House pad is 12px (tokens.css --house-pad). Phone, tablet and desktop. Invented rows only. */
+const ROW_SHOTS = process.env.BB_ROW_SHOTS;
+test.describe('Breed 7 row spacing and type at phone, tablet and desktop', () => {
+  for (const w of [390, 768, 1280]) {
+    test('Breed 7 list row: name is bold, sex and age are not, icons keep 12px under them at ' + w + 'px @regression', async ({ page }) => {
+      await page.setViewportSize({ width: w, height: 900 });
+      await openBB(page);
+      const row = page.locator('#bbList .bb-dog').first();
+      await expect(row.locator('.bb-name')).toBeVisible();
+      const got = await row.evaluate((el) => {
+        const name = getComputedStyle(el.querySelector('.bb-name'));
+        const sub = getComputedStyle(el.querySelector('.bb-l2 span'));
+        const pts = getComputedStyle(el.querySelector('.bb-pts'));
+        const icons = el.querySelector('.bb-secs').getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return {
+          nameW: name.fontWeight, subW: sub.fontWeight, ptsW: pts.fontWeight,
+          namePx: name.fontSize, pad: getComputedStyle(el).paddingBottom,
+          gap: box.bottom - icons.bottom,
+        };
+      });
+      expect(got.nameW).toBe('600');
+      expect(got.subW).toBe('400');
+      expect(got.ptsW).toBe('400');
+      expect(got.namePx).toBe('16px');
+      expect(got.pad).toBe('12px');
+      expect(got.gap).toBeGreaterThanOrEqual(12);
+      if (ROW_SHOTS) {
+        fs.mkdirSync(ROW_SHOTS, { recursive: true });
+        await row.screenshot({ path: path.join(ROW_SHOTS, 'list-row-' + w + '.png') });
+        await page.locator('#bbList').screenshot({ path: path.join(ROW_SHOTS, 'list-' + w + '.png') });
+      }
+      await page.goto('cdhub/#/dogs');
+      if (await page.locator('#signinbtn').isVisible()) await signIn(page);
+      await tabClick(page, '#nav button[data-go="dogs"]');
+      const sec = page.locator('article.dc section.bb-sec:not(.bb-out)').first();
+      await expect(sec).toBeVisible();
+      const card = await sec.evaluate((el) => {
+        const head = el.querySelector('.bb-sechd');
+        const s = getComputedStyle(el), h = getComputedStyle(head);
+        const last = el.lastElementChild.getBoundingClientRect();
+        return {
+          pad: s.paddingBottom,
+          headTop: parseFloat(h.paddingTop),
+          under: el.getBoundingClientRect().bottom - last.bottom,
+          title: getComputedStyle(el.querySelector('.bb-sect')).fontWeight,
+        };
+      });
+      expect(card.pad).toBe('12px');
+      expect(card.headTop).toBeGreaterThanOrEqual(6);
+      expect(card.under).toBeGreaterThanOrEqual(12);
+      expect(card.title).toBe('600');
+      if (ROW_SHOTS) await sec.screenshot({ path: path.join(ROW_SHOTS, 'dog-section-' + w + '.png') });
+    });
+  }
 });

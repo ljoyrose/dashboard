@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Temperature history: after 12:00 an occupied room with no AM reading lost its AM line (only "PM due" showed), and the table showed the same dash for due and empty | "today an occupied room with no reading says due for both AM and PM" (tests/mocked/history-day-words.spec.js) |

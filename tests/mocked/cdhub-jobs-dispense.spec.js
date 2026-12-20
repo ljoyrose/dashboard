@@ -52,3 +52,13 @@ test('a removed dose and one not given do not count for the parasites job', asyn
   expect(p.status).toBe('late');
   expect(p.jobLast).toBe(day(-18));
 });
+
+test('a parasite treatment marked not needed on the jobs, or its Undo, is never on the dog card as a dose given @regression', async ({ page, guard }) => {
+  await openCard(page, HUBS, guard, 'sub-g1', { extra: [
+    `clg-nn1,t,ct-par,,sub-g1,Product N,,not_needed,${TODAY}T09:00:00Z,,${TODAY}T09:00:00Z,Staff A,,,tapped,,,,,,,,`,
+    `clg-nn2,t,ct-par,,sub-g1,Product U,,not_needed,${day(-1)}T09:00:00Z,,${day(-1)}T09:00:00Z,Staff A,,,tapped,,,,,,,,`,
+    `clg-un2,t,ct-par,,sub-g1,Product U,,needed,${day(-1)}T09:00:00Z,,${day(-1)}T09:05:00Z,Staff A,,,tapped,,clg-nn2,,,,,,`] });
+  const products = await page.evaluate(() => (CD.dispense['sub-g1'] || []).map((d) => d.product));
+  expect(products).not.toContain('Product N');
+  expect(products).not.toContain('Product U');
+});

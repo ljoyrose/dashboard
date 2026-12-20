@@ -55,9 +55,11 @@ test('timing only: two saves make exactly the Drive, cache and property calls th
   const trips = (x) => x.get + x.put + x.remove + x.getAll + x.putAll;
   // 1.5.97 (NO TIMING LOST, Web.gs): the list and slowest go in the same getAll and putAll, now inside the lock, and the
   // save's numbers go to its own key after the lock: +1 put per save, so no two saves ever overwrite each other's timing.
+  // 1.5.103 R1 (allowed by the owner 19 Dec 2026): the room-moves mark and the queue's write mark come in one getAll in place of the
+  // mark's one get (-1 get, +1 getAll per save: the same number of cache trips).
   assert.equal(trips(env.cacheCalls), trips({ get: 9, put: 17, remove: 6, getAll: 3, putAll: 3 }) + 1, 'the cache trips of 1.5.73, +1 put (1.5.97)');
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 19, get: 8, put: 17, remove: 6, getAll: 4, putAll: 4 });
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 10, sheets: 0, props: 19, get: 7, put: 17, remove: 6, getAll: 5, putAll: 4 });
   assert.equal(post(env, req(env, { fields: { area_id: 'area-t2', min_c: '11.0', max_c: '14.0' } })).ok, true);
   assert.equal(trips(env.cacheCalls), trips({ get: 15, put: 18, remove: 6, getAll: 6, putAll: 6 }) + 1, 'the cache trips of 1.5.73, +1 put (1.5.97; the second save takes no new place)');
-  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 14, sheets: 0, props: 30, get: 13, put: 17, remove: 6, getAll: 8, putAll: 8 });
+  assert.deepEqual(Object.assign({}, c, env.cacheCalls), { drive: 14, sheets: 0, props: 30, get: 11, put: 17, remove: 6, getAll: 10, putAll: 8 });   // 1.5.103 R1: -1 get, +1 getAll per save
 });

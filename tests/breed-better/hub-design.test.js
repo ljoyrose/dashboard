@@ -226,6 +226,10 @@ test('look: only Lexend 400, 500 and 600; the name is 16px (a Breed Better size)
   for (const w of weights) assert.ok(['400', '500', '600'].includes(w), 'weight ' + w);
   assert.match(css, /--bb-fs-name:16px/);
   assert.match(css, /\.bb-name\{[^}]*font-size:var\(--bb-fs-name\)/);
+  assert.match(css, /\.bb-name\{[^}]*font-weight:600/);
+  assert.match(css, /\.bb-l2\{[^}]*font-weight:400/);
+  assert.match(css, /\.bb-pts,\.bb-why\{[^}]*font-weight:400/);
+  assert.match(css, /#main #bbRoot button\.bb-dog\{[^}]*padding:var\(--house-pad\) var\(--house-pad\) var\(--house-pad\) calc\(var\(--house-pad\) \+ var\(--house-bar\)\)/);
   assert.match(css, /\.bb-big\{[^}]*font-size:var\(--fs-figure\)/);
   for (const px of css.match(/font-size:\s*(\d+)px/g) || []) assert.ok(Number(px.replace(/\D/g, '')) >= 14, px);
   // the house selected look (main, 15 Nov 2026) is a 1px outline in the hub; at rest there is no outline
@@ -328,4 +332,18 @@ test('History: with saved scores switched on, a score saved for a date replaces 
   const html = View.page(v(T(save), { saveScore: () => {} }));
   View.open('');
   assert.match(html, /data-bb-hist="2026-01-05"[\s\S]*?7 of 15, saved/);
+});
+
+test('section card headers keep rounded corners on hover, click and keyboard focus (20 Dec 2026)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'breed-better', 'hub-view.js'), 'utf8');
+  // the header takes the card's radius always, not only while hovered, so its outline is never square inside a rounded card
+  assert.match(src, /\.bb-band>summary,\.bb-infobox>summary\{border-radius:inherit\}/);
+  assert.match(src, /\.bb-band>summary:hover,\.bb-band>summary:focus-visible,\.bb-band>summary:active\{outline:1px solid var\(--hc\);outline-offset:-1px\}/);
+  assert.match(src, /\.bb-showdone>summary\{border-radius:var\(--radius\)\}/);
+});
+
+test('the Breed 7 page heading keeps rounded corners when the hub focuses it, and the dog page ring is sized once (20 Dec 2026)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'breed-better', 'hub-view.js'), 'utf8');
+  assert.match(src, /\.bb-top:focus-visible\{border-radius:var\(--radius\)\}/);
+  assert.equal((src.match(/\.bb-ph\.bb-ph-big\{width:132px;height:132px\}/g) || []).length, 2);
 });

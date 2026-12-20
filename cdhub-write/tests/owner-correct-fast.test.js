@@ -26,6 +26,7 @@ function envBig(props) {
       min_c: '12.0', max_c: '14.0', precision_dp: '1', period_start: day.slice(0, 10) + ' 00:00', taken_at: day.slice(0, 16).replace('T', ' ') }[c] || ''));
     f.sheet.push(r);
   }
+  env.ctx.TABLES.area_reading.deleteOnCorrect = true;   // the delete path, behind its switch (off from 1.5.98)
   return env;
 }
 const sheetRows = (env, t) => { const s = env.rows(t); return s.slice(1).filter((r) => r.some((x) => x !== '')).map((r) => Object.fromEntries(s[0].map((c, i) => [c, r[i] === undefined ? '' : String(r[i])]))); };
