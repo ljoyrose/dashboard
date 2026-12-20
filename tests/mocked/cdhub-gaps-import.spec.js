@@ -548,7 +548,10 @@ test('Import & export, one Choose a CSV file: a heading that matches no record t
   await page.locator('[data-imp-pick-go]').click();
   await expect(page.locator('[data-imp-unknown]')).toBeVisible();
   await expect(page.locator('[data-imp-pick]')).toBeVisible();
+  await expect(page.locator('[data-gaps-msg]')).not.toHaveText('');
   await page.locator('[data-imp-unknown] [data-imp-cancel]').click();
+  await expect(page.locator('[data-gaps-msg]')).toHaveText('');
+  await expect(page.locator('[data-imp-run-msg]')).toContainText('Cancelled');
   await page.locator('[data-imp-file]').setInputFiles({ name: 'unknown.csv', mimeType: 'text/csv', buffer: Buffer.from('alpha,beta,gamma\n1,2,3\n') });
   await expect(page.locator('[data-imp-pick]')).toBeVisible();
   await page.locator('[data-imp-unknown] [data-imp-cancel]').click();

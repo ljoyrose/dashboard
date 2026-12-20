@@ -179,8 +179,11 @@
       if (c) {
         if (RUN.busy) { RUN.stop = true; c.disabled = true; c.textContent = 'Stopping…'; return; }
         RUN.seq = (RUN.seq || 0) + 1;
-        RUN.plan = null; RUN.unknown = null; RUN.msg = 'Cancelled. Nothing was saved. Choose another file.'; draw(main, v);
+        RUN.plan = null; RUN.unknown = null; RUN.msg = 'Cancelled. Nothing was saved. Choose another file.';
+        if (v.GAPS) { v.GAPS.plan = null; v.GAPS.msg = ''; }
+        draw(main, v); if (v.gapsDraw) v.gapsDraw();
         var mm = main.querySelector('[data-imp-run-msg]'); if (mm) mm.textContent = RUN.msg;
+        var gm = main.querySelector('[data-gaps-msg]'); if (gm) gm.textContent = '';
         var f = main.querySelector('[data-imp-file]'); if (f) f.value = '';
         return;
       }
@@ -272,6 +275,7 @@
     var E = root.BLDImportEngine, m = main.querySelector('[data-imp-run-msg]');
     var say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
     clearPlans(v); draw(main, v);
+    var gm = main.querySelector('[data-gaps-msg]'); if (gm) gm.textContent = '';
     if (!E) return say('Not loaded. Try again.');
     if (file.size > 5 * 1024 * 1024) return say('That file is too big (5 MB at most).');
     say('Reading the file…');
