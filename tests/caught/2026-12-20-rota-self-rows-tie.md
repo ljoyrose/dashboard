@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Read rule (review of #1548): with both self_rows and self_rows&key_in=holiday for one audience, the first row won, so staff could see their own sick rows | self_rows and self_rows&key_in for one audience: the narrower rule wins, so sickness stays hidden @regression (cdhub-write/tests/rota-tables.test.js) |
