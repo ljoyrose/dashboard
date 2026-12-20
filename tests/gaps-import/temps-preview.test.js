@@ -47,3 +47,8 @@ test('Temperatures preview: a row not checked yet (not filled in, or refused) st
   const p = G.plan(v, HEAD + '2026-12-18,T1,T1,overnight,,,,,,\r\n2026-12-25,T1,T1,overnight,18,20,,,,\r\n2026-12-18,T2,Floor,day,,,,,,\r\n');
   assert.deepEqual(cells(G.previewHtml(v, p)).map((c) => c[3]), ['T1', 'T1', 'T2 · Floor']);
 });
+
+test('Temperatures preview: a refused row keeps the thermometer that caused it, and an id-only room still shows @regression', () => {
+  const p = G.plan(v, HEAD + '2026-12-18,T1,Nope,overnight,18,20,,,,\r\n2026-12-25,,,overnight,18,20,,,TEST-A1,\r\n');
+  assert.deepEqual(cells(G.previewHtml(v, p)).map((c) => c[3]), ['T1 · Nope', 'TEST-A1']);
+});

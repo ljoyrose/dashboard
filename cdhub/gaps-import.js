@@ -236,12 +236,15 @@
     var I = v.tempImport, out = [], sent = [];
     var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
     var lines = ['date,room,thermometer,slot,min,max,room_empty,note'];
-    /* how many thermometers a room has, found by its code, label or id: the thermometer is shown only when more than one (owner, 20 Dec 2026) */
-    var many = function (room) { var a = (v.tempAreas || []).filter(function (a) { return [a.code, a.label, a.id].some(function (k) { return k && low(k) === low(room); }); })[0];
-      return !a || (v.thermos || []).filter(function (h) { return h.area_id === a.id; }).length > 1; };
+    /* the thermometer is hidden only when it is the room's one thermometer: else its code repeats the room's (owner, 20 Dec 2026).
+       An unknown one, or one of several, stays: it may be why the row is refused. The room is found by its code, label or id. */
+    var named = function (room, th) {
+      var a = (v.tempAreas || []).filter(function (a) { return [a.code, a.label, a.id].some(function (k) { return k && low(k) === low(room); }); })[0];
+      var mine = a ? (v.thermos || []).filter(function (h) { return h.area_id === a.id; }) : [];
+      return th && !(mine.length === 1 && (low(mine[0].name) === low(th) || low(mine[0].id) === low(th))) ? ' · ' + th : ''; };
     tab.rows.forEach(function (r, i) {
-      var mn = get(r, 'min'), mx = get(r, 'max'), t = I.temp, th = get(r, 'thermometer'), room = get(r, 'room_id') || get(r, 'room');
-      var x = { line: tab.first + i, date: get(r, 'date'), word: get(r, 'slot'), state: 'bad', why: '', who: get(r, 'room') + (th && many(room) ? ' · ' + th : ''),
+      var mn = get(r, 'min'), mx = get(r, 'max'), t = I.temp, room = get(r, 'room_id') || get(r, 'room');
+      var x = { line: tab.first + i, date: get(r, 'date'), word: get(r, 'slot'), state: 'bad', why: '', who: (get(r, 'room') || get(r, 'room_id')) + named(room, get(r, 'thermometer') || get(r, 'thermometer_id')),
         what: [mn || mx ? (t(mn) || mn) + '–' + (t(mx) || mx) : '', /^yes$/i.test(get(r, 'room_empty')) ? 'Empty' : '', get(r, 'note')].filter(Boolean).join(' · ') };
       out.push(x);
       if (!x.date || (!get(r, 'min') && !get(r, 'max') && !get(r, 'room_empty'))) { x.state = 'blank'; x.why = 'not filled in'; return; }
@@ -252,7 +255,7 @@
     I.parse({ today: v.today, nowHour: v.nowHour != null ? v.nowHour : londonHour(), areas: v.tempAreas, thermos: v.thermos, readings: v.readings, londonIso: v.isoAt }, lines.join('\r\n') + '\r\n').forEach(function (p, k) {
       var x = sent[k]; if (!x) return;
       x.iso = p.iso;   /* the thermometer only when the room has more than one: else its code repeats the room's (owner, 20 Dec 2026) */
-      if (p.roomCode) x.who = p.roomCode + (p.thermoName && many(p.areaId) ? ' · ' + p.thermoName : '');
+      if (p.roomCode) x.who = p.roomCode + named(p.areaId, p.thermoName);
       if (p.hh) x.word = p.hh === '00' ? 'Overnight' : 'Day';
       if (p.ok) { x.state = 'ready'; x.table = 'area_reading'; x.action = 'add'; x.fields = I.fields(p); x.rid = I.requestId(p); }
       else if (/^already recorded/.test(p.why)) { x.state = 'have'; x.why = 'already on file'; }
