@@ -103,3 +103,41 @@ test('Off-site from a room: the dog leaves the room at once with Undo, and Undo 
   await expect(row(page, 'area-1', 'sub-test-dog-1')).toBeVisible();
   expect(sent[1]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-test-dog-1', area_id: 'area-1' } });
 });
+
+// The owner 20 Dec 2026, "can't get back to area": the name opens the dog's card; Back returns to Areas where it was.
+test('Back from a dog card opened from its name returns to Areas at the same scroll position @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 420 });
+  await openHub(page, guard, 'saved');
+  const name = row(page, 'area-2', 'sub-test-dog-2').locator('[data-dog-open]');
+  await name.evaluate((el) => { const top = el.getBoundingClientRect().top + scrollY - 150; scrollTo(0, top); });
+  const y = await page.evaluate(() => scrollY);
+  expect(y).toBeGreaterThan(100);                                                         // the page is scrolled, not at the top
+  await name.click();
+  await expect(page).toHaveURL(/#\/dogs\/sub-test-dog-2$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/areas$/);
+  await expect(name).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y - 3);
+  expect(Math.abs(await page.evaluate(() => scrollY) - y)).toBeLessThanOrEqual(2);
+});
+
+test.describe('with the service worker running', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('with no signal, once the page files are kept, the Move button opens the room list: move-list.js comes from the kept copy @regression', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/net::ERR_INTERNET_DISCONNECTED|Failed to load resource/);
+    await page.goto('cdhub/');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => page.evaluate(async () => !!(await caches.match(new URL('move-list.js', location.href).pathname)))).toBe(true);
+    await page.context().route(/\/cdhub\/move-list\.js/, (route) => route.abort('internetdisconnected'));   // no network for it
+    const fromSw = [];
+    page.on('response', (r) => { if (/\/cdhub\/move-list\.js/.test(r.url())) fromSw.push(r.fromServiceWorker()); });
+    await openHub(page, guard, 'saved');
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await page.context().setOffline(true);
+    await row(page, 'area-1', 'sub-test-dog-1').getByRole('button', { name: 'Move…' }).click();
+    await expect(page.locator('#main [data-move-panel] [data-move-to="area-2"]')).toBeVisible();
+    expect(fromSw.length).toBeGreaterThan(0);
+    expect(fromSw.every(Boolean)).toBe(true);
+    await page.context().setOffline(false);
+  });
+});

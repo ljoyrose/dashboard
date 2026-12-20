@@ -3323,7 +3323,7 @@ document.addEventListener('submit',async function(e){
  var row=box.querySelector('[data-k="med-rx"][data-rx="'+id+'"] .med-acts'); if(row) hubProofOffer(row,'prescription',id,'prescription.jpg','Prescription: '+fields.product,medRxSender(id,fields.issued_on));
 });
 function medRxSender(id,day){
- return {fileAdd:function(f){ return pqAdd({fromTable:'prescription',fromId:id,area:'',slot:'',th:'',date:day||todayISO(),file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
+ return {fileAdd:function(f){ return pqAdd({fromTable:'prescription',fromId:id,area:'',slot:'',th:'',date:day||todayISO(),file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting',job:j}; }); },
   linkAdd:function(){ return Promise.resolve({ok:true}); }};
 }
 document.addEventListener('click',function(e){
@@ -3464,7 +3464,7 @@ function medUnkeep(rid){ hubDrop(rid); var rf=hubList(HUB_REFUSED), b=rf.filter(
 /* Proof for a saved dose (label, batch, vet note): sent through the photo outbox, so it is kept on the phone until linked. */
 function medProof(form,id,fields){ hubProofOffer(form,'dispense',id,'medicine.jpg','Medicine given: '+fields.product,medQueuedSender(id,fields.given_on)); }
 function medQueuedSender(id,day){
- return {fileAdd:function(f){ return pqAdd({fromTable:'dispense',fromId:id,area:'',slot:'',th:'',date:day||todayISO(),file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
+ return {fileAdd:function(f){ return pqAdd({fromTable:'dispense',fromId:id,area:'',slot:'',th:'',date:day||todayISO(),file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting',job:j}; }); },
   linkAdd:function(){ return Promise.resolve({ok:true}); }};
 }
 /* The old write (until the owner turns TABLE_ON_dispense on): the whole file read and written back through Drive. */
@@ -5495,102 +5495,10 @@ function dogFact(id){
  (CD.litters||[]).forEach(function(l){ if(d.birthLitter&&l.id===d.birthLitter) dam=l.dam_subject_id||''; });
  return {id:id,size:d.sizeWord||'',damId:dam};
 }
-function spaceCabins(fromId, dogId, date){
- date=date||CD._roundDate||todayISO();
- var add=dogFact(dogId), cap=T['BLD-area_capacity.csv']||[], out=[];
- liveCabins(date).forEach(function(a){
-  if(a.id===fromId) return;
-  var acc=(ROUND[roundKey(date,a.id)]||{}).access||accessOf(a.id);
-  if(!acc) return;
-  var dogs=roomDogs(inCabin(a.id,date).filter(function(id){ return id!==dogId; }),date);
-  var fp=BLDCapacity.freePlaces({areaId:a.id,access:acc,capacity:cap,dogs:dogs,add:add,date:date});
-  if(fp.ok&&fp.free>=1) out.push({area:a,free:fp.free,size:fp.size});
- });
- out.sort(function(a,b){ return b.free-a.free||String(a.area.code).localeCompare(String(b.area.code),'en',{numeric:true}); });
- return out;
-}
-function movePickerHtml(fromId, dogId){
- var d=CD._byId[dogId], rooms=spaceCabins(fromId,dogId), size=d&&d.sizeWord?d.sizeWord:'dog';
- /* Heading: tapping a dog's name opens this list; without a label it read as a stray section (the owner 30 Nov) */
- var head='<p class="movehead"><b>Move '+esc((d&&d.name)||dogId)+' to:</b>'
-  +(d?' <a class="cb" href="#/dogs/'+esc(dogId)+'" data-move-card="'+esc(dogId)+'">Open '+esc(shownDogName(d)||'the dog')+'\u2019s card</a>':'')+'</p>';   /* the dog's card one tap away (1 Dec 2026, no dead ends) */
- /* Off-site: a new occupancy_out row, as on the staff page; only for a dog that is in a cabin now */
- var offBtn=d&&d.room&&!d.off?'<button type="button" class="cb" data-move-off="'+esc(dogId)+'">Off-site</button>':'';
- if(!rooms.length) return '<div class="movepick" data-move-panel>'+head+'<p class="mut">No cabin has space</p>'+offBtn+'<button type="button" class="cb" data-move-cancel>Close</button><span class="mut" data-move-msg></span></div>';
- return '<div class="movepick" data-move-panel>'+head+rooms.map(function(x){
-  return '<button type="button" class="mopt" data-move-to="'+esc(x.area.id)+'" data-move-dog="'+esc(dogId)+'">'
-   +esc(x.area.code)+': '+x.free+' '+esc(x.size||size)+' free</button>';
- }).join('')+offBtn+'<button type="button" class="cb" data-move-cancel>Close</button><span class="mut" data-move-msg></span></div>';
-}
-function overPickerHtml(fromId){
- var date=CD._roundDate||todayISO(), who=inCabin(fromId,date);
- if(!who.length) return '<div class="movepick" data-move-panel><p class="mut">empty</p><button type="button" class="cb" data-move-cancel>Close</button></div>';
- return '<div class="movepick" data-move-panel>'+who.map(function(sid){ return dogMoveChip(CD._byId[sid],fromId,sid); }).join(' ')
-  +'<button type="button" class="cb" data-move-cancel>Close</button></div>';
-}
-function moveHost(fromId, near){
- var h=document.querySelector('[data-move-host="'+fromId+'"]');
- if(h) return h;
- var wrap=near&&near.closest? (near.closest('.card')||near.parentNode):null;
- if(!wrap) return null;
- var el=document.createElement('div'); el.setAttribute('data-move-host',fromId); wrap.appendChild(el); return el;
-}
-function openMovePicker(fromId, dogId, near){
- var h=moveHost(fromId,near); if(!h) return;
- /* One move list open at a time: opening one closes any other room's list */
- Array.prototype.forEach.call(document.querySelectorAll('[data-move-host]'),function(o){ if(o!==h&&o.querySelector('[data-move-panel]')) o.innerHTML=''; });
- h.innerHTML=movePickerHtml(fromId,dogId);
-}
-function openOverMove(fromId, near){
- var h=moveHost(fromId,near); if(!h) return;
- h.innerHTML=overPickerHtml(fromId);
-}
-
-
 /* The last move's line (the owner 20 Dec 2026: Move behind a button, Undo not confirm, rule 6): "Moved to X HH:MM" with Undo
    for 10 s, in the room the dog left (else on its card), kept across a redraw. Moved only on the save script's saved;
    queued = waiting for approval: the dog stays where it is and the line says so. */
-var MOVE_NOTE=null;
-function moveNote(){ var n=MOVE_NOTE; if(!n) return; var live=n.from&&Date.now()-n.at<1e4, h=document.querySelector('[data-move-host="'+CSS.escape(n.host)+'"]');
- if(!live) MOVE_NOTE=null;
- var u=live?' <button type="button" class="cb" data-move-undo>Undo</button>':'';
- if(h&&!h.querySelector('[data-move-panel]')) h.innerHTML='<p class="mut" data-move-note role="status">'+saveHtml(n.text)+u+'</p>';
- else if(!h){ var c=document.querySelector('.dc[data-dog="'+CSS.escape(n.dog)+'"] [data-k="moved"]'); if(c) c.innerHTML=saveHtml(n.text)+u; }
- if(live) setTimeout(moveNote,n.at+10050-Date.now()); }
-async function applyDogMove(dogId, toId, msgEl){
- if(!toId) return;
- var d=CD._byId[dogId], from=(d&&!d.off&&d.area_id)||'';
- tSay(msgEl,SAVING_MSG);
- var r=await sinkPost('occupancy',{subject_id:dogId,area_id:toId}), said=sinkMsg(r,'move');
- if(!sinkQueued(r,'saved')){ if(msgEl) showSave(msgEl,said); if(sinkQueued(r)){ var ph=msgEl&&msgEl.closest('[data-move-host]'); if(ph) ph.innerHTML=''; CD._moved={id:dogId,text:said}; MOVE_NOTE={dog:dogId,host:ph?ph.getAttribute('data-move-host'):from,text:said}; moveNote(); } return; }   /* the list closes: no second tap */
- var a=(CD.allAreas||CD.areas||[]).filter(function(x){ return x.id===toId; })[0];
- said='Moved to '+(a?a.code:toId)+' '+hhmmNow();
- if(d){ d.area_id=toId; d.room=toId; d.where=a?a.code:toId; d.off=''; }
- var date=CD._roundDate||todayISO(), occ=T['BLD-occupancy.csv']||(T['BLD-occupancy.csv']=[]), prev=window.BLDOccupancy&&BLDOccupancy.latestRow?BLDOccupancy.latestRow(occ,dogId):null;
- occ.push({id:r.result.id||'',subject_id:dogId,area_id:toId,moved_in:date,moved_out:'',classification:(prev&&prev.classification)||'',off_site_kind:''});   /* rooms list dogs from these rows: shown in its new room at once, as The round does */ k=roundKey(date,toId), cur=ROUND[k]||(ROUND[k]={areaId:toId,date:date,access:''});
- cur.subjects=(cur.subjects||[]).filter(function(x){ return x!==dogId; }).concat([dogId]);
- Object.keys(ROUND).forEach(function(kk){ var o=ROUND[kk]; if(o!==cur&&o.date===date&&o.subjects) o.subjects=o.subjects.filter(function(x){ return x!==dogId; }); });
- var page=(location.hash.replace(/^#\//,'').split('/')[0]||'areas');
- if(page==='round') CD._roundMsg={area:toId,text:said};
- CD._moved={id:dogId,text:said};   /* the dog card shows the tick after it redraws */
- var mh=msgEl&&msgEl.closest('[data-move-host]');
- MOVE_NOTE={dog:dogId,host:mh?mh.getAttribute('data-move-host'):from,from:msgEl&&msgEl.closest('[data-move-note]')?'':from,text:said,at:Date.now()};   /* where it was tapped; an Undo itself has no Undo */
- go(page==='dogs'?'dogs':(page==='round'?'round':'areas'), false);
-}
-async function applyDogOff(dogId, msgEl){
- var dd=CD._byId[dogId], from=(dd&&dd.area_id)||'';
- tSay(msgEl,SAVING_MSG);
- var r=await sinkPost('occupancy_out',{subject_id:dogId,off_site_kind:'temporary'});
- if(msgEl) showSave(msgEl,sinkMsg(r,'move'));
- if(!(r.ok&&r.result&&r.result.status==='saved')) return;
- CD._moved={id:dogId,text:sinkMsg(r,'move')}; MOVE_NOTE={dog:dogId,host:from,from:from,text:CD._moved.text,at:Date.now()};
- var d=CD._byId[dogId], date=CD._roundDate||todayISO();
- if(d){ d.area_id=''; d.room=''; d.off='temporary'; d.where='off site \u2014 temporary'; }
- (T['BLD-occupancy.csv']||(T['BLD-occupancy.csv']=[])).push({id:r.result.id||'',subject_id:dogId,area_id:'',moved_in:date,moved_out:'',off_site_kind:'temporary'});   /* leaves its room at once */
- Object.keys(ROUND).forEach(function(kk){ var o=ROUND[kk]; if(o.date===date&&o.subjects) o.subjects=o.subjects.filter(function(x){ return x!==dogId; }); });
- var page=(location.hash.replace(/^#\//,'').split('/')[0]||'areas');
- go(page==='dogs'?'dogs':(page==='round'?'round':'areas'), false);
-}
+var MOVE_NOTE=null;   /* the move code itself is in move-list.js (lazy, kept at install) */
 /* Present / not here is one check_log for the dog for the day, against cty-round_presence-1 when
    that row is in force, else the original Present row (round.presence or round_presence). A later round the same day,
    including a thermometer round, does not write another row: the line says Done today. Correct writes one new row
@@ -7085,7 +6993,7 @@ function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !pqSaved(j); }catch(e){ return true; } }).length, n=q.length;
  return '<div class="hob-row"><span data-outbox-photos="'+n+'"'+(need?' data-outbox-photos-need="'+need+'"':'')+'>'+n+' photo'+(n>1?'s':'')+' waiting'
   +(need===n?': type '+(n>1?'their readings':'its reading')+' on the Round to send '+(n>1?'them':'it')+'.':need?' to send ('+need+' need'+(need>1?'':'s')+' '+(need>1?'their readings':'its reading')+' typed on the Round).':' to send.')
-  +' Kept on this phone.</span>'+(n>need?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'
+  +(q.every(function(j){ return j.mem===false; })?' Kept on this phone.':'')+'</span>'+(n>need?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'
   +(window.BLDOutboxPhotos?BLDOutboxPhotos.rows(q):(BLDLazy.load(['outbox-photos.js']).then(hubBoxDraw,function(){}),'')); }   /* 17 Dec: one row each, with a way to it and out of it */
 /* A photo read before its reading was typed joins its own day, room, slot and thermometer's saved reading, never another's. */
 function pqRows(){ var rows=T['BLD-area_reading.csv']||[]; return window.BLDAreaTempLine&&BLDAreaTempLine.inForce?BLDAreaTempLine.inForce(rows):rows; }   /* a corrected reading is replaced */
@@ -7455,7 +7363,7 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];
  /* the owner 17 Dec 2026: a photo taken for a reading is always kept (put in the outbox when read), no Keep tap */
  P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
-  onKept:function(){ if(!pqFor(areaId,slot,th||'',date)){ host.remove(); return; } var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send (kept on this device). It is sent when there is signal.'; } }});
+  onKept:function(){ var j=pqFor(areaId,slot,th||'',date); if(!j){ host.remove(); return; } var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent=j.mem?PQ_NOT_STORED:'Photo waiting to send (kept on this device). It is sent when there is signal.'; } }});
 }
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
    photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
@@ -7472,6 +7380,7 @@ var ROUND_HELD={};
    line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
    photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
    the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
+var PQ_NOT_STORED='Photo waiting to send (keep this page open: this device could not store it).';   /* never "kept" when the store failed (19 Dec 2026) */
 var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0, PQ_SENDING={}, PQ_PIC={};   /* PQ_PIC: reading id -> photo, for the thumbnail */
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
  r.onupgradeneeded=function(){ r.result.createObjectStore('jobs',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }
@@ -7556,13 +7465,13 @@ function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now();
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
  var go=0; PQ.forEach(function(j){ if(j.rids&&j.rids.indexOf(rid)>=0) go=1; else if(j.lost&&j.lost.indexOf(rid)>=0){ go=1; if(j.aside&&(j.why==='no row'||j.why==='not sent')){ delete j.aside; delete j.why; pqPut(j); } } }); if(go) Promise.resolve(PQ_BUSY).then(pqRun); }   /* aside for this save: joins now */
 function pqLoad(){ return pqTx('readonly',function(st){ return st.getAll(); }).then(function(all){
- (all||[]).forEach(function(j){ if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); }); PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
+ (all||[]).forEach(function(j){ j.mem=false; if(!PQ.some(function(x){ return x.id===j.id; })) PQ.push(j); });   /* read back from storage: stored (19 Dec 2026) */ PQ.forEach(pqRedraw); evBack(); if(PQ.length) pqRun(); },function(){}); }
 window.addEventListener('online',function(){ if(PQ.length) pqRun(); });
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&PQ.length) pqRun(); });   /* back to the app: send what waits now, not in a minute */
 if(window.indexedDB) pqLoad();
 /* The Round's keep offer sends through the photo outbox too: the file is stored, then sent and linked by pqRun. */
 function roundQueuedSender(area,slot,th,date,fromId){
- return {fileAdd:function(f){ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:fromId,file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting'}; }); },
+ return {fileAdd:function(f){ return pqAdd({area:area,slot:slot,th:th,date:date,fromId:fromId,file:f}).then(function(j){ return {ok:true,id:j.fileId||'waiting',job:j}; }); },
   linkAdd:function(){ return Promise.resolve({ok:true}); }};
 }
 /* EVIDENCE FOLLOWS A CORRECTION (17 Dec 2026: an amended reading lost its photo, linked to the reading it corrects):
@@ -7575,7 +7484,8 @@ function roundPhotoCtl(aid,slot,th,date,t){
  var thA=th?' data-th="'+esc(th)+'"':'', at=' data-area="'+aid+'" data-slot="'+slot+'"'+thA;
  var job=pqFor(aid,slot,th,date);
  /* the owner 17 Dec 2026: the photo has its own words; Photo saved only once link_add answered */
- var inner=job?(PQ_SENDING[job.id]&&!job.err?'<span class="mut" data-photo-saving>Photo saving\u2026</span>':'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):job.mem?' (keep this page open: the phone could not store it)':' (kept on this device)')+'</span>')
+ /* kept only once stored: until its write has finished it says Photo saving (19 Dec 2026) */
+ var inner=job?((PQ_SENDING[job.id]||job.mem==null)&&!job.err?'<span class="mut" data-photo-saving>Photo saving\u2026</span>':'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):'')+(job.mem?' (keep this page open: the phone could not store it)':job.err?'':' (kept on this device)')+'</span>')
   :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
   :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="28" height="28" src="'+PQ_PIC[t.id]+'"> ':'')+'\u2713 Photo saved</button>'
   :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
@@ -8714,8 +8624,9 @@ function hubProofOffer(after,fromTable,id,name,source,send){
  var P=window.BLDEvidencePhoto; if(!P||!after||!id||!after.parentNode) return;
  var old=after.parentNode.querySelector('[data-proof-for="'+fromTable+'"]'); if(old) old.remove();
  var host=document.createElement('div'); host.setAttribute('data-proof-for',fromTable); after.parentNode.insertBefore(host,after.nextSibling);
- P.offer(host,{send:send||hubPhotoSender(),fromTable:fromTable,fromIds:[id],day:todayLondon(),name:name,source:source,
-  onKept:function(){ if(!PQ.some(function(j){ return j.fromId===id; })) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send. It is kept on this phone and sent when there is signal.'; } },
+ var mine=null, s=send||hubPhotoSender(), sq={fileAdd:function(f,rid){ return s.fileAdd(f,rid).then(function(r){ if(r&&r.job) mine=r.job; return r; }); },linkAdd:s.linkAdd};
+ P.offer(host,{send:sq,fromTable:fromTable,fromIds:[id],day:todayLondon(),name:name,source:source,
+  onKept:function(){ var j=mine; if(!j||PQ.indexOf(j)<0) return;   /* this offer's own photo, nothing else (19 Dec 2026) */ var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent=j.mem?PQ_NOT_STORED:'Photo waiting to send. It is kept on this phone and sent when there is signal.'; } },
   title:'Add proof',hint:fromTable==='vaccination'?'A photo or PDF of the vaccination card, or skip.':'A photo or PDF of the label or the vet\u2019s note, or skip.'});
 }
 function donePhotoHub(key,res){
@@ -8748,10 +8659,14 @@ function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PI
 function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean); awaits=(awaits||[]).filter(Boolean);
  if(!ph.length||(!ids.length&&!rids.length&&!awaits.length)) return '';
  delete EV_PICK[id]; evRedraw(id);
- ph.forEach(function(p,i){ var o={fromTable:'check_log',ids:ids.slice(),rids:rids.slice(),awaits:awaits.length?awaits.slice():null,date:day,file:Object.assign({},p.fields,{name:key+'-'+(i+1)+'.jpg',taken_on:todayLondon(),source:'Job done: '+key})}, j=evJob(p);
-  if(j){ Object.assign(j,o,{hold:false}); pqPut(j).then(pqRun); } else pqAdd(o); });
- var n=ph.length; if(awaits.length&&!ids.length&&!rids.length) return ' '+n+' photo'+(n===1?'':'s')+' kept on this phone: '+(n===1?'it joins':'they join')+' the record once the owner approves it.';
- return ' '+n+' photo'+(n===1?'':'s')+(rids.length?' kept on this phone: '+(n===1?'it goes':'they go')+' with the save.':' on '+(n===1?'its':'their')+' way.'); }
+ var js=[]; ph.forEach(function(p,i){ var o={fromTable:'check_log',ids:ids.slice(),rids:rids.slice(),awaits:awaits.length?awaits.slice():null,date:day,file:Object.assign({},p.fields,{name:key+'-'+(i+1)+'.jpg',taken_on:todayLondon(),source:'Job done: '+key})}, j=evJob(p);
+  if(j){ Object.assign(j,o,{hold:false}); pqPut(j).then(pqRun); } else { pqAdd(o); j=PQ[PQ.length-1]; } js.push(j); });
+ var n=ph.length, one=n===1, w=' '+n+' photo'+(one?'':'s'), way=w+' on '+(one?'its':'their')+' way.';
+ /* kept only once stored (20 Dec 2026) */
+ if(js.some(function(j){ return j.mem; })) return w+' waiting to send (keep this page open: this device could not store '+(one?'it':'them')+').';
+ if(js.some(function(j){ return j.mem==null; })) return way;
+ if(awaits.length&&!ids.length&&!rids.length) return w+' kept on this phone: '+(one?'it joins':'they join')+' the record once the owner approves it.';
+ return rids.length?w+' kept on this phone: '+(one?'it goes':'they go')+' with the save.':way; }
 document.addEventListener('change',function(e){ var t=e.target; if(!(t&&t.matches&&t.matches('input[data-ev-file]'))) return;
  var key=t.getAttribute('data-ev-file'), files=Array.prototype.slice.call(t.files||[]); t.value=''; if(!files.length||!window.BLDEvidencePhoto) return;
  BLDEvidencePhoto.readPhotos(files,{day:todayLondon(),source:'Job done: '+key}).then(function(r){ r.photos.forEach(function(p){ p.poId=pqId(); pqAdd({id:p.poId,hold:1,key:key+'|'+todayLondon(),thumb:p.thumb,fromTable:'check_log',file:p.fields}); });
@@ -9598,7 +9513,7 @@ function goBody(id,push){
  navCurrent(id);
  labelControls(main);
  levelHeadings(main);
- chipsDraw(id); moveNote();
+ chipsDraw(id); if(window.BLDMoveList) moveNote();
  if(id==='compliance') bindCompliance();
  if(id==='imports') CDImports.bind(main,impV());
  if(id==='admin'){ AdminView.bind(admV()); bindNavMenu(); }
@@ -9784,20 +9699,18 @@ function goPush(id,sub,full,push,prevShown,leaveY){
 /* Add photo on the BB dog page (4 Dec 2026): opens that dog's card with its photo menu (Take / Upload) open. */
 var DOGPHOTO='';
 document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-go]'); if(b){ DOGPHOTO=b.getAttribute('data-bb-photo')||''; go(b.dataset.go); focusView(); } });
+/* Move list, Off-site and Undo (move-list.js): loaded 3 s after the page, kept at install so it opens with no signal.
+   A tap before it has loaded marks the button busy at once (no size change) and acts when it arrives. */
+var MOVE_SEL='[data-move-undo],[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog]', MOVE_JS=['move-list.js'];
+function moveLazy(t){ if(window.BLDMoveList) return BLDMoveList.click(t);
+ t.setAttribute('aria-busy','true');
+ BLDLazy.load(MOVE_JS).then(function(){ t.removeAttribute('aria-busy'); BLDMoveList.click(t); },function(){ t.removeAttribute('aria-busy');
+  var h=t.closest('.card')||t.parentNode; if(h&&!h.querySelector('[data-move-fail]')) h.insertAdjacentHTML('beforeend','<p class="mut" role="status" data-move-fail>The move list did not load. Try again with a signal.</p>'); }); }
+addEventListener('load',function(){ setTimeout(function(){ BLDLazy.load(MOVE_JS).then(null,function(){}); },3000); },{once:true});
 document.addEventListener('click',function(e){
- var t=e.target&&e.target.closest&&e.target.closest('[data-move-undo],[data-move-cancel],[data-over-move],[data-move-to],[data-move-off],[data-cabin-move],[data-move-dog],[data-here],[data-nothere],[data-pcorrect],[data-pall],[data-pall-site],[data-pwhy-apply]');
+ var t=e.target&&e.target.closest&&e.target.closest(MOVE_SEL+',[data-here],[data-nothere],[data-pcorrect],[data-pall],[data-pall-site],[data-pwhy-apply]');
  if(!t) return;
- if(t.hasAttribute('data-move-undo')){ var n=MOVE_NOTE; MOVE_NOTE=null; if(n&&n.from){ var um=t.parentNode; t.remove(); applyDogMove(n.dog,n.from,um); } return; }
- if(t.hasAttribute('data-move-cancel')){
-  var h=t.closest('[data-move-host]'); if(h) h.innerHTML='';
-  else if(t.closest('[data-move-panel]')&&t.closest('[data-move-panel]').parentNode) t.closest('[data-move-panel]').parentNode.innerHTML='';
-  return;
- }
- if(t.hasAttribute('data-over-move')){ openOverMove(t.getAttribute('data-over-move'), t); return; }
- if(t.hasAttribute('data-move-to')){ var msg=t.parentNode&&t.parentNode.querySelector('[data-move-msg]'); applyDogMove(t.getAttribute('data-move-dog'), t.getAttribute('data-move-to'), msg); return; }
- if(t.hasAttribute('data-move-off')){ applyDogOff(t.getAttribute('data-move-off'), t.parentNode&&t.parentNode.querySelector('[data-move-msg]')); return; }
- if(t.hasAttribute('data-cabin-move')){ var did=t.getAttribute('data-cabin-move'), d=CD._byId[did]; openMovePicker((d&&d.area_id)||'', did, t); return; }
- if(t.hasAttribute('data-move-dog')){ openMovePicker(t.getAttribute('data-from')||'', t.getAttribute('data-move-dog'), t); return; }
+ if(t.matches(MOVE_SEL)){ moveLazy(t); return; }
  if(t.hasAttribute('data-pcorrect')){ var paid=t.getAttribute('data-area'), psid=t.getAttribute('data-pcorrect'), pdate=CD._roundDate||todayISO(), pk=roundKey(pdate,paid), pcur=ROUND[pk]||(ROUND[pk]={areaId:paid,date:pdate});
   pcur.fix=pcur.fix||{}; pcur.fix[psid]=1; var pm=document.querySelector('[data-hsave="'+CSS.escape(paid+'|'+psid)+'"]'); if(pm) pm.textContent='Tap present or not here to amend today'; return; }
  if(t.hasAttribute('data-pall-site')){ t.disabled=true; presentAllSite().then(function(){ t.disabled=false; },function(){ t.disabled=false; }); return; }
