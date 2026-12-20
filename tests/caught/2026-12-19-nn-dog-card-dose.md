@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A parasite treatment marked not needed would have shown on the dog card as a dose given (overseer review of #1470) | "a parasite treatment marked not needed on the jobs, or its Undo, is never on the dog card as a dose given @regression" |

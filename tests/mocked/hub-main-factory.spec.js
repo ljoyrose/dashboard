@@ -3,6 +3,7 @@
 // list; "–" when the state cannot be read; ONE "Nothing needs you" when nothing waits. Pretend Google and Drive; the data is
 // tests/fixtures/factory/state.js (invented).
 const { test, expect } = require('../support/test');
+const OWNER = require('../support/owner');
 const { build } = require('../fixtures/factory/state');
 const { checkMain, clickNumbers, onlyMain, noSideways, shot, steadyRows, numberGroup } = require('../support/hub-main');
 const LOGS = require('../support/world').IDS.factoryLogs;
@@ -81,7 +82,7 @@ test.describe('Apps Main', () => {
   });
 
   test('nothing waits: ONE "Nothing needs you", the numbers stay', async ({ page, guard }) => {
-    await open(page, guard, { change: (st) => { st.lists.decisions = []; st.lists.work = st.lists.work.filter((t) => t.tags.indexOf('who-lisa') < 0); st.lists.sends = []; } });
+    await open(page, guard, { change: (st) => { st.lists.decisions = []; st.lists.work = st.lists.work.filter((t) => t.tags.indexOf(OWNER.TAG) < 0); st.lists.sends = []; } });
     await checkMain(page, { empty: true, labels: LABELS, hrefs: HREFS, values: [0, 0, 0] });
     await expect(page.locator('#view')).toContainText('Nothing needs you');
   });

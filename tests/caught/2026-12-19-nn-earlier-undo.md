@@ -1,0 +1,1 @@
+| 19 Dec 2026 | In Earlier, several days, a day whose not needed was undone still showed as recorded (overseer review of #1470) | "Earlier, several days: a day whose not needed was undone is open again, and Done all saves it @regression" |
