@@ -61,3 +61,24 @@ test('daily jobs preview uses job, room, dog and outcome, not What or Who or whe
   assert.doesNotMatch(html, /Who or where/);
   assert.match(html, /TEST room cleaned/);
 });
+
+test('a ready row named only by ids shows those ids in the preview', () => {
+  const temps = G.plan(v, `${HEAD}\n10/11/2026,,,PM,15.5,20.0,,,TEST-R1,TEST-T1,,,,,\n`);
+  assert.equal(temps.rows[0].state, 'ready');
+  const tempsHtml = G.previewHtml(v, temps);
+  assert.match(tempsHtml, /TEST-R1/);
+  assert.match(tempsHtml, /TEST-T1/);
+  const types = [{ id: 'TEST-J1', type_key: 'test_room_clean', label: 'TEST room cleaned', target: 'area', active: 'true', effective_from: '2020-01-01', every_days: '1' }];
+  const daily = G.plan(Object.assign({}, v, { types }), 'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id\n10/11/2026,,,,,done,,test_room_clean,TEST-R1,,\n');
+  assert.equal(daily.rows[0].state, 'ready');
+  const dailyHtml = G.previewHtml(v, daily);
+  assert.match(dailyHtml, /test_room_clean/);
+  assert.match(dailyHtml, /TEST-R1/);
+});
+
+test('a missing heading names the animal column and last_known_room for Location', () => {
+  const p = G.plan(v, 'alpha,beta\n1,2\n');
+  assert.match(p.error, /Location/);
+  assert.match(p.error, /last_known_room/);
+  assert.match(p.error, /animal/);
+});

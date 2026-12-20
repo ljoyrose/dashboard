@@ -509,10 +509,19 @@ test('Import & export, one Choose a CSV file: a temperatures sheet with a title 
   expect(sent(bodies)[0]).toMatchObject({ table: 'area_reading', action: 'add', fields: { area_id: 'area-1', thermometer_id: 'thm-1', min_c: '15.5', max_c: '20.0' } });
 });
 
+test('Import & export, one Choose a CSV file: a temperatures file is still checked when the record-type rules cannot load @regression', async ({ page, guard }) => {
+  await openGaps(page, guard);
+  await page.route('**/import-specs.json', (route) => route.fulfill({ status: 500, body: 'no' }));
+  await choose(page, 'temps.csv', `date,room,thermometer,slot,min,max,room_empty,note,room_id,thermometer_id\n${day(2)},Room 1,Thermo 1,day,16,21,,,,\n`);
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Temperatures');
+  expect(await counts(page)).toEqual({ ready: 1, have: 0, blank: 0, bad: 0 });
+});
+
 test('Import & export, one Choose a CSV file: a heading that matches no record type says what was expected, then offers a record-type choice @regression', async ({ page, guard }) => {
   await openGaps(page, guard);
   await page.locator('[data-imp-file]').setInputFiles({ name: 'unknown.csv', mimeType: 'text/csv', buffer: Buffer.from('alpha,beta,gamma\n1,2,3\n') });
   await expect(page.locator('[data-imp-unknown-msg]')).toContainText('A Temperatures file starts with date, room, thermometer, slot, min, max');
+  await expect(page.locator('[data-imp-unknown-msg]')).toContainText('last_known_room');
   await expect(page.locator('[data-imp-unknown-msg]')).toContainText('alpha, beta, gamma');
   await expect(page.locator('[data-imp-pick]')).toBeVisible();
   await expect(page.locator('[data-gaps-go]')).toHaveCount(0);

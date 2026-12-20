@@ -42,7 +42,7 @@
   var REFS = ['area_id', 'subject_id', 'litter_id', 'item_id'];
   var NOT_ASKED = ['covered_ids', 'exceptions', 'time_given', 'note_for_id', 'photo'];   // set by the daily round and the app, not by a file
   var SPEC = null;
-  var RUN = { plan: null, busy: false, stop: false, msg: '' };   // the checked file: kept while the page is open, never stored
+  var RUN = { plan: null, busy: false, stop: false, msg: '', seq: 0 };   // the checked file: kept while the page is open, never stored. seq drops a late check
   var NAME_COLS = ['name', 'label', 'code', 'item_no', 'full_name', 'known_as', 'type_key', 'kind_key', 'title', 'tag'];
 
   function yes(x) { return /^(true|yes|1)$/i.test(String(x == null ? '' : x).trim()); }
@@ -74,7 +74,11 @@
     return '<section class="card" id="' + id + '"><details class="compfold" data-fold="' + key + '"' + (open ? ' open' : '') + '><summary><h3>' + title + '</h3></summary>' + body + '</details></section>';
   }
   var GAPS_LABEL = { daily: 'Daily jobs', nondaily: 'Non-daily jobs', itemjobs: 'Item jobs', presence: 'Presence', temps: 'Temperatures', location: 'Location' };
-  var EXPECT = 'A Temperatures file starts with date, room, thermometer, slot, min, max. Daily jobs start with date and job. Non-daily jobs start with done_on and job. Presence starts with date, room and present. Location starts with date and room. Other record types use the heading row from their template.';
+  function animalWord() { return (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(); }
+  function expectText() {
+    var a = animalWord();
+    return 'A Temperatures file starts with date, room, thermometer, slot, min, max. Daily jobs start with date and job. Non-daily jobs start with done_on and job. Presence starts with date, present and ' + a + '. Location starts with date, ' + a + ', and room or last_known_room. Other record types use the heading row from their template.';
+  }
 
   function page(v) {
     var E = root.BLDImportEngine, esc = v.esc;
@@ -112,7 +116,7 @@
   function unknownHtml(v, pick) {
     var u = RUN.unknown; if (!u) return '';
     var found = (u.heads || []).length ? ' The heading row found was: ' + u.heads.join(', ') + '.' : '';
-    return '<p class="pill w" data-imp-unknown-msg>' + v.esc(EXPECT + found) + '</p>'
+    return '<p class="pill w" data-imp-unknown-msg>' + v.esc(expectText() + found) + '</p>'
       + '<p><label for="impPick">Record type</label> <select id="impPick" data-imp-pick>' + (pick || '') + '</select> '
       + '<button type="button" class="btn" data-imp-pick-go>Check this type</button></p>';
   }
@@ -168,12 +172,14 @@
       if (inp && inp.files && inp.files[0] && !RUN.busy && !(v.GAPS && v.GAPS.busy)) choose(main, v, inp.files[0]);
     });
     main.addEventListener('click', function (ev) {
+      if (ev.target.closest && ev.target.closest('[data-gaps-cancel]')) RUN.seq = (RUN.seq || 0) + 1;
       var g = ev.target.closest && ev.target.closest('[data-imp-go]'), c = ev.target.closest && ev.target.closest('[data-imp-cancel]');
       var pickGo = ev.target.closest && ev.target.closest('[data-imp-pick-go]');
       if (pickGo && RUN.unknown && RUN.unknown.text) { checkChosen(main, v, (main.querySelector('[data-imp-pick]') || {}).value); return; }
       if (g && !g.disabled) { g.disabled = true; return save(main, v); }
       if (c) {
         if (RUN.busy) { RUN.stop = true; c.disabled = true; c.textContent = 'Stopping…'; return; }
+        RUN.seq = (RUN.seq || 0) + 1;
         RUN.plan = null; RUN.unknown = null; RUN.msg = 'Cancelled. Nothing was saved. Choose another file.'; draw(main, v);
         var mm = main.querySelector('[data-imp-run-msg]'); if (mm) mm.textContent = RUN.msg;
         var f = main.querySelector('[data-imp-file]'); if (f) f.value = '';
@@ -269,29 +275,35 @@
     if (!E) return say('Not loaded. Try again.');
     if (file.size > 5 * 1024 * 1024) return say('That file is too big (5 MB at most).');
     say('Reading the file…');
+    var seq = RUN.seq = (RUN.seq || 0) + 1;
     var loadGaps = v.gapsLoad || function () { return Promise.resolve(null); };
-    Promise.all([specs(), file.text(), loadGaps('gaps-import.js', 'BLDGapsImport'), loadGaps('staff/modules/temperature/readings-import.js', 'BLDTempImport')]).then(function (a) {
-      var S = a[0], text = a[1], G = a[2] || root.BLDGapsImport;
+    Promise.all([file.text(), loadGaps('gaps-import.js', 'BLDGapsImport'), loadGaps('staff/modules/temperature/readings-import.js', 'BLDTempImport')]).then(function (a) {
+      if (seq !== RUN.seq) return;
+      var text = a[0], G = a[1] || root.BLDGapsImport;
       var gaps = G && G.detect(text);
-      if (gaps && gaps.kind) return runGaps(main, v, text, gaps.kind, G);
-      var found = E.detect(S, text);
-      if (found.key) return runEngine(main, v, text, found.key, S);
-      RUN.unknown = { text: text, heads: (gaps && gaps.heads && gaps.heads.length) ? gaps.heads : headsOf(text) };
-      clearMsgs(main, v); draw(main, v);
-    }).catch(function () { say('The file could not be checked. Check the connection and try again.'); });
+      if (gaps && gaps.kind) return runGaps(main, v, text, gaps.kind, G, seq);
+      return specs().then(function (S) {
+        if (seq !== RUN.seq) return;
+        var found = E.detect(S, text);
+        if (found.key) return runEngine(main, v, text, found.key, S, seq);
+        RUN.unknown = { text: text, heads: (gaps && gaps.heads && gaps.heads.length) ? gaps.heads : headsOf(text) };
+        clearMsgs(main, v); draw(main, v);
+      });
+    }).catch(function () { if (seq === RUN.seq) say('The file could not be checked. Check the connection and try again.'); });
   }
   function checkChosen(main, v, value) {
     if (!RUN.unknown || !value) return;
-    var text = RUN.unknown.text, m = main.querySelector('[data-imp-run-msg]'), say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
+    var text = RUN.unknown.text, seq = RUN.seq, m = main.querySelector('[data-imp-run-msg]'), say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
     say('Checking the file…');
     if (String(value).indexOf('gaps:') === 0) {
       var kind = String(value).slice(5);
       var loadGaps = v.gapsLoad || function () { return Promise.resolve(null); };
       return Promise.all([loadGaps('gaps-import.js', 'BLDGapsImport'), loadGaps('staff/modules/temperature/readings-import.js', 'BLDTempImport')]).then(function (a) {
-        return runGaps(main, v, text, kind, a[0] || root.BLDGapsImport);
-      }).catch(function () { say('The file could not be checked. Check the connection and try again.'); });
+        if (seq !== RUN.seq) return;
+        return runGaps(main, v, text, kind, a[0] || root.BLDGapsImport, seq);
+      }).catch(function () { if (seq === RUN.seq) say('The file could not be checked. Check the connection and try again.'); });
     }
-    return specs().then(function (S) { return runEngine(main, v, text, value, S); }).catch(function () { say('The file could not be checked. Check the connection and try again.'); });
+    return specs().then(function (S) { if (seq !== RUN.seq) return; return runEngine(main, v, text, value, S, seq); }).catch(function () { if (seq === RUN.seq) say('The file could not be checked. Check the connection and try again.'); });
   }
   function clearMsgs(main, v) {
     RUN.msg = '';
@@ -300,19 +312,21 @@
     if (gm) gm.textContent = '';
     if (rm) rm.textContent = '';
   }
-  function runGaps(main, v, text, kind, G) {
+  function runGaps(main, v, text, kind, G, seq) {
     var m = main.querySelector('[data-gaps-msg]'), say = function (t) { if (v.GAPS) v.GAPS.msg = t; if (m) m.textContent = t; RUN.msg = t; };
     if (!G) return say('The import could not load. Check the connection and try again.');
     var ready = kind === 'location' && v.status ? v.status().then(function (j) { if (v.GAPS) v.GAPS.version = String((j || {}).version || ''); }) : Promise.resolve();
     return ready.then(function () {
+      if (seq != null && seq !== RUN.seq) return;
       RUN.unknown = null; RUN.plan = null; draw(main, v);
       if (v.GAPS) v.GAPS.plan = G.plan(v.gapsV ? v.gapsV() : {}, text, kind);
       clearMsgs(main, v); if (v.gapsDraw) v.gapsDraw();
     });
   }
-  function runEngine(main, v, text, key, S) {
+  function runEngine(main, v, text, key, S, seq) {
     var E = root.BLDImportEngine, m = main.querySelector('[data-imp-run-msg]'), say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
     return v.status().then(function (st) {
+      if (seq != null && seq !== RUN.seq) return;
       st = st || {};
       var t = S.tables[key];
       var on = {}; (st.tables || []).forEach(function (x) { on[x.key] = !!x.on; });
@@ -354,5 +368,5 @@
     draw(main, v); if (m) { m.textContent = RUN.msg; m.setAttribute('data-imp-done', ''); }
   }
 
-  root.CDImports = { page: page, bind: bind, jobs: jobs, jobOpts: jobOpts, finders: finders, LABELS: LABELS, EXPECT: EXPECT };
+  root.CDImports = { page: page, bind: bind, jobs: jobs, jobOpts: jobOpts, finders: finders, LABELS: LABELS, expectText: expectText };
 }(typeof self !== 'undefined' ? self : this));
