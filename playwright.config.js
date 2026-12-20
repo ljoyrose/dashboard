@@ -56,6 +56,7 @@ module.exports = defineConfig({
       // Optional. Only opens the three real web addresses, signed out. Skipped unless LIVE_SMOKE=1.
       name: 'live-smoke',
       testDir: './tests/live',
+      ...restPart('live'),
       use: { ...devices['Desktop Chrome'], baseURL: LIVE },
     },
     // Save drill (4 Dec 2026): only with DRILL=1, against the throwaway TEST copy of the save script (tests/drill). Never in

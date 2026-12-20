@@ -281,6 +281,7 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(cfg).toContain("LANE === 'crawl' ? { testMatch: CRAWL } : LANE === 'rest' ? { testIgnore: CRAWL } : {}");
     expect(cfg).toMatch(/name: 'mocked',\n\s+testDir: '\.\/tests\/mocked',\n\s+\.\.\.laneFilter,\n\s+\.\.\.restPart\('mocked'\),/);
     expect(cfg).toMatch(/name: 'phone',\n\s+testDir: '\.\/tests\/phone',\n\s+\.\.\.restPart\('phone'\),/);
+    expect(cfg).toMatch(/name: 'live-smoke',\n\s+testDir: '\.\/tests\/live',\n\s+\.\.\.restPart\('live'\),/);   // 20 Dec 2026: one part, not every part
     // The required check: the merge job keeps the name, waits for every shard, still reports when one fails, and is red unless all passed.
     expect(tests).toMatch(/\n  tests:\n    name: Browser tests \(pretend Google and Drive\)\n    needs: \[shards, unit\]\n    if: \$\{\{ !cancelled\(\) \}\}/);
     expect(tests).toContain('test "${{ needs.shards.result }}" = success');
