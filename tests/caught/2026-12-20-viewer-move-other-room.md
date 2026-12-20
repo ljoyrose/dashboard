@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A photo filed on the wrong room could not be moved: the list offered only its own room a day either side | tests/mocked/cdhub-photo-viewer-move.spec.js: Move to another room's reading through Another room or day, and Undo brings it back @regression |

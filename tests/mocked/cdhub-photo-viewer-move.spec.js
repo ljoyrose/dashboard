@@ -28,7 +28,8 @@ async function open(page, guard, opts = {}) {
       { id: 'ar-next', area_id: r.id, period_start: '2026-12-03 00:00', min_c: '11.0', max_c: '12.0' },
       { id: 'ar-old', area_id: r.id, period_start: '2026-12-03 12:00', min_c: '9.0', max_c: '9.5' },
       { id: 'ar-fix', area_id: r.id, period_start: '2026-12-03 12:00', min_c: '11.5', max_c: '12.1', corrects_id: 'ar-old' },
-      { id: 'ar-far', area_id: r.id, period_start: '2026-12-09 00:00', min_c: '11.1', max_c: '12.2' }];
+      { id: 'ar-far', area_id: r.id, period_start: '2026-12-09 00:00', min_c: '11.1', max_c: '12.2' },
+      { id: 'ar-room2', area_id: (CD.allAreas || [])[1].id, period_start: '2026-12-02 12:00', min_c: '12.0', max_c: '12.6' }];
     T['BLD-files.csv'] = [{ id: 'fil-x', drive_file_id: 'DRIVEx', kind: 'photo' }, { id: 'fil-y', drive_file_id: 'DRIVEy', kind: 'photo' }];
     T['BLD-links.csv'] = [
       { id: 'lnk-pm', from_table: 'area_reading', from_id: 'ar-pm', role: 'evidence', to_table: 'files', to_id: 'fil-x', from_date: '2026-12-02' },
@@ -54,7 +55,7 @@ test('Move lists only this room\'s readings that exist, the same day and a day e
   await page.evaluate((a) => BLDPhotoEvidence.open('ar-pm', '2026-12-02', a, 'pm', ''), room.id);
   await viewer(page).getByRole('button', { name: 'Move to…' }).click();
   const ids = await viewer(page).locator('[data-pe-target] option').evaluateAll((os) => os.map((o) => o.value));
-  expect(ids).toEqual(['ar-am', 'ar-next', 'ar-fix']);   // not itself, not the replaced ar-old, not 9 Dec
+  expect(ids).toEqual(['ar-am', 'ar-next', 'ar-fix', '']);   // not itself, not the replaced ar-old, not 9 Dec; then Another room or day…
 });
 
 test('Move adds the new link first, then ends the old one, and Undo moves it back @regression', async ({ page, guard }) => {
@@ -92,4 +93,29 @@ test('a photo still linked to a replaced reading opens from its correction, with
   await page.evaluate((a) => BLDPhotoEvidence.open('ar-fix', '2026-12-03', a, 'pm', ''), room.id);
   await expect(viewer(page).getByRole('button', { name: 'Remove photo' })).toBeVisible();
   await expect(viewer(page).getByRole('button', { name: 'Move to…' })).toBeVisible();
+});
+
+// A photo filed on the wrong room: "Another room or day…" picks a room and day and lists that room's readings there.
+test('Move to another room\'s reading through Another room or day, and Undo brings it back @regression', async ({ page, guard }) => {
+  const { sent, room } = await open(page, guard);
+  const room2 = await page.evaluate(() => (CD.allAreas || [])[1]);
+  await page.evaluate((a) => BLDPhotoEvidence.open('ar-pm', '2026-12-02', a, 'pm', ''), room.id);
+  const ov = viewer(page);
+  await ov.getByRole('button', { name: 'Move to…' }).click();
+  await ov.locator('[data-pe-target]').selectOption('');
+  await ov.locator('[data-pe-room]').selectOption(room2.id);
+  await ov.locator('[data-pe-day]').fill('2026-12-05');
+  await ov.getByRole('button', { name: 'Show readings' }).click();
+  await expect(ov.locator('[data-pe-msg]')).toContainText('No reading saved for ' + (room2.cabin || room2.code) + ' on ');
+  await expect(ov.locator('[data-pe-msg]')).toContainText('Nothing was changed.');
+  expect(sent).toEqual([]);
+  await ov.locator('[data-pe-day]').fill('2026-12-02');
+  await ov.getByRole('button', { name: 'Show readings' }).click();
+  await expect(ov.locator('[data-pe-target]')).toHaveValue('ar-room2');
+  await ov.getByRole('button', { name: 'Move here' }).click();
+  await expect(ov.locator('[data-pe-msg]')).toContainText('Moved to ' + (room2.cabin || room2.code));
+  expect(sent[0].fields).toMatchObject({ from_id: 'ar-room2', to_id: 'fil-x' });
+  await ov.getByRole('button', { name: 'Undo' }).click();
+  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Photo back with ');
+  expect(sent[2].fields).toMatchObject({ from_id: 'ar-pm', to_id: 'fil-x' });
 });

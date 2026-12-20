@@ -119,12 +119,28 @@
       var opts = rows('area_reading').filter(function (x) { var d = String(x.period_start || '').slice(0, 10);
         return x.id && x.area_id === a && !gone[x.id] && mine.indexOf(x.id) < 0 && near.indexOf(d) >= 0; })
         .sort(function (x, y) { return String(x.period_start).localeCompare(String(y.period_start)); });
-      if (!opts.length) { say(o, 'No other reading for this room on this day or the days either side.', 'warn'); return; }
+      var ok = function (x) { return x.id && !gone[x.id] && mine.indexOf(x.id) < 0; }, rooms = (window.CD && (CD.allAreas || CD.areas)) || [];
       box.hidden = false;
       box.innerHTML = '<select data-pe-target aria-label="Move the photo to">' + opts.map(function (x) { return '<option value="' + e(x.id) + '">' + e(label(x)) + '</option>'; }).join('')
-        + '</select> <button type="button" class="btn" data-pe-movego>Move here</button>';
+        + '<option value="">Another room or day…</option></select> <button type="button" class="btn" data-pe-movego>Move here</button>'
+        + '<span data-pe-other hidden> <select data-pe-room aria-label="Room">' + rooms.map(function (x) { return '<option value="' + e(x.id) + '"' + (x.id === a ? ' selected' : '') + '>' + e(x.cabin || x.code) + '</option>'; }).join('')
+        + '</select> <input type="date" data-pe-day aria-label="Day" value="' + e(day) + '"> <button type="button" class="btn quiet" data-pe-find>Show readings</button></span>';
+      var sel = box.querySelector('[data-pe-target]'), other = box.querySelector('[data-pe-other]');
+      if (!opts.length) sel.value = '';
+      var pickOther = function () { other.hidden = sel.value !== ''; };
+      sel.addEventListener('change', pickOther); pickOther();
+      /* another room or day (20 Dec 2026, a photo filed on the wrong room): that room's readings saved on that day, same rules */
+      box.querySelector('[data-pe-find]').addEventListener('click', function () {
+        var ra = box.querySelector('[data-pe-room]').value, d = box.querySelector('[data-pe-day]').value, rn = box.querySelector('[data-pe-room]').selectedOptions[0].textContent;
+        var got = rows('area_reading').filter(function (x) { return ok(x) && x.area_id === ra && String(x.period_start || '').slice(0, 10) === d; });
+        if (!got.length) { say(o, 'No reading saved for ' + rn + ' on ' + (window.dmy ? window.dmy(d) : d) + '. Nothing was changed.', 'warn'); return; }
+        opts = opts.concat(got.filter(function (x) { return opts.indexOf(x) < 0; }));
+        got.forEach(function (x) { var op = document.createElement('option'); op.value = x.id; op.textContent = label(x); sel.insertBefore(op, sel.lastChild); });
+        sel.value = got[0].id; pickOther(); say(o, '');
+      });
       box.querySelector('[data-pe-movego]').addEventListener('click', function () {
         var to = box.querySelector('[data-pe-target]').value, tr = opts.filter(function (x) { return x.id === to; })[0];
+        if (!tr) { say(o, 'Choose a reading first.', 'warn'); return; }
         box.hidden = true; mv.disabled = true; if (rm) rm.disabled = true;
         move(l, tr).then(function (res) {
           if (!res.ok) { mv.disabled = false; if (rm) rm.disabled = false; finish(res); return; }
