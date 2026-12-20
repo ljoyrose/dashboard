@@ -83,3 +83,12 @@ test('temperature history for one room: another room\'s flagged reading (min abo
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   expect(await page.evaluate(() => areaStatus('2026-01-05'))).toBe('ok');   // R1 only: within its limit
 });
+
+test('temperature history for one room: a day with no reading for that room is not shown as in limit because another room was read @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, guard);
+  expect(await page.evaluate(() => areaStatus('2026-01-05'))).toBe('ok');   // all rooms: R1 was read, in limit
+  await page.goto('cdhub/history.html?two#room=area-r2&back=%2Fround');
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  expect(await page.evaluate(() => areaStatus('2026-01-05'))).toBe('');   // R2 only: no reading that day
+});

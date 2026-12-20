@@ -1,2 +1,3 @@
 | 20 Dec 2026 | Areas: a cabin's Temperature history opened every room and Back went to the top of Areas; The round had no history link per room; a dog on Areas had no direct link to its card | tests/mocked/history-room-links.spec.js, tests/mocked/cdhub-areas-links.spec.js |
 | 20 Dec 2026 | Temperature history for one room: another room's flagged reading still coloured the calendar day; The round's temperature-only places had no history link (review) | tests/mocked/history-room-links.spec.js, tests/mocked/cdhub-areas-links.spec.js |
+| 20 Dec 2026 | Temperature history for one room: a day with no reading for that room was painted in limit when another room was read (review) | tests/mocked/history-room-links.spec.js |
