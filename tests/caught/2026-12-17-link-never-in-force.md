@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A link could not end the day before it started, so a photo removed on the day it was kept still showed that day, and adding it back was refused as a duplicate | node test in cdhub-write/tests/links.test.js: @regression link_end can end a link the day before it starts (never in force), and the same link can then be added again |

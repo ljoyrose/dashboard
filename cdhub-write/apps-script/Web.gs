@@ -138,7 +138,7 @@ function doGet(e) {
     try { body.lastTrustRenew = JSON.parse(CacheService.getScriptCache().get('save:trustrenew') || 'null'); } catch (e) { body.lastTrustRenew = null; }   // the hourly file check's last run (Admin.gs 10): numbers and a skip code only
     body.lastRefusals = lastRefusals_();     // why the last saves were turned down: reason, table, room, slot (no codes, no names)
     body.visibilityGaps = visGapsStatus_();   // staff-needed check_log columns no field_visibility row shows (names only; null = not known yet)
-    body.sheetWarnings = sheetFilterWarnings_().concat(fileMovedWarnings_());   // tables seen with a filter on, which slows every save (1 Dec 2026)
+    body.sheetWarnings = sheetFilterWarnings_().concat(fileMovedWarnings_(), linkCopyWarnings_());   // tables seen with a filter on, which slows every save (1 Dec 2026)
     return jsonOut_(body);
   }
   // GET NEVER WRITES (2 Dec 2026, staff-codes audit: a plain GET on the /exec address, from a link preview, a browser or a
