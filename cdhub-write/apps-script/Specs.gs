@@ -2214,8 +2214,151 @@ var TABLES = {
     dupKey: ['credential_id', 'from_date', 'to_date'], dupTimeCol: null,
     stamp: function (row, ctx) { row.set_by = ctx.whoId || ctx.who; row.set_on = ctx.today || String(ctx.nowIso || '').slice(0, 10); },
     checkRow: function (row, errors) { checkDates_(row, errors); }
+  },
+
+  // ---------------------------------------------------------------- duty_assignment (rota)
+  // 20 Dec 2026 (rota PR 2; spec AA_ROTA-DUTIES-RESEARCH section 11). Who is on DAY or OVERNIGHT. person_id is the
+  // person's staff code id (sc-xxxxxx, or the owner's go- id): the owner chose staff codes as the rota's people (20 Dec 2026),
+  // so a phone's own rows can be found on the server. A row with on_date is one day; without it, a weekly pattern row
+  // (dow 1 Mon .. 7 Sun, repeat_week A or B or blank). Rows are only added: a later row with corrects_id replaces one.
+  // Only the owner and the codes named in rule row rota.managers may save. Off until TABLE_ON_duty_assignment.
+  duty_assignment: {
+    key: 'duty_assignment',
+    file: 'BLD-duty_assignment.csv',
+    idPrefix: 'dty',
+    columns: ['id', 'tenant_id', 'shift_code', 'person_id', 'on_date', 'repeat_week', 'dow', 'status', 'from_date', 'to_date', 'corrects_id', 'set_at', 'set_by'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },   // STAFF only when named in rota.managers (checkAgainst)
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      shift_code:  { type: 'enum', values: ['DAY', 'OVERNIGHT'], required: true },
+      person_id:   { type: 'text', required: true },
+      on_date:     { type: 'date' },
+      repeat_week: { type: 'enum', values: ['A', 'B'] },
+      dow:         { type: 'enum', values: ['1', '2', '3', '4', '5', '6', '7'] },
+      status:      { type: 'enum', values: ['on', 'off'], required: true },
+      from_date:   { type: 'date' },
+      to_date:     { type: 'date' },
+      corrects_id: { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) { row.set_by = ctx.whoId || ctx.who; row.set_at = ctx.nowIso; },
+    checkRow: function (row, errors) {
+      checkDates_(row, errors);
+      if (!errors.person_id && !ROTA_PERSON_RE_.test(row.person_id)) errors.person_id = 'Say whose shift this is.';
+      if (row.on_date === '' && row.dow === '' && !errors.dow) errors.dow = 'Give a date, or a day of the week for a pattern.';
+      if (row.on_date !== '' && (row.dow !== '' || row.repeat_week !== '') && !errors.on_date) errors.on_date = 'A one-day change has a date only, not a weekday or week.';
+    },
+    checkAgainst: function (row, records, errors, ctx) {
+      if (!rotaIsEditor_(ctx)) { errors.person_id = 'Only ' + ownerName_() + ' and the rota managers can change the rota.'; return; }
+      rotaCheckCorrects_(row, records, errors);
+    }
+  },
+
+  // ---------------------------------------------------------------- leave (rota)
+  // 20 Dec 2026 (rota PR 2). Holiday and sickness, in hours (owner: holiday by hours; sickness in hours). person_id as on
+  // duty_assignment. Rows are only added: an approval, a decline or a change is a new row with corrects_id.
+  // Who may do what (owner decisions 20 Dec 2026), checked here, never only on the page:
+  //   staff:    ask for their OWN holiday only (status requested); never sickness, never anyone else's.
+  //   managers (rule row rota.managers): record sickness for anyone; record or approve others' holiday, but not their own,
+  //             not another manager's and not the owner's (those wait for the owner).
+  //   owner:    anything, their own holiday included.
+  // Sick rows and notes are for the owner and managers only: give staff a self_rows&key_in=holiday read rule and no
+  // note column. Off until TABLE_ON_leave.
+  leave: {
+    key: 'leave',
+    file: 'BLD-leave.csv',
+    idPrefix: 'lve',
+    columns: ['id', 'tenant_id', 'person_id', 'leave_type', 'from_date', 'to_date', 'hours', 'status', 'approved_by', 'approved_at', 'note', 'corrects_id', 'set_at', 'set_by'],
+    proposedColumns: [],
+    computedColumns: [],
+    lookups: [],
+    perms: { add: ['OWNER', 'STAFF'], correct: [] },   // what each may add is checked in checkAgainst
+    noCorrect: true,
+    alwaysPending: false,
+    defaultMode: 'direct',
+    input: {
+      person_id:   { type: 'text', required: true },
+      leave_type:  { type: 'enum', values: ['holiday', 'sick'], required: true },
+      from_date:   { type: 'date', required: true },
+      to_date:     { type: 'date' },
+      hours:       { type: 'number', required: true },
+      status:      { type: 'enum', values: ['requested', 'approved', 'declined'], required: true },
+      note:        { type: 'text' },
+      corrects_id: { type: 'text' }
+    },
+    dupKey: ['id'], dupTimeCol: null,
+    stamp: function (row, ctx) {
+      row.set_by = ctx.whoId || ctx.who; row.set_at = ctx.nowIso;
+      if (row.status !== 'requested') { row.approved_by = ctx.whoId || ctx.who; row.approved_at = ctx.nowIso; }
+    },
+    checkRow: function (row, errors) {
+      checkDates_(row, errors);
+      if (!errors.person_id && !ROTA_PERSON_RE_.test(row.person_id)) errors.person_id = 'Say whose leave this is.';
+      if (!errors.hours && !(parseFloat(row.hours) > 0)) errors.hours = 'Give the hours, more than 0.';
+      if (!errors.status && row.leave_type === 'sick' && row.status === 'requested') errors.status = 'Sickness is recorded, not asked for.';
+    },
+    checkAgainst: function (row, records, errors, ctx) {
+      var msg = rotaLeaveRefusal_(row, records, ctx);
+      if (msg) { errors.status = msg; return; }
+      rotaCheckCorrects_(row, records, errors);
+    }
   }
 };
+
+/* ---------------------------------------------------------------- rota rules (20 Dec 2026, rota PR 2)
+ * The page copy of these rules is cdhub/rota-rules.js (canApprove, newStatus); the server decides. */
+var ROTA_PERSON_RE_ = /^(sc|go)-[A-Za-z0-9_-]{4,64}$/;
+
+/** The staff codes named in rule row rota.managers (pipe list of person:<code id>, or bare ids), in force today. */
+function rotaManagers_(day) {
+  var out = {};
+  fileRule_('rota.managers', day).split('|').forEach(function (x) {
+    var id = String(x || '').trim().replace(/^person:/, '');
+    if (id) out[id] = true;
+  });
+  return out;
+}
+/** Is a rota person id the owner? The owner's Google sign-in (go-) or a code whose role is OWNER. */
+function rotaIsOwnerId_(id) {
+  if (/^go-/.test(String(id || ''))) return true;
+  var reg = registry_();
+  for (var h in reg) if (Object.prototype.hasOwnProperty.call(reg, h) && reg[h].id === id && reg[h].role === 'OWNER') return true;
+  return false;
+}
+function rotaIsEditor_(ctx) {
+  return ctx.role === 'OWNER' || (ctx.role === 'STAFF' && !!ctx.whoId && !!rotaManagers_(ctx.today)[ctx.whoId]);
+}
+
+/** Why this leave row may not be saved by this person, or '' when it may. */
+function rotaLeaveRefusal_(row, records, ctx) {
+  if (ctx.role === 'OWNER') return '';
+  var me = ctx.whoId || '', managers = rotaManagers_(ctx.today), manager = ctx.role === 'STAFF' && !!me && !!managers[me];
+  var own = row.person_id === me;
+  if (!manager) {
+    if (ctx.role !== 'STAFF' || !me) return 'Your role cannot record leave.';
+    if (!own || row.leave_type !== 'holiday' || row.status !== 'requested') return 'You can ask for your own holiday. ' + OwnerName_() + ' or a manager records the rest.';
+    return '';
+  }
+  if (row.leave_type === 'sick') return '';                                  // managers record and see sickness
+  if (row.status === 'requested') return own || !rotaIsOwnerId_(row.person_id) ? '' : 'Only ' + ownerName_() + ' records ' + ownerName_() + '\'s holiday.';
+  if (own) return 'You cannot approve your own holiday. ' + OwnerName_() + ' does that.';
+  if (managers[row.person_id] || rotaIsOwnerId_(row.person_id)) return 'A manager\'s holiday is approved by ' + ownerName_() + ' only.';
+  return '';
+}
+
+/** A row with corrects_id must point at an earlier row of the same person in this list. */
+function rotaCheckCorrects_(row, records, errors) {
+  if (!row.corrects_id) return;
+  if (!ID_RE_.test(row.corrects_id)) { errors.corrects_id = 'That is not a valid id.'; return; }
+  var was = records.filter(function (r) { return r.id === row.corrects_id; })[0];
+  if (!was) errors.corrects_id = 'The row this changes was not found.';
+  else if (was.person_id !== row.person_id) errors.corrects_id = 'A change must be for the same person.';
+}
 
 /** Lowest above highest. The same words on the round, the staff page and the owner edit. */
 function tempPairError_(min, max) {
@@ -2952,7 +3095,11 @@ var READABLE = {
   links:           { file: 'BLD-links.csv',           vis: 'links',           authorCol: 'set_by',      dateCol: 'set_on', joinList: true, keyCol: 'role' },   // keyCol: key_in=member_of shows staff only dog groups
   // 22 Nov 2026 (DOGCARD, the owner: printed dog cards showed an empty Photo box): the files a main-photo link points at,
   // read only as far as visibility rows allow (owner print rows exist; no staff rows)
-  files:           { file: 'BLD-files.csv',           vis: 'files',           authorCol: 'set_by',      dateCol: 'set_on', joinList: true }
+  files:           { file: 'BLD-files.csv',           vis: 'files',           authorCol: 'set_by',      dateCol: 'set_on', joinList: true },
+  // 20 Dec 2026 (rota PR 2): personCol lets a self_rows rule show a phone its own rows. Staff: self_rows on
+  // duty_assignment; self_rows&key_in=holiday and no note column on leave. Managers: person:<code id> rows, all rows.
+  duty_assignment: { file: 'BLD-duty_assignment.csv', vis: 'duty_assignment', authorCol: 'set_by', dateCol: 'set_at', personCol: 'person_id' },
+  leave:           { file: 'BLD-leave.csv',           vis: 'leave',           authorCol: 'set_by',      dateCol: 'set_at', personCol: 'person_id', keyCol: 'leave_type' }
 };
 
 /* TEMPERATURE COMPLIANCE ON SAVE (3 Dec 2026, owner request 3: "out-of-range temps trigger no action"). Each room reading

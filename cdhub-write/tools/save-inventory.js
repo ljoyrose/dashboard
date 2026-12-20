@@ -25,7 +25,7 @@ const LIVE = {
   area_reading: 'ON', guest_reading: 'ON', sensor_reading: 'ON', thermometer: 'ON', requirement: 'ON', area_link: 'ON',
   check_type: 'ON', check_field: 'ON', check_value: 'ON', check_log: 'ON', readings: 'off', items: 'off', item_kinds: 'off',
   occupancy: 'ON', occupancy_out: 'ON', area_access: 'ON', qr_tag: 'ON', occupancy_check: 'ON', breeding_rule: 'ON',
-  person: 'off', household: 'off', household_member: 'off', subject_owner: 'off', sale: 'off', fit_to_breed: 'off (new 29 Nov 2026)', inspection: 'off (new 29 Nov 2026)', finding: 'off (new 29 Nov 2026)', credential: 'off (new 29 Nov 2026)', credential_version: 'off (new 29 Nov 2026)',
+  person: 'off', household: 'off', household_member: 'off', subject_owner: 'off', sale: 'off', fit_to_breed: 'off (new 29 Nov 2026)', inspection: 'off (new 29 Nov 2026)', finding: 'off (new 29 Nov 2026)', credential: 'off (new 29 Nov 2026)', credential_version: 'off (new 29 Nov 2026)', duty_assignment: 'off (new 20 Dec 2026)', leave: 'off (new 20 Dec 2026)',
   dispense: 'off (new 1 Dec 2026)', med_course: 'off (new 1 Dec 2026)', prescription: 'off (new 1 Dec 2026)', med_batch: 'off (new 2 Dec 2026)', diet: 'off (new 3 Dec 2026)', feed_products: 'off (new 4 Dec 2026)', feeding_plans: 'off (new 4 Dec 2026)', feeding_plan_lines: 'off (new 4 Dec 2026)', score_scheme: 'off (new 4 Dec 2026)', score_band: 'off (new 4 Dec 2026)', score_criterion: 'off (new 4 Dec 2026)', score_point: 'off (new 4 Dec 2026)', field_visibility: 'off (save new 4 Dec 2026; file live)', subject_status: 'off (save new 4 Dec 2026; file live)', dog_details: 'off (POST got TABLE_OFF)', staff: 'off (proposed: refused)'
 };
 const UNKNOWN = 'unknown (not in status)';
@@ -39,6 +39,8 @@ const RISK = {
   finding: 'Owner only; the inspector\'s own words; must name its inspection; only added.',
   credential: 'Owner only; a licence or certificate held (the thing); only added.',
   credential_version: 'Owner only; one dated renewal per row, only added; the latest in force is the one shown.',
+  duty_assignment: 'Rota: owner and the codes in rota.managers only; one day or a weekday pattern per row, only added.',
+  leave: 'Holiday and sickness in hours: staff ask for their own holiday; managers record sickness and approve staff holiday; the owner anything; only added.',
   fit_to_breed: 'Owner only; one row per vet check, only added; a later row for the same dog is the one scored.',
   area_reading: 'Append-only log; corrections always queue.',
   guest_reading: 'Visitor codes only; never touches the staff log.',
