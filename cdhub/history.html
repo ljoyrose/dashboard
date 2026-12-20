@@ -819,8 +819,7 @@ function indoorCell(s,label){
 }
 function indoorRow(x){
   var name=String(x.name||'').replace(/ \(from [^)]+\)$/,'');
-  var cells=x.am.k==='empty'&&x.pm.k==='empty'?'<td colspan="2" class="due" data-k="empty">Empty</td>'
-    :'<td data-slot="am">'+indoorCell(x.am,'AM')+'</td><td data-slot="pm">'+indoorCell(x.pm,'PM')+'</td>';
+  var cells='<td data-slot="am">'+indoorCell(x.am,'AM')+'</td><td data-slot="pm">'+indoorCell(x.pm,'PM')+'</td>';
   return '<tr class="irow" data-unit="'+esc(x.aid)+'"><td style="font-weight:600">'+esc(name)+'</td>'+cells+'</tr>';
 }
 function outsideLine(day){
@@ -1114,8 +1113,9 @@ function buildRound(dateStr){
   }).join('')+'</div>';
   var cell=function(s,v){ return '<td'+(s.k==='out'||s.k==='eout'||s.k==='swap'?' class="warn"':'')+'>'+esc(v||'—')+'</td>'; };
   /* a slot with no numbers says why in words: due or empty, never a dash (19 Dec 2026) */
+  /* an empty room says empty under AM and under PM: one cell across all four read as AM only (20 Dec 2026) */
   var pair=function(s){ return s.k==='due'?'<td colspan="2" class="due" data-k="due">due</td>':s.k==='empty'?'<td colspan="2" class="due" data-k="empty">empty</td>':cell(s,s.lo)+cell(s,s.hi); };
-  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+roomA(x,dateStr)+'</td>'+(x.am.k==='empty'&&x.pm.k==='empty'?'<td colspan="4" class="due" data-k="empty">Empty</td>':pair(x.am)+pair(x.pm))+'</tr>'; }).join('');
+  var rows=rooms.map(function(x){ return '<tr><td class="nm">'+roomA(x,dateStr)+'</td>'+pair(x.am)+pair(x.pm)+'</tr>'; }).join('');
   var table=rooms.length
     ?'<div class="rscroll" tabindex="0" role="region" aria-label="Indoor temperatures in degrees C"><table class="rtable"><thead><tr><th>Room</th><th>AM min</th><th>AM max</th><th>PM min</th><th>PM max</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     :'<p class="sub">No readings for this date.</p>'+ADD_ON_ROUND;
