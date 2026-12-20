@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Filling had to be kept for one room only, with Undo short-lived | "Filling this room stays on for the next scan of the same room, and the Undo goes after 10 s" (tests/mocked/staff-scan-filling.spec.js) |

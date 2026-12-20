@@ -295,9 +295,6 @@
   "cdhub/staff/modules/moves.js": [
    "Dog",
    "Dog taken out",
-   "Now scan each dog card with your camera.",
-   "Point your phone camera at a room sign, then at each dog card.",
-   "Scan each dog card with your camera. Each scan saves one move.",
    "Where the dogs are"
   ],
   "cdhub/staff/modules/temperature/module.js": [
@@ -403,9 +400,6 @@
   ],
   "cdhub/staff/modules/jobs/photos.js": [
    "kept on this phone:"
-  ],
-  "cdhub/staff/modules/moves.js": [
-   "Point your phone camera at a room sign, then at each dog card."
   ],
   "cdhub/staff/modules/temperature/module.js": [
    "This phone cannot use the camera here. Type the numbers."

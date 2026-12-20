@@ -378,6 +378,7 @@ test.describe('The Round: scan and move', () => {
     await scan(page, 'ROOMAAAB');
     await expect(page.getByRole('heading', { name: 'Room 2', exact: true })).toBeVisible();
     await expect(page.locator('#screen .sub').first()).toContainText('2 of 3 now.');
+    await page.getByRole('switch', { name: 'Filling this room' }).click();   // each scan moves the dog here
     script.mode.save = 'fail';
     await scan(page, 'DOGAAAAD');                                          // Dog A04, from Room 1
     await expect(page.getByRole('heading', { name: 'Dog A04' })).toBeVisible();
@@ -417,6 +418,7 @@ test.describe('The Round: scan and move', () => {
     const { script } = await round(page);
     await scan(page, 'ROOMAAAA');                                          // Room 1: 3 of 3
     await expect(page.locator('#screen .sub').first()).toContainText('3 of 3 now.');
+    await page.getByRole('switch', { name: 'Filling this room' }).click();   // each scan moves the dog here
     await scan(page, 'DOGAAAAK');                                          // Dog A10
     await expect(page.getByText('⚠ Over the licence limit')).toBeVisible();
     expect(script.sent).toHaveLength(0);                                   // nothing is saved by the scan alone
@@ -446,6 +448,7 @@ test.describe('Scan and move: the move shows at once, with no read again', () =>
     const { script } = await round(page, { tables: (t) => { t.occupancy = t.occupancy.filter((r) => r.subject_id !== 'sub-a12'); } });
     await scan(page, 'ROOMAAAB');
     await expect(page.getByRole('heading', { name: 'Room 2', exact: true })).toBeVisible();
+    await page.getByRole('switch', { name: 'Filling this room' }).click();   // each scan moves the dog here
     const seen = reads(page), occBefore = script.tables.occupancy.length;
     await scan(page, 'DOGAAAAD');                                          // Dog A04, from Room 1
     await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved.');
@@ -462,6 +465,7 @@ test.describe('Scan and move: the move shows at once, with no read again', () =>
   test('a refused move puts the dog back and says Not saved with the reason', async ({ page }) => {
     const { script } = await round(page, { tables: (t) => { t.occupancy = t.occupancy.filter((r) => r.subject_id !== 'sub-a12'); } });
     await scan(page, 'ROOMAAAB');
+    await page.getByRole('switch', { name: 'Filling this room' }).click();   // each scan moves the dog here
     script.mode.save = 'refused';
     await scan(page, 'DOGAAAAD');
     await expect(page.locator('#screen .msg.bad').first()).toHaveText('Dog A04: Not saved: Check the entry.');
