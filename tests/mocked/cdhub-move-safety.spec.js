@@ -138,6 +138,7 @@ test('a queued move answered while another page is open keeps its waiting line o
   await expect(page).toHaveURL(/#\/dogs$/);
   release();
   await expect.poll(() => page.evaluate(() => !!(MOVE_NOTE && MOVE_NOTE.text === 'Sent, waiting for approval'))).toBe(true);
+  await page.evaluate(() => go('dogs', false));                                            // a redraw of the page open is not leaving it
   await page.evaluate(() => { location.hash = '#/areas'; });
   await expect(page.locator('#main [data-room="area-1"] [data-move-note]')).toHaveText('Sent, waiting for approval');
   expect(sent).toHaveLength(1);
