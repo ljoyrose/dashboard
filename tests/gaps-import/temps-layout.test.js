@@ -87,9 +87,8 @@ test('a non-daily target_id is shown under its target_kind, not as the animal', 
   const p = G.plan(Object.assign({}, v, { types }), 'done_on,job,room,dog,litter,outcome,note,last_done,due_from,every_days,job_key,target_kind,target_id\n10/11/2026,TEST room job,,,,done,,,,7,test_room_job,room,TEST-R1\n');
   assert.equal(p.rows[0].state, 'ready');
   const html = G.previewHtml(v, p);
-  const dogCell = /<td><\/td><td>TEST-R1<\/td>/.test(html);
-  assert.equal(dogCell, false);
-  assert.match(html, /<td>TEST-R1<\/td>/);
+  assert.match(html, /data-col="dog"><\/td>/);
+  assert.match(html, /data-col="room">TEST-R1<\/td>/);
   const bare = G.plan(Object.assign({}, v, { types }), 'done_on,job,outcome,target_kind,target_id\n10/11/2026,TEST room job,done,room,TEST-R1\n');
   assert.equal(bare.rows[0].state, 'ready');
   const bareHtml = G.previewHtml(v, bare);

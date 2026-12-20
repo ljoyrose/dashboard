@@ -398,11 +398,11 @@
     return '<p data-gaps-kind="' + p.kind + '"><b>' + e(p.name) + '</b> · ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' checked. Nothing is saved until you press Import.</p>'
       + '<ul class="gaps-n" data-gaps-counts><li data-n="ready">To import: <b>' + n.ready + '</b></li><li data-n="have">Already on file: <b>' + n.have + '</b></li>'
       + '<li data-n="blank">Not filled in: <b>' + n.blank + '</b></li><li data-n="bad">Problem: <b>' + n.bad + '</b>' + (why ? ' <span class="mut" data-gaps-why>(' + e(why) + ')</span>' : '') + '</li></ul>'
-      + '<style>@media(max-width:899.98px){.gaps-t thead{display:none}.gaps-t tr{display:flex;flex-wrap:wrap;gap:2px 10px;padding:6px 0;border-top:1px solid var(--line)}.gaps-t td{padding:0;overflow-wrap:anywhere}.gaps-t td:empty{display:none}.gaps-t td:first-child::before{content:"Row "}}</style>'
+      + '<style>@media(max-width:899.98px){.gaps-t thead{display:none}.gaps-t tr{display:flex;flex-wrap:wrap;gap:2px 10px;padding:6px 0;border-top:1px solid var(--line)}.gaps-t td{padding:0;overflow-wrap:anywhere}.gaps-t td:first-child::before{content:"Row "}.gaps-t td[data-col]::before{content:attr(data-col) " ";color:var(--mut,inherit)}}</style>'
       + '<div class="scroll"><table class="jcal-imp-t gaps-t"><thead><tr><th>Row</th>' + cols.map(function (c) { return '<th>' + e(c) + '</th>'; }).join('') + '<th>status</th></tr></thead><tbody>'
       + shown.map(function (x) {
         var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? (x.why || 'already on file') : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'kept' ? 'not sent yet (kept on this device)' : '<span class="warn">' + e(x.why) + '</span>';
-        return '<tr data-state="' + x.state + '"><td>' + x.line + '</td>' + cols.map(function (c) { return '<td>' + e(cellText(v, x, c)) + '</td>'; }).join('') + '<td>' + (x.state === 'bad' ? st : e(st)) + '</td></tr>';
+        return '<tr data-state="' + x.state + '"><td>' + x.line + '</td>' + cols.map(function (c) { return '<td data-col="' + e(c) + '">' + e(cellText(v, x, c)) + '</td>'; }).join('') + '<td data-col="status">' + (x.state === 'bad' ? st : e(st)) + '</td></tr>';
       }).join('') + '</tbody></table></div>'
       + (shown.length < rows.length ? '<p data-gaps-more>' + (rows.length - shown.length) + ' more rows checked and not shown.</p>' : '')
       + '<p class="gaps-go">' + (n.ready ? '<button class="btn" type="button" data-gaps-go>Import ' + n.ready + ' row' + (n.ready === 1 ? '' : 's') + '</button> ' : '')

@@ -190,6 +190,8 @@ test('Import missing records, Temperatures: readings go through the readings imp
   for (const width of [390, 600, 780, 840]) {   // below 900 px each row is a line, with no sideways scroll
     await page.setViewportSize({ width, height: 800 });
     await expect(page.locator('.gaps-t thead')).toBeHidden();
+    await expect(tr.nth(0).locator('td[data-col="min"]')).toBeVisible();
+    expect(await tr.nth(0).locator('td[data-col="min"]').evaluate((el) => getComputedStyle(el, '::before').content)).toContain('min');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.setViewportSize({ width: 1280, height: 800 });

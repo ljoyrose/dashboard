@@ -15,7 +15,7 @@ const v = {
 };
 const HEAD = 'date,room,thermometer,slot,min,max,room_empty,note,room_id,thermometer_id\r\n';
 const COL = { date: 1, room: 2, thermometer: 3, slot: 4, min: 5, max: 6, room_empty: 7, note: 8, status: 9 };
-const cells = (html) => html.split('<tbody>')[1].split('</tr>').filter((r) => r.includes('<td')).map((r) => r.split('<td>').slice(1).map((c) => c.replace(/<\/td>.*/, '')));
+const cells = (html) => html.split('<tbody>')[1].split('</tr>').filter((r) => r.includes('<td')).map((r) => r.split(/<td[^>]*>/).slice(1).map((c) => c.replace(/<\/td>.*/, '')));
 
 test('Temperatures preview: a row shows min, max, room_empty and note in their own columns @regression', () => {
   const p = G.plan(v, HEAD + '2026-12-18,T1,,overnight,18.5,20,,Heater on,,\r\n2026-12-18,T1,,day,,,yes,,,\r\n');
@@ -68,4 +68,12 @@ test('Temperatures preview: a refused row keeps the thermometer that caused it, 
 test('Temperatures preview: a thermometer id wins over its name, as in the import @regression', () => {
   const p = G.plan(v, HEAD + '2026-12-25,T1,T1,overnight,18,20,,,,TEST-NOPE\r\n');
   assert.equal(cells(G.previewHtml(v, p))[0][COL.thermometer], 'TEST-NOPE');
+});
+
+test('Temperatures preview: each value keeps its column name when the header is hidden @regression', () => {
+  const html = G.previewHtml(v, G.plan(v, HEAD + '2026-12-18,T1,,overnight,18.5,20,,Heater on,,\r\n'));
+  assert.doesNotMatch(html, /td:empty\{display:none\}/);
+  assert.match(html, /data-col="min"/);
+  assert.match(html, /data-col="thermometer"/);
+  assert.match(html, /content:attr\(data-col\)/);
 });
