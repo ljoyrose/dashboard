@@ -987,11 +987,13 @@ var LAZY={
  socif:{src:['soc-plan.js','soc-page.js'],ready:function(){return LAZY.soc.ready()||!socWanted();},files:[]},
  pr:{src:['photo-review.js'],ready:function(){return typeof BLDPhotoReview!=='undefined';},files:[]},   /* Temperature photos: loads with Compliance (17 Dec 2026) */
  dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
+ walk:{src:['area-walk.js'],ready:function(){ if(typeof BLDAreaWalk==='undefined') return false; BLDAreaWalk.style(); return true; },files:[]},   /* Areas: dog rows with size and chip (area walk, 20 Dec 2026) */
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif','pr'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
+var LAZY_FOR={areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif','pr'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
+addEventListener('load',function(){ setTimeout(function(){ BLDLazy.load(LAZY.walk.src).then(function(){ LAZY.walk.ready(); },function(){}); },3000); },{once:true});   /* rooms are walked on a poor signal: Areas' rows are ready before Areas opens */
 var LAZY_ERR='';
 function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }
 function socSoon(){ var z=LAZY.soc; if(z.ask||z.ready()||!currentLitters().length) return; z.ask=1;
@@ -1006,7 +1008,7 @@ function lazyWait(id){
  if(!need.length) return false;
  if(LAZY_ERR){ var e=LAZY_ERR; LAZY_ERR=''; return {err:e}; }   /* shown once; the next open tries again */
  BLDLazy.load([].concat.apply([],need.map(function(k){ return LAZY[k].src; }))).then(function(){
-  if(need.every(function(k){ return LAZY[k].ready(); })&&document.getElementById('cdWait')) go(SHOWN||'map',false);
+  if(need.every(function(k){ return LAZY[k].ready(); })&&document.getElementById('cdWait')){ var f=document.getElementById('main').contains(document.activeElement); go(SHOWN||'map',false); if(f) focusView(); }   /* keyboard focus stays on the heading */
  },function(e){ LAZY_ERR=String(e&&e.message||e); if(document.getElementById('cdWait')) go(SHOWN||'map',false); });
  return 'wait';
 }
@@ -5763,7 +5765,7 @@ function pageAreas(){
    h+='<div class="card acab '+(cur?(who.length?'acc5':''):'acc2')+'" id="room-'+esc(a.id)+'" data-room="'+esc(a.id)+'" data-find>'
     +'<h4 class="acode">'+(AREAFOCUS===a.id?esc(a.code):roomLink(a.id,a.code))+'</h4>'
     +'<div class="adogs" data-in-here="'+esc(a.id)+'">'
-    +(who.length?who.map(function(sid){ return areaDogLine(CD._byId[sid],a.id,sid,date); }).join('')
+    +(who.length?who.map(function(sid){ return BLDAreaWalk.dogLine(CD._byId[sid],a.id,sid,date); }).join('')
       :'<span class="mut" data-empty>Empty</span> <a class="cb" href="#/round" data-round-focus="'+esc(a.id)+'" data-round-what="add">Add</a>')
     +(chk.status==='over'?' <button type="button" class="pill no" data-over-move="'+esc(a.id)+'">over its limit</button>':'')
     +'</div>'
@@ -5774,11 +5776,12 @@ function pageAreas(){
         return '<option value="'+m+'"'+(cur===m?' selected':'')+'>'
           +(m==='free'?'free access — flap open':'limited — flap shut')+'</option>';}).join('')
     +'</select><span class="mut asave" data-area="'+a.id+'"></span>'+tempMarks(roomTempRead(a.id,who,date))
-    +'<span class="pill'+(chk.status==='over'?' no':'')+'" data-headcount="'+esc(a.id)+'">'+who.length+(max!=null?'/'+max:'')+' '+dogWord(who.length===1&&max==null?1:2)+'</span>'
+    +BLDAreaWalk.takes(a.id,chk,who.length,max)
+    +'<span class="pill awprint'+(chk.status==='over'?' no':'')+'" data-headcount-print="'+esc(a.id)+'">'+who.length+(max!=null?'/'+max:'')+' '+dogWord(who.length===1&&max==null?1:2)+'</span>'   /* the printed card keeps its count */
     +(a.m2ok==='NO'?'<span class="pill w">m² unconfirmed</span>':'')
     +'</div>'
-    +'<details class="amore" data-more="'+esc(a.id)+'"'+(AREAFOCUS===a.id?' open':'')+'><summary>Details</summary>'
-    +'<p class="mut" data-m2="'+esc(a.id)+'">'+esc(a.m2)+' m²</p>'
+    +'<details class="amore" data-more="'+esc(a.id)+'"'+(AREAFOCUS===a.id||BLDAreaWalk.wasOpen(a.id)?' open':'')+'><summary>Details</summary>'
+    +'<p class="mut" data-m2="'+esc(a.id)+'">'+esc(a.m2)+' m²</p>'+BLDAreaWalk.takesBy(a.id,chk,cur)
     +(a.use&&hideSource(a.use)?'<p class="mut" data-use="'+esc(a.id)+'">'+esc(hideSource(a.use))+'</p>':'')
     +jobsHist({area_id:a.id});
    {
@@ -5817,11 +5820,7 @@ function otherPlacesHtml(cabins,date){ if(AREAFOCUS) return '';
     +'<td data-op-am>'+cell(r,'am')+'</td><td data-op-pm>'+cell(r,'pm')+'</td>'
     +'<td><a class="cb" href="#/round" data-round-focus="'+esc(a.id)+'" data-round-what="temp">Add reading</a></td></tr>'; }).join('')
   +'</tbody></table></section>'; }
-/* Areas: the dog lines, the status strip, the "Find a dog" box (the owner 3 Dec 2026) */
-function areaDogLine(d,aid,sid,date){ if(!d) return '<div class="adog">'+dogMoveChip(d,aid,sid)+'</div>';
- var n=ageDays(d.dob,date), lit=d.birthLitter?(CD.litters||[]).filter(function(l){ return l.id===d.birthLitter; })[0]:null;
- var bits=[/^f/i.test(d.sex||'')?'female':/^m/i.test(d.sex||'')?'male':'', n!==null?ageYM(n):'', lit?'litter '+litName(lit):''].filter(Boolean);
- return '<div class="adog" data-adog="'+esc(sid)+'">'+dogMoveChip(d,aid,sid,1)+(bits.length?' <span class="mut">'+esc(bits.join(' · '))+'</span>':'')+' <button type="button" class="btn quiet" data-move-dog="'+esc(sid)+'" data-from="'+esc(aid)+'">Move\u2026</button></div>'; }
+/* Areas: the dog lines (area-walk.js), the status strip, the "Find a dog" box (the owner 3 Dec 2026) */
 function capMax(aid,mode){ var best=null; (mode?[mode]:['free','limited']).forEach(function(m){ var a=(CD.cap[aid]||{})[m]||{};
  bandsFor(aid).forEach(function(b){ var k=BLDCapacity.band(b), c=a[b], n=c?parseInt(c.n,10):0; if(!k||/pups/.test(k)||!(n>0)) return; if(best===null||n>best) best=n; }); });
  return mode||best===null?best:null; }   /* no flap chosen: no single maximum */
@@ -9508,7 +9507,8 @@ function goBody(id,push){
  navCurrent(id);
  labelControls(main);
  levelHeadings(main);
- chipsDraw(id); if(window.BLDMoveList) moveNote(id);
+ chipsDraw(id); if(window.BLDMoveList) moveNote(id); if(id==='areas'&&window.BLDAreaWalk) BLDAreaWalk.returned();
+ if(HUB_BACK_Y){ var by=HUB_BACK_Y; HUB_BACK_Y=0; setTimeout(function(){ window.scrollTo(0,by); },0); }
  if(id==='compliance') bindCompliance();
  if(id==='imports') CDImports.bind(main,impV());
  if(id==='admin'){ AdminView.bind(admV()); bindNavMenu(); }
@@ -9799,8 +9799,10 @@ function tempsReportHash(){ if(/^#\/?m\/temperature\b/.test(location.hash||'')){
 tempsReportHash();
 function followHash(){ if(tempsReportHash()) return; if(LOAD.state==='ok'){ go((location.hash||('#/'+startView())).replace('#/',''),false); focusView(); } }
 try{ history.scrollRestoration='manual'; }catch(e){}
-/* a plain link (#/...) also gets a Back step from the browser: note how far down this page was first */
-document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[href^="#/"]'); if(!a) return;
+var HUB_BACK_Y=(function(){ try{ var n=performance.getEntriesByType('navigation')[0]; return n&&n.type==='back_forward'&&history.state&&history.state.y||0; }catch(e){ return 0; } })();
+/* a plain link (#/..., or the history page) also gets a Back step from the browser: note how far down this page was first.
+   Back from the history page loads the hub again: its first draw returns to that place (HUB_BACK_Y). */
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[href^="#/"],a[href^="./history.html"]'); if(!a) return;
  try{ history.replaceState(Object.assign({},history.state||{},{y:window.scrollY}),''); }catch(x){} },true);
 /* Back: redraw the page, then return to where you were on it */
 window.addEventListener('popstate',function(e){ followHash(); var y=e.state&&e.state.y; if(y) window.scrollTo(0,y); });
