@@ -1,0 +1,1 @@
+| 20 Dec 2026 | An opened removed list closed again when the bar was drawn before its toggle event ran (Bugbot on #1429) | "an opened removed list stays open when the bar is drawn again before its toggle event runs @regression" (tests/mocked/cdhub-outbox-name-items.spec.js) |

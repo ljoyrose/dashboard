@@ -1,0 +1,1 @@
+| 20 Dec 2026 | The Undo line said Send checks the records first for a kept-aside correction, which is sent as it is: a false status (Bugbot on #1429) | "a kept-aside correction is never said to be checked against the records; it is sent as it is @regression" (tests/mocked/cdhub-outbox-name-items.spec.js) |

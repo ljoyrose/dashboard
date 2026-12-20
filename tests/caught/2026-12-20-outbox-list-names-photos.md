@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A kept-aside photo was counted as removed but not named when the count was opened (Bugbot on #1429) | "a kept-aside photo is named in the removed list, with why it was kept aside @regression" (tests/mocked/cdhub-outbox-name-items.spec.js) |

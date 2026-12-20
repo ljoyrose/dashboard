@@ -1,0 +1,1 @@
+| 20 Dec 2026 | The removed list named entries that Close had hidden, which the count and Undo leave out (Bugbot on #1429) | "the removed list leaves out entries Close hid, as the count and Undo do @regression" (tests/mocked/cdhub-outbox-name-items.spec.js) |

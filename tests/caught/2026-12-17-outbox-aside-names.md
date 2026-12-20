@@ -1,0 +1,1 @@
+| 17 Dec 2026 | The outbox bar said how many entries were kept aside but not which ones, or what Undo would do with them | "the removed count opens to each kept-aside entry by place and half day, and says what Undo does; after Undo, Send finds them already saved and sends nothing" (tests/mocked/cdhub-outbox-name-items.spec.js) |
