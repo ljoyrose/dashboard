@@ -44,10 +44,11 @@ async function setUp(page, guard, o) {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bad ? { ok: false, code: 'NOT_SAVED', message: 'Pretend refusal' } : { ok: true, result: { status: 'saved', id: 'lnk-new-' + sent.length, at: '2026-11-29T20:00:00Z' } }) });
   });
   await HUBS.cdhub.open(page, guard);
-  if (o.signedOut) await page.evaluate(() => { window.TOKEN = ''; });
   await page.evaluate(() => go('compliance'));
   const box = page.locator('#compPhotos');
   await expect(box).toBeVisible();
+  // signed out after Compliance has read its tables (a read with no sign-in fails), then drawn again without it
+  if (o.signedOut) await page.evaluate(() => { window.TOKEN = ''; prRedraw(); });
   if (o.round) await page.evaluate((r) => { BLDTempPhotos.show(r[0], r[1]); prRedraw(); }, o.round);
   return { sent, box };
 }
