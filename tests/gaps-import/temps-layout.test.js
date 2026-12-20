@@ -76,9 +76,18 @@ test('a ready row named only by ids shows those ids in the preview', () => {
   assert.match(dailyHtml, /TEST-R1/);
 });
 
-test('a missing heading names the animal column and last_known_room for Location', () => {
+test('a missing heading names the Presence and Location templates, and last_known_room for Location', () => {
   const p = G.plan(v, 'alpha,beta\n1,2\n');
-  assert.match(p.error, /Location/);
+  assert.match(p.error, /Presence or Location template/);
   assert.match(p.error, /last_known_room/);
-  assert.match(p.error, /animal/);
+});
+
+test('a non-daily target_id is shown under its target_kind, not as the animal', () => {
+  const types = [{ id: 'TEST-J2', type_key: 'test_room_job', label: 'TEST room job', target: 'area', active: 'true', effective_from: '2020-01-01', every_days: '7' }];
+  const p = G.plan(Object.assign({}, v, { types }), 'done_on,job,room,dog,litter,outcome,note,last_done,due_from,every_days,job_key,target_kind,target_id\n10/11/2026,TEST room job,,,,done,,,,7,test_room_job,room,TEST-R1\n');
+  assert.equal(p.rows[0].state, 'ready');
+  const html = G.previewHtml(v, p);
+  const dogCell = /<td><\/td><td>TEST-R1<\/td>/.test(html);
+  assert.equal(dogCell, false);
+  assert.match(html, /<td>TEST-R1<\/td>/);
 });

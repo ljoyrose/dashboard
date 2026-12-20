@@ -74,10 +74,8 @@
     return '<section class="card" id="' + id + '"><details class="compfold" data-fold="' + key + '"' + (open ? ' open' : '') + '><summary><h3>' + title + '</h3></summary>' + body + '</details></section>';
   }
   var GAPS_LABEL = { daily: 'Daily jobs', nondaily: 'Non-daily jobs', itemjobs: 'Item jobs', presence: 'Presence', temps: 'Temperatures', location: 'Location' };
-  function animalWord() { return (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(); }
   function expectText() {
-    var a = animalWord();
-    return 'A Temperatures file starts with date, room, thermometer, slot, min, max. Daily jobs start with date and job. Non-daily jobs start with done_on and job. Presence starts with date, present and ' + a + '. Location starts with date, ' + a + ', and room or last_known_room. Other record types use the heading row from their template.';
+    return 'A Temperatures file starts with date, room, thermometer, slot, min, max. Daily jobs start with date and job. Non-daily jobs start with done_on and job. Presence and Location use the heading row from their templates. Location may use last_known_room in place of room. Other record types use the heading row from their template.';
   }
 
   function page(v) {

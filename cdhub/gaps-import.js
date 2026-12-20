@@ -333,7 +333,7 @@
       (the earliest Present row, for that import). */
   function plan(v, text, kind) {
     var tab = detect(text, kind);
-    if (!tab.kind) return { kind: '', rows: [], error: 'The heading row was not found. A Temperatures file starts with date, room, thermometer, slot, min, max. Other missing-record files start with date and job (Daily jobs), done_on and job (Non-daily jobs), date, present and ' + sp().one + ' (Presence), or date, ' + sp().one + ' and room or last_known_room (Location).' };
+    if (!tab.kind) return { kind: '', rows: [], error: 'The heading row was not found. A Temperatures file starts with date, room, thermometer, slot, min, max. Other missing-record files start with date and job (Daily jobs), done_on and job (Non-daily jobs), or the heading row from the Presence or Location template. Location may use last_known_room in place of room.' };
     var p = { kind: tab.kind, name: NAMES[tab.kind], rows: [] };
     if (tab.kind === 'location') { if (!atLeast(v.scriptVersion, LOCATION_MIN)) p.off = LOCATION_OFF; else p.rows = locationRows(v, tab); return p; }
     if (tab.kind === 'temps' && !v.tempImport) return { kind: tab.kind, name: p.name, rows: [], error: 'The temperature import could not load. Check the connection and try again.' };
@@ -360,10 +360,12 @@
     if (p.kind === 'nondaily' && !seen.done_on && seen.date) want = ['date'].concat(want.filter(function (c) { return c !== 'done_on'; }));
     return want.filter(function (c) { return seen[c] || c === 'date' || c === 'done_on' || c === 'job'; });
   }
-  var ID_OF = { job: ['job_key'], room: ['room_id', 'area_id'], dog: ['dog_id', 'subject_id', 'target_id'], litter: ['litter_id'], item: ['item_id'], thermometer: ['thermometer_id'] };
+  var ID_OF = { job: ['job_key'], room: ['room_id', 'area_id'], dog: ['dog_id', 'subject_id'], litter: ['litter_id'], item: ['item_id'], thermometer: ['thermometer_id'] };
+  var TARGET_COL = { room: 'room', area: 'room', dog: 'dog', subject: 'dog', litter: 'litter', item: 'item', items: 'item' };
   function cellText(v, x, col) {
     var raw = x.cells && x.cells[col] != null ? x.cells[col] : '';
     if (!raw && ID_OF[col] && x.cells) ID_OF[col].some(function (k) { if (x.cells[k]) { raw = x.cells[k]; return true; } return false; });
+    if (!raw && x.cells && x.cells.target_id && TARGET_COL[low(x.cells.target_kind)] === col) raw = x.cells.target_id;
     if ((col === 'date' || col === 'done_on') && x.iso) return v.dmy ? v.dmy(x.iso) : x.iso;
     return raw;
   }
