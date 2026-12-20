@@ -368,16 +368,88 @@
     function pt(x) { x = x * Math.PI / 180; return (c + rad * Math.sin(x)).toFixed(2) + ' ' + (c - rad * Math.cos(x)).toFixed(2); }
     return 'M' + pt(a) + 'A' + rad + ' ' + rad + ' 0 ' + (b - a > 180 ? 1 : 0) + ' 1 ' + pt(b);
   }
-  /** The score ring round the photo: each points band owns an arc sized by its points, filled as far as earned. */
+  /* The colour circle (tokens.css --ljr-rainbow, LJR slots 2 to 7), set out like the PPP circle.
+     Six equal slices. The middle of red is at 12 o'clock, then clockwise: orange upper right, yellow lower
+     right, green at the bottom, blue lower left, purple upper left. A section lands on a slice by its colour
+     word, or by the hue of a #hex. Pale, grey, white and black are not slices. White is the middle and the
+     rim. A slice with no section is still drawn in that rainbow colour, so purple shows when the scheme has
+     no purple section. A section that does exist fills its slice only as far as it is earned. Angle 0 is 12 o'clock. */
+  var RAINBOW = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
+  /** Rainbow word, or the hue of a saturated hex. Pale, grey, white, black and anything else are not a slice. */
+  function rainbowSlot(colour) {
+    var word = t(colour).toLowerCase();
+    if (RAINBOW.indexOf(word) >= 0) return word;
+    var hex = word.replace(/^#/, '');
+    if (hex.length === 3) hex = hex.replace(/(.)/g, '$1$1');
+    if (!/^[0-9a-f]{6}$/.test(hex)) return '';
+    var ch = function (i) { return parseInt(hex.slice(i, i + 2), 16) / 255; };
+    var r = ch(0), g = ch(2), b = ch(4);
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+    var s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    if (s < 0.25 || l > 0.82 || l < 0.15) return '';
+    var hue = 0;
+    if (d) {
+      if (max === r) hue = ((g - b) / d) % 6;
+      else if (max === g) hue = (b - r) / d + 2;
+      else hue = (r - g) / d + 4;
+      hue *= 60;
+      if (hue < 0) hue += 360;
+    }
+    if (hue < 15 || hue >= 345) return 'red';
+    if (hue < 45) return 'orange';
+    if (hue < 70) return 'yellow';
+    if (hue < 165) return 'green';
+    if (hue < 255) return 'blue';
+    return 'purple';
+  }
+  function bandScore(r, bands) {
+    var max = 0, earned = 0, gates = 0, passed = 0, any = false;
+    bands.forEach(function (b) {
+      if (t(b.kind) === 'status') return;
+      var lines = r.lines.filter(function (l) { return l.band_id === b.id; });
+      if (t(b.kind) === 'gate') {
+        if (!lines.length) return;
+        any = true;
+        gates += lines.length;
+        passed += lines.filter(function (l) { return l.gate_outcome === 'pass'; }).length;
+      } else if (t(b.kind) === 'points') {
+        lines.forEach(function (l) {
+          if (l.points_max === '') return;
+          any = true;
+          max += Number(l.points_max) || 0;
+          if (l.points !== '') earned += Number(l.points) || 0;
+        });
+      }
+    });
+    if (!any) return null;
+    var parts = [];
+    if (max > 0) parts.push(earned / max);
+    if (gates > 0) parts.push(passed / gates);
+    return { ratio: Math.max(0, Math.min(1, parts.reduce(function (s, n) { return s + n; }, 0) / parts.length)), weight: (max || 0) + gates };
+  }
+  function ringSlot(colour, from, to, ratio, stroke) {
+    var rad = 36, sw = 4;
+    /* Round caps, so each slice ends in a curve rather than a flat cut. The path is inset far enough that the caps still leave a white gap. */
+    var out = '<path data-bb-slot="' + colour + '" d="' + arc(42, rad, from, to) + '" fill="none" stroke-width="' + sw + '" stroke-linecap="round" style="stroke:var(--hov)"/>';
+    if (ratio > 0) out += '<path data-bb-fill="' + colour + '" d="' + arc(42, rad, from, from + (to - from) * ratio) + '" fill="none" stroke-width="' + sw + '" stroke-linecap="round" style="stroke:' + stroke + '"/>';
+    return out;
+  }
+  /** The score ring round the photo. Six slices whenever any section has a rainbow colour. */
   function ring(r) {
-    var st = bandStats(r), all = st.reduce(function (s, o) { return s + o.max; }, 0), a = 0, out = '';
-    if (!all) return '';
-    st.forEach(function (o) {
-      var span = 360 * o.max / all, from = a + 1, to = a + span - 1;
-      out += '<path d="' + arc(42, 38, from, to) + '" fill="none" stroke-width="6" style="stroke:var(--hov)"/>';
-      var got = Math.max(0, Math.min(1, o.earned / o.max));
-      if (got > 0) out += '<path d="' + arc(42, 38, from, from + (to - from) * got) + '" fill="none" stroke-width="6" style="stroke:' + bandColour(o.band) + '"/>';
-      a += span;
+    var bands = r.bands || [];
+    var placed = bands.some(function (b) { return t(b.kind) !== 'status' && rainbowSlot(b.colour); });
+    if (!placed) return '';
+    var slot = 360 / RAINBOW.length, shift = slot / 2;
+    var out = '<circle cx="42" cy="42" r="42" fill="var(--card)"/>';
+    RAINBOW.forEach(function (colour, n) {
+      var mine = sortBands(bands).filter(function (b) { return t(b.kind) !== 'status' && rainbowSlot(b.colour) === colour; });
+      /* 5 degrees each side: the round cap reaches back about 3 degrees, and a white gap remains. */
+      var from = n * slot - shift + 5, to = (n + 1) * slot - shift - 5;
+      var score = mine.length ? bandScore(r, mine) : null;
+      /* No section for this colour: paint the whole slice in the rainbow colour. It is part of the circle, not a missing score. */
+      var ratio = mine.length ? (score ? score.ratio : 0) : 1;
+      var stroke = mine.length ? bandColour(mine[0]) : ('var(' + BANDVAR[colour] + ')');
+      out += ringSlot(colour, from, to, ratio, stroke);
     });
     return '<svg class="bb-ring" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' + out + '</svg>';
   }
@@ -1769,7 +1841,9 @@
 
   /* The look (owner's design, 13 Nov 2026): house tokens only; Lexend 400, 500 and 600; nothing under 14px; 12px corners;
      1px lines inside; 3px verdict line; no fill at rest, pale grey (--hov) on hover or tap, no outline; the name is 16px and the
-     score 18px (a Breed Better size, --bb-fs-name, so the house body size is unchanged). */
+     score 18px (a Breed Better size, --bb-fs-name, so the house body size is unchanged).
+     The name is a card title, so it is weight 600 (house.css: headings and card titles). Sex, age and the points line are meta:
+     weight 400, 14px, muted (tokens.css --fs-small). A list row keeps --house-pad under its section icons. */
   var STYLE = [
     '#bbRoot,.bb-sec{--bb-fs-name:16px;--bb-tabs-h:64px}',
     '.bb-v{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:var(--radius);border:1px solid;font-size:var(--fs-small);font-weight:500;white-space:nowrap;background:transparent}',
@@ -1783,15 +1857,15 @@
     '.bb-f{min-height:44px;padding:0 12px;display:inline-flex;align-items:center;gap:8px;font-weight:500}.bb-ico{padding:0;width:44px;justify-content:center}',
     '.bb-dog{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;width:100%;min-height:44px;padding:12px 12px 12px 15px;margin:0 0 8px;text-align:left;position:relative;overflow:hidden;box-sizing:border-box}',
     '.bb-dog::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--v,var(--line))}',
-    '.bb-name{font-weight:500;flex:1 1 auto;font-size:var(--bb-fs-name)}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small)}',
+    '.bb-name{font-weight:600;flex:1 1 auto;font-size:var(--bb-fs-name)}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small);font-weight:400}',
     '.bb-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
     /* list row: the row is one button; the section icons sit on top of it, in the info column */
-    '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative}.bb-ring{position:absolute;inset:0}',
-    '.bb-pic{position:absolute;inset:9px;border-radius:50%;background:var(--hov);overflow:hidden;display:block}',
+    '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative;border-radius:50%;background:var(--card)}.bb-ring{position:absolute;inset:0}',
+    '.bb-pic{position:absolute;inset:12px;border-radius:50%;background:var(--card);overflow:hidden;display:block}',
     '.bb-pic img{width:100%;height:100%;object-fit:cover;display:block}.bb-pic img.off{display:none}',
     '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:var(--radius)}',
     '.bb-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}',
-    '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted)}',
+    '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted);font-weight:400}',
     '.bb-l1 .bb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.bb-sc{white-space:nowrap;font-size:var(--fs-small);color:var(--muted)}',
     '.bb-big{font-weight:600;font-size:var(--fs-figure);color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}',
@@ -1800,7 +1874,7 @@
     '.bb-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px}',
     /* dog page */
     '.bb-dhead{display:flex;align-items:center;gap:8px;margin:0 0 12px}.bb-dname{margin:0;font-size:var(--bb-fs-name);font-weight:600;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bb-nof{white-space:nowrap}',
-    '.bb-sub{margin:0}.bb-strong{font-weight:500}',
+    '.bb-sub{margin:0}.bb-strong{font-weight:600}',
     'details.bb-infobox>summary,details.bb-band>summary,details.bb-dna>summary,details.bb-showdone>summary{list-style:none}',
     'details>summary::-webkit-details-marker{display:none}',
     '.bb-infobox summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}',
@@ -1860,11 +1934,12 @@
       '.bb-tab[aria-current=page]>span{position:relative}.bb-tab[aria-current=page]>span::after{position:absolute;right:-4px;top:-4px;font-size:var(--fs-small)}',
       '.bb-f:disabled{opacity:.45;cursor:default;outline:none}.bb-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.bb-pn{display:inline-flex;align-items:center;gap:8px}',
       '.bb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bb-top .bb-logo{width:40px;height:40px}',
-      '.bb-rb{height:3px;margin:8px 0 12px;border-radius:2px;background:linear-gradient(90deg,var(--ljr-7) 0 16.66%,var(--ljr-2) 0 33.33%,var(--ljr-3) 0 50%,var(--ljr-4) 0 66.66%,var(--ljr-5) 0 83.33%,var(--ljr-6) 0 100%)}',
+      /* House rainbow (tokens.css --ljr-rainbow): red on the left through to purple on the right. The old bar started at purple. */
+      '.bb-rb{height:3px;margin:8px 0 12px;border-radius:2px;background:var(--ljr-rainbow)}',
       '.bb-f:focus-visible,.bb-dog:focus-visible,.bb-src:focus-visible,.bb-chip:focus-visible{border-color:var(--ink);outline:none}',
       '.bb-dog{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:0 0 8px;text-align:left}',
       'a.bb-dog,div.bb-dog{box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius,12px);background:var(--card,transparent);color:inherit;text-decoration:none}a.bb-dog:hover,#main #bbRoot a.bb-dog:hover{background:var(--card);outline:1px solid var(--ink);outline-offset:-1px}',
-      '.bb-name{font-weight:500;flex:1 1 auto}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small)}',
+      '.bb-name{font-weight:600;flex:1 1 auto}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small);font-weight:400}',
       '.bb-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.bb-head h3{margin:0;font-weight:500}',
       '.bb-band{border-left:3px solid var(--bb,var(--line))}.bb-band summary{cursor:pointer;font-weight:500;display:flex;align-items:center;gap:8px;min-height:44px}',
       '.bb-band{--hc:var(--bb,var(--ink))}.bb-band>summary:hover{outline:1px solid var(--hc);outline-offset:-1px;border-radius:inherit}.bb-band summary .cnt{margin-left:auto}.bb-band summary::-webkit-details-marker{display:none}.bb-band summary{list-style:none}',
@@ -1878,17 +1953,17 @@
       /* list row and dog page (mock-up and Style, 12 Nov 2026): colour sits in lines and icons, never a fill at rest */
       '.bb-dog{position:relative;flex-wrap:nowrap;gap:12px;padding:12px 12px 12px 15px;overflow:hidden}',
       '.bb-dog::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--v,var(--line))}',
-      '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative}.bb-ring{position:absolute;inset:0}',
-      '.bb-pic{position:absolute;inset:9px;border-radius:50%;background:var(--hov);overflow:hidden;display:block}',
+      '.bb-ph{width:84px;height:84px;flex-shrink:0;position:relative;border-radius:50%;background:var(--card)}.bb-ring{position:absolute;inset:0}',
+      '.bb-pic{position:absolute;inset:12px;border-radius:50%;background:var(--card);overflow:hidden;display:block}',
       '.bb-pic img{width:100%;height:100%;object-fit:cover;display:block}.bb-pic img.off{display:none}',
       '.bb-pic88{position:relative;inset:auto;width:88px;height:88px;flex-shrink:0;border-radius:var(--radius)}',
       '.bb-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}',
-      '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted)}',
+      '.bb-l1,.bb-l2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bb-l2{font-size:var(--fs-small);color:var(--muted);font-weight:400}',
       '.bb-l1 .bb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.bb-big{font-weight:600;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}',
       '.bb-vw{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:500;white-space:nowrap}',
       '.bb-star{flex-shrink:0;fill:var(--ljr-2);stroke:var(--ljr-2);stroke-width:1.5;stroke-linejoin:round;vertical-align:-2px;margin-right:4px}',
-      '.bb-infobox summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}.bb-strong{font-weight:500}',
+      '.bb-infobox summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}.bb-strong{font-weight:600}',
       '.bb-infobd{display:flex;gap:12px;align-items:center;margin:8px 0}',
       '.bb-chips{display:flex;flex-wrap:wrap;gap:6px}.bb-tag{border:1px solid var(--line);border-radius:var(--radius);padding:2px 10px;font-size:var(--fs-small)}',
       '.bb-vbox{position:relative;display:flex;flex-direction:column;gap:10px;border-left:3px solid var(--v,var(--line))}',
@@ -1937,7 +2012,7 @@
       + '#main button.bb-dpic,button.bb-dpic{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;cursor:pointer;color:var(--ink);font:inherit;font-size:var(--fs-small);font-weight:500;gap:4px}'
       + '.bb-dtext{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 auto}'
       + '#bbRoot h3.bb-dname,.bb-dname{margin:0;font-size:var(--fs-head);font-weight:600;line-height:1.3;overflow-wrap:anywhere}'
-      + '.bb-dsub{color:var(--muted);font-size:var(--fs-small)}'
+      + '.bb-dsub{color:var(--muted);font-size:var(--fs-small);font-weight:400}'
       + '.bb-dscore{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:500;margin-top:4px}'
       + '.bb-nav .bb-pn{gap:4px}}',
     /* 4 Dec 2026, Calendar: the due lists by dog, the dog's name at the heading size. Screen only. */
@@ -1949,7 +2024,14 @@
     '.bb-tabic{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}',
     '.bb-tabw{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.bb-tab[aria-current=page]{background:var(--hov);font-weight:600}.bb-tab[aria-current=page] .bb-tabic{border-color:transparent}',
-    '.bb-tab:focus-visible{border-color:var(--ink)}'
+    '.bb-tab:focus-visible{border-color:var(--ink)}',
+    /* 18 Dec 2026 (owner: Breed 7 icons sat on the row's bottom edge, and sex and age were heavier than the name).
+       CD Hub's "#main button" rule (padding 0 14px, weight 600, cdhub/index.html) outranks a single class, so the row's
+       own 12px pad never applied and sex and age inherited 600 while the name was 500. Two ids sit above that rule.
+       House (tokens.css / house.css): --house-pad inside a card, the name at card-title weight 600, meta at 400.
+       The left pad keeps the 3px colour bar (--house-bar) and then the same 12px. Screen only, every width. */
+    '@media screen{#main #bbRoot button.bb-dog{box-sizing:border-box;display:flex;flex-wrap:nowrap;align-items:center;gap:var(--house-gap);width:100%;min-height:44px;margin:0 0 8px;padding:var(--house-pad) var(--house-pad) var(--house-pad) calc(var(--house-pad) + var(--house-bar));font-weight:400;text-align:left;line-height:1.5}}',
+    '@media screen{#main #rows section.bb-sec button.bb-sechd{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;width:100%;min-height:44px;margin:0;padding:6px 11px;gap:6px 8px;font-weight:400;text-align:left;line-height:1.5}}'
   ];
   function cssText() { return STYLE.join('') + (Dna ? Dna.css() : ''); }
   function css() {

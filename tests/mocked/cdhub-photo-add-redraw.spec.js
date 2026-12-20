@@ -51,7 +51,12 @@ for (const where of ['Photos', 'card picture']) {
     if (where === 'Photos') {
       await card.locator('details[data-k="gallery"] > summary').click();
       const lb = card.locator('label[data-gal-choose]');
+      // The tap opens the browser's file picker. At this 390 px width Chromium refuses a real picker (window under 400x300)
+      // and logs a warning, sometimes after the test has ended (flaky on CI). Playwright takes the picker when the test is
+      // waiting for it, so the tap opens it exactly as on a device and nothing is refused.
+      const chooser = page.waitForEvent('filechooser');
       await lb.dispatchEvent('click');   // the tap that opens the picker (binds the input)
+      await chooser;
       input = await card.locator('input[data-gal-add][data-photo-src="upload"]').elementHandle();
     } else {
       input = await card.locator('input[data-dog-photo][data-photo-src="upload"]').elementHandle();

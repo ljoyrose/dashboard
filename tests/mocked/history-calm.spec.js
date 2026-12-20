@@ -331,7 +331,8 @@ test('audit: a room marked empty by a room.empty row shows empty AM and PM, its 
   await page.locator('.yr-btn[data-yr="2026"]').click();
   await openDay(page, '2026-01-10');   // R1 had 11.0-15.0 and 9.0-14.0 (outside) that day
   const r1 = page.locator('#drill tr.irow', { hasText: 'R1' });
-  await expect(r1.locator('[data-k="empty"]')).toHaveText('Empty');   // empty all day: said once across the row
+  await expect(r1.locator('[data-slot="am"]')).toContainText('empty');   // empty all day: said under AM and under PM
+  await expect(r1.locator('[data-slot="pm"]')).toContainText('empty');
   await expect(r1).not.toContainText(/\d+\.\d/);
   await expect(r1.locator('.warn')).toHaveCount(0);
   await expect(page.locator('#drill tr.irow', { hasText: 'R2' }).locator('[data-slot="am"]')).toContainText('12.0–15.0 ✓');   // other rooms unchanged
