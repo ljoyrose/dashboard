@@ -379,8 +379,8 @@
     }
     host.appendChild(camBox); host.appendChild(camMsg);
 
-    function field(label, ph) { return h('input', { class: 'inp', inputmode: 'decimal', autocomplete: 'off', placeholder: ph || '00.0', 'aria-label': label }); }
-    var maxIn = field('MAX'), minIn = field('MIN'), spotIn = field('Bed spot', 'optional');
+    function field(label, ph) { return h('input', { class: 'inp', inputmode: 'decimal', autocomplete: 'off', placeholder: ph, 'aria-label': label }); }
+    var maxIn = field('MAX', 'max'), minIn = field('MIN', 'min'), spotIn = field('Bed spot', 'optional');   // min/max, never a number-like "00.0" (owner 20 Dec 2026)
     var noteIn = h('input', { class: 'inp', type: 'text', maxlength: '500', 'aria-label': 'What was done', placeholder: 'What was done?' });
     var noteRow = h('label', { class: 'tg-f', hidden: true }, [h('span', { text: 'What was done?' }), noteIn]);
     var checkMsg = say(''), msg = say('');
