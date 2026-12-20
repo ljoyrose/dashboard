@@ -190,7 +190,7 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
     await expect(mx).toHaveClass(/\bbad\b/);
     expect(sent).toHaveLength(0);
     await mx.fill('21.4'); await mx.blur();
-    await expect(msg).toHaveText(/^Saved \d\d:\d\d$/);
+    await expect(msg.locator('.sv-line')).toHaveText(/^Saved \d\d:\d\d$/);   // the status words exactly; Amend may follow (19 Dec 2026)
     await expect(mn).not.toHaveClass(/\bbad\b/);
     await expect(msg).not.toHaveAttribute('role', 'alert');
     expect(sent).toHaveLength(1);
@@ -457,7 +457,7 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     expect(sent.length).toBe(0);
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await mx.fill('14.2'); await mx.blur();
-    await expect(msg).toHaveText(/^Saved \d\d:\d\d$/);
+    await expect(msg.locator('.sv-line')).toHaveText(/^Saved \d\d:\d\d$/);   // the status words exactly; Amend may follow (19 Dec 2026)
     expect(sent.length).toBe(1);
     expect(sent[0]).toMatchObject({ v: 1, table: 'area_reading', action: 'add', code: 'test-code-1', fields: { area_id: area, min_c: '11.3', max_c: '14.2' } });
     expect(sent[0].fields.period_start).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00[+-]\d{2}:\d{2}$/);

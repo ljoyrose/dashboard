@@ -104,6 +104,7 @@
     mine.forEach(function (r) { byId[str(r.id)] = r; if (str(r.outcome) === 'note' && str(r.note_for_id)) (later[str(r.note_for_id)] = later[str(r.note_for_id)] || []).push(r); });
     return mine.filter(function (r) {
       if (str(r.outcome) === 'note' && str(r.note_for_id)) return false;
+      if (/needed$/.test(str(r.outcome))) return false;   // not needed (and its Undo) is no dose given (1.5.89)
       if (parasite[str(r.check_type_id)] && (str(r.outcome) === 'not_done' || str(r.outcome) === 'part_done')) return false;
       if (MedRows.procedureDrug && MedRows.procedureDrug(r.item, r.note)) return false;
       if (MedRows.doseEnded && MedRows.doseEnded(r, today)) return false;

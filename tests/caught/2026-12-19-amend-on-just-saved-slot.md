@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A reading saved on the Round in this page session had no Amend until the Round was drawn again, so the owner could not amend pm while the am Amend form was open | "Amend shows on every saved slot: one saved just now on this page, and while another slot's Amend form is open" (tests/mocked/cdhub-temp-typed-over-saved.spec.js) |

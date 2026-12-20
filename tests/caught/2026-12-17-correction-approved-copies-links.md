@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A correction approved by the owner would have left its photo on the reading it corrected | node test in cdhub-write/tests/correction-keeps-original.test.js: @regression an approved correction (the approval path) copies the evidence links too, once |

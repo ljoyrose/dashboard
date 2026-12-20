@@ -1,0 +1,82 @@
+// A number typed over a SAVED Round reading (the owner 19 Dec 2026, live: AM saved 0.1 / 0.2, then 12.6 typed straight into
+// the min box): the box went blank and red, hiding the saved reading, and the line said "Not saved: 12.6. Saved. Amend to
+// correct it" (Not saved and Saved at once). Now the box shows the saved number again, the line says plainly that the typed
+// number was not used because the reading is already saved, and Amend opens with the typed number ready, the saved
+// reading beside it. Invented rooms and readings; the save script is pretend.
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { tabClick } = require('../support/tabs');
+
+const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_only_typed/exec';
+const DAY = '2026-11-11';
+
+async function savedRound(page, guard, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const sent = [];
+  await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', 'test-code-1'); } catch (e) {} }, SCRIPT);
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
+    let b = {}; try { b = JSON.parse(route.request().postData() || '{}'); } catch (e) { b = {}; }
+    if (route.request().method() === 'POST') sent.push(b);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'rd-' + sent.length, at: '2026-11-11T13:00:00Z' } }) });
+  });
+  await HUBS.cdhub.open(page, guard);
+  await tabClick(page, '#nav button[data-go="round"]');
+  await page.locator('#rdate').fill(DAY);
+  await page.locator('#rdate').dispatchEvent('change');
+  const area = await page.locator('.tmin[data-slot="am"]').first().getAttribute('data-area');
+  const r = { mn: page.locator(`.tmin[data-area="${area}"][data-slot="am"]`), mx: page.locator(`.tmax[data-area="${area}"][data-slot="am"]`), msg: page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`) };
+  await r.mn.fill('0.1'); await r.mn.blur();
+  await r.mx.fill('0.2'); await r.mx.blur();
+  await expect(r.msg).toContainText('Saved');
+  return { sent, r };
+}
+
+for (const width of [390, 780]) {
+  test(`a number typed over a saved reading: the box shows the saved number again, and the line never says Not saved and Saved at once (${width}px) @regression`, async ({ page, guard }) => {
+    const { sent, r } = await savedRound(page, guard, width);
+    const n = sent.length;
+    await r.mn.fill('12.6'); await r.mn.blur();
+    await expect(r.mn, 'the saved min is shown again').toHaveValue('0.1');
+    await expect(r.mx).toHaveValue('0.2');
+    await expect(r.mn).not.toHaveClass(/\bbad\b/);
+    const text = await r.msg.innerText();
+    expect(/Not saved/.test(text) && /\bSaved\b/.test(text), `one meaning, not both: "${text}"`).toBe(false);
+    expect(text, 'says the typed number was not used and why').toMatch(/12\.6 not used: this reading is already saved \(0\.1–0\.2\)/);
+    expect(sent.length, 'nothing sent').toBe(n);
+  });
+}
+
+test('Amend after a number typed over a saved reading opens with that number, the saved reading beside it; max under min is refused at the Max box and nothing is sent @regression', async ({ page, guard }) => {
+  const { sent, r } = await savedRound(page, guard, 780);
+  await r.mn.fill('12.6'); await r.mn.blur();
+  await r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
+  const fmn = r.msg.locator('.tc-min'), fmx = r.msg.locator('.tc-max');
+  await expect(fmn, 'the typed number is ready to send').toHaveValue('12.6');
+  await expect(fmx).toHaveValue('0.2');
+  await expect(r.msg.locator('.tc-ref')).toHaveText('On record: 0.1–0.2');
+  const n = sent.length;
+  await r.msg.getByRole('button', { name: 'Send amendment' }).click();
+  await expect(r.msg.locator('.tc-note'), 'in the line kept under Min and Max').toContainText('cannot be higher than the highest');
+  await expect(fmx, 'the Max box is marked').toHaveClass(/\bbad\b/);
+  await expect(fmx, 'and has the cursor').toBeFocused();
+  expect(sent.length, 'nothing sent while max is under min').toBe(n);
+  await fmx.fill('13.0');
+  await r.msg.getByRole('button', { name: 'Send amendment' }).click();
+  await expect(r.msg.locator('.tc-hist')).toContainText('min 0.1 → 12.6');
+  const c = sent.find((b) => b.action === 'correct');
+  expect(c.fields).toMatchObject({ min_c: '12.6', max_c: '13.0' });
+  await expect(r.mn).toHaveValue('12.6');
+});
+
+test("Amend shows on every saved slot: one saved just now on this page, and while another slot's Amend form is open @regression", async ({ page, guard }) => {
+  const { r } = await savedRound(page, guard, 780);   // am saved on this page, no redraw since
+  await expect(r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }), 'a reading just saved offers Amend at once').toBeVisible();
+  await r.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }).click();
+  await expect(r.msg.locator('.tc-min')).toBeVisible();
+  const area = await r.mn.getAttribute('data-area');
+  const pm = { mn: page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`), mx: page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`), msg: page.locator(`.tmsg[data-area="${area}"][data-slot="pm"]`) };
+  await pm.mn.fill('12.3'); await pm.mn.blur();
+  await pm.mx.fill('13.6'); await pm.mx.blur();
+  await expect(pm.msg).toContainText('Saved');
+  await expect(pm.msg.locator('xpath=..').getByRole('button', { name: 'Amend', exact: true }), "pm offers Amend while am's form is open").toBeVisible();
+  await expect(r.msg.locator('.tc-min'), "am's form is still open").toBeVisible();
+});

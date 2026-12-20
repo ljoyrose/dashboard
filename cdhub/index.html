@@ -1688,7 +1688,7 @@ function build(){
   (T['BLD-check_log.csv']||[]).forEach(function(r){
     var t=medType[r.check_type_id]; if(!t) return;
     if(doseEnded(r)) return;
-    if(r.outcome==='note'&&r.note_for_id) return;
+    if(r.outcome==='note'&&r.note_for_id||/needed$/.test(r.outcome)) return;
     if(String(t.type_key||'').toLowerCase()!=='medicine'&&(r.outcome==='not_done'||r.outcome==='part_done')) return;
     if(copiedDose[String(r.id||'').toLowerCase()]) return;
     if(BLDMedRows.procedureDrug(r.item,r.note)) return;
@@ -7392,14 +7392,16 @@ function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) retu
  var n=parseFloat(v); if(n<-30||n>60) return {ok:false};
  return {ok:true,val:n.toFixed(1)}; }
 var TYPED={};   /* min/max typed on this page but not yet saved as a pair: TYPED[date__area__slot]={min,max} */
+var TOVER={};   /* a number typed over a SAVED reading (owner 19 Dec 2026, live): not used, kept here so Amend opens with it */
 async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  var c=temp1dp(raw);
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), tk=k+'__'+slot+(multi?'@'+th:'');
  var have=(ROUND[k]&&ROUND[k][sk])||{}, thSel=multi&&th?'[data-th="'+th+'"]':'';
  /* saved: shows what is saved (17 Dec) */
- if(have.at){ var hv=String(have[which]||'').replace(',','.'), rv=String(raw).trim().replace(',','.'), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); if(df){ el.value=hv; el._ns=1; setTimeout(function(){ el._ns=0; }); }
+ if(have.at){ var hv=String(have[which]||'').replace(',','.'), rv=String(raw).trim().replace(',','.'), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); if(df){ if(rv) (TOVER[tk]||(TOVER[tk]={}))[which]=rv; el.value=hv; el.classList.remove('bad'); el._ns=1; setTimeout(function(){ el._ns=0; }); }
   if(msgEl){ Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
-   if(df||!(el&&el._ns)) msgEl.textContent=(df?'Not saved: '+(rv||'blank')+'. ':'')+(sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'); } return; }
+   /* one meaning (owner 19 Dec 2026, live: "Not saved: 12.6. Saved." said both): the typed number was not used, the saved reading stands */
+   if(df||!(el&&el._ns)) msgEl.textContent=(df?(rv||'blank')+' not used: this reading is already saved ('+(have.min||'?')+'\u2013'+(have.max||'?')+'). ':'')+(sinkGoogle()&&have.id?(df?'':'Saved. ')+'Amend to correct it (the original is kept).':(df?'Wrong? Tell ':'already saved. Wrong? Tell ')+ownerName()+' \u2014 a saved reading is never changed here'); } return; }
  if(!c.ok){ if(TYPED[tk]) TYPED[tk][which]='';   /* refused: an earlier number in this box is not saved by the other box */
   if(el) el.classList.add('bad'); tSay(msgEl,(which=='min'?'Min':'Max')+': '+(c.nan?'not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5')); return; }
  if(el) el.classList.remove('bad');
@@ -7423,7 +7425,8 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
   var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString(),id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=nv; if(multi) cur[sk]=nv; delete TYPED[tk];
-  keptRow(areaId,ps,th?{min_c:t.min,max_c:t.max,thermometer_id:th}:{min_c:t.min,max_c:t.max},r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
+  keptRow(areaId,ps,th?{min_c:t.min,max_c:t.max,thermometer_id:th}:{min_c:t.min,max_c:t.max},r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl);
+  if(nv.id&&msgEl) tempCorrectOffer(msgEl,areaId,slot,th,nv,date); }   /* Amend at once on a reading just saved (owner 19 Dec 2026, live: none until a redraw) */
 }
 /* Correct a saved reading (owner only: an owner Google sign-in on this browser). The reading is never edited: a correction
    row (action correct, corrects_id = the saved row) is sent and waits for approval on the owner page; once approved it

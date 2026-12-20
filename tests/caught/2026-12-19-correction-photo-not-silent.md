@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A correction whose photo links could not be copied gave no sign of it, so the correction showed no photo silently (overseer on the 1.5.102 rebuild) | node test in cdhub-write/tests/correction-keeps-original.test.js: @regression a correction whose photo links cannot be copied says so in its answer and in the status warnings, never silently |
