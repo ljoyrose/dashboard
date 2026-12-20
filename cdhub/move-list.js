@@ -55,20 +55,24 @@ function openOverMove(fromId, near){
 }
 
 
-function moveNote(){ var n=MOVE_NOTE; if(!n) return; var live=n.from&&Date.now()-n.at<1e4, h=document.querySelector('[data-move-host="'+CSS.escape(n.host)+'"]');
- if(!live) MOVE_NOTE=null;
+function movePage(){ return location.hash.replace(/^#\//,'').split('/')[0]||'areas'; }
+/* a move waiting (approval, or kept to send later) keeps its line on every redraw of that page; leaving the page ends it */
+function moveNote(pg){ var n=MOVE_NOTE; if(!n) return; if(n.q&&n.q!==(typeof pg==='string'?pg:movePage())){ MOVE_NOTE=null; return; }
+ var live=n.from&&Date.now()-n.at<1e4, h=document.querySelector('[data-move-host="'+CSS.escape(n.host)+'"]');
+ if(!live&&!n.q) MOVE_NOTE=null;
  var u=live?' <button type="button" class="cb" data-move-undo>Undo</button>':'';
  var card=h&&h.closest('[data-room]'), rs=card&&card.querySelector('[data-awst="'+CSS.escape(n.dog)+'"]');   /* still in that room (Areas): its own reserved line, so no row moves */
  if(rs){ rs.innerHTML='<span data-move-note>'+saveHtml(n.text)+u+'</span>'; if(!h.querySelector('[data-move-panel]')) h.innerHTML=''; }
  else if(h&&!h.querySelector('[data-move-panel]')) h.innerHTML='<p class="mut" data-move-note role="status">'+saveHtml(n.text)+u+'</p>';
  else if(!h){ var c=document.querySelector('.dc[data-dog="'+CSS.escape(n.dog)+'"] [data-k="moved"]'); if(c) c.innerHTML=saveHtml(n.text)+u; }
  if(live) setTimeout(moveNote,n.at+10050-Date.now()); }
-async function applyDogMove(dogId, toId, msgEl){
- if(!toId) return;
+/* undo: the move back has no Undo of its own. Answers 'saved', 'sent' (waiting or kept) or '' (not sent) */
+async function applyDogMove(dogId, toId, msgEl, undo){
+ if(!toId) return '';
  var d=CD._byId[dogId], from=(d&&!d.off&&d.area_id)||'';
  tSay(msgEl,SAVING_MSG);
  var r=await sinkPost('occupancy',{subject_id:dogId,area_id:toId}), said=sinkMsg(r,'move');
- if(!sinkQueued(r,'saved')){ if(msgEl) showSave(msgEl,said); if(sinkQueued(r)){ var ph=msgEl&&msgEl.closest('[data-move-host]'); if(ph) ph.innerHTML=''; CD._moved={id:dogId,text:said}; MOVE_NOTE={dog:dogId,host:ph?ph.getAttribute('data-move-host'):from,text:said}; moveNote(); } return; }   /* the list closes: no second tap */
+ if(!sinkQueued(r,'saved')){ if(msgEl) showSave(msgEl,said); if(moveWaits(r)){ moveWaiting(dogId,msgEl,from,said); return 'sent'; } return ''; }   /* the list closes: no second tap */
  var a=(CD.allAreas||CD.areas||[]).filter(function(x){ return x.id===toId; })[0];
  said='Moved to '+(a?a.code:toId)+' '+hhmmNow();
  if(d){ d.area_id=toId; d.room=toId; d.where=a?a.code:toId; d.off=''; }
@@ -80,15 +84,20 @@ async function applyDogMove(dogId, toId, msgEl){
  if(page==='round') CD._roundMsg={area:toId,text:said};
  CD._moved={id:dogId,text:said};   /* the dog card shows the tick after it redraws */
  var mh=msgEl&&msgEl.closest('[data-move-host]');
- MOVE_NOTE={dog:dogId,host:mh?mh.getAttribute('data-move-host'):from,from:msgEl&&msgEl.closest('[data-move-note]')?'':from,text:said,at:Date.now()};   /* where it was tapped; an Undo itself has no Undo */
+ MOVE_NOTE={dog:dogId,host:mh?mh.getAttribute('data-move-host'):from,from:undo?'':from,text:said,at:Date.now()};   /* where it was tapped; an Undo itself has no Undo */
  go(page==='dogs'?'dogs':(page==='round'?'round':'areas'), false);
+ return 'saved';
 }
+/* sent for approval, or kept to send later: either way it goes, so the list closes and the line stays */
+function moveWaits(r){ return sinkQueued(r)||!!(r&&r.kept); }
+function moveWaiting(dogId,msgEl,from,said){ var ph=msgEl&&msgEl.closest('[data-move-host]'); if(ph) ph.innerHTML='';
+ CD._moved={id:dogId,text:said}; MOVE_NOTE={dog:dogId,host:ph?ph.getAttribute('data-move-host'):from,text:said,q:movePage()}; moveNote(); }
 async function applyDogOff(dogId, msgEl){
  var dd=CD._byId[dogId], from=(dd&&dd.area_id)||'';
  tSay(msgEl,SAVING_MSG);
  var r=await sinkPost('occupancy_out',{subject_id:dogId,off_site_kind:'temporary'});
- if(msgEl) showSave(msgEl,sinkMsg(r,'move'));
- if(!(r.ok&&r.result&&r.result.status==='saved')) return;
+ var said=sinkMsg(r,'move'); if(msgEl) showSave(msgEl,said);
+ if(!(r.ok&&r.result&&r.result.status==='saved')){ if(moveWaits(r)) moveWaiting(dogId,msgEl,from,said); return; }
  CD._moved={id:dogId,text:sinkMsg(r,'move')}; MOVE_NOTE={dog:dogId,host:from,from:from,text:CD._moved.text,at:Date.now()};
  var d=CD._byId[dogId], date=CD._roundDate||todayISO();
  if(d){ d.area_id=''; d.room=''; d.off='temporary'; d.where='off site \u2014 temporary'; }
@@ -100,7 +109,9 @@ async function applyDogOff(dogId, msgEl){
 
 var BLDMoveList = {
  click: function (t) {
-   if(t.hasAttribute('data-move-undo')){ var n=MOVE_NOTE; MOVE_NOTE=null; if(n&&n.from){ var um=t.parentNode; t.remove(); applyDogMove(n.dog,n.from,um); } return; }
+   if(t.hasAttribute('data-move-undo')){ var n=MOVE_NOTE; MOVE_NOTE=null; if(n&&n.from){ var um=t.parentNode; t.remove();
+     /* not sent (no answer kept): Undo comes back for the rest of its 10 seconds */
+     applyDogMove(n.dog,n.from,um,true).then(function(s){ if(!s&&!MOVE_NOTE&&Date.now()-n.at<1e4){ MOVE_NOTE=n; if(um&&um.isConnected&&!um.querySelector('[data-move-undo]')) um.insertAdjacentHTML('beforeend',' <button type="button" class="cb" data-move-undo>Undo</button>'); } }); } return; }
    if(t.hasAttribute('data-move-cancel')){
     var h=t.closest('[data-move-host]'); if(h) h.innerHTML='';
     else if(t.closest('[data-move-panel]')&&t.closest('[data-move-panel]').parentNode) t.closest('[data-move-panel]').parentNode.innerHTML='';
