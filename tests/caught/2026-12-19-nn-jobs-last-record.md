@@ -1,0 +1,1 @@
+| 19 Dec 2026 | The hub Jobs view would have taken a not needed row, or its Undo, as the last record of the job (overseer review of #1470) | node test in tests/not-needed/readers.test.js: @regression the hub Jobs view never takes a not needed row, or its Undo, as the last record of the job |

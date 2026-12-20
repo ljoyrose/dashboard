@@ -9,7 +9,7 @@ test('The round on a phone: a dog chip and present / not here share one line, 44
   await page.waitForFunction(() => LOAD.later === 'ok');   // the second batch of records redraws the page when it lands
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
-  const row = page.locator('#main .drow').filter({ has: page.locator('[data-move-dog="sub-test-dog-1"]') }).first();
+  const row = page.locator('#main .drow').filter({ has: page.locator('[data-dog-open="sub-test-dog-1"]') }).first();
   const here = row.locator('button[data-here]');
   await expect(here).toBeVisible();
   // all three measured in one step, so a redraw can never land between them (a box read alone was once null under load)

@@ -39,7 +39,9 @@ test('a Sheet append reads the row above and the new row back in ONE read, with 
   const r = save(env, req(env, { fields: { area_id: 'area-t1', min_c: '12.0', max_c: '15.0', period_start: slot(env, 1) } }));
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(env.rows('BLD-area_reading.csv').length, 3);
-  assert.equal(reads.length, 5, 'Sheet display reads in this save (6 on 1.5.53): ' + JSON.stringify(reads));
+  // 1.5.103 W1 (18 Dec 2026): the pre-check no longer reads row 1 again after this save's own tail read read it (5 -> 4);
+  // the read-back below is unchanged
+  assert.equal(reads.length, 4, 'Sheet display reads in this save (6 on 1.5.53, 5 before 1.5.103): ' + JSON.stringify(reads));
   const back = reads.filter(([row]) => row >= 2);
   // the read-back after the write: rows 2-3 (row above + new row) together, never row 3 on its own
   assert.ok(back.some(([row, n]) => row === 2 && n === 2), JSON.stringify(reads));
