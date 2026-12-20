@@ -479,6 +479,9 @@ test('Import & export, Import a file: a column the template does not have is nam
   await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
   await importFile(page, 'items', 'items2.csv', ITEMS + 'T-010,Pretend item ten,test_kind,,,,,,,,\n');
   await expect(page.locator('[data-imp-unmatched]')).toHaveCount(0);
+  expect(bodies).toEqual([]);
+});
+
 test('Import a file: medicines given, matched on every column but the one the script stamps, read back from their export as already on file, a same row twice is flagged, and diet and feeding plans are read when needed @regression', async ({ page, guard }) => {
   put(guard.world, 'BLD-dispense.csv', csv('id,tenant_id,subject_id,given_on,product,dose_volume,note,given_by,corrects_id,how_recorded',
     [`dsp-1,t,sub-a,${day(3)},Pretend drops,1 ml,,Staff,,tapped`, `dsp-2,t,sub-b,${day(3)},Pretend drops,2 ml,with food,Staff,,tapped`, `dsp-0,t,sub-b,${day(3)},Pretend drops,9 ml,,Staff,,tapped`, `dsp-3,t,sub-b,${day(3)},Pretend drops,3 ml,corrected,Staff,dsp-0,tapped`]));
