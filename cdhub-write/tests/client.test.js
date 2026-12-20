@@ -128,7 +128,7 @@ test('a network failure is honest and a retry reuses the same request id', async
   const a = await s.submit('area_reading', { area_id: 'area-t1', min_c: '21', max_c: '22' }, { requestId: 'r-fixed-0001' });
   assert.equal(a.code, 'NETWORK');
   assert.equal(a.kept, true);
-  assert.match(a.message, /kept on this device/);
+  assert.match(a.message, /Kept on this device/);
   assert.equal(a.requestId, 'r-fixed-0001');
   srv.state.fail = false;
   await s.submit('area_reading', { area_id: 'area-t1', min_c: '21', max_c: '22' }, { requestId: 'r-fixed-0001' });
@@ -726,7 +726,7 @@ domTest('location check: if the daily log is switched off the button says so and
   srv2.st.fail = true;
   restBtn(host).click();
   await new Promise((r) => setTimeout(r, 30));
-  assert.match(host.querySelector('.bs-sticky .bs-result').textContent, /kept on this device/);
+  assert.match(host.querySelector('.bs-sticky .bs-result').textContent, /Kept on this device/);
   assert.equal(restBtn(host).disabled, false);
   srv2.st.fail = false;
   restBtn(host).click();
@@ -1085,7 +1085,7 @@ test('outbox: no answer, busy or saving off keeps it; a refusal is listed as not
   const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });
   s.setScriptUrl(GOOD_URL); s.setCode('ABC');
   const rs = await Promise.all(['r1', 'r2', 'r3', 'r4'].map((id) => s.act('link_end', { id })));
-  assert.equal(rs[0].kept, true); assert.match(rs[0].message, /kept on this device/);
+  assert.equal(rs[0].kept, true); assert.match(rs[0].message, /Kept on this device/);
   assert.equal(rs[1].kept, true);
   assert.equal(rs[2].kept, false); assert.equal(rs[2].message, 'Say which room.');
   assert.equal(s.outbox.count(), 2);
@@ -1480,7 +1480,7 @@ test('outbox: a big photo with no answer is not kept and says it was not saved; 
   const big = await s.act('file_add', { kind: 'photo', mime: 'image/jpeg', data_base64: 'x'.repeat(70000) }, 'r-big-00001');
   assert.equal(big.ok, false);
   assert.equal(big.kept, false);
-  assert.match(big.message, /too big to keep on the phone, so it was not saved/);
+  assert.match(big.message, /Not saved: too big to keep on this device/);
   assert.equal(s.outbox.count(), 0);
   const small = await s.act('link_end', { id: 'lnk-1' }, 'r-small-0001');
   assert.equal(small.kept, true);
@@ -1491,7 +1491,7 @@ test('outbox: a big photo with no answer is not kept and says it was not saved; 
   s2.setScriptUrl(GOOD_URL); s2.setCode('ABC');
   const r = await s2.act('link_end', { id: 'lnk-2' }, 'r-full-00001');
   assert.equal(r.kept, false);
-  assert.match(r.message, /not saved/);
+  assert.match(r.message, /Not saved/);
 });
 
 // 29 Nov 2026 (after #864): the send on hide sent every kept entry under 23 h old, but the script remembers a request id

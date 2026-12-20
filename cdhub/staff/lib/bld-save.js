@@ -314,7 +314,7 @@
       outboxWrite(a);
       return outboxRead().some(function (x) { return x.id === b.request_id; });
     }
-    var NOT_KEPT_MSG = 'No answer, and this is too big to keep on the phone, so it was not saved. Try again when there is signal.';
+    var NOT_KEPT_MSG = 'Not saved: too big to keep on this device. Try again with signal.';
     /** A result that would say "kept" for an entry that is not in the box says it was not saved instead. */
     function unkept(r) { return r && r.kept ? { ok: false, code: r.code === 'NETWORK' ? 'NOT_KEPT' : r.code, kept: false, requestId: r.requestId, message: NOT_KEPT_MSG } : r; }
     /* SAVED, NOT "NOT SAVED" (live saves took 19-60 s; the first try saved, its answer never came,
@@ -548,7 +548,7 @@
     outbox.sendOnHide = sendOnHide;
     if (wakeDoc && wakeDoc.addEventListener) wakeDoc.addEventListener('visibilitychange', function () { if (wakeDoc.hidden) sendOnHide(); });
     if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pagehide', function () { sendOnHide(); });
-    var KEPT_MSG = 'No answer yet. It is kept on this device and sent again by itself, so do not type it again.';
+    var KEPT_MSG = 'Not sent yet. Kept on this device. Don’t retype.';
 
     /** Banner state, also for disabling buttons. */
     function word(k, d) { var v = lastWords[k]; return typeof v === 'string' && v ? v : d; }
@@ -662,7 +662,7 @@
        only a proposal, and a phone with no save address set up ("Nothing you type here is kept" stays true there). */
     var QUEUED_MSG = 'Sent. It is in the approvals queue until the owner approves it; then it joins the records.';
     function invalid(v) { return { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; }
-    var OFF_KEPT_MSG = 'Not sent yet: saving is not on right now. Kept on this phone and sent by itself when it is, so do not type it again.';
+    var OFF_KEPT_MSG = 'Kept on this device: saving is off.';
     function keepWhileOff(tableKey) {
       if (!scriptUrl) return false;
       if (status.proposed && status.proposed.indexOf(tableKey) >= 0 && !status.tables[tableKey]) return false;

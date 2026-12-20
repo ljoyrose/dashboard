@@ -132,7 +132,7 @@ test('a photo too big to keep on the phone, with no answer, says it was not save
     x.putImageData(d, 0, 0); return c.toDataURL('image/png').split(',')[1];
   });
   await card.locator('[data-ev-photo] input[type=file]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') });
-  await expect(card.locator('[data-ev-photo]')).toContainText('too big to keep on the phone, so it was not saved');
+  await expect(card.locator('[data-ev-photo]')).toContainText('Not saved: too big to keep on this device');
   const box = await page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').map((x) => x.body.action));
   expect(box).not.toContain('file_add');
   await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);

@@ -381,8 +381,6 @@
    "on this phone (they send when the signal is back)"
   ],
   "cdhub/staff/lib/bld-save.js": [
-   "No answer, and this is too big to keep on the phone, so it was not saved. Try again when there is signal.",
-   "Not sent yet: saving is not on right now. Kept on this phone and sent by itself when it is, so do not type it again.",
    "Not sent yet: sign in again (or enter your code). It is kept on this phone and goes by itself once you do, so do not type it again.",
    "Sign in again, then send this again: it is too big to keep on the phone."
   ],
