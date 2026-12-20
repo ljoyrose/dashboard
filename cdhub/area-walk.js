@@ -123,6 +123,7 @@ var BLDAreaWalk = (function () {
     }, function () { box.innerHTML = '<p class="mut" role="status">Scan didn\u2019t load. Try again with signal.</p>'; });
   }
   function found(btn, box, tag, room) {
+    if (!T['BLD-qr_tag.csv'] && LOAD.later !== 'ok') { scanOpen(btn, LOAD.later === 'err' ? 'Codes didn\u2019t load. Try again with signal.' : 'Codes still loading. Try again in a moment.'); return; }   /* read after the first screen */
     var r = (T['BLD-qr_tag.csv'] || []).filter(function (x) { return x.tag === tag && String(x.active).toLowerCase() !== 'false'; })[0];
     var area = function (id) { return (CD.allAreas || []).filter(function (x) { return x.id === id; })[0]; };
     var d = r && r.kind === 'subject' && CD._byId[r.ref_id], a = r && r.kind === 'area' && area(r.ref_id);

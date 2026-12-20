@@ -45,7 +45,12 @@ test('Areas Scan: a dog code opens its card, a room code opens the room, an unkn
   const sent = await openHub(page, guard);
   await page.evaluate(() => go('areas'));
   await expect(page.locator('#main [data-hub-scan]')).toHaveText('Scan');
-  let box = await scanCode(page, 'ZZZZZZZZ');
+  const codes = await page.evaluate(() => { const c = T['BLD-qr_tag.csv']; delete T['BLD-qr_tag.csv']; LOAD.later = 'wait'; return c; });
+  let box = await scanCode(page, 'HUBDOGAA');                                               // the code list is not read yet: never "not recognised"
+  await expect(box.locator('[data-hub-scan-msg]')).toHaveText('Codes still loading. Try again in a moment.');
+  await page.evaluate((c) => { T['BLD-qr_tag.csv'] = c; LOAD.later = 'ok'; }, codes);
+  await box.getByLabel('Type the code').fill('ZZZZZZZZ');
+  await box.getByRole('button', { name: 'Open' }).click();
   await expect(box.locator('[data-hub-scan-msg]')).toHaveText('Code not recognised. Nothing changed.');
   await box.getByLabel('Type the code').fill('HUBOLDCC');                                  // retired: the same answer
   await box.getByRole('button', { name: 'Open' }).click();
