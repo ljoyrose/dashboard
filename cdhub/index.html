@@ -1008,7 +1008,7 @@ function lazyWait(id){
  if(!need.length) return false;
  if(LAZY_ERR){ var e=LAZY_ERR; LAZY_ERR=''; return {err:e}; }   /* shown once; the next open tries again */
  BLDLazy.load([].concat.apply([],need.map(function(k){ return LAZY[k].src; }))).then(function(){
-  if(need.every(function(k){ return LAZY[k].ready(); })&&document.getElementById('cdWait')) go(SHOWN||'map',false);
+  if(need.every(function(k){ return LAZY[k].ready(); })&&document.getElementById('cdWait')){ var f=document.getElementById('main').contains(document.activeElement); go(SHOWN||'map',false); if(f) focusView(); }   /* keyboard focus stays on the heading */
  },function(e){ LAZY_ERR=String(e&&e.message||e); if(document.getElementById('cdWait')) go(SHOWN||'map',false); });
  return 'wait';
 }
