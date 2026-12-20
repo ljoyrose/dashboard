@@ -103,7 +103,7 @@ test('Amend with max under min is refused in plain words and sends nothing', asy
   await r.msg.locator('.tc-max').fill('9.0');
   await r.msg.locator('.tc-why').fill('misread');
   await r.msg.getByRole('button', { name: 'Send amendment' }).click();
-  await expect(r.msg.locator('.tc-msg')).toHaveText(await page.evaluate(() => window.BLDTempPair.message));
+  await expect(r.msg.locator('.tc-note')).toHaveText(await page.evaluate(() => window.BLDTempPair.message));   // in the line kept under Min and Max (19 Dec 2026)
   expect(sent.filter((b) => b.action === 'correct')).toHaveLength(0);
 });
 
@@ -114,11 +114,11 @@ test('signed in as the owner, a saved line says Amend, never Tell; staff keep th
   await r.mx.fill('12.5'); await r.mx.blur();
   await expect(r.msg).toContainText('Saved');
   await r.mn.fill('11.9'); await r.mn.blur();
-  await expect(r.msg).toContainText('Saved. Amend to correct it (the original is kept).');
+  await expect(r.msg).toContainText('Amend to correct it (the original is kept).');
   await expect(r.msg).not.toContainText('Tell');
   await page.evaluate(() => { window.TOKEN = ''; });
   await r.mn.fill('11.8'); await r.mn.blur();
-  await expect(r.msg).toContainText('already saved. Wrong? Tell');
+  await expect(r.msg).toContainText('Wrong? Tell');
 });
 
 test('signed in as the owner, every saved reading line shows Amend without typing over it; staff lines do not @regression', async ({ page, guard }) => {

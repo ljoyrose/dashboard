@@ -34,6 +34,14 @@ test('a photo whose reading is not typed yet counts in the outbox line and says 
   await expect(page.locator('#hub-outbox [data-outbox-photos="1"]')).toBeVisible();
 });
 
+// The owner 19 Dec 2026, live: the photo's row said "3A.1/2 · evening · 19 Dec" and she could not tell it waited for the
+// evening reading (her typed reading had gone to the morning). The row now names the reading it waits for.
+test('a photo whose reading is not typed yet says which reading it waits for @regression', async ({ page, guard }) => {
+  await open(page, guard, {});
+  await page.evaluate((f) => pqAdd({ area: 'ar-none', slot: 'pm', th: '', date: '2026-11-11', fromId: '', file: f }), FILE);
+  await expect(page.locator('#hub-outbox [data-outbox-photo]')).toContainText(': waiting for the evening reading');
+});
+
 test('a photo that could not be sent counts in the outbox line; Send now sends it and the line goes @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);
   const state = { down: true };
@@ -54,7 +62,7 @@ test('each waiting photo is named by room, morning or evening and day; Open goes
   await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'pm', th: '', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
   const one = page.locator('#hub-outbox [data-outbox-photo]');
   await expect(one).toHaveCount(1);
-  await expect(one.locator('span')).toHaveText(room.code + ' \u00b7 evening \u00b7 ' + await page.evaluate(() => dmyShort('2026-11-11')));
+  await expect(one.locator('span')).toHaveText(room.code + ' \u00b7 ' + await page.evaluate(() => dmyShort('2026-11-11')) + ': waiting for the evening reading');   // names the reading it waits for (19 Dec 2026)
   await page.evaluate(() => go('areas'));
   await one.getByRole('button', { name: 'Open' }).click();
   await expect.poll(() => page.evaluate(() => [SHOWN, CD._roundDate])).toEqual(['round', '2026-11-11']);
@@ -108,7 +116,8 @@ test('a room with two thermometers: each photo goes with its own thermometer\'s 
   await page.evaluate((id) => { T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat([{ id: 'ar-c', area_id: id, period_start: '2026-11-12T00:00:00+00:00', taken_at: '2026-11-12T08:05:00Z', min_c: '18.5', max_c: '21.5' }]); }, room.id);   // saved with no thermometer
   await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: 'th-b', date: '2026-11-12', fromId: '', file: f }), [room, FILE]);
   const one = page.locator('#hub-outbox [data-outbox-photo]');
-  await expect(one.locator('span')).toContainText(room.code + ' Right \u00b7 morning');
+  await expect(one.locator('span')).toContainText(room.code + ' Right \u00b7 ');
+  await expect(one.locator('span')).toContainText('waiting for the morning reading');
   await one.locator('[data-outbox-photo-join]').click();
   await expect(one).toHaveCount(0);
   expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toContain('ar-c');
