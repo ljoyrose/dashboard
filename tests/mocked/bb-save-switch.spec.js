@@ -51,7 +51,7 @@ async function openCheck(page, sent, label) {
   return page.locator('[data-bb-edit-screen]');
 }
 const box = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => ({ table: x.body && x.body.table, held: x.held || '', dog: x.body && x.body.fields && x.body.fields.subject_id })));
-const NOTE = 'Fit to Breed is switched off on the save script: saves are kept here and go when it\u2019s on';
+const NOTE = 'Fit to Breed is switched off on the save script: saves are kept on this device and go when it\u2019s on';
 const ftb = (sent) => sent.filter((b) => b.table === 'fit_to_breed' || (b.items || []).some((x) => x.table === 'fit_to_breed')).length;
 
 test('a save to a table switched off on the save script is sent once, every tap is kept and held with the buttons live, and Send now sends them: many dogs and one @regression', async ({ page }) => {
@@ -84,7 +84,7 @@ test('a save to a table switched off on the save script is sent once, every tap 
   // any caller while it is known off: kept and held, not sent
   const r = await page.evaluate(() => sinkPost('fit_to_breed', { subject_id: 'sub-test-dog-1', assessed_on: '2026-08-15', handling_finding: 'tolerant' }));
   expect(r).toMatchObject({ ok: false, code: 'TABLE_OFF', kept: true, held: true });
-  expect(await page.evaluate((x) => sinkMsg(x), r)).toBe('Kept here: Fit to Breed is switched off on the save script');
+  expect(await page.evaluate((x) => sinkMsg(x), r)).toBe('Kept on this device: Fit to Breed is switched off on the save script');
   expect(ftb(sent)).toBe(1);
   // the automatic resend leaves held entries alone; Send now sends them
   await page.evaluate(() => hubFlush());
