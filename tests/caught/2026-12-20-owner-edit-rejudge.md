@@ -1,1 +1,0 @@
-| 20 Dec 2026 | An owner edit on the owner page left the old "outside the limit" mark on a temperature reading | "an owner edit in place (owner page) judges the reading again, so the breach mark is never stale" (cdhub-write/tests/temp-compliance.test.js) |
