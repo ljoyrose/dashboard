@@ -56,3 +56,19 @@ test('a PDF is shown in the page where the browser can, else as Open PDF from th
   await expect(page.locator('[data-fv] [data-fv-msg]')).toContainText('could not be read');
   await expect(page.locator('[data-fv] a', { hasText: 'Open in Drive' })).toHaveCount(0);   // no address given: none offered
 });
+
+// A link to a kept Drive file anywhere in the hub page (dog documents, proof photos, items) opens over the page too (20 Dec 2026).
+test('a Drive file link inside the hub page opens the viewer, and a modified click still opens the link @regression', async ({ page, context }) => {
+  await page.route('**/files/DRIVEany123*', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(PNG, 'base64') }));
+  await ready(page);
+  await page.evaluate(() => {
+    const a = document.createElement('a'); a.id = 'anyDoc'; a.textContent = 'Vaccination certificate'; a.target = '_blank'; a.rel = 'noopener';
+    a.href = 'https://drive.google.com/file/d/DRIVEany123/view'; document.getElementById('main').appendChild(a);
+    a.click();   // in the same step, so a redraw of the page cannot remove the link first
+  });
+  const pages = context.pages().length;
+  await expect(page.locator('[data-fv] img[data-fv-img]')).toBeVisible();
+  await expect(page.locator('[data-fv] strong')).toHaveText('Vaccination certificate');
+  expect(context.pages().length).toBe(pages);
+  await page.locator('[data-fv-close]').click();
+});
