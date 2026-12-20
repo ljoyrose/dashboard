@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A known code the hub could not open must never say not recognised | "Areas Scan, other known codes: a thermometer opens its room on The round, the site opens Today, a litter its card" (tests/mocked/cdhub-hub-scan.spec.js) |

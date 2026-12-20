@@ -12,7 +12,9 @@ const setFile = (world, name, content) => {
 
 async function openHub(page, guard) {
   setFile(guard.world, 'BLD-qr_tag.csv', 'id,tag,kind,ref_id,active\nqr-1,HUBDOGAA,subject,sub-test-dog-1,true\nqr-2,HUBROOMB,area,area-2,true\n'
-    + 'qr-3,HUBOLDCC,subject,sub-test-dog-2,false\n');
+    + 'qr-3,HUBOLDCC,subject,sub-test-dog-2,false\nqr-4,HUBTHERM,thermometer,thm-x,true\nqr-5,HUBSITEA,site,site,true\n'
+    + 'qr-6,HUBLITTA,litter,lit-test-1,true\nqr-7,HUBOTHER,visitor_card,v-1,true\n');
+  setFile(guard.world, 'BLD-thermometer.csv', 'id,tenant_id,name,area_id,made_at,made_by\nthm-x,t,Pretend door,area-2,,\n');
   setFile(guard.world, 'BLD-area_access.csv', 'id,area_id,access_type\nax-1,area-1,free\nax-2,area-2,free\n');
   setFile(guard.world, 'BLD-area_capacity.csv', 'id,area_id,access_type,size_band,max_dogs,from_date,to_date,basis\n'
     + 'cap-1,area-1,free,medium,3,2026-01-01,,invented\ncap-2,area-2,free,medium,3,2026-01-01,,invented\n');
@@ -46,10 +48,15 @@ test('Areas Scan: a dog code opens its card, a room code opens the room, an unkn
   await page.evaluate(() => go('areas'));
   await expect(page.locator('#main [data-hub-scan]')).toHaveText('Scan');
   const codes = await page.evaluate(() => { const c = T['BLD-qr_tag.csv']; delete T['BLD-qr_tag.csv']; LOAD.later = 'wait'; return c; });
-  let box = await scanCode(page, 'HUBDOGAA');                                               // the code list is not read yet: never "not recognised"
-  await expect(box.locator('[data-hub-scan-msg]')).toHaveText('Codes still loading. Try again in a moment.');
-  await page.evaluate((c) => { T['BLD-qr_tag.csv'] = c; LOAD.later = 'ok'; }, codes);
+  let box = await scanCode(page, 'ZZZZZZZZ');                                               // the code list is not read yet: never "not recognised"
+  await expect(box.locator('[data-hub-scan-msg]')).toHaveText('Checking code\u2026');
+  await page.evaluate(() => { LOAD.later = 'err'; });                                       // the read failed
+  await expect(box.locator('[data-hub-scan-msg]')).toHaveText('Codes didn\u2019t load. Scan again.');
+  await page.evaluate(() => { LOAD.later = 'wait'; });
   await box.getByLabel('Type the code').fill('ZZZZZZZZ');
+  await box.getByRole('button', { name: 'Open' }).click();
+  await expect(box.locator('[data-hub-scan-msg]')).toHaveText('Checking code\u2026');
+  await page.evaluate((c) => { T['BLD-qr_tag.csv'] = c; LOAD.later = 'ok'; }, codes);      // the list lands: the code is checked with no second scan
   await box.getByRole('button', { name: 'Open' }).click();
   await expect(box.locator('[data-hub-scan-msg]')).toHaveText('Code not recognised. Nothing changed.');
   await box.getByLabel('Type the code').fill('HUBOLDCC');                                  // retired: the same answer
@@ -94,4 +101,23 @@ test('Areas Scan with one room open: a dog listed in another room says Listed in
   await note.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-test-dog-1', area_id: 'area-1' } });
+});
+
+test('Areas Scan, other known codes: a thermometer opens its room on The round, the site opens Today, a litter its card; never not recognised @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sent = await openHub(page, guard);
+  await page.evaluate(() => go('areas'));
+  await scanCode(page, 'HUBTHERM');
+  await expect(page).toHaveURL(/#\/round$/);
+  await expect(page.locator('#main [data-area="area-2"].card')).toBeInViewport();
+  await page.evaluate(() => go('areas'));
+  await scanCode(page, 'HUBSITEA');
+  await expect(page).toHaveURL(/#\/today$/);
+  await page.evaluate(() => go('areas'));
+  await scanCode(page, 'HUBLITTA');
+  await expect(page).toHaveURL(/#\/litters\/lit-test-1$/);
+  await page.evaluate(() => go('areas'));
+  const box = await scanCode(page, 'HUBOTHER');                                             // a kind the hub does not open
+  await expect(box.locator('[data-hub-scan-msg]')).toHaveText('Open in the staff app.');
+  expect(sent).toHaveLength(0);
 });

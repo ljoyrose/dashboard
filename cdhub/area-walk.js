@@ -123,12 +123,22 @@ var BLDAreaWalk = (function () {
     }, function () { box.innerHTML = '<p class="mut" role="status">Scan didn\u2019t load. Try again with signal.</p>'; });
   }
   function found(btn, box, tag, room) {
-    if (!T['BLD-qr_tag.csv'] && LOAD.later !== 'ok') { scanOpen(btn, LOAD.later === 'err' ? 'Codes didn\u2019t load. Try again with signal.' : 'Codes still loading. Try again in a moment.'); return; }   /* read after the first screen */
+    if (!T['BLD-qr_tag.csv'] && LOAD.later !== 'ok') {   /* the code list is read after the first screen: wait for it, never "not recognised" */
+      if (LOAD.later === 'err') { scanOpen(btn, 'Codes didn\u2019t load. Scan again.'); return; }
+      box.innerHTML = '<p class="msg" role="status" data-hub-scan-msg>Checking code\u2026</p>';
+      (function wait() { if (!box.isConnected) return; if (T['BLD-qr_tag.csv'] || LOAD.later === 'ok' || LOAD.later === 'err') found(btn, box, tag, room); else setTimeout(wait, 300); }());
+      return;
+    }
     var r = (T['BLD-qr_tag.csv'] || []).filter(function (x) { return x.tag === tag && String(x.active).toLowerCase() !== 'false'; })[0];
     var area = function (id) { return (CD.allAreas || []).filter(function (x) { return x.id === id; })[0]; };
-    var d = r && r.kind === 'subject' && CD._byId[r.ref_id], a = r && r.kind === 'area' && area(r.ref_id);
-    if (!d && !a) { scanOpen(btn, BAD); return; }
+    var k = r && r.kind, id = r && r.ref_id, d = k === 'subject' && CD._byId[id], a = k === 'area' && area(id);
+    var th = k === 'thermometer' && (T['BLD-thermometer.csv'] || []).filter(function (x) { return x.id === id; })[0];
+    if (!r) { scanOpen(btn, BAD); return; }
     if (a) { location.hash = '#/areas/' + a.id; return; }
+    if (th && th.area_id) { ROUND_FOCUS = { area: th.area_id, what: 'temp', th: id }; location.hash = '#/round'; return; }   /* its room on The round */
+    if (k === 'site') { location.hash = '#/today'; return; }
+    if (k === 'litter' && (CD.litters || []).some(function (l) { return l.id === id; })) { location.hash = '#/litters/' + id; return; }
+    if (!d) { scanOpen(btn, 'Open in the staff app.'); return; }   /* a known code the hub does not open */
     var from = !d.off && d.area_id, fa = from && area(from);
     if (!room || !fa || from === room) { location.hash = '#/dogs/' + d.id; return; }
     box.innerHTML = '<div class="card" data-listed-in data-move-host="' + esc(room) + '"><b>' + esc(d.name) + '</b> <span class="mut">Listed in ' + esc(fa.code) + '</span>'
