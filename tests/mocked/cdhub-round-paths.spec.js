@@ -198,7 +198,8 @@ test.describe('CD Hub: The round controls', () => {
     await expect(page.locator('.rsave[data-area="area-1"]')).toHaveText('Not saved: no connection. Try again.');
     await expect(flap).toHaveValue('free');
 
-    await page.locator('[data-move-dog="sub-test-dog-1"]').click();
+    await page.locator('[data-over-move="area-1"]').click();   // Move… on the room, then the dog (the name opens the card, 20 Dec 2026)
+    await page.locator('[data-move-panel] [data-move-dog="sub-test-dog-1"]').click();
     const mv = page.locator('[data-move-panel]');
     await expect(mv).toBeVisible();
     await expect(mv.locator('[data-move-to="area-1"]')).toHaveCount(0);

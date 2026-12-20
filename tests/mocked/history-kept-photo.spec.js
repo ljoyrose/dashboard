@@ -107,3 +107,18 @@ test('@regression Photo evidence never prints a checker id, and a check on anoth
   expect(rows[0]).not.toContain('stf-12');
   expect(rows[1]).toContain('Not checked yet');
 });
+
+test('day panel, one Indoors table @regression: the kept photo shows in its reading cell, with no Rooms tiles', async ({ page, guard }) => {
+  // 20 Dec 2026 (owner, "Indoors is tidier"): the Rooms tiles were dropped; the photo they carried must stay on the day panel.
+  await open(page, guard);
+  await page.getByRole('button', { name: 'Heat map' }).click();
+  await page.locator('#view-a [data-cal="indoors"] button.d[title^="5 Jan 2026 indoors"]').click();
+  const drill = page.locator('#drill');
+  await expect(drill).toBeVisible();
+  await expect(drill.locator('.rl')).toHaveCount(0);
+  const r1 = drill.locator('tr.irow', { hasText: 'R1' });
+  const thumb = r1.locator('[data-slot="am"] a.evph[data-ev-photo="' + PHOTO + '"]');
+  await expect(thumb).toHaveCount(1);
+  await expect(thumb.locator('img')).toHaveAttribute('src', /^blob:/, LOADED);
+  await expect(drill.locator('tr.irow', { hasText: 'R2' }).locator('a.evph')).toHaveCount(0);   // typed reading, and an ended link
+});

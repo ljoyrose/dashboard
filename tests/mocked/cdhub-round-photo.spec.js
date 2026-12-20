@@ -171,13 +171,15 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
     await expect(ctl).toContainText('Photo waiting to send');
     await page.reload();   // she left the page before typing the numbers
-    await page.waitForFunction(() => LOAD && LOAD.state === 'ok');
-    await expect(async () => {
-      await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; go('round'); }, [RULE]);
-      await page.locator('#rdate').fill('2026-11-11');
-      await page.locator('#rdate').dispatchEvent('change');
-      await expect(ctl).toContainText('Photo waiting to send', { timeout: 1000 });
-    }).toPass({ timeout: 15000 });
+    // Wait for the live read to finish first (after a reload the hub draws its device copy, then reads live and replaces the
+    // tables, so a setting put in before that is wiped and the page redrawn). Then set the round up once
+    // and give the kept photo the same 15 s to come back. (Redrawing every second restarted the photo's restore, so a slow
+    // machine never saw it: flaky on CI.)
+    await page.waitForFunction(() => LOAD && LOAD.state === 'ok' && !LOAD.copy && LOAD.later === 'ok' && READING === 0);
+    await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; go('round'); }, [RULE]);
+    await page.locator('#rdate').fill('2026-11-11');
+    await page.locator('#rdate').dispatchEvent('change');
+    await expect(ctl).toContainText('Photo waiting to send', { timeout: 15000 });
     expect(await page.evaluate(() => PQ.length)).toBe(1);
     expect(sent).toHaveLength(0);
     await typeReading(page);
@@ -305,13 +307,13 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
     await expect(ctl).toContainText('Photo waiting to send');
     await page.reload();   // the app closed and opened again
-    await page.waitForFunction(() => LOAD && LOAD.state === 'ok');   // opened with the saved sign-in, the records read
-    await expect(async () => {   // the opening read may draw the page again: set the Round up until it holds
-      await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; go('round'); }, [RULE]);
-      await page.locator('#rdate').fill('2026-11-11');
-      await page.locator('#rdate').dispatchEvent('change');
-      await expect(ctl).toContainText('Photo waiting to send', { timeout: 1000 });
-    }).toPass({ timeout: 15000 });
+    // opened with the saved sign-in: wait for the live read to finish (it replaces the device copy's tables and would wipe
+    // the photo setting put in before it), then set the Round up once and give the kept photo the same 15 s
+    await page.waitForFunction(() => LOAD && LOAD.state === 'ok' && !LOAD.copy && LOAD.later === 'ok' && READING === 0);
+    await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; go('round'); }, [RULE]);
+    await page.locator('#rdate').fill('2026-11-11');
+    await page.locator('#rdate').dispatchEvent('change');
+    await expect(ctl).toContainText('Photo waiting to send', { timeout: 15000 });
     expect(await page.evaluate(() => PQ.length)).toBe(1);
     reachable = true;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));   // the signal is back
