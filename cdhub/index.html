@@ -7378,7 +7378,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  var have=(ROUND[k]&&ROUND[k][sk])||{}, thSel=multi&&th?'[data-th="'+th+'"]':'';
  /* saved: shows what is saved (17 Dec) */
  if(have.at){ var hv=String(have[which]||'').replace(',','.'), rv=String(raw).trim().replace(',','.'), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); if(df&&rv) (TOVER[tk]||(TOVER[tk]={}))[which]=rv; else if(TOVER[tk]&&!(el&&el._ns)) delete TOVER[tk][which];   /* cleared or put back by hand: withdrawn */
-  if(df){ el.value=hv; el.classList.remove('bad'); el._ns=1; setTimeout(function(){ el._ns=0; }); }
+  if(df){ el.value=hv; el._typed=0; el.classList.remove('bad'); el._ns=1; setTimeout(function(){ el._ns=0; }); }
   if(msgEl){ Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
    /* one meaning (owner 19 Dec 2026, live: "Not saved: 12.6. Saved." said both): the typed number was not used, the saved reading stands */
    if((df||!(el&&el._ns))&&!msgEl.querySelector('.tcorr-form')) tLine(msgEl,(df?(rv||'blank')+' not used: this reading is already saved ('+(have.min||'?')+'\u2013'+(have.max||'?')+'). ':'')+(sinkGoogle()&&have.id?(df?'':'Saved. ')+'Amend to correct it (the original is kept).':(df?'Wrong? Tell ':'already saved. Wrong? Tell ')+ownerName()+' \u2014 a saved reading is never changed here')); } return; }
@@ -7413,7 +7413,8 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
    replaces the original. Staff keep the line above unchanged. */
 /* AMEND ON EVERY SAVED LINE (the owner 2 Dec 2026: she could not find Amend; it only showed after typing over a saved box).
    Signed in as the owner, each saved reading line carries Amend; staff lines are unchanged. */
-document.addEventListener('mousedown',function(e){ if(e.target&&e.target.closest&&e.target.closest('.tcorr')) e.preventDefault(); });   /* Amend keeps the box's focus: its line does not change under the pointer (review 19 Dec 2026) */
+document.addEventListener('mousedown',function(e){ if(e.target&&e.target.closest&&e.target.closest('.tcorr')) e.preventDefault(); });
+document.addEventListener('input',function(e){ var t=e.target; if(t&&t.matches&&t.matches('.tmin,.tmax')) t._typed=1; });   /* typed by hand since the page last set it */   /* Amend keeps the box's focus: its line does not change under the pointer (review 19 Dec 2026) */
 document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-tcorr]'):null; if(!b) return;
  var area=b.getAttribute('data-area'), slot=b.getAttribute('data-slot'), th=b.getAttribute('data-th')||'', date=(CD._roundDate||todayISO());
  var have=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,roundThermos(area,date).length>1)]; var msgEl=b.closest('.tmsg');

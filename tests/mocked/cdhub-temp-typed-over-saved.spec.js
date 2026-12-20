@@ -139,3 +139,12 @@ test('a typed-over number put back while still in the box is not offered by Amen
   await expect(r.msg.getByRole('button', { name: 'Amend', exact: true }), 'no second Amend beside the open form').toHaveCount(0);
   await expect(r.msg.locator('.tc-max'), 'what was typed in the form stays').toHaveValue('0.4');
 });
+
+test('going back into a box that only shows the saved number again does not withdraw the typed-over number @regression', async ({ page, guard }) => {
+  const { r } = await savedRound(page, guard, 780);
+  await r.mn.fill('12.6'); await r.mn.blur();
+  await expect(r.mn).toHaveValue('0.1');   // the page put the saved number back
+  await r.mn.focus();   // back in the box, nothing typed
+  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await expect(r.msg.locator('.tc-min'), 'the typed 12.6 is still offered').toHaveValue('12.6');
+});
