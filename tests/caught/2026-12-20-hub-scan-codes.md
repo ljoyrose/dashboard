@@ -1,1 +1,1 @@
-| 20 Dec 2026 | The hub had no way to scan a room or dog code; a wrong code must change nothing | "Areas Scan: a dog code opens its card, a room code opens the room, an unknown or retired code changes nothing" (tests/mocked/cdhub-hub-scan.spec.js) |
+| 20 Dec 2026 | The hub had no way to scan a room or dog code; a wrong code must change nothing | "Hub Areas Scan: a dog code opens its card, a room code opens the room, an unknown or retired code changes nothing" (tests/mocked/cdhub-hub-scan.spec.js) |

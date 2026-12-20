@@ -1,1 +1,1 @@
-| 20 Dec 2026 | A dog scan after a room sign moved the dog with no choice; staff wanted the card to open | "a dog scan after a room sign opens its card and moves nothing while Filling this room is off" (tests/mocked/staff-scan-filling.spec.js) |
+| 20 Dec 2026 | A dog scan after a room sign moved the dog with no choice; staff wanted the card to open | "Staff app scan: a dog scan after a room sign opens its card and moves nothing while Filling this room is off" (tests/mocked/staff-scan-filling.spec.js) |

@@ -1,1 +1,1 @@
-| 20 Dec 2026 | A wrong scan while filling a room could not be put right on the spot | "Filling this room on: each dog scan moves the dog here with Undo, and Undo moves it back" (tests/mocked/staff-scan-filling.spec.js) |
+| 20 Dec 2026 | A wrong scan while filling a room could not be put right on the spot | "Staff app scan: Filling this room on: each dog scan moves the dog here with Undo, and Undo moves it back" (tests/mocked/staff-scan-filling.spec.js) |

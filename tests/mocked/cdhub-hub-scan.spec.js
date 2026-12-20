@@ -43,7 +43,7 @@ async function scanCode(page, code) {
   return box;
 }
 
-test('Areas Scan: a dog code opens its card, a room code opens the room, an unknown or retired code changes nothing @regression', async ({ page, guard }) => {
+test('Hub Areas Scan: a dog code opens its card, a room code opens the room, an unknown or retired code changes nothing @regression', async ({ page, guard }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const sent = await openHub(page, guard);
   await page.evaluate(() => go('areas'));
@@ -76,7 +76,7 @@ test('Areas Scan: a dog code opens its card, a room code opens the room, an unkn
   expect(sent).toHaveLength(0);
 });
 
-test('Areas Scan with one room open: a dog listed in another room says it is not listed here, with Move to this room, Open card and Dismiss @regression', async ({ page, guard }) => {
+test('Hub Areas Scan with one room open: a dog listed in another room says it is not listed here, with Move to this room, Open card and Dismiss @regression', async ({ page, guard }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const sent = await openHub(page, guard);
   await page.evaluate(() => go('areas/area-2'));
@@ -104,7 +104,7 @@ test('Areas Scan with one room open: a dog listed in another room says it is not
   expect(sent[1]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-test-dog-1', area_id: 'area-1' } });
 });
 
-test('Areas Scan, other known codes: a thermometer opens its room on The round, the site opens Today, a litter its card; never not recognised @regression', async ({ page, guard }) => {
+test('Hub Areas Scan, other known codes: a thermometer opens its room on The round, the site opens Today, a litter its card; never not recognised @regression', async ({ page, guard }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const sent = await openHub(page, guard);
   await page.evaluate(() => go('areas'));

@@ -21,7 +21,7 @@ async function staff(page) {
 const moves = (script) => script.sent.filter((b) => b.table === 'occupancy');
 const fill = (page) => page.getByRole('switch', { name: 'Filling this room' });
 
-test('a dog scan after a room sign opens its card and moves nothing while Filling this room is off @regression', async ({ page }) => {
+test('Staff app scan: a dog scan after a room sign opens its card and moves nothing while Filling this room is off @regression', async ({ page }) => {
   const script = await staff(page);
   await scan(page, 'ROOMAAAB');
   await expect(page.getByRole('heading', { name: 'Room 2', exact: true })).toBeVisible();
@@ -31,7 +31,7 @@ test('a dog scan after a room sign opens its card and moves nothing while Fillin
   expect(moves(script)).toHaveLength(0);
 });
 
-test('a dog listed in another room says it is not listed here, with Move to this room, Open card and Dismiss; nothing moves until Move to @regression', async ({ page }) => {
+test('Staff app scan: a dog listed in another room says it is not listed here, with Move to this room, Open card and Dismiss; nothing moves until Move to @regression', async ({ page }) => {
   const script = await staff(page);
   await scan(page, 'ROOMAAAB');
   await scan(page, 'DOGAAAAD');                                                             // Dog A04, listed in Room 1
@@ -54,7 +54,7 @@ test('a dog listed in another room says it is not listed here, with Move to this
   expect(moves(script)[0]).toMatchObject({ fields: { subject_id: 'sub-a04', area_id: 'ar-2' } });
 });
 
-test('Filling this room on: each dog scan moves the dog here with Undo, and Undo moves it back @regression', async ({ page }) => {
+test('Staff app scan: Filling this room on: each dog scan moves the dog here with Undo, and Undo moves it back @regression', async ({ page }) => {
   const script = await staff(page);
   await scan(page, 'ROOMAAAB');
   await fill(page).click();
@@ -70,7 +70,7 @@ test('Filling this room on: each dog scan moves the dog here with Undo, and Undo
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);                  // an Undo has no Undo
 });
 
-test('Filling this room stays on for the next scan of the same room, and the Undo goes after 10 s @regression', async ({ page }) => {
+test('Staff app scan: Filling this room stays on for the next scan of the same room, and the Undo goes after 10 s @regression', async ({ page }) => {
   await staff(page);
   await scan(page, 'ROOMAAAB');
   await fill(page).click();
