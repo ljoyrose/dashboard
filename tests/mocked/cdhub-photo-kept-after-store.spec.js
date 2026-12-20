@@ -186,3 +186,22 @@ test('the Done line changes to keep this page open when a photo store fails afte
   });
   await expect(page.locator('[data-late-line]')).toHaveText('Saved 10:00. 1 photo waiting to send (keep this page open: this device could not store it).');
 });
+
+// One recheck per Done line: a second Done for the same job replaces the first, and the check stops once the line is gone.
+test('a second Done does not start a second recheck, and the recheck stops when its line leaves the page @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const ticks = await page.evaluate(async () => {
+    const day = todayLondon(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.pqPut = () => new Promise(() => {});   // every write still running
+    let n = 0; const st = window.setTimeout; window.setTimeout = function (f, ms) { if (ms === 500) n++; return st.apply(this, arguments); };
+    const p = document.createElement('p'); document.body.appendChild(p);
+    EV_PICK['job-twice'] = [{ fields: {} }]; p.textContent = evAfter('job-twice', day, [], ['rid-1']);
+    EV_PICK['job-twice'] = [{ fields: {} }]; p.textContent = evAfter('job-twice', day, [], ['rid-2']);   // Done again for the same job
+    await wait(1300); const both = n;
+    p.remove(); n = 0; await wait(1300); const after = n;
+    window.setTimeout = st;
+    return { both, after };
+  });
+  expect(ticks.both).toBeLessThanOrEqual(4);   // one loop: about 2 ticks a second, not 4
+  expect(ticks.after).toBeLessThanOrEqual(1);   // the line is gone: the loop stops at its next tick
+});

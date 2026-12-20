@@ -8743,6 +8743,7 @@ function evBack(){ var t='|'+todayLondon(); PQ.forEach(function(j){ if(!j.hold||
 function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PICK[id]||[]).length) return false;
  evSay(id,'Add a photo first: this job needs one.'); return true; }
 /* After a Done save: ids = rows saved now, rids = saves kept here. Photos go to the photo outbox; returns words for the line. */
+var EV_T={};
 function evRe(a,b){ for(var w=document.createTreeWalker(document.body,4),n;(n=w.nextNode());) if(n.nodeValue.indexOf(a)>=0) return n.nodeValue=n.nodeValue.replace(a,b); }
 function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean); awaits=(awaits||[]).filter(Boolean);
  if(!ph.length||(!ids.length&&!rids.length&&!awaits.length)) return '';
@@ -8753,7 +8754,8 @@ function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]
  /* kept only once stored (20 Dec 2026) */
  var bad=w+' waiting to send (keep this page open: this device could not store '+(one?'it':'them')+').';
  if(js.some(function(j){ return j.mem; })) return bad;
- if(js.some(function(j){ return j.mem==null; })){ var t=120; (function k(){ if(js.some(function(j){ return j.mem; })) evRe(way,bad); else if(t--) setTimeout(k,500); })(); return way; }   /* late fail warns (20 Dec 2026) */
+ if(js.some(function(j){ return j.mem==null; })){ var t=120; clearTimeout(EV_T[id]); EV_T[id]=setTimeout(function k(){ if(js.some(function(j){ return j.mem; })) return evRe(way,bad);
+  if(--t&&js.some(function(j){ return j.mem==null; })&&document.body.textContent.indexOf(way)>=0) EV_T[id]=setTimeout(k,500); },500); return way; }   /* late fail warns; one loop per line (20 Dec 2026) */
  if(awaits.length&&!ids.length&&!rids.length) return w+' kept on this phone: '+(one?'it joins':'they join')+' the record once the owner approves it.';
  return rids.length?w+' kept on this phone: '+(one?'it goes':'they go')+' with the save.':way; }
 document.addEventListener('change',function(e){ var t=e.target; if(!(t&&t.matches&&t.matches('input[data-ev-file]'))) return;
