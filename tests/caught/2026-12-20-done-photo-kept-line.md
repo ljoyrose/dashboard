@@ -1,0 +1,1 @@
+| 20 Dec 2026 | The Done line said "1 photo kept on this phone" for a photo whose store had failed, or was still running (own review, PR 1530) | tests/mocked/cdhub-photo-kept-after-store.spec.js: the Done line says kept on this phone only for photos that are stored @regression |
