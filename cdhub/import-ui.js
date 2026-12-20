@@ -236,6 +236,7 @@
       + (n.held ? ' · <span data-n="held"><b>' + n.held + '</b> held</span>' : '') + '</p>'
       + (stop ? '<p class="pill w" data-imp-stop>' + esc(stop) + '</p>' : '')
       + (p.note && !stop ? '<p data-imp-note>' + esc(p.note) + '</p>' : '')
+      + (p.same && !stop ? '<p class="pill w" data-imp-same>' + p.same + (p.same === 1 ? ' row is' : ' rows are') + ' the same as an earlier row in this file (' + p.rows.filter(function (x) { return x.same; }).slice(0, 10).map(function (x) { return 'row ' + x.line + ' = row ' + x.same; }).join(', ') + '). Each is saved as its own record: remove a copy before importing.</p>' : '')
       + (old && !stop ? '<p data-imp-old>' + (old === 1 ? '1 row is' : old + ' rows are') + ' dated more than 7 days ago; saving confirms ' + (old === 1 ? 'it' : 'them') + '</p>' : '')
       + (bad.length ? '<ul data-imp-bad>' + bad.slice(0, 50).map(function (x) { return '<li>Row ' + x.line + ': ' + esc(x.why) + '</li>'; }).join('') + (bad.length > 50 ? '<li>and ' + (bad.length - 50) + ' more</li>' : '') + '</ul>' : '')
       + '<p>' + (go ? '<button type="button" class="btn primary" data-imp-go>Import ' + n.ready + ' row' + (n.ready === 1 ? '' : 's') + '</button> ' : '')
@@ -323,16 +324,19 @@
   }
   function runEngine(main, v, text, key, S, seq) {
     var E = root.BLDImportEngine, m = main.querySelector('[data-imp-run-msg]'), say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
-    return v.status().then(function (st) {
+    var t0 = S.tables[key], L = t0 && t0.lookups || {};
+    var need = t0 ? [t0.file].concat(Object.keys(L).map(function (n) { return L[n].file; })).filter(function (f, i, all) { return f && !v.T[f] && all.indexOf(f) === i; }) : [];
+    var load = !need.length ? Promise.resolve({}) : (!v.read || !(root._driveFiles || []).length) ? Promise.resolve({ unread: 1 }) : Promise.all(need.map(function (f) { return v.read(f); })).then(function (got) { need.forEach(function (f, i) { v.T[f] = got[i] || []; }); return {}; }, function () { return { unread: 1 }; });
+    return Promise.all([load, v.status()]).then(function (a) {
       if (seq != null && seq !== RUN.seq) return;
-      st = st || {};
-      var t = S.tables[key];
+      var st = a[1] || {}, t = S.tables[key];
       var on = {}; (st.tables || []).forEach(function (x) { on[x.key] = !!x.on; });
       var ctx = { today: v.today, find: t ? finders(t, v.T) : {}, existing: t ? onFile(v.T, t, key) || [] : [],
         isOn: function (k) { return st.tables ? !!on[k] : false; } };   // no answer from the save script: nothing is saved
       RUN.unknown = null; RUN.plan = E.check(S, key, text, ctx);
       if (v.GAPS) { v.GAPS.plan = null; if (v.gapsDraw) v.gapsDraw(); }
-      if (!st.tables && !RUN.plan.error) RUN.plan.off = 'The save script did not answer: nothing will be saved. Check the connection and try again.';
+      if ((a[0].unread || t && !v.T[t.file]) && !RUN.plan.error) RUN.plan.off = 'The records on file for these could not be read, so the file cannot be checked against them: nothing will be saved. Check the connection and try again.';   // H1: never save unchecked
+      else if (!st.tables && !RUN.plan.error) RUN.plan.off = 'The save script did not answer: nothing will be saved. Check the connection and try again.';
       else if (NEEDS[key] && !RUN.plan.error && !RUN.plan.off && older(st.version, NEEDS[key])) RUN.plan.off = 'The save script needs updating (to ' + NEEDS[key] + ') before these can be saved with their own dates: nothing will be saved.';
       clearMsgs(main, v); draw(main, v);
     });
