@@ -122,3 +122,43 @@ test('Keep with an empty What was done? still saves; a reading 8 °C or more fro
   const s = sent.filter((b) => b.table === 'area_reading');
   expect(s.map((b) => [b.fields.min_c, b.fields.max_c, b.fields.mitigation_note])).toEqual([['19.0', '30.0', undefined]]);
 });
+
+test('@regression a reading waiting on Check this reading keeps its numbers through a redraw, says Not saved yet, and Save asks again', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  const r = await rooms(page);
+  await tabClick(page, '#nav button[data-go="round"]');
+  const a = r[1].id, q = `[data-area="${a}"][data-slot="am"]`;
+  await page.locator('.tmin' + q).fill('1.0'); await page.locator('.tmin' + q).blur();
+  await page.locator('.tmax' + q).fill('1.0'); await page.locator('.tmax' + q).blur();
+  await expect(page.locator('.tmsg' + q).getByRole('alertdialog', { name: 'Check this reading' })).toBeVisible();
+  await page.evaluate(() => go('round', false));                               // a redraw while it waits
+  await expect(page.locator('.tmin' + q)).toHaveValue('1.0');
+  await expect(page.locator('.tmax' + q)).toHaveValue('1.0');
+  const msg = page.locator('.tmsg' + q);
+  await expect(msg.locator('[data-tunsent]')).toHaveText('Not saved yet.');
+  await expect(msg.locator('[data-tnone]')).toHaveCount(0);                    // not "No reading yet"
+  expect(sent.filter((b) => b.table === 'area_reading')).toEqual([]);
+  await msg.getByRole('button', { name: 'Save' }).click();
+  await msg.getByRole('alertdialog', { name: 'Check this reading' }).getByRole('button', { name: 'Keep' }).click();
+  await msg.getByRole('button', { name: 'Save reading' }).click();
+  await expect(msg).toContainText('Saved');
+  expect(sent.filter((b) => b.table === 'area_reading')).toHaveLength(1);
+});
+
+test('@regression a reading kept on this device for sending shows its numbers and Not sent yet, never No reading yet', async ({ page, guard }) => {
+  await open(page, guard);
+  const r = await rooms(page);
+  const a = r[1].id;
+  await page.evaluate((id) => {
+    hubStop = true;                                                            // held: nothing is sent during the check
+    const t = todayISO();
+    localStorage.setItem('cdhub.outbox', JSON.stringify([{ id: 'rid-kept-1', at: Date.now(), body: { action: 'add', table: 'area_reading', request_id: 'rid-kept-1', fields: { area_id: id, min_c: '18.0', max_c: '20.0', period_start: t + 'T00:00:00+00:00' } } }]));
+    go('round', false);
+  }, a);
+  const q = `[data-area="${a}"][data-slot="am"]`;
+  await expect(page.locator('.tmin' + q)).toHaveValue('18.0');
+  await expect(page.locator('.tmax' + q)).toHaveValue('20.0');
+  await expect(page.locator('.tmsg' + q)).toContainText('Not sent yet');
+  await expect(page.locator('.tmsg' + q)).toHaveAttribute('data-rid', 'rid-kept-1');   // its later answer lands on this line
+  await expect(page.locator('.tmsg' + q + ' [data-tnone]')).toHaveCount(0);
+});

@@ -169,3 +169,13 @@ test('Job evidence: photos picked before Done are kept on the phone: after a rel
   flat(sent).filter((x) => x.action === 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: savedId, role: 'evidence' }));
   await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
 });
+
+test('@regression on a Compliance job card, a photo that could not be read is said beside + Photo, not hidden with "Photo optional"', async ({ page, guard }) => {
+  await open(page, guard, {});
+  const pick = page.locator('#compJobs .jc-act [data-ev-pick="food_bowls"]');
+  await expect(pick).toHaveAttribute('data-ev-mode', 'optional');
+  await expect(pick.locator('[data-ev-say]')).toBeHidden();                              // "Photo optional" stays quiet on the card
+  await pick.locator('[data-ev-file]').setInputFiles([{ name: 'pretend-broken.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') }]);
+  await expect(pick.locator('[data-ev-say]')).toBeVisible();
+  await expect(pick.locator('[data-ev-say]')).toHaveText('1 could not be read here. Take the photo again.');
+});

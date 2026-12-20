@@ -1,0 +1,1 @@
+| 20 Dec 2026 | On a Compliance job card, the words saying a photo could not be read were hidden by the "Photo optional" rule | "@regression on a Compliance job card, a photo that could not be read" (tests/mocked/cdhub-job-evidence-photos.spec.js) |

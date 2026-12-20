@@ -276,7 +276,8 @@ nav.house-tabs .house-more > :is(a, button) { position: relative; box-sizing: bo
   text-decoration: none; text-align: left; white-space: nowrap; cursor: pointer; }
 nav.house-tabs .house-more > :is(a, button) > :is(svg, .ti, i):first-child { flex: none; width: 20px; height: 20px; font-size: 20px; line-height: 1; color: var(--ljr-0-icon);
   fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-nav.house-tabs .house-more > [aria-current="page"] { background: var(--sel-fill); outline: var(--house-line) solid var(--sel-bd); outline-offset: calc(-1 * var(--house-line)); }
+nav.house-tabs .house-more > [aria-current="page"] { background: var(--sel-fill); outline: var(--house-line) solid var(--sel-bd); outline-offset: calc(-1 * var(--house-line));
+  box-shadow: inset var(--sel-side-w) 0 0 var(--hc-bar); }
 nav.house-tabs .house-more > [aria-current="page"] > :is(svg, .ti, i):first-child { color: var(--c); }
 @media (hover: hover) {
   nav.house-tabs .house-more > :is(a, button):hover { outline: var(--house-line) solid var(--hov-line); outline-offset: calc(-1 * var(--house-line)); }

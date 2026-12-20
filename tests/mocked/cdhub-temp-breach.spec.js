@@ -124,3 +124,22 @@ test('the round Readings table heads its two reading columns AM and PM, the same
   await expect(kept.locator('thead th')).toHaveText(['Room', 'AM', 'PM']);
   await expect(kept).not.toContainText(/Morning|Afternoon|Evening/);
 });
+
+test('@regression a breach link opens The round on the reading\'s day for that visit only; leaving the round puts today back', async ({ page, guard }) => {
+  await open(page, guard);
+  const r = await rooms(page);
+  const days = await page.evaluate(() => { const t = new Date(todayISO() + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return { today: todayISO(), y: t.toISOString().slice(0, 10) }; });
+  await reading(page, { id: 'rd-old', area_id: r[1].id, min_c: '1.0', max_c: '1.0', period_start: days.y + 'T00:00:00+00:00', taken_at: days.y + 'T08:00:00Z' });
+  await page.evaluate(() => go('decide', false));
+  const link = page.locator(`#decideCard a[data-round-focus="${r[1].id}"][data-round-day="${days.y}"]`).first();
+  await link.click();
+  await expect(page.locator('#rdate')).toHaveValue(days.y);                   // the round opens on the reading's day
+  await page.evaluate(() => go('today', false));
+  expect(await page.evaluate(() => CD._roundDate || todayISO())).toBe(days.today);   // Today and the counts are on today again
+  await page.evaluate(() => go('round', false));
+  await expect(page.locator('#rdate')).toHaveValue(days.today);
+  await page.locator('#rdate').fill(days.y);                                 // a day picked on the round itself is kept, as before
+  await page.locator('#rdate').dispatchEvent('change');
+  await page.evaluate(() => go('today', false));
+  expect(await page.evaluate(() => CD._roundDate)).toBe(days.y);
+});

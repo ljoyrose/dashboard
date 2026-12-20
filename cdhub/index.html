@@ -127,6 +127,7 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 :root.sel-calm :is(.btn:hover, .cb:hover, .ci:hover, .tl:hover, .next button:hover, .sfb:hover, .achip:hover, #main a.dchip:hover, #main button:not(.tile):not(.ttl):not(.dj-n):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add):hover, .sortsel:hover){background:var(--hov)}
 .mrow.go:hover {background:var(--hov);}}
 .sfb[aria-pressed="true"],.fbtn[aria-expanded="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;}
+.fbtn[aria-expanded="true"]{box-shadow:inset var(--sel-side-w) 0 0 var(--hc-bar)}   /* open Filter: the side line in the default look (--sel-side-w is 0 in Colour line and Calm) */
 .sv-line{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}.sv-ic{display:inline-flex}.sv-ic svg{width:16px;height:16px}
 .sv-line.good .sv-ic{color:var(--house-ok)}.sv-line.wait .sv-ic{color:var(--muted)}
 @media (hover:hover){.btn.yes:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
@@ -291,7 +292,7 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 #compJobs .jc-st{margin-left:auto}
 #compJobs .jc-facts{margin:4px 0 8px;font-size:var(--fs-small)}
 #compJobs .jc-act{flex-wrap:nowrap;margin:0}#compJobs .jc-act input[type=date]{flex:1 1 auto;min-width:0;width:auto}
-#compJobs .jc-act .ev-pick{margin:0;flex:0 1 auto;min-width:0}#compJobs .jc-act .ev-pick[data-ev-mode="optional"]>.ev-add+.ev-say{display:none}
+#compJobs .jc-act .ev-pick{margin:0;flex:0 1 auto;min-width:0}#compJobs .jc-act .ev-pick[data-ev-mode="optional"]>.ev-add+.ev-say.mut{display:none}   /* only the quiet "Photo optional" words; a warning (msg bad) always shows */
 #compJobs .jc-sop{display:inline-flex;align-items:center;min-height:var(--house-btn);font-size:var(--fs-small)}
 #sopcard .mrow .mut{flex:0 1 11em;overflow-wrap:anywhere}
 #sopcard .mrow .cb{flex:none;padding:0 10px}
@@ -707,13 +708,13 @@ button.pill[data-goto],button.pill[data-renew],a.pill[href]{min-width:var(--hous
 .djobs{padding:6px 12px 8px;border-top:1px solid var(--press);display:flex;flex-direction:column;gap:8px;font-size:var(--fs-small)}
 .dj-sw{display:flex;flex-direction:column;gap:2px}.dj-seg{display:flex;border:1px solid var(--press);border-radius:var(--radius);overflow:hidden}
 .dj-seg button{flex:1;min-height:44px;border:0;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
-.dj-seg button[aria-pressed="true"]{background:var(--sel-fill);font-weight:600}
+.dj-seg button[aria-pressed="true"]{background:var(--sel-fill);font-weight:600;box-shadow:inset var(--sel-side-w) 0 0 var(--hc-bar)}
 .dj-seg button:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
 /* 4 Dec 2026 (the owner: "Grouped / One by one buttons not in style for spacing"): two house buttons 8px apart, words
    centred, the chosen one in the house selected look (line and tick), as present / not here. 44px on a phone. */
 #main .dj-seg{gap:8px;border:0;border-radius:0;overflow:visible}#main .seg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
 #main .dj-seg button{flex:1 1 0;justify-content:center;text-align:center;min-width:0}
-#main .dj-seg button[aria-pressed="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px}
+#main .dj-seg button[aria-pressed="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;box-shadow:inset var(--sel-side-w) 0 0 var(--hc-bar)}
 #main .dj-seg button[aria-pressed="true"]::before{content:"\2713\00a0"}
 /* an empty message line takes no room (4 Dec 2026); it still speaks when filled */
 @media screen{#main details.dcs p:empty{margin:0}}
@@ -5781,7 +5782,7 @@ function roundHistLink(aid){ return '<div class="filt" style="margin:4px 0 0"><a
 function tHistHref(aid,back){ return './history.html#room='+encodeURIComponent(aid)+'&back='+encodeURIComponent(back); }
 /* "Add a dog" / "Add reading" on a room (1 Dec 2026, no dead ends): open the round at that room's card, ready to type */
 var ROUND_FOCUS=null;
-document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what'),slot:a.getAttribute('data-round-slot')||''}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what'),slot:a.getAttribute('data-round-slot')||''}; if(a.getAttribute('data-round-day')){ CD._roundDate=a.getAttribute('data-round-day'); CD._roundDateOnce=true; } } },true);   /* a missing day opens The round on that day, for that visit only (go() puts today back when the round is left) */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
  card.scrollIntoView({block:'start'});
  if(f.slot) card.classList.add('rfocus');   /* opened from a temperature gap: that room's card outlined until the next draw */
@@ -6326,6 +6327,10 @@ function roundTempHtml(aid,label,sel,date,k){
   return (nm?'<div class="mut tline" data-th="'+esc(th)+'">'+esc(nm)+'</div>':'')
    +'<div class="tmp"'+thA+'>'
    +['am','pm'].map(function(slot){ var t=(ROUND[k]&&ROUND[k][tSlotKey(slot,th,multi)])||{};
+      /* not saved yet, so a redraw must not empty the boxes or say "No reading yet" (20 Dec 2026): a reading kept on this device
+         for sending (the outbox), or one typed here and waiting (Keep / Change) */
+      var hold=t.at?null:roundHeld(aid,date,slot,th), ty=t.at||hold?null:TYPED[k+'__'+slot+(multi?'@'+th:'')], wait=ty&&(ty.min||ty.max)?ty:null;
+      if(hold) t={min:hold.min,max:hold.max,empty:hold.empty}; else if(wait) t={min:wait.min,max:wait.max};
       var bd=bandFor(sel,date);
       var vmin=tempVerdict(t.min,bd), vmax=tempVerdict(t.max,bd);
       var said={}, flag=function(v,raw){ if(!v||v==='ok') return '';
@@ -6336,7 +6341,7 @@ function roundTempHtml(aid,label,sel,date,k){
       return '<span class="sl">'+slot+'</span>'
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
-       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at?(t.empty?'empty, saved':'saved'):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>'+(tempDue(date,slot)?' <span class="tnone" data-tnone>'+SV_CLOCK+'No reading yet</span>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
+       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+(hold?' data-rid="'+esc(hold.rid)+'"':'')+'>'+(t.at?(t.empty?'empty, saved':'saved'):hold?esc(HUB_KEPT_MSG):wait?'<span class="tsay" data-tunsent>Not saved yet.</span> <button type="button" class="btn" data-tagain data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Save</button>':'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>'+(tempDue(date,slot)?' <span class="tnone" data-tnone>'+SV_CLOCK+'No reading yet</span>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
        +roundPhotoCtl(aid,slot,th,date,t); }).join('')
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
@@ -7371,6 +7376,14 @@ function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) retu
  var n=parseFloat(v); if(n<-30||n>60) return {ok:false};
  return {ok:true,val:n.toFixed(1)}; }
 var TYPED={};   /* min/max typed on this page but not yet saved as a pair: TYPED[date__area__slot]={min,max} */
+/* a room reading kept on this device and not sent yet (the outbox), for the round's line: {rid,min,max,empty} or null */
+function roundHeld(aid,date,slot,th){ var x=hubList(HUB_BOX).filter(function(it){ var b=it&&it.body, f=b&&b.fields||{}, ps=String(f.period_start||'');
+  return b&&b.table==='area_reading'&&f.area_id===aid&&ps.slice(0,10)===date&&(ps.slice(11,13)==='12'?'pm':'am')===slot&&String(f.thermometer_id||'')===String(th||''); })[0];
+ return x?{rid:x.id,min:x.body.fields.min_c||'',max:x.body.fields.max_c||'',empty:x.body.fields.room_empty==='yes'}:null; }
+/* Save on a reading typed and not saved yet (a redraw came while it waited): the same save, so the check asks again */
+document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-tagain]'); if(!b) return;
+ var d=b.dataset, q='[data-area="'+d.area+'"][data-slot="'+d.slot+'"]'+(d.th?'[data-th="'+d.th+'"]':''), mx=document.querySelector('.tmax'+q), m=document.querySelector('.tmsg'+q);
+ if(mx) tempSave(d.area,d.slot,'max',mx.value,mx,m,d.th||''); });
 async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  var c=temp1dp(raw);
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), tk=k+'__'+slot+(multi?'@'+th:'');
@@ -9541,6 +9554,7 @@ function navCurrent(id){
 }
 function go(id,push){
  if(SHOWN==='round'&&String(id||'')!=='round') presentSendAll();   /* the round is left: its Present row goes now */
+ if(SHOWN==='round'&&String(id||'')!=='round'&&CD._roundDateOnce){ CD._roundDate=null; CD._roundDateOnce=false; }   /* a day opened from a link (Decide, Today, Compliance) is not kept: Today and the counts go back to today */
  var keepY=(push===false&&SHOWN===String(id||''))?window.scrollY:0;   /* redraw of the same page keeps its place (the owner 15 Nov 2026) */
  if((go.depth=(go.depth||0)+1)>8){ go.depth--; return; }
  try{ goBody(id,push); }
@@ -9712,7 +9726,7 @@ function goBody(id,push){
  }
  if(id==='round'){ if(typeof presentWhyBoxes==='function') setTimeout(function(){ presentLines(CD._roundDate||todayISO()); presentWhyBoxes(CD._roundDate||todayISO()); },0);
   var dEl=document.getElementById('rdate');
-  if(dEl) dEl.addEventListener('change',function(){ CD._roundDate=dEl.value||todayISO(); go('round',false); });
+  if(dEl) dEl.addEventListener('change',function(){ CD._roundDate=dEl.value||todayISO(); CD._roundDateOnce=false; go('round',false); });
   Array.prototype.forEach.call(document.querySelectorAll('.racc'),function(el){
    el.addEventListener('change',function(){
     var msg=document.querySelector('.rsave[data-area="'+el.dataset.area+'"]');

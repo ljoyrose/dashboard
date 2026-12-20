@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Breed Better rows hovered in the house ink instead of their own colour, after the house colour was set on every page | "@regression Breed Better: the open tab keeps its line" (tests/mocked/selected-look-line.spec.js) |
