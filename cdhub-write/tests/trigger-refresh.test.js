@@ -33,6 +33,25 @@ test('@regression after a publish each timed job that was on has exactly one tri
   assert.equal(of(env, 'adminSaveWarmupOnce').length, 0, 'the one-off timer cleared itself');
 });
 
+test('@regression each job that is on is re-created once per VERSION, and its old trigger goes only after the new one exists', () => {
+  const env = setUp({ trust: true, warm: true, backup: true });
+  const firstRun = () => { env.triggerLog = []; env.ctx.adminSaveWarmupOnce(); return env.triggerLog.slice(); };
+  const check = (log) => Object.keys(HANDLERS).forEach((k) => {
+    const fn = HANDLERS[k];
+    const made = log.filter((e) => e === 'create:' + fn).length;
+    assert.equal(made, 1, k + ' made once: ' + JSON.stringify(log));
+    assert.ok(log.indexOf('create:' + fn) < log.indexOf('delete:' + fn), k + ' new before old goes: ' + JSON.stringify(log));
+    assert.equal(of(env, fn).length, 1, k + ' has one trigger');
+  });
+  check(firstRun());
+  env.ctx.ScriptApp.newTrigger('adminSaveWarmupOnce').timeBased().after(1000).create();
+  const again = firstRun();
+  Object.values(HANDLERS).forEach((fn) => assert.ok(!again.includes('create:' + fn), 'same VERSION: ' + fn + ' not made again'));
+  env.ctx.BLD.VERSION = env.ctx.BLD.VERSION + '-next';   // the next publish
+  env.ctx.ScriptApp.newTrigger('adminSaveWarmupOnce').timeBased().after(1000).create();
+  check(firstRun());
+});
+
 test('a timed job that was off stays off', () => {
   const env = setUp({ trust: true });
   env.ctx.adminSaveWarmupOnce();

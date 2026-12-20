@@ -169,11 +169,11 @@ function makeEnv(opts = {}) {
     }) },
     ScriptApp: {
       getProjectTriggers: () => env.triggers,
-      deleteTrigger: (t) => { env.triggers.splice(env.triggers.indexOf(t), 1); },
+      deleteTrigger: (t) => { (env.triggerLog = env.triggerLog || []).push('delete:' + t.getHandlerFunction()); env.triggers.splice(env.triggers.indexOf(t), 1); },
       newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, everyHours(h) { this.h = h; return this; }, atHour() { return this; }, after(ms) { this.ms = ms; return this; }, create() {
         // 19 Dec 2026 (trigger refresh): each trigger has its own id, as Apps Script's do; env.breakNewTrigger = a handler name whose create throws
         if (env.breakNewTrigger && env.breakNewTrigger === fn) throw new Error('Too many triggers');
-        env.triggerSeq = (env.triggerSeq || 0) + 1; const uid = 'trg-' + env.triggerSeq; const t = { getHandlerFunction: () => fn, getUniqueId: () => uid, hours: this.h }; env.triggers.push(t); return t; } })
+        env.triggerSeq = (env.triggerSeq || 0) + 1; const uid = 'trg-' + env.triggerSeq; const t = { getHandlerFunction: () => fn, getUniqueId: () => uid, hours: this.h }; env.triggers.push(t); (env.triggerLog = env.triggerLog || []).push('create:' + fn); return t; } })
     },
     LockService: { getScriptLock: () => ({ waitLock() { if (env.lockBusy) throw new Error('lock busy'); }, releaseLock() {} }) },
     Session: { getActiveUser: () => ({ getEmail: () => env.email }), getScriptTimeZone: () => 'Europe/London' },   // the project setting
