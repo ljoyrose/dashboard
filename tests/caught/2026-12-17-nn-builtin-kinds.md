@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Dog card data and Breed Better checks could not be saved without a set-up row nobody may add | node test in cdhub-write/tests/not-needed.test.js: @regression built-in check kinds data_check and bb_check need no check_type row; they take a dog and an item |

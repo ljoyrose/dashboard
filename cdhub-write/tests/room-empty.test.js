@@ -86,3 +86,18 @@ test('the page check (bld-save.js, both copies) follows the same rule, so a blan
     assert.equal(v({ room_empty: 'no', min_c: '18.0', max_c: '22.0' }).ok, false, p);
   });
 });
+
+// 1.5.89 (Bugbot on #1455): an owner-page edit of a reading judges it again, so the year report never counts an old verdict
+test('@regression an owner edit of a reading judges it again: in_range and compliant follow the new numbers', () => {
+  const env = env1({ OWNER_EDIT_ENABLED: 'true' });
+  const band = ['id,tenant_id,band,age_from_days,age_to_days,min_temp,max_temp,area_id,basis', `tb-1,${fx.TENANT},adult,57,,10,26,,Pretend`].join('\r\n') + '\r\n';
+  const f = env.file('BLD-temperature_band.csv');
+  if (f.length) { f[0].content = band; f[0].sheet = undefined; } else env.addFile('BLD-temperature_band.csv', band);
+  const r = send(env, { min_c: '18.0', max_c: '22.0' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual([rows(env)[0].in_range, rows(env)[0].compliant], ['Y', 'Y']);
+  env.ctx.sinkOwnerEdit_('area_reading', r.result.id, { min_c: '8.0' }, 'owner@example.test');
+  const [row] = rows(env);
+  assert.equal(row.min_c, '8.0');
+  assert.deepEqual([row.in_range, row.compliant, row.mitigation_required], ['N', 'N', 'Y']);
+});

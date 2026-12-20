@@ -23,8 +23,8 @@
   var PAGE_W = 281, PAGE_H = 194, BODY_H = 168;
   var SECRET = /licen[cs]e|staff_?code|password|\bsecret\b|\btoken\b|\bpin\b/i;
   var ID_SRC = '\\b[a-z]{2,5}-(?=[a-z0-9-]*\\d)[a-z0-9]+(?:-[a-z0-9]+)*\\b';
-  var RESULT = { ok: 'done', done: 'done', concern: 'concern', not_done: 'not done', recorded: 'recorded', note: 'note', part_done: 'part done' };
-  var MARK = { tick: '\u2713', part: '~', concern: '!', miss: '\u2717' };
+  var RESULT = { ok: 'done', done: 'done', concern: 'concern', not_done: 'not done', recorded: 'recorded', note: 'note', part_done: 'part done', not_needed: 'not needed', needed: 'needed again' };
+  var MARK = { tick: '\u2713', part: '~', concern: '!', miss: '\u2717', nn: 'NN' };   // nn: not needed, so not done (never a miss)
   var DATE_KEYS = ['happened_at', 'taken_at', 'given_at', 'given_on', 'performed_on', 'born_on', 'whelped_on', 'mated_on', 'assessed_on', 'done_on', 'registered_on', 'implanted_on', 'chipped_on', 'raised_on', 'noticed_on', 'inspection_date', 'verified_on', 'declared_on', 'signed_on', 'period_start', 'on_date', 'moved_in', 'tested_on', 'screened_on', 'noted_on', 'completed_at', 'counted_on', 'recorded_on', 'sold_on', 'collected_on', 'handover_on', 'from_date'];
 
   function str(v) { return String(v == null ? '' : v).trim(); }
@@ -253,9 +253,12 @@
 
   /* ---- check logs ------------------------------------------------------ */
 
-  function standing(logs) {
+  function standing(logs) {   // as BLDDue.standing: a corrected row, and a not_needed undone by a later needed row, drop out
     var replaced = {};
-    (logs || []).forEach(function (r) { if (str(r.corrects_id)) replaced[str(r.corrects_id)] = 1; });
+    (logs || []).forEach(function (r) {
+      if (str(r.corrects_id)) replaced[str(r.corrects_id)] = 1;
+      if (str(r.outcome) === 'needed') { replaced[str(r.id)] = 1; if (str(r.note_for_id)) replaced[str(r.note_for_id)] = 1; }
+    });
     return (logs || []).filter(function (r) { return !replaced[str(r.id)]; });
   }
   function isNoteFor(r) { return str(r.outcome) === 'note' && !!str(r.note_for_id); }
@@ -316,6 +319,7 @@
     });
   }
 
+  // 19 Dec 2026 (owner): yearly-print hold lifted for the not_needed fix
   function markOf(list, required) {
     if (!list.length) return required ? 'miss' : '';
     var outs = list.map(function (l) { return l.outcome; });
@@ -323,6 +327,7 @@
     if (outs.indexOf('part_done') >= 0) return 'part';
     if (outs.some(function (o) { return o === 'ok' || o === 'done' || o === 'recorded' || o === ''; })) return 'tick';
     if (outs.every(function (o) { return o === 'not_done'; })) return 'miss';
+    if (outs.every(function (o) { return o === 'not_needed' || o === 'not_done'; })) return 'nn';
     return 'tick';
   }
 
@@ -1270,6 +1275,7 @@
     + '#ypReport td.m-part{outline:1.5px solid var(--ljr-3);outline-offset:-1.5px;font-weight:700}'
     + '#ypReport td.m-concern{background:var(--ljr-3);color:var(--ink);font-weight:700}'
     + '#ypReport td.m-miss{outline:1.5px solid var(--ljr-2-text);outline-offset:-1.5px;font-weight:700}'
+    + '#ypReport td.m-nn{color:var(--muted);font-size:.8em}'
     + '@media print{@page{size:A4 landscape;margin:8mm 8mm 12mm 8mm;'
     + '@bottom-center{content:"Page " counter(page) " of " counter(pages);font:8px system-ui,sans-serif}}'
     + 'html,body.yp-printing{background:none!important;margin:0!important;padding:0!important;height:auto!important;box-decoration-break:slice!important;-webkit-box-decoration-break:slice!important}'

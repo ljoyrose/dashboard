@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A need-row Undo saved against one target could point at another target's not needed row (Bugbot on #1458) | node test in cdhub-write/tests/not-needed.test.js: @regression a need-row Undo must name the not_needed row of the same target; a row of another target is refused |

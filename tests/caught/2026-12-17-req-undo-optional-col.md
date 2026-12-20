@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Adding the Undo pointer column could have stopped every requirement save on a sheet without it | node test in cdhub-write/tests/not-needed.test.js: @regression requirement: a live header without note_for_id still saves not_needed rows; an Undo there names the missing column |

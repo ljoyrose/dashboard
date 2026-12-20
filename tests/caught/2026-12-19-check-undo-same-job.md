@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A job's Undo could cancel another job's not needed mark (Bugbot on #1458) | node test in cdhub-write/tests/not-needed.test.js: @regression a check_log Undo must name a not_needed row of the same job; a row of another job is refused |

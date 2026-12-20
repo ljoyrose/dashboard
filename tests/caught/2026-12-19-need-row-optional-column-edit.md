@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A need-row file with the optional note_for_id column refused every archive, edit and delete (HEADER_MISMATCH), so a staff Undo of not needed failed (Bugbot on #1458) | node test in cdhub-write/tests/not-needed.test.js: @regression a need-row file with the optional note_for_id column can still be archived and edited (no HEADER_MISMATCH) |
