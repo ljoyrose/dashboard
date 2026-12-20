@@ -42,33 +42,3 @@ test('Areas: Temperature history opens that cabin\'s readings with an All rooms 
   await page.locator('header #hubBack').click();                                       // the page's own Back
   await backAt(page, y);
 });
-
-// Owner-approved (20 Dec 2026, via MASTER): The round's room card has the same Temperature history link; Back restores the place.
-test('The round: each room card opens that room history; Back returns to The round at the same scroll @regression', async ({ page, guard }) => {
-  await page.route(/https:\/\/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export\?/, (route) => route.fulfill({ status: 200, contentType: 'text/csv', body: 'date,time,room,temp\n' }));
-  await page.setViewportSize({ width: 390, height: 420 });
-  await HUBS.cdhub.open(page, guard);
-  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
-  await page.evaluate(() => { location.hash = '#/round'; });
-  const card = page.locator('#main .card[data-area="area-2"]');
-  const link = card.getByRole('link', { name: 'Temperature history' });
-  await expect(link).toHaveAttribute('href', './history.html?area=area-2');
-  await expect.poll(() => link.evaluate((el) => { scrollTo(0, el.getBoundingClientRect().top + scrollY - 200); return scrollY; })).toBeGreaterThan(100);
-  await page.waitForTimeout(300);
-  const y = await page.evaluate(() => scrollY);
-  await link.click();
-  await expect(page).toHaveURL(/history\.html\?area=area-2/);
-  await page.locator('header #hubBack').click();
-  await expect(page).toHaveURL(/cdhub\/(index\.html)?#\/round$/);
-  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 8000 }).toBeGreaterThanOrEqual(y - 2);
-  expect(Math.abs(await page.evaluate(() => scrollY) - y)).toBeLessThanOrEqual(2);
-});
-
-test('The round: the room history link stays off the printed round sheet @regression', async ({ page, guard }) => {
-  await HUBS.cdhub.open(page, guard);
-  await page.evaluate(() => { location.hash = '#/round'; });
-  const link = page.locator('#main .card[data-area="area-2"]').getByRole('link', { name: 'Temperature history' });
-  await expect(link).toBeVisible();
-  await page.emulateMedia({ media: 'print' });
-  await expect(link).toBeHidden();
-});

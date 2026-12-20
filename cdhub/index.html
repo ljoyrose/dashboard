@@ -660,7 +660,6 @@ label.dcs-row+.frow,.job-amt-row+.frow,.sop-ticks+.frow{margin-top:12px}   /* No
 .dday-cal .jcal-t{flex-wrap:wrap;row-gap:2px}.dday-cal .jcal-t>b{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
 .dday-cal .jcal-nav{flex-wrap:nowrap;gap:4px;margin-left:auto}.dday-cal .jcal-nav .btn{min-width:44px;min-height:44px;padding:0 8px}
 @media print{.dday-cal,.dday-notes button{display:none}}
-.rhist{margin:2px 0 6px}@media print{.rhist{display:none!important}}
 .ddue{padding:6px 12px;font-size:var(--fs-small);border-top:1px solid var(--press)}.ddue-h{margin-bottom:4px}
 .ddue-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:4px 0}.ddue-l{flex:1 1 180px;min-width:0}
 .ddue-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ddue-in{display:inline-flex;align-items:center;gap:6px}
@@ -6253,8 +6252,6 @@ function roundThermos(aid,date){ var all=T['BLD-thermometer.csv']||[];
  if(!window.BLDThermometer||!all.length) return [];
  return BLDThermometer.neededList(all.filter(function(t){ return t.area_id===aid; }),date,CD.req||[]); }
 function tSlotKey(slot,th,multi){ return 't_'+slot+(multi&&th?'@'+th:''); }
-/* that room's readings (owner OK 20 Dec 2026); not on the printed round sheet */
-function roundHistLink(aid){ return '<p class="rhist"><a class="cb" href="./history.html?area='+encodeURIComponent(aid)+'">Temperature history</a></p>'; }
 function roundTempHtml(aid,label,sel,date,k){
  var ths=roundThermos(aid,date), multi=ths.length>1, lines=multi?ths:[ths[0]||null];
  return lines.map(function(tm){ var th=tm?tm.id:'', nm=multi?(tm.name||tm.id):'', thA=th?' data-th="'+esc(th)+'"':'', lab=label+(nm?' '+nm:'');
@@ -6340,7 +6337,7 @@ function pageRound(){
        return '<div class="mut"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
          +esc(bd.b.band)+' \u2014 youngest: '+(bd.dog.id?'<a href="#/dogs/'+esc(bd.dog.id)+'" data-youngest>'+esc(bd.dog.name)+'</a>':esc(bd.dog.name))+', '+ageYM(bd.days)
          +'</div>'; })()
-   +roundTempHtml(aid,c.cabin,sel,date,k)+roundHistLink(aid)
+   +roundTempHtml(aid,c.cabin,sel,date,k)
    +'<div class="mut">'+(function(){
        if(!acc) return '';
        if(roomR.status==='over') return esc(roomR.message);
