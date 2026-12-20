@@ -7440,10 +7440,10 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  var hk0=roundKey(date,areaId)+'__'+slot+(th?'@'+th:'');
  if(!ROUND_HELD[hk0]&&document.querySelector('[data-round-read="'+pk+'"][data-proof]')) return;   /* a proof box still waiting for its picture is the one photo block */
  roundPhotoClear(areaId,slot,th);   /* one photo block per slot (1 Dec 2026): the reader box and an older offer go */
- var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,row.nextSibling);
+ var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,roundBoxAt(row,slot));
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];
  /* the owner 17 Dec 2026: a photo taken for a reading is always kept (put in the outbox when read), no Keep tap */
- P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
+ P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo \u00b7 '+roundBoxName(areaId,slot),hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
   onKept:function(){ if(!pqFor(areaId,slot,th||'',date)){ host.remove(); return; } var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send (kept on this device). It is sent when there is signal.'; } }});
 }
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
@@ -7610,13 +7610,16 @@ document.addEventListener('click',function(ev){
  var offer=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(offer){ offer.scrollIntoView({block:'nearest'}); return; }   /* one block per slot */
  var date=(CD._roundDate||todayISO()), proof=!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
  var box=document.createElement('div'); box.className='filt rread'; box.setAttribute('data-round-read',key); if(proof) box.setAttribute('data-proof','');
- box.innerHTML='<label class="btn">Take photo<input type="file" accept="image/*" capture="environment" class="sr" data-rread="take"></label>'
+ box.innerHTML='<span class="sl" data-rread-for>Photo \u00b7 '+esc(roundBoxName(area,slot))+'</span> <label class="btn">Take photo<input type="file" accept="image/*" capture="environment" class="sr" data-rread="take"></label>'
   +' <label class="btn">Choose photo<input type="file" accept="image/*" class="sr" data-rread="choose"></label>'
   +(proof?' <button type="button" class="btn quiet" data-rread-skip>Skip</button>':'')
   +' <span class="msg" role="status" data-rread-msg>'+(proof?'The photo is kept as proof of the reading typed.':'')+'</span>';
  var sk=box.querySelector('[data-rread-skip]'); if(sk) sk.addEventListener('click',function(){ box.remove(); });
- row.parentNode.insertBefore(box,row.nextSibling);
+ row.parentNode.insertBefore(box,roundBoxAt(row,slot));
 });
+/* a Round photo box or offer names its slot and room, and am sits above pm whichever came first (20 Dec 2026) */
+function roundBoxName(area,slot){ var ar=(CD.allAreas||[]).filter(function(x){ return x.id===area; })[0]; return slot+(ar?' \u00b7 '+ar.code:''); }
+function roundBoxAt(row,slot){ var at=row.nextSibling; while(slot==='pm'&&at&&at.hasAttribute&&(at.hasAttribute('data-round-read')||at.hasAttribute('data-round-photo'))) at=at.nextSibling; return at; }
 document.addEventListener('change',function(ev){
  var inp=ev.target; if(!inp||!inp.matches||!inp.matches('[data-rread]')) return;
  var box=inp.closest('[data-round-read]'), parts=box.getAttribute('data-round-read').split('|'), area=parts[0], slot=parts[1], th=parts[2]||'';

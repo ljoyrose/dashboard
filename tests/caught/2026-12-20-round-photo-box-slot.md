@@ -1,0 +1,1 @@
+| 20 Dec 2026 | With the am and pm photo boxes both open, the newest (pm) sat on top with no slot on it, so Choose in the top box kept the photo under pm (the owner's device, room 4.3) | tests/mocked/cdhub-outbox-photo-open.spec.js: two photo boxes opened am then pm: each names its slot, am is on top, and Choose there keeps the photo under am @regression |

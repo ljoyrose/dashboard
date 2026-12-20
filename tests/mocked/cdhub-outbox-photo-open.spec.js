@@ -37,3 +37,20 @@ test('Open on a waiting evening photo brings the evening row into view, marks it
   await expect(min).toBeInViewport();
   await expect(min.locator('xpath=ancestor::*[contains(concat(" ",@class," ")," tmp ")][1]')).toHaveAttribute('data-round-here', '');
 });
+
+// THE OWNER'S 4.3 REPRO (19 Dec 2026, 23:55Z): Photo on am, then Photo on pm opened two Take/Choose boxes with no slot on
+// them, the newest on top; Choose in the top box (she meant am) kept the photo under pm. Each box now says its slot and
+// room, and the am box sits above the pm box whichever was opened first.
+for (const order of [['am', 'pm'], ['pm', 'am']]) {
+  test(`two photo boxes opened ${order.join(' then ')}: each names its slot, am is on top, and Choose there keeps the photo under am @regression`, async ({ page, guard }) => {
+    const room = await open(page, guard);
+    await page.evaluate(() => { T['BLD-breeding_rule.csv'] = [{ id: 'r-1', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' }]; go('round', false); });
+    for (const s of order) await page.locator(`#main .rphoto[data-area="${room.id}"][data-slot="${s}"]`).first().click();
+    const boxes = page.locator(`#main [data-round-read^="${room.id}|"]`);
+    await expect(boxes).toHaveCount(2);
+    await expect(boxes.nth(0).locator('[data-rread-for]')).toHaveText('Photo \u00b7 am \u00b7 ' + room.code);
+    await expect(boxes.nth(1).locator('[data-rread-for]')).toHaveText('Photo \u00b7 pm \u00b7 ' + room.code);
+    await boxes.nth(0).locator('input[data-rread="choose"]').setInputFiles({ name: 'r.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await expect.poll(() => page.evaluate(() => PQ.map((j) => j.slot))).toEqual(['am']);
+  });
+}
