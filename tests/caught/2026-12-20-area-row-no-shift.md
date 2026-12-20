@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A move status line pushed the dog rows below it, and Move sat at a different place on each row | "Areas rows: the name, Move and chip number keep their place" (tests/mocked/cdhub-area-walk.spec.js) |
