@@ -274,12 +274,12 @@
   function choose(main, v, file) {
     var E = root.BLDImportEngine, m = main.querySelector('[data-imp-run-msg]');
     var say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
+    var seq = RUN.seq = (RUN.seq || 0) + 1;   // a refused file still drops a check already running
     clearPlans(v); draw(main, v);
     var gm = main.querySelector('[data-gaps-msg]'); if (gm) gm.textContent = '';
     if (!E) return say('Not loaded. Try again.');
     if (file.size > 5 * 1024 * 1024) return say('That file is too big (5 MB at most).');
     say('Reading the file…');
-    var seq = RUN.seq = (RUN.seq || 0) + 1;
     var loadGaps = v.gapsLoad || function () { return Promise.resolve(null); };
     Promise.all([file.text(), loadGaps('gaps-import.js', 'BLDGapsImport'), loadGaps('staff/modules/temperature/readings-import.js', 'BLDTempImport')]).then(function (a) {
       if (seq !== RUN.seq) return;

@@ -561,6 +561,27 @@ test('Import & export, one Choose a CSV file: a heading that matches no record t
   await expect(page.locator('[data-imp-pick] option[value="gaps:temps"]')).toHaveCount(1);
 });
 
+test('Import & export: a file that is too big does not let the previous check put its Import button back @regression', async ({ page, guard }) => {
+  await openGaps(page, guard);
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route('**/gaps-import.js', async (route) => { await held; await route.continue(); });
+  const started = page.waitForRequest((r) => r.url().includes('gaps-import.js'));
+  await choose(page, 'temps.csv', `date,room,thermometer,slot,min,max,room_empty,note,room_id,thermometer_id\n${day(2)},Room 1,Thermo 1,day,16,21,,,,\n`);
+  await started;
+  await page.locator('[data-imp-file]').setInputFiles({ name: 'big.csv', mimeType: 'text/csv', buffer: Buffer.alloc(5 * 1024 * 1024 + 1, 97) });
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('That file is too big (5 MB at most).');
+  const loaded = page.waitForResponse((r) => r.url().includes('gaps-import.js') && r.ok());
+  release();
+  await loaded;
+  await page.waitForFunction(() => !!window.BLDGapsImport);
+  await page.locator('[data-gaps-go]').waitFor({ state: 'visible', timeout: 2000 }).catch(() => {});
+  await expect(page.locator('[data-gaps-go]')).toHaveCount(0);
+  await expect(page.locator('[data-gaps-kind]')).toHaveCount(0);
+  await expect(page.locator('[data-imp-go]')).toHaveCount(0);
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('That file is too big (5 MB at most).');
+});
+
 /* SAVE AUDIT M6 (17 Dec 2026, owner rule: never show Saved unless the save script confirmed it). The script answers
    'queued' for a row that waits for approval and DUPLICATE for one already on file: neither is "Saved", and a refusal
    names its row. */
