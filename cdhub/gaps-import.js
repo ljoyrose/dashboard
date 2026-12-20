@@ -236,8 +236,16 @@
     var I = v.tempImport, out = [], sent = [];
     var c = tab.cols, get = function (r, k) { return c[k] == null ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim(); };
     var lines = ['date,room,thermometer,slot,min,max,room_empty,note'];
+    /* the thermometer is hidden only when it is the room's one thermometer: else its code repeats the room's (owner, 20 Dec 2026).
+       An unknown one, or one of several, stays: it may be why the row is refused. The room is found by its code, label or id. */
+    var named = function (room, th) {
+      var a = (v.tempAreas || []).filter(function (a) { return [a.code, a.label, a.id].some(function (k) { return k && low(k) === low(room); }); })[0];
+      var mine = a ? (v.thermos || []).filter(function (h) { return h.area_id === a.id; }) : [];
+      return th && !(mine.length === 1 && (low(mine[0].name) === low(th) || low(mine[0].id) === low(th))) ? ' · ' + th : ''; };
     tab.rows.forEach(function (r, i) {
-      var x = { line: tab.first + i, date: get(r, 'date'), what: get(r, 'thermometer') || 'Room', who: get(r, 'room'), word: get(r, 'slot'), state: 'bad', why: '' };
+      var mn = get(r, 'min'), mx = get(r, 'max'), t = I.temp, room = get(r, 'room_id') || get(r, 'room');
+      var x = { line: tab.first + i, date: get(r, 'date'), word: get(r, 'slot'), state: 'bad', why: '', who: (get(r, 'room') || get(r, 'room_id')) + named(room, get(r, 'thermometer_id') || get(r, 'thermometer')),
+        what: [mn || mx ? (t(mn) || mn) + '–' + (t(mx) || mx) : '', /^yes$/i.test(get(r, 'room_empty')) ? 'Empty' : '', get(r, 'note')].filter(Boolean).join(' · ') };
       out.push(x);
       if (!x.date || (!get(r, 'min') && !get(r, 'max') && !get(r, 'room_empty'))) { x.state = 'blank'; x.why = 'not filled in'; return; }
       sent.push(x);
@@ -246,7 +254,8 @@
     if (!sent.length) return out;
     I.parse({ today: v.today, nowHour: v.nowHour != null ? v.nowHour : londonHour(), areas: v.tempAreas, thermos: v.thermos, readings: v.readings, londonIso: v.isoAt }, lines.join('\r\n') + '\r\n').forEach(function (p, k) {
       var x = sent[k]; if (!x) return;
-      x.iso = p.iso; if (p.roomCode) x.who = p.roomCode; if (p.thermoName) x.what = p.thermoName;
+      x.iso = p.iso;   /* the thermometer only when the room has more than one: else its code repeats the room's (owner, 20 Dec 2026) */
+      if (p.roomCode) x.who = p.roomCode + named(p.areaId, p.thermoName);
       if (p.hh) x.word = p.hh === '00' ? 'Overnight' : 'Day';
       if (p.ok) { x.state = 'ready'; x.table = 'area_reading'; x.action = 'add'; x.fields = I.fields(p); x.rid = I.requestId(p); }
       else if (/^already recorded/.test(p.why)) { x.state = 'have'; x.why = 'already on file'; }
@@ -346,9 +355,11 @@
     return '<p data-gaps-kind="' + p.kind + '">Tab: <b>' + e(p.name) + '</b> · ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' checked. Nothing is saved until you press Import.</p>'
       + '<ul class="gaps-n" data-gaps-counts><li data-n="ready">To import: <b>' + n.ready + '</b></li><li data-n="have">Already on file: <b>' + n.have + '</b></li>'
       + '<li data-n="blank">Not filled in: <b>' + n.blank + '</b></li><li data-n="bad">Problem: <b>' + n.bad + '</b>' + (why ? ' <span class="mut" data-gaps-why>(' + e(why) + ')</span>' : '') + '</li></ul>'
+      + '<style>@media(max-width:899.98px){.gaps-t thead{display:none}.gaps-t tr{display:flex;flex-wrap:wrap;gap:2px 10px;padding:6px 0;border-top:1px solid var(--line)}.gaps-t td{padding:0;overflow-wrap:anywhere}.gaps-t td:empty{display:none}.gaps-t td:first-child::before{content:"Row "}}</style>'
       + '<div class="scroll"><table class="jcal-imp-t gaps-t"><thead><tr><th>Row</th><th>Date</th><th>What</th><th>Who or where</th><th></th><th></th></tr></thead><tbody>'
       + shown.map(function (x) {
         var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? (x.why || 'already on file') : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'waits' ? 'waiting for your approval' : x.state === 'kept' ? 'not sent yet (kept on this device)' : '<span class="warn">' + e(x.why) + '</span>';
+        var st = x.state === 'ready' ? 'ready' + (x.fields && x.fields.confirm_unusual ? ' (older than 7 days)' : '') : x.state === 'have' ? (x.why || 'already on file') : x.state === 'blank' ? 'not filled in' : x.state === 'saved' ? 'saved' : x.state === 'kept' ? 'not sent yet (kept on this device)' : '<span class="warn">' + e(x.why) + '</span>';
         return '<tr data-state="' + x.state + '"><td>' + x.line + '</td><td>' + e(x.iso ? (v.dmy ? v.dmy(x.iso) : x.iso) : x.date) + '</td><td>' + e(x.what) + '</td><td>' + e(x.who) + '</td><td>' + e(WORD[OUTCOME[low(x.word)]] || x.word) + '</td><td>' + (x.state === 'bad' ? st : e(st)) + '</td></tr>';
       }).join('') + '</tbody></table></div>'
       + (shown.length < rows.length ? '<p data-gaps-more>' + (rows.length - shown.length) + ' more rows checked and not shown.</p>' : '')
