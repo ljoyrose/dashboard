@@ -8,7 +8,6 @@
 - It checks the page loads, the buttons and links work, and nothing is broken.
 - **It never signs in to your real Google. It never reads your real Drive.** Both are pretend.
 - It runs by itself on GitHub every time a change is saved, and every Monday morning.
-- **Green tick = good. Red cross = something needs a look.**
 - **A change cannot be merged into `main` unless the tick is green** (once you switch that on: see "Make the tick compulsory").
 - If the Monday run is red, **GitHub opens one Issue and emails you.** It closes itself when things are green again.
 
