@@ -341,3 +341,9 @@ test('section card headers keep rounded corners on hover, click and keyboard foc
   assert.match(src, /\.bb-band>summary:hover,\.bb-band>summary:focus-visible,\.bb-band>summary:active\{outline:1px solid var\(--hc\);outline-offset:-1px\}/);
   assert.match(src, /\.bb-showdone>summary\{border-radius:var\(--radius\)\}/);
 });
+
+test('the Breed 7 page heading keeps rounded corners when the hub focuses it, and the dog page ring is sized once (20 Dec 2026)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'breed-better', 'hub-view.js'), 'utf8');
+  assert.match(src, /\.bb-top:focus-visible\{border-radius:var\(--radius\)\}/);
+  assert.equal((src.match(/\.bb-ph\.bb-ph-big\{width:132px;height:132px\}/g) || []).length, 2);
+});
