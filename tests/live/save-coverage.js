@@ -52,7 +52,9 @@ const tables = {
   inspection: { none: 'off until TABLE_ON_inspection is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
   finding: { none: 'off until TABLE_ON_finding is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
   credential: { none: 'off until TABLE_ON_credential is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
-  credential_version: { none: 'off until TABLE_ON_credential_version is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' }
+  credential_version: { none: 'off until TABLE_ON_credential_version is set; the Compliance form that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
+  duty_assignment: { none: 'off until TABLE_ON_duty_assignment is set; the hub Rota page that sends it follows in its own PR with an @live test', owner: 'owner (script switch)' },
+  leave: { none: 'off until TABLE_ON_leave is set; the hub Rota page and staff My shift that send it follow in their own PRs with an @live test', owner: 'owner (script switch)' }
 };
 
 // Actions on a table save (Sink.gs) and the dog-card, file, link, visit and score actions (Web.gs doPost). "read" is not a save.

@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Rota leave (review of #1548): staff could hide their own sick row by changing it into a holiday request | staff cannot hide their own sick row by changing it into a holiday request @regression (cdhub-write/tests/rota-tables.test.js) |
