@@ -48,3 +48,23 @@ test('every record-type template has an EXAMPLE row that check() leaves out, and
   const x = E.exportCsv(S, 'diet', [], null);
   assert.doesNotMatch(x.text, /EXAMPLE/);
 });
+
+test('a template downloaded from the hub lists the names on file in NAMES rows under their columns; they are never imported @regression', () => {
+  const hub = Object.assign({}, v, {
+    areas: [{ id: 'TEST-R1', code: 'TEST-R1' }, { id: 'TEST-R2', code: 'TEST-R2' }, { id: 'TEST-R9', code: 'TEST-R9', retired: true }],
+    tempAreas: [{ id: 'TEST-R1', code: 'TEST-R1', label: 'TEST room' }, { id: 'TEST-R2', code: 'TEST-R2', label: 'TEST room 2' }],
+    thermos: [{ id: 'TEST-T1', name: 'TEST thermo', area_id: 'TEST-R1' }, { id: 'TEST-T2', name: 'TEST thermo 2', area_id: 'TEST-R1' }],
+    types: [{ id: 'j1', label: 'TEST job', active: 'true' }, { id: 'j2', label: 'TEST old job', active: 'false' }],
+    dogs: [{ id: 's1', name: 'TEST animal' }]
+  });
+  const temps = G.template('temps', hub).text.split('\r\n');
+  assert.deepEqual(temps.filter((l) => l.startsWith('"NAMES"')), ['"NAMES","TEST-R1","TEST thermo | TEST thermo 2"', '"NAMES","TEST-R2"']);
+  const daily = G.template('daily', hub).text.split('\r\n').filter((l) => l.startsWith('"NAMES"'));
+  assert.deepEqual(daily, ['"NAMES","TEST job","TEST-R1","TEST animal"', '"NAMES","","TEST-R2"']);   // retired rooms and jobs left out
+  const text = G.template('temps', hub).text + '10/11/2026,TEST-R1,TEST thermo,day,15.5,20.0,,,,\n';
+  const p = G.plan(hub, text, 'temps');
+  assert.equal(p.rows.length, 1);
+  assert.equal(p.listed, 2);
+  assert.equal(G.exampleText(p.examples, p.listed), "Rows 3, 4 are the template's example: not imported. 2 NAMES rows are the template's list of names: not imported.");
+  assert.doesNotMatch(G.template('temps').text, /NAMES/, 'no hub records: no names');
+});

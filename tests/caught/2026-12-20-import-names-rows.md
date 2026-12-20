@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Import templates did not say which room, thermometer, job or animal names the hub has, so a name could be guessed wrong and refused. A template downloaded from the hub now lists them in NAMES rows that are never imported | node test in tests/gaps-import/example-row.test.js: a template downloaded from the hub lists the names on file in NAMES rows @regression |

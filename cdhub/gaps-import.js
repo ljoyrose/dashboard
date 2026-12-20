@@ -67,8 +67,14 @@
       var cols = {}; names.forEach(function (n, i) { if (n && cols[n] == null) cols[n] = i; });
       /* the template's example rows (first cell starts EXAMPLE) are never saved: left out, their rows named in the preview */
       var data = [], lines = [], examples = [];
-      rows.slice(h + 1).forEach(function (r, i) { if (/^EXAMPLE\b/.test(String(r[0] == null ? '' : r[0]).trim())) examples.push(h + 2 + i); else { data.push(r); lines.push(h + 2 + i); } });
-      return { kind: k, cols: cols, heads: names.filter(Boolean), rows: data, lines: lines, examples: examples, first: h + 2 };
+      var listed = 0;
+      rows.slice(h + 1).forEach(function (r, i) {
+        var c0 = String(r[0] == null ? '' : r[0]).trim();
+        if (/^EXAMPLE\b/.test(c0)) examples.push(h + 2 + i);
+        else if (/^NAMES\b/.test(c0)) listed++;   // the template's list of names on file: never imported
+        else { data.push(r); lines.push(h + 2 + i); }
+      });
+      return { kind: k, cols: cols, heads: names.filter(Boolean), rows: data, lines: lines, examples: examples, listed: listed, first: h + 2 };
     }
     return { kind: '', rows: rows, heads: [] };
   }
@@ -339,7 +345,7 @@
   function plan(v, text, kind) {
     var tab = detect(text, kind);
     if (!tab.kind) return { kind: '', rows: [], error: 'The heading row was not found. A Temperatures file starts with date, room, thermometer, slot, min, max. Other missing-record files start with date and job (Daily jobs), done_on and job (Non-daily jobs), or the heading row from the Presence or Location template. Location may use last_known_room in place of room.' };
-    var p = { kind: tab.kind, name: NAMES[tab.kind], rows: [], examples: tab.examples || [] };
+    var p = { kind: tab.kind, name: NAMES[tab.kind], rows: [], examples: tab.examples || [], listed: tab.listed || 0 };
     if (tab.kind === 'location') { if (!atLeast(v.scriptVersion, LOCATION_MIN)) p.off = LOCATION_OFF; else p.rows = locationRows(v, tab); return p; }
     if (tab.kind === 'temps' && !v.tempImport) return { kind: tab.kind, name: p.name, rows: [], error: 'The temperature import could not load. Check the connection and try again.' };
     p.rows = tab.kind === 'daily' ? jobRows(v, tab, false) : tab.kind === 'nondaily' ? jobRows(v, tab, true) : tab.kind === 'presence' ? presenceRows(v, tab) : tempRows(v, tab);
@@ -390,15 +396,16 @@
     return raw;
   }
   /** The example rows left out, by row: "Row 3 is the template's example: not imported." */
-  function exampleText(ex) {
-    return !ex || !ex.length ? '' : (ex.length === 1 ? 'Row ' + ex[0] + ' is' : 'Rows ' + ex.join(', ') + ' are') + " the template's example: not imported.";
+  function exampleText(ex, listed) {
+    return [!ex || !ex.length ? '' : (ex.length === 1 ? 'Row ' + ex[0] + ' is' : 'Rows ' + ex.join(', ') + ' are') + " the template's example: not imported.",
+      listed ? listed + ' NAMES row' + (listed === 1 ? ' is' : 's are') + " the template's list of names: not imported." : ''].filter(Boolean).join(' ');
   }
   function previewHtml(v, p) {
-    var e = v.esc, exN = exampleText(p.examples), exP = exN ? '<p class="mut" data-gaps-example>' + e(exN) + '</p>' : '';
+    var e = v.esc, exN = exampleText(p.examples, p.listed), exP = exN ? '<p class="mut" data-gaps-example>' + e(exN) + '</p>' : '';
     if (p.error) return '<p class="msg warn" data-gaps-error>' + e(p.error) + '</p>';
     if (p.off) return '<p data-gaps-kind="' + p.kind + '"><b>' + e(p.name) + '</b></p><p class="msg warn" data-gaps-off>' + e(p.off) + '</p>';
     var n = counts(p), rows = p.rows;
-    if (!rows.length) return exP + '<p class="msg warn" data-gaps-error>No rows found under the heading row' + (exN ? ' apart from the example. Add your own rows below it' : '') + '.</p>';
+    if (!rows.length) return exP + '<p class="msg warn" data-gaps-error>No rows found under the heading row' + (exN ? ' apart from the example and the names. Add your own rows' : '') + '.</p>';
     var shown = rows.slice(0, PREVIEW_ROWS).concat(rows.slice(PREVIEW_ROWS).filter(function (x) { return x.state === 'bad'; }).slice(0, PROBLEM_ROWS));
     var why = Object.keys(n.why).map(function (k) { return k + ' ' + n.why[k]; }).join(' · ');
     var cols = previewCols(p);
@@ -439,17 +446,48 @@
       ex: [['EXAMPLE 17/11/2026', 'ANIMAL_A', 'Room 1']],
       rule: 'Location: one row per dog and day it was in a room. Needed: ' + DATES + '; dog; room. Ids win over names.' }
   };
-  /** {name, file, text} for one tab's template (by kind, or by its button's name), or null. Built only when the owner presses. */
-  function template(kind) {
+  /* The names on file today, one list per column, filled down under its heading in rows starting NAMES (20 Dec 2026, owner):
+     staff copy a name exactly instead of guessing it. Built from the hub's records at the press; nothing is stored. */
+  var NAMES_MAX = 400;
+  function nameLists(kind, v) {
+    if (!v) return null;
+    var uniq = function (a) { return a.map(function (x) { return String(x == null ? '' : x).trim(); }).filter(function (x, i, all) { return x && all.indexOf(x) === i; }).sort(function (a, b) { return a.localeCompare(b, 'en', { numeric: true }); }); };
+    var rooms = uniq((v.areas || v.rooms || []).filter(function (a) { return !a.retired; }).map(function (a) { return a.code || a.cabin || a.name; }));
+    var jobs = uniq((v.types || []).filter(function (t) { return String(t.active) !== 'false' && !/^round\./.test(t.type_key || ''); }).map(function (t) { return t.label; }));
+    var dogs = uniq((v.dogs || v.subjects || []).map(function (d) { return d.name; }));
+    var litters = uniq((v.litterList || []).map(function (l) { return l.name; }));
+    var items = uniq(currentItems(v.items).map(function (x) { return x.item_no || x.name; }));
+    var byRoom = function () {   // Temperatures: each room with its thermometers' names on the same row
+      return (v.tempAreas || []).map(function (a) {
+        return [a.code || a.label, (v.thermos || []).filter(function (h) { return h.area_id === a.id; }).map(function (h) { return h.name; }).filter(Boolean).join(' | ')];
+      }).filter(function (r) { return r[0] && rooms.indexOf(r[0]) >= 0; }).sort(function (a, b) { return a[0].localeCompare(b[0], 'en', { numeric: true }); });
+    };
+    return { daily: { job: jobs, room: rooms, dog: dogs, litter: litters }, nondaily: { job: jobs, room: rooms, dog: dogs, litter: litters },
+      itemjobs: { job: jobs, item: items }, presence: { room: rooms, dog: dogs }, location: { dog: dogs, room: rooms },
+      temps: { pairs: byRoom() } }[kind] || null;
+  }
+  function nameRows(t, kind, v) {
+    var L = nameLists(kind, v); if (!L) return [];
+    var head = t.head.split(','), out = [];
+    if (L.pairs) L.pairs.slice(0, NAMES_MAX).forEach(function (p) { var r = head.map(function () { return ''; }); r[0] = 'NAMES'; r[head.indexOf('room')] = p[0]; r[head.indexOf('thermometer')] = p[1]; out.push(r); });
+    else {
+      var n = Math.min(NAMES_MAX, Math.max.apply(null, Object.keys(L).map(function (c) { return L[c].length; }).concat([0])));
+      for (var i = 0; i < n; i++) { var r = head.map(function (c) { return L[c] && L[c][i] || ''; }); r[0] = 'NAMES'; out.push(r); }
+    }
+    return out.map(function (r) { while (r.length > 1 && r[r.length - 1] === '') r.pop(); return r; });
+  }
+  /** {name, file, text} for one tab's template (by kind, or by its button's name), or null. Built only when the owner presses.
+      v (optional): the hub's records, for the NAMES rows. */
+  function template(kind, v) {
     for (var k in NAMES) if (NAMES[k] === kind) kind = k;
     var t = TEMPLATES[kind]; if (!t) return null;
     var one = sp().one.replace(/^./, function (c) { return c.toUpperCase(); });   // the example's placeholder name, in the hub's species word
-    return { name: NAMES[kind], file: 'import-' + NAMES[kind].toLowerCase().replace(/[^a-z]+/g, '-') + '.csv', text: q(t.rule) + '\r\n' + t.head + '\r\n' + (t.ex || []).map(function (r) { return r.map(function (c) { return q(c === 'ANIMAL_A' ? one + ' A' : c); }).join(','); }).join('\r\n') + '\r\n' };
+    return { name: NAMES[kind], file: 'import-' + NAMES[kind].toLowerCase().replace(/[^a-z]+/g, '-') + '.csv', text: q(t.rule) + '\r\n' + t.head + '\r\n' + (t.ex || []).concat(nameRows(t, kind, v)).map(function (r) { return r.map(function (c) { return q(c === 'ANIMAL_A' ? one + ' A' : c); }).join(','); }).join('\r\n') + '\r\n' };
   }
 
   /** The page's Download a template buttons: saves the CSV made here (nothing fetched or kept) and says what was saved. */
-  function download(name) {
-    var t = template(name); if (!t) return 'No template for ' + name + '.';
+  function download(name, v) {
+    var t = template(name, v); if (!t) return 'No template for ' + name + '.';
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t.text], { type: 'text/csv' })); a.download = t.file;
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     return 'Downloaded ' + t.file + '.';
