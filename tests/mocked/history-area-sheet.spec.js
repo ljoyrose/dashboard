@@ -237,7 +237,7 @@ test.describe('Temperature history reads area files by mime type', () => {
     const pad = await round.locator('.rtable td').first().evaluate((e) => parseFloat(getComputedStyle(e).paddingTop));
     expect(pad).toBeLessThanOrEqual(4);
     await expect(round.locator('h3').nth(0)).toHaveText('Indoors °C');
-    await expect(round.locator('h3').nth(1)).toHaveText('Outside');
+    await expect(round.locator('[data-out-sum]')).toContainText('Outside');   // one line at the top (owner 20 Dec 2026)
     const tileBox = await round.locator('.rtile').first().boundingBox();
     const tableBox = await round.locator('.rtable').boundingBox();
     expect(tileBox.y).toBeLessThan(tableBox.y);

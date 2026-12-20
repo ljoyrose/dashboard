@@ -183,6 +183,7 @@ test('colour: no red anywhere; orange only for outside-limit or missed; the outs
   }
   // The hot outside day (07/01, 24 °C) is a calm colour, not a warning.
   await page.getByRole('button', { name: 'Heat map' }).click();
+  await page.locator('[data-colour-by]').getByRole('button', { name: 'Weather' }).click();   // weather colours (Limits is first since 20 Dec 2026)
   await expect(page.locator('#view-a [data-cal="out"] button.d[title^="7 Jan 2026"]')).toHaveClass(/owarm/);
 });
 
@@ -258,7 +259,7 @@ test('heat map: a day with nothing to open is not a button you can press; every 
   await page.getByRole('button', { name: 'Heat map' }).click();
   const cells = page.locator('#view-a button.d');
   await expect(cells.first()).toBeVisible();
-  const kinds = await cells.evaluateAll((list) => list.map((b) => ({ blank: /(^|\s)(future|nd)(\s|$)/.test(b.className), disabled: b.disabled, opens: !!b.getAttribute('onclick') })));
+  const kinds = await cells.evaluateAll((list) => list.map((b) => ({ blank: /(^|\s)(future|nd|comp-nd)(\s|$)/.test(b.className), disabled: b.disabled, opens: !!b.getAttribute('onclick') })));
   expect(kinds.length).toBeGreaterThan(300);
   expect(kinds.filter((k) => k.blank).length, 'the sample year has later days or days with no readings').toBeGreaterThan(0);
   expect(kinds.filter((k) => k.blank && !k.disabled), 'a blank day must not be pressable').toEqual([]);
@@ -603,8 +604,8 @@ test('22 Nov (OV12): Compliance view keeps the house colours - no red or orange 
   await page.reload();
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   await page.locator('.yr-btn[data-yr="2026"]').click();
-  await page.getByRole('button', { name: 'Compliance' }).click();
   await page.getByRole('button', { name: 'Heat map' }).click();
+  await expect(page.locator('[data-colour-by] .vt-btn.on')).toHaveText('Limits');   // Limits (compliance) is the default (owner 20 Dec 2026)
   await expect(page.locator('#view-a [data-cal="out"] .d.comp-flag').first()).toBeVisible();   // the swapped reading on the 8th
   const bad = await page.evaluate((C) => {
     const probe = document.createElement('i'); document.body.appendChild(probe);
@@ -819,4 +820,29 @@ test('Report: Download missing slots gives every needed slot with no reading, in
     londonIso: (d, hh) => d + 'T' + hh + ':00:00+00:00' }, filled);
   expect(rows.filter((x) => !x.ok).map((x) => x.why)).toEqual([]);
   expect(rows).toHaveLength(want.miss);
+});
+
+// The owner 20 Dec 2026 ("all as recommended"; she asked why a tab called outdoor showed indoor): the colour toggle says
+// what it does, "Colour by: Limits | Weather", Limits first, and shows only on the Heat map and Year strip it colours.
+// The round tab starts with the one outdoor line.
+for (const width of [390, 780]) test(`the colour toggle shows only on the Heat map and Year strip, says Colour by: Limits | Weather, and the round starts with the outdoor line (${width}px) @regression`, async ({ page, guard }) => {
+  await open(page, guard, { width, height: 900 });
+  const tog = page.locator('[data-colour-by]');
+  await expect(tog, 'not on The round').toBeHidden();
+  const round = page.locator('#view-d');
+  await expect(round.locator('[data-out-sum]')).toBeVisible();
+  const sum = await round.locator('[data-out-sum]').boundingBox(), ind = await round.locator('h3', { hasText: 'Indoors' }).boundingBox();
+  expect(sum.y, 'the outdoor line is above the indoor readings').toBeLessThan(ind.y);
+  for (const [tab, shown] of [['Heat map', true], ['Year strip', true], ['Month cards', false], ['Report', false], ['The round', false]]) {
+    await page.locator('.tab-row').getByRole('button', { name: tab, exact: true }).click();
+    if (shown) await expect(tog, tab).toBeVisible(); else await expect(tog, tab).toBeHidden();
+  }
+  await page.locator('.tab-row').getByRole('button', { name: 'Heat map', exact: true }).click();
+  await expect(tog).toContainText('Colour by:');
+  await expect(tog.locator('.vt-btn')).toHaveText(['Limits', 'Weather']);
+  await expect(tog.locator('.vt-btn.on')).toHaveText('Limits');
+  await tog.getByRole('button', { name: 'Weather' }).click();
+  await expect(tog.locator('.vt-btn.on')).toHaveText('Weather');
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(over, 'no sideways scroll').toBeLessThanOrEqual(0);
 });
