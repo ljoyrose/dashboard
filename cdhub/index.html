@@ -5795,7 +5795,7 @@ var ROUND_FOCUS=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
  var at=f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')), row=at&&at.closest('.tmp');
- /* Open on a waiting photo: its row in view and marked (19 Dec 2026) */
+ /* Open: the slot's row (19 Dec 2026) */
  if(row){ row.scrollIntoView({block:'center'}); row.setAttribute('data-round-here',''); setTimeout(function(){ row.removeAttribute('data-round-here'); },3000); } else card.scrollIntoView({block:'start'});
  var el=f.what==='add'?card.querySelector('.radd'):at||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
@@ -7468,7 +7468,7 @@ function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(func
  tx.oncomplete=function(){ db.close(); res(q&&'result' in q?q.result:undefined); }; tx.onerror=tx.onabort=function(){ db.close(); rej(tx.error); }; }); }); }
 function pqPut(j){ return pqTx('readwrite',function(st){ st.put(j); }).then(function(){ j.mem=false; },function(){ j.mem=true; }); }
 function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catch(function(){}); }
-function pqFor(area,slot,th,date){ var one=roundThermos(area,date).length<2;   /* a thermometer tells two apart only (20 Dec 2026) */
+function pqFor(area,slot,th,date){ var one=roundThermos(area,date).length<2;   /* th only tells two apart (20 Dec 2026) */
  return PQ.filter(function(j){ return !j.aside&&(j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(one||(j.th||'')===(th||''))&&j.date===date; })[0]||null; }
 function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold&&!j.aside; }):[]; }
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
@@ -7618,7 +7618,7 @@ document.addEventListener('click',function(ev){
  var sk=box.querySelector('[data-rread-skip]'); if(sk) sk.addEventListener('click',function(){ box.remove(); });
  row.parentNode.insertBefore(box,roundBoxAt(row,slot));
 });
-/* a Round photo box or offer names its slot and room, and am sits above pm whichever came first (20 Dec 2026) */
+/* slot named; am above pm (20 Dec 2026) */
 function roundBoxName(area,slot){ var ar=(CD.allAreas||[]).filter(function(x){ return x.id===area; })[0]; return slot+(ar?' \u00b7 '+ar.code:''); }
 function roundBoxAt(row,slot){ var at=row.nextSibling; while(slot==='pm'&&at&&at.hasAttribute&&(at.hasAttribute('data-round-read')||at.hasAttribute('data-round-photo'))) at=at.nextSibling; return at; }
 document.addEventListener('change',function(ev){
