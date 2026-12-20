@@ -135,3 +135,21 @@ test('a Round keep offer photo that was stored says kept, whatever an older remo
   await page.locator('[data-round-photo="area-k|am"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   await expect(page.locator('[data-round-photo="area-k|am"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send (kept on this device). It is sent when there is signal.');
 });
+
+// Another photo queued (another record, a job photo) before this offer's message runs must not take its place.
+test('a proof photo keeps its own status when another photo is queued before its message @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  await page.route(SINK, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'NETWORK' }) }));
+  await page.evaluate(() => {
+    window.pqPut = (j) => {
+      if (j.fromId === 'rx-test-5') { j.mem = true; pqAdd({ fromTable: 'check_log', fromId: 'job-other', hold: 1, area: '', slot: '', th: '', date: '2026-11-11', file: {} }); }   // its write fails; another photo is queued meanwhile
+      else j.mem = false;
+      return Promise.resolve();
+    };
+    const wrap = document.createElement('div'), a = document.createElement('div'); wrap.appendChild(a); document.body.appendChild(wrap);
+    hubProofOffer(a, 'prescription', 'rx-test-5', 'prescription.jpg', 'Prescription: Pretend', medRxSender('rx-test-5', '2026-11-11'));
+  });
+  await page.locator('[data-proof-for="prescription"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send (keep this page open: this device could not store it).');
+});
