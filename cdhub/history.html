@@ -698,7 +698,11 @@ function thermoNeeded(aid,day){
   var T=window.BLDThermometer; if(!T||!THERMOS.length) return true;
   return THERMOS.some(function(t){ return t.area_id===aid&&T.neededOn(t,day,REQ); });
 }
+/* #room=<area id>&back=/<hub route>: one room's history, Back returns to where it was opened (owner OK 20 Dec 2026) */
+function hashArg(k){ var m=new RegExp('[#&]'+k+'=([^&]*)').exec(location.hash||''); try{ return m?decodeURIComponent(m[1]):''; }catch(e){ return ''; } }
+var ONLY_ROOM=hashArg('room'), BACK_TO=/^\/[\w\/.-]*$/.test(hashArg('back'))?hashArg('back'):'';
 function areasInWalk(extra){
+  if(ONLY_ROOM) return [ONLY_ROOM];
   var ids={};
   Object.keys(AREA_NAMES).forEach(function(id){ if(!isRetired(id)) ids[id]=1; });
   (extra||[]).forEach(function(id){ if(id) ids[id]=1; });
@@ -1213,6 +1217,7 @@ function renderPage(){
       +'<button class="vt-btn on" data-vm="outdoor" onclick="setViewMode(\'outdoor\')">Outdoor temps</button>'
       +'<button class="vt-btn" data-vm="compliance" onclick="setViewMode(\'compliance\')">Compliance</button>'
       +'</div>':'')
+    +(ONLY_ROOM?'<p data-only-room>Showing <b>'+esc(areaName(ONLY_ROOM))+'</b> only \u00b7 <a href="./history.html">Show all rooms</a></p>':'')
     +'<div id="legend-wrap">'+legend()+'</div>'
     +'<div class="yr-row">'
     +yearButtons()
@@ -1224,7 +1229,7 @@ function renderPage(){
     +'<button class="tab" onclick="setView(\'b\',this)">Year strip</button>'
     +'<button class="tab" onclick="setView(\'c\',this)">Month cards</button>'
     +'<button class="tab" id="tabReport" onclick="setView(\'r\',this)">Report</button>'
-    +'<a class="btn" href="./index.html#/round">Back to the round</a>'
+    +(BACK_TO?'<a class="btn" href="./index.html#'+esc(BACK_TO)+'" data-back>Back</a>':'<a class="btn" href="./index.html#/round">Back to the round</a>')
     +'<button class="btn" type="button" data-rp-open onclick="TempsReport.open()">Print / PDF</button>'
     +'</div>'
     +'<div id="view-d" class="view on">'+buildRound(ROUND_DATE)+'</div>'

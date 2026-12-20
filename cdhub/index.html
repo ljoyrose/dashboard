@@ -5789,7 +5789,9 @@ function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
  return '<div class="tline" data-temp="'+esc(aid)+'" style="margin-top:6px"><b>Temperature</b>'
   +r.lines.map(function(l){ return '<div>'+(l.label?esc(l.label)+' ':'')+part(l.am)+' \u00b7 '+part(l.pm)+'</div>'; }).join('')
   +(lim?'<div class="mut" data-temp-limit>'+lim+'</div>':'')
-  +'<div class="filt" style="margin:4px 0 0"><a class="cb" href="#/round" data-round-focus="'+esc(aid)+'" data-round-what="temp">Add reading</a> <a class="cb" href="./history.html">Temperature history</a></div></div>'; }
+  +'<div class="filt" style="margin:4px 0 0"><a class="cb" href="#/round" data-round-focus="'+esc(aid)+'" data-round-what="temp">Add reading</a> <a class="cb" href="'+tHistHref(aid,'/areas/'+aid)+'" data-thist="'+esc(aid)+'">Temperature history</a></div></div>'; }
+/* Temperature history for one room; Back returns to where it was opened (owner OK 20 Dec 2026) */
+function tHistHref(aid,back){ return './history.html#room='+encodeURIComponent(aid)+'&back='+encodeURIComponent(back); }
 /* "Add a dog" / "Add reading" on a room (1 Dec 2026, no dead ends): open the round at that room's card, ready to type */
 var ROUND_FOCUS=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
@@ -5893,7 +5895,7 @@ function otherPlacesHtml(cabins,date){ if(AREAFOCUS) return '';
 function areaDogLine(d,aid,sid,date){ if(!d) return '<div class="adog">'+dogMoveChip(d,aid,sid)+'</div>';
  var n=ageDays(d.dob,date), lit=d.birthLitter?(CD.litters||[]).filter(function(l){ return l.id===d.birthLitter; })[0]:null;
  var bits=[/^f/i.test(d.sex||'')?'female':/^m/i.test(d.sex||'')?'male':'', n!==null?ageYM(n):'', lit?'litter '+litName(lit):''].filter(Boolean);
- return '<div class="adog" data-adog="'+esc(sid)+'">'+dogMoveChip(d,aid,sid)+(bits.length?' <span class="mut">'+esc(bits.join(' · '))+'</span>':'')+'</div>'; }
+ return '<div class="adog" data-adog="'+esc(sid)+'">'+dogMoveChip(d,aid,sid)+' <a class="cb" href="#/dogs/'+esc(d.id)+'" data-open-dog="'+esc(d.id)+'">Open card</a>'+(bits.length?' <span class="mut">'+esc(bits.join(' · '))+'</span>':'')+'</div>'; }
 function capMax(aid,mode){ var best=null; (mode?[mode]:['free','limited']).forEach(function(m){ var a=(CD.cap[aid]||{})[m]||{};
  bandsFor(aid).forEach(function(b){ var k=BLDCapacity.band(b), c=a[b], n=c?parseInt(c.n,10):0; if(!k||/pups/.test(k)||!(n>0)) return; if(best===null||n>best) best=n; }); });
  return mode||best===null?best:null; }   /* no flap chosen: no single maximum */
@@ -6419,6 +6421,7 @@ function pageRound(){
        return (roomR.alternatives?('Takes '+esc(roomR.alternatives)+' · '):'')+sel.length+' here';
      })()
    +(over?' <button type="button" class="pill no" data-over-move="'+esc(aid)+'">over its limit</button>':'')+'</div>'
+   +(roundThermos(aid,date).length?'<div class="filt" style="margin:4px 0 0"><a class="cb" href="'+tHistHref(aid,'/round')+'" data-thist="'+esc(aid)+'">Temperature history</a></div>':'')
    +'</div>';
  });
  h+='</div>';

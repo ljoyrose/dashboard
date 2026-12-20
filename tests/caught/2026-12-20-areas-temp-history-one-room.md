@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Areas: a cabin's Temperature history opened every room and Back went to the top of Areas; The round had no history link per room; a dog on Areas had no direct link to its card | tests/mocked/history-room-links.spec.js, tests/mocked/cdhub-areas-links.spec.js |

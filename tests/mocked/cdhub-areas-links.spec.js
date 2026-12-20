@@ -20,3 +20,21 @@ test('a room: a dog in it opens the move list with a link to its card; the round
   const link = page.locator(`#main [data-area="${areaId}"] h4 a[data-room-link]`);
   await expect(link).toHaveAttribute('href', '#/areas/' + areaId);
 });
+
+test('a room: each dog has Open card, Temperature history opens that room only and comes back to it; the round links each room\'s history @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => go('dogs/sub-test-dog-1'));
+  const areaId = await page.locator('article.dc[data-dog="sub-test-dog-1"] a[data-room-open]').getAttribute('data-room-open');
+  await page.evaluate((id) => { T['BLD-thermometer.csv'] = [{ id: 'th-x', name: 'Pretend X', area_id: id }]; go('areas/' + id); }, areaId);
+  const card = page.locator(`#main [data-room="${areaId}"] a[data-open-dog="sub-test-dog-1"]`);
+  await expect(card).toHaveText('Open card');
+  const hist = page.locator(`#main a[data-thist="${areaId}"]`).first();
+  const back = encodeURIComponent('/areas/' + areaId);
+  await expect(hist).toHaveAttribute('href', `./history.html#room=${encodeURIComponent(areaId)}&back=${back}`);
+  await card.click();
+  await expect(page).toHaveURL(/#\/dogs\/sub-test-dog-1$/);
+  await page.evaluate(() => go('round'));
+  const rooms = await page.locator('#main .card[data-area] a[data-thist]').evaluateAll((as) => as.map((a) => [a.closest('[data-area]').getAttribute('data-area'), a.getAttribute('href')]));
+  expect(rooms).toEqual([[areaId, `./history.html#room=${encodeURIComponent(areaId)}&back=%2Fround`]]);   // only a room with a thermometer
+});

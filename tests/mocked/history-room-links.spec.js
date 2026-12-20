@@ -52,3 +52,21 @@ test('temperature history: every button, list and date box is at least 44px tall
     expect(await small(), name).toEqual([]);
   }
 });
+
+test('temperature history for one room: only that room is shown, Back returns to where it was opened, a bad Back is ignored @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, guard);
+  await page.goto('cdhub/history.html?one#room=area-r1&back=%2Fareas%2Farea-r1');
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await expect(page.locator('[data-only-room]')).toContainText('Showing R1 only');
+  await expect(page.locator('[data-only-room] a')).toHaveAttribute('href', './history.html');
+  await expect(page.locator('a[data-back]')).toHaveAttribute('href', './index.html#/areas/area-r1');
+  await page.locator('#rdate').fill('2026-01-05');
+  await page.locator('#rdate').dispatchEvent('change');
+  await expect(page.locator('.rtile a[data-room-link="area-r1"]')).toHaveCount(1);
+  await expect(page.locator('.rtile a[data-room-link="area-r2"]')).toHaveCount(0);
+  await page.goto('cdhub/history.html?bad#room=area-r1&back=javascript%3Aalert(1)');
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await expect(page.locator('a[data-back]')).toHaveCount(0);
+  await expect(page.locator('a.btn[href="./index.html#/round"]')).toHaveText('Back to the round');
+});
