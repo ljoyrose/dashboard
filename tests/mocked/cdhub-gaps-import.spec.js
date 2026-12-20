@@ -175,6 +175,16 @@ test('Import missing records, Temperatures: readings go through the readings imp
   ].join('\n') + '\n');
   await expect(page.locator('[data-gaps-kind]')).toContainText('Temperatures');
   expect(await counts(page)).toEqual({ ready: 2, have: 1, blank: 1, bad: 1 });
+  // the values are checked before Import; a one-thermometer room shows its code once (owner, 20 Dec 2026)
+  const tr = page.locator('.gaps-t tbody tr');
+  await expect(tr.nth(0).locator('td')).toHaveText([/\d/, /\d/, '15.0–20.0', 'Room 1', 'Overnight', 'ready']);
+  await expect(tr.nth(3).locator('td').nth(2)).toHaveText('16.5–22.0 · Heater on');
+  for (const width of [390, 600, 780, 840]) {   // below 900 px each row is a line, with no sideways scroll
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator('.gaps-t thead')).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator('[data-gaps-go]').click();
   await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 2, not saved 0.');
   const ps = await page.evaluate((d) => [isoAt(d, '00'), isoAt(d, '12')], day(2));
