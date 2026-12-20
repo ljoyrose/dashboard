@@ -59,7 +59,7 @@ window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
    tempCorrectOffer(msgEl,areaId,slot,th,{id:nv.id,min:a.val,max:z.val},date); roundRefresh(date); return;
   }
   showSave(out,sinkMsg(r));
-  if(r.kept) no.disabled=false;   /* kept on the device: it goes later; Cancel can close the form, the line still says so */
+  if(r.kept) no.disabled=false;   /* kept: Cancel may close */
   if(!(r.ok||r.kept)){ go.disabled=false; no.disabled=false; if(r.fields&&r.fields.reason){ why.classList.add('bad'); why.focus(); } }   /* refused: loud, at the field */
  });
 };

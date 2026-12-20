@@ -7362,7 +7362,7 @@ function isoAt(dateISO,hh){ var d=new Date(dateISO+'T'+hh+':00:00'), off=-d.getT
 /* a temps slot keeps Empty; saving sets it aside, a refused save puts it back to retry (15 Dec 2026) */
 function tGo(m,rid){var b=m&&m.querySelector('.rempty');if(m){m.textContent=SAVING_MSG;m.setAttribute('data-rid',rid)}return b}
 function tDone(m,b,r){showSave(m,sinkMsg(r));var k=r.ok&&r.result&&/^(saved|queued)$/.test(r.result.status);if(b&&!k&&!r.kept&&r.code!=='DUPLICATE')m.prepend(b,' ');return k}
-function tLine(m,s){var b=m.querySelector('.tcorr');if(!b){m.textContent=s;return}Array.prototype.slice.call(m.childNodes).forEach(function(n){if(n!==b)m.removeChild(n)});m.insertBefore(document.createTextNode(s+' '),b)}   /* new words, the same Amend button: a tap on it as the box loses focus still lands */
+function tLine(m,s){var b=m.querySelector('.tcorr');if(!b){m.textContent=s;return}Array.prototype.slice.call(m.childNodes).forEach(function(n){if(n!==b)m.removeChild(n)});m.insertBefore(document.createTextNode(s+' '),b)}   /* keeps the Amend node */
 function tSay(m,s){if(!m)return;var b=m.querySelector('.rempty'),x=document.createElement('span');x.className='tsay';x.textContent=s;m.textContent='';if(b)m.append(b,' ');if(s)m.append(x)}
 function d1(v){ v=String(v==null?'':v).replace(',','.'); return v===''||isNaN(+v)?v:(+v).toFixed(1); }   /* a stored 11 shows as 11.0, so Amend passes the 1 dp rule */
 function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) return {ok:true,val:''};   /* "25,3" = 25.3 (OV11 15 Nov 2026) */
