@@ -175,6 +175,16 @@ test('Import missing records, Temperatures: readings go through the readings imp
   ].join('\n') + '\n');
   await expect(page.locator('[data-gaps-kind]')).toContainText('Temperatures');
   expect(await counts(page)).toEqual({ ready: 2, have: 1, blank: 1, bad: 1 });
+  // the values are checked before Import; a one-thermometer room shows its code once (owner, 20 Dec 2026)
+  const tr = page.locator('.gaps-t tbody tr');
+  await expect(tr.nth(0).locator('td')).toHaveText([/\d/, /\d/, '15.0–20.0', 'Room 1', 'Overnight', 'ready']);
+  await expect(tr.nth(3).locator('td').nth(2)).toHaveText('16.5–22.0 · Heater on');
+  for (const width of [390, 600, 780, 840]) {   // below 900 px each row is a line, with no sideways scroll
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator('.gaps-t thead')).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator('[data-gaps-go]').click();
   await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 2, not saved 0.');
   const ps = await page.evaluate((d) => [isoAt(d, '00'), isoAt(d, '12')], day(2));
@@ -459,3 +469,44 @@ test('Import & export, Export: moves off site and room moves share a file, but e
   expect(lines.filter((l) => l.includes('sub-a'))).toHaveLength(1);
 });
 
+
+test('Import a file: medicines given, matched on every column but the one the script stamps, read back from their export as already on file, a same row twice is flagged, and diet and feeding plans are read when needed @regression', async ({ page, guard }) => {
+  put(guard.world, 'BLD-dispense.csv', csv('id,tenant_id,subject_id,given_on,product,dose_volume,note,given_by,corrects_id,how_recorded',
+    [`dsp-1,t,sub-a,${day(3)},Pretend drops,1 ml,,Staff,,tapped`, `dsp-2,t,sub-b,${day(3)},Pretend drops,2 ml,with food,Staff,,tapped`, `dsp-0,t,sub-b,${day(3)},Pretend drops,9 ml,,Staff,,tapped`, `dsp-3,t,sub-b,${day(3)},Pretend drops,3 ml,corrected,Staff,dsp-0,tapped`]));
+  put(guard.world, 'BLD-feeding_plans.csv', csv('id,tenant_id,subject_id,feeds_per_day,from_date', [`fpl-1,t,sub-a,2,${day(9)}`]));
+  put(guard.world, 'BLD-feed_products.csv', csv('id,tenant_id,name,from_date', [`fpr-1,t,Pretend kibble,${day(9)}`]));
+  put(guard.world, 'BLD-feeding_plan_lines.csv', csv('id,tenant_id,feeding_plan_id,meal_slot,feed_product_id,amount', ['fpn-1,t,fpl-1,am,fpr-1,100']));
+  put(guard.world, 'BLD-diet.csv', csv('id,tenant_id,subject_id,food,grams,effective_from', [`dit-1,t,sub-a,Pretend food,200,${day(9)}`]));
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { dispense: true, feeding_plans: true, diet: true, feeding_plan_lines: true });
+  await page.locator('[data-exp-kind]').selectOption('dispense');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-dl]').click()]);
+  await importFile(page, 'dispense', 'back.csv', require('fs').readFileSync(await dl.path(), 'utf8'));
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('0');
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('3');
+  // the script writes who saved over given_by, so a file naming someone else still matches the dose on file
+  await importFile(page, 'dispense', 'mine.csv', '"Medicines given: one row per record."\nsubject,subject_id,given_on,product,dose_volume,given_by\n' + `,sub-a,${day(3)},Pretend drops,1 ml,Someone else\n`);
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('1');
+  // no folder list yet: the records could not be read, which is never taken as "none on file"
+  const list = await page.evaluate(() => { window.__keep = window._driveFiles; window._driveFiles = []; return window.__keep.length; });
+  expect(list).toBeGreaterThan(0);
+  await importFile(page, 'feeding_plans', 'plans0.csv', '"Feeding plans: one row per record."\nsubject,subject_id,feeds_per_day,from_date\n,sub-a,2,' + day(9) + '\n');
+  await expect(page.locator('[data-imp-stop]')).toHaveText('The records on file for these could not be read, so the file cannot be checked against them: nothing will be saved. Check the connection and try again.');
+  await expect(page.locator('[data-imp-go]')).toHaveCount(0);
+  await page.evaluate(() => { window._driveFiles = window.__keep; });
+  // diet and feeding plans are not loaded by this page: they are read now, so a row on file is found
+  await importFile(page, 'feeding_plans', 'plans.csv', '"Feeding plans: one row per record."\nsubject,subject_id,feeds_per_day,from_date\n,sub-a,2,' + day(9) + '\n');
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('1');
+  // plan lines also look up plans and products, which are read too: one line on file, one new
+  await importFile(page, 'feeding_plan_lines', 'lines.csv', '"Feeding plan lines: one row per record."\nfeeding_plan,feeding_plan_id,meal_slot,feed_product,feed_product_id,amount\n,fpl-1,am,,fpr-1,100\n,fpl-1,pm,,fpr-1,100\n');
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('1');
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
+  await importFile(page, 'diet', 'diet.csv', '"Diets: one row per record."\nsubject,subject_id,food,grams,effective_from\n,sub-a,Pretend food,200,' + day(9) + '\n');
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('1');
+  await expect(page.locator('[data-imp-stop]')).toHaveCount(0);
+  const H = '"Medicines given: one row per record."\nsubject,subject_id,given_on,product,dose_volume,note\n';
+  await importFile(page, 'dispense', 'twice.csv', H + `,sub-a,${day(2)},Pretend drops,1 ml,\n,sub-a,${day(2)},Pretend drops,1 ml,\n,sub-a,${day(3)},Pretend drops,1 ml,second dose\n`);
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('3');
+  await expect(page.locator('[data-imp-same]')).toHaveText('1 row is the same as an earlier row in this file (row 4 = row 3). Each is saved as its own record: remove a copy before importing.');
+  expect(bodies).toEqual([]);
+});
