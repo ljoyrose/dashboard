@@ -737,7 +737,7 @@ test('the save address in Drive wins over a different one kept on the device: th
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Place' }).click();
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
-  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved \d\d:\d\d$/);
+  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
   expect(other).toEqual([]);
   expect(live).toHaveLength(1);
   await expect(page.locator('#hub-outbox [data-outbox-url-fixed]')).toContainText('This device had an old save address');

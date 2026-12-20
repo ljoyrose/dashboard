@@ -108,13 +108,13 @@ test('Collected: an adult or a young one still here gets the control under Amend
   await page.evaluate(() => go('round'));
   await expect(page.locator('#rdate')).toHaveValue(today);
   const room = page.locator(`[data-area="${await page.evaluate(() => window.__area)}"]`);
-  await expect(room.locator('[data-move-dog="sub-ad"]')).toHaveCount(0);
-  await expect(room.locator('[data-move-dog="sub-yb"]')).toHaveCount(1);
+  await expect(room.locator('[data-dog-open="sub-ad"]')).toHaveCount(0);
+  await expect(room.locator('[data-dog-open="sub-yb"]')).toHaveCount(1);
   await expect(room.locator('.tmin, .tmax, [data-temp]').first()).toBeVisible();
   await shot(page, 'collected-round-today-room-stays.png');
   await page.locator('#rdate').fill(earlier);
   await page.locator('#rdate').dispatchEvent('change');
-  await expect(page.locator(`[data-area="${await page.evaluate(() => window.__area)}"] [data-move-dog="sub-ad"]`)).toHaveCount(1);
+  await expect(page.locator(`[data-area="${await page.evaluate(() => window.__area)}"] [data-dog-open="sub-ad"]`)).toHaveCount(1);
   await shot(page, 'collected-round-earlier-date-still-shows.png');
 });
 

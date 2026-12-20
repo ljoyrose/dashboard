@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Amend had no quick reasons, and a refusal for the reason was a grey line under the button | "Amend: a quick reason fills Why, and a refusal for the reason is shown at the button with the Why box marked" (tests/mocked/cdhub-temp-correct.spec.js) |

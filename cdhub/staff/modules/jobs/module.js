@@ -46,21 +46,10 @@
      IndexedDB): kept in Drive, then joined to each saved row as evidence. A save kept on this phone (no signal) keeps its
      photos too; they join the row once the save is delivered. One outbox for the page. */
   var PO = null, poSeen = null;   // poSeen: the open screen's redraw of its photo lines
-  function photoOutbox(c) {
-    if (PO || !window.BLDPhotoOutbox || !c || !c.save || !c.save.outbox) return PO;
-    var box = c.save.outbox;
-    PO = BLDPhotoOutbox.create({ db: 'staff-photo-outbox',
-      send: { fileAdd: function (f, rid) { return c.save.act('file_add', f, rid); }, linkAdd: function (f, rid) { return c.save.linkAdd(f, rid); } },
-      inBox: function (rid) { return box.has ? box.has(rid) : true; }, onChange: function () { if (poSeen) poSeen(); },
-      /* a save waiting for the owner's approval: is its row in the records yet? (read that day's rows, fresh) */
-      rowThere: function (table, id, day) {
-        return c.save.read(table, { from: day, to: day }, { fresh: true }).then(function (r) { return r && r.ok ? (r.rows || []).some(function (x) { return x.id === id; }) : null; }, function () { return null; });
-      } });
-    if (box.onDelivered) box.onDelivered(function (item, j) {
-      if (!item || !item.body || item.body.table !== 'check_log') return;
-      var r = (j && j.result) || {}; PO.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id]);
-    });
-    PO.ready = PO.load();
+  function photoOutbox(c) {   // the page's one box (lib/photo-outbox.js shared): Temps and the outbox line use it too
+    if (PO || !window.BLDPhotoOutbox || !BLDPhotoOutbox.shared || !c || !c.save) return PO;
+    PO = BLDPhotoOutbox.shared(c.save);
+    if (PO) PO.listen(function () { if (poSeen) poSeen(); });
     return PO;
   }
   /* files loaded when first needed (Earlier, several days; job photos; the temperature round's photo helper), from beside this
@@ -184,11 +173,15 @@
       var today = c.today(), types = (typesRead.rows || []).filter(function (t) { return String(t.type_key || '').indexOf('round.') !== 0 && t.target !== 'item'; }), inForce = BLDDue.jobsInForce(types, today), byKey = {}, keyOf = BLDDue.familyKeyOf ? BLDDue.familyKeyOf(types, today) : {};
       inForce.forEach(function (t) { byKey[t.type_key] = t; });
       types.forEach(function (t) { if (!keyOf[t.id]) keyOf[t.id] = t.type_key; });
-      /* today's lines for a job, newest first; a corrected line gives way to its correction */
+      /* today's lines for a job, newest first; a corrected line gives way to its correction, and a Not needed and its Undo
+         (outcome needed, note_for_id the marker) both drop out, as if neither was saved (1.5.89) */
       function todays(key) {
         var replaced = {};
-        logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = true; });
-        return logs.filter(function (l) { return !replaced[l.id] && keyOf[l.check_type_id] === key && BLDDue.londonDate(l.happened_at || l.taken_at) === today; })
+        logs.forEach(function (l) {
+          if (l.corrects_id) replaced[l.corrects_id] = true;
+          if (l.outcome === 'needed') { replaced[l.id] = true; if (l.note_for_id) replaced[l.note_for_id] = true; }
+        });
+        return logs.filter(function (l) { return !replaced[l.id] && keyOf[l.check_type_id] === key && BLDDue.londonDate(l.happened_at || l.taken_at) === today && String(l.item || '').indexOf('[activity] ') !== 0; })   // a plan activity is not today's tick
           .sort(function (a, b) { return String(b.taken_at).localeCompare(String(a.taken_at)); });
       }
       /* the dogs a whole-site session row (one line for all dogs) covers: covered_ids, less its exceptions */
@@ -213,17 +206,19 @@
       var evCards = {}, JP = null;
       function evShow() { Object.keys(evCards).forEach(function (k) { evCards[k].draw(); }); }
       function jp() {
-        return lazy('photos.js', 'BLDJobsPhotos').then(function (L) {
+        return (window.BLDStaffPhotoBox ? BLDStaffPhotoBox() : Promise.resolve()).then(function () { return lazy('photos.js', 'BLDJobsPhotos'); }).then(function (L) {
           return JP = JP || (L ? L.screen({ c: c, today: today, target: target, EVP: EVP, cards: evCards, show: evShow, say: say, rules: rules, list: list, photoBox: photoBox, dmy: dmy,
             po: function () { return photoOutbox(c); }, evidence: function () { return lazy('../temperature/evidence.js', 'BLDTempEvidence'); },
             todays: todays, doneToday: doneToday, coveredBy: coveredBy, here: here }) : null);
         });
       }
-      var po0 = photoOutbox(c);
+      /* photos waiting on this device load the box at page start (shell.js): this screen waits for that check to end (.start),
+         even when it opens first, and never loads the box itself */
+      Promise.resolve(window.BLDStaffPhotoBox && (BLDStaffPhotoBox.start || BLDStaffPhotoBox.p)).then(function () { var po0 = photoOutbox(c);
       if (po0) { poSeen = evShow; po0.ready.then(function () {
         var tail = '|' + [target.subject_id, target.area_id, target.litter_id].join('/') + '|' + today;
         if (po0.jobs().some(function (j) { return j.key.slice(-tail.length) === tail; })) jp().then(function (J) { if (J) J.restore(); });
-      }); }
+      }); } });
       var kept = {}, paperDone = {};   // paperDone: type_key -> the last row saved from paper on this screen (an earlier day still gets its tick)
       function here(l) {
         if (target.litter_id) return l.litter_id === target.litter_id;
@@ -305,6 +300,10 @@
         if (inputs.item) entry.item = inputs.item.value.trim();
         if (inputs.amount) entry.amount = inputs.amount.value.trim();
         if (inputs.note) entry.note = inputs.note.value.trim();
+        if (window.BLDSocPlan && BLDSocPlan.forType(t.type_key)) {
+          var socNote = BLDSocPlan.encodeNote(BLDSocPlan.pickedGoals(state.card), entry.note || '', '');
+          if (socNote) entry.note = socNote;
+        }
         if (noteFor) {   // a note added to a job already done: its own row, same room, dog or litter as the done row, pointing at it
           ['subject_id', 'area_id', 'litter_id'].forEach(function (k) { if (noteFor[k]) entry[k] = noteFor[k]; else delete entry[k]; });
           entry.note_for_id = noteFor.id;
@@ -435,7 +434,14 @@
         function input(key, label) { inputs[key] = h('input', { class: 'inp', 'aria-label': label, placeholder: label, oninput: function () { state.rid = null; } }); panel.appendChild(inputs[key]); }
         if (a.item) input('item', t.item_label || 'What');
         if (a.amount) input('amount', t.amount_unit ? 'Amount (' + t.amount_unit + ')' : 'Amount');
-        input('note', t.note_label || 'Note');
+        input('note', (window.BLDSocPlan && BLDSocPlan.forType(t.type_key)) ? 'What we did (optional)' : (t.note_label || 'Note'));
+        if (window.BLDSocPlan && BLDSocPlan.forType(t.type_key)) {
+          var chips = h('div', { class: 'soc-chips', 'data-soc-box': '1', role: 'group', 'aria-label': 'Plan goals' });
+          BLDSocPlan.codes(BLDSocPlan.forType(t.type_key)).forEach(function (g) {
+            chips.appendChild(h('button', { type: 'button', class: 'btn quiet', 'data-soc-goal': g.code, 'aria-pressed': 'false', 'aria-label': g.code + ': ' + g.title, text: g.code }));
+          });
+          panel.insertBefore(chips, inputs.note);
+        }
         var done = a.outcome ? 'ok' : 'recorded', roomList = null;
         var EP = window.BLDEvidencePhoto, evMode = EP && EP.evidenceMode ? EP.evidenceMode(t) : '', evHost = null;
         state.evMode = evMode;
@@ -495,7 +501,8 @@
         var doneLine = (dogIds && dogIds.length > 1) ? null : todays(t.type_key).filter(function (l) { return l.outcome !== 'not_done' && l.outcome !== 'note' && !l._queued && !l._noId && (dogIds ? dogIds.indexOf(l.subject_id) >= 0 : here(l)); })[0];
         var problems = h('div', { class: 'job-btns', hidden: true }, [
           h('button', { class: 'btn quiet', type: 'button', text: 'Note', onclick: function () {
-            if (!inputs.note.value.trim()) { BLDDone.fail(state.card, 'Write the note.'); return; }
+            var goals = window.BLDSocPlan ? BLDSocPlan.pickedGoals(state.card) : [];
+            if (!inputs.note.value.trim() && !goals.length) { BLDDone.fail(state.card, 'Write the note.'); return; }
             if (doneLine) send(job, t, 'note', inputs, panelMsg, state, doneLine);   // already done today: add the note, not a second done
             else send(job, t, done, inputs, panelMsg, state);
           } })
@@ -542,6 +549,7 @@
         if (one && state.ticks && state.ticks.length) kids.push(h('button', { class: 'job-prob', type: 'button', 'data-one-dogs': '1', text: spCap(spN), 'aria-label': spCap(spN) + ': ' + job.label + ' (untick a ' + sp1 + ' left out)', onclick: function () { panel.hidden = false; } }));
         if (one && t.type_key === 'health_check_all' && state.dogIds && state.dogIds.length) kids = kids.concat(oneDogCheck(state.dogIds));
         if (a.outcome) kids.push(h('button', { class: 'job-prob', type: 'button', text: 'Problem/Note?', 'aria-label': 'Problem: ' + job.label, onclick: function () { panel.hidden = false; problems.hidden = false; } }));
+        if (window.BLDSocPlan && BLDSocPlan.forType(t.type_key)) kids.push(h('button', { class: 'job-prob', type: 'button', text: 'What we did', 'aria-label': 'What we did: ' + job.label, onclick: function () { panel.hidden = false; } }));
         /* "Earlier" + plus icon (AA_BLD-SCHEMA §14): one word for any late entry, from paper, an app or memory */
         kids.push(earlierBtn('job-prob job-paper-btn', 'Earlier: ' + job.label, function () { panel.hidden = false; paperRow.hidden = false; if (a.outcome) problems.hidden = false; }));
         kids.push(panel);
@@ -569,6 +577,11 @@
           roomName: function (r) { return r.code; }, rid: c.save.newRequestId,
           send: function (b) { return c.save.submit('check_log', b.fields, { action: b.action, requestId: b.request_id }).then(function (r) { return r && r.ok ? { ok: true, result: r } : r; }); },
           pqAdd: function (o) {
+            /* a row waiting for approval: the photo waits for it in this page's photo outbox, which joins it once approved
+               (Bugbot, PR 1444: this sender linked at once with no row id); resolves the box's job (j.mem: memory only) */
+            if (o.awaits && o.awaits.length) return window.BLDStaffPhotoBox ? BLDStaffPhotoBox().then(function (PO) {
+              return PO ? PO.add({ fromTable: o.fromTable, awaits: o.awaits.map(function (id) { return { table: o.fromTable, id: id, day: o.date }; }), date: o.date, file: o.file, label: 'Health check' }) : null;
+            }) : Promise.resolve(null);
             if (!send) return;
             send.fileAdd(o.file).then(function (f) { if (f && f.ok && f.id) send.linkAdd({ from_table: o.fromTable, from_id: o.fromId, role: 'evidence', to_table: 'files', to_id: f.id, from_date: o.date }); });
           } };
@@ -588,7 +601,8 @@
       /* one dog in a tick list: a dog with a line today shows a tick and the time */
       function dogRow(box, label, line) {
         var kids = [box, h('span', { text: label || '' })];
-        if (line) kids.push(h('span', { class: 'dog-done', html: line._queued ? '' : BLDDone.TICK }), h('span', { class: 'dog-at', text: line._queued ? 'Waiting' : BLDDone.hhmm(line.taken_at) }));
+        if (line) kids.push(line.outcome === 'not_needed' ? h('span', { class: 'dog-done', 'data-nn': '1', text: 'Not needed' }) : h('span', { class: 'dog-done', html: line._queued ? '' : BLDDone.TICK }),
+          h('span', { class: 'dog-at', text: line._queued ? 'Waiting' : BLDDone.hhmm(line.taken_at) }));   // not needed: never a tick (1.5.89)
         return h('label', { class: 'job-dog' }, kids);
       }
 
@@ -670,7 +684,7 @@
           c.save.submit('dispense', f, { requestId: card.rid }).then(function (r) {
             if (!r.ok) { btn.disabled = false; if (r.code !== 'NETWORK') card.rid = null; BLDDone.fail(card, 'Not saved: ' + ((r.fields && r.fields[Object.keys(r.fields)[0]]) || r.message || 'try again.')); return; }
             doseRows = { ok: true, rows: (doseRows.rows || []).concat([Object.assign({ id: r.id || ('kept-' + card.rid) }, f)]) };
-            say((outcome === 'not_given' ? 'Not given: ' : 'Given: ') + m.c.product + ' for ' + name + (r.status === 'queued' ? ' (waiting for signal)' : ''));
+            say((r.status === 'queued' ? 'Sent, waiting for approval: ' : '') + (outcome === 'not_given' ? 'Not given: ' : 'Given: ') + m.c.product + ' for ' + name);   // queued = the approvals queue, not the signal (17 Dec 2026)
             draw();
           });
         }
@@ -696,6 +710,14 @@
       function draw() {
         var jobs = BLDDue.forTarget(types, logs, target, today, null, dueOpts), freq = byFrequency(jobs);
         jobs.sort(function (a, b) { return (pos(a) - pos(b)) || freq(a, b); });
+        /* socialisation and enrichment cards take their goal chips from soc-plan.js, fetched the first time such a job is on
+           the list (16 Dec 2026: it no longer loads with the page); drawn again when it arrives unless a box is being typed in */
+        if (!window.BLDSocPlan && jobs.some(function (j) { return /^(socialisation|enrichment)$/.test(j.type_key); })) {
+          lazy('../../../soc-plan.js', 'BLDSocPlan').then(function (L) {
+            var a = document.activeElement;
+            if (L && !(a && list.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) draw();
+          });
+        }
         list.textContent = ''; dueBox.hidden = !!group;
         if (group) {
           list.appendChild(h('button', { class: 'back', type: 'button', text: '← All jobs', onclick: function () { group = ''; say(''); draw(); } }));

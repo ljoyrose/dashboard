@@ -17,10 +17,14 @@ const allSpecText = () => specFiles().map(read).join('\n');
 
 // Slowest shard's last measured run, in minutes. Update it when a shard gets slower: the shard timeout must stay at least 2x.
 // 27 Nov 2026, PR #856 (two lanes, 8 shards): crawl 1/4 13.7, rest 2/4 11.6, the rest 3.7-7.7.
+// 20 Dec 2026, run 50606775272: rest 3/4 15.2, crawl 4/4 14.9 (above this; the timeouts were still over 2x). The rest parts and the
+// crawl order (lanes.js, cdhub-crawl.spec.js) should bring the slowest to about 10-11; lower this only once a run measures it.
 const SLOWEST_SHARD_MIN = 13.7;
 const DRILL_SECRETS = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID'];   // drill-script.yml: never the deployment or status address
 const GAS_SECRETS = ['GAS_CLIENT_ID', 'GAS_CLIENT_SECRET', 'GAS_REFRESH_TOKEN', 'GAS_SCRIPT_ID', 'GAS_DEPLOYMENT_ID', 'GAS_STATUS_URL', 'GAS_OWNER_DEPLOYMENT_ID'];   // the last is optional
-const SAME_SUITE = /npx playwright test \$\{\{ matrix\.projects \}\} --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ matrix\.of \}\}/;
+// 20 Dec 2026: the crawl lane splits with --shard; the rest lane's parts come from PW_PART (tests/support/lanes.js)
+const SHARD_CMD = "npx playwright test ${{ matrix.projects }} ${{ matrix.lane == 'crawl' && format('--shard={0}/{1}', matrix.shard, matrix.of) || '' }}";
+const SAME_SUITE = new RegExp(SHARD_CMD.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 const matrixRows = (wf) => (wf.match(/- \{ lane: \w+, shard: \d+, of: \d+, projects: '[^']+' \}/g) || []).join('\n');
 
 test.describe('Learning loop is mechanical @ci-guard', () => {
@@ -264,8 +268,9 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
       }
       expect(list.filter((r) => r.lane === 'rest').every((r) => r.projects === '--project=mocked --project=phone'), job + ': rest runs desktop and phone').toBe(true);
       expect(list.filter((r) => r.lane === 'crawl').every((r) => r.projects === '--project=mocked'), job + ': crawl runs the desktop crawl').toBe(true);
-      expect(wf).toContain('npx playwright test ${{ matrix.projects }} --shard=${{ matrix.shard }}/${{ matrix.of }}');
+      expect(wf).toContain(SHARD_CMD);
       expect(wf).toContain('PW_LANE: ${{ matrix.lane }}');
+      expect(wf).toContain('PW_PART: ${{ matrix.shard }}/${{ matrix.of }}');
       // At least 2x the slowest shard's last measured run, and 2x its share of the 53-minute single-job run.
       const t = Number(new RegExp('\\n  ' + job + ':[\\s\\S]*?\\n    timeout-minutes:\\s*(\\d+)').exec(wf)[1]);
       expect(t, job + ' timeout vs measured slowest shard').toBeGreaterThanOrEqual(2 * SLOWEST_SHARD_MIN);
@@ -274,7 +279,8 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     // The lanes split on one regex, used both ways, so every test is in exactly one lane (unset = everything, for local runs).
     const cfg = read('playwright.config.js');
     expect(cfg).toContain("LANE === 'crawl' ? { testMatch: CRAWL } : LANE === 'rest' ? { testIgnore: CRAWL } : {}");
-    expect(cfg).toMatch(/name: 'mocked',\n\s+testDir: '\.\/tests\/mocked',\n\s+\.\.\.laneFilter,/);
+    expect(cfg).toMatch(/name: 'mocked',\n\s+testDir: '\.\/tests\/mocked',\n\s+\.\.\.laneFilter,\n\s+\.\.\.restPart\('mocked'\),/);
+    expect(cfg).toMatch(/name: 'phone',\n\s+testDir: '\.\/tests\/phone',\n\s+\.\.\.restPart\('phone'\),/);
     // The required check: the merge job keeps the name, waits for every shard, still reports when one fails, and is red unless all passed.
     expect(tests).toMatch(/\n  tests:\n    name: Browser tests \(pretend Google and Drive\)\n    needs: \[shards, unit\]\n    if: \$\{\{ !cancelled\(\) \}\}/);
     expect(tests).toContain('test "${{ needs.shards.result }}" = success');
@@ -284,6 +290,26 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(JSON.parse(read('cdhub-write/package.json')).scripts.test).toBe('node --test tests/*.test.js');
     expect(tests).toMatch(/fail-fast: false/);
     expect(pages()).toContain('test "${{ needs.gate-shards.result }}" = success');
+  });
+
+  // 20 Dec 2026: the rest lane's parts are chosen by measured time (tests/support/lanes.js). A file in no part would never
+  // run, and a file in two would run twice: every rest spec file must be in exactly one of the workflow's N parts.
+  test('the rest lane parts hold every rest spec file exactly once, and the plan is made for the same number of parts @regression', () => {
+    const lanes = require('../support/lanes');
+    const tests = read('.github/workflows/tests.yml');
+    const ns = [...tests.matchAll(/- \{ lane: rest, shard: \d+, of: (\d+),/g)].map((m) => Number(m[1]));
+    expect(ns.length, 'rest rows').toBeGreaterThan(0);
+    const n = ns[0];
+    const rest = lanes.specFiles().filter((f) => !lanes.CRAWL.test(f));
+    expect(rest.length).toBeGreaterThan(100);
+    const parts = Array.from({ length: n }, (_, i) => lanes.restPart(i + 1, n));
+    const seen = parts.flat();
+    expect(seen.length, 'no file in two parts').toBe(new Set(seen).size);
+    expect([...seen].sort(), 'every rest file in a part').toEqual([...rest].sort());
+    expect(parts.every((p) => p.length > 0), 'no empty part').toBe(true);
+    expect(require('../support/lane-plan.json').parts, 'tests/support/lane-plan.json made for ' + n + ' parts (tools/lane-plan/make.js)').toBe(n);
+    expect(lanes.parsePart('2/' + n)).toEqual({ k: 2, n });
+    expect(() => lanes.parsePart('0/' + n)).toThrow();
   });
 
   // 2 Dec 2026: a publish run with one red shard ran all 8 shards anyway and held the publish queue about 18 more minutes.
@@ -316,7 +342,7 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     const m = /cp -r ([^\n]+) _site\//.exec(pages());
     expect(m, 'the copy line').toBeTruthy();
     const copied = m[1].trim().split(/\s+/);
-    expect(copied.sort()).toEqual(['auth.js', 'breed-better', 'cdhub', 'config.js', 'enquiries', 'estate', 'factory', 'food', 'house.css', 'icons', 'index.html', 'manifest.webmanifest', 'marketplace', 'money', 'studio', 'sw.js', 'tokens.css', 'toolkit.js']);
+    expect(copied.sort()).toEqual(['auth.js', 'breed-better', 'cdhub', 'config.js', 'enquiries', 'estate', 'factory', 'food', 'house.css', 'icons', 'index.html', 'manifest.webmanifest', 'marketplace', 'money', 'section-menu.js', 'studio', 'sw.js', 'tokens.css', 'toolkit.js']);
     LIVE_FILES.forEach((f) => expect(copied.some((c) => f === c || f.startsWith(c + '/')), f + ' must be published').toBe(true));
     // and the live-match test compares exactly these files
     LIVE_FILES.forEach((f) => expect(read('tests/live/live-smoke.spec.js')).toContain(`'${f}'`));
@@ -333,6 +359,26 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(hubs.length).toBeGreaterThan(5);
     const missing = hubs.filter((h) => !copied.includes(h) || !wf.includes(`test -f _site/${h}/index.html`));
     expect(missing, 'hub folders missing from pages.yml (cp line or test line)').toEqual([]);
+  });
+
+  // Issue #1512 (19 Dec 2026): #1478 added section-menu.js at the repo root and cdhub loads it as '../section-menu.js', but
+  // pages.yml never copied it, so the live site answered 404 and the Compliance menu never loaded. Every root-level file a
+  // published page or script loads by a '../' path (one or more levels up) must be copied by pages.yml.
+  test('every root-level file a page loads as ../name is copied by pages.yml @regression', () => {
+    const wf = pages();
+    const copied = /cp -r ([^\n]+) _site\//.exec(wf)[1].trim().split(/\s+/);
+    const tracked = execFileSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' }).split('\n').filter(Boolean);
+    const root = new Set(tracked.filter((f) => !f.includes('/')));
+    const pagesFiles = tracked.filter((f) => /\.(html|js)$/.test(f) && copied.some((c) => f.startsWith(c + '/')));
+    const missing = new Set();
+    pagesFiles.forEach((f) => {
+      const text = read(f);
+      for (const m of text.matchAll(/['"]((?:\.\.\/)+[A-Za-z0-9_.-]+\.(?:js|css|json|webmanifest))['"]/g)) {   // ../name, ../../name (Bugbot on #1513)
+        const target = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1]));
+        if (!target.includes('/') && root.has(target) && !copied.includes(target)) missing.add(`${target} (loaded by ${f})`);
+      }
+    });
+    expect([...missing], 'root files loaded by a published page but not copied by pages.yml').toEqual([]);
   });
 
   // Cloudflare Pages runs tools/build-site/build.sh. It must publish exactly the pages.yml list: no tests, docs or tools.

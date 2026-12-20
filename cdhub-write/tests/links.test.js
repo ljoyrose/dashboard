@@ -64,7 +64,7 @@ test('link_add: max_per_from 1 (main) ends the old main in the same save; link_e
   assert.match(rs[0][16], /Z$/);
   assert.equal(rs[1][8], '');
   assert.equal(post(e, 'link_end', { id: b.result.id }).code, 'NOT_ALLOWED');
-  assert.equal(post(e, 'link_end', { id: b.result.id, to_date: '2026-11-09' }, e.codes.owner).code, 'INVALID');
+  assert.equal(post(e, 'link_end', { id: b.result.id, to_date: '2026-11-08' }, e.codes.owner).code, 'INVALID');   // 1.5.101: from - 1 is allowed, earlier is not
   const end = post(e, 'link_end', { id: b.result.id, to_date: '2026-11-12' }, e.codes.owner);
   assert.equal(end.ok, true, JSON.stringify(end));
   assert.equal(rows(e)[1][8], '2026-11-12');
@@ -145,4 +145,41 @@ test('inherit at birth: * copies every open scheme; an ended parent link is not 
   assert.deepEqual(pupLinks(e).map((r) => r[6]), ['scs-1']);
   const e2 = inheritEnv('*');
   assert.equal(inherit(e2).length, 2);
+});
+
+// 1.5.101 (17 Dec 2026, the owner: a photo removed on the day it was kept must not show that day). A link may end the day
+// before it starts: never in force. Before, link_end refused it, the bulk end moved it to the start day, a same-day main
+// photo replacement left the old one in force for that day, and a re-add after such an end was refused as a duplicate.
+test('@regression link_end can end a link the day before it starts (never in force), and the same link can then be added again', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-12-17' }));
+  assert.equal(a.ok, true, JSON.stringify(a));
+  const end = post(e, 'link_end', { id: a.result.id, to_date: '2026-12-16', reason: 'Photo removed' }, e.codes.owner);
+  assert.equal(end.ok, true, JSON.stringify(end));
+  assert.equal(rows(e)[0][8], '2026-12-16');
+  const again = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-12-17' }));
+  assert.equal(again.ok, true, JSON.stringify(again));   // Undo: a new link, never DUPLICATE of the one never in force
+  assert.equal(rows(e).length, 2);
+  /* the bulk end keeps from - 1 too */
+  const many = post(e, 'link_end', { ends: [{ id: again.result.id, to_date: '2026-12-10' }], reason: 'Photo removed' }, e.codes.owner);
+  assert.equal(many.ok, true, JSON.stringify(many));
+  assert.equal(rows(e)[1][8], '2026-12-16');
+});
+
+test('@regression a main photo replaced on the day it was set ends the day before (never in force), not on that day', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1', 'main'), { from_date: '2026-12-17' }), e.codes.owner);
+  const b = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-2', 'main'), { from_date: '2026-12-17' }), e.codes.owner);
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.deepEqual(b.result.ended, [a.result.id]);
+  assert.equal(rows(e)[0][8], '2026-12-16');
+});
+
+test('@regression a main photo replaced on a later day ends the day before the new one, never back to the day before it started', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1', 'main'), { from_date: '2026-12-01' }), e.codes.owner);
+  const b = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-2', 'main'), { from_date: '2026-12-17' }), e.codes.owner);
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.deepEqual(b.result.ended, [a.result.id]);
+  assert.equal(rows(e)[0][8], '2026-12-16');   // in force 1 to 16 Dec, not ended at 30 Nov
 });

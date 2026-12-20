@@ -21,10 +21,11 @@ test('Areas: a cabin card shows the code, then its dogs with sex and age, one st
   const dog = card.locator('[data-adog="sub-test-dog-1"]');
   await expect(dog).toContainText('Test Dog One');
   await expect(dog).toContainText('female');
-  await expect(dog.locator(':scope > .mut')).toHaveText(/female · \d+y/);
+  await expect(dog.locator(':scope > .awmeta')).toHaveText(/female · \d+y/);
   const strip = card.locator('[data-strip="area-1"]');
   await expect(strip.locator('select.aacc')).toBeVisible();
-  await expect(strip.locator('[data-headcount="area-1"]')).toHaveText(/^1(\/\d+)? dogs?$/);
+  await expect(strip.locator('[data-headcount="area-1"]')).toHaveText(/^1 here( · max \d+)?$/);   // one count (owner OK 20 Dec 2026)
+  await expect(strip.locator('.pill:visible', { hasText: /dogs?$/ })).toHaveCount(0);   // no "1/3 dogs" pill on screen
   await expect(strip.locator('[data-tmarks]')).toHaveCount(1);
   const more = card.locator('details.amore');
   await expect(more).not.toHaveAttribute('open', '');
@@ -36,7 +37,7 @@ test('Areas: a cabin card shows the code, then its dogs with sex and age, one st
   const empty = page.locator('#main [data-in-here="area-9"]');
   await expect(empty.locator('[data-empty]')).toHaveText('Empty');
   await expect(empty.locator('[data-empty]')).toHaveClass(/\bmut\b/);           // grey
-  await expect(page.locator('#main [data-headcount="area-9"]')).toHaveText(/^0(\/\d+)? dogs$/);
+  await expect(page.locator('#main [data-headcount="area-9"]')).toHaveText(/^0 here( · max \d+)?$/);
 });
 
 test('Areas: other places are one table row each (place, AM, PM, Add reading) and say no Limit by age where no dogs go @regression', async ({ page, guard }) => {

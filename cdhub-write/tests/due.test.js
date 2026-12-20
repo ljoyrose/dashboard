@@ -659,7 +659,83 @@ test('lateText says Late by 12 days at 12, Late since 4 Aug 2026 at 120, and Nev
   assert.deepEqual([j.days_late, D.lateText(j)], [120, 'Late since 4 Aug 2026']);
 });
 
+test('a plan activity does not count as the daily socialisation tick', () => {
+  const types = [T('socialisation', 'litter', '1')];
+  const day = '2026-03-10';
+  const target = { litter_id: 'lit-1', born: '2026-03-01' };
+  const act = L('socialisation', day, { litter_id: 'lit-1', subject_id: '', item: '[activity] Gentle handling', outcome: 'ok' });
+  const only = D.forTarget(types, [act], target, day)[0];
+  assert.notEqual(only.status, 'ok');
+  assert.equal(only.last_done, '');
+  const tick = L('socialisation', day, { litter_id: 'lit-1', subject_id: '', outcome: 'ok' });
+  assert.equal(D.forTarget(types, [tick], target, day)[0].status, 'ok');
+});
+
 test('the two copies of due.js stay the same', () => {
   const fs = require('fs'), path = require('path');
   assert.equal(fs.readFileSync(path.join(__dirname, '../records/due.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/due.js'), 'utf8'));
+});
+
+// 1.5.89 (the owner 17 Dec 2026): "not needed, so not done" covers the job (never late); a later "needed" row pointing at it
+// undoes it, and the job is late again as if neither was saved.
+test('@regression a not needed job is not late; undone by a needed row, it is late again', () => {
+  const types = [T('walk', 'dog', '1')];
+  const nn = L('walk', '2026-10-02', { outcome: 'not_needed' });
+  const done = L('walk', '2026-09-20');
+  assert.equal(one(D.forTarget(types, [done], dog, '2026-10-02'), 'walk').status, 'late');
+  assert.equal(one(D.forTarget(types, [done, nn], dog, '2026-10-02'), 'walk').status, 'ok');
+  const undo = L('walk', '2026-10-02', { outcome: 'needed', note_for_id: nn.id });
+  assert.equal(one(D.forTarget(types, [done, nn, undo], dog, '2026-10-02'), 'walk').status, 'late');
+});
+
+// Not needed covers only its own job: it never restarts the jobs a done includes, and a whole-site Not needed never covers a room job.
+test('@regression a not needed full groom covers the full groom only, never the ears and nails it includes', () => {
+  const r = D.forTarget(TYPES, [L('ears', '2026-05-01'), L('full', '2026-10-01', { outcome: 'not_needed' })], dog, '2026-10-02');
+  assert.equal(one(r, 'full').status, 'ok');
+  assert.equal(one(r, 'ears').last_done, '2026-05-01');
+  assert.equal(one(r, 'ears').reset_by, '');
+  assert.equal(one(r, 'ears').status, 'late');
+  const types = [T('site_clean', 'none', '1', { includes: 'daily_clean' }), T('daily_clean', 'area', '1')];
+  const site = [L('site_clean', '2026-03-02', { subject_id: '', how_recorded: 'site_tap', outcome: 'not_needed' })];
+  assert.equal(one(D.forTarget(types, site, { area_id: 'r1' }, '2026-03-02'), 'daily_clean').status, 'never');
+  assert.equal(one(D.forTarget(types, site, {}, '2026-03-02'), 'site_clean').status, 'ok');
+});
+
+// Bugbot on #1470: a whole-site dog job (health) is usually saved as one session row (blank subject_id, dogs in covered_ids).
+test('@regression a Not needed session row covers the dogs it lists, and never hides a real session saved that day', () => {
+  const types = [T('health', 'none', '1', { site_scope: 'per_dog' })];
+  const dogs = [{ id: 'd1', area_id: 'r1' }, { id: 'd2', area_id: 'r1' }];
+  const S = (id, outcome, cov, at) => ({ id, check_type_id: 'cty-health-1', subject_id: '', covered_ids: cov, outcome, how_recorded: 'site_tap', taken_at: at, happened_at: at });
+  const one = (target, logs) => D.forTarget(types, logs, target, '2026-03-02')[0];
+  const nn = S('s-nn', 'not_needed', 'd1|d2', '2026-03-02T09:00:00Z');
+  assert.equal(one({ dogs }, [nn]).status, 'ok');
+  assert.equal(one({ subject_id: 'd1', dogs: [dogs[0]] }, [nn]).status, 'ok');
+  const real = S('s-ok', 'ok', 'd1', '2026-03-02T08:00:00Z'), later = S('s-nn2', 'not_needed', 'd2', '2026-03-02T10:00:00Z');
+  assert.equal(one({ dogs }, [real, later]).status, 'ok');   // d1 by the real session, d2 by the later Not needed
+});
+
+test('@regression a room job saved per dog: a dog marked Not needed counts for the room as a done does', () => {
+  const types = [T('run', 'area', '1', { site_scope: 'per_dog' })];
+  const R = (k, v) => ({ rule_key: k, value: v, effective_from: '2026-01-01', to_date: '', source: 'test' });
+  const L2 = (dog, outcome, at) => ({ id: 'r' + (++n), check_type_id: 'cty-run-1', area_id: 'r1', subject_id: dog, outcome, taken_at: at, happened_at: at });
+  const logs = [L2('d1', 'ok', '2026-03-02T08:00:00Z'), L2('d1', 'ok', '2026-03-02T15:00:00Z'), L2('d2', 'not_needed', '2026-03-02T08:00:00Z')];
+  const r = D.forTarget(types, logs, { area_id: 'r1', roomDogIds: ['d1', 'd2'] }, '2026-03-02', null, { rules: [R('job.times_per_day.run', '2')] })[0];
+  assert.equal(r.done_today, 1);
+  assert.equal(r.status, 'ok');
+});
+
+// MASTER on #1470 (19 Dec 2026): a whole-site job counted per dog, covered by a not needed for a dog, is not late, but is
+// flagged as not needed, so a reader never shows it as done (Bugbot on #1470: a blank date read as never recorded).
+test('@regression a whole-site job counted per dog: a dog covered only by a not needed keeps the job not late, and flags it as not needed (never a done)', () => {
+  const types = [T('health', 'none', '1', { site_scope: 'per_dog' })];
+  const dogs = [{ id: 'd1', area_id: 'r1' }, { id: 'd2', area_id: 'r2' }];
+  const line = (dog, outcome) => ({ id: 'l-' + dog + outcome, check_type_id: 'cty-health-1', subject_id: dog, outcome, how_recorded: 'site_tap', taken_at: '2026-03-02T09:00:00Z' });
+  const one = (logs) => D.forTarget(types, logs, { dogs }, '2026-03-02')[0];
+  const r = one([line('d1', 'ok'), line('d2', 'not_needed')]);
+  assert.equal(r.status, 'ok');
+  assert.ok(r.nn);
+  assert.equal(r.last_done, '2026-03-02');   // covered on that day (recorded), but flagged: never counted as a done
+  const both = one([line('d1', 'ok'), line('d2', 'ok')]);   // all done: a done, with its date
+  assert.ok(!both.nn);
+  assert.equal(both.last_done, '2026-03-02');
 });

@@ -26,9 +26,19 @@ const MONTH_SLOTS = 3;   // the most Dogs medicine months the Map may link to (t
 // 2 Dec 2026 (publish run af109555, minutes per slot): 1 8.6, 6 7.1, 7 6.4, 3 3.6, 2 2.6, 12 2.1, 5 0.9, 13 0.7, 11 0.6,
 // the rest under 0.3. In number order one crawl shard got slots 1-10 (about 29 min of walking, 20 min long) and another
 // under 7. This order puts about 18 min in each of the four shards. Every slot is still walked; only the order changes.
-const SLOT_ORDER = [14, 1, 7, 2, 15, 16, 8, 4, 9, 10, 6, 3, 12, 5, 13, 11];
+// 20 Dec 2026 (run 50606775272, seconds per walk, desktop/phone): month 1 404/467, month 2 362/412, slot 3 308/366,
+// 2 192/252, 6 109/141, 13 102/111, 1 94/129, 5 56/61, 14 42/52, 12 31/35, 10 24/30, 8 21/25, 11 14/15, the rest under 8.
+// The months were written after every slot, so both long month walks and slot 3 sat in the same shard of each view
+// (crawl shards 309 / 370 / 799 / 891 s). Each view is 22 tests in two shards of 11, and the last 3 tests (switched-off
+// screen, Temperatures page, staff page: about 160 s) always end the second; this order puts about 970 s of walking in
+// each shard, the two longest first so the shard's two workers start one each. Every walk still runs; only the order changes.
+// Entries: a number is that start-screen slot; 'm1'..'m3' is that medicine month from the Map.
+const WALK_ORDER = ['m1', 'm2', 13, 5, 14, 7, 4, 9, 15, 16, 'm3', 3, 2, 6, 1, 12, 10, 8, 11];
 if (SLOTS + MONTH_SLOTS > 24) throw new Error('the click map (tools/cdhub-click-map/make.js) adds up parts 0-24 only');
-if (SLOT_ORDER.length !== SLOTS || new Set(SLOT_ORDER).size !== SLOTS || SLOT_ORDER.some((n) => n < 1 || n > SLOTS)) throw new Error('SLOT_ORDER must hold 1..SLOTS once each');
+{
+  const want = [...Array.from({ length: SLOTS }, (_, i) => String(i + 1)), ...Array.from({ length: MONTH_SLOTS }, (_, i) => 'm' + (i + 1))].sort();
+  if (JSON.stringify(WALK_ORDER.map(String).sort()) !== JSON.stringify(want)) throw new Error('WALK_ORDER must hold slots 1..SLOTS and m1..mMONTH_SLOTS once each');
+}
 const OUT = path.join(__dirname, '..', '..', 'test-results', 'cdhub-crawl');
 const VIEWS = [
   { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
@@ -129,7 +139,7 @@ for (const view of VIEWS) {
           dirty: (c) => /^<(button|input)[^>]*(data-look|name="look|data-house-look|data-dj-view)/.test(c.tag) || /look/i.test(c.sig.split('|')[3] || ''),
         });
     };
-    for (const slot of SLOT_ORDER) {
+    const slotWalk = (slot) => {
       test(`the hub, start screen ${slot}: every control on it and one and two taps in`, async ({ page, guard }) => {
         test.setTimeout(900_000);
         await signIn(page); await ready(page); await loaded(page);
@@ -140,9 +150,9 @@ for (const view of VIEWS) {
         const r = await walk(page, guard, all[slot - 1], all, slot !== 1);
         save('hub-' + view.name + '-' + slot, r); report(r); judge(r);
       });
-    }
+    };
     // The Dogs medicine months the Map links to, one walk each (found on the Map page, never listed here by hand).
-    for (let m = 1; m <= MONTH_SLOTS; m++) {
+    const monthWalk = (m) => {
       test(`the hub, medicine month ${m} from the Map: every control on it and one and two taps in`, async ({ page, guard }) => {
         test.setTimeout(900_000);
         await signIn(page); await ready(page); await loaded(page);
@@ -154,7 +164,8 @@ for (const view of VIEWS) {
         const r = await walk(page, guard, months[m - 1], all, true);
         save('hub-' + view.name + '-' + (SLOTS + m), r); report(r); judge(r);   // parts 17-19: the click map adds up parts 0-24
       });
-    }
+    };
+    for (const w of WALK_ORDER) { if (typeof w === 'string') monthWalk(Number(w.slice(1))); else slotWalk(w); }
 
     test('the hub: a switched-off screen\'s old address opens Main, and Sign out signs out', async ({ page }) => {
       test.setTimeout(120_000);

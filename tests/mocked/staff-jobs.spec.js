@@ -256,6 +256,42 @@ test('a litter code opens that litter\'s jobs and saves against the litter', asy
   await expect(page.locator('[data-job="socialise"]')).toHaveCount(0);
 });
 
+test('a socialisation job still gets its goal chips: soc-plan.js is fetched for it, not with the page (16 Dec 2026)', async ({ page }) => {
+  const asked = [];
+  page.on('request', (r) => { if (/\/soc-plan\.js(\?|$)/.test(r.url())) asked.push(r.url()); });
+  await setup(page, {
+    check_type: TYPES.concat([J('socialisation', 'Socialisation', 'litter', { every_days: '1' })]),
+    litter: [{ id: 'lit-1', dam_subject_id: 'dog-1' }],
+    qr_tag: TABLES.qr_tag.concat([{ tag: 'LITTAG22', kind: 'litter', ref_id: 'lit-1', active: 'true' }])
+  });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await expect(page.locator('[data-job]').first()).toBeVisible();
+  expect(asked, 'no socialisation job on this list: not fetched').toEqual([]);
+  await page.goto('cdhub/staff/#s/LITTAG22');
+  const what = page.getByRole('button', { name: 'What we did: Socialisation' });
+  await expect(what).toBeVisible();
+  expect(asked).toHaveLength(1);
+  await what.click();
+  const chips = page.locator('[data-job="socialisation"] [data-soc-goal]');
+  await expect(chips).toHaveCount(8);
+  await chips.first().click();
+  await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a plan activity saved today does not show the socialisation card as done @regression', async ({ page }) => {
+  const now = new Date().toISOString();
+  await setup(page, {
+    check_type: TYPES.concat([J('socialisation', 'Socialisation', 'litter', { every_days: '1' })]),
+    check_log: [{ id: 'clg-act', check_type_id: 'cty-socialisation', litter_id: 'lit-1', item: '[activity] Car ride', outcome: 'ok', happened_at: now, taken_at: now, taken_by: 'Staff' }],
+    litter: [{ id: 'lit-1', dam_subject_id: 'dog-1' }],
+    qr_tag: TABLES.qr_tag.concat([{ tag: 'LITTAG22', kind: 'litter', ref_id: 'lit-1', active: 'true' }])
+  });
+  await page.goto('cdhub/staff/#s/LITTAG22');
+  const card = page.locator('[data-job="socialisation"]');
+  await expect(card.getByRole('button', { name: 'Done: Socialisation' })).toBeVisible();
+  await expect(card.locator(':scope > .done-line')).toHaveCount(0);   // the activity is extra detail; today's tick is still to do
+});
+
 test('puppy weights are due by the litter\'s age from the owner\'s by-age row', async ({ page }) => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
   const ago = (n) => new Date(Date.parse(today + 'T00:00:00Z') - n * 86400000).toISOString().slice(0, 10);
@@ -686,6 +722,46 @@ test('Earlier, several days: a row per room per day, each judged and saved for i
   expect(sent[2].items.length).toBe(2);   // today's row was saved above
   sent[2].items.forEach((b) => expect(b).toMatchObject({ action: 'add_site', fields: { check_type_id: 'cty-bowls' } }));
   await expect(rows.locator('.done-line.good')).toHaveCount(3);
+});
+
+test('Earlier, several days: the row for today, with the owner default time still to come, saves now and never a future time @regression', async ({ page }) => {
+  // live 19 Dec 2026: a round entered at 11:05 with the default 12:00 was refused, "happened_at: That time is in the future."
+  await page.clock.setFixedTime(new Date('2026-12-19T11:05:00Z'));
+  const sent = await setup(page, { breeding_rule: [{ id: 'r-t', rule_key: 'job.paper_default_time', value: '12:00', effective_from: '2026-01-01', to_date: '', source: 'test' }] });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('clean');
+  await page.getByLabel('First day').fill('2026-12-18');
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('.job-row')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Done all' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].items.map((b) => b.fields.happened_at)).toEqual(['2026-12-18T12:00:00.000Z', '2026-12-19T11:05:00.000Z']);   // yesterday keeps 12:00; today is now
+});
+
+test('Earlier, several days: Done all counts only confirmed saves as Saved; a refused row stays red with its Done button @regression', async ({ page }) => {
+  const sent = await setup(page);
+  await page.route(SCRIPT, (route) => {
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.action !== 'add_many') return route.fallback();
+    sent.push(b);
+    return route.fulfill({ headers: CORS, json: { ok: true, result: { items: b.items.map((it, i) => (i === 0 ? { request_id: it.request_id, ok: true, result: { status: 'saved', id: 'clg-ok' } } : { request_id: it.request_id, ok: false, code: 'INVALID', message: 'Some details need fixing', fields: { happened_at: 'That time is in the future.' } })) } } });
+  });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('clean');
+  await page.getByLabel('First day').fill(london(new Date(Date.now() - 2 * 86400000)));
+  await page.getByLabel('Days', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Show' }).click();
+  const rows = page.locator('.job-row');
+  await expect(rows).toHaveCount(3);
+  await page.getByRole('button', { name: 'Done all' }).click();
+  await expect(page.getByText('Saved 1 of 3. Not saved: 2 (each says why).')).toBeVisible();
+  await expect(rows.locator('.done-line.good')).toHaveCount(1);
+  await expect(rows.locator('.done-line.bad')).toHaveCount(2);
+  await expect(rows.nth(1).getByRole('button', { name: /^Done:/ })).toBeEnabled();
 });
 
 test('Earlier, several days: dogs as they were on each day, and a job group enters every job in it', async ({ page }) => {
@@ -1321,4 +1397,83 @@ test('Earlier, several days: an isolation job with no room list lists only the i
   await page.getByLabel('Job').selectOption('clean');   // a room job with no isolation key: every room, as before
   await page.getByRole('button', { name: 'Show' }).click();
   await expect(rows).toHaveCount(2);
+});
+
+/* 1.5.89: a Not needed and its Undo (a later row, outcome needed, note_for_id the marker) both drop out of today's
+   lines, so the card is back to not done and a tap saves again. Not needed alone shows "Not needed", never Done. */
+test('@regression a Not needed undone today leaves the job card not done, and Done saves again', async ({ page }) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const nn = { id: 'clg-nn', check_type_id: 'cty-nails', subject_id: 'dog-1', outcome: 'not_needed', taken_at: today + 'T09:00:00Z' };
+  const undo = { id: 'clg-undo', check_type_id: 'cty-nails', subject_id: 'dog-1', outcome: 'needed', note_for_id: 'clg-nn', taken_at: today + 'T09:05:00Z' };
+  const sent = await setup(page, { check_log: [nn, undo] });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await page.locator('[data-group="Grooming"]').click();
+  const card = page.locator('[data-job="nails"]');
+  await expect(page.getByRole('button', { name: 'Done: Nails' })).not.toHaveClass(/is-done/);
+  await expect(card.locator('.done-line')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Done: Nails' }).click();
+  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  expect(sent.filter((b) => b.table === 'check_log')).toHaveLength(1);
+});
+
+// Bugbot on PR 1444: on the staff page a health check waiting for approval handed its photo to a sender that linked at once
+// with no row id, while the panel said the photo was kept. The photo now waits in this page's photo outbox for that row.
+test('Check one dog on the staff page: a check waiting for approval keeps its photo waiting and joins the row once approved @regression', async ({ page }) => {
+  const job = J('health_check_all', 'Health check: all dogs', 'none', { every_days: '1', site_scope: 'per_dog', not_in_areas: 'none' });
+  const logs = [];
+  const sent = await setup(page, { check_type: TYPES.concat([job]), check_log: logs });
+  await page.route(SCRIPT, (route) => {   // the check goes to the owner's approvals
+    const b = route.request().method() === 'POST' ? JSON.parse(route.request().postData()) : {};
+    if (b.table === 'check_log' && b.action === 'add_site') { sent.push(b); return route.fulfill({ headers: CORS, json: { ok: true, result: { status: 'queued', id: 'clg-q', pending_id: 'pnd-1' } } }); }
+    return route.fallback();
+  });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  const card = page.locator('[data-job="health_check_all"]');
+  await card.getByRole('button', { name: 'Check one dog: health check' }).click();
+  await card.getByRole('combobox', { name: 'Dog to check' }).selectOption('dog-1');
+  await card.getByRole('button', { name: 'Open the check' }).click();
+  const p = page.locator('.hck[data-k="health-check"]');
+  await p.locator('[data-hck-flag]').click();
+  await p.locator('[data-hck-pt="eyes"]').uncheck();
+  await p.locator('[data-hck-note]').fill('Runny left eye.');
+  await p.locator('[data-k="hck-photo"] input[data-hck-file]').first().setInputFiles({ name: 'eye.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await p.locator('[data-hck-save]').click();
+  await expect(p.locator('[data-hck-msg]')).toHaveText('Sent, waiting for approval. Photo waiting to send (kept on this device).');
+  await page.waitForTimeout(500);
+  expect(sent.filter((b) => b.action === 'link_add' || b.action === 'file_add')).toEqual([]);   // no link to a row not yet in the records
+  logs.push({ id: 'clg-q', check_type_id: 'cty-health_check_all', outcome: 'ok', taken_at: new Date().toISOString() });   // the owner approves
+  await page.evaluate(() => { const b = BLDPhotoOutbox.shared(); b.jobs().forEach((j) => { j.checkedAt = 0; }); return b.run(); });
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length, { timeout: 15000 }).toBe(1);
+  expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-q', role: 'evidence' });
+});
+
+// Not needed on the staff page (19 Dec 2026, overseer): a dog marked not needed today never shows a done tick, but its own
+// "Not needed" marker; and in Earlier, several days, a day whose not needed was undone is open again.
+test('a whole-site dog job: a dog marked not needed today shows its Not needed marker, never a done tick @regression', async ({ page }) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  await setup(page, { check_log: [{ id: 'clg-nn', check_type_id: 'cty-walk', subject_id: 'dog-1', outcome: 'not_needed', how_recorded: 'site_tap', taken_at: today + 'T09:00:00Z' }] });
+  await page.goto('cdhub/staff/#s/ROOMTAG2');
+  const card = page.locator('[data-job="walk"]');
+  await expect(card.locator('[data-nn]')).toHaveText('Not needed');
+  await expect(card.locator('.dog-done svg')).toHaveCount(0);
+});
+
+test('Earlier, several days: a day whose not needed was undone is open again, and Done all saves it @regression', async ({ page }) => {
+  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  const sent = await setup(page, { check_log: [
+    { id: 'clg-nn', check_type_id: 'cty-clean', area_id: 'area-1', outcome: 'not_needed', happened_at: day(1) + 'T09:00:00Z', taken_at: day(1) + 'T09:00:00Z' },
+    { id: 'clg-un', check_type_id: 'cty-clean', area_id: 'area-1', outcome: 'needed', note_for_id: 'clg-nn', happened_at: day(1) + 'T09:00:00Z', taken_at: day(1) + 'T09:05:00Z' }] });
+  await page.goto('cdhub/staff/#s/SITETAG2');
+  await page.getByRole('button', { name: 'Earlier: several days' }).click();
+  await page.getByLabel('Job').selectOption('clean');
+  await page.getByLabel('First day').fill(day(1));
+  await page.getByLabel('Days', { exact: true }).selectOption('1');
+  await page.getByRole('button', { name: 'Show' }).click();
+  const rows = page.locator('.job-row');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.locator('.done-line')).toHaveCount(0);   // not shown as recorded
+  await page.getByRole('button', { name: 'Done all' }).click();
+  await expect.poll(() => sent.length).toBe(1);
 });

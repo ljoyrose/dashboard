@@ -49,18 +49,21 @@ function lockHeld_() {
   } catch (e) { return null; }
 }
 
+var LOCK_DEPTH_ = 0;
 function withLock_(fn, noteAs) {
   var lock = LockService.getScriptLock();
   try { lock.waitLock(BLD.LIMITS.LOCK_WAIT_MS); }
   catch (e) { throw err_('BUSY', 'Someone else is saving right now. Wait a moment and press save again.'); }
   // 1.5.69 (WRITE MARKS ON KEPT COPIES, Store.gs): the files written inside are marked again before the lock is released
-  var wrote = WROTE_, puts = LOCK_PUTS_, t0 = LOCK_T0_, noted = LOCK_NOTED_;
+  var wrote = WROTE_, puts = LOCK_PUTS_, t0 = LOCK_T0_, noted = LOCK_NOTED_, outer = !LOCK_DEPTH_++;
   WROTE_ = {}; LOCK_PUTS_ = {}; LOCK_T0_ = Date.now(); LOCK_NOTED_ = false;
   if (noteAs) lockNote_(noteAs, 0);
   try { return fn(); } finally {
     try { store_marksAfterWrite_(); } catch (e) { /* the before-write mark stands */ }
     if (LOCK_NOTED_) { try { CacheService.getScriptCache().remove(LOCK_HELD_KEY_); } catch (e) { /* only a help */ } }
     WROTE_ = wrote; LOCK_PUTS_ = puts; LOCK_T0_ = t0; LOCK_NOTED_ = noted;
+    if (outer) timingInLock_();   // 1.5.97 (Web.gs NO TIMING LOST): this save's timing place, while the lock is still held
+    LOCK_DEPTH_--;
     lock.releaseLock();
   }
 }
@@ -138,15 +141,27 @@ function loadPending_() {
   return p;
 }
 
+// LAST ROWS FOR AN EVENT (1.5.95, overseer; TEST drill on 1.5.87: an owner correction spent 4.5 s in delete_original,
+// two of its parts reading the WHOLE approvals log, every payload, only to add one event row each, inside the lock). An
+// event is appended through the log's last rows (a Sheet; a CSV log is still read whole), the same append checks as
+// before. Timed: pending_event (every event of the save, summed).
 function appendPendingEvent_(ev) {
-  var p = loadPending_();
+  var t0 = Date.now();
+  try {
+  var p = store_readTail_(BLD.PENDING_FILE, BLD.LIMITS.SAVE_TAIL_ROWS, []);
+  if (!sameHeader_(p.header, BLD.PENDING_COLUMNS)) {
+    throw err_('HEADER_MISMATCH', BLD.PENDING_FILE + ' does not have the columns the save system expects, so nothing was saved.');
+  }
   var full = {};
   BLD.PENDING_COLUMNS.forEach(function (c) { full[c] = ev[c] === undefined ? '' : ev[c]; });
   store_append_(BLD.PENDING_FILE, BLD.PENDING_COLUMNS, rowValues_(BLD.PENDING_COLUMNS, full), p);
+  } finally { timing_('pending_event', Date.now() - t0); }
   // 6 Dec 2026: anything queued, approved or failed for the occupancy file may be a waiting room move, so the next
   // save runs the pass (Web.gs ROOM MOVES ONLY WHEN SOME WAIT). Clearing more often than needed only costs one pass.
   if (TABLES.occupancy && full.target_file === TABLES.occupancy.file && ['queued', 'approved', 'apply_failed'].indexOf(full.event) >= 0) {
     try { CacheService.getScriptCache().remove(MOVES_NONE_KEY_); } catch (e) { /* the 15-minute mark still runs out */ }
+    // 1.5.103 R1: this write also changed the queue's write mark, which the 6-hour mark must match, so the next save
+    // looks even if this remove is lost
   }
 }
 
@@ -713,6 +728,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
   if (!session) {
     read = appendRead_(spec, { action: 'add', fields: fields }, nowMs);
     if (!sameHeader_(read.target.header, spec.columns)) {
+      store_headSuspect_(read.target);   // 1.5.103
       throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
     }
     pool = dupRows_(read);
@@ -778,7 +794,13 @@ function optionalCols_(spec) { return (spec.requestIdCol ? [spec.requestIdCol] :
 // save lock, ran for minutes and 13 other saves got BUSY): a correction on a fastAppend table reads the last rows plus
 // only id, tenant_id and corrects_id of every row, which is all its checks need.
 var CORRECT_COLS_ = ['id', 'tenant_id', 'corrects_id'];
+// 1.5.103 (Store.gs HEADER KEPT 6 HOURS): an add to a table whose header is kept reads it from the kept copy
 function appendRead_(spec, req, nowMs) {
+  var was = HEAD_KEEP_;
+  HEAD_KEEP_ = !!(spec && req && req.action === 'add' && store_headKeepTitles_().indexOf(spec.file) >= 0);
+  try { return appendReadParts_(spec, req, nowMs); } finally { HEAD_KEEP_ = was; }
+}
+function appendReadParts_(spec, req, nowMs) {
   if (spec.fastAppend && req && req.action === 'correct' && !spec.checkAgainst) {
     // CORRECTION, LAST ROWS FIRST (1.5.84, overseer; live 16 Dec 14:44-14:48Z: re-ticking a site as dogs came back is a
     // correction of the earlier tick, and each read id, tenant and corrects_id of all 13,700 rows, in_full_cols 4-5.4 s).
@@ -936,6 +958,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   }
   var hasReq = !!spec.requestIdCol && cols.indexOf(spec.requestIdCol) >= 0;
   if (!sameHeader_(target.header, cols)) {
+    store_headSuspect_(target);   // 1.5.103: a kept header is dropped with the refusal
     throw err_('HEADER_MISMATCH', spec.file + ' does not have the columns the save system expects, so nothing was saved. ' + OwnerName_() + ' needs to check the file header.');
   }
   var all = target.tail && !tailOnly ? fastRecords_(target) : target.records;   // every row (only the checked columns after a fast read), or the last rows in full
@@ -1000,8 +1023,9 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
         errors.corrects_id = 'That row already has a correction saved or waiting. Correct the newer one instead.';
       }
     }
-    if (!(spec.correctReasonOptional && reason === '') && (reason.length < 3 || reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason))) {
-      errors.reason = 'Say briefly why it needs correcting (3 to 500 characters, one line).';
+    // A reason is optional on every correction (the owner 17 Dec 2026: "save is done without a reason"); one given is checked.
+    if (reason !== '' && (reason.length > BLD.LIMITS.MAX_TEXT_CHARS || CONTROL_RE_.test(reason))) {
+      errors.reason = 'Keep the reason to one line of at most 500 characters.';
     }
   }
 
@@ -1083,6 +1107,8 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     if (form) out.answers = form.answers.length;
     if (qr) out.qr = qr.qr;
     if (ownerDirect) { out.corrects_id = correctsId; if (original) out.original = original; }
+    if (ownerDirect && correctsId) out.links_copied = linkCopyOnCorrect_(spec.key, correctsId, rowId, who, now);   // 1.5.98
+    if (out.links_copied < 0) out.photo_note = LINK_COPY_NOTE_;   // never silent (19 Dec 2026)
     return out;
   }
 
@@ -1175,7 +1201,17 @@ function sinkPendingList_() {
 // waiting: how many room moves the pass found waiting (0 lets doPost skip the pass for MOVES_NONE_S_), or null when it
 // could not look (saving off, the table off, the queue unreadable), so no skip mark is left. A move dated later (moved_in
 // in the future) is applied by the same pass, as before: there is no due time, so it never waits behind the mark.
-var MOVES_NONE_KEY_ = 'moves:none', MOVES_NONE_S_ = 900;
+// 19 Dec 2026 (owner): allowed: a hand-typed approvals-queue row may be applied up to 6 h late; app-queued moves are seen on the next save.
+// 1.5.103 R1 (18 Dec 2026; allowed by the owner 19 Dec 2026): the mark lasts 6 hours (was 900 s) and its value is the approvals
+// queue's write mark ('lkgen:' + BLD.PENDING_FILE) as it was before the pass read the queue. A save skips the pass only
+// while the two match (Web.gs), so any write by this script to the queue (every write sets that mark, Store.gs WRITE
+// MARKS) makes the next save look. A row added to the queue BY HAND changes no mark: it is picked up within 6 hours
+// (was 15 minutes) of the last look, or on the next save after any script write to the queue.
+var MOVES_NONE_KEY_ = 'moves:none', MOVES_NONE_S_ = 21600;
+function movesGenKey_() { return 'lkgen:' + BLD.PENDING_FILE; }
+// 1.5.103 (review 19 Dec 2026): a write mark is set before a write and again ('w' first) once it is done, before the lock
+// is released. A look that read a before-write mark may have read the queue before the row landed, so it leaves no mark.
+function movesMarkDone_(gen) { return gen === '0' || String(gen).charAt(0) === 'w'; }
 function applyWaitingOccupancyMoves_() {
   if (!saveEnabled_()) return { applied: 0, waiting: null };
   var spec = TABLES.occupancy;
@@ -1183,7 +1219,16 @@ function applyWaitingOccupancyMoves_() {
   var p;
   try { p = loadPending_(); } catch (e) { return { applied: 0, waiting: null }; }
   if (!p || !p.records) return { applied: 0, waiting: null };
-  var st = pendingState_(p.records), n = 0, ids = [], k;
+  var ids = waitingMoveIds_(p, spec), n = 0;
+  ids.forEach(function (id) {
+    try { sinkDecide_(id, 'approve', '', 'script:apply-direct-occupancy'); n++; }
+    catch (e) { Logger.log('applyWaitingOccupancyMoves_ skipped ' + id + ': ' + (e.userMessage || e.message || e)); }
+  });
+  return { applied: n, waiting: ids.length };
+}
+/** The pending ids of the room moves waiting in the queue `p` that the pass applies (none is applied here). */
+function waitingMoveIds_(p, spec) {
+  var st = pendingState_(p.records), ids = [], k;
   for (k in st) if (Object.prototype.hasOwnProperty.call(st, k)) {
     var s = st[k];
     if (!s.waiting || !s.queued) continue;
@@ -1196,11 +1241,27 @@ function applyWaitingOccupancyMoves_() {
     if (!row || String(row.off_site_kind || '') || !String(row.area_id || '')) continue;
     ids.push(k);
   }
-  ids.forEach(function (id) {
-    try { sinkDecide_(id, 'approve', '', 'script:apply-direct-occupancy'); n++; }
-    catch (e) { Logger.log('applyWaitingOccupancyMoves_ skipped ' + id + ': ' + (e.userMessage || e.message || e)); }
-  });
-  return { applied: n, waiting: ids.length };
+  return ids;
+}
+/* 1.5.103 R2 (18 Dec 2026; allowed by the owner 19 Dec 2026): the warm-up (Admin.gs 9) and the hourly file check (Admin.gs 10) look at
+ * the queue WITHOUT applying anything (no lock, no write) and leave the 6-hour nothing-waits mark, holding the queue's
+ * write mark as it was before the look, when no room move waits; so the first save of the morning skips the pass. When
+ * the mark is there and current it is left alone and the queue is not read (it is never renewed without a read, so a row
+ * added by hand still waits at most 6 hours). A waiting move is left for the next save's pass, which applies it.
+ * Returns { waiting, read } (numbers only), or null when it could not look (saving off, the table off, no queue). */
+function movesLook_() {
+  var c = CacheService.getScriptCache(), gk = movesGenKey_();
+  var got = c.getAll([MOVES_NONE_KEY_, gk]) || {}, gen = got[gk] || '0';
+  if (got[MOVES_NONE_KEY_] != null && got[MOVES_NONE_KEY_] === gen) return { waiting: 0, read: 0 };
+  if (!saveEnabled_()) return null;
+  var spec = TABLES.occupancy;
+  if (!spec || !tableOn_(spec)) return null;
+  var p;
+  try { p = loadPending_(); } catch (e) { return null; }
+  if (!p || !p.records) return null;
+  var ids = waitingMoveIds_(p, spec);
+  if (!ids.length && movesMarkDone_(gen)) c.put(MOVES_NONE_KEY_, gen, MOVES_NONE_S_);
+  return { waiting: ids.length, read: 1 };
 }
 
 /** Approve or reject one queued item. Approval writes the row to the real table. */
@@ -1268,6 +1329,8 @@ function sinkDecide_(pendingId, decision, note, adminEmail) {
     appendPendingEvent_(merge_(base, { event_id: newId_('evt', now), event: 'applied', at: londonIso_(now), by: adminEmail, role: 'OWNER', note: note, result: alreadyThere ? 'already present' : 'written' }));
     var out = { status: 'applied', pending_id: pendingId, id: row.id, file: spec.file };
     if (q.kind === 'correction' && spec.deleteOnCorrect) out.original = deleteCorrected_(spec, q, row, tenant, base, adminEmail, now);
+    if (q.kind === 'correction' && q.corrects_id) out.links_copied = linkCopyOnCorrect_(spec.key, q.corrects_id, row.id, { who: adminEmail, id: adminEmail }, now);   // 1.5.98
+    if (out.links_copied < 0) out.photo_note = LINK_COPY_NOTE_;
     return out;
   });
 }

@@ -157,7 +157,7 @@ test.describe('CD Hub: The round controls', () => {
     await expect(page.locator('h2').first()).toHaveText('The round');
     await expect(page.locator('.card[data-area="area-1"]')).toContainText('1. Test Cabin A');
     await expect(page.locator('.card[data-area="area-1"]')).toContainText('here');
-    await expect(page.getByRole('link', { name: 'Temperature history' })).toHaveAttribute('href', './history.html');
+    await expect(page.locator('#main a[href="./history.html"]')).toHaveText('Temperature history');   // all rooms
 
     await page.locator('#rdate').fill('2026-01-15');
     await page.locator('#rdate').dispatchEvent('change');
@@ -174,7 +174,7 @@ test.describe('CD Hub: The round controls', () => {
     const amMsg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
     await amMin.fill('12.34');
     await amMin.blur();
-    await expect(amMsg.locator('.tsay')).toHaveText('1 decimal place only, e.g. 18.5');
+    await expect(amMsg.locator('.tsay')).toHaveText('Min: 1 decimal place only, e.g. 18.5');   // names its box (17 Dec 2026)
     await amMin.fill('18.2');
     await amMin.blur();
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12.4');
@@ -198,7 +198,8 @@ test.describe('CD Hub: The round controls', () => {
     await expect(page.locator('.rsave[data-area="area-1"]')).toHaveText('Not saved: no connection. Try again.');
     await expect(flap).toHaveValue('free');
 
-    await page.locator('[data-move-dog="sub-test-dog-1"]').click();
+    await page.locator('[data-over-move="area-1"]').click();   // Move… on the room, then the dog (the name opens the card, 20 Dec 2026)
+    await page.locator('[data-move-panel] [data-move-dog="sub-test-dog-1"]').click();
     const mv = page.locator('[data-move-panel]');
     await expect(mv).toBeVisible();
     await expect(mv.locator('[data-move-to="area-1"]')).toHaveCount(0);
@@ -253,7 +254,7 @@ test.describe('CD Hub: The round controls', () => {
     await page.route(/https:\/\/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export\?/, (route) =>
       route.fulfill({ status: 200, contentType: 'text/csv', body: 'on_date,reading_kind,max_temp,min_temp\n2026-01-15,sample,12.0,4.0\n' }));
     await page.clock.resume();   // the history page waits on timers; a paused clock leaves it on 'Getting temperatures'
-    await page.getByRole('link', { name: 'Temperature history' }).click();
+    await page.locator('#main a[href="./history.html"]').click();
     await expect(page).toHaveURL(/history\.html/);
     await expect(page.getByRole('link', { name: 'Back to the round' })).toBeVisible();
     await page.getByRole('link', { name: 'Back to the round' }).click();

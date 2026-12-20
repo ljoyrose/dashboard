@@ -15,26 +15,60 @@
 
   var HOW = { scanned: 'opened from tag', tapped: 'tapped', typed: 'typed', site_tap: 'whole-site tap', paper: 'entered earlier', bulk: 'entered earlier (several days)', import: 'imported' };
   var OUTCOME = { ok: 'done', concern: 'concern', not_done: 'not done', recorded: 'recorded', note: 'note', part_done: 'part done' };
-  var memo = null;
+  /* 17 Dec 2026 (Compliance opened slowly on a device: the jobs-due count ran four times before the page showed, one remembered
+     count was pushed out by the next caller, and Home's late lines asked each dog again for every late job). Each set of rows
+     is counted once: its key is the hub's build number (v.built, CD._built), the day, and the sizes and contents the count reads
+     (as before, so a save that adds a row without a rebuild still counts again). The log is read once for all targets
+     (BLDDue.prepare) and each target's answer is kept with that key. The last few sets are kept. */
+  var memos = [], keys = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function mix(rows) { var n = 0; (rows || []).forEach(function (r, i) { n = (n + i + String(r.performed_on || r.given_on || r.fitted_on || r.moved_in || r.moved_out || r.state || r.from_date || r.value || '').length * 13) % 1000003; }); return n; }
+  function sizes(v) {
+    var r = v.records || {};
+    return [v.logs, v.types, v.settings, v.rules, v.visits, v.occupancy, v.statuses].concat(Object.keys(r).map(function (x) { return r[x]; })).map(function (a) { return (a || []).length; }).join();
+  }
+  function keyOf(v) {
+    var had = keys && keys.get(v), n = sizes(v), k;
+    if (had && had.n === n) return had.k;   // the same view asked again: worked out once, unless a row was added to it since
+    var litters = v.litters || [], recN = v.records ? Object.keys(v.records).map(function (x) { return x + ':' + ((v.records[x] || []).length) + ':' + mix(v.records[x]); }).join(',') : '';
+    k = (v.built || '') + '|' + v.today + '|' + (v.visits || []).length + '|' + (v.rules || []).length + ':' + mix(v.rules) + '|' + (v.links || []).length + '|' + (v.logs || []).length + '|' + JSON.stringify(v.types || [])
+      + '|' + JSON.stringify(v.settings || []) + '|' + (v.dogs || []).length + '|' + (v.subjects || []).length + '|' + (v.occupancy || []).length + ':' + mix(v.occupancy) + '|' + (v.statuses || []).length + ':' + mix(v.statuses)
+      + '|' + recN + '|' + JSON.stringify(v.areas || []) + '|' + litters.map(function (l) { return l.id + ':' + (l.dob || l.born_on || l.born || ''); }).join(',');
+    if (keys && v && typeof v === 'object') keys.set(v, { k: k, n: n });
+    return k;
+  }
+  function memoOf(v) {
+    var key = keyOf(v);
+    for (var i = 0; i < memos.length; i++) if (memos[i].key === key) return memos[i];
+    var m = { key: key, v: v, ft: {} };
+    memos.unshift(m);
+    if (memos.length > 4) memos.pop();
+    return m;
+  }
+  /* one target's jobs (BLDDue.forTarget), worked out once for each set of rows */
+  function jobsOf(v, target) {
+    var m = memoOf(v), w = m.v, k = JSON.stringify(target), o = dueOpts(w);
+    if (Object.prototype.hasOwnProperty.call(m.ft, k)) return m.ft[k];
+    if (Due.prepare) o.prep = m.prep = m.prep || Due.prepare(w.types, w.logs, w.today, w.visits || [], o);
+    return (m.ft[k] = Due.forTarget(w.types, w.logs, target, w.today, w.visits || [], o));
+  }
 
   /** One line per job in force: how many of its dogs or rooms are late, due or fine, and when it was last done. */
   function summary(v) {
+    var memo = memoOf(v);
+    if (memo.rows) return memo.rows;
+    v = memo.v;
     var litters = v.litters || [];   // only the litters the caller counts as current (a row decides; none = no litter jobs counted)
-    function mix(rows) { var n = 0; (rows || []).forEach(function (r, i) { n = (n + i + String(r.performed_on || r.given_on || r.fitted_on || r.moved_in || r.moved_out || r.state || r.from_date || r.value || '').length * 13) % 1000003; }); return n; }
-    var recN = v.records ? Object.keys(v.records).map(function (k) { return k + ':' + ((v.records[k] || []).length) + ':' + mix(v.records[k]); }).join(',') : '';
-    var key = v.today + '|' + (v.visits || []).length + '|' + (v.rules || []).length + '|' + (v.links || []).length + '|' + v.logs.length + '|' + v.types.map(function (t) { return t.id; }).join(',') + '|' + (v.dogs || []).length + '|' + (v.subjects || []).length + '|' + (v.occupancy || []).length + ':' + mix(v.occupancy) + '|' + (v.statuses || []).length + ':' + mix(v.statuses) + '|' + recN + '|' + v.areas.length + '|' + litters.map(function (l) { return l.id; }).join(',');
-    if (memo && memo.key === key) return memo.rows;
     var rows = {}, perDog = {};
     v.types.forEach(function (t) { if (Due.perDogRoom(t)) perDog[t.type_key] = true; });
     function add(targets, logs) {
       targets.forEach(function (t) {
-        Due.forTarget(v.types, logs, t, v.today, v.visits, dueOpts(v)).forEach(function (j) {
+        jobsOf(v, t).forEach(function (j) {
           if (t.area_id && perDog[j.type_key]) return;   // counted dog by dog instead
           var r = rows[j.type_key] = rows[j.type_key] || { key: j.type_key, label: j.label, late: 0, due: 0, ok: 0, as_needed: 0, last_done: '' };
           if (j.status === 'late') r.late++;
           else if (j.status === 'today' || j.status === 'never') r.due++;
-          else r[j.status]++;
-          if (j.last_done > r.last_done) r.last_done = j.last_done;
+          else if (j.nn) r.nn = 1; else r[j.status]++;   // not needed
+          if (!j.nn && j.last_done > r.last_done) r.last_done = j.last_done;
         });
       });
     }
@@ -50,7 +84,8 @@
     v.types.forEach(function (t) { if (!keyOf[t.id]) keyOf[t.id] = t.type_key; });
     v.logs.forEach(function (l) {
       var k = keyOf[l.check_type_id], d = Due.londonDate(l.happened_at || l.taken_at);
-      if (!k || !d || d > v.today || l.outcome === 'note' || l.outcome === 'not_done' || l.outcome === 'part_done') return;
+      if (!k || !d || d > v.today || /^(note|not_done|part_done|(not_)?needed)$/.test(l.outcome)) return;
+      if (String(l.item || '').indexOf('[activity] ') === 0) return;   // a plan activity is not the job's own tick (as in due.js)
       if (!lastOf[k] || d > lastOf[k]) lastOf[k] = d;
     });
     function ownLast(t) {
@@ -74,7 +109,7 @@
     var list = inForce.map(function (t) {
       return Object.assign(rows[t.type_key], { sop: t.sop || '', source: t.source || '', every_days: Due.everyDays(t.every_days), frequency: String(t.frequency || '').trim() });
     }).sort(function (a, b) { return String(a.sop).localeCompare(String(b.sop)) || String(a.label).localeCompare(String(b.label)); });
-    memo = { key: key, rows: list };
+    memo.rows = list;
     return list;
   }
 
@@ -245,7 +280,7 @@
   function needsRecord(r) {
     if (!r || r.none_now === 'no_litter') return false;
     if (r.due || r.late) return true;
-    return !r.last_done;
+    return !r.last_done && !r.nn;
   }
   function openJob(j) {
     if (!j) return false;
@@ -268,7 +303,7 @@
   function dogSince(v, d) { return d.since || (v.occupancy && Due.arrivedOn ? Due.arrivedOn(d, v.occupancy) : ''); }
   function dogOne(v, d) { return { id: d.id, area_id: d.area_id || d.areaId || '', groups: dogGroups(v, d), dob: d.dob || '', kind: d.kind || '', since: dogSince(v, d) }; }
   function jobFor(v, target, key) {
-    var list = Due.forTarget(v.types, v.logs, target, v.today, v.visits || [], dueOpts(v));
+    var list = jobsOf(v, target);
     for (var i = 0; i < list.length; i++) if (list[i].type_key === key) return list[i];
     return null;
   }
@@ -318,9 +353,12 @@
    * late counts the late targets only (not due today, not never-recorded-but-not-yet-late); a whole-site job about dogs counts its late dogs.
    */
   function lateJobs(v) {
+    var m = memoOf(v);
+    if (m.late) return (lastLate = m.late);
+    v = m.v;
     var byKey = {};
     Due.jobsInForce(v.types, v.today).forEach(function (t) { byKey[t.type_key] = t; });
-    return summary(v).map(function (r) {
+    var out = summary(v).map(function (r) {
       var t = byKey[r.key];
       if (!t || !(r.every_days > 1)) return null;
       var kind = Due.perDogSite(t) || Due.perDogRoom(t) || t.target === 'dog' ? 'dog' : t.target === 'area' ? 'room' : t.target === 'litter' ? 'litter' : t.target === 'either' ? 'mixed' : 'site';
@@ -340,6 +378,25 @@
       }
       return n > 0 ? { key: r.key, label: r.label, every_days: r.every_days, frequency: r.frequency, late: n, kind: kind, names: names, sop: r.sop || '' } : null;
     }).filter(Boolean).sort(function (a, b) { return b.late - a.late || String(a.label).localeCompare(String(b.label)); });
+    return (lastLate = m.late = out);
+  }
+  /* The late lines for the tab and chip counts while another page opens (17 Dec 2026): the last count at once, and the count
+     for the rows now once the page has painted; then() draws the counts again when they changed. */
+  var lastLate = null, soonAsked = false;
+  function lateSoon(getV, then) {
+    if (!soonAsked) {
+      soonAsked = true;
+      var run = function () {
+        if (!soonAsked) return;
+        soonAsked = false;
+        var was = lastLate, now;
+        try { now = lateJobs(getV()); } catch (e) { return; }
+        if (JSON.stringify(now) !== JSON.stringify(was)) then();
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { setTimeout(run, 0); });
+      setTimeout(run, 400);
+    }
+    return lastLate || [];
   }
   /**
    * Dogs, rooms or litters this job can be recorded against, including ones already done.
@@ -353,7 +410,7 @@
       if (Due.perDogSite(t)) target = { dogs: [dogOne(v, d)] };
       var j = jobFor(v, target, t.type_key);
       if (!j) return null;
-      return { kind: 'dog', id: d.id, area_id: d.area_id || d.areaId || '', label: d.name || d.label || d.id, due: openJob(j), late: j.status === 'late' };
+      return { kind: 'dog', id: d.id, area_id: d.area_id || d.areaId || '', label: d.name || d.label || d.id, due: openJob(j), late: j.status === 'late', nn: j.nn };
     }
     if (Due.perDogSite(t)) {
       var covered = {}, out = [];
@@ -368,21 +425,21 @@
       return areas.map(function (a) {
         var j = jobFor(v, areaTarget(a, dogs), t.type_key);
         if (!j) return null;
-        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late' };
+        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late', nn: j.nn };
       }).filter(Boolean);
     }
     if (t.target === 'either') {
       return dogs.map(dogItem).filter(Boolean).concat(areas.map(function (a) {
         var j = jobFor(v, areaTarget(a, dogs), t.type_key);
         if (!j) return null;
-        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late' };
+        return { kind: 'area', id: a.id, label: a.code || a.name || a.label || a.id, due: openJob(j), late: j.status === 'late', nn: j.nn };
       }).filter(Boolean));
     }
     if (t.target === 'litter') {
       return litters.map(function (l) {
         var j = jobFor(v, { litter_id: l.id, born: l.dob || l.born_on || l.born || '' }, t.type_key);
         if (!j) return null;
-        return { kind: 'litter', id: l.id, label: l.name || l.label || 'Litter', due: openJob(j), late: j.status === 'late' };
+        return { kind: 'litter', id: l.id, label: l.name || l.label || 'Litter', due: openJob(j), late: j.status === 'late', nn: j.nn };
       }).filter(Boolean);
     }
     if (t.target === 'none') {
@@ -527,6 +584,7 @@
     }
     return plan;
   }
+  function socBox(e, t) { return typeof BLDSocPlan !== 'undefined' ? BLDSocPlan.optionalHtml(e, t.type_key) : ''; }   // '' for any other job
   function recordFields(e, t, prefix, noAmount) {
     prefix = prefix || 'sop';
     var h = '';
@@ -561,7 +619,7 @@
     if (items.length || asks) {
       var pre = !Due.perDogSite(t);
       var perAmt = yes(t.asks_amount) && items.length > 1 ? { attr: 'data-job-amount-for', unit: t.amount_unit || '' } : null;
-      pick = '<div data-job-pick="' + e(row.key) + '" hidden>' + choiceHtml(e, 'data-job-tick', 'data-job-all', row.key, items, function (p) { return pre && p.due; }, perAmt) + recordFields(e, t, 'job', !!perAmt) + '</div>';
+      pick = '<div data-job-pick="' + e(row.key) + '" hidden>' + choiceHtml(e, 'data-job-tick', 'data-job-all', row.key, items, function (p) { return pre && p.due; }, perAmt) + recordFields(e, t, 'job', !!perAmt) + socBox(e, t) + '</div>';
     }
     var flash = v.doneNote && v.doneNote.key === row.key ? (v.doneNote.html || '') : '';
     return '<div class="frow" data-job-box="' + e(row.key) + '">' + dayInput(e, 'data-job-day', row.key, v.today, row.label)
@@ -602,10 +660,10 @@
     var own = {};
     if (done.length) {
       var ids = {}; (v.types || []).forEach(function (x) { if (x.type_key === t.type_key) ids[x.id] = 1; });
-      (v.logs || []).forEach(function (l) { if (ids[l.check_type_id]) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
+      (v.logs || []).forEach(function (l) { if (ids[l.check_type_id] && String(l.item || '').indexOf('[activity] ') !== 0) own[l.subject_id || l.area_id || l.litter_id || ''] = 1; });
     }
     var doneRows = done.map(function (p) {
-      var how = own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;
+      var how = p.nn ? 'not needed' : own[p.id] ? '\u2713 done' : '\u2713 via all ' + sp().many;
       return '<label class="dcs-row sop-done" data-sop-row><input type="checkbox" checked disabled data-sop-was="' + e(row.key) + '"> ' + e(p.label) + ' <span class="mut" data-sop-how>' + how + '</span></label>';
     }).join('');
     var ticks = many ? items.map(function (p) {
@@ -618,7 +676,7 @@
     if (many) ticks = bar + '<div class="sop-ticks" data-sop-ticks="' + e(row.key) + '">' + ticks + doneRows + '</div>';
     var one = many ? '' : ' data-one-kind="' + e(items[0].kind) + '" data-one-id="' + e(items[0].id || '') + '"' + (items[0].area_id ? ' data-one-area="' + e(items[0].area_id) + '"' : '');
     var who = (!many && items[0].kind !== 'site') ? '<span class="mut">' + e(items[0].label) + '</span>' : '';
-    return '<div data-sop-record="' + e(row.key) + '"' + one + '>' + ticks + who + recordFields(e, t, 'sop', !!perAmt)
+    return '<div data-sop-record="' + e(row.key) + '"' + one + '>' + ticks + who + recordFields(e, t, 'sop', !!perAmt) + socBox(e, t)
       + '<div class="frow">' + day + '<button type="button" class="btn" data-sop-save="' + e(row.key) + '">' + e(text) + '</button>'
       + '<span class="mut sop-msg" data-sop-msg="' + e(row.key) + '" role="status"></span></div>'
       + (v.evPick ? v.evPick(row.key) : '') + (v.sopPics ? picsHtml(v, row.key) : '') + '</div>';
@@ -661,16 +719,35 @@
     }).join('') + '</div>';
   }
 
-  function historyHtml(v, target, icon) {
-    var e = v.esc, rows = history(v, target), shown = rows.slice(0, 30);
-    return '<details class="dcs" data-history="' + e(target.litter_id || target.subject_id || target.area_id) + '"><summary>' + icon + '<span class="dcs-label">'
-      + (rows.length ? '<b>' + rows.length + '</b> job record' + (rows.length === 1 ? '' : 's') : '<span class="mut">no job records</span>') + '</span></summary><div class="dcs-bd">'
-      + (shown.length ? shown.map(function (r) {
-        return '<div class="dcs-row"><span class="mut">' + e(v.dmy(Due.londonDate(r.at) || String(r.at).slice(0, 10))) + '</span><b>' + e(r.label) + '</b>' + (r.outcome === 'ok' ? '' : '<span class="pill">' + e(OUTCOME[r.outcome] || r.outcome) + '</span>')
-          + [r.item, r.amount, r.note, r.by, howLabel(v, r.how, Due.londonDate(r.at) || String(r.at).slice(0, 10)), r.part, r.noTime && showLate(v, Due.londonDate(r.at) || String(r.at).slice(0, 10)) ? 'time not given' : ''].filter(Boolean).map(function (x) { return '<span class="mut">' + e(x) + '</span>'; }).join('')
-          + r.files.map(function (f) { return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-record-file title="' + e((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name)) + '">' + e(f.role) + '</a>'; }).join('') + '</div>';
-      }).join('') : '<span class="mut">No records</span>') + '</div></details>';
+  function rowHtml(v, r) {
+    var e = v.esc, day = Due.londonDate(r.at) || String(r.at).slice(0, 10);
+    return '<div class="dcs-row"><span class="mut">' + e(v.dmy(day)) + '</span><b>' + e(r.label) + '</b>' + (r.outcome === 'ok' ? '' : '<span class="pill">' + e(OUTCOME[r.outcome] || r.outcome) + '</span>')
+      + [r.item, r.amount, r.note, r.by, howLabel(v, r.how, day), r.part, r.noTime && showLate(v, day) ? 'time not given' : ''].filter(Boolean).map(function (x) { return '<span class="mut">' + e(x) + '</span>'; }).join('')
+      + r.files.map(function (f) { return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-record-file title="' + e((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name)) + '">' + e(f.role) + '</a>'; }).join('') + '</div>';
   }
+  /* 20 Dec 2026: a long list shows the newest 30 and says so; Show 30 more adds the next 30 in place (shownWords, more) */
+  var STEP = 30;
+  function shownWords(n, total) { return n < total ? '<span class="mut" data-history-shown> \u00b7 newest ' + n + ' shown</span>' : ''; }
+  function moreBtn(n, total) { return n < total ? '<button type="button" class="btn quiet" data-history-more>Show ' + Math.min(STEP, total - n) + ' more</button>' : ''; }
+  function historyHtml(v, target, icon) {
+    var e = v.esc, rows = history(v, target), shown = rows.slice(0, STEP), key = target.litter_id ? 'litter_id' : target.subject_id ? 'subject_id' : 'area_id';
+    return '<details class="dcs" data-history="' + e(target[key]) + '" data-history-key="' + key + '"><summary>' + icon + '<span class="dcs-label">'
+      + (rows.length ? '<b>' + rows.length + '</b> job record' + (rows.length === 1 ? '' : 's') + shownWords(shown.length, rows.length) : '<span class="mut">no job records</span>') + '</span></summary><div class="dcs-bd">'
+      + (shown.length ? shown.map(function (r) { return rowHtml(v, r); }).join('') + moreBtn(shown.length, rows.length) : '<span class="mut">No records</span>') + '</div></details>';
+  }
+  /* adds the next rows to an open list without redrawing it, so it stays open and where it was */
+  function historyMore(v, box) {
+    var t = {}, have = box.querySelectorAll('.dcs-row').length, btn = box.querySelector('[data-history-more]'), w = box.querySelector('[data-history-shown]');
+    t[box.getAttribute('data-history-key')] = box.getAttribute('data-history');
+    var rows = history(v, t), next = rows.slice(have, have + STEP), n = have + next.length;
+    if (btn) btn.insertAdjacentHTML('beforebegin', next.map(function (r) { return rowHtml(v, r); }).join(''));
+    if (w) w.outerHTML = shownWords(n, rows.length);
+    if (btn) { if (n < rows.length) btn.outerHTML = moreBtn(n, rows.length); else btn.remove(); }
+  }
+  if (typeof document !== 'undefined') document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-history-more]'), box = b && b.closest('[data-history]');
+    if (box && typeof jobsV === 'function') historyMore(jobsV(), box);
+  });
 
-  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
+  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, historyMore: historyMore, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, lateSoon: lateSoon, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
 }));
