@@ -349,7 +349,7 @@
   var PREVIEW_COLS = {
     temps: ['date', 'room', 'thermometer', 'slot', 'min', 'max', 'room_empty', 'note'],
     daily: ['date', 'job', 'room', 'dog', 'litter', 'item', 'outcome', 'note'],
-    nondaily: ['done_on', 'job', 'room', 'dog', 'litter', 'outcome', 'note'],
+    nondaily: ['done_on', 'job', 'room', 'dog', 'litter', 'item', 'outcome', 'note'],
     presence: ['date', 'room', 'dog', 'present', 'note'],
     location: ['date', 'dog', 'room', 'note']
   };
@@ -358,7 +358,11 @@
     (p.rows || []).forEach(function (x) { Object.keys(x.cells || {}).forEach(function (k) { seen[k] = 1; }); });
     if (p.kind === 'temps') return want;
     if (p.kind === 'nondaily' && !seen.done_on && seen.date) want = ['date'].concat(want.filter(function (c) { return c !== 'done_on'; }));
-    return want.filter(function (c) { return seen[c] || c === 'date' || c === 'done_on' || c === 'job'; });
+    if (p.kind === 'nondaily' && (seen.target_kind || seen.target_id)) want = want.concat(['target_kind', 'target_id']);
+    return want.filter(function (c) {
+      if (seen[c] || c === 'date' || c === 'done_on' || c === 'job') return true;
+      return (p.rows || []).some(function (x) { return !!cellText({}, x, c); });
+    });
   }
   var ID_OF = { job: ['job_key'], room: ['room_id', 'area_id'], dog: ['dog_id', 'subject_id'], litter: ['litter_id'], item: ['item_id'], thermometer: ['thermometer_id'] };
   var TARGET_COL = { room: 'room', area: 'room', dog: 'dog', subject: 'dog', litter: 'litter', item: 'item', items: 'item' };
