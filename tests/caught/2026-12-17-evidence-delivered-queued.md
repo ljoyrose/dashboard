@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Job evidence for a Done kept with no signal was linked to its row when the save came back waiting for approval, a link the script refuses | "Job evidence: a Done kept with no signal that comes back waiting for approval" (tests/mocked/cdhub-job-evidence-photos.spec.js) |
