@@ -1,6 +1,6 @@
 // Staff app scan (owner OK 20 Dec 2026, via MASTER): a scan opens the dog's card and moves nothing. A room sign has a
 // "Filling this room" switch: on, each dog scan moves the dog into the room, with Undo. Off, a dog listed in another room
-// says "Listed in <room>" with Move here, Open and Dismiss. Invented rooms and dogs only (tests/fixtures/cdhub-27).
+// says "<dog> is not listed in <this room>." and "Listed in <room>." with Move to <this room>, Open card and Dismiss. Invented rooms and dogs only (tests/fixtures/cdhub-27).
 const { test, expect } = require('../support/test');
 const c27 = require('../support/cdhub27');
 
@@ -31,24 +31,25 @@ test('a dog scan after a room sign opens its card and moves nothing while Fillin
   expect(moves(script)).toHaveLength(0);
 });
 
-test('a dog listed in another room says Listed in that room with Move here, Open and Dismiss; nothing moves until Move here @regression', async ({ page }) => {
+test('a dog listed in another room says it is not listed here, with Move to this room, Open card and Dismiss; nothing moves until Move to @regression', async ({ page }) => {
   const script = await staff(page);
   await scan(page, 'ROOMAAAB');
   await scan(page, 'DOGAAAAD');                                                             // Dog A04, listed in Room 1
   const ask = page.locator('[data-listed-in]');
   await expect(ask).toContainText('Dog A04');
-  await expect(ask).toContainText('Listed in Room 1');
+  await expect(ask).toContainText('Dog A04 is not listed in Room 2.');
+  await expect(ask).toContainText('Listed in Room 1.');
   expect(moves(script)).toHaveLength(0);
   await ask.getByRole('button', { name: 'Dismiss' }).click();                              // back to the room, nothing changed
   await expect(page.getByRole('heading', { name: 'Room 2', exact: true })).toBeVisible();
   await scan(page, 'DOGAAAAD');
-  await page.locator('[data-listed-in]').getByRole('button', { name: 'Open' }).click();     // the card, no move
+  await page.locator('[data-listed-in]').getByRole('button', { name: 'Open card' }).click();     // the card, no move
   await expect(page.getByRole('heading', { name: 'Dog A04' })).toBeVisible();
   await expect(page.locator('[data-last-room]')).toHaveText('Last recorded in Room 1');
   expect(moves(script)).toHaveLength(0);
   await scan(page, 'DOGAAAAD');
-  await page.locator('[data-listed-in]').getByRole('button', { name: 'Move here' }).click();
-  await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved.');
+  await page.locator('[data-listed-in]').getByRole('button', { name: 'Move to Room 2' }).click();
+  await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved to Room 2.');
   expect(moves(script)).toHaveLength(1);
   expect(moves(script)[0]).toMatchObject({ fields: { subject_id: 'sub-a04', area_id: 'ar-2' } });
 });
@@ -59,7 +60,7 @@ test('Filling this room on: each dog scan moves the dog here with Undo, and Undo
   await fill(page).click();
   await expect(fill(page)).toHaveAttribute('aria-checked', 'true');
   await scan(page, 'DOGAAAAD');                                                             // Dog A04, from Room 1
-  await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved.');
+  await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved to ');
   expect(moves(script)[0]).toMatchObject({ fields: { subject_id: 'sub-a04', area_id: 'ar-2' } });
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('#screen .msg.good', { hasText: 'back in Room 1' })).toHaveText('Dog A04: back in Room 1.');

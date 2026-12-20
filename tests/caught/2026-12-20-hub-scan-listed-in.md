@@ -1,1 +1,1 @@
-| 20 Dec 2026 | A dog scanned into the open room while listed in another must ask first, not move | "Areas Scan with one room open: a dog listed in another room says Listed in that room with Move here, Open and Dismiss" (tests/mocked/cdhub-hub-scan.spec.js) |
+| 20 Dec 2026 | A dog scanned into the open room while listed in another must ask first, not move | "Areas Scan with one room open: a dog listed in another room says it is not listed here, with Move to this room, Open card and Dismiss" (tests/mocked/cdhub-hub-scan.spec.js) |

@@ -41,7 +41,7 @@ async function scanAll(page) {
   await page.goto('cdhub/staff/#mv/TAGRTWO2');
   seen.empty = await page.getByText(/^No \w+ recorded here\.$/).innerText();
   await page.goto('cdhub/staff/#mv/TAGONE45');                            // listed in another room: open the card, no move
-  await page.locator('[data-listed-in]').getByRole('button', { name: 'Open' }).click();
+  await page.locator('[data-listed-in]').getByRole('button', { name: 'Open card' }).click();
   seen.out = await page.locator('summary').filter({ hasText: /out of its room/ }).innerText();
   await page.goto('cdhub/staff/#mv/TAGLIT67');
   seen.group = await page.getByRole('heading', { level: 2 }).filter({ hasText: /Pretend One/ }).innerText();

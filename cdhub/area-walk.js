@@ -101,8 +101,8 @@ var BLDAreaWalk = (function () {
 
   /* Scan (owner OK 20 Dec 2026, via MASTER): Areas' Scan button opens the camera (staff/lib/scan.js, loaded on the first tap).
      A dog code opens its card, a room code its room; a code not on BLD-qr_tag (or retired) says so and changes nothing. With
-     one room open, a dog listed in another room asks first: Move here (the hub's own move), Open or Dismiss. */
-  var BAD = 'Code not recognised. Nothing changed.', scanStop = null;
+     one room open, a dog listed in another room asks first: Move to <room> (the hub's own move, with Undo), Open card or Dismiss. */
+  var BAD = 'Code not recognised. Nothing was changed.', scanStop = null;
   function hh(tag, a, kids) {   /* the element maker scan.js expects */
     var e = document.createElement(tag);
     Object.keys(a || {}).forEach(function (k) { var v = a[k]; if (k === 'text') e.textContent = v; else if (k === 'class') e.className = v; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); });
@@ -149,8 +149,9 @@ var BLDAreaWalk = (function () {
     if (!d) { scanOpen(btn, 'Open in the staff app.'); return; }   /* a known code the hub does not open */
     var from = !d.off && d.area_id, fa = from && area(from);
     if (!room || !fa || from === room) { location.hash = '#/dogs/' + d.id; return; }
-    box.innerHTML = '<div class="card" data-listed-in data-move-host="' + esc(room) + '"><b>' + esc(d.name) + '</b> <span class="mut">Listed in ' + esc(fa.code) + '</span>'
-      + '<div class="afind"><button type="button" class="btn" data-hscan="move">Move here</button><button type="button" class="btn quiet" data-hscan="open">Open</button>'
+    var here = (area(room) || {}).code || 'this room';
+    box.innerHTML = '<div class="card" data-listed-in data-move-host="' + esc(room) + '"><b>' + esc(d.name) + '</b> is not listed in ' + esc(here) + '. <span class="mut">Listed in ' + esc(fa.code) + '.</span>'
+      + '<div class="afind"><button type="button" class="btn" data-hscan="move">Move to ' + esc(here) + '</button><button type="button" class="btn quiet" data-hscan="open">Open card</button>'
       + '<button type="button" class="btn quiet" data-hscan="dismiss">Dismiss</button></div><p class="mut" data-move-msg role="status"></p></div>';
     box.onclick = function (e) {
       var b = e.target.closest('[data-hscan]'), k = b && b.getAttribute('data-hscan'), m = box.querySelector('[data-move-msg]');

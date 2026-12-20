@@ -387,7 +387,7 @@ test.describe('The Round: scan and move', () => {
     script.mode.save = 'ok';
     await scan(page, 'ROOMAAAB');
     await scan(page, 'DOGAAAAD');
-    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved.');
+    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved to ');
     expect(script.sent[script.sent.length - 1]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-a04', area_id: 'ar-2' } });
     await scan(page, 'ROOMAAAB');                                          // the room again, then the same card: it is not moved twice
     await expect(page.locator('.cards .card .nm')).toHaveText(['Dog A04', 'Dog A05', 'Dog A06']);   // the moved dog is in the room's list at once, in name order
@@ -426,7 +426,7 @@ test.describe('The Round: scan and move', () => {
     expect(script.sent).toHaveLength(0);                                   // and nothing without a reason
     await page.locator('#screen input[type="text"], #screen textarea').first().fill('Sample reason: short stay while a room is cleaned');
     await page.getByRole('button', { name: 'Save with this reason' }).click();
-    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A10: moved.');
+    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A10: moved to ');
     expect(script.sent[0]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-a10', area_id: 'ar-1', classification_note: 'Sample reason: short stay while a room is cleaned' } });
   });
 
@@ -451,7 +451,7 @@ test.describe('Scan and move: the move shows at once, with no read again', () =>
     await page.getByRole('switch', { name: 'Filling this room' }).click();   // each scan moves the dog here
     const seen = reads(page), occBefore = script.tables.occupancy.length;
     await scan(page, 'DOGAAAAD');                                          // Dog A04, from Room 1
-    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved.');
+    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved to ');
     await expect(page.locator('[data-last-room]')).toHaveText('Last recorded in Room 2');
     script.tables.occupancy.length = occBefore;                            // a later read would not have it: the screen must not need one
     await scan(page, 'ROOMAAAA');                                          // Room 1: the dog has gone from it

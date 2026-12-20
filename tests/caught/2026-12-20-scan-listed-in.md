@@ -1,1 +1,1 @@
-| 20 Dec 2026 | A dog listed in another room was moved by a scan with no warning | "a dog listed in another room says Listed in that room with Move here, Open and Dismiss" (tests/mocked/staff-scan-filling.spec.js) |
+| 20 Dec 2026 | A dog listed in another room was moved by a scan with no warning | "a dog listed in another room says it is not listed here, with Move to this room, Open card and Dismiss" (tests/mocked/staff-scan-filling.spec.js) |

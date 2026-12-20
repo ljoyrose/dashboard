@@ -190,22 +190,22 @@
         } }));
       }
 
-      function outcome(results) {
+      function outcome(results, room) {
         results.forEach(function (x) {
           var res = x.res, ok = res.ok;
           /* kept on this device for later is not "Not saved" (20 Dec 2026): it says when it goes; "sent for approval" only on the script's queued */
           if (!ok && res.kept) { host.appendChild(say(labelOf(x.id) + ': not sent yet. Will send ' + (res.signIn ? 'after sign-in.' : res.code === 'SAVE_OFF' || res.code === 'TABLE_OFF' ? 'when saving is on.' : 'when online.'))); return; }
-          host.appendChild(say(ok ? labelOf(x.id) + (res.status === 'queued' ? ': sent for approval.' : ': moved. ' + BLDDone.by(res)) : labelOf(x.id) + ': Not saved: ' + (res.message || 'try again.') + (res.fields ? ' ' + Object.keys(res.fields).map(function (k) { return res.fields[k]; }).join(' ') : ''), ok ? 'good' : 'bad'));
+          host.appendChild(say(ok ? labelOf(x.id) + (res.status === 'queued' ? ': sent for approval.' : ': moved' + (room ? ' to ' + room.label : '') + '. ' + BLDDone.by(res)) : labelOf(x.id) + ': Not saved: ' + (res.message || 'try again.') + (res.fields ? ' ' + Object.keys(res.fields).map(function (k) { return res.fields[k]; }).join(' ') : ''), ok ? 'good' : 'bad'));
         });
       }
 
-      /* a dog listed in another room, scanned while not filling: nothing moves until Move here */
+      /* a dog listed in another room, scanned while not filling: nothing moves until Move to <room> */
       function listedIn(id, dog, room) {
         function to(f) { return function () { host.textContent = ''; f(); }; }
-        host.appendChild(h('div', { class: 'card', 'data-listed-in': '1' }, [h('div', { class: 'nm', text: labelOf(id) }), h('p', { class: 'sub', text: 'Listed in ' + dog.areaLabel }),
+        host.appendChild(h('div', { class: 'card', 'data-listed-in': '1' }, [h('div', { class: 'nm', text: labelOf(id) + ' is not listed in ' + room.label + '.' }), h('p', { class: 'sub', text: 'Listed in ' + dog.areaLabel + '.' }),
           h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
-            h('button', { class: 'btn', type: 'button', text: 'Move here', onclick: to(function () { drawDog(id, false, true); }) }),
-            h('button', { class: 'btn quiet', type: 'button', text: 'Open', onclick: to(function () { drawDog(id, true); }) }),
+            h('button', { class: 'btn', type: 'button', text: 'Move to ' + room.label, onclick: to(function () { drawDog(id, false, true); }) }),
+            h('button', { class: 'btn quiet', type: 'button', text: 'Open card', onclick: to(function () { drawDog(id, true); }) }),
             h('button', { class: 'btn quiet', type: 'button', text: 'Dismiss', onclick: function () {   // back to the room sign's own address
               var t = tags.rows.filter(function (x) { return x.kind === 'area' && x.ref_id === room.areaId && String(x.active).toLowerCase() !== 'false'; })[0];
               if (t) c.go('mv/' + t.tag); else { host.textContent = ''; drawRoom(room.areaId); }
@@ -241,7 +241,7 @@
           var back = dog.known ? { areaId: dog.areaId, label: dog.areaLabel } : null;
           if (dog.areaId === room.areaId || (room.added || []).indexOf(id) >= 0) host.appendChild(say('Already recorded in ' + room.label + '.', 'good'));
           else if (room.fill || moveNow) moveOrWarn([id], room, function (results, r) {
-            lastLine(); outcome(results); host.appendChild(h('p', { class: 'sub', text: capLine(r) }));
+            lastLine(); outcome(results, room); host.appendChild(h('p', { class: 'sub', text: capLine(r) }));
             var res = results[0] && results[0].res;
             if (back && res && res.ok && res.status !== 'queued') undoMove(id, room, back);
           });
@@ -285,7 +285,7 @@
         if (!moving.length) { host.appendChild(say('Already recorded in ' + room.label + '.', 'good')); return; }
         host.appendChild(h('button', { class: 'btn', type: 'button', text: 'Move ' + moving.length + ' to ' + room.label, onclick: function (e) {
           e.target.disabled = true;
-          moveOrWarn(moving, room, function (results, r) { outcome(results); host.appendChild(h('p', { class: 'sub', text: capLine(r) })); });
+          moveOrWarn(moving, room, function (results, r) { outcome(results, room); host.appendChild(h('p', { class: 'sub', text: capLine(r) })); });
         } }));
       }
     }
