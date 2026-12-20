@@ -230,12 +230,13 @@ test.describe('CD Hub core: rooms and dogs', () => {
     expect(c.bad).toEqual(['ar-b']);
     // Missing is per half day (16 Dec 2026): morning, and evening from 12:00. At 09:00 today's evening is not due yet.
     // A needed from today only: never flagged for earlier days. B: always needed, read yesterday morning and today morning,
-    // so missing yesterday evening and both halves of the other 5 days (11). C: always needed, never read: 6 days x 2 plus
-    // this morning (13). Room empty with no reading counts as a reading.
+    // so missing yesterday evening and both halves of the other 5 days (11). C: always needed, never read: 6 days x 2 (12).
+    // 19 Dec 2026 (owner): today is due, not missing, until the day is over. Room empty with no reading counts as a reading.
     expect(c.miss.filter((m) => m.startsWith('Pretend A'))).toEqual([]);
     expect(c.miss.filter((m) => m.startsWith('Pretend B'))).toHaveLength(11);
-    expect(c.miss.filter((m) => m.startsWith('Pretend C'))).toHaveLength(13);
-    await expect(page.locator('#compTemps h3 .cnt')).toHaveText(String(1 + 11 + 13));
+    expect(c.miss.filter((m) => m.startsWith('Pretend C'))).toHaveLength(12);
+    expect(c.miss.filter((m) => m.endsWith('@today'))).toEqual([]);
+    await expect(page.locator('#compTemps h3 .cnt')).toHaveText(String(1 + 11 + 12));
     await expect(page.locator('#compTemps [data-k="empty"]')).toContainText('in an empty room, not counted');
     await expect(page.locator('#compTemps [data-k="empty"] a[data-room-link]')).toHaveAttribute('href', '#/areas/ar-a');
     const order = await page.locator('#compTemps > details > ul > li').evaluateAll((ls) => ls.map((l) => l.dataset.k));
@@ -253,7 +254,7 @@ test.describe('CD Hub core: rooms and dogs', () => {
       return { n: x.win.n, c: x.miss.filter((m) => m.name === 'Pretend C').length, bad: x.bad.map((b) => b.th) };
     });
     expect(d.n).toBe(3);
-    expect(d.c).toBe(5);   // per half day: 2 earlier days x 2, plus this morning (09:00)
+    expect(d.c).toBe(4);   // per half day: 2 earlier days x 2; today is due, not missing (owner 19 Dec 2026)
     expect(d.bad.sort()).toEqual(['', 'Pretend B']);
     await expect(page.locator('#compTemps [data-window]')).toContainText('Last 3 days');
     await expect(page.locator('#compTemps [data-k="bad"]')).toContainText('Pretend B');
@@ -374,7 +375,7 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await expect(page).toHaveURL(/#\/areas\/ar-a$/);
     await expect(page.locator('#main [data-room]')).toHaveCount(1);
     await expect(page.locator('#main [data-room]')).toHaveAttribute('data-room', 'ar-a');
-    const dog = page.locator('#main [data-move-dog="sub-x1"]');
+    const dog = page.locator('#main [data-dog-open="sub-x1"]');   // the name opens the card; Move… is its own button (20 Dec 2026)
     await expect(dog).toContainText('Pretend Adult One');
     await page.evaluate(() => go('dogs/sub-x1'));
     await expect(page.locator('#rows article.dc')).toHaveCount(1);

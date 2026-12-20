@@ -372,7 +372,7 @@ test.describe('The Round: scan and move', () => {
     expect(la.fields).toMatchObject({ from_table: 'subjects', from_id: 'sub-a04', role: 'evidence', to_table: 'files' });
   });
 
-  test('a dog card after a room sign moves the dog there: OK says moved, FAIL says not saved', async ({ page }) => {
+  test('a dog card after a room sign moves the dog there: OK says moved, no answer says not sent yet and kept on this device', async ({ page }) => {
     // Room 2 has a space here: Dog A12 is taken out of the invented rows before the page reads them
     const { script, errors } = await round(page, { tables: (t) => { t.occupancy = t.occupancy.filter((r) => r.subject_id !== 'sub-a12'); } });
     await scan(page, 'ROOMAAAB');
@@ -381,7 +381,8 @@ test.describe('The Round: scan and move', () => {
     script.mode.save = 'fail';
     await scan(page, 'DOGAAAAD');                                          // Dog A04, from Room 1
     await expect(page.getByRole('heading', { name: 'Dog A04' })).toBeVisible();
-    await expect(page.locator('#screen .msg.bad').first()).toContainText('Dog A04: Not saved:');
+    // no answer: kept on this device, never "Not saved" next to "kept", never "phone", never "sent for approval" (20 Dec 2026)
+    await expect(page.locator('#screen .msg', { hasText: 'Dog A04:' }).first()).toHaveText('Dog A04: not sent yet. Will send when online.');
     script.mode.save = 'ok';
     await scan(page, 'ROOMAAAB');
     await scan(page, 'DOGAAAAD');

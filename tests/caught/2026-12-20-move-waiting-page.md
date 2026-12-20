@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A waiting move answered while another page was open lost its waiting line on return to the room | "a queued move answered while another page is open" (tests/mocked/cdhub-move-safety.spec.js) |
