@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A photo kept with its thermometer named showed "Add photo" on a Round line drawn without a thermometer (room 3A.1/2), so the waiting photo was hidden and a second could be added | tests/mocked/cdhub-outbox-photo-open.spec.js: a waiting photo kept with its thermometer named shows as waiting on a Round line drawn without one @regression |

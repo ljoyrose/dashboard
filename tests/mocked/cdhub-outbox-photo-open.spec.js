@@ -54,3 +54,18 @@ for (const order of [['am', 'pm'], ['pm', 'am']]) {
     await expect.poll(() => page.evaluate(() => PQ.map((j) => j.slot))).toEqual(['am']);
   });
 }
+
+// 3A.1/2, 20 Dec 2026: a photo kept with its thermometer named, in a room whose Round line shows no thermometer (one or
+// none needed that day), showed "Add photo" on the card instead of the waiting photo, and a second photo could be added.
+// A thermometer only tells two apart; with fewer than two the slot's photo is that photo.
+test('a waiting photo kept with its thermometer named shows as waiting on a Round line drawn without one @regression', async ({ page, guard }) => {
+  const room = await open(page, guard);
+  await page.evaluate(([r, f]) => {
+    T['BLD-breeding_rule.csv'] = [{ id: 'r-1', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' }];
+    T['BLD-thermometer.csv'] = [];   // the line is drawn with no thermometer
+    CD._roundDate = '2026-11-11';
+    return pqAdd({ area: r.id, slot: 'pm', th: 'thm-only', date: '2026-11-11', fromId: '', file: f });
+  }, [room, FILE]);
+  await page.evaluate(() => go('round', false));
+  await expect(page.locator(`#main .tphoto[data-area="${room.id}"][data-slot="pm"]`).first()).toContainText('Photo waiting to send');
+});

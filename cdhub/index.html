@@ -7468,7 +7468,8 @@ function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(func
  tx.oncomplete=function(){ db.close(); res(q&&'result' in q?q.result:undefined); }; tx.onerror=tx.onabort=function(){ db.close(); rej(tx.error); }; }); }); }
 function pqPut(j){ return pqTx('readwrite',function(st){ st.put(j); }).then(function(){ j.mem=false; },function(){ j.mem=true; }); }
 function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catch(function(){}); }
-function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return !j.aside&&(j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
+function pqFor(area,slot,th,date){ var one=roundThermos(area,date).length<2;   /* a thermometer tells two apart only (20 Dec 2026) */
+ return PQ.filter(function(j){ return !j.aside&&(j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(one||(j.th||'')===(th||''))&&j.date===date; })[0]||null; }
 function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold&&!j.aside; }):[]; }
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} try{ hubBoxDraw(); }catch(e){} }
