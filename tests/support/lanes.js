@@ -11,7 +11,9 @@ const path = require('path');
 
 const TESTS = path.join(__dirname, '..');
 const CRAWL = /cdhub-crawl\.spec\.js$/;
-const DIRS = ['mocked', 'phone'];   // the rest lane's two projects (playwright.config.js testDir)
+// the rest lane's projects (playwright.config.js testDir). 20 Dec 2026: 'live' too, so with PW_PART and no --project the
+// live-smoke project's files list in one part, not in every part (CI names --project mocked --project phone, so no change there)
+const DIRS = ['mocked', 'phone', 'live'];
 const PLAN = require('./lane-plan.json');
 
 /** Every spec file the rest lane's projects load, as 'mocked/x.spec.js' (relative to tests/, with '/'). */
