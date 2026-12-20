@@ -32,7 +32,7 @@
         tm = j.th && (T['BLD-thermometer.csv'] || []).filter(function (x) { return x.id === j.th; })[0],
         nr = rd && !j.fromId && !pqSaved(j) && near(j), lost = !rd && !j.fromId && !j.ids && !(j.rids || []).length && !(j.awaits || []).length;
       return '<div class="hob-row" data-outbox-photo="' + esc(j.id) + '"><span class="mut">'
-        + esc(rd ? (a ? a.code : 'A room') + (tm ? ' ' + (tm.name || '') : '') + ' \u00b7 ' + dmyShort(j.date) + (!j.fromId && !pqSaved(j) ? ': waiting for the ' : ' \u00b7 ') + (j.slot > 'am' ? 'evening' : 'morning') + (!j.fromId && !pqSaved(j) ? ' reading' : '')   // says which reading it waits for (owner 19 Dec 2026, live)
+        + esc(rd ? (a ? a.code : 'A room') + (tm ? ' ' + (tm.name || '') : '') + ' \u00b7 ' + dmyShort(j.date) + (!j.fromId && !pqSaved(j) ? ': waiting for the ' + (j.slot > 'am' ? 'pm' : 'am') + ' reading' : ' \u00b7 ' + (j.slot > 'am' ? 'evening' : 'morning'))   // says which reading it waits for, in the Round's own words (owner 19 Dec 2026, live)
           : 'Job photo \u00b7 ' + dmyShort(String(j.at).slice(0, 10)) + (lost ? ': it has no saved job to go with, so it cannot send' : '')) + '</span>'
         + (nr ? '<button type="button" class="btn" data-outbox-photo-join>Keep with the ' + esc(dmyShort(nr.date)) + ' reading</button>' : '')
         + (rd ? '<button type="button" class="btn quiet" data-outbox-photo-open>Open</button>' : '')

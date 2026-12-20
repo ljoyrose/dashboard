@@ -80,3 +80,50 @@ test("Amend shows on every saved slot: one saved just now on this page, and whil
   await expect(pm.msg.getByRole('button', { name: 'Amend', exact: true }), "pm offers Amend while am's form is open").toBeVisible();
   await expect(r.msg.locator('.tc-min'), "am's form is still open").toBeVisible();
 });
+
+// Review findings on #1532 (19 Dec 2026).
+test('Amend tapped straight after typing over a saved box (no leaving the box first) opens the form @regression', async ({ page, guard }) => {
+  const { r } = await savedRound(page, guard, 780);
+  await r.mn.fill('12.6');   // still in the box
+  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await expect(r.msg.locator('.tc-min'), 'the form opened on the first tap').toBeVisible();
+  await expect(r.msg.locator('.tc-min')).toHaveValue('12.6');
+});
+
+test('a typed-over number put back to the saved one is withdrawn: Amend opens with the saved reading @regression', async ({ page, guard }) => {
+  const { r } = await savedRound(page, guard, 780);
+  await r.mn.fill('12.6'); await r.mn.blur();
+  await expect(r.msg).toContainText('12.6 not used');
+  await r.mn.fill('0.1'); await r.mn.blur();
+  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await expect(r.msg.locator('.tc-min'), 'never the withdrawn 12.6').toHaveValue('0.1');
+});
+
+test('an amendment kept on the device can still be closed, and the line keeps saying it is not sent yet @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED/, /Failed to load resource/);
+  const { r } = await savedRound(page, guard, 780);
+  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await r.msg.locator('.tc-max').fill('0.3');
+  await page.unroute(/^https:\/\/script\.google\.com\/macros\//);
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => route.abort());
+  await r.msg.getByRole('button', { name: 'Send amendment' }).click();
+  await expect(r.msg).toContainText('Not sent yet');
+  await expect(r.msg.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  await r.msg.getByRole('button', { name: 'Cancel' }).click();
+  await expect(r.msg.locator('.tcorr-form')).toHaveCount(0);
+  await expect(r.msg, 'the kept amendment is still said').toContainText('Not sent yet');
+  await expect(r.msg).not.toContainText('Amended');
+});
+
+test('Amend after the Round moves to another day pre-fills that day\'s own saved reading', async ({ page, guard }) => {
+  const { r } = await savedRound(page, guard, 780);   // day A: am 0.1 / 0.2
+  const area = await r.mn.getAttribute('data-area');
+  await page.evaluate((a) => {   // as the outbox "Open" does: another day, drawn again
+    const B = '2026-11-12'; ROUND[roundKey(B, a)] = { areaId: a, date: B, access: '', t_pm: { min: '21.4', max: '23.9', at: '2026-11-12T13:00:00Z', id: 'rd-b' } };
+    CD._roundDate = B; go('round', false);
+  }, area);
+  const pm = page.locator(`.tmsg[data-area="${area}"][data-slot="pm"]`);
+  await pm.getByRole('button', { name: 'Amend', exact: true }).click();
+  await expect(pm.locator('.tc-min'), "day B's own pm reading").toHaveValue('21.4');
+  await expect(pm.locator('.tc-max')).toHaveValue('23.9');
+});

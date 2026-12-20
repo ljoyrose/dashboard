@@ -17,14 +17,16 @@ window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
  var was=Array.prototype.slice.call(msgEl.childNodes);   /* the line as it was, for Cancel */
  var box=document.createElement('span'); box.className='tcorr-form'; msgEl.classList.add('tmsg-amend');
  var mk=function(cls,label,val){ var i=document.createElement('input'); i.className=cls; i.setAttribute('aria-label',label); i.value=val==null?'':String(val); if(cls!=='tc-why'){ i.inputMode='decimal'; i.size=5; } return i; };
- var multi=roundThermos(areaId,date).length>1, tk=roundKey(date,areaId)+'__'+slot+(multi?'@'+th:''), ov=TOVER[tk]||{};   /* a number typed over the saved reading opens here (owner 19 Dec 2026) */
+ var multi=roundThermos(areaId,date).length>1, tk=roundKey(date,areaId)+'__'+slot+(multi?'@'+th:''), ov=Object.assign({},TOVER[tk]||{});   /* a number typed over the saved reading opens here (owner 19 Dec 2026) */
+ ['min','max'].forEach(function(w){ var b=document.querySelector('.t'+w+'[data-area="'+areaId+'"][data-slot="'+slot+'"]'+(multi&&th?'[data-th="'+th+'"]':'')), v=b&&b===document.activeElement&&String(b.value).trim(); if(v&&+v!==+have[w]) ov[w]=v; });   /* still in the box, not yet left */
  var mn=mk('tc-min','Amended lowest',d1(ov.min!=null?ov.min:have.min)), mx=mk('tc-max','Amended highest',d1(ov.max!=null?ov.max:have.max)), why=mk('tc-why','Why it is wrong','');
  var ref=document.createElement('span'); ref.className='mut tc-ref'; ref.textContent='On record: '+(have.min||'?')+'\u2013'+(have.max||'?');
  why.placeholder='Why it is wrong';
  var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send amendment';
  var no=document.createElement('button'); no.type='button'; no.className='btn tc-cancel'; no.textContent='Cancel';
  var acts=document.createElement('span'); acts.className='tc-acts'; acts.appendChild(go); acts.appendChild(no);
- no.addEventListener('click',function(){ msgEl.textContent=''; was.forEach(function(n){ msgEl.appendChild(n); }); msgEl.classList.remove('tmsg-amend'); });
+ no.addEventListener('click',function(){ var kept=go.disabled&&out.textContent; msgEl.textContent=''; was.forEach(function(n){ msgEl.appendChild(n); }); msgEl.classList.remove('tmsg-amend');
+  if(kept){ var k=document.createElement('span'); k.className='tc-msg'; showSave(k,'Amendment: '+out.textContent); msgEl.append(' ',k); } });
  var out=document.createElement('span'); out.className='tc-msg'; out.setAttribute('role','status');
  var note=document.createElement('span'); note.className='tc-note'; note.setAttribute('role','alert');   /* refusals here, under Min and Max: a line kept for them (rule 9) */
  var lab=function(text,inp,cls){ var l=document.createElement('label'); if(cls) l.className=cls; var t=document.createElement('span'); t.className='mut'; t.textContent=text; l.appendChild(t); l.appendChild(inp); return l; };
@@ -57,6 +59,7 @@ window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
    tempCorrectOffer(msgEl,areaId,slot,th,{id:nv.id,min:a.val,max:z.val},date); roundRefresh(date); return;
   }
   showSave(out,sinkMsg(r));
+  if(r.kept) no.disabled=false;   /* kept on the device: it goes later; Cancel can close the form, the line still says so */
   if(!(r.ok||r.kept)){ go.disabled=false; no.disabled=false; if(r.fields&&r.fields.reason){ why.classList.add('bad'); why.focus(); } }   /* refused: loud, at the field */
  });
 };
