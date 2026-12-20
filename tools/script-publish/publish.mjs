@@ -164,6 +164,8 @@ export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = ()
   let versionNumber = previous;
   if (unchanged && await statusVersion(fetchFn, env.GAS_STATUS_URL, 1, wait) === want) {
     log('The live script already matches the repo and serves VERSION ' + want + ': nothing to publish.');
+    // 20 Dec 2026: a warm-up missed by an earlier publish is asked for again (the script answers done_before when it was not missed)
+    await warmAfterDeploy(fetchFn, env.GAS_STATUS_URL, log, 30000, want, statusTries, wait);
     if (owner && owner.previous !== previous) await moveOwner(fetchFn, base, env, json, auth, owner, previous, sha, log, null);
     hashTable(repo, versionNumber).forEach(log);
     return { status: 'unchanged', version: want, versionNumber, previous };
@@ -189,7 +191,7 @@ export async function publish({ env, fetchFn, dir, sha, dryRun = false, log = ()
   const seen = await statusVersion(fetchFn, env.GAS_STATUS_URL, statusTries, wait, want);
   if (seen === want) {
     log('?status=1 says VERSION ' + seen + ': published.');
-    await warmAfterDeploy(fetchFn, env.GAS_STATUS_URL, log);
+    await warmAfterDeploy(fetchFn, env.GAS_STATUS_URL, log, 30000, want, statusTries, wait);
     if (owner) await moveOwner(fetchFn, base, env, json, auth, owner, versionNumber, sha, log, { cfg, previous });
     hashTable(repo, versionNumber).forEach(log);
     return { status: 'published', version: want, versionNumber, previous };
@@ -282,9 +284,25 @@ export async function rollback({ env, fetchFn, version, log = () => {} }) {
  * while (4 Dec 2026: 1.5.17 read once, then rolled back, though 1.5.18 was live moments later). 10 tries 12 s apart = about
  * 108 s. Without `want` (the unchanged check), the first readable version.
  */
-// 1.5.91 (WARM AFTER A PUBLISH, Admin.gs): ask the live script to warm up once, so no staff save pays the first cold
-// read. One try, 30 s at most; whatever it answers, or if it fails, the publish result is unchanged.
-export async function warmAfterDeploy(fetchFn, url, log, ms = 30000) {
+// 1.5.91 (WARM AFTER A PUBLISH, Admin.gs): ask the live script to warm up, so no staff save pays the first cold read.
+// Each ask is 30 s at most; whatever it answers, or if it fails, the publish result is unchanged.
+// 20 Dec 2026 (live 1.5.104): the one ask was answered by the OLD deployment (1.5.103, already warmed: done_before) and taken
+// as done, so 1.5.104 never warmed and its timed jobs stayed on the old code. With `want`, an answer from another VERSION is
+// asked again, `tries` times `wait(12000)` apart, as the status check does; an answer with no version is taken as it is.
+export async function warmAfterDeploy(fetchFn, url, log, ms = 30000, want = '', tries = 1, wait = async () => {}) {
+  for (let i = 0; i < Math.max(1, tries); i++) {
+    const j = await warmAsk_(fetchFn, url, log, ms);
+    // logged: not asked. Without `want`, one ask only; while a VERSION is awaited, a failed ask (network, timeout, an
+    // unreadable answer in the handover) is tried again like an old-version answer (review on #1543)
+    if (!j) { if (!want) return; if (i < tries - 1) await wait(12000); continue; }
+    const v = j.version ? String(j.version) : '';
+    if (!want || !v || v === want) { log('Warm-up after publish: ' + (j.warm || 'no answer') + '.'); return; }
+    log('Warm-up after publish: answered by VERSION ' + v + ' (' + (j.warm || 'no answer') + '), not ' + want + '; asking again.');
+    if (i < tries - 1) await wait(12000);
+  }
+  log('Warm-up after publish: not answered by VERSION ' + want + ' after ' + Math.max(1, tries) + ' asks. The publish stands.');
+}
+async function warmAsk_(fetchFn, url, log, ms) {
   const ac = typeof AbortController === 'function' ? new AbortController() : null;
   let timer;
   const slow = new Promise((_, no) => { timer = setTimeout(() => { if (ac) ac.abort(); no(new Error('slow')); }, ms); });
@@ -295,8 +313,9 @@ export async function warmAfterDeploy(fetchFn, url, log, ms = 30000) {
     const ask = (async () => { const r = await fetchFn(u, ac ? { redirect: 'follow', signal: ac.signal } : { redirect: 'follow' }); return r && r.ok ? JSON.parse(await r.text()) : null; })();
     ask.catch(() => {});
     const j = await Promise.race([ask, slow]);
-    log('Warm-up after publish: ' + (j && j.warm ? j.warm : 'no answer') + '.');
-  } catch (e) { log('Warm-up after publish: not asked (' + (e && e.message === 'slow' ? 'slow' : 'no answer') + '). The publish stands.'); }
+    if (!j) { log('Warm-up after publish: no answer.'); return null; }
+    return j;
+  } catch (e) { log('Warm-up after publish: not asked (' + (e && e.message === 'slow' ? 'slow' : 'no answer') + '). The publish stands.'); return null; }
   finally { clearTimeout(timer); }
 }
 

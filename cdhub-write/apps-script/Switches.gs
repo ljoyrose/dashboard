@@ -24,6 +24,7 @@ var SWITCH_LABELS_ = {
   retention_setting: 'How long records are kept', breeding_rule: 'Settings rows',
   person: 'People', household: 'Households', household_member: 'Household members', sale: 'Sales',
   inspection: 'Inspections', finding: 'Inspection findings', credential: 'Licences and certificates', credential_version: 'Licence versions',
+  duty_assignment: 'Staff rota', leave: 'Holiday and sickness',
   weighing: '{One} card: weights', vaccination: '{One} card: vaccinations', dog_details: '{One} card: editing details',
   subject_create: '{One} card: adding new', subject_link: '{One} card: links', subject_video: '{One} card: videos', files: '{One} card: photos and files',
   links: 'Links between records', visit: 'Visits'
