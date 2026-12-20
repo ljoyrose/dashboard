@@ -4234,7 +4234,7 @@ function photoLostShow(){
  if(!m) return;
  m.innerHTML=saveHtml(PHOTO_LOST_MSG); PHOTO_LOST=null;
 }
-var PHOTO_LOST_MSG='Not saved: the device closed this page while the camera or photo picker was open, so the photo did not arrive. Try Upload and pick the photo, or set the camera to a lower resolution.';
+var PHOTO_LOST_MSG='Not saved: the page closed while the camera was open. Select Upload and pick the photo, or lower the camera resolution.';
 /* Take photo on a laptop (no touch pointer): the page opens the camera itself, as on the card photo menu. */
 document.addEventListener('click',function(ev){
  var lb=ev.target&&ev.target.closest?ev.target.closest('label[data-gal-take]'):null; if(!lb) return;
@@ -8575,7 +8575,7 @@ document.addEventListener('click',async function(ev){
   var kept={}; hubList(HUB_BOX).forEach(function(x){ kept[x.id]=1; });
   var bodies=plan.items.map(function(it){ return {table:'check_log',action:it.action,request_id:jcalRid(jobsV().today,it),fields:JSON.parse(JSON.stringify(it.fields))}; })
    .filter(function(b){ return !kept[b.request_id]&&!hubInFlight[b.request_id]; });
-  if(!bodies.length){ msg.textContent='Already kept here and sending: nothing new to send.'; return; }
+  if(!bodies.length){ msg.textContent='Already sending: nothing new to send.'; return; }
   box.querySelectorAll('button').forEach(function(x){ x.disabled=true; }); msg.textContent=SAVING_MSG;
   var ans=await sinkSendMany(bodies), okN=0, at=new Date().toISOString(), rows=T['BLD-check_log.csv']=T['BLD-check_log.csv']||[];
   ans.forEach(function(r,i){ var dup=!!(r&&r.ok===false&&r.code==='DUPLICATE'); if(!(r&&(r.ok||dup))) return; okN++;
@@ -8700,7 +8700,7 @@ function hubProofOffer(after,fromTable,id,name,source,send){
  var old=after.parentNode.querySelector('[data-proof-for="'+fromTable+'"]'); if(old) old.remove();
  var host=document.createElement('div'); host.setAttribute('data-proof-for',fromTable); after.parentNode.insertBefore(host,after.nextSibling);
  P.offer(host,{send:send||hubPhotoSender(),fromTable:fromTable,fromIds:[id],day:todayLondon(),name:name,source:source,
-  onKept:function(){ if(!PQ.some(function(j){ return j.fromId===id; })) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send. It is kept here and sent when there is signal.'; } },
+  onKept:function(){ if(!PQ.some(function(j){ return j.fromId===id; })) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting: kept here, sent when there is signal.'; } },
   title:'Add proof',hint:fromTable==='vaccination'?'A photo or PDF of the vaccination card, or skip.':'A photo or PDF of the label or the vet\u2019s note, or skip.'});
 }
 function donePhotoHub(key,res){
