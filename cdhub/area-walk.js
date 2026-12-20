@@ -29,6 +29,7 @@ var BLDAreaWalk = (function () {
     + '.awid .awchip b{font-size:var(--fs-head);font-weight:600}'
     + '.awid .awchip .ricon{width:1em;height:1em;vertical-align:-.125em;margin-right:4px}'
     + '.astrip .awtakes{flex:1 0 100%}'
+    + '.astrip .awtakes.pill{white-space:normal;height:auto;min-height:24px;padding:2px 8px;max-width:100%}'   /* the over-limit words wrap, never past the screen */
     + '.astrip .awprint{display:none}'
     + '}@media print{.adog .awid,.adog .awst,.astrip .awtakes{display:none!important}.astrip .awprint{display:inline-block!important}}';
 
