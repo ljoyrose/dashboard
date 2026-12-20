@@ -1097,6 +1097,8 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     if (form) out.answers = form.answers.length;
     if (qr) out.qr = qr.qr;
     if (ownerDirect) { out.corrects_id = correctsId; if (original) out.original = original; }
+    if (ownerDirect && correctsId) out.links_copied = linkCopyOnCorrect_(spec.key, correctsId, rowId, who, now);   // 1.5.98
+    if (out.links_copied < 0) out.photo_note = LINK_COPY_NOTE_;   // never silent (19 Dec 2026)
     return out;
   }
 
@@ -1282,6 +1284,8 @@ function sinkDecide_(pendingId, decision, note, adminEmail) {
     appendPendingEvent_(merge_(base, { event_id: newId_('evt', now), event: 'applied', at: londonIso_(now), by: adminEmail, role: 'OWNER', note: note, result: alreadyThere ? 'already present' : 'written' }));
     var out = { status: 'applied', pending_id: pendingId, id: row.id, file: spec.file };
     if (q.kind === 'correction' && spec.deleteOnCorrect) out.original = deleteCorrected_(spec, q, row, tenant, base, adminEmail, now);
+    if (q.kind === 'correction' && q.corrects_id) out.links_copied = linkCopyOnCorrect_(spec.key, q.corrects_id, row.id, { who: adminEmail, id: adminEmail }, now);   // 1.5.98
+    if (out.links_copied < 0) out.photo_note = LINK_COPY_NOTE_;
     return out;
   });
 }

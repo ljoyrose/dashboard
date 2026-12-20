@@ -1,0 +1,1 @@
+| 19 Dec 2026 | In the hub record list a target covered only by a not needed was labelled done (Bugbot on #1470) | node test in tests/not-needed/readers.test.js: @regression the hub record list labels a target covered only by a not needed as not needed, never as done |

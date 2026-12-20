@@ -1668,7 +1668,7 @@ function build(){
   (T['BLD-check_log.csv']||[]).forEach(function(r){
     var t=medType[r.check_type_id]; if(!t) return;
     if(doseEnded(r)) return;
-    if(r.outcome==='note'&&r.note_for_id) return;
+    if(r.outcome==='note'&&r.note_for_id||/needed$/.test(r.outcome)) return;
     if(String(t.type_key||'').toLowerCase()!=='medicine'&&(r.outcome==='not_done'||r.outcome==='part_done')) return;
     if(copiedDose[String(r.id||'').toLowerCase()]) return;
     if(BLDMedRows.procedureDrug(r.item,r.note)) return;
