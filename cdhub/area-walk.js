@@ -85,6 +85,13 @@ var BLDAreaWalk = (function () {
     var open = Array.prototype.map.call(document.querySelectorAll('#main details.amore[open]'), function (d) { return d.getAttribute('data-more'); });
     try { history.replaceState(Object.assign({}, history.state || {}, { y: window.scrollY, areasOpen: open }), ''); } catch (x) {}
   }, true);
+  document.addEventListener('toggle', function (e) {   /* a Details opened or closed after Back: the note follows it, so a redraw keeps the person's choice */
+    var d = e.target, s = history.state;
+    if (!d.matches || !d.matches('#main details.amore') || SHOWN !== 'areas' || !s || !s.areasOpen) return;
+    var aid = d.getAttribute('data-more'), open = s.areasOpen.filter(function (x) { return x !== aid; });
+    if (d.open) open.push(aid);
+    try { history.replaceState(Object.assign({}, s, { areasOpen: open }), ''); } catch (x) {}
+  }, true);
   function wasOpen(aid) { var s = history.state; return !!(s && s.areasOpen && s.areasOpen.indexOf(aid) >= 0); }
   function returned() {
     var s = history.state, first = firstDraw; firstDraw = 0;

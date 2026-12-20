@@ -40,3 +40,17 @@ test('Areas: device Back from a cabin Temperature history returns to Areas at th
   await page.goBack();                                                                 // the device Back: a whole page load
   await backAt(page, y);
 });
+
+test('Areas: a Details closed after Back stays closed when Areas draws again @regression', async ({ page, guard }) => {
+  const { link } = await areasScrolled(page, guard, 'area-2');                  // Details open, then a way out
+  await link('Add reading').click();
+  await expect(page).toHaveURL(/#\/round$/);
+  await page.goBack();
+  const more = () => page.locator('#main [data-room="area-2"] details.amore').first();
+  await expect(more()).toHaveAttribute('open', '');                               // Back: as it was left
+  await more().locator('> summary').click();                                     // the person closes it
+  await expect(more()).not.toHaveAttribute('open', '');
+  await page.evaluate(() => go('areas', false));                                 // a save or late read draws Areas again
+  await expect(more()).toBeVisible();
+  await expect(more()).not.toHaveAttribute('open', '');
+});
