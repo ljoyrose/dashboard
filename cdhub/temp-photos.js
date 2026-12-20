@@ -1,7 +1,8 @@
 /*!
  * BLDTempPhotos - Compliance > Temperature photos, one screen per round (the owner's mock-up, 20 Dec 2026).
  * One card per thermometer in The round's order (H5/6 is two cards). The photo enlarges on this page, never in Drive.
- * Max (top right) is typed before Min (bottom right), as the display shows them. Cards that need a look come first.
+ * Min before Max, as on every other screen (the owner, 20 Dec 2026); each label says where it is on the display.
+ * Cards that need a look come first.
  * "Matches" saves evidence_checked; different numbers save a correction and keep the first reading (corrects_id).
  * "All the rest look right" checks each remaining card with no flag on this screen, one save each, each shown honestly.
  * The gate rules live in photo-review.js. The page passes in its data and save calls (ctx), so this file holds no data.
@@ -132,9 +133,9 @@
       : '<div class="tpph" aria-hidden="true">' + (c.empty ? '' : 'No photo') + '</div>';
     var edit = can && x && c.state === 'unchecked';   /* only a card that can be checked takes typing; the rest show the numbers */
     var val = '<div class="tpv">' + (edit
-      ? '<label>Max \u00b7 top right<input class="tp-max" inputmode="decimal" value="' + e(c.max) + '"></label>'
-        + '<label>Min \u00b7 bottom right<input class="tp-min" inputmode="decimal" value="' + e(c.min) + '"></label>'
-      : '<label>Max \u00b7 top right<b class="tp-max">' + (e(c.max) || '\u2013') + '</b></label><label>Min \u00b7 bottom right<b class="tp-min">' + (e(c.min) || '\u2013') + '</b></label>') + '</div>';
+      ? '<label>Min \u00b7 bottom right<input class="tp-min" inputmode="decimal" value="' + e(c.min) + '"></label>'
+        + '<label>Max \u00b7 top right<input class="tp-max" inputmode="decimal" value="' + e(c.max) + '"></label>'
+      : '<label>Min \u00b7 bottom right<b class="tp-min">' + (e(c.min) || '\u2013') + '</b></label><label>Max \u00b7 top right<b class="tp-max">' + (e(c.max) || '\u2013') + '</b></label>') + '</div>';
     var b = '';
     if (can && x && c.state === 'unchecked') b = '<button type="button" class="btn" data-pr-check>' + (c.noReading ? 'Save' : 'Matches') + '</button>';
     if (can && x && c.state === 'checked') b = '<button type="button" class="btn quiet" data-pr-show>Show on records</button>';
@@ -230,7 +231,7 @@
       var r;
       if (b.hasAttribute('data-pr-check')) {
         var hi = ctx.temp1dp(card.querySelector('.tp-max').value), lo = ctx.temp1dp(card.querySelector('.tp-min').value);
-        if (!hi.ok || !lo.ok || hi.val === '' || lo.val === '') { msg.textContent = 'Type Max and Min, 1 decimal place, e.g. 18.5'; return; }
+        if (!hi.ok || !lo.ok || hi.val === '' || lo.val === '') { msg.textContent = 'Type Min and Max, 1 decimal place, e.g. 18.5'; return; }
         if (ctx.swapped && ctx.swapped(lo.val, hi.val)) { msg.textContent = ctx.swappedMsg; return; }
         b.disabled = true; msg.textContent = 'Saving\u2026';
         r = !c.noReading && num(lo.val) === num(c.min) && num(hi.val) === num(c.max) ? await check(ctx, c.item) : await correct(ctx, c, lo.val, hi.val);
