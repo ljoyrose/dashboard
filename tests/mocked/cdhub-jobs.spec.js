@@ -274,4 +274,31 @@ test.describe('CD Hub: record an SOP check', () => {
     expect(links.length).toBeGreaterThanOrEqual(n);
     links.forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', role: 'evidence', to_table: 'files', to_id: 'fil-1' }));
   });
+  // 20 Dec 2026: a room said "52 job records" but listed only the newest 30, with nothing saying so. Now it names both
+  // counts and Show 30 more adds the next ones in place (the open list is not redrawn), down to the oldest.
+  test('a room with 52 job records names both counts, and Show 30 more reaches the oldest without redrawing @regression', async ({ page, guard }) => {
+    addTable(guard.world, 'BLD-check_type.csv', TYPES);
+    const day = (i) => new Date(Date.UTC(2026, 0, 1 + i, 9)).toISOString().replace('.000', '');
+    addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, Array.from({ length: 52 }, (_, i) =>
+      `l${i},t,t2,area-1,,,,ok,${day(i)},,${day(i)},Staff A,,,tapped`)));
+    await HUBS.cdhub.open(page, guard);
+    await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+    await tab(page, 'areas');
+    const more = page.locator('#main details.amore').filter({ has: page.locator('[data-history="area-1"]') });
+    await more.locator(':scope > summary').click();   // a room's history sits under Details (3 Dec 2026)
+    const hist = more.locator('[data-history="area-1"]');
+    await hist.locator(':scope > summary').click();
+    await hist.evaluate((d) => { d._kept = 1; });
+    await expect(hist.locator(':scope > summary')).toHaveText(/52 job records · newest 30 shown/);
+    await expect(hist.locator('.dcs-row')).toHaveCount(30);
+    await expect(hist.locator('.dcs-row').first()).toContainText('21 Feb 2026');
+    await hist.locator('[data-history-more]').click();
+    await expect(hist.locator('.dcs-row')).toHaveCount(52);
+    await expect(hist.locator(':scope > summary')).toHaveText(/^\s*52 job records\s*$/);
+    await expect(hist.locator('[data-history-more]')).toHaveCount(0);
+    await expect(hist.locator('.dcs-row').last()).toContainText('1 Jan 2026');
+    expect(await hist.evaluate((d) => d._kept === 1 && d.open)).toBe(true);   // the same list, still open
+    const dates = await hist.locator('.dcs-row > span.mut:first-child').allTextContents();
+    expect(dates.filter((t) => /\d{1,2} \w{3} 2026/.test(t))).toHaveLength(52);   // every row keeps its date
+  });
 });
