@@ -382,7 +382,7 @@ test.describe('The Round: scan and move', () => {
     await scan(page, 'DOGAAAAD');                                          // Dog A04, from Room 1
     await expect(page.getByRole('heading', { name: 'Dog A04' })).toBeVisible();
     // no answer: kept on this device, never "Not saved" next to "kept", never "phone", never "sent for approval" (20 Dec 2026)
-    await expect(page.locator('#screen .msg', { hasText: 'Dog A04:' }).first()).toHaveText('Dog A04: not sent yet. Kept on this device and sent again when online.');
+    await expect(page.locator('#screen .msg', { hasText: 'Dog A04:' }).first()).toHaveText('Dog A04: not sent yet. Will send when online.');
     script.mode.save = 'ok';
     await scan(page, 'ROOMAAAB');
     await scan(page, 'DOGAAAAD');

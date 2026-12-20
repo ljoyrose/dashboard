@@ -185,7 +185,7 @@
         results.forEach(function (x) {
           var res = x.res, ok = res.ok;
           /* kept on this device for later is not "Not saved" (20 Dec 2026): it says when it goes; "sent for approval" only on the script's queued */
-          if (!ok && res.kept) { host.appendChild(say(labelOf(x.id) + ': not sent yet. Kept on this device and sent again ' + (res.signIn ? 'once you sign in again.' : res.code === 'SAVE_OFF' ? 'when saving is on.' : 'when online.'))); return; }
+          if (!ok && res.kept) { host.appendChild(say(labelOf(x.id) + ': not sent yet. Will send ' + (res.signIn ? 'after sign-in.' : res.code === 'SAVE_OFF' ? 'when saving is on.' : 'when online.'))); return; }
           host.appendChild(say(ok ? labelOf(x.id) + (res.status === 'queued' ? ': sent for approval.' : ': moved. ' + BLDDone.by(res)) : labelOf(x.id) + ': Not saved: ' + (res.message || 'try again.') + (res.fields ? ' ' + Object.keys(res.fields).map(function (k) { return res.fields[k]; }).join(' ') : ''), ok ? 'good' : 'bad'));
         });
       }
