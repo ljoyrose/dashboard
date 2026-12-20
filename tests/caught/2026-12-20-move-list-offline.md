@@ -1,0 +1,1 @@
+| 20 Dec 2026 | The move list moved to a file loaded later; with no signal it must still open | "with no signal, once the page files are kept, the Move button opens the room list" (tests/mocked/cdhub-move-safety.spec.js) |
