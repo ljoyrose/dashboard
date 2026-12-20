@@ -1,0 +1,1 @@
+| 17 Dec 2026 | An owner edit of a reading kept the old in or out of range verdict, so the year report could count it wrongly | node test in cdhub-write/tests/room-empty.test.js: @regression an owner edit of a reading judges it again: in_range and compliant follow the new numbers |

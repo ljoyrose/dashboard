@@ -1,0 +1,1 @@
+| 17 Dec 2026 | Undoing a not needed row needed the record-edit switch, which also turns on edits and deletes | node test in cdhub-write/tests/not-needed.test.js: @regression with RECORD_EDIT_ON off, only ending a *.not_needed row works (owner or staff); every other archive, edit or delete stays off |

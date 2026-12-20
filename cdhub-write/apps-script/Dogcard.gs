@@ -159,16 +159,26 @@ function sinkVaccination_(req) {
     var card = String(f.certificate_link || '').trim();
     if (card && !(/^https:\/\/\S{4,500}$/.test(card) || /^[A-Za-z0-9_-]{20,}$/.test(card))) errors.certificate_link = 'The card link must start with https://';
     if (Object.keys(errors).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: errors });
+    // 1.5.89 (the owner 17 Dec 2026): "next dose not needed" is its own dated row, event_kind next_dose_not_needed, for
+    // this product from given_on (the day it was marked). The dose rows stay as they are; nothing is hidden.
+    var kind = String(f.event_kind || '').trim() || 'vaccination';
+    if (kind !== 'vaccination' && kind !== 'next_dose_not_needed') throw err_('INVALID', 'Please check the highlighted fields.', { fields: { event_kind: 'A dose given, or next dose not needed.' } });
+    // the due date a "not needed" covers (optional): next_due_on_card, as a real date
+    var covers_due = kind === 'vaccination' ? '' : String(f.next_due_on_card || '').trim();
+    if (covers_due && !isRealDate_(covers_due)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { next_due_on_card: 'Use a real date as YYYY-MM-DD.' } });
     dogcardSubject_(subjectId);
-    var id = dogcardAppend_(spec, { subject_id: subjectId, event_kind: 'vaccination', product: product, product_shorthand: product,
-      diseases_covered: covers, given_on: on, practice: vet, certificate_media_id: card, source: 'App, ' + who.who });
+    var rd = store_read_(spec.file, true);
+    dogcardHeader_(rd, spec.need.concat(kind === 'vaccination' ? [] : ['event_kind']).concat(covers_due ? ['next_due_on_card'] : []), spec.file);   // never dropped silently
+    var id = dogcardAppend_(spec, { subject_id: subjectId, event_kind: kind, product: product, product_shorthand: product,
+      diseases_covered: covers, given_on: on, practice: vet, certificate_media_id: card, next_due_on_card: covers_due, source: 'App, ' + who.who }, rd);
     return { status: 'saved', id: id, subject_id: subjectId };
   });
 }
 
 /** The row index of one vaccination of one dog (owner only), or a plain refusal. */
-function vaxOwnRow_(spec, f, who, cols) {
-  if (who.role !== 'OWNER') throw err_('NOT_ALLOWED', 'Only the owner can archive or delete a vaccination.');
+function vaxOwnRow_(spec, f, who, cols, staffUndo) {
+  // staffUndo (1.5.89): staff may archive a "next dose not needed" row, which is its Undo; doses stay owner only
+  if (who.role !== 'OWNER' && !(staffUndo && who.role === 'STAFF')) throw err_('NOT_ALLOWED', 'Only the owner can archive or delete a vaccination.');
   var subjectId = String(f.subject_id || '').trim(), rowId = String(f.id || '').trim();
   if (!ID_RE_.test(subjectId) || !ID_RE_.test(rowId)) throw err_('INVALID', 'Say which vaccination this is.');
   var read = store_read_(spec.file, true);
@@ -176,13 +186,14 @@ function vaxOwnRow_(spec, f, who, cols) {
   var at = -1;
   read.records.forEach(function (r, i) { if (r.id === rowId && r.subject_id === subjectId) at = i; });
   if (at < 0) throw err_('NOT_FOUND', 'That vaccination was not found for this dog, so nothing was changed.');
+  if (who.role !== 'OWNER' && String(read.records[at].event_kind || '') !== 'next_dose_not_needed') throw err_('NOT_ALLOWED', 'Only the owner can archive or delete a vaccination.');
   return { read: read, at: at, subjectId: subjectId, rowId: rowId };
 }
 
 /** Archive one vaccination (owner only): fills voided_on and voided_by in that row only. The row stays. */
 function sinkVaccinationVoid_(req) {
   return sinkDogcard_(req, 'vaccination', function (spec, f, who, now) {
-    var x = vaxOwnRow_(spec, f, who, VOID_COLS_), rec = x.read.records[x.at];
+    var x = vaxOwnRow_(spec, f, who, VOID_COLS_, true), rec = x.read.records[x.at];
     if (String(rec.voided_on || '').trim()) return { status: 'saved', id: x.rowId, subject_id: x.subjectId, voided: true };
     var row = x.read.header.map(function (h) {
       if (h === 'voided_on') return Utilities.formatDate(now, BLD.TZ, "yyyy-MM-dd'T'HH:mm:ssXXX");

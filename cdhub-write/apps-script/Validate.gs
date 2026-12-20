@@ -131,6 +131,8 @@ function validateInput_(spec, fields, lookups, nowMs, opts) {
       case 'ref':
         if (!ID_RE_.test(v)) {
           errors[name] = 'That is not a valid id.';
+        } else if (def.builtIn && def.builtIn.indexOf(v) >= 0) {
+          clean[name] = v;   // a built-in id that needs no row (1.5.89: check_log data_check, bb_check)
         } else if (!lookups[def.lookup]) {
           errors[name] = 'Cannot check this against ' + def.lookup + ' right now.';
         } else if (!lookups[def.lookup][v]) {
