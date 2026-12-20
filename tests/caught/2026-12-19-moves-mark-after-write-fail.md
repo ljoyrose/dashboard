@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A queue write whose after-write mark could not be put could leave a nothing-waits mark that still matched, so an app-queued room move could wait up to 6 hours (PR review of 1.5.103) | node test in cdhub-write/tests/first-save-fast.test.js: @regression a queue write whose after-write mark cannot be put leaves no nothing-waits mark that still matches |

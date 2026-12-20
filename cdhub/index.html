@@ -3660,7 +3660,8 @@ function dEditForm(d){
 /* DIET (feeding 1b): its code and BLD-diet.csv load when a dog card first needs them, not on first open (OV13 4 Dec 2026) */
 var DIET={st:'',rows:null,list:null};
 function dietOn(){ return typeof CDDiet!=='undefined'&&DIET.rows!==null; }
-function dietRead(){ var k='BLD-diet.csv',f=(window._driveFiles||[]).filter(function(x){ return x.name===k; })[0],st=fileStamp(f);
+function dietRead(){ return tableRead('BLD-diet.csv'); }
+function tableRead(k){ var f=(window._driveFiles||[]).filter(function(x){ return x.name===k; })[0],st=fileStamp(f);
  if(!f) return Promise.resolve([]);
  if(st&&READ_MOD[k]===st&&typeof READ_TXT[k]=='string'&&!freshNeeded(k)) return Promise.resolve(parseCSV(READ_TXT[k]));
  return readOnceMore(function(){ return readDriveFile(f); }).then(function(t){ if(t&&t.rows) return t.rows; READ_TXT[k]=t=String(t||''); if(st) READ_MOD[k]=st; return parseCSV(t.replace(/^﻿/,'')); }); }
@@ -5710,7 +5711,7 @@ function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
  var young=null; (who||[]).forEach(function(sid){ var d=CD._byId[sid], n=d?ageDays(d.dob,date):null; if(n!==null&&(young===null||n<young)) young=n; });
  var r=BLDAreaTempLine.lineFor(aid,T['BLD-area_reading.csv']||[],T['BLD-thermometer.csv']||[],T['BLD-area_link.csv']||[],T['BLD-temperature_band.csv']||[],date,{youngestDays:young,req:CD.req||[]});
  if(!r.lines.length) return '<div class="mut" data-temp-none="'+esc(aid)+'" style="margin-top:6px">No thermometer in this room.</div>';   /* never blank (1 Dec 2026) */
- function part(x){ var c=x.state==='out'?'pill no':x.state==='missed'?'pill w':''; return '<span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+esc(x.text)+'</span>'; }
+ function part(x){ var c=x.state==='out'?'pill no':x.state==='due'?'pill w':''; return '<span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+esc(x.text)+'</span>'; }
  var lim=r.limit&&r.limit.lo!==null?'Limit '+r.limit.lo.toFixed(1)+'\u2013'+r.limit.hi.toFixed(1)+' \u00b0C':(r.limit&&r.limit.source==='by age'?'Limit by age':'');
  return '<div class="tline" data-temp="'+esc(aid)+'" style="margin-top:6px"><b>Temperature</b>'
   +r.lines.map(function(l){ return '<div>'+(l.label?esc(l.label)+' ':'')+part(l.am)+' \u00b7 '+part(l.pm)+'</div>'; }).join('')
@@ -5807,7 +5808,7 @@ function otherPlacesHtml(cabins,date){ if(AREAFOCUS) return '';
  if(!rest.length) return '';
  /* the owner 3 Dec 2026: one row per place (name | AM | PM | Add reading); "Limit by age" only where dogs go */
  function cell(r,half){ if(!r||!r.lines.length) return '<span class="mut">–</span>';
-  return r.lines.map(function(l){ var x=l[half], c=x.state==='out'?'pill no':x.state==='missed'?'pill w':'';
+  return r.lines.map(function(l){ var x=l[half], c=x.state==='out'?'pill no':x.state==='due'?'pill w':'';
    return '<div><span'+(c?' class="'+c+'"':'')+' data-tstate="'+x.state+'">'+(l.label?esc(l.label)+' ':'')+esc(String(x.text).replace(/^(AM|PM) ?/,''))+'</span></div>'; }).join(''); }
  return '<section class="card" data-other-places><h3>Other places</h3><table class="oplaces"><thead><tr><th scope="col">Place</th><th scope="col">AM</th><th scope="col">PM</th><th scope="col"><span class="sr">Add reading</span></th></tr></thead><tbody>'
   +rest.map(function(a){ var dogs=BLDOccupancy.takesDogs(a,date,CD.req||[]), r=roomTempRead(a.id,[],date);
@@ -6166,15 +6167,16 @@ function hereNow(){ return CD.dogs.filter(function(d){
 
 function roundKey(date,areaId){ return date+'__'+areaId; }
 function keptReadings(date){
- var rows=areasOn(date).map(function(ar){ var r=ROUND[roundKey(date,ar.id)]||{};
-   return {a:ar, am:r.t_am, pm:r.t_pm}; }).filter(function(x){ return x.am||x.pm; });
- var cell=function(t,bd){ if(!t) return '<span class="mut">—</span>'; if(t.empty&&!t.min&&!t.max) return '<span class="kr" data-empty>Room empty</span>'; var mt=t.empty?' \u2014 Room empty':'', st=tempState(t.min,t.max,bd,t.spot,date), sw=st==='swap'||st==='unread', ur=st==='unread', unk=st==='unknown', wm=st==='warm', ns=st==='nospot'; if(sw) st='hot'; if(wm||ns) st='ok';
+ /* Round order; today = due (owner 19 Dec 2026) */
+ var seen={}, R=function(a){ return ROUND[roundKey(date,a.id)]||{}; }, ord=roundOrder(date); ord.forEach(function(a){ seen[a.id]=1; });
+ var rows=ord.concat(areasOn(date).filter(function(a){ return !seen[a.id]&&(R(a).t_am||R(a).t_pm); })).map(function(a){ return {a:a,am:R(a).t_am,pm:R(a).t_pm,e:typeof BLDOccupancy!=='undefined'&&BLDOccupancy.emptyOn(a.id,date,CD.req||T['BLD-requirement.csv']||[])}; }), today=date===todayISO();
+ var cell=function(t,bd,e){ if(!t) return e?'<span class="kr" data-empty>Room empty</span>':today?'<span class="pill w" data-due>due</span>':'<span class="mut">—</span>'; if(t.empty&&!t.min&&!t.max) return '<span class="kr" data-empty>Room empty</span>'; var mt=t.empty?' \u2014 Room empty':'', st=tempState(t.min,t.max,bd,t.spot,date), sw=st==='swap'||st==='unread', ur=st==='unread', unk=st==='unknown', wm=st==='warm', ns=st==='nospot'; if(sw) st='hot'; if(wm||ns) st='ok';
    return '<span class="kr '+(st==='hot'?'late':st)+'"><span class="ic '+(st==='hot'?'late':st)+'" aria-hidden="true"></span>'+esc((t.min||'?')+'–'+(t.max||'?'))+' °C'+(ur?' \u2014 Check: not a number':sw?' \u2014 max lower than min':unk?' \u2014 no limit set':wm?' \u2014 over the limit: cooling action':ns?' \u2014 puppies: bed spot not recorded':'')+mt+'</span>'; };
  return '<section class="card" id="kept-readings"><h3>Readings</h3>'
   +(CD.tempHeaderBad?'<p class="kr late" role="alert" data-hdrbad>Room temperatures sheet out of order: '+esc(CD.tempHeaderBad)+'. Put the heading row back on row 1.</p>':'')
   +(rows.length
     ?'<table class="kt"><thead><tr><th>Room</th><th>Morning</th><th>Evening</th></tr></thead><tbody>'
-      +rows.map(function(x){ var bd=roomBand(x.a.id,date); return '<tr><td>'+roomLink(x.a.id,x.a.code||x.a.id)+'</td><td>'+cell(x.am,bd)+'</td><td>'+cell(x.pm,bd)+'</td></tr>'; }).join('')
+      +rows.map(function(x){ var bd=roomBand(x.a.id,date); return '<tr><td>'+roomLink(x.a.id,x.a.code||x.a.id)+'</td><td>'+cell(x.am,bd,x.e)+'</td><td>'+cell(x.pm,bd,x.e)+'</td></tr>'; }).join('')
       +'</tbody></table>'
     :'<p class="mut">No readings for '+esc(dmy(date))+'.</p>')
 +'</section>'; }
@@ -6274,6 +6276,7 @@ function roundTempHtml(aid,label,sel,date,k){
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
    their own temperature-only cards at the end of the round, so every needed thermometer can be read here. */
+function roundOrder(date){ return walkList().map(function(c){ return c.area; }).concat(roundTempOnly(date)); }
 function roundTempOnly(date){
  var walk={}; walkList().forEach(function(c){ walk[c.area.id]=1; });
  return areasOn(date).filter(function(a){ return !walk[a.id]&&!isFieldsRow(a)&&roundThermos(a.id,date).length; })
@@ -7282,8 +7285,8 @@ function hhmmOf(iso){ try{ return new Intl.DateTimeFormat('en-GB',{timeZone:'Eur
 function hhmmNow(){ return new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit'}).format(new Date()); }
 var SV_TICK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>',
     SV_CLOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
-function saveHtml(text){ text=String(text||''); if(!text) return '';
- var k=/^(Saved|Corrected|Moved|Removed|Archived|Deleted|Done today)\b/.test(text)&&!/still waiting/.test(text)?'good':/^Not sent yet/.test(text)?'wait':/^Not saved/.test(text)?'bad':/waiting/i.test(text)?'wait':'';
+function saveHtml(text,k0){ text=String(text||''); if(!text) return '';
+ var k=k0!=null?k0:/^(Saved|Corrected|Moved|Removed|Archived|Deleted|Done today)\b/.test(text)&&!/still waiting/.test(text)?'good':/^Not sent yet/.test(text)?'wait':/^Not saved/.test(text)?'bad':/waiting/i.test(text)?'wait':'';
  if(!k) return esc(text);
  return '<span class="sv-line '+k+'" data-saved="'+k+'"><span class="sv-ic">'+(k==='good'?SV_TICK:k==='wait'?SV_CLOCK:'')+'</span><span>'+esc(text)+'</span></span>'; }
 function showSave(el,text){ if(el) el.innerHTML=saveHtml(text); }
@@ -8213,7 +8216,7 @@ function compTemps(win){   /* win: {n,set}; Urgent passes one day (today) so it 
   if(st==='ok'||st==='unknown'||st==='warm'||st==='nospot'){ out.ok++; return; }   /* Temps A: warm = cooling action, nospot = bed spot not recorded; neither is outside */
   var x={day:p[0],slot:p[2],area:r.area_id,label:code[r.area_id]||r.area_id,th:r.thermometer_id?(tname[r.thermometer_id]||r.thermometer_id):'',from:(r.from||[]).map(function(a){ return code[a]||a; }),min:r.min_c,max:r.max_c,st:st};
   (roomEmpty(r)?out.empty:out.bad).push(x); });
- if(th) days.forEach(function(d){ ['am','pm'].forEach(function(s){ if(s>'am'&&d==today&&hhmmNow()<'12') return; BLDThermometer.missingOn(th,rd,d,req,s).filter(function(t){ return !BLDOccupancy.emptyOn(t.area_id,d,req); }).forEach(function(t){ out.miss.push({day:d,slot:s,name:t.name||t.id,area:t.area_id,label:code[t.area_id]||t.area_id}); }); }); });
+ if(th) days.forEach(function(d){ ['am','pm'].forEach(function(s){ if(d==today) return;   /* today: due, not missing (owner 19 Dec 2026) */ BLDThermometer.missingOn(th,rd,d,req,s).filter(function(t){ return !BLDOccupancy.emptyOn(t.area_id,d,req); }).forEach(function(t){ out.miss.push({day:d,slot:s,name:t.name||t.id,area:t.area_id,label:code[t.area_id]||t.area_id}); }); }); });
  out.on=!!th; out.win=win; return out;
 }
 function compTempsHtml(){
@@ -8563,18 +8566,6 @@ function gapsV(){ var v=jobsV();
  return v; }
 function gapsPreview(){ return GAPS.plan&&window.BLDGapsImport?BLDGapsImport.previewHtml(jobsV(),GAPS.plan):''; }
 function gapsDraw(){ var out=document.querySelector('[data-gaps-preview]'); if(out) out.innerHTML=gapsPreview(); }
-document.addEventListener('change',function(ev){
- var inp=ev.target.closest&&ev.target.closest('[data-gaps-file]'); if(!inp||!inp.files||!inp.files[0]||GAPS.busy) return;
- var f=inp.files[0], m=document.querySelector('[data-gaps-msg]'); GAPS.plan=null; GAPS.msg=''; gapsDraw();
- if(f.size>5*1024*1024){ if(m) m.textContent='That file is too big (5 MB at most).'; return; }
- if(m) m.textContent='Reading the file…';
- Promise.all([gapsLoad('gaps-import.js','BLDGapsImport'),gapsLoad('staff/modules/temperature/readings-import.js','BLDTempImport'),f.text()]).then(function(a){
-  if(!a[0]||a[0].detect(a[2]).kind!=='location') return a;
-  return gapsStatus().then(function(j){ GAPS.version=String(j.version||''); return a; });   /* Location only: which save script is live */
- }).then(function(a){
-  if(m) m.textContent=a[0]?'':'The import could not load. Check the connection and try again.';
-  if(a[0]){ GAPS.plan=a[0].plan(gapsV(),a[2]); gapsDraw(); } });
-});
 document.addEventListener('click',function(ev){
  var t=ev.target.closest&&ev.target.closest('[data-gaps-tpl]'),m=document.querySelector('[data-gaps-msg]');
  if(t) return gapsLoad('gaps-import.js','BLDGapsImport').then(function(G){ if(m) m.textContent=G?G.download(t.textContent):'Not loaded. Try again.'; });
@@ -8582,11 +8573,11 @@ document.addEventListener('click',function(ev){
  if(GAPS.busy){ GAPS.stop=true; c.disabled=true; c.textContent='Stopping…'; return; }
  GAPS.plan=null; GAPS.msg=''; gapsDraw();
  if(m) m.textContent='Cancelled. Nothing was saved. Choose another file.';
- var inp=document.querySelector('[data-gaps-file]'); if(inp) inp.value='';
+ var inp=document.querySelector('[data-imp-file]'); if(inp) inp.value='';
 });
 document.addEventListener('click',async function(ev){
  var b=ev.target.closest&&ev.target.closest('[data-gaps-go]'); if(!b||b.disabled||GAPS.busy||!GAPS.plan) return;
- var ready=GAPS.plan.rows.filter(function(x){ return x.state==='ready'; }), m=document.querySelector('[data-gaps-msg]'), saved=0, kept=0, bad=[];
+ var ready=GAPS.plan.rows.filter(function(x){ return x.state==='ready'; }), m=document.querySelector('[data-gaps-msg]'), c={}, bad=[], G=BLDGapsImport;
  ready.sort(function(a,b){ return (a.seq||0)-(b.seq||0); });   /* Location: oldest first, the order the rows were checked in */
  var logs=T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[]), rd=T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[]), occ=T['BLD-occupancy.csv']||(T['BLD-occupancy.csv']=[]);
  GAPS.busy=true; GAPS.stop=false; b.disabled=true;
@@ -8596,19 +8587,16 @@ document.addEventListener('click',async function(ev){
   if(m) m.textContent='Saving '+(i+1)+(part.length>1?'–'+(i+part.length):'')+' of '+ready.length+'…';
   await Promise.all(part.map(function(x){ var rid=x.rid||sinkRid(); SINK_BULK[rid]=1;
    return sinkSend({request_id:rid,table:x.table,action:x.action,fields:Object.assign({},x.fields)}).then(function(r){ delete SINK_BULK[rid];
-    if(r&&(r.ok||r.code==='DUPLICATE')){ saved++; x.state='saved';
-     if(r.ok&&r.result&&r.result.status==='saved'){ if(x.table==='check_log') pushCheckLog(logs,x.fields,r.result);
+    var st=G.mark(x,r,importFailText); c[st]=(c[st]||0)+1;   /* gaps-import.js: Saved only when the script said saved */
+    if(st==='saved'){ if(x.table==='check_log') pushCheckLog(logs,x.fields,r.result);
       else if(x.table==='occupancy'){ occ.push({id:r.result.id||'',subject_id:x.fields.subject_id,area_id:x.fields.area_id,moved_in:x.fields.moved_in,moved_out:x.fields.moved_out||'',classification:'',off_site_kind:''});
        var d=!x.fields.moved_out&&CD._byId&&CD._byId[x.fields.subject_id]; if(d) d.area_id=x.fields.area_id; }   /* a move is the dog's room now; a past stay changes nothing */
-      else rd.push(Object.assign({id:r.result.id||'',taken_at:r.result.at||new Date().toISOString()},x.fields)); } }
-    else if(r&&r.kept){ kept++; x.state='kept'; }
-    else bad.push('row '+x.line+' ('+importFailText(r||{})+')');
+      else rd.push(Object.assign({id:r.result.id||'',taken_at:r.result.at||new Date().toISOString()},x.fields)); }
+    else if(st==='bad') bad.push('row '+x.line+' ('+x.why.slice(11)+')');
    }); }));
  }
- var left=ready.length-saved-kept-bad.length;
- var text=(bad.length?'Not saved '+bad.length+', saved '+saved:kept?'Not sent yet '+kept+' (kept on this phone, sent by itself), saved '+saved:'Saved '+saved+', not saved 0')
-  +(bad.length&&kept?', not sent yet '+kept+' (kept on this phone, sent by itself)':'')+(left?'. Stopped: '+left+' not sent':'')+'.'+(bad.length?' '+bad.slice(0,20).join('; ')+(bad.length>20?'; and '+(bad.length-20)+' more':'')+'.':'');
- GAPS.busy=false; GAPS.stop=false; GAPS.msg=saveHtml(text); gapsDraw();
+ var o=G.outcome(c,ready.length,bad);
+ GAPS.busy=false; GAPS.stop=false; GAPS.msg=saveHtml(o.text,o.k); gapsDraw();
  if(m){ m.innerHTML=GAPS.msg; m.setAttribute('data-gaps-done',''); }
  var w=document.getElementById('jobCals'); if(w) w.outerHTML=jobCalHtml();
 });
@@ -9268,7 +9256,7 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
   mainFile:function(id){ return BLDPhotos.mainOrLatest(recPhotos('items',id)); },
   edit:function(id){ var m=BLDPhotos.mainOrLatest(recPhotos('items',id)); return m&&dogPhotoId(m.drive_file_id)?'<button type="button" class="btn" data-rec-edit="'+esc(id)+'" data-gal-table="items" data-file="'+esc(m.id)+'">Edit photo</button><span class="mut" data-rec-msg aria-live="polite"></span>':''; },
   crop:function(file){ return photoDecode(file).then(function(src){ return !src||src.error?src:photoCrop(src,file.size?photoBytes(file.size):'',{skip:true}); }); }}, photoLoad:function(root){ return BLDPhotoLoad.fill(root); }}; }
-function impV(){ return {T:T,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,GAPS:GAPS,status:gapsStatus,
+function impV(){ return {T:T,read:tableRead,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,gapsDraw:gapsDraw,gapsV:gapsV,gapsLoad:gapsLoad,GAPS:GAPS,status:gapsStatus,
  sink:{send:sinkSend,rid:sinkRid,bulk:SINK_BULK,fail:importFailText,many:SINK_MANY_MAX}}; }
 PAGES.imports=function(){ return CDImports.page(impV()); };
 PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
