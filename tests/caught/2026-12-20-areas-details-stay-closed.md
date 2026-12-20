@@ -1,0 +1,1 @@
+| 20 Dec 2026 | After Back to Areas, a Details the person closed opened again on the next redraw (Bugbot) | "Areas: a Details closed after Back stays closed" (tests/mocked/cdhub-areas-exits.spec.js) |
