@@ -45,58 +45,73 @@ function world(opts) {
 }
 const duty = (env, over) => Object.assign({ shift_code: 'DAY', person_id: env.ids.staff, dow: '1', status: 'on' }, over);
 const hol = (env, over) => Object.assign({ person_id: env.ids.staff, leave_type: 'holiday', from_date: '2027-01-04', to_date: '2027-01-08', hours: '45', status: 'requested' }, over);
+const sick = (env, over) => Object.assign({ person_id: env.ids.staff, leave_type: 'sick', from_date: '2026-12-22', hours: '9', status: 'approved' }, over);
 const put = (env, who, table, fields) => save(env, req(env, { code: env.codes[who], table, fields }));
 const col = (env, table, name) => env.ctx.TABLES[table].columns.indexOf(name);
+/** A save was refused, with this field named and its message matching. */
+function refused(r, field, re) {
+  assert.equal(r.ok, false, 'expected a refusal: ' + JSON.stringify(r));
+  const msg = (r.fields && r.fields[field]) || '';
+  assert.match(msg, re, `refusal on ${field}: ${JSON.stringify(r)}`);
+}
+const idOf = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r.result.id; };
 
-test('both tables are off until switched on: nothing is written', () => {
+test('both tables are off until switched on: nothing is written to either', () => {
   const env = world({ off: true });
   assert.equal(put(env, 'owner', 'duty_assignment', duty(env)).code, 'TABLE_OFF');
   assert.equal(put(env, 'owner', 'leave', hol(env)).code, 'TABLE_OFF');
   assert.equal(env.rows(DUTY).length, 1);
+  assert.equal(env.rows(LEAVE).length, 1);
 });
 
 test('the owner and the named managers can change the rota; other staff cannot', () => {
   const env = world();
-  const a = put(env, 'owner', 'duty_assignment', duty(env));
-  assert.equal(a.ok, true, JSON.stringify(a));
-  assert.match(a.result.id, /^dty-/);
-  assert.equal(put(env, 'mgr', 'duty_assignment', duty(env, { dow: '2' })).ok, true);
-  const s = put(env, 'staff', 'duty_assignment', duty(env, { dow: '3' }));
-  assert.equal(s.ok, false);
-  assert.match(JSON.stringify(s), /rota managers/);
+  assert.match(idOf(put(env, 'owner', 'duty_assignment', duty(env))), /^dty-/);
+  idOf(put(env, 'mgr', 'duty_assignment', duty(env, { dow: '2' })));
+  refused(put(env, 'staff', 'duty_assignment', duty(env, { dow: '3' })), 'person_id', /rota managers can change the rota/);
   assert.equal(env.rows(DUTY).length, 3);
   assert.equal(env.rows(DUTY)[1][col(env, 'duty_assignment', 'set_by')], env.ids.owner);
 });
 
 test('with no managers named, only the owner changes the rota', () => {
   const env = world({ managers: '' });
-  assert.equal(put(env, 'mgr', 'duty_assignment', duty(env)).ok, false);
-  assert.equal(put(env, 'owner', 'duty_assignment', duty(env)).ok, true);
+  refused(put(env, 'mgr', 'duty_assignment', duty(env)), 'person_id', /rota managers can change the rota/);
+  idOf(put(env, 'owner', 'duty_assignment', duty(env)));
 });
 
 test('a rota row is either one day or a weekday pattern, for a staff code', () => {
   const env = world();
-  assert.equal(put(env, 'owner', 'duty_assignment', duty(env, { dow: '' })).ok, false);
-  assert.equal(put(env, 'owner', 'duty_assignment', duty(env, { on_date: '2026-12-22' })).ok, false);   // date and weekday
-  assert.equal(put(env, 'owner', 'duty_assignment', duty(env, { dow: '', on_date: '2026-12-22' })).ok, true);
-  assert.equal(put(env, 'owner', 'duty_assignment', duty(env, { person_id: 'Sam Staff' })).ok, false);   // a name, not a code id
+  refused(put(env, 'owner', 'duty_assignment', duty(env, { dow: '' })), 'dow', /date, or a day of the week/);
+  refused(put(env, 'owner', 'duty_assignment', duty(env, { on_date: '2026-12-22' })), 'on_date', /date only/);
+  idOf(put(env, 'owner', 'duty_assignment', duty(env, { dow: '', on_date: '2026-12-22' })));
+  refused(put(env, 'owner', 'duty_assignment', duty(env, { person_id: 'Sam Staff' })), 'person_id', /whose shift/);
   assert.equal(put(env, 'owner', 'duty_assignment', duty(env, { shift_code: 'NIGHT' })).ok, false);
 });
 
 test('a correction must point at an earlier row of the same person', () => {
   const env = world();
-  const first = put(env, 'owner', 'duty_assignment', duty(env, { dow: '', on_date: '2026-12-22' }));
-  assert.equal(put(env, 'owner', 'duty_assignment', duty(env, { dow: '', on_date: '2026-12-22', status: 'off', corrects_id: first.result.id })).ok, true);
-  assert.equal(put(env, 'owner', 'duty_assignment', duty(env, { dow: '', on_date: '2026-12-22', corrects_id: 'dty-nope' })).ok, false);
-  assert.equal(put(env, 'owner', 'duty_assignment', duty(env, { person_id: env.ids.other, dow: '', on_date: '2026-12-22', corrects_id: first.result.id })).ok, false);
+  const first = idOf(put(env, 'owner', 'duty_assignment', duty(env, { dow: '', on_date: '2026-12-22' })));
+  refused(put(env, 'owner', 'duty_assignment', duty(env, { dow: '', on_date: '2026-12-22', corrects_id: 'dty-nope' })), 'corrects_id', /not found/);
+  refused(put(env, 'owner', 'duty_assignment', duty(env, { person_id: env.ids.other, dow: '', on_date: '2026-12-22', corrects_id: first })), 'corrects_id', /same person/);
+  idOf(put(env, 'owner', 'duty_assignment', duty(env, { dow: '', on_date: '2026-12-22', status: 'off', corrects_id: first })));
+});
+
+test('a row can be changed once: a second change of the same row is refused, on both lists @regression', () => {
+  const env = world();
+  const day = idOf(put(env, 'owner', 'duty_assignment', duty(env, { dow: '', on_date: '2026-12-22' })));
+  idOf(put(env, 'owner', 'duty_assignment', duty(env, { dow: '', on_date: '2026-12-22', status: 'off', corrects_id: day })));
+  refused(put(env, 'mgr', 'duty_assignment', duty(env, { dow: '', on_date: '2026-12-22', corrects_id: day })), 'corrects_id', /already has a change/);
+  const ask = idOf(put(env, 'staff', 'leave', hol(env)));
+  idOf(put(env, 'mgr', 'leave', hol(env, { status: 'approved', corrects_id: ask })));
+  refused(put(env, 'mg2', 'leave', hol(env, { status: 'declined', corrects_id: ask })), 'corrects_id', /already has a change/);
 });
 
 test('staff ask for their own holiday only: no sickness, no one else, never approved', () => {
   const env = world();
-  assert.equal(put(env, 'staff', 'leave', hol(env)).ok, true);
-  assert.equal(put(env, 'staff', 'leave', hol(env, { status: 'approved' })).ok, false);
-  assert.equal(put(env, 'staff', 'leave', hol(env, { person_id: env.ids.other })).ok, false);
-  assert.equal(put(env, 'staff', 'leave', hol(env, { leave_type: 'sick', status: 'approved' })).ok, false);
+  idOf(put(env, 'staff', 'leave', hol(env)));
+  refused(put(env, 'staff', 'leave', hol(env, { status: 'approved' })), 'status', /ask for your own holiday/);
+  refused(put(env, 'staff', 'leave', hol(env, { person_id: env.ids.other })), 'status', /ask for your own holiday/);
+  refused(put(env, 'staff', 'leave', sick(env)), 'status', /ask for your own holiday/);
   const rows = env.rows(LEAVE);
   assert.equal(rows.length, 2);
   assert.equal(rows[1][col(env, 'leave', 'approved_by')], '');
@@ -104,31 +119,79 @@ test('staff ask for their own holiday only: no sickness, no one else, never appr
 
 test('managers record sickness for anyone and approve staff holiday, not their own, another manager\'s or the owner\'s', () => {
   const env = world();
-  const ask = put(env, 'staff', 'leave', hol(env));
-  assert.equal(put(env, 'mgr', 'leave', hol(env, { status: 'approved', corrects_id: ask.result.id })).ok, true);
-  assert.equal(put(env, 'mgr', 'leave', { person_id: env.ids.mg2, leave_type: 'sick', from_date: '2026-12-22', hours: '9', status: 'approved' }).ok, true);
-  assert.equal(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.mgr, status: 'approved' })).ok, false);   // own
-  assert.equal(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.mgr })).ok, true);                        // own: a request
-  assert.equal(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.mg2, status: 'approved' })).ok, false);   // another manager's
-  assert.equal(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.owner, status: 'approved' })).ok, false); // the owner's
-  assert.equal(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.owner })).ok, false);                     // nor ask for the owner
+  const ask = idOf(put(env, 'staff', 'leave', hol(env)));
+  idOf(put(env, 'mgr', 'leave', hol(env, { status: 'approved', corrects_id: ask })));
+  idOf(put(env, 'mgr', 'leave', sick(env, { person_id: env.ids.mg2 })));
+  refused(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.mgr, status: 'approved' })), 'status', /your own holiday/);
+  idOf(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.mgr })));
+  refused(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.mg2, status: 'approved' })), 'status', /approved by .* only/);
+  refused(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.owner, status: 'approved' })), 'status', /approved by .* only/);
+  refused(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.owner })), 'status', /records .* holiday/);
   const approved = env.rows(LEAVE)[2];
   assert.equal(approved[col(env, 'leave', 'approved_by')], env.ids.mgr);
   assert.notEqual(approved[col(env, 'leave', 'approved_at')], '');
 });
 
+test('a manager cannot use a change to undo leave they could not have approved @regression', () => {
+  const env = world();
+  const ownerHol = idOf(put(env, 'owner', 'leave', hol(env, { person_id: env.ids.owner, status: 'approved' })));
+  const mg2Hol = idOf(put(env, 'owner', 'leave', hol(env, { person_id: env.ids.mg2, status: 'approved' })));
+  const ownReq = idOf(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.mgr })));
+  // a sick row over the owner's approved holiday (the holiday would vanish)
+  refused(put(env, 'mgr', 'leave', sick(env, { person_id: env.ids.owner, corrects_id: ownerHol })), 'leave_type', /same kind of leave/);
+  // a request over another manager's approved holiday (the approval would be undone)
+  refused(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.mg2, corrects_id: mg2Hol })), 'corrects_id', /cannot change that entry/);
+  // a declined sick row over another manager's holiday
+  refused(put(env, 'mgr', 'leave', sick(env, { person_id: env.ids.mg2, status: 'declined', corrects_id: mg2Hol })), 'leave_type', /same kind of leave/);
+  // an approved sick row over their own holiday request
+  refused(put(env, 'mgr', 'leave', sick(env, { person_id: env.ids.mgr, corrects_id: ownReq })), 'leave_type', /same kind of leave/);
+  assert.equal(env.rows(LEAVE).length, 4);
+});
+
+test('a manager may still change what they could approve: a staff holiday, and anyone\'s sickness', () => {
+  const env = world();
+  const staffHol = idOf(put(env, 'mgr', 'leave', hol(env, { status: 'approved' })));
+  idOf(put(env, 'mgr', 'leave', hol(env, { status: 'approved', hours: '36', corrects_id: staffHol })));
+  const s = idOf(put(env, 'owner', 'leave', sick(env, { person_id: env.ids.mg2 })));
+  idOf(put(env, 'mgr', 'leave', sick(env, { person_id: env.ids.mg2, hours: '4.5', corrects_id: s })));
+});
+
+test('staff cannot hide their own sick row by changing it into a holiday request @regression', () => {
+  const env = world();
+  const s = idOf(put(env, 'owner', 'leave', sick(env)));
+  refused(put(env, 'staff', 'leave', hol(env, { corrects_id: s })), 'leave_type', /same kind of leave/);
+  const approved = idOf(put(env, 'owner', 'leave', hol(env, { status: 'approved' })));
+  refused(put(env, 'staff', 'leave', hol(env, { corrects_id: approved })), 'corrects_id', /cannot change that entry/);
+  const mine = idOf(put(env, 'staff', 'leave', hol(env)));
+  idOf(put(env, 'staff', 'leave', hol(env, { hours: '36', corrects_id: mine })));   // their own request, still a request
+});
+
 test('the owner approves anything, a manager\'s and their own holiday included', () => {
   const env = world();
-  const ask = put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.mgr }));
-  assert.equal(put(env, 'owner', 'leave', hol(env, { person_id: env.ids.mgr, status: 'approved', corrects_id: ask.result.id })).ok, true);
-  assert.equal(put(env, 'owner', 'leave', hol(env, { person_id: env.ids.owner, status: 'approved' })).ok, true);
+  const ask = idOf(put(env, 'mgr', 'leave', hol(env, { person_id: env.ids.mgr })));
+  idOf(put(env, 'owner', 'leave', hol(env, { person_id: env.ids.mgr, status: 'approved', corrects_id: ask })));
+  idOf(put(env, 'owner', 'leave', hol(env, { person_id: env.ids.owner, status: 'approved' })));
+});
+
+test('the owner too keeps the kind of leave when changing a row', () => {
+  const env = world();
+  const h = idOf(put(env, 'owner', 'leave', hol(env, { status: 'approved' })));
+  refused(put(env, 'owner', 'leave', sick(env, { corrects_id: h })), 'leave_type', /same kind of leave/);
+});
+
+test('a change must point at a row of this kennel', () => {
+  const env = world();
+  const h = idOf(put(env, 'owner', 'leave', hol(env, { status: 'approved' })));
+  const rows = env.rows(LEAVE);
+  rows[1][col(env, 'leave', 'tenant_id')] = 'tenant-elsewhere';
+  refused(put(env, 'owner', 'leave', hol(env, { status: 'approved', hours: '36', corrects_id: h })), 'corrects_id', /not found/);
 });
 
 test('leave needs hours above 0, and sickness is never a request', () => {
   const env = world();
-  assert.equal(put(env, 'owner', 'leave', hol(env, { hours: '0' })).ok, false);
-  assert.equal(put(env, 'owner', 'leave', hol(env, { leave_type: 'sick', status: 'requested' })).ok, false);
-  assert.equal(put(env, 'owner', 'leave', hol(env, { to_date: '2027-01-01' })).ok, false);   // ends before it starts
+  refused(put(env, 'owner', 'leave', hol(env, { hours: '0' })), 'hours', /more than 0/);
+  refused(put(env, 'owner', 'leave', sick(env, { status: 'requested' })), 'status', /recorded, not asked for/);
+  refused(put(env, 'owner', 'leave', hol(env, { to_date: '2027-01-01' })), 'to_date', /cannot be before/);
 });
 
 /* ---------- reading: a phone sees its own rows only ---------- */
@@ -142,14 +205,18 @@ function read(env, who, table) {
   catch (x) { return env.ctx.errorBody_(x); }
 }
 const LEAVE_STAFF_COLS = ['person_id', 'leave_type', 'from_date', 'to_date', 'hours', 'status'];
-
-test('self_rows: a staff phone reads its own shifts and its own holiday, never sickness, notes or others', () => {
+function staffLeaveWorld() {
   const env = world();
   put(env, 'owner', 'duty_assignment', duty(env));
   put(env, 'owner', 'duty_assignment', duty(env, { person_id: env.ids.other }));
   put(env, 'staff', 'leave', hol(env));
-  put(env, 'owner', 'leave', { person_id: env.ids.staff, leave_type: 'sick', from_date: '2026-12-22', hours: '9', status: 'approved', note: 'private' });
+  put(env, 'owner', 'leave', sick(env, { note: 'private' }));
   put(env, 'owner', 'leave', hol(env, { person_id: env.ids.other, status: 'approved' }));
+  return env;
+}
+
+test('self_rows: a staff phone reads its own shifts and its own holiday, never sickness, notes or others', () => {
+  const env = staffLeaveWorld();
   visRows(env, [['duty_assignment', '*', 'aud-staff', 'self_rows']].concat(['shift_code', 'person_id', 'on_date', 'dow', 'status'].map((c) => ['duty_assignment', c, 'aud-staff']))
     .concat([['leave', '*', 'aud-staff', 'self_rows&key_in=holiday']]).concat(LEAVE_STAFF_COLS.map((c) => ['leave', c, 'aud-staff'])));
   const d = read(env, 'staff', 'duty_assignment');
@@ -163,9 +230,30 @@ test('self_rows: a staff phone reads its own shifts and its own holiday, never s
   assert.equal(l.result.rows[0].note, undefined);
 });
 
+test('self_rows and self_rows&key_in for one audience: the narrower rule wins, so sickness stays hidden @regression', () => {
+  for (const order of [['self_rows', 'self_rows&key_in=holiday'], ['self_rows&key_in=holiday', 'self_rows']]) {
+    const env = staffLeaveWorld();
+    visRows(env, order.map((cond) => ['leave', '*', 'aud-staff', cond]).concat(LEAVE_STAFF_COLS.map((c) => ['leave', c, 'aud-staff'])));
+    const l = read(env, 'staff', 'leave');
+    assert.equal(l.ok, true, JSON.stringify(l));
+    assert.deepEqual(Array.from(l.result.rows, (r) => r.leave_type), ['holiday'], order.join(' then '));
+  }
+});
+
+test('self_rows with no code id on the reader shows no rows at all', () => {
+  const env = staffLeaveWorld();
+  visRows(env, [['leave', '*', 'aud-staff', 'self_rows']].concat(LEAVE_STAFF_COLS.map((c) => ['leave', c, 'aud-staff'])));
+  const reg = JSON.parse(env.props.STAFF_REGISTRY);
+  Object.keys(reg).forEach((h) => { if (reg[h].who === 'Sam Staff') delete reg[h].id; });
+  env.props.STAFF_REGISTRY = JSON.stringify(reg);
+  const l = read(env, 'staff', 'leave');
+  if (l.ok) assert.equal(l.result.rows.length, 0, JSON.stringify(l));
+  else assert.equal(l.code, 'NOT_ALLOWED');
+});
+
 test('a manager given person rows reads everyone\'s leave, sickness included', () => {
   const env = world();
-  put(env, 'owner', 'leave', { person_id: env.ids.staff, leave_type: 'sick', from_date: '2026-12-22', hours: '9', status: 'approved' });
+  put(env, 'owner', 'leave', sick(env));
   put(env, 'staff', 'leave', hol(env));
   visRows(env, [['leave', '*', 'person:' + env.ids.mgr, '']].concat(LEAVE_STAFF_COLS.concat(['note']).map((c) => ['leave', c, 'person:' + env.ids.mgr])));
   const r = read(env, 'mgr', 'leave');

@@ -2255,7 +2255,7 @@ var TABLES = {
     },
     checkAgainst: function (row, records, errors, ctx) {
       if (!rotaIsEditor_(ctx)) { errors.person_id = 'Only ' + ownerName_() + ' and the rota managers can change the rota.'; return; }
-      rotaCheckCorrects_(row, records, errors);
+      rotaCheckCorrects_(row, records, errors, ctx);
     }
   },
 
@@ -2305,7 +2305,14 @@ var TABLES = {
     checkAgainst: function (row, records, errors, ctx) {
       var msg = rotaLeaveRefusal_(row, records, ctx);
       if (msg) { errors.status = msg; return; }
-      rotaCheckCorrects_(row, records, errors);
+      var was = rotaCheckCorrects_(row, records, errors, ctx);
+      if (!was) return;
+      // review 20 Dec 2026: a change may only replace a row this person could have saved or approved themselves, and keeps
+      // its kind (a sick row never turns into holiday or back), else a change could undo leave they may not touch.
+      if (was.leave_type !== row.leave_type) { errors.leave_type = 'A change keeps the same kind of leave. Record new leave instead.'; return; }
+      var old = {}; for (var k in was) if (Object.prototype.hasOwnProperty.call(was, k)) old[k] = was[k];
+      old.corrects_id = '';
+      if (rotaLeaveRefusal_(old, records, ctx)) errors.corrects_id = 'You cannot change that entry. ' + OwnerName_() + ' can.';
     }
   }
 };
@@ -2351,13 +2358,19 @@ function rotaLeaveRefusal_(row, records, ctx) {
   return '';
 }
 
-/** A row with corrects_id must point at an earlier row of the same person in this list. */
-function rotaCheckCorrects_(row, records, errors) {
-  if (!row.corrects_id) return;
-  if (!ID_RE_.test(row.corrects_id)) { errors.corrects_id = 'That is not a valid id.'; return; }
-  var was = records.filter(function (r) { return r.id === row.corrects_id; })[0];
-  if (!was) errors.corrects_id = 'The row this changes was not found.';
-  else if (was.person_id !== row.person_id) errors.corrects_id = 'A change must be for the same person.';
+/**
+ * A row with corrects_id must point at an earlier row of this kennel, for the same person, that has no change yet (as
+ * Sink.gs does for corrections: two changes of one row would both count). Returns that row when all is well, else null.
+ */
+function rotaCheckCorrects_(row, records, errors, ctx) {
+  if (!row.corrects_id) return null;
+  if (!ID_RE_.test(row.corrects_id)) { errors.corrects_id = 'That is not a valid id.'; return null; }
+  var tenant = ctx && ctx.tenant;
+  var was = records.filter(function (r) { return r.id === row.corrects_id && (!tenant || r.tenant_id === tenant); })[0];
+  if (!was) { errors.corrects_id = 'The row this changes was not found.'; return null; }
+  if (records.some(function (r) { return r.corrects_id === row.corrects_id; })) { errors.corrects_id = 'That entry already has a change saved. Change the newer one instead.'; return null; }
+  if (was.person_id !== row.person_id) { errors.corrects_id = 'A change must be for the same person.'; return null; }
+  return was;
 }
 
 /** Lowest above highest. The same words on the round, the staff page and the owner edit. */

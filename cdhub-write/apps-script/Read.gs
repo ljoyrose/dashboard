@@ -56,7 +56,8 @@ function parseScope_(cond, rd) {
   var sr = /^self_rows(?:&key_in=([a-z][a-z0-9_]{0,39}(?:\|[a-z][a-z0-9_]{0,39}){0,9}))?$/.exec(cond);
   if (sr) {
     if (!rd.personCol || (sr[1] && !rd.keyCol)) return null;
-    return { kind: 'self', values: sr[1] ? sr[1].split('|') : null, rank: 0 };
+    // the narrower rule wins when one audience has both (review 20 Dec 2026): self_rows&key_in ranks below plain self_rows
+    return sr[1] ? { kind: 'self', values: sr[1].split('|'), rank: -1 } : { kind: 'self', values: null, rank: 0 };
   }
   var m = /^(own_rows_days|rows_days)<=(\d{1,3})$/.exec(cond);
   if (!m) return null;
