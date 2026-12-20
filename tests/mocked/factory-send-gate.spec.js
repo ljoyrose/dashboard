@@ -2,6 +2,7 @@
 // Pretend Google and Drive only; the data is tests/fixtures/factory/state.js plus invented text here.
 const crypto = require('crypto');
 const { test, expect } = require('../support/test');
+const OWNER = require('../support/owner');
 const { build } = require('../fixtures/factory/state');
 
 const LOGS = require('../support/world').IDS.factoryLogs; // the Drive folder the page reads af-state.json from
@@ -65,7 +66,7 @@ test.describe('Factory send gate: stamp states', () => {
   test('several lines missing: the gate names each in order, the checker reason last', async ({ page, guard }) => {
     await open(page, guard, '#/item/869fk6k00', { change: (st) => { send(st, '869fk6k00').tags.push('leak-open'); } });
     await expect(copyBtn(page, '869fk6k00')).toHaveCount(0);
-    await expect(gate(page, '869fk6k00')).toHaveText('Last turn · Prediction · Happy Hour · After send · Lisa available · Class · No checker stamp');
+    await expect(gate(page, '869fk6k00')).toHaveText('Last turn · Prediction · Happy Hour · After send · ' + OWNER.OWNC + ' available · Class · No checker stamp');
   });
 
   test('a closed send (done) shows no gate and no Copy, even with every line present', async ({ page, guard }) => {
@@ -207,7 +208,7 @@ test.describe('Factory Prompts view', () => {
     await expect(rules.nth(0)).toContainText('Copy shows only when the task carries');
     await expect(rules.nth(1)).toContainText('Copy refuses text that does not match the stamp');
     await expect(rules.nth(2)).toContainText('Nothing that was not run counts as a pass');
-    await expect(rules.nth(3)).toContainText('Lisa available');
+    await expect(rules.nth(3)).toContainText(OWNER.OWNC + ' available');
   });
 
   test('TEST- sends are hidden unless the Do tab\'s TEST filter is on', async ({ page, guard }) => {
