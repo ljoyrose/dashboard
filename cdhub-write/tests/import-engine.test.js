@@ -74,6 +74,14 @@ test('a file without the headings is refused with the reason', () => {
   assert.match(p.error, /heading row was not found/);
 });
 
+test('detect names the record type from the heading row, including a title line and a per-job template', () => {
+  assert.equal(E.detect(S, E.template(S, 'items').text).key, 'items');
+  assert.equal(E.detect(S, E.template(S, 'dispense').text).key, 'dispense');
+  assert.equal(E.detect(S, E.template(S, 'check_log', { title: 'Job: Test', fixed: { check_type_id: 'TEST-ct-1' }, drop: ['subject_id'] }).text).key, 'check_log');
+  assert.equal(E.detect(S, 'a,b,c\r\n1,2,3\r\n').key, '');
+  assert.equal(E.detect(S, 'date,room,thermometer,slot,min,max\r\n').key, '');
+});
+
 test('rows are sorted: ready, already on file, not filled in, problems with reasons', () => {
   const h = E.headings(S.tables.check_log);
   const row = (o) => h.map((c) => o[c] || '').join(',');
