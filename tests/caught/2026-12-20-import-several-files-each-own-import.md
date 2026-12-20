@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Import: one file per record type. Several files could not be chosen together, and a file with two sections imported the first section as if it were the whole file | playwright test in tests/mocked/cdhub-gaps-import.spec.js: Import several files at once: each file is checked and imported on its own @regression |
