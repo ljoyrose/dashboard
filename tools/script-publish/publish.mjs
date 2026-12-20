@@ -292,7 +292,9 @@ export async function rollback({ env, fetchFn, version, log = () => {} }) {
 export async function warmAfterDeploy(fetchFn, url, log, ms = 30000, want = '', tries = 1, wait = async () => {}) {
   for (let i = 0; i < Math.max(1, tries); i++) {
     const j = await warmAsk_(fetchFn, url, log, ms);
-    if (!j) return;   // logged: not asked
+    // logged: not asked. Without `want`, one ask only; while a VERSION is awaited, a failed ask (network, timeout, an
+    // unreadable answer in the handover) is tried again like an old-version answer (review on #1543)
+    if (!j) { if (!want) return; if (i < tries - 1) await wait(12000); continue; }
     const v = j.version ? String(j.version) : '';
     if (!want || !v || v === want) { log('Warm-up after publish: ' + (j.warm || 'no answer') + '.'); return; }
     log('Warm-up after publish: answered by VERSION ' + v + ' (' + (j.warm || 'no answer') + '), not ' + want + '; asking again.');

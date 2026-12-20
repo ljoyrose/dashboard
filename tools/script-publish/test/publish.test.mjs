@@ -39,7 +39,7 @@ function google({ liveFiles = [{ name: 'Config', type: 'SERVER_JS', source: 'old
     if (url.startsWith('https://example.test/exec?status=1')) { s.lastServed = served(s); return res(200, { ok: true, version: s.lastServed }); }
     // 20 Dec 2026: the warm-up answer carries the VERSION that answered it (Admin.gs warmAfterDeploy_); warmSeq gives the
     // versions in turn (an old deployment answering first), else the version ?status=1 last served
-    if (url.startsWith('https://example.test/exec?warm=deploy')) { if (s.warmThrows) throw new Error('network'); const v = s.warmSeq && s.warmSeq.length ? s.warmSeq.shift() : s.lastServed; return res(200, { ok: true, version: v, warm: s.warmAnswer || 'started' }); }
+    if (url.startsWith('https://example.test/exec?warm=deploy')) { if (s.warmThrows) throw new Error('network'); if (s.warmFailFirst) { s.warmFailFirst--; throw new Error('network'); } const v = s.warmSeq && s.warmSeq.length ? s.warmSeq.shift() : s.lastServed; return res(200, { ok: true, version: v, warm: s.warmAnswer || 'started' }); }
     return res(404, {});
   };
   return s;
@@ -405,6 +405,16 @@ test('@regression a warm-up answered by the old version is asked again until the
   assert.equal(g.calls.filter((c) => c.includes('warm=deploy')).length, 2, 'asked again');
   assert.ok(lines.some((l) => /answered by VERSION 1\.3\.0/.test(l)), lines.join(' | '));
   assert.ok(lines.some((l) => l === 'Warm-up after publish: started.'));
+});
+
+// 20 Dec 2026 (review on #1543): an ask that failed (network, timeout, unreadable answer) ended the loop; while the new
+// VERSION is being waited for, a failed ask is tried again like an old-version answer.
+test('@regression a warm-up ask that fails is tried again while the new version is awaited', async () => {
+  const g = google(); g.warmFailFirst = 1; const lines = [];
+  const r = await run(g, { log: (l) => lines.push(l) });
+  assert.equal(r.status, 'published');
+  assert.equal(g.calls.filter((c) => c.includes('warm=deploy')).length, 2, 'asked again after the failure');
+  assert.ok(lines.some((l) => l === 'Warm-up after publish: started.'), lines.join(' | '));
 });
 
 test('@regression a warm-up never answered by the new version gives up after the tries, and the publish stands', async () => {
