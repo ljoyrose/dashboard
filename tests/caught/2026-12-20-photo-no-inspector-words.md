@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Temperature photos said inspector, against the owner's rule (no inspector wording for records) | "@regression no inspector wording on Temperature photos" (tests/mocked/cdhub-photo-review.spec.js) |

@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A Max and Min the same as the last round (CLR not pressed) went unnoticed in Temperature photos | "@regression same Max and Min as the last round is flagged (was CLR pressed?); the PM round looks back to AM, AM to the day before PM" (tests/photo-review/temp-photos.test.js) |

@@ -1,0 +1,1 @@
+| 20 Dec 2026 |  PM switch, Max · top right before Min · bottom right, and the photo enlarges on the page, never in Drive|The owner's mock-up: photos were listed for all days, Min before Max, and the photo opened in Drive | "@regression one round per screen: AM " (tests/mocked/cdhub-photo-review.spec.js) |

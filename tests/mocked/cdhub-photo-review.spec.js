@@ -1,5 +1,6 @@
-// CD Hub Compliance > Temperature photos (the owner, 30 Nov 2026): a kept photo reaches an inspector only after the
+// CD Hub Compliance > Temperature photos (the owner, 30 Nov 2026): a kept photo shows on the records only after the
 // reading is confirmed as matching it AND the owner approves it. Both are link rows; Withdraw ends the approval.
+// 20 Dec 2026: one screen per round (day, AM | PM), one card per thermometer, Max typed before Min, flagged cards first.
 // Invented rows only; pretend save script and Drive.
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
@@ -23,93 +24,187 @@ async function setUp(page, guard, o) {
     const id = b.action === 'correct' ? 'rdg-new' : 'lnk-new-' + sent.length;
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id, at: '2026-11-30T10:00:00Z' } }) });
   });
-  const w = guard.world;
-  put(w, 'BLD-area_reading.csv', csv('id,tenant_id,area_id,taken_at,period_start,min_c,max_c,spot_c,taken_by,corrects_id', [
-    o.removed ? 'rdg-1b,t,area-1,2026-11-29T18:20:00Z,2026-11-29T00:00:00Z,16.8,19.3,,Sample Staff A,rdg-1' : 'rdg-1,t,area-1,2026-11-29T09:00:00Z,2026-11-29T00:00:00Z,17.5,23.9,,Sample Staff A,',
-    'rdg-2,t,area-1,2026-11-29T16:00:00Z,2026-11-29T12:00:00Z,18.0,22.0,,Sample Staff A,']));
-  put(w, 'BLD-files.csv', csv('id,tenant_id,kind,drive_file_id,url,mime,taken_on', ['fil-1,t,photo,DRIVEthermoPhoto1,,image/jpeg,2026-11-29', 'fil-2,t,photo,DRIVEthermoPhoto2,,image/jpeg,2026-11-29']));
+  const w = guard.world, th = o.thermos ? 'th-a' : '';
+  put(w, 'BLD-area_reading.csv', csv('id,tenant_id,area_id,taken_at,period_start,min_c,max_c,spot_c,taken_by,corrects_id,thermometer_id', [
+    o.removed ? 'rdg-1b,t,area-1,2026-11-29T18:20:00Z,2026-11-29T00:00:00Z,16.8,19.3,,Sample Staff A,rdg-1,' + th : 'rdg-1,t,area-1,2026-11-29T09:00:00Z,2026-11-29T00:00:00Z,17.5,23.9,,Sample Staff A,,' + th,
+    'rdg-2,t,area-1,2026-11-29T16:00:00Z,2026-11-29T12:00:00Z,18.0,22.0,,Sample Staff A,,' + th, ...(o.more || [])]));
+  put(w, 'BLD-files.csv', csv('id,tenant_id,kind,drive_file_id,url,mime,taken_on', ['fil-1,t,photo,DRIVEthermoPhoto1,,image/jpeg,2026-11-29', 'fil-2,t,photo,DRIVEthermoPhoto2,,image/jpeg,2026-11-29', ...(o.moreFiles || [])]));
   put(w, 'BLD-links.csv', csv('id,tenant_id,from_table,from_id,to_table,to_id,role,sort,note,from_date,to_date,source,set_by,set_on,end_reason', [
     'l1,t,area_reading,rdg-1,files,fil-1,evidence,,,2026-11-29,,Round,Sample Staff A,2026-11-29T09:01:00Z,',
     'l2,t,area_reading,rdg-2,files,fil-2,evidence,,,2026-11-29,,Round,Sample Staff A,2026-11-29T16:01:00Z,',
     'l3,t,area_reading,rdg-2,files,fil-2,evidence_checked,,,2026-11-29,,CD Hub,Owner,2026-11-29T17:00:00Z,',
-    ...(o.shown ? ['l4,t,area_reading,rdg-2,files,fil-2,inspector_view,,,2026-11-29,,CD Hub,Owner,2026-11-29T17:05:00Z,'] : [])]));
+    ...(o.shown ? ['l4,t,area_reading,rdg-2,files,fil-2,inspector_view,,,2026-11-29,,CD Hub,Owner,2026-11-29T17:05:00Z,'] : []), ...(o.moreLinks || [])]));
+  if (o.thermos) put(w, 'BLD-thermometer.csv', csv('id,tenant_id,area_id,name', o.thermos.map((x) => x + ',t,area-1,Pretend ' + x.slice(3).toUpperCase())));
   put(w, 'BLD-breeding_rule.csv', csv('id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by,to_date', o.noRules ? [] : RULES));
-  for (const id of ['DRIVEthermoPhoto1', 'DRIVEthermoPhoto2']) w.file(id, id + '.png', '', { mimeType: 'image/png' });
+  for (const id of ['DRIVEthermoPhoto1', 'DRIVEthermoPhoto2', 'DRIVEthermoPhoto3', 'DRIVEthermoPhoto4']) w.file(id, id + '.png', '', { mimeType: 'image/png' });
+  if (o.fail) await page.unroute(/^https:\/\/script\.google\.com\/macros\//);
+  if (o.fail) await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    const bad = o.fail(b);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bad ? { ok: false, code: 'NOT_SAVED', message: 'Pretend refusal' } : { ok: true, result: { status: 'saved', id: 'lnk-new-' + sent.length, at: '2026-11-29T20:00:00Z' } }) });
+  });
   await HUBS.cdhub.open(page, guard);
   if (o.signedOut) await page.evaluate(() => { window.TOKEN = ''; });
   await page.evaluate(() => go('compliance'));
   const box = page.locator('#compPhotos');
   await expect(box).toBeVisible();
+  if (o.round) await page.evaluate((r) => { BLDTempPhotos.show(r[0], r[1]); prRedraw(); }, o.round);
   return { sent, box };
 }
 
+const card = (box, item) => box.locator('[data-pr-item="' + item + '"]');
+
 test('photo approval @regression @live: Matches photo, then Show to inspector, then Withdraw, each saved as a link row', async ({ page, guard }) => {
-  const { sent, box } = await setUp(page, guard);
-  const one = box.locator('[data-pr-item="rdg-1|fil-1"]'), two = box.locator('[data-pr-item="rdg-2|fil-2"]');
+  const { sent, box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
+  const one = card(box, 'rdg-1|fil-1');
   await expect(one).toHaveAttribute('data-pr-state', 'unchecked');
-  await expect(one.getByRole('button', { name: 'Show to inspector' })).toHaveCount(0);   // never before the check
-  await expect(two).toHaveAttribute('data-pr-state', 'checked');
-  await one.getByRole('button', { name: 'Matches photo' }).click();
-  await expect(box.locator('[data-pr-item="rdg-1|fil-1"]')).toHaveAttribute('data-pr-state', 'checked');
+  await expect(one.getByRole('button', { name: 'Show on records' })).toHaveCount(0);   // never before the check
+  await one.getByRole('button', { name: 'Matches' }).click();
+  await expect(card(box, 'rdg-1|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent[0]).toMatchObject({ action: 'link_add', fields: { from_table: 'area_reading', from_id: 'rdg-1', role: 'evidence_checked', to_table: 'files', to_id: 'fil-1' } });
-  await box.locator('[data-pr-item="rdg-1|fil-1"]').getByRole('button', { name: 'Show to inspector' }).click();
-  await expect(box.locator('[data-pr-item="rdg-1|fil-1"]')).toHaveAttribute('data-pr-state', 'shown');
+  await card(box, 'rdg-1|fil-1').getByRole('button', { name: 'Show on records' }).click();
+  await expect(card(box, 'rdg-1|fil-1')).toHaveAttribute('data-pr-state', 'shown');
   expect(sent[1]).toMatchObject({ action: 'link_add', fields: { from_id: 'rdg-1', role: 'inspector_view', to_id: 'fil-1' } });
-  await box.locator('[data-pr-item="rdg-1|fil-1"]').getByRole('button', { name: 'Withdraw' }).click();
-  await expect(box.locator('[data-pr-item="rdg-1|fil-1"]')).toHaveAttribute('data-pr-state', 'checked');
+  await card(box, 'rdg-1|fil-1').getByRole('button', { name: 'Withdraw' }).click();
+  await expect(card(box, 'rdg-1|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent[2]).toMatchObject({ action: 'link_end', fields: { id: 'lnk-new-2' } });
 });
 
-test('Amend reading from the photo: a correction row, then the photo joins the new reading as matching it @live', async ({ page, guard }) => {
-  const { sent, box } = await setUp(page, guard);
-  const one = box.locator('[data-pr-item="rdg-1|fil-1"]');
-  await one.getByRole('button', { name: 'Amend reading' }).click();
-  await one.getByLabel('Highest on the photo').fill('23.8');
-  await one.getByLabel('Why it is wrong').fill('Typed 23.9, the photo shows 23.8');
-  await one.getByRole('button', { name: 'Save amendment' }).click();
-  await expect(box.locator('[data-pr-item="rdg-new|fil-1"]')).toHaveAttribute('data-pr-state', 'checked');
-  await expect(box.locator('[data-pr-item="rdg-1|fil-1"]')).toHaveAttribute('data-pr-state', 'amended');
+test('Matches with a different number saves a correction; the first reading is kept and the photo joins the new one @live', async ({ page, guard }) => {
+  const { sent, box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
+  const one = card(box, 'rdg-1|fil-1');
+  await one.getByLabel('Max · top right').fill('23.8');
+  await one.getByRole('button', { name: 'Matches' }).click();
+  await expect(card(box, 'rdg-new|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent.map((b) => b.action + ':' + ((b.fields && b.fields.role) || ''))).toEqual(['correct:', 'link_add:evidence', 'link_add:evidence_checked']);
   expect(sent[0]).toMatchObject({ table: 'area_reading', corrects_id: 'rdg-1', fields: { min_c: '17.5', max_c: '23.8' } });
+  expect(await page.evaluate(() => T['BLD-area_reading.csv'].some((r) => r.id === 'rdg-1'))).toBe(true);   // the first reading stays
+});
+
+// 20 Dec 2026 (the owner's mock-up): one screen per round; Max before Min, as the display shows them; the photo enlarges here.
+test('@regression one round per screen: AM | PM switch, Max · top right before Min · bottom right, and the photo enlarges on the page, never in Drive', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
+  await expect(box.locator('[data-tp-half="am"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(box.locator('[data-pr-item]')).toHaveCount(1);
+  await expect(card(box, 'rdg-1|fil-1')).toBeVisible();
+  const labels = await card(box, 'rdg-1|fil-1').locator('.tpv label').allTextContents();
+  expect(labels).toEqual(['Max · top right', 'Min · bottom right']);
+  await expect(card(box, 'rdg-1|fil-1').getByLabel('Max · top right')).toHaveValue('23.9');
+  await expect(box.locator('a[href*="drive.google.com"]')).toHaveCount(0);
+  const big = card(box, 'rdg-1|fil-1').getByRole('button', { name: 'Enlarge photo' });
+  await big.click();
+  await expect(card(box, 'rdg-1|fil-1')).toHaveClass(/\bbig\b/);
+  await expect(card(box, 'rdg-1|fil-1').locator('[data-tp-big]')).toHaveAttribute('aria-expanded', 'true');
+  await box.locator('[data-tp-half="pm"]').click();
+  await expect(box.locator('[data-pr-item]')).toHaveCount(1);
+  await expect(card(box, 'rdg-2|fil-2')).toHaveAttribute('data-pr-state', 'checked');
+});
+
+// 20 Dec 2026: H5/6 has two thermometers, so two cards (one per thermometer), in the round's order.
+test('@regression a room with two thermometers shows one card for each, named', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, {
+    round: ['2026-11-29', 'am'],
+    more: ['rdg-3,t,area-1,2026-11-29T09:05:00Z,2026-11-29T00:00:00Z,18.1,22.2,,Sample Staff A,,th-b'],
+    moreFiles: ['fil-3,t,photo,DRIVEthermoPhoto3,,image/jpeg,2026-11-29'],
+    moreLinks: ['l5,t,area_reading,rdg-3,files,fil-3,evidence,,,2026-11-29,,Round,Sample Staff A,2026-11-29T09:06:00Z,'],
+    thermos: ['th-a', 'th-b'],
+  });
+  await expect(box.locator('[data-tp-key^="area-1|"]')).toHaveCount(2);
+  await expect(box.locator('[data-tp-key="area-1|th-a"]')).toContainText('Pretend A');
+  await expect(box.locator('[data-tp-key="area-1|th-b"]')).toContainText('Pretend B');
+});
+
+// 20 Dec 2026: flagged cards first; chips count them; "All the rest look right" checks only the unflagged ones, one save each.
+test('@regression flagged cards come first, chips count them, and All the rest look right checks only unflagged cards; a refused save says so', async ({ page, guard }) => {
+  const { sent, box } = await setUp(page, guard, {
+    round: ['2026-11-29', 'am'],
+    thermos: ['th-a', 'th-b', 'th-c'],
+    more: ['rdg-3,t,area-1,2026-11-29T09:05:00Z,2026-11-29T00:00:00Z,,,,Sample Staff A,,th-b', 'rdg-4,t,area-1,2026-11-29T09:07:00Z,2026-11-29T00:00:00Z,18.0,21.0,,Sample Staff A,,th-c'],
+    moreFiles: ['fil-3,t,photo,DRIVEthermoPhoto3,,image/jpeg,2026-11-29', 'fil-4,t,photo,DRIVEthermoPhoto4,,image/jpeg,2026-11-29'],
+    moreLinks: ['l5,t,area_reading,rdg-3,files,fil-3,evidence,,,2026-11-29,,Round,Sample Staff A,2026-11-29T09:06:00Z,', 'l6,t,area_reading,rdg-4,files,fil-4,evidence,,,2026-11-29,,Round,Sample Staff A,2026-11-29T09:08:00Z,'],
+    fail: (b) => b.fields && b.fields.from_id === 'rdg-4',
+  });
+  const keys = await box.locator('[data-tp-key]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tp-key')));
+  expect(keys[0]).toBe('area-1|th-b');   // no reading typed: first
+  await expect(box.locator('[data-tp-key="area-1|th-b"]')).toContainText('No reading typed for this round');
+  await expect(box.locator('[data-tp-key="area-1|th-b"]').getByRole('button', { name: 'Save' })).toBeVisible();
+  await box.locator('[data-tp-filter="noReading"]').click();   // the chip shows only those cards
+  await expect(box.locator('[data-tp-key="area-1|th-b"]')).toBeVisible();
+  await expect(box.locator('[data-tp-key="area-1|th-a"]')).toHaveCount(0);
+  await box.locator('[data-tp-filter="all"]').click();
+  await expect(box.locator('[data-tp-filter="todo"]')).toHaveText('To check 3');
+  await box.getByRole('button', { name: 'All the rest look right' }).click();
+  await expect(box.locator('[data-tp-restmsg]')).toContainText('1 of 2 not saved');
+  const roles = sent.map((b) => b.fields.from_id + ':' + b.fields.role).sort();
+  expect(roles).toEqual(['rdg-1:evidence_checked', 'rdg-4:evidence_checked']);   // never the flagged card
+  await expect(card(box, 'rdg-1|fil-1')).toHaveAttribute('data-pr-state', 'checked');
+  await expect(card(box, 'rdg-4|fil-4')).toHaveAttribute('data-pr-state', 'unchecked');   // no false "checked"
+  await expect(card(box, 'rdg-4|fil-4').locator('[data-pr-msg]')).not.toBeEmpty();
+});
+
+test('@regression not set up: the owner gets Turn photo checks on, which saves the two rule rows; no Settings link', async ({ page, guard }) => {
+  const { sent, box } = await setUp(page, guard, { noRules: true });
+  await expect(box.locator('a[href="#/admin"]')).toHaveCount(0);
+  await expect(box.locator('[data-pr-item] button:not([data-tp-big])')).toHaveCount(0);
+  await box.getByRole('button', { name: 'Turn photo checks on' }).click();
+  await expect(box.locator('[data-tp-setup]')).toHaveCount(0);
+  expect(sent.map((b) => b.table + ':' + b.fields.rule_key)).toEqual(['breeding_rule:link_kind.evidence_checked', 'breeding_rule:link_kind.inspector_view']);
+  await expect(box.getByRole('button', { name: 'Matches' }).first()).toBeVisible();
 });
 
 test('not set up: no gate rule rows, so no buttons and a set-up note; nothing is sent', async ({ page, guard }) => {
-  const { sent, box } = await setUp(page, guard, { noRules: true });
-  await expect(box.locator('#prSetup')).toContainText('Photo checks are off');   // 4 Dec 2026: plain words, a link to Settings
-  await expect(box.locator('#prSetup')).not.toContainText('link_kind');   // plain words only, never an internal key
-  await expect(box.locator('[data-pr-item] button')).toHaveCount(0);
+  const { sent, box } = await setUp(page, guard, { noRules: true, signedOut: true });
+  await expect(box.locator('[data-tp-setup]')).toHaveText('Photo checks are off.');
+  await expect(box.locator('[data-tp-setup]')).not.toContainText('link_kind');   // plain words only, never an internal key
+  await expect(box.locator('[data-pr-item] button:not([data-tp-big])')).toHaveCount(0);
   expect(sent).toHaveLength(0);
 });
 
 test('without an owner sign-in the photos are listed with their state but no button can check or show one @regression', async ({ page, guard }) => {
-  const { sent, box } = await setUp(page, guard, { shown: true, signedOut: true });
-  await expect(box.locator('[data-pr-item="rdg-2|fil-2"]')).toHaveAttribute('data-pr-state', 'shown');
-  await expect(box.locator('[data-pr-item] button')).toHaveCount(0);
+  const { sent, box } = await setUp(page, guard, { shown: true, signedOut: true, round: ['2026-11-29', 'pm'] });
+  await expect(card(box, 'rdg-2|fil-2')).toHaveAttribute('data-pr-state', 'shown');
+  await expect(box.locator('[data-pr-item] button:not([data-tp-big])')).toHaveCount(0);
   expect(sent).toHaveLength(0);
 });
 
+test('@regression no inspector wording on Temperature photos', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, { shown: true, round: ['2026-11-29', 'pm'] });
+  await expect(box).toContainText('A photo shows on your records only after you approve it.');
+  await expect(box).toContainText('On records');
+  expect((await box.innerText()).toLowerCase()).not.toContain('inspector');
+});
+
 // 17 Dec 2026 (P1): a correction removed the reading its photo was kept with (rdg-1 is gone; rdg-1b corrects it). The photo
-// shows under the reading in force, and Matches photo first gives that reading its own evidence link, so the inspector's
-// gates (all three links on one reading) can open later.
+// shows under the reading in force, and Matches first gives that reading its own evidence link, so the gates (all three
+// links on one reading) can open later.
 test('@regression a photo kept with a reading a correction removed shows under the reading in force; Matches photo links it there first', async ({ page, guard }) => {
-  const { sent, box } = await setUp(page, guard, { removed: true });
-  const one = box.locator('[data-pr-item="rdg-1b|fil-1"]');
+  const { sent, box } = await setUp(page, guard, { removed: true, round: ['2026-11-29', 'am'] });
+  const one = card(box, 'rdg-1b|fil-1');
   await expect(one).toHaveAttribute('data-pr-state', 'unchecked');
-  await expect(one).toContainText('16.8–19.3');
-  await one.getByRole('button', { name: 'Matches photo' }).click();
-  await expect(box.locator('[data-pr-item="rdg-1b|fil-1"]')).toHaveAttribute('data-pr-state', 'checked');
+  await expect(one.getByLabel('Min · bottom right')).toHaveValue('16.8');
+  await expect(one.getByLabel('Max · top right')).toHaveValue('19.3');
+  await one.getByRole('button', { name: 'Matches' }).click();
+  await expect(card(box, 'rdg-1b|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent.map((b) => [b.action, b.fields.from_id, b.fields.role, b.fields.to_id])).toEqual([['link_add', 'rdg-1b', 'evidence', 'fil-1'], ['link_add', 'rdg-1b', 'evidence_checked', 'fil-1']]);
   await expect(box.locator('[data-pr-item$="|fil-1"]')).toHaveCount(1);   // listed once, under the reading in force
+});
+
+// 20 Dec 2026: #/compliance/compPhotos opens the fold and scrolls to it, as compJobs does.
+test('@regression #/compliance/compPhotos opens Temperature photos and brings it into view', async ({ page, guard }) => {
+  await setUp(page, guard);
+  await page.evaluate(() => { COMP.shut.photos = true; go('compliance/compPhotos'); });
+  await expect(page.locator('#compPhotos details.compfold')).toHaveAttribute('open', '');
+  await expect(page.locator('#compPhotos')).toBeFocused();
 });
 
 // 17 Dec 2026 (OV13): photo-review.js loads with Compliance, not on the hub's first open (the first load may not grow).
 test('@regression photo-review.js is not fetched until Compliance opens, and Temperature photos still shows', async ({ page, guard }) => {
   const got = [];
-  page.on('request', (r) => { if (/\/photo-review\.js(\?|$)/.test(r.url())) got.push(r.url()); });
+  page.on('request', (r) => { if (/\/(photo-review|temp-photos)\.js(\?|$)/.test(r.url())) got.push(r.url()); });
   await HUBS.cdhub.open(page, guard);
   await page.waitForLoadState('load');
   expect(got, 'not on first open').toEqual([]);
   await page.evaluate(() => go('compliance'));
   await expect(page.locator('#compPhotos')).toBeVisible();
-  expect(got.length).toBe(1);
+  expect(got.length).toBe(2);
 });

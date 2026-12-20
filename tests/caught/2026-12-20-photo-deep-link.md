@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A link to Temperature photos opened Compliance at the top, the fold left shut | "@regression #/compliance/compPhotos opens Temperature photos and brings it into view" (tests/mocked/cdhub-photo-review.spec.js) |

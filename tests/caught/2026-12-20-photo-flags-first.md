@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Cards that need a look (no reading typed, out of range, no photo) were mixed in with the rest, and each photo needed its own tap | "@regression flagged cards come first, chips count them, and All the rest look right checks only unflagged cards; a refused save says so" (tests/mocked/cdhub-photo-review.spec.js) |

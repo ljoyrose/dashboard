@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A room with two thermometers (H5/6) had one photo line, so one end's photo could not be checked against its own reading | "@regression a room with two thermometers shows one card for each, named" (tests/mocked/cdhub-photo-review.spec.js) |
