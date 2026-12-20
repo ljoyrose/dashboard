@@ -144,6 +144,18 @@ test('a queued move answered while another page is open keeps its waiting line o
   expect(sent).toHaveLength(1);
 });
 
+test('a waiting line keeps on a redraw when the address has a query @regression', async ({ page, guard }) => {
+  const sent = await openHub(page, guard, 'queued');
+  await row(page, 'area-1', 'sub-test-dog-1').getByRole('button', { name: 'Move…' }).click();
+  await page.locator('#main [data-move-panel] [data-move-to="area-2"]').click();
+  const note = page.locator('#main [data-room="area-1"] [data-move-note]');
+  await expect(note).toHaveText('Sent, waiting for approval');
+  expect(await page.evaluate(() => { history.replaceState(history.state, '', '#/areas?from=test'); return movePage(); })).toBe('areas');
+  await page.evaluate(() => go('areas', false));
+  await expect(note).toHaveText('Sent, waiting for approval');
+  expect(sent).toHaveLength(1);
+});
+
 test('an Undo the save script refuses keeps the dog where it is and brings Undo back @regression', async ({ page, guard }) => {
   const sent = await openHub(page, guard, ['saved', 'refused', 'saved']);
   await row(page, 'area-1', 'sub-test-dog-1').getByRole('button', { name: 'Move…' }).click();
