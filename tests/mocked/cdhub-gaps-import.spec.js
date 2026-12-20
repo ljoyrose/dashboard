@@ -689,3 +689,15 @@ test('Import a file: medicines given, matched on every column but the one the sc
   expect(bodies).toEqual([]);
 });
 
+
+test('Import and export Record type pickers are 44px tall on a device, the same as the buttons beside them @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openGaps(page, guard);
+  await page.locator('[data-fold="impTpl"] > summary').click();
+  await page.locator('[data-fold="impExp"] > summary').click();
+  for (const sel of ['[data-imp-kind]', '[data-exp-kind]']) {
+    const el = page.locator(sel);
+    await expect(el).toBeVisible();
+    expect((await el.boundingBox()).height, sel).toBeGreaterThanOrEqual(44);
+  }
+});
