@@ -8,7 +8,7 @@ test('The round on a phone: a dog chip and present / not here share one line, 44
   await HUBS.cdhub.open(page, guard);
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
-  const row = page.locator('#main .drow').filter({ has: page.locator('[data-move-dog="sub-test-dog-1"]') }).first();
+  const row = page.locator('#main .drow').filter({ has: page.locator('[data-dog-open="sub-test-dog-1"]') }).first();
   const chip = row.locator('.dchip'), here = row.locator('button[data-here]'), not = row.locator('button[data-nothere]');
   await expect(here).toBeVisible();
   const c = await chip.boundingBox(), h = await here.boundingBox(), n = await not.boundingBox();

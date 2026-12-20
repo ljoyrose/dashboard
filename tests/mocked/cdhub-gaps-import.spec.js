@@ -582,6 +582,18 @@ test('Import & export: a file that is too big does not let the previous check pu
   await expect(page.locator('[data-imp-run-msg]')).toHaveText('That file is too big (5 MB at most).');
 });
 
+test('Import & export, Import a file: a column the template does not have is named as not imported, not dropped silently @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { items: true });
+  const EXTRA = '"Items: one row per record."\nitem_no,name,kind_key,Strength,note,Batch\n';
+  await importFile(page, 'items', 'items.csv', EXTRA + 'T-009,Pretend item nine,test_kind,10mg,,B1\n');
+  await expect(page.locator('[data-imp-unmatched]')).toHaveText('Not imported: 2 columns Strength, Batch. The template does not have them; what is in them is not saved.');
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
+  await importFile(page, 'items', 'items2.csv', ITEMS + 'T-010,Pretend item ten,test_kind,,,,,,,,\n');
+  await expect(page.locator('[data-imp-unmatched]')).toHaveCount(0);
+  expect(bodies).toEqual([]);
+});
+
 /* SAVE AUDIT M6 (17 Dec 2026, owner rule: never show Saved unless the save script confirmed it). The script answers
    'queued' for a row that waits for approval and DUPLICATE for one already on file: neither is "Saved", and a refusal
    names its row. */
