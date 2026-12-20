@@ -2,9 +2,10 @@
  * CDImports - More > Import and export (owner only). Loads the first time the page opens (LAZY.imp in index.html), with
  * import-engine.js; the rules (import-specs.json) are fetched only when a template is asked for. Nothing here is on the
  * page's first load.
- *   page(v)        the Import missing records card (moved from Compliance), the template downloads, and Export: records on
- *                  file in their template's layout, and the items' test history (CDItems.history)
- *   bind(root, v)  the download buttons, and Import a file: choose, every row checked and shown, one press saves the
+ *   page(v)        Import (open) and Export (closed). One Choose a CSV file: the heading row names the record type.
+ *                  Templates sit in a closed fold. Export gives records on file in their template's layout, and the
+ *                  items' test history (CDItems.history)
+ *   bind(root, v)  the download buttons, and Import: choose, detect, every row checked and shown, one press saves the
  *                  ready rows through the save script's normal add (rows that wait for approval are sent as requests)
  * v: {T, esc, today, saveBlob, compFold, gapsPreview, GAPS, status, sink: {send, rid, bulk, fail, many}}
  * Templates: one per record type the engine imports (BLDImportEngine.kinds), and one per job type, built from the
@@ -41,7 +42,7 @@
   var REFS = ['area_id', 'subject_id', 'litter_id', 'item_id'];
   var NOT_ASKED = ['covered_ids', 'exceptions', 'time_given', 'note_for_id', 'photo'];   // set by the daily round and the app, not by a file
   var SPEC = null;
-  var RUN = { plan: null, busy: false, stop: false, msg: '' };   // the checked file: kept while the page is open, never stored
+  var RUN = { plan: null, busy: false, stop: false, msg: '', seq: 0 };   // the checked file: kept while the page is open, never stored. seq drops a late check
   var NAME_COLS = ['name', 'label', 'code', 'item_no', 'full_name', 'known_as', 'type_key', 'kind_key', 'title', 'tag'];
 
   function yes(x) { return /^(true|yes|1)$/i.test(String(x == null ? '' : x).trim()); }
@@ -69,41 +70,54 @@
   }
   function label(k) { return LABELS[k] || k; }
 
-  function gapsCard(v) {
-    return v.compFold('compGaps', 'gaps', 'Import missing records', '<p class="mut help">Fill in a template, save it as CSV, choose it here. Nothing saves until you press Import.</p>'
-      + '<p class="gaps-go">Download a template:' + 'Daily jobs,Non-daily jobs,Item jobs,Presence,Temperatures,Location'.replace(/([^,]+),?/g, '<button class="btn" data-gaps-tpl>$1</button>') + '</p>'
-      + '<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-gaps-file hidden></label></p>'
-      + '<div data-gaps-preview>' + v.gapsPreview() + '</div><p class="msg" data-gaps-msg role="status">' + v.GAPS.msg + '</p>');
+  function fold(id, key, title, body, open) {
+    return '<section class="card" id="' + id + '"><details class="compfold" data-fold="' + key + '"' + (open ? ' open' : '') + '><summary><h3>' + title + '</h3></summary>' + body + '</details></section>';
+  }
+  var GAPS_LABEL = { daily: 'Daily jobs', nondaily: 'Non-daily jobs', itemjobs: 'Item jobs', presence: 'Presence', temps: 'Temperatures', location: 'Location' };
+  function expectText() {
+    return 'A Temperatures file starts with date, room, thermometer, slot, min, max. Daily jobs start with date and job. Non-daily jobs start with done_on and job. Presence and Location use the heading row from their templates. Location may use last_known_room in place of room. Other record types use the heading row from their template.';
   }
 
   function page(v) {
     var E = root.BLDImportEngine, esc = v.esc;
     var kinds = E ? E.kinds({ tables: (SPEC || {}).tables || fallbackTables(E) }) : [];
     var js = jobs(v.T, v.today);
-    return '<h2>Import &amp; export</h2><p class="sub help">Templates for your records. Each file is checked before anything is saved.</p>'
-      + '<ol data-imp-how><li>Download a template.</li><li>Fill in one row per record; save it as CSV.</li>'
-      + '<li>Import it: check the counts, then press Import.</li><li>Export gives your records back in the same layout.</li></ol>'
-      + gapsCard(v)
-      + '<section class="card" id="impTpl"><h3>Download a template</h3>'
-      + '<p class="mut help">Line 1 of each file says what is needed. Fill in one row per record and save it as CSV.</p>'
-      + '<p><label for="impKind">Record type</label> <select id="impKind" data-imp-kind>'
-      + kinds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(label(k)) + '</option>'; }).join('')
-      + '</select> <button type="button" class="btn" data-imp-dl>Download</button></p>'
-      + (js.length ? '<p><label for="impJob">One job</label> <select id="impJob" data-imp-job>'
-        + js.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.label || r.type_key) + '</option>'; }).join('')
-        + '</select> <button type="button" class="btn" data-imp-job-dl>Download</button></p>' : '')
-      + '<p class="msg" data-imp-msg role="status"></p></section>'
-      + '<section class="card" id="impRun"><h3>Import a file</h3>'
-      + '<p class="mut help">Pick its record type above, then choose the file. Every row is checked; nothing saves until you press Import.</p>'
-      + '<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-imp-file hidden></label></p>'
-      + '<div data-imp-preview>' + previewHtml(v) + '</div><p class="msg" data-imp-run-msg role="status">' + RUN.msg + '</p></section>'
-      + '<section class="card" id="impExp"><h3>Export</h3>'
-      + '<p class="mut help">Records on file, in the same layout as their template. The file goes to your downloads only.</p>'
-      + '<p><label for="expKind">Record type</label> <select id="expKind" data-exp-kind>'
-      + kinds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(label(k).replace(/ \(.*\)$/, '')) + '</option>'; }).join('')
-      + '</select> <button type="button" class="btn" data-exp-dl>Export</button></p>'
-      + '<p><button type="button" class="btn" data-exp-items>Items: test history</button></p>'
-      + '<p class="msg" data-exp-msg role="status"></p></section>';
+    var pick = Object.keys(GAPS_LABEL).map(function (k) { return '<option value="gaps:' + k + '">' + esc(GAPS_LABEL[k]) + '</option>'; }).join('')
+      + kinds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(label(k)) + '</option>'; }).join('');
+    return '<h2>Import &amp; export</h2><p class="sub help">Choose a CSV file. The heading row names the record type. Nothing is saved until you press Import.</p>'
+      + fold('impImport', 'impImport', 'Import',
+        '<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-imp-file hidden></label></p>'
+        + '<div data-gaps-preview>' + v.gapsPreview() + '</div>'
+        + '<div data-imp-preview>' + previewHtml(v) + '</div>'
+        + '<div data-imp-unknown' + (RUN.unknown ? '' : ' hidden') + '>' + unknownHtml(v, pick) + '</div>'
+        + '<p class="msg" data-gaps-msg role="status">' + v.GAPS.msg + '</p>'
+        + '<p class="msg" data-imp-run-msg role="status">' + RUN.msg + '</p>'
+        + fold('impTpl', 'impTpl', 'Templates (optional)',
+          '<p class="mut help">A template is optional. Line 1 says what is needed. Fill in one row per record and save it as CSV.</p>'
+          + '<p class="gaps-go">Missing records:' + 'Daily jobs,Non-daily jobs,Item jobs,Presence,Temperatures,Location'.replace(/([^,]+),?/g, '<button class="btn" data-gaps-tpl>$1</button>') + '</p>'
+          + '<p><label for="impKind">Record type</label> <select id="impKind" data-imp-kind>'
+          + kinds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(label(k)) + '</option>'; }).join('')
+          + '</select> <button type="button" class="btn" data-imp-dl>Download</button></p>'
+          + (js.length ? '<p><label for="impJob">One job</label> <select id="impJob" data-imp-job>'
+            + js.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.label || r.type_key) + '</option>'; }).join('')
+            + '</select> <button type="button" class="btn" data-imp-job-dl>Download</button></p>' : '')
+          + '<p class="msg" data-imp-msg role="status"></p>', false),
+        true)
+      + fold('impExp', 'impExp', 'Export',
+        '<p class="mut help">Records on file, in the same layout as their template. The file goes to your downloads only.</p>'
+        + '<p><label for="expKind">Record type</label> <select id="expKind" data-exp-kind>'
+        + kinds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(label(k).replace(/ \(.*\)$/, '')) + '</option>'; }).join('')
+        + '</select> <button type="button" class="btn" data-exp-dl>Export</button></p>'
+        + '<p><button type="button" class="btn" data-exp-items>Items: test history</button></p>'
+        + '<p class="msg" data-exp-msg role="status"></p>', false);
+  }
+  function unknownHtml(v, pick) {
+    var u = RUN.unknown; if (!u) return '';
+    var found = (u.heads || []).length ? ' The heading row found was: ' + u.heads.join(', ') + '.' : '';
+    return '<p class="pill w" data-imp-unknown-msg>' + v.esc(expectText() + found) + '</p>'
+      + '<p><label for="impPick">Record type</label> <select id="impPick" data-imp-pick>' + (pick || '') + '</select> '
+      + '<button type="button" class="btn" data-imp-pick-go>Check this type</button> '
+      + '<button type="button" class="btn quiet" data-imp-cancel>Cancel</button></p>';
   }
   /** The name shown beside a ref id in an export: the looked-up row's first name-like column. */
   function namer(t, T) {
@@ -154,15 +168,22 @@
     main.dataset.impBound = '1';
     main.addEventListener('change', function (ev) {
       var inp = ev.target.closest && ev.target.closest('[data-imp-file]');
-      if (inp && inp.files && inp.files[0] && !RUN.busy) choose(main, v, inp.files[0]);
+      if (inp && inp.files && inp.files[0] && !RUN.busy && !(v.GAPS && v.GAPS.busy)) choose(main, v, inp.files[0]);
     });
     main.addEventListener('click', function (ev) {
+      if (ev.target.closest && ev.target.closest('[data-gaps-cancel]')) RUN.seq = (RUN.seq || 0) + 1;
       var g = ev.target.closest && ev.target.closest('[data-imp-go]'), c = ev.target.closest && ev.target.closest('[data-imp-cancel]');
+      var pickGo = ev.target.closest && ev.target.closest('[data-imp-pick-go]');
+      if (pickGo && RUN.unknown && RUN.unknown.text) { checkChosen(main, v, (main.querySelector('[data-imp-pick]') || {}).value); return; }
       if (g && !g.disabled) { g.disabled = true; return save(main, v); }
       if (c) {
         if (RUN.busy) { RUN.stop = true; c.disabled = true; c.textContent = 'Stopping…'; return; }
-        RUN.plan = null; RUN.msg = 'Cancelled. Nothing was saved. Choose another file.'; draw(main, v);
+        RUN.seq = (RUN.seq || 0) + 1;
+        RUN.plan = null; RUN.unknown = null; RUN.msg = 'Cancelled. Nothing was saved. Choose another file.';
+        if (v.GAPS) { v.GAPS.plan = null; v.GAPS.msg = ''; }
+        draw(main, v); if (v.gapsDraw) v.gapsDraw();
         var mm = main.querySelector('[data-imp-run-msg]'); if (mm) mm.textContent = RUN.msg;
+        var gm = main.querySelector('[data-gaps-msg]'); if (gm) gm.textContent = '';
         var f = main.querySelector('[data-imp-file]'); if (f) f.value = '';
         return;
       }
@@ -210,8 +231,6 @@
     });
     return f;
   }
-  function keyOf(text, chosen) { return /\[fixed: check_type_id=/.test(String(text).split(/\r?\n/).slice(0, 3).join('\n')) ? 'check_log' : chosen; }
-
   function previewHtml(v) {
     var p = RUN.plan, esc = v.esc; if (!p) return '';
     var E = root.BLDImportEngine, n = E.counts(p), bad = p.rows.filter(function (x) { return x.state === 'bad' || x.state === 'blank'; });
@@ -227,37 +246,144 @@
       + '<p>' + (go ? '<button type="button" class="btn primary" data-imp-go>Import ' + n.ready + ' row' + (n.ready === 1 ? '' : 's') + '</button> ' : '')
       + '<button type="button" class="btn" data-imp-cancel>' + (RUN.busy ? 'Stop' : 'Cancel') + '</button></p>';
   }
-  function draw(main, v) { var o = main.querySelector('[data-imp-preview]'); if (o) o.innerHTML = previewHtml(v); }
+  function draw(main, v) {
+    var o = main.querySelector('[data-imp-preview]'); if (o) o.innerHTML = previewHtml(v);
+    var u = main.querySelector('[data-imp-unknown]');
+    if (u) { u.hidden = !RUN.unknown; u.innerHTML = unknownHtml(v, pickOptions(v)); }
+  }
+  function pickOptions(v) {
+    var E = root.BLDImportEngine, esc = v.esc;
+    var kinds = E ? E.kinds({ tables: (SPEC || {}).tables || fallbackTables(E) }) : [];
+    return Object.keys(GAPS_LABEL).map(function (k) { return '<option value="gaps:' + k + '">' + esc(GAPS_LABEL[k]) + '</option>'; }).join('')
+      + kinds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(label(k)) + '</option>'; }).join('');
+  }
+  function headsOf(text) {
+    var E = root.BLDImportEngine, rows = E ? E.csvRows(text) : [];
+    for (var i = 0; i < Math.min(rows.length, 5); i++) {
+      var names = rows[i].map(function (c) { return String(c || '').trim(); }).filter(Boolean);
+      if (names.length >= 2) return names;
+    }
+    return [];
+  }
+  function clearPlans(v) {
+    RUN.plan = null; RUN.unknown = null;
+    if (v.GAPS) { v.GAPS.plan = null; v.GAPS.msg = ''; }
+    if (v.gapsDraw) v.gapsDraw();
+  }
 
   function choose(main, v, file) {
-    var E = root.BLDImportEngine, m = main.querySelector('[data-imp-run-msg]'), say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
-    RUN.plan = null; draw(main, v);
+    var E = root.BLDImportEngine, m = main.querySelector('[data-imp-run-msg]');
+    var say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
+    var seq = RUN.seq = (RUN.seq || 0) + 1;   // a refused file still drops a check already running
+    clearPlans(v); draw(main, v);
+    var gm = main.querySelector('[data-gaps-msg]'); if (gm) gm.textContent = '';
     if (!E) return say('Not loaded. Try again.');
     if (file.size > 5 * 1024 * 1024) return say('That file is too big (5 MB at most).');
     say('Reading the file…');
-    Promise.all([specs(), file.text(), v.status()]).then(function (a) {   // a table this page does not load is read now (H1: never save unchecked)
-      // the table and each table it looks names up in; no folder list yet (or a failed read) is "could not read", never "no records"
-      var t0 = a[0].tables[keyOf(a[1], (main.querySelector('[data-imp-kind]') || {}).value)], L = t0 && t0.lookups || {};
-      var need = t0 ? [t0.file].concat(Object.keys(L).map(function (n) { return L[n].file; })).filter(function (f, i, all) { return f && !v.T[f] && all.indexOf(f) === i; }) : [];
-      if (!need.length) return a;
-      if (!v.read || !(root._driveFiles || []).length) { a.unread = 1; return a; }
-      return Promise.all(need.map(function (f) { return v.read(f); })).then(function (got) { need.forEach(function (f, i) { v.T[f] = got[i] || []; }); return a; }, function () { a.unread = 1; return a; });
-    }).then(function (a) {
-      var S = a[0], text = a[1], st = a[2] || {}, key = keyOf(text, (main.querySelector('[data-imp-kind]') || {}).value), t = S.tables[key];
+    var loadGaps = v.gapsLoad || function () { return Promise.resolve(null); };
+    Promise.all([file.text(), loadGaps('gaps-import.js', 'BLDGapsImport'), loadGaps('staff/modules/temperature/readings-import.js', 'BLDTempImport')]).then(function (a) {
+      if (seq !== RUN.seq) return;
+      var text = a[0], G = a[1] || root.BLDGapsImport;
+      var gaps = G && G.detect(text);
+      if (gaps && gaps.kind) return runGaps(main, v, text, gaps.kind, G, seq);
+      return specs().then(function (S) {
+        if (seq !== RUN.seq) return;
+        var found = E.detect(S, text);
+        if (found.key) return runEngine(main, v, text, found.key, S, seq);
+        RUN.unknown = { text: text, heads: (gaps && gaps.heads && gaps.heads.length) ? gaps.heads : headsOf(text) };
+        clearMsgs(main, v); draw(main, v);
+      }).catch(function () {
+        if (seq !== RUN.seq) return;
+        RUN.unknown = { text: text, heads: (gaps && gaps.heads && gaps.heads.length) ? gaps.heads : headsOf(text) };
+        say('The other record types could not load. Choose a missing-record type, or try again.');
+        draw(main, v);
+      });
+    }).catch(function () { if (seq === RUN.seq) say('The file could not be checked. Check the connection and try again.'); });
+  }
+  function checkChosen(main, v, value) {
+    if (!RUN.unknown || !value) return;
+    var text = RUN.unknown.text, seq = RUN.seq = (RUN.seq || 0) + 1, m = main.querySelector('[data-imp-run-msg]'), say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
+    say('Checking the file…');
+    if (String(value).indexOf('gaps:') === 0) {
+      var kind = String(value).slice(5);
+      var loadGaps = v.gapsLoad || function () { return Promise.resolve(null); };
+      return Promise.all([loadGaps('gaps-import.js', 'BLDGapsImport'), loadGaps('staff/modules/temperature/readings-import.js', 'BLDTempImport')]).then(function (a) {
+        if (seq !== RUN.seq) return;
+        return runGaps(main, v, text, kind, a[0] || root.BLDGapsImport, seq);
+      }).catch(function () { if (seq === RUN.seq) say('The file could not be checked. Check the connection and try again.'); });
+    }
+    return specs().then(function (S) { if (seq !== RUN.seq) return; return runEngine(main, v, text, value, S, seq); }).catch(function () { if (seq === RUN.seq) say('The file could not be checked. Check the connection and try again.'); });
+  }
+  function clearMsgs(main, v) {
+    RUN.msg = '';
+    if (v.GAPS) v.GAPS.msg = '';
+    var gm = main.querySelector('[data-gaps-msg]'), rm = main.querySelector('[data-imp-run-msg]');
+    if (gm) gm.textContent = '';
+    if (rm) rm.textContent = '';
+  }
+  function runGaps(main, v, text, kind, G, seq) {
+    var m = main.querySelector('[data-gaps-msg]'), rm = main.querySelector('[data-imp-run-msg]');
+    var say = function (t) { if (v.GAPS) v.GAPS.msg = t; if (m) m.textContent = t; RUN.msg = t; if (rm) rm.textContent = t; };
+    if (!G) return say('The import could not load. Check the connection and try again.');
+    var held = RUN.unknown;
+    var ready = kind === 'location' && v.status ? v.status().then(function (j) { if (v.GAPS) v.GAPS.version = String((j || {}).version || ''); }) : Promise.resolve();
+    return ready.then(function () {
+      if (seq != null && seq !== RUN.seq) return;
+      var p = G.plan(v.gapsV ? v.gapsV() : {}, text, kind);
+      if (p.error && held) {
+        RUN.unknown = held; RUN.plan = null;
+        if (v.GAPS) v.GAPS.plan = null;
+        say(p.error); draw(main, v); if (v.gapsDraw) v.gapsDraw();
+        return;
+      }
+      RUN.unknown = null; RUN.plan = null; draw(main, v);
+      if (v.GAPS) v.GAPS.plan = p;
+      clearMsgs(main, v); if (v.gapsDraw) v.gapsDraw();
+    });
+  }
+  function runEngine(main, v, text, key, S, seq) {
+    var E = root.BLDImportEngine, m = main.querySelector('[data-imp-run-msg]'), say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
+    var t0 = S.tables[key], L = t0 && t0.lookups || {};
+    var need = t0 ? [t0.file].concat(Object.keys(L).map(function (n) { return L[n].file; })).filter(function (f, i, all) { return f && !v.T[f] && all.indexOf(f) === i; }) : [];
+    var load = !need.length ? Promise.resolve({}) : (!v.read || !(root._driveFiles || []).length) ? Promise.resolve({ unread: 1 }) : Promise.all(need.map(function (f) { return v.read(f); })).then(function (got) { need.forEach(function (f, i) { v.T[f] = got[i] || []; }); return {}; }, function () { return { unread: 1 }; });
+    return Promise.all([load, v.status()]).then(function (a) {
+      if (seq != null && seq !== RUN.seq) return;
+      var st = a[1] || {}, t = S.tables[key];
       var on = {}; (st.tables || []).forEach(function (x) { on[x.key] = !!x.on; });
       var ctx = { today: v.today, find: t ? finders(t, v.T) : {}, existing: t ? onFile(v.T, t, key) || [] : [],
         isOn: function (k) { return st.tables ? !!on[k] : false; } };   // no answer from the save script: nothing is saved
-      RUN.plan = E.check(S, key, text, ctx);
-      if ((a.unread || t && !v.T[t.file]) && !RUN.plan.error) RUN.plan.off = 'The records on file for these could not be read, so the file cannot be checked against them: nothing will be saved. Check the connection and try again.';   // H1: never save unchecked
+      RUN.unknown = null; RUN.plan = E.check(S, key, text, ctx);
+      if (v.GAPS) { v.GAPS.plan = null; if (v.gapsDraw) v.gapsDraw(); }
+      if ((a[0].unread || t && !v.T[t.file]) && !RUN.plan.error) RUN.plan.off = 'The records on file for these could not be read, so the file cannot be checked against them: nothing will be saved. Check the connection and try again.';   // H1: never save unchecked
       else if (!st.tables && !RUN.plan.error) RUN.plan.off = 'The save script did not answer: nothing will be saved. Check the connection and try again.';
       else if (NEEDS[key] && !RUN.plan.error && !RUN.plan.off && older(st.version, NEEDS[key])) RUN.plan.off = 'The save script needs updating (to ' + NEEDS[key] + ') before these can be saved with their own dates: nothing will be saved.';
-      say(''); draw(main, v);
-    }).catch(function () { say('The file could not be checked. Check the connection and try again.'); });
+      clearMsgs(main, v); draw(main, v);
+    });
+  }
+
+  /** What the save script said about one row (17 Dec 2026, owner rule: "Saved" only when the script confirmed it).
+   *  saved: status saved; waits: queued for approval ('pending' kept for older scripts); dup: the script found it already
+   *  on file (DUPLICATE); kept: not sent yet, waiting on this device; bad: refused, or an answer that says neither. */
+  function outcome(r) {
+    if (r && r.kept) return 'kept';
+    if (r && r.code === 'DUPLICATE') return 'dup';
+    var st = r && r.ok && r.result && r.result.status;
+    if (st === 'saved') return 'saved';
+    if (st === 'queued' || st === 'pending') return 'waits';
+    return 'bad';
+  }
+  /** One line, every count named, refused rows listed by row. */
+  function summary(n, bad, total) {
+    var left = total - n.saved - n.waits - n.dup - n.kept - bad.length;
+    return 'Saved ' + n.saved + (n.waits ? ', waiting for your approval ' + n.waits : '') + (n.dup ? ', already on file ' + n.dup : '')
+      + ', not saved ' + bad.length + (n.kept ? ', not sent yet ' + n.kept + ' (kept on this device, sent by itself)' : '')
+      + (left > 0 ? '. Stopped: ' + left + ' not sent' : '') + '.'
+      + (bad.length ? ' ' + bad.slice(0, 20).join('; ') + (bad.length > 20 ? '; and ' + (bad.length - 20) + ' more' : '') + '.' : '');
   }
 
   async function save(main, v) {
     var p = RUN.plan, m = main.querySelector('[data-imp-run-msg]'); if (!p || RUN.busy || p.error || p.off) return;
-    var ready = p.rows.filter(function (x) { return x.state === 'ready'; }), sent = 0, waits = 0, kept = 0, bad = [], file = (SPEC.tables[p.key] || {}).file, have = v.T[file] || (v.T[file] = []);
+    var ready = p.rows.filter(function (x) { return x.state === 'ready'; }), n = { saved: 0, waits: 0, dup: 0, kept: 0 }, bad = [], file = (SPEC.tables[p.key] || {}).file, have = v.T[file] || (v.T[file] = []);
     RUN.busy = true; RUN.stop = false; draw(main, v);
     for (var i = 0; i < ready.length && !RUN.stop; i += v.sink.many) {
       var part = ready.slice(i, i + v.sink.many);
@@ -266,22 +392,17 @@
         var rid = v.sink.rid(); v.sink.bulk[rid] = 1;
         return v.sink.send({ request_id: rid, table: p.key, action: 'add', fields: Object.assign({}, x.fields) }).then(function (r) {
           delete v.sink.bulk[rid];
-          if (r && (r.ok || r.code === 'DUPLICATE')) {
-            x.state = 'saved'; sent++;
-            if (r.ok && r.result && r.result.status === 'pending') waits++;
-            else if (r.ok && r.result && r.result.status === 'saved') have.push(Object.assign({ id: r.result.id || '' }, x.fields));
-          } else if (r && r.kept) { kept++; x.state = 'kept'; }
-          else bad.push('row ' + x.line + ' (' + v.sink.fail(r || {}) + ')');
+          var k = outcome(r);
+          if (k === 'bad') { var why = v.sink.fail(r || {}); bad.push('row ' + x.line + ' (' + why + ')'); x.state = 'bad'; x.why = 'not saved: ' + why; return; }
+          n[k]++; x.state = { kept: 'kept', dup: 'have', waits: 'waits' }[k] || 'saved';
+          if (k === 'saved') have.push(Object.assign({ id: r.result.id || '' }, x.fields));
         });
       }));
     }
-    var left = ready.length - sent - kept - bad.length;
     RUN.busy = false; RUN.stop = false; p.done = true;
-    RUN.msg = (waits ? 'Sent ' + sent + ': ' + waits + ' wait for your approval' : 'Saved ' + sent) + ', not saved ' + bad.length
-      + (kept ? ', not sent yet ' + kept + ' (kept on this phone, sent by itself)' : '') + (left ? '. Stopped: ' + left + ' not sent' : '') + '.'
-      + (bad.length ? ' ' + bad.slice(0, 20).join('; ') + (bad.length > 20 ? '; and ' + (bad.length - 20) + ' more' : '') + '.' : '');
+    RUN.msg = summary(n, bad, ready.length);
     draw(main, v); if (m) { m.textContent = RUN.msg; m.setAttribute('data-imp-done', ''); }
   }
 
-  root.CDImports = { page: page, bind: bind, jobs: jobs, jobOpts: jobOpts, finders: finders, LABELS: LABELS };
+  root.CDImports = { page: page, bind: bind, jobs: jobs, jobOpts: jobOpts, finders: finders, LABELS: LABELS, expectText: expectText, outcome: outcome, summary: summary };
 }(typeof self !== 'undefined' ? self : this));
