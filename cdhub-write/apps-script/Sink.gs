@@ -432,6 +432,8 @@ function sinkHandle_(req) {
     tempYoungSeen_(inGot);
     if (inLock) { var dup = JSON.parse(inLock); dup.repeat = true; return dup; }
     // 19 Dec 2026 (overseer): a correction's untimed steps get cor_ keys (numbers only)
+    // 20 Dec 2026 (overseer): TEMPORARY DIAGNOSTICS. The cor_ keys here, the auth_ keys (Auth.gs) and in_last_row_r/_c (Store.gs)
+    // are kept only until the untimed part of a correction (about 2.7 s live, 19 Dec 2026) is found; then they are removed.
     var cor = req.action === 'correct', tM = Date.now();
     if (cor) timing_('cor_rid', tM - tIn);
     if (req.action === 'correct') sinkLockedNote_(spec, req, tIn - tLock);   // kept before the work, so a run that never finishes still shows
