@@ -218,9 +218,11 @@
    */
   function canApprove(approverId, request, d, ctx) {
     if (!request || request.leave_type !== 'holiday' || request.status !== 'requested') return false;
-    if (approverId === request.person_id) return false;
     var who = roleOf(approverId, d, ctx.roles), asker = roleOf(request.person_id, d, ctx.roles);
+    /* The owner answers to nobody: their own holiday (for example one a manager entered for them) is theirs to approve,
+       as one they record themselves starts approved. Everyone else never approves their own. */
     if (who === 'OWNER') return true;
+    if (approverId === request.person_id) return false;
     return who === 'MANAGER' && asker !== 'MANAGER' && asker !== 'OWNER';
   }
   /** The status a new leave row starts with. Staff and managers ask for their own holiday; editors record others' leave. */

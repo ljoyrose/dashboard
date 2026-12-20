@@ -142,7 +142,8 @@ test('approval: owner or manager, never your own, and a manager\'s own request g
   assert.equal(R.canApprove('p-mgr', ask('p-mgr'), day, c), false); // not your own
   assert.equal(R.canApprove('p-mg2', ask('p-mgr'), day, c), false); // another manager's: owner only
   assert.equal(R.canApprove('p-own', ask('p-mgr'), day, c), true);
-  assert.equal(R.canApprove('p-own', ask('p-own'), day, c), false);
+  assert.equal(R.canApprove('p-own', ask('p-own'), day, c), true);    // the owner's own, e.g. entered by a manager
+  assert.equal(R.canApprove('p-mgr', ask('p-own'), day, c), false);   // a manager cannot approve the owner's
   assert.equal(R.canApprove('p-own', { person_id: 'p-a', leave_type: 'holiday', status: 'approved' }, day, c), false);
   assert.equal(R.canApprove('p-own', { person_id: 'p-a', leave_type: 'sick', status: 'requested' }, day, c), false);
 });
