@@ -1,0 +1,1 @@
+| 19 Dec 2026 | Amend tapped straight after typing over a saved box did nothing: the line changed as the box lost focus and moved the button from under the pointer | "Amend tapped straight after typing over a saved box (no leaving the box first) opens the form" (tests/mocked/cdhub-temp-typed-over-saved.spec.js) |

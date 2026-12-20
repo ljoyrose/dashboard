@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A typed-over number put back while still in the box was still offered by Amend, and a second Amend appeared beside the open form (pressing it dropped what was typed) | "a typed-over number put back while still in the box is not offered by Amend, and Amend opens only one form" (tests/mocked/cdhub-temp-typed-over-saved.spec.js) |

@@ -71,7 +71,8 @@ test('an amend kept on the device never says Saved and the form stays open', asy
   await expect(r.msg.locator('.tc-msg')).not.toHaveText('');
   await expect(r.msg.locator('.tc-msg')).not.toHaveText(/sending/);
   await expect(r.msg.locator('[data-saved="good"]')).toHaveCount(0);
-  await expect(r.msg).not.toContainText(/\bSaved\b/);
+  await expect(r.msg.locator('.tc-msg'), 'the status never says Saved').not.toContainText(/\bSaved\b/);
+  await expect(r.msg.locator('.tc-ref'), 'only the reference line says Saved: min–max (owner 20 Dec 2026)').toHaveText(/^Saved: /);
   await expect(r.msg.locator('.tc-hist')).toHaveCount(0);
   await expect(r.msg.locator('.tc-min')).toBeVisible();
 });

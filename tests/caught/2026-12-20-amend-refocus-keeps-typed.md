@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Going back into a box that the page had reset to the saved number, then pressing Amend, dropped the typed-over number as if it had been put back by hand | "going back into a box that only shows the saved number again does not withdraw the typed-over number" (tests/mocked/cdhub-temp-typed-over-saved.spec.js) |

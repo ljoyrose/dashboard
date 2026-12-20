@@ -40,7 +40,7 @@ test('after a save, a box typed over shows the saved number again and says Not s
   await expect.poll(() => sent.length).toBe(1);
   await max.fill('19.3'); await max.blur();
   await expect(max).toHaveValue('19.0');   // the box shows what is saved
-  await expect(msg).toContainText('19.3 not used: this reading is already saved');
+  await expect(msg).toContainText('19.3 not used. Saved:');
   expect(sent).toHaveLength(1);
 });
 
@@ -55,10 +55,10 @@ test('a saved box blurred unchanged stays quiet, a cleared box gets its number b
   await expect(msg).not.toContainText('not used');   // "11" as saved: nothing changed
   await min.fill(''); await min.blur();
   await expect(min).toHaveValue('11');   // cleared: the saved number comes back
-  await expect(msg).toContainText('blank not used: this reading is already saved');
+  await expect(msg).toContainText('blank not used. Saved:');
   await max.fill('0.0'); await max.blur();
   await expect(max).toHaveValue('');   // a blank saved side is not 0.0
-  await expect(msg).toContainText('0.0 not used: this reading is already saved');
+  await expect(msg).toContainText('0.0 not used. Saved:');
   expect(sent).toEqual([]);
 });
 
@@ -86,7 +86,7 @@ test('after Not saved, leaving the box unchanged later goes back to the saved li
   await max.fill('19.0'); await max.blur();
   await expect.poll(() => sent.length).toBe(1);
   await max.fill('19.3'); await max.blur();
-  await expect(msg).toContainText('19.3 not used: this reading is already saved');
+  await expect(msg).toContainText('19.3 not used. Saved:');
   await page.waitForTimeout(50);
   await max.focus(); await max.blur();   // nothing typed this time
   await expect(msg).not.toContainText('not used');
