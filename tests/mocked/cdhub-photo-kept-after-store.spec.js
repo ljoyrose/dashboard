@@ -172,3 +172,17 @@ test('the Done line says kept on this phone only for photos that are stored @reg
   expect(out.stored).toBe(' 1 photo kept on this phone: it goes with the save.');
   expect(out.pending).toBe(' 1 photo on its way.');
 });
+
+// A store still running when Done is pressed says "on its way"; if it then fails, the line changes to keep this page open.
+test('the Done line changes to keep this page open when a photo store fails after Done @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => {
+    const day = todayLondon();
+    window.pqPut = () => new Promise(() => {});   // the write after Done is still running
+    EV_PICK['job-late'] = [{ fields: {} }];
+    const p = document.createElement('p'); p.setAttribute('data-late-line', ''); p.textContent = 'Saved 10:00.' + evAfter('job-late', day, [], ['rid-late']);
+    document.body.appendChild(p);
+    PQ[PQ.length - 1].mem = true;   // the write then fails
+  });
+  await expect(page.locator('[data-late-line]')).toHaveText('Saved 10:00. 1 photo waiting to send (keep this page open: this device could not store it).');
+});
