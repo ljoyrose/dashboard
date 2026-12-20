@@ -313,6 +313,15 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(() => lanes.parsePart('0/' + n)).toThrow();
   });
 
+  // 20 Dec 2026: every merge waited about 14 min for Publish site. The hosted runners have 4 processors, but Playwright's
+  // default is half of them, so each shard ran 2 tests at a time (slowest 12.6 min). On CI the suite runs 4 at a time.
+  test('browser test shards on CI run 4 tests at a time, one per runner processor, not the default 2 @regression', () => {
+    const show = "const c=require('./playwright.config.js'); process.stdout.write(String(c.workers));";
+    const run = (env) => execFileSync(process.execPath, ['-e', show], { cwd: REPO, env: { ...process.env, ...env }, encoding: 'utf8' });
+    expect(run({ CI: 'true' }), 'workers on CI').toBe('4');
+    expect(read('.github/workflows/tests.yml'), 'shards run on the 4-processor hosted runner').toMatch(/\n  shards:[\s\S]*?runs-on: ubuntu-24.04\n/);
+  });
+
   // 2 Dec 2026: a publish run with one red shard ran all 8 shards anyway and held the publish queue about 18 more minutes.
   // The publish gate stops at the first red shard; the gate job still needs every shard to have passed.
   test('the publish gate stops at the first failed shard, and still publishes only when every shard passed @regression', () => {
