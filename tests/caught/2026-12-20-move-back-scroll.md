@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Staff could not get back to the room they were walking after opening a dog from Areas | "Back from a dog card opened from its name returns to Areas" (tests/mocked/cdhub-move-safety.spec.js) |

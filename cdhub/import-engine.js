@@ -178,6 +178,9 @@
     }
     if (h < 0) return { key: key, rows: [], error: 'The heading row was not found. Download the ' + key + ' template and fill that in.' };
     var data = rows.slice(h + 1), out = { key: key, rows: [] }, fixed = {};
+    /* SAVE AUDIT M7 (17 Dec 2026): a column the template does not have is not imported; say which, never drop it silently */
+    var extra = rows[h].map(function (c) { return String(c == null ? '' : c).trim(); }).filter(function (c, i, all) { return c && want.indexOf(low(c)) < 0 && all.indexOf(c) === i; });
+    if (extra.length) out.unmatched = extra;
     rows.slice(0, h).forEach(function (r) {   // [fixed: field=id; ...] from a per-job template's rule line
       var m = /\[fixed: ([^\]]*)\]/.exec(r.join(',')); if (!m) return;
       m[1].split(';').forEach(function (p) { var kv = p.split('='), k = low(kv[0]), v = String(kv[1] || '').trim(); if (t.input[k] && t.input[k].type === 'ref' && ID_RE.test(v)) fixed[k] = v; });
@@ -256,6 +259,26 @@
   function kinds(spec) {
     return CLASS.IMPORT.concat(CLASS.IMPORT_PENDING).filter(function (k) { return !!(spec && spec.tables && spec.tables[k]); });
   }
+  /** Which importable table this file's heading row belongs to, or '' when none is a clear match.
+      A per-job template names its job on the rule line ([fixed: check_type_id=...]). Extra columns are ignored. */
+  function detect(spec, text) {
+    if (/\[fixed: check_type_id=/.test(String(text || '').split(/\r?\n/).slice(0, 3).join('\n'))) return { key: 'check_log' };
+    var rows = csvRows(text), list = kinds(spec), best = '', bestHits = 0, bestCover = 0, tie = false;
+    for (var i = 0; i < Math.min(rows.length, 5); i++) {
+      var names = rows[i].map(low).filter(Boolean);
+      if (names.length < 2) continue;
+      list.forEach(function (k) {
+        var want = headings(spec.tables[k]).map(low);
+        var hits = names.filter(function (n) { return want.indexOf(n) >= 0; }).length;
+        var cover = hits / names.length;
+        if (hits < 2 || cover < 0.6) return;
+        if (hits > bestHits || (hits === bestHits && cover > bestCover + 1e-9)) { best = k; bestHits = hits; bestCover = cover; tie = false; }
+        else if (k !== best && hits === bestHits && Math.abs(cover - bestCover) < 1e-9) tie = true;
+      });
+      if (best) break;
+    }
+    return { key: tie ? '' : best };
+  }
 
-  return { fields: fields, template: template, exportCsv: exportCsv, check: check, counts: counts, kinds: kinds, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
+  return { fields: fields, template: template, exportCsv: exportCsv, check: check, counts: counts, kinds: kinds, detect: detect, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
 }));
