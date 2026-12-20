@@ -69,3 +69,25 @@ test('a waiting photo kept with its thermometer named shows as waiting on a Roun
   await page.evaluate(() => go('round', false));
   await expect(page.locator(`#main .tphoto[data-area="${room.id}"][data-slot="pm"]`).first()).toContainText('Photo waiting to send');
 });
+
+// 3A.1/2, 20 Dec 2026: the pm reading was corrected twice within minutes. A photo waiting for it must link to the reading
+// in force when it sends, never to one a correction has replaced.
+test('a waiting photo links to the corrected reading, not the one the correction replaced @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  const sent = [];
+  await page.route(SINK, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    const id = b.action === 'file_add' ? 'fil-9' : b.action === 'link_add' ? 'lnk-9' : 'x-9';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id } }) });
+  });
+  await page.evaluate(([f]) => {
+    const r = (CD.allAreas || [])[0];
+    T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat([
+      { id: 'ar-first', area_id: r.id, period_start: '2026-11-11 12:00', taken_at: '2026-11-11T18:00:00Z', min_c: '12.0', max_c: '13.0' },
+      { id: 'ar-fixed', area_id: r.id, period_start: '2026-11-11 12:00', taken_at: '2026-11-11T18:05:00Z', min_c: '12.3', max_c: '13.6', corrects_id: 'ar-first' }]);
+    return pqAdd({ area: r.id, slot: 'pm', th: '', date: '2026-11-11', fromId: 'ar-first', file: f });   // matched before the correction
+  }, [FILE]);
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['ar-fixed']);
+});

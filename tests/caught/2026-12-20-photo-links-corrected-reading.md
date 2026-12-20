@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A waiting photo matched to a reading before it was corrected would link to the replaced reading, not the one in force (room 3A.1/2, pm corrected twice) | tests/mocked/cdhub-outbox-photo-open.spec.js: a waiting photo links to the corrected reading, not the one the correction replaced @regression |
