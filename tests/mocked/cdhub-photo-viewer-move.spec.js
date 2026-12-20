@@ -70,7 +70,7 @@ test('Move adds the new link first, then ends the old one, and Undo moves it bac
   expect(sent[0].fields).toMatchObject({ from_id: 'ar-am', role: 'evidence', to_id: 'fil-x', from_date: '2026-12-02' });
   expect(sent[1].fields).toMatchObject({ id: 'lnk-pm', to_date: '2026-12-01' });
   await ov.getByRole('button', { name: 'Undo' }).click();
-  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Photo back with ');
+  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Back with ');
   expect(sent.slice(2).map((b) => b.action)).toEqual(['link_add', 'link_end']);
   expect(sent[2].fields).toMatchObject({ from_id: 'ar-pm', to_id: 'fil-x' });
 });
@@ -82,8 +82,8 @@ test('a move whose second step fails says the photo is on both readings and fini
   await ov.getByRole('button', { name: 'Move to…' }).click();
   await ov.locator('[data-pe-target]').selectOption('ar-am');
   await ov.getByRole('button', { name: 'Move here' }).click();
-  await expect(ov.locator('[data-pe-msg]')).toContainText('Not finished: the photo is on both readings.');
-  await ov.getByRole('button', { name: 'Finish the move' }).click();
+  await expect(ov.locator('[data-pe-msg]')).toContainText('Not finished: photo on both readings.');
+  await ov.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Moved.');
   expect(sent.map((b) => b.action)).toEqual(['link_add', 'link_end', 'link_end']);   // only the end is tried again
 });
@@ -106,8 +106,8 @@ test('Move to another room\'s reading through Another room or day, and Undo brin
   await ov.locator('[data-pe-room]').selectOption(room2.id);
   await ov.locator('[data-pe-day]').fill('2026-12-05');
   await ov.getByRole('button', { name: 'Show readings' }).click();
-  await expect(ov.locator('[data-pe-msg]')).toContainText('No reading saved for ' + (room2.cabin || room2.code) + ' on ');
-  await expect(ov.locator('[data-pe-msg]')).toContainText('Nothing was changed.');
+  await expect(ov.locator('[data-pe-msg]')).toContainText('No reading for ' + (room2.cabin || room2.code) + ' on ');
+  await expect(ov.locator('[data-pe-msg]')).toContainText('Nothing changed.');
   expect(sent).toEqual([]);
   await ov.locator('[data-pe-day]').fill('2026-12-02');
   await ov.getByRole('button', { name: 'Show readings' }).click();
@@ -116,6 +116,6 @@ test('Move to another room\'s reading through Another room or day, and Undo brin
   await expect(ov.locator('[data-pe-msg]')).toContainText('Moved to ' + (room2.cabin || room2.code));
   expect(sent[0].fields).toMatchObject({ from_id: 'ar-room2', to_id: 'fil-x' });
   await ov.getByRole('button', { name: 'Undo' }).click();
-  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Photo back with ');
+  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Back with ');
   expect(sent[2].fields).toMatchObject({ from_id: 'ar-pm', to_id: 'fil-x' });
 });

@@ -133,14 +133,14 @@
       box.querySelector('[data-pe-find]').addEventListener('click', function () {
         var ra = box.querySelector('[data-pe-room]').value, d = box.querySelector('[data-pe-day]').value, rn = box.querySelector('[data-pe-room]').selectedOptions[0].textContent;
         var got = rows('area_reading').filter(function (x) { return ok(x) && x.area_id === ra && String(x.period_start || '').slice(0, 10) === d; });
-        if (!got.length) { say(o, 'No reading saved for ' + rn + ' on ' + (window.dmy ? window.dmy(d) : d) + '. Nothing was changed.', 'warn'); return; }
+        if (!got.length) { say(o, 'No reading for ' + rn + ' on ' + (window.dmy ? window.dmy(d) : d) + '. Nothing changed.', 'warn'); return; }
         opts = opts.concat(got.filter(function (x) { return opts.indexOf(x) < 0; }));
         got.forEach(function (x) { var op = document.createElement('option'); op.value = x.id; op.textContent = label(x); sel.insertBefore(op, sel.lastChild); });
         sel.value = got[0].id; pickOther(); say(o, '');
       });
       box.querySelector('[data-pe-movego]').addEventListener('click', function () {
         var to = box.querySelector('[data-pe-target]').value, tr = opts.filter(function (x) { return x.id === to; })[0];
-        if (!tr) { say(o, 'Choose a reading first.', 'warn'); return; }
+        if (!tr) { say(o, 'Choose a reading.', 'warn'); return; }
         box.hidden = true; mv.disabled = true; if (rm) rm.disabled = true;
         move(l, tr).then(function (res) {
           if (!res.ok) { mv.disabled = false; if (rm) rm.disabled = false; finish(res); return; }
@@ -150,7 +150,7 @@
           var t = setTimeout(function () { u.remove(); }, 10000);
           u.addEventListener('click', function () {
             clearTimeout(t); u.disabled = true;
-            move(l, r).then(function (back) { if (!back.ok) { u.disabled = false; finish(back, u); return; } l = back.link; redraw(a, slot, th, day); say(o, '\u2713 Photo back with ' + label(r) + '.', 'good'); });
+            move(l, r).then(function (back) { if (!back.ok) { u.disabled = false; finish(back, u); return; } l = back.link; redraw(a, slot, th, day); say(o, '\u2713 Back with ' + label(r) + '.', 'good'); });
           });
         });
       });
@@ -158,8 +158,8 @@
     /* a refusal says why; a move left on both readings offers to end the old link only */
     function finish(res, keep) {
       if (!res.half) { var m0 = say(o, 'Not moved: ' + res.why, 'warn'); if (keep) m0.appendChild(keep); return; }
-      var m = say(o, 'Not finished: the photo is on both readings. ', 'warn'), b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn quiet'; b.textContent = 'Finish the move'; m.appendChild(b);
+      var m = say(o, 'Not finished: photo on both readings. ', 'warn'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn quiet'; b.textContent = 'Finish'; m.appendChild(b);
       b.addEventListener('click', function () { b.disabled = true; endLink(res.old).then(function (j) { if (j && j.ok) { say(o, '\u2713 Moved.', 'good'); redraw(area || r.area_id, slot, th, day); } else { b.disabled = false; say(o, 'Not finished: ' + ((j && j.message) || 'no answer. Try again.'), 'warn').appendChild(b); } }); });
     }
   }
