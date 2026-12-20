@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A proof photo (prescription, medicine given, Done) said "kept on this phone" even when the device could not store it | tests/mocked/cdhub-photo-kept-after-store.spec.js: a proof photo the device could not store never says kept on this phone @regression |

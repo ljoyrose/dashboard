@@ -1,0 +1,1 @@
+| 19 Dec 2026 | A header named by hand inside the sheet's used width kept the old kept header, so the next save left that column's cell blank (PR review of 1.5.103) | node test in cdhub-write/tests/first-save-fast.test.js: @regression a header named by hand inside the sheet's used width is seen on the next save, never a blank cell |

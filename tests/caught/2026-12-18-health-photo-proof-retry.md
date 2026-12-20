@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A health check photo kept on the device after the store failed was never tried again, so a reload lost it while its kept copy sat unused (Bugbot, PR 1444) | tests/mocked/owner-health-photos.spec.js: health check: a kept copy the device store could not hold is tried again when the panel opens on a later visit @regression |

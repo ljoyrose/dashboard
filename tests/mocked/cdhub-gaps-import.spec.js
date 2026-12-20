@@ -31,7 +31,8 @@ async function openGaps(page, guard, logs = [], readings = [], occupancy = ['sub
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="imports"]');   /* More > Import & export (moved from Compliance, 7 Dec 2026) */
-  await expect(page.locator('#compGaps')).toBeVisible();
+  await expect(page.locator('#impImport')).toBeVisible();
+  await expect(page.locator('[data-fold="impImport"]')).toHaveJSProperty('open', true);
   await page.evaluate((url) => { window.sinkGate = async () => ({ ok: true, url, code: 'pretend-staff-1' }); }, SINK);
   const bodies = [];
   await page.route(SINK, async (route) => {
@@ -46,7 +47,7 @@ async function openGaps(page, guard, logs = [], readings = [], occupancy = ['sub
 /** Every save the script was asked for, one per row: {table, action, fields}, a list save opened up. */
 const sent = (bodies) => bodies.flatMap((b) => (b.action === 'add_many' ? b.items.map((it) => ({ table: it.table, action: 'add', fields: it.fields, request_id: it.request_id })) : [{ table: b.table, action: b.action, fields: b.fields, request_id: b.request_id }]));
 async function choose(page, name, text) {
-  await page.locator('[data-gaps-file]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+  await page.locator('[data-imp-file]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 }
 async function counts(page) {
   const c = page.locator('[data-gaps-counts]');
@@ -81,6 +82,21 @@ test('Import missing records, Daily jobs: room jobs and whole-site jobs are coun
     { check_type_id: 'j2', outcome: 'concern', how_recorded: 'import', happened_at: day(9) + 'T12:00:00Z', area_id: 'area-2', note: 'Door left open', confirm_unusual: 'yes' }
   ]);
   expect(s).toHaveLength(3);
+});
+
+test('Import missing records, Daily jobs and Presence: a row dated today before noon is sent at now, never a time still to come @regression', async ({ page, guard }) => {
+  // live 19 Dec 2026: rows dated today, imported at 11:04, went at 12:00 and were refused "happened_at: That time is in the future."
+  await page.clock.setFixedTime(new Date('2026-12-19T11:04:50Z'));
+  const bodies = await openGaps(page, guard);
+  await choose(page, 'daily.csv', 'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id\n2026-12-18,Pretend room cleaned,Room 1,,,done,,,,,\n2026-12-19,Pretend room cleaned,Room 2,,,done,,,,,\n2026-12-19,Pretend bowls washed,,,,done,,,,,\n');
+  expect(await counts(page)).toEqual({ ready: 3, have: 0, blank: 0, bad: 0 });
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 3, not saved 0.');
+  const at = Object.fromEntries(sent(bodies).map((x) => [x.fields.area_id || x.fields.check_type_id, x.fields.happened_at]));
+  expect(at).toEqual({ 'area-1': '2026-12-18T12:00:00Z', 'area-2': '2026-12-19T11:04:50.000Z', j1: '2026-12-19T11:04:50.000Z' });
+  await choose(page, 'presence.csv', 'date,room,dog,present,note,dog_id,room_id\n2026-12-19,Room 1,Dog A,present,,,\n');
+  await page.locator('[data-gaps-go]').click();
+  await expect.poll(() => sent(bodies).filter((x) => x.fields.item === 'present').map((x) => x.fields.happened_at)).toEqual(['2026-12-19T11:04:50.000Z']);
 });
 
 test('Import missing records, Non-daily jobs: done_on is the record date, target_kind and target_id name the dog, a blank done_on is not filled in @regression @live', async ({ page, guard }) => {
@@ -159,7 +175,26 @@ test('Import missing records, Temperatures: readings go through the readings imp
     `${day(2)},Room 9,,day,16,22,,,,`
   ].join('\n') + '\n');
   await expect(page.locator('[data-gaps-kind]')).toContainText('Temperatures');
+  await expect(page.locator('[data-gaps-preview] thead')).toContainText('date');
+  await expect(page.locator('[data-gaps-preview] thead')).toContainText('thermometer');
+  await expect(page.locator('[data-gaps-preview] thead')).toContainText('min');
+  await expect(page.locator('[data-gaps-preview] thead')).toContainText('max');
+  await expect(page.locator('[data-gaps-preview]')).not.toContainText('Who or where');
   expect(await counts(page)).toEqual({ ready: 2, have: 1, blank: 1, bad: 1 });
+  // the values are checked before Import; a one-thermometer room shows its code once (owner, 20 Dec 2026)
+  const tr = page.locator('.gaps-t tbody tr');
+  await expect(tr.nth(0).locator('td')).toHaveText([/\d/, /\d{1,2} \w{3} \d{4}/, 'Room 1', '', 'overnight', '15', '20', '', '', 'ready']);
+  await expect(tr.nth(3).locator('td').nth(5)).toHaveText('16.5');
+  await expect(tr.nth(3).locator('td').nth(6)).toHaveText('22');
+  await expect(tr.nth(3).locator('td').nth(8)).toHaveText('Heater on');
+  for (const width of [390, 600, 780, 840]) {   // below 900 px each row is a line, with no sideways scroll
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator('.gaps-t thead')).toBeHidden();
+    await expect(tr.nth(0).locator('td[data-col="min"]')).toBeVisible();
+    expect(await tr.nth(0).locator('td[data-col="min"]').evaluate((el) => getComputedStyle(el, '::before').content)).toContain('min');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator('[data-gaps-go]').click();
   await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 2, not saved 0.');
   const ps = await page.evaluate((d) => [isoAt(d, '00'), isoAt(d, '12')], day(2));
@@ -230,9 +265,17 @@ test('Import missing records, Location: an older save script imports nothing and
   expect(bodies).toEqual([]);
 });
 
+async function openTemplates(page) {
+  await page.locator('[data-fold="impTpl"]').evaluate((d) => { d.open = true; });
+}
+async function openExport(page) {
+  await page.locator('[data-fold="impExp"]').evaluate((d) => { d.open = true; });
+}
+
 test('Import missing records, Download a template: each button saves its tab as CSV made on the page, and that file reads back as the same tab @live', async ({ page, guard }) => {
   await openGaps(page, guard);
-  const row = page.locator('#compGaps');
+  await openTemplates(page);
+  const row = page.locator('#impTpl');
   await expect(row.locator('[data-gaps-tpl]')).toHaveText(['Daily jobs', 'Non-daily jobs', 'Item jobs', 'Presence', 'Temperatures', 'Location']);
   for (const [name, file, head] of [['Daily jobs', 'import-daily-jobs.csv', 'date,job,room,dog,litter,outcome'], ['Item jobs', 'import-item-jobs.csv', 'date,job,item,outcome,note,job_key,item_id'], ['Location', 'import-location.csv', 'date,dog,room,note,last_known_room,dog_id,room_id']]) {
     const asked = [];
@@ -256,10 +299,17 @@ test('Import missing records, Download a template: each button saves its tab as 
   }
 });
 
-test('Import & export sits under More for the owner, holds the Import missing records card, and Compliance no longer does @live', async ({ page, guard }) => {
+test('Import & export sits under More for the owner, holds one Import fold, and Compliance no longer does @live', async ({ page, guard }) => {
   await openGaps(page, guard);
   await expect(page.locator('main h2').first()).toHaveText('Import & export');
-  await expect(page.locator('[data-imp-how] li')).toHaveText(['Download a template.', 'Fill in one row per record; save it as CSV.', 'Import it: check the counts, then press Import.', 'Export gives your records back in the same layout.']);
+  await expect(page.locator('[data-fold="impImport"]')).toHaveJSProperty('open', true);
+  await expect(page.locator('[data-fold="impTpl"]')).toHaveJSProperty('open', false);
+  await expect(page.locator('[data-fold="impExp"]')).toHaveJSProperty('open', false);
+  await expect(page.locator('[data-imp-file]')).toHaveCount(1);
+  await expect(page.locator('main')).not.toContainText('Pick its record type above');
+  await expect(page.locator('main')).not.toContainText('Import missing records');
+  await expect(page.locator('main')).not.toContainText('Import a file');
+  await openTemplates(page);
   const kinds = page.locator('[data-imp-kind] option');
   await expect(kinds).toHaveCount(26);
   await expect(kinds.first()).toHaveText('Job records');
@@ -268,11 +318,12 @@ test('Import & export sits under More for the owner, holds the Import missing re
   await expect(page.locator('[data-imp-job] option')).toHaveText(['Present', 'Pretend bowls washed', 'Pretend groom', 'Pretend litter check', 'Pretend room cleaned']);
   await tabClick(page, '#nav button[data-go="compliance"]');
   await expect(page.locator('h2', { hasText: 'Compliance' })).toBeVisible();
-  await expect(page.locator('#compGaps')).toHaveCount(0);
+  await expect(page.locator('#impImport')).toHaveCount(0);
 });
 
 test('Import & export, Download a template: a record type and one job, made on the page from the save script rules @live', async ({ page, guard }) => {
   await openGaps(page, guard);
+  await openTemplates(page);
   const asked = [];
   page.on('request', (r) => { if (!r.url().startsWith('blob:')) asked.push(new URL(r.url()).pathname.split('/').pop()); });
   await page.locator('[data-imp-kind]').selectOption('items');
@@ -299,7 +350,6 @@ async function tablesOn(page, on, version = '1.5.37') {
     body: JSON.stringify({ ok: true, version, saveEnabled: true, tables: Object.keys(on).map((key) => ({ key, on: on[key] })) }) }));
 }
 async function importFile(page, kind, name, text) {
-  if (kind) await page.locator('[data-imp-kind]').selectOption(kind);
   await page.locator('[data-imp-file]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
   await expect(page.locator('[data-imp-counts]')).toBeVisible();
 }
@@ -332,6 +382,7 @@ test('Import & export, Import a file: a table switched off is checked but nothin
 test('Import & export, Import a file: a job template fills its job in, and a room by name becomes its id @live', async ({ page, guard }) => {
   const bodies = await openGaps(page, guard);
   await tablesOn(page, { check_log: true });
+  await openTemplates(page);
   await page.locator('[data-imp-job]').selectOption('j2');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-imp-job-dl]').click()]);
   const text = require('fs').readFileSync(await dl.path(), 'utf8');
@@ -365,6 +416,7 @@ test('Import & export, Export: job records come out in their template layout wit
   const bodies = await openGaps(page, guard, [`l1,t,j2,area-1,,,,ok,${day(3)}T09:00:00Z,Door shut,${day(3)}T09:00:00Z,Staff,,,tapped,`, `l2,t,j3,,sub-a,,,concern,${day(4)}T09:00:00Z,,${day(4)}T09:00:00Z,Staff,,,tapped,`]);
   const asked = [];
   page.on('request', (r) => { if (!r.url().startsWith('blob:')) asked.push(new URL(r.url()).pathname.split('/').pop()); });
+  await openExport(page);
   await page.locator('[data-exp-kind]').selectOption('check_log');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-dl]').click()]);
   expect(dl.suggestedFilename()).toBe(`export-check-log-${today()}.csv`);
@@ -392,6 +444,7 @@ test('Import & export, Export: items test history lists every test of every item
     [], undefined, ['j5,t,item_test,Pretend item test,item,true,2020-01-01,,365,,,,'], H);
   const asked = [];
   page.on('request', (r) => { if (!r.url().startsWith('blob:')) asked.push(new URL(r.url()).pathname.split('/').pop()); });
+  await openExport(page);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-items]').click()]);
   expect(dl.suggestedFilename()).toBe(`items-test-history-${today()}.csv`);
   const lines = require('fs').readFileSync(await dl.path(), 'utf8').trim().split('\r\n');
@@ -433,6 +486,7 @@ test('Import & export, sales and moves off site: approved people only, an existi
 
 test('Import & export, Export: moves off site and room moves share a file, but each export holds only its own rows', async ({ page, guard }) => {
   await openGaps(page, guard, [], [], ['sub-a,area-1,Resident,,2024-01-01', 'sub-b,,,sold,2025-03-02']);
+  await openExport(page);
   await page.locator('[data-exp-kind]').selectOption('occupancy_out');
   let [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-dl]').click()]);
   let lines = require('fs').readFileSync(await dl.path(), 'utf8').split('\r\n');
@@ -444,3 +498,206 @@ test('Import & export, Export: moves off site and room moves share a file, but e
   expect(lines.filter((l) => l.includes('sub-a'))).toHaveLength(1);
 });
 
+const TEMPS_OUTDOOR = 'date,room,thermometer,slot,min,max,room_empty,note,room_id,thermometer_id,outdoor_min_C,outdoor_max_C,outdoor_08:00_C,outdoor_15:00_C,outdoor_source';
+
+test('Import & export, one Choose a CSV file: a temperatures sheet with a title line and extra outdoor columns is Temperatures, preview shows its own columns, nothing saved before Import @regression @live', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await choose(page, 'temperatures.csv', [
+    'Temperatures to fill,,,,,,,,,,,,,,',
+    TEMPS_OUTDOOR,
+    `${day(2)},Room 1,Thermo 1,PM,15.5,20.0,,,area-1,thm-1,6.6,11.1,6.9,11.0,invented outdoor`,
+    `${day(2)},Room 1,Thermo 1,AM,,,,,,area-1,thm-1,6.6,11.1,6.9,11.0,invented outdoor`
+  ].join('\n') + '\n');
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Temperatures');
+  expect(await counts(page)).toEqual({ ready: 1, have: 0, blank: 1, bad: 0 });
+  const heads = page.locator('[data-gaps-preview] thead th');
+  await expect(heads).toHaveText(['Row', 'date', 'room', 'thermometer', 'slot', 'min', 'max', 'room_empty', 'note', 'status']);
+  await expect(page.locator('[data-gaps-preview] tr[data-state="ready"]')).toContainText('15.5');
+  await expect(page.locator('[data-gaps-preview] tr[data-state="ready"]')).toContainText('20.0');
+  await expect(page.locator('[data-gaps-preview] tr[data-state="ready"]')).toContainText('Room 1');
+  await expect(page.locator('[data-gaps-preview] tr[data-state="ready"]')).not.toContainText('Thermo 1');
+  await expect(page.locator('[data-imp-unknown]')).toBeHidden();
+  expect(bodies).toEqual([]);
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  expect(sent(bodies)).toHaveLength(1);
+  expect(sent(bodies)[0]).toMatchObject({ table: 'area_reading', action: 'add', fields: { area_id: 'area-1', thermometer_id: 'thm-1', min_c: '15.5', max_c: '20.0' } });
+});
+
+test('Import & export, one Choose a CSV file: a temperatures file is still checked when the record-type rules cannot load @regression', async ({ page, guard }) => {
+  await openGaps(page, guard);
+  await page.route('**/import-specs.json', (route) => route.fulfill({ status: 500, body: 'no' }));
+  await choose(page, 'temps.csv', `date,room,thermometer,slot,min,max,room_empty,note,room_id,thermometer_id\n${day(2)},Room 1,Thermo 1,day,16,21,,,,\n`);
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Temperatures');
+  expect(await counts(page)).toEqual({ ready: 1, have: 0, blank: 0, bad: 0 });
+});
+
+test('Import & export, one Choose a CSV file: a heading that matches no record type says what was expected, then offers a record-type choice @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/status of 500/);
+  await openGaps(page, guard);
+  await page.locator('[data-imp-file]').setInputFiles({ name: 'unknown.csv', mimeType: 'text/csv', buffer: Buffer.from('alpha,beta,gamma\n1,2,3\n') });
+  await expect(page.locator('[data-imp-unknown-msg]')).toContainText('A Temperatures file starts with date, room, thermometer, slot, min, max');
+  await expect(page.locator('[data-imp-unknown-msg]')).toContainText('last_known_room');
+  await expect(page.locator('[data-imp-unknown-msg]')).toContainText('alpha, beta, gamma');
+  await expect(page.locator('[data-imp-pick]')).toBeVisible();
+  await expect(page.locator('[data-gaps-go]')).toHaveCount(0);
+  await expect(page.locator('[data-imp-go]')).toHaveCount(0);
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('');
+  await expect(page.locator('[data-gaps-msg]')).toHaveText('');
+  await page.locator('[data-imp-pick]').selectOption('gaps:temps');
+  await page.locator('[data-imp-pick-go]').click();
+  await expect(page.locator('[data-imp-unknown]')).toBeVisible();
+  await expect(page.locator('[data-imp-pick]')).toBeVisible();
+  await expect(page.locator('[data-gaps-msg]')).not.toHaveText('');
+  await page.locator('[data-imp-unknown] [data-imp-cancel]').click();
+  await expect(page.locator('[data-gaps-msg]')).toHaveText('');
+  await expect(page.locator('[data-imp-run-msg]')).toContainText('Cancelled');
+  await page.locator('[data-imp-file]').setInputFiles({ name: 'unknown.csv', mimeType: 'text/csv', buffer: Buffer.from('alpha,beta,gamma\n1,2,3\n') });
+  await expect(page.locator('[data-imp-pick]')).toBeVisible();
+  await page.locator('[data-imp-unknown] [data-imp-cancel]').click();
+  await page.route('**/import-specs.json', (route) => route.fulfill({ status: 500, body: 'no' }));
+  await page.locator('[data-imp-file]').setInputFiles({ name: 'unknown.csv', mimeType: 'text/csv', buffer: Buffer.from('alpha,beta,gamma\n1,2,3\n') });
+  await expect(page.locator('[data-imp-pick]')).toBeVisible();
+  await expect(page.locator('[data-imp-pick] option[value="gaps:temps"]')).toHaveCount(1);
+});
+
+test('Import & export: a file that is too big does not let the previous check put its Import button back @regression', async ({ page, guard }) => {
+  await openGaps(page, guard);
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route('**/gaps-import.js', async (route) => { await held; await route.continue(); });
+  const started = page.waitForRequest((r) => r.url().includes('gaps-import.js'));
+  await choose(page, 'temps.csv', `date,room,thermometer,slot,min,max,room_empty,note,room_id,thermometer_id\n${day(2)},Room 1,Thermo 1,day,16,21,,,,\n`);
+  await started;
+  await page.locator('[data-imp-file]').setInputFiles({ name: 'big.csv', mimeType: 'text/csv', buffer: Buffer.alloc(5 * 1024 * 1024 + 1, 97) });
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('That file is too big (5 MB at most).');
+  const loaded = page.waitForResponse((r) => r.url().includes('gaps-import.js') && r.ok());
+  release();
+  await loaded;
+  await page.waitForFunction(() => !!window.BLDGapsImport);
+  await page.locator('[data-gaps-go]').waitFor({ state: 'visible', timeout: 2000 }).catch(() => {});
+  await expect(page.locator('[data-gaps-go]')).toHaveCount(0);
+  await expect(page.locator('[data-gaps-kind]')).toHaveCount(0);
+  await expect(page.locator('[data-imp-go]')).toHaveCount(0);
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('That file is too big (5 MB at most).');
+});
+
+test('Import & export, Import a file: a column the template does not have is named as not imported, not dropped silently @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { items: true });
+  const EXTRA = '"Items: one row per record."\nitem_no,name,kind_key,Strength,note,Batch\n';
+  await importFile(page, 'items', 'items.csv', EXTRA + 'T-009,Pretend item nine,test_kind,10mg,,B1\n');
+  await expect(page.locator('[data-imp-unmatched]')).toHaveText('Not imported: 2 columns Strength, Batch. The template does not have them; what is in them is not saved.');
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
+  await importFile(page, 'items', 'items2.csv', ITEMS + 'T-010,Pretend item ten,test_kind,,,,,,,,\n');
+  await expect(page.locator('[data-imp-unmatched]')).toHaveCount(0);
+  expect(bodies).toEqual([]);
+});
+
+/* SAVE AUDIT M6 (17 Dec 2026, owner rule: never show Saved unless the save script confirmed it). The script answers
+   'queued' for a row that waits for approval and DUPLICATE for one already on file: neither is "Saved", and a refusal
+   names its row. */
+async function answerEach(page, answers) {
+  let n = 0;
+  await page.unroute(SINK);
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    const one = (rid) => Object.assign({ request_id: rid }, answers[n++ % answers.length]);
+    const body = b.action === 'add_many' ? { ok: true, result: { items: b.items.map((it) => one(it.request_id)) } } : one(b.request_id);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+}
+const QUEUED = { ok: true, result: { status: 'queued', id: 'per-q', pending_id: 'pnd-1' } };
+const DUP = { ok: false, code: 'DUPLICATE', error: 'This looks like the same entry as one already saved.' };
+const REFUSED = { ok: false, code: 'BAD_FIELD', error: 'Pretend refusal.' };
+const SAVED = { ok: true, result: { status: 'saved', id: 'new-1', at: '2026-12-01T12:00:00Z' } };
+
+test('Import a file: rows queued for approval, already on file and refused are each counted, none as Saved, and the refused row is named @regression', async ({ page, guard }) => {
+  await openGaps(page, guard);
+  await tablesOn(page, { person: true });
+  await answerEach(page, [QUEUED, DUP, REFUSED, QUEUED]);
+  await importFile(page, 'person', 'people.csv', '"People: one row per record."\nfull_name,known_as\nTEST person A,A\nTEST person B,\nTEST person C,\nTEST person D,\n');
+  await page.locator('[data-imp-go]').click();
+  const msg = page.locator('[data-imp-run-msg]');
+  await expect(msg).toHaveAttribute('data-imp-done', '');
+  await expect(msg).toContainText('Saved 0, waiting for your approval 2, already on file 1, not saved 1.');
+  await expect(msg).toContainText('row 5 (');
+  await expect(msg).not.toContainText('phone');
+  await expect(page.locator('[data-imp-bad]')).toContainText('Row 5: not saved');   // the refused row is listed, not left as ready
+});
+
+test('Import missing records: a row the script calls a duplicate is "already on file" and a refused row is "not saved", not Saved @regression', async ({ page, guard }) => {
+  await openGaps(page, guard);
+  await answerEach(page, [SAVED, DUP, REFUSED, QUEUED]);
+  await choose(page, 'daily.csv', [
+    'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id',
+    `${day(2)},Pretend room cleaned,Room 1,,,done,,,,,`,
+    `${day(3)},Pretend room cleaned,Room 1,,,done,,,,,`,
+    `${day(4)},Pretend room cleaned,Room 1,,,done,,,,,`,
+    `${day(5)},Pretend room cleaned,Room 1,,,done,,,,,`
+  ].join('\n') + '\n');
+  expect(await counts(page)).toEqual({ ready: 4, have: 0, blank: 0, bad: 0 });
+  await page.locator('[data-gaps-go]').click();
+  const msg = page.locator('[data-gaps-msg]');
+  await expect(msg).toHaveAttribute('data-gaps-done', '');
+  await expect(msg).toContainText('Saved 1, waiting for your approval 1, already on file 1, not saved 1.');
+  await expect(msg).toContainText('row ');
+  await expect(msg.locator('[data-saved]')).toHaveAttribute('data-saved', 'bad');   // not the success tick
+  await expect(page.locator('[data-gaps-preview] tr[data-state="waits"]')).toContainText('waiting for your approval');
+  await expect(page.locator('[data-gaps-preview] tr[data-state="saved"]')).toHaveCount(1);
+});
+
+test('Import a file: medicines given, matched on every column but the one the script stamps, read back from their export as already on file, a same row twice is flagged, and diet and feeding plans are read when needed @regression', async ({ page, guard }) => {
+  put(guard.world, 'BLD-dispense.csv', csv('id,tenant_id,subject_id,given_on,product,dose_volume,note,given_by,corrects_id,how_recorded',
+    [`dsp-1,t,sub-a,${day(3)},Pretend drops,1 ml,,Staff,,tapped`, `dsp-2,t,sub-b,${day(3)},Pretend drops,2 ml,with food,Staff,,tapped`, `dsp-0,t,sub-b,${day(3)},Pretend drops,9 ml,,Staff,,tapped`, `dsp-3,t,sub-b,${day(3)},Pretend drops,3 ml,corrected,Staff,dsp-0,tapped`]));
+  put(guard.world, 'BLD-feeding_plans.csv', csv('id,tenant_id,subject_id,feeds_per_day,from_date', [`fpl-1,t,sub-a,2,${day(9)}`]));
+  put(guard.world, 'BLD-feed_products.csv', csv('id,tenant_id,name,from_date', [`fpr-1,t,Pretend kibble,${day(9)}`]));
+  put(guard.world, 'BLD-feeding_plan_lines.csv', csv('id,tenant_id,feeding_plan_id,meal_slot,feed_product_id,amount', ['fpn-1,t,fpl-1,am,fpr-1,100']));
+  put(guard.world, 'BLD-diet.csv', csv('id,tenant_id,subject_id,food,grams,effective_from', [`dit-1,t,sub-a,Pretend food,200,${day(9)}`]));
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { dispense: true, feeding_plans: true, diet: true, feeding_plan_lines: true });
+  await openExport(page);
+  await page.locator('[data-exp-kind]').selectOption('dispense');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-exp-dl]').click()]);
+  await importFile(page, 'dispense', 'back.csv', require('fs').readFileSync(await dl.path(), 'utf8'));
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('0');
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('3');
+  // the script writes who saved over given_by, so a file naming someone else still matches the dose on file
+  await importFile(page, 'dispense', 'mine.csv', '"Medicines given: one row per record."\nsubject,subject_id,given_on,product,dose_volume,given_by\n' + `,sub-a,${day(3)},Pretend drops,1 ml,Someone else\n`);
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('1');
+  // no folder list yet: the records could not be read, which is never taken as "none on file"
+  const list = await page.evaluate(() => { window.__keep = window._driveFiles; window._driveFiles = []; return window.__keep.length; });
+  expect(list).toBeGreaterThan(0);
+  await importFile(page, 'feeding_plans', 'plans0.csv', '"Feeding plans: one row per record."\nsubject,subject_id,feeds_per_day,from_date\n,sub-a,2,' + day(9) + '\n');
+  await expect(page.locator('[data-imp-stop]')).toHaveText('The records on file for these could not be read, so the file cannot be checked against them: nothing will be saved. Check the connection and try again.');
+  await expect(page.locator('[data-imp-go]')).toHaveCount(0);
+  await page.evaluate(() => { window._driveFiles = window.__keep; });
+  // diet and feeding plans are not loaded by this page: they are read now, so a row on file is found
+  await importFile(page, 'feeding_plans', 'plans.csv', '"Feeding plans: one row per record."\nsubject,subject_id,feeds_per_day,from_date\n,sub-a,2,' + day(9) + '\n');
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('1');
+  // plan lines also look up plans and products, which are read too: one line on file, one new
+  await importFile(page, 'feeding_plan_lines', 'lines.csv', '"Feeding plan lines: one row per record."\nfeeding_plan,feeding_plan_id,meal_slot,feed_product,feed_product_id,amount\n,fpl-1,am,,fpr-1,100\n,fpl-1,pm,,fpr-1,100\n');
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('1');
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
+  await importFile(page, 'diet', 'diet.csv', '"Diets: one row per record."\nsubject,subject_id,food,grams,effective_from\n,sub-a,Pretend food,200,' + day(9) + '\n');
+  await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('1');
+  await expect(page.locator('[data-imp-stop]')).toHaveCount(0);
+  const H = '"Medicines given: one row per record."\nsubject,subject_id,given_on,product,dose_volume,note\n';
+  await importFile(page, 'dispense', 'twice.csv', H + `,sub-a,${day(2)},Pretend drops,1 ml,\n,sub-a,${day(2)},Pretend drops,1 ml,\n,sub-a,${day(3)},Pretend drops,1 ml,second dose\n`);
+  await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('3');
+  await expect(page.locator('[data-imp-same]')).toHaveText('1 row is the same as an earlier row in this file (row 4 = row 3). Each is saved as its own record: remove a copy before importing.');
+  expect(bodies).toEqual([]);
+});
+
+
+test('Import and export Record type pickers are 44px tall on a device, the same as the buttons beside them @regression', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openGaps(page, guard);
+  await page.locator('[data-fold="impTpl"] > summary').click();
+  await page.locator('[data-fold="impExp"] > summary').click();
+  for (const sel of ['[data-imp-kind]', '[data-exp-kind]']) {
+    const el = page.locator(sel);
+    await expect(el).toBeVisible();
+    expect((await el.boundingBox()).height, sel).toBeGreaterThanOrEqual(44);
+  }
+});

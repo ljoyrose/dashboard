@@ -1,0 +1,1 @@
+| 19 Dec 2026 | An older removed proof photo whose store had failed made a new, stored photo for the same record say the device could not store it (Bugbot, PR 1530) | tests/mocked/cdhub-photo-kept-after-store.spec.js: an older set-aside proof photo never changes what a new stored one says @regression |

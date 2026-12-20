@@ -11,6 +11,12 @@ const LOCAL = `http://127.0.0.1:${PORT}${BASE}`;
 const CRAWL = /cdhub-crawl\.spec\.js$/;
 const LANE = process.env.PW_LANE || '';
 const laneFilter = LANE === 'crawl' ? { testMatch: CRAWL } : LANE === 'rest' ? { testIgnore: CRAWL } : {};
+// 20 Dec 2026: the rest lane is split by measured time, whole files per part (PW_PART=k/N; tests/support/lanes.js), not by
+// Playwright's --shard (test count in file order put the long files together). Unset: the whole lane, as before.
+const lanes = require('./tests/support/lanes');
+const PART = LANE === 'rest' ? lanes.parsePart(process.env.PW_PART) : null;
+const partFiles = PART ? lanes.restPart(PART.k, PART.n) : null;
+const restPart = (dir) => (partFiles ? { testMatch: lanes.matchFor(dir, partFiles) } : {});
 
 module.exports = defineConfig({
   testDir: './tests',
@@ -35,6 +41,7 @@ module.exports = defineConfig({
       name: 'mocked',
       testDir: './tests/mocked',
       ...laneFilter,
+      ...restPart('mocked'),
       // Service workers are off in the suite so every test starts clean; pwa.spec.js switches them on itself.
       use: { ...devices['Desktop Chrome'], baseURL: LOCAL, serviceWorkers: 'block' },
     },
@@ -42,6 +49,7 @@ module.exports = defineConfig({
       // Small phone-sized check (about 390 x 844, like a Pixel). Same pretend Google and Drive. Not a copy of the desktop suite.
       name: 'phone',
       testDir: './tests/phone',
+      ...restPart('phone'),
       use: { ...devices['Pixel 5'], viewport: { width: 390, height: 844 }, baseURL: LOCAL, serviceWorkers: 'block' },
     },
     {

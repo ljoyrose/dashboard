@@ -5,6 +5,7 @@
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
 const { tabClick } = require('../support/tabs');
+test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });   // 19 Dec 2026: the photo outbox asks ?status
 
 const FILE = [
   'Date,Microchip,Dog,Medicine,Dose,Route,Given by,Colour',

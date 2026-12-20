@@ -173,10 +173,14 @@
       var today = c.today(), types = (typesRead.rows || []).filter(function (t) { return String(t.type_key || '').indexOf('round.') !== 0 && t.target !== 'item'; }), inForce = BLDDue.jobsInForce(types, today), byKey = {}, keyOf = BLDDue.familyKeyOf ? BLDDue.familyKeyOf(types, today) : {};
       inForce.forEach(function (t) { byKey[t.type_key] = t; });
       types.forEach(function (t) { if (!keyOf[t.id]) keyOf[t.id] = t.type_key; });
-      /* today's lines for a job, newest first; a corrected line gives way to its correction */
+      /* today's lines for a job, newest first; a corrected line gives way to its correction, and a Not needed and its Undo
+         (outcome needed, note_for_id the marker) both drop out, as if neither was saved (1.5.89) */
       function todays(key) {
         var replaced = {};
-        logs.forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = true; });
+        logs.forEach(function (l) {
+          if (l.corrects_id) replaced[l.corrects_id] = true;
+          if (l.outcome === 'needed') { replaced[l.id] = true; if (l.note_for_id) replaced[l.note_for_id] = true; }
+        });
         return logs.filter(function (l) { return !replaced[l.id] && keyOf[l.check_type_id] === key && BLDDue.londonDate(l.happened_at || l.taken_at) === today && String(l.item || '').indexOf('[activity] ') !== 0; })   // a plan activity is not today's tick
           .sort(function (a, b) { return String(b.taken_at).localeCompare(String(a.taken_at)); });
       }
@@ -208,8 +212,9 @@
             todays: todays, doneToday: doneToday, coveredBy: coveredBy, here: here }) : null);
         });
       }
-      /* photos waiting on this device load the box at page start (shell.js): this screen waits for it, never loads it itself */
-      Promise.resolve(window.BLDStaffPhotoBox && BLDStaffPhotoBox.p).then(function () { var po0 = photoOutbox(c);
+      /* photos waiting on this device load the box at page start (shell.js): this screen waits for that check to end (.start),
+         even when it opens first, and never loads the box itself */
+      Promise.resolve(window.BLDStaffPhotoBox && (BLDStaffPhotoBox.start || BLDStaffPhotoBox.p)).then(function () { var po0 = photoOutbox(c);
       if (po0) { poSeen = evShow; po0.ready.then(function () {
         var tail = '|' + [target.subject_id, target.area_id, target.litter_id].join('/') + '|' + today;
         if (po0.jobs().some(function (j) { return j.key.slice(-tail.length) === tail; })) jp().then(function (J) { if (J) J.restore(); });
@@ -572,6 +577,11 @@
           roomName: function (r) { return r.code; }, rid: c.save.newRequestId,
           send: function (b) { return c.save.submit('check_log', b.fields, { action: b.action, requestId: b.request_id }).then(function (r) { return r && r.ok ? { ok: true, result: r } : r; }); },
           pqAdd: function (o) {
+            /* a row waiting for approval: the photo waits for it in this page's photo outbox, which joins it once approved
+               (Bugbot, PR 1444: this sender linked at once with no row id); resolves the box's job (j.mem: memory only) */
+            if (o.awaits && o.awaits.length) return window.BLDStaffPhotoBox ? BLDStaffPhotoBox().then(function (PO) {
+              return PO ? PO.add({ fromTable: o.fromTable, awaits: o.awaits.map(function (id) { return { table: o.fromTable, id: id, day: o.date }; }), date: o.date, file: o.file, label: 'Health check' }) : null;
+            }) : Promise.resolve(null);
             if (!send) return;
             send.fileAdd(o.file).then(function (f) { if (f && f.ok && f.id) send.linkAdd({ from_table: o.fromTable, from_id: o.fromId, role: 'evidence', to_table: 'files', to_id: f.id, from_date: o.date }); });
           } };
@@ -591,7 +601,8 @@
       /* one dog in a tick list: a dog with a line today shows a tick and the time */
       function dogRow(box, label, line) {
         var kids = [box, h('span', { text: label || '' })];
-        if (line) kids.push(h('span', { class: 'dog-done', html: line._queued ? '' : BLDDone.TICK }), h('span', { class: 'dog-at', text: line._queued ? 'Waiting' : BLDDone.hhmm(line.taken_at) }));
+        if (line) kids.push(line.outcome === 'not_needed' ? h('span', { class: 'dog-done', 'data-nn': '1', text: 'Not needed' }) : h('span', { class: 'dog-done', html: line._queued ? '' : BLDDone.TICK }),
+          h('span', { class: 'dog-at', text: line._queued ? 'Waiting' : BLDDone.hhmm(line.taken_at) }));   // not needed: never a tick (1.5.89)
         return h('label', { class: 'job-dog' }, kids);
       }
 
