@@ -51,7 +51,7 @@
     var r = rows('area_reading').filter(function (x) { return x.id === id; })[0] || {};
     var room = ((window.CD && (CD.allAreas || CD.areas)) || []).filter(function (x) { return x.id === (area || r.area_id); })[0];
     var drive = String(f.drive_file_id || ''), view = drive ? 'https://drive.google.com/file/d/' + encodeURIComponent(drive) + '/view' : '';
-    var what = [room ? room.cabin || room.code : '', slot === 'pm' ? 'Afternoon' : slot === 'am' ? 'Morning' : '', window.dmy ? window.dmy(day) : day,
+    var what = [room ? room.cabin || room.code : '', slot === 'pm' || slot === 'am' ? slot : '', window.dmy ? window.dmy(day) : day,
       r.min_c !== undefined && r.min_c !== '' ? r.min_c + '–' + r.max_c + ' °C' : ''].filter(Boolean).join(' · ');
     var o = document.createElement('div');
     o.id = 'pe-ov'; o.className = 'pe-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Photo kept with the reading');
@@ -150,7 +150,7 @@
           var t = setTimeout(function () { u.remove(); }, 10000);
           u.addEventListener('click', function () {
             clearTimeout(t); u.disabled = true;
-            move(l, r).then(function (back) { if (!back.ok) { u.disabled = false; finish(back, u); return; } l = back.link; redraw(a, slot, th, day); say(o, '\u2713 Back with ' + label(r) + '.', 'good'); });
+            move(l, r).then(function (back) { if (!back.ok) { u.disabled = false; finish(back, u); return; } l = back.link; redraw(a, slot, th, day); say(o, '\u2713 Back on ' + label(r) + '.', 'good'); });
           });
         });
       });
@@ -163,10 +163,10 @@
       b.addEventListener('click', function () { b.disabled = true; endLink(res.old).then(function (j) { if (j && j.ok) { say(o, '\u2713 Moved.', 'good'); redraw(area || r.area_id, slot, th, day); } else { b.disabled = false; say(o, 'Not finished: ' + ((j && j.message) || 'no answer. Try again.'), 'warn').appendChild(b); } }); });
     }
   }
-  /* "4.3 · Morning · 19 Dec · 11.2–12.5 °C" for a reading row */
+  /* "4.3 · am · 19 Dec · 11.2–12.5 °C" for a reading row; photo labels say am/pm (owner rule), any other time "Spot HH:MM" */
   function label(x) {
     var at = String(x.period_start || ''), room = ((window.CD && (CD.allAreas || CD.areas)) || []).filter(function (a) { return a.id === x.area_id; })[0];
-    return [room ? room.cabin || room.code : '', (parseInt(at.slice(11, 13), 10) || 0) < 12 ? 'Morning' : 'Afternoon', window.dmy ? window.dmy(at.slice(0, 10)) : at.slice(0, 10),
+    return [room ? room.cabin || room.code : '', { '00:00': 'am', '12:00': 'pm' }[at.slice(11, 16)] || 'Spot ' + at.slice(11, 16), window.dmy ? window.dmy(at.slice(0, 10)) : at.slice(0, 10),
       x.min_c !== undefined && x.min_c !== '' ? x.min_c + '–' + x.max_c + ' °C' : (x.room_empty ? 'Empty' : '')].filter(Boolean).join(' · ');
   }
   /* end a link so it was never in force (save script 1.5.101): the day before it started */

@@ -66,11 +66,12 @@ test('Move adds the new link first, then ends the old one, and Undo moves it bac
   await ov.locator('[data-pe-target]').selectOption('ar-am');
   await ov.getByRole('button', { name: 'Move here' }).click();
   await expect(ov.locator('[data-pe-msg]')).toContainText('Moved to ');
+  await expect(ov.locator('[data-pe-msg]')).toContainText(/ · (am|pm) · /);   // photo labels say am/pm (owner rule)
   expect(sent.map((b) => b.action)).toEqual(['link_add', 'link_end']);
   expect(sent[0].fields).toMatchObject({ from_id: 'ar-am', role: 'evidence', to_id: 'fil-x', from_date: '2026-12-02' });
   expect(sent[1].fields).toMatchObject({ id: 'lnk-pm', to_date: '2026-12-01' });
   await ov.getByRole('button', { name: 'Undo' }).click();
-  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Back with ');
+  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Back on ');
   expect(sent.slice(2).map((b) => b.action)).toEqual(['link_add', 'link_end']);
   expect(sent[2].fields).toMatchObject({ from_id: 'ar-pm', to_id: 'fil-x' });
 });
@@ -116,6 +117,6 @@ test('Move to another room\'s reading through Another room or day, and Undo brin
   await expect(ov.locator('[data-pe-msg]')).toContainText('Moved to ' + (room2.cabin || room2.code));
   expect(sent[0].fields).toMatchObject({ from_id: 'ar-room2', to_id: 'fil-x' });
   await ov.getByRole('button', { name: 'Undo' }).click();
-  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Back with ');
+  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Back on ');
   expect(sent[2].fields).toMatchObject({ from_id: 'ar-pm', to_id: 'fil-x' });
 });
