@@ -17,12 +17,12 @@
     + '#compPhotos .tpchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}'
     + '#compPhotos .tpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--house-gap,8px)}'
     + '#compPhotos .tpc{border:1px solid var(--house-soft-line);border-radius:var(--house-radius,8px);padding:var(--house-pad,8px);background:var(--house-card);display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-content:start}'
-    + '#compPhotos .tpc>header,#compPhotos .tpc>.tpn,#compPhotos .tpc>.tpdo{grid-column:1/-1;margin:0}'
+    + '#compPhotos .tpc>.tph,#compPhotos .tpc>.tpn,#compPhotos .tpc>.tpdo{grid-column:1/-1;margin:0}'
     + '#compPhotos .tpph{width:96px;height:96px;padding:0;border:1px solid var(--house-soft-line);border-radius:6px;background:var(--house-soft);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--house-muted)}'
     + '#compPhotos .tpph img{width:100%;height:100%;object-fit:cover}'
     + '#compPhotos .tpc.big{grid-column:1/-1}#compPhotos .tpc.big .tpph{width:100%;height:auto;max-height:80vh;grid-column:1/-1}#compPhotos .tpc.big .tpph img{object-fit:contain;max-height:80vh}'
     + '#compPhotos .tpv{display:grid;gap:4px;align-content:start}#compPhotos .tpv label{display:grid;font-size:.9em;color:var(--house-muted)}'
-    + '#compPhotos .tpv input{width:6em;min-height:var(--house-btn)}'
+    + '#compPhotos .tpv input{width:6em;min-height:var(--house-btn)}#compPhotos .tpv b{font-size:1.2em;color:var(--house-ink);min-height:1.3em}'
     + '#compPhotos .tpn{min-height:1.3em;color:var(--house-muted)}#compPhotos .tpn:empty{display:none}';
   var styled = 0;
   function style() {
@@ -130,16 +130,17 @@
     if (c.by || c.at) notes.push('Typed' + (c.by ? ' by ' + e(c.by) : '') + (c.at && ctx.hhmm ? ' at ' + e(ctx.hhmm(c.at)) : '') + '.');
     var ph = x ? '<button type="button" class="tpph" data-tp-big aria-expanded="false" aria-label="Enlarge photo"><img alt="Kept photo" data-pr-thumb="' + e(x.drive) + '"></button>'
       : '<div class="tpph" aria-hidden="true">' + (c.empty ? '' : 'No photo') + '</div>';
-    var ro = !(can && x && c.state === 'unchecked') ? ' readonly' : '';
-    var val = '<div class="tpv">'
-      + '<label>Max \u00b7 top right<input class="tp-max" inputmode="decimal" value="' + e(c.max) + '"' + ro + '></label>'
-      + '<label>Min \u00b7 bottom right<input class="tp-min" inputmode="decimal" value="' + e(c.min) + '"' + ro + '></label></div>';
+    var edit = can && x && c.state === 'unchecked';   /* only a card that can be checked takes typing; the rest show the numbers */
+    var val = '<div class="tpv">' + (edit
+      ? '<label>Max \u00b7 top right<input class="tp-max" inputmode="decimal" value="' + e(c.max) + '"></label>'
+        + '<label>Min \u00b7 bottom right<input class="tp-min" inputmode="decimal" value="' + e(c.min) + '"></label>'
+      : '<label>Max \u00b7 top right<b class="tp-max">' + (e(c.max) || '\u2013') + '</b></label><label>Min \u00b7 bottom right<b class="tp-min">' + (e(c.min) || '\u2013') + '</b></label>') + '</div>';
     var b = '';
     if (can && x && c.state === 'unchecked') b = '<button type="button" class="btn" data-pr-check>' + (c.noReading ? 'Save' : 'Matches') + '</button>';
     if (can && x && c.state === 'checked') b = '<button type="button" class="btn quiet" data-pr-show>Show on records</button>';
     if (can && x && c.state === 'shown') b = '<button type="button" class="btn quiet" data-pr-withdraw>Withdraw</button>';
     return '<article class="tpc" data-tp-key="' + e(c.key) + '"' + (x ? ' data-pr-item="' + e(x.reading + '|' + x.file) + '" data-pr-state="' + e(c.state) + '"' : '') + '>'
-      + '<header><b>' + e(c.areaName) + '</b>' + (c.thName ? ' \u2013 ' + e(c.thName) : '') + ' ' + pill + '</header>'
+      + '<div class="tph"><b>' + e(c.areaName) + '</b>' + (c.thName ? ' \u2013 ' + e(c.thName) : '') + ' ' + pill + '</div>'
       + ph + val + '<p class="tpn">' + notes.join(' ') + '</p>'
       + '<div class="tpdo">' + b + ' <span class="msg" role="status" data-pr-msg>' + e(FAIL[c.key] || '') + '</span></div></article>';
   }
