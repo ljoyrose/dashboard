@@ -72,5 +72,22 @@ var BLDAreaWalk = (function () {
     return t ? '<span class="mut awtakes" data-awtakes="' + esc(aid) + '">' + esc(t) + '</span>' : '';
   }
 
-  return { style: style, chip: chip, dogLine: dogLine, takes: takes };
+  /* Every way out of Areas comes back to the same place (MASTER 20 Dec 2026, Areas audit): a tap on a link in Areas notes, in
+     this history entry, how far down the page was and which Details were open. Back to the entry draws Areas with those
+     Details open (wasOpen) and returns to the same scroll, also after a whole page such as history.html (returned). */
+  var NAV = (function () { try { var n = performance.getEntriesByType('navigation')[0]; return n ? n.type : ''; } catch (e) { return ''; } })(), firstDraw = 1;
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('#main a[href]');
+    if (!a || SHOWN !== 'areas') return;
+    var open = Array.prototype.map.call(document.querySelectorAll('#main details.amore[open]'), function (d) { return d.getAttribute('data-more'); });
+    try { history.replaceState(Object.assign({}, history.state || {}, { y: window.scrollY, areasOpen: open }), ''); } catch (x) {}
+  }, true);
+  function wasOpen(aid) { var s = history.state; return !!(s && s.areasOpen && s.areasOpen.indexOf(aid) >= 0); }
+  function returned() {
+    var s = history.state, first = firstDraw; firstDraw = 0;
+    if (!s || !s.areasOpen) return;
+    if (first && NAV === 'back_forward' && s.y) setTimeout(function () { if (SHOWN === 'areas') window.scrollTo(0, s.y); }, 0);   /* back from another page: the hub was loaded again; after the draw has put the page at the top */
+  }   /* the note stays with this entry (Back draws Areas twice: popstate, then hashchange); the next way out writes it again */
+
+  return { style: style, chip: chip, dogLine: dogLine, takes: takes, wasOpen: wasOpen, returned: returned };
 })();

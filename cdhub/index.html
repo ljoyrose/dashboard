@@ -5714,7 +5714,7 @@ function roomTempLine(aid,who,date){ if(!window.BLDAreaTempLine) return '';
  return '<div class="tline" data-temp="'+esc(aid)+'" style="margin-top:6px"><b>Temperature</b>'
   +r.lines.map(function(l){ return '<div>'+(l.label?esc(l.label)+' ':'')+part(l.am)+' \u00b7 '+part(l.pm)+'</div>'; }).join('')
   +(lim?'<div class="mut" data-temp-limit>'+lim+'</div>':'')
-  +'<div class="filt" style="margin:4px 0 0"><a class="cb" href="#/round" data-round-focus="'+esc(aid)+'" data-round-what="temp">Add reading</a> <a class="cb" href="./history.html">Temperature history</a></div></div>'; }
+  +'<div class="filt" style="margin:4px 0 0"><a class="cb" href="#/round" data-round-focus="'+esc(aid)+'" data-round-what="temp">Add reading</a> <a class="cb" href="./history.html?area='+encodeURIComponent(aid)+'">Temperature history</a></div></div>'; }
 /* "Add a dog" / "Add reading" on a room (1 Dec 2026, no dead ends): open the round at that room's card, ready to type */
 var ROUND_FOCUS=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what')}; if(a.getAttribute('data-round-day')) CD._roundDate=a.getAttribute('data-round-day'); } },true);   /* a missing day opens The round on that day */
@@ -5774,7 +5774,7 @@ function pageAreas(){
     +'<span class="pill'+(chk.status==='over'?' no':'')+'" data-headcount="'+esc(a.id)+'">'+who.length+(max!=null?'/'+max:'')+' '+dogWord(who.length===1&&max==null?1:2)+'</span>'
     +(a.m2ok==='NO'?'<span class="pill w">m² unconfirmed</span>':'')+BLDAreaWalk.takes(a.id,chk,who.length,cur)
     +'</div>'
-    +'<details class="amore" data-more="'+esc(a.id)+'"'+(AREAFOCUS===a.id?' open':'')+'><summary>Details</summary>'
+    +'<details class="amore" data-more="'+esc(a.id)+'"'+(AREAFOCUS===a.id||BLDAreaWalk.wasOpen(a.id)?' open':'')+'><summary>Details</summary>'
     +'<p class="mut" data-m2="'+esc(a.id)+'">'+esc(a.m2)+' m²</p>'
     +(a.use&&hideSource(a.use)?'<p class="mut" data-use="'+esc(a.id)+'">'+esc(hideSource(a.use))+'</p>':'')
     +jobsHist({area_id:a.id});
@@ -9513,7 +9513,7 @@ function goBody(id,push){
  navCurrent(id);
  labelControls(main);
  levelHeadings(main);
- chipsDraw(id); if(window.BLDMoveList) moveNote();
+ chipsDraw(id); if(window.BLDMoveList) moveNote(); if(id==='areas'&&window.BLDAreaWalk) BLDAreaWalk.returned();
  if(id==='compliance') bindCompliance();
  if(id==='imports') CDImports.bind(main,impV());
  if(id==='admin'){ AdminView.bind(admV()); bindNavMenu(); }
