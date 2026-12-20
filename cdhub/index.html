@@ -7263,11 +7263,11 @@ function sinkSaved(r){ return sinkQueued(r,'saved')&&r.result.id; }
 function sinkMsg(r,kind){
  if(r&&r.ok===false&&r.code==='DUPLICATE') return 'Saved (already in the records)';
  if(r&&r.off) return r.message;
- if(r&&r.kept&&r.code==='TABLE_OFF') return 'Kept on this phone: switched off on the save script';
+ if(r&&r.kept&&r.code==='TABLE_OFF') return 'Kept on this device: saving is off.';
  if(r&&r.kept&&r.later) return HUB_PRESENT_LATER;
  if(r&&r.kept&&r.signIn) return 'Not sent yet: sign in again';
  if(r&&r.kept&&r.code==='UNEXPECTED') return 'Not sent yet (not confirmed): the records are checked before it goes again. Do not type it again.';
- if(r&&r.kept) return 'Not sent yet, will retry';
+ if(r&&r.kept) return 'Not sent yet. Will retry.';
  if(r.ok&&r.result&&r.result.status==='saved') return (kind==='move'?'Moved ':'Saved ')+hhmmNow();
  if(r.ok&&r.result&&r.result.status==='queued') return 'Sent, waiting for approval';
  var f=r.fields?Object.keys(r.fields).map(function(k){ return r.fields[k]; }).join(' '):'';
@@ -9707,7 +9707,7 @@ var MOVE_SEL='[data-move-undo],[data-move-cancel],[data-over-move],[data-move-to
 function moveLazy(t){ if(window.BLDMoveList) return BLDMoveList.click(t);
  t.setAttribute('aria-busy','true');
  BLDLazy.load(MOVE_JS).then(function(){ t.removeAttribute('aria-busy'); BLDMoveList.click(t); },function(){ t.removeAttribute('aria-busy');
-  var h=t.closest('.card')||t.parentNode; if(h&&!h.querySelector('[data-move-fail]')) h.insertAdjacentHTML('beforeend','<p class="mut" role="status" data-move-fail>The move list did not load. Try again with a signal.</p>'); }); }
+  var h=t.closest('.card')||t.parentNode; if(h&&!h.querySelector('[data-move-fail]')) h.insertAdjacentHTML('beforeend','<p class="mut" role="status" data-move-fail>Move list didn\u2019t load. Try again with signal.</p>'); }); }
 addEventListener('load',function(){ setTimeout(function(){ BLDLazy.load(MOVE_JS).then(null,function(){}); },3000); },{once:true});
 document.addEventListener('click',function(e){
  var t=e.target&&e.target.closest&&e.target.closest(MOVE_SEL+',[data-here],[data-nothere],[data-pcorrect],[data-pall],[data-pall-site],[data-pwhy-apply]');
