@@ -61,7 +61,9 @@
       + '<p class="pe-acts">' + (view ? '<a class="btn quiet" href="' + e(view) + '" target="_blank" rel="noopener">Open in Drive</a> ' : '')
       + '<button type="button" class="btn quiet" data-pe-copy>Save copy to device</button> '
       + (l && l.id ? '<button type="button" class="btn quiet" data-pe-remove>Remove photo</button> ' : '')
+      + (l && l.id ? '<button type="button" class="btn quiet" data-pe-move>Move to…</button> ' : '')
       + '<button type="button" class="btn" data-pe-close>Close</button></p>'
+      + '<p class="pe-acts" data-pe-moveto hidden></p>'
       + '<p class="msg" role="status" data-pe-msg></p></div>';
     document.body.appendChild(o);
     o.addEventListener('click', function (ev) { if (ev.target === o || ev.target.closest('[data-pe-close]')) close(); });
@@ -105,6 +107,63 @@
           });
         });
       });
+    });
+    /* Move to another reading (the owner 20 Dec 2026: a photo on the wrong reading): same room, the same day's other slot or a
+       day either side, readings that exist only. The new link is added first and the old one ended after, so the photo is never
+       on no reading; if the second step fails it says so and offers to finish. Statuses come only from the save script. */
+    var mv = o.querySelector('[data-pe-move]'), box = o.querySelector('[data-pe-moveto]');
+    if (mv) mv.addEventListener('click', function () {
+      var a = area || r.area_id, mine = chain(id), gone = {};
+      rows('area_reading').forEach(function (x) { if (x.corrects_id) gone[x.corrects_id] = 1; });
+      var near = [-1, 0, 1].map(function (k) { return window.dayMinus ? window.dayMinus(day, -k) : day; });
+      var opts = rows('area_reading').filter(function (x) { var d = String(x.period_start || '').slice(0, 10);
+        return x.id && x.area_id === a && !gone[x.id] && mine.indexOf(x.id) < 0 && near.indexOf(d) >= 0; })
+        .sort(function (x, y) { return String(x.period_start).localeCompare(String(y.period_start)); });
+      if (!opts.length) { say(o, 'No other reading for this room on this day or the days either side.', 'warn'); return; }
+      box.hidden = false;
+      box.innerHTML = '<select data-pe-target aria-label="Move the photo to">' + opts.map(function (x) { return '<option value="' + e(x.id) + '">' + e(label(x)) + '</option>'; }).join('')
+        + '</select> <button type="button" class="btn" data-pe-movego>Move here</button>';
+      box.querySelector('[data-pe-movego]').addEventListener('click', function () {
+        var to = box.querySelector('[data-pe-target]').value, tr = opts.filter(function (x) { return x.id === to; })[0];
+        box.hidden = true; mv.disabled = true; if (rm) rm.disabled = true;
+        move(l, tr).then(function (res) {
+          if (!res.ok) { mv.disabled = false; if (rm) rm.disabled = false; finish(res); return; }
+          var old = l; l = res.link; redraw(a, slot, th, day);
+          var m = say(o, 'Moved to ' + label(tr) + '. ', 'good'), u = document.createElement('button');
+          u.type = 'button'; u.className = 'btn quiet'; u.textContent = 'Undo'; m.appendChild(u);
+          var t = setTimeout(function () { u.remove(); }, 10000);
+          u.addEventListener('click', function () {
+            clearTimeout(t); u.disabled = true;
+            move(l, r).then(function (back) { if (!back.ok) { u.disabled = false; finish(back, u); return; } l = back.link; redraw(a, slot, th, day); say(o, '\u2713 Photo back with ' + label(r) + '.', 'good'); });
+          });
+        });
+      });
+    });
+    /* a refusal says why; a move left on both readings offers to end the old link only */
+    function finish(res, keep) {
+      if (!res.half) { var m0 = say(o, 'Not moved: ' + res.why, 'warn'); if (keep) m0.appendChild(keep); return; }
+      var m = say(o, 'Not finished: the photo is on both readings. ', 'warn'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn quiet'; b.textContent = 'Finish the move'; m.appendChild(b);
+      b.addEventListener('click', function () { b.disabled = true; endLink(res.old).then(function (j) { if (j && j.ok) { say(o, '\u2713 Moved.', 'good'); redraw(area || r.area_id, slot, th, day); } else { b.disabled = false; say(o, 'Not finished: ' + ((j && j.message) || 'no answer. Try again.'), 'warn').appendChild(b); } }); });
+    }
+  }
+  /* "4.3 · Morning · 19 Dec · 11.2–12.5 °C" for a reading row */
+  function label(x) {
+    var at = String(x.period_start || ''), room = ((window.CD && (CD.allAreas || CD.areas)) || []).filter(function (a) { return a.id === x.area_id; })[0];
+    return [room ? room.cabin || room.code : '', (parseInt(at.slice(11, 13), 10) || 0) < 12 ? 'Morning' : 'Afternoon', window.dmy ? window.dmy(at.slice(0, 10)) : at.slice(0, 10),
+      x.min_c !== undefined && x.min_c !== '' ? x.min_c + '–' + x.max_c + ' °C' : (x.room_empty ? 'Empty' : '')].filter(Boolean).join(' · ');
+  }
+  /* end a link so it was never in force (save script 1.5.101): the day before it started */
+  function endLink(l) { var end = window.dayMinus(String(l.from_date).slice(0, 10), 1);
+    return window.sinkSend({ action: 'link_end', fields: { id: l.id, to_date: end, reason: 'Photo moved to another reading' }, request_id: window.sinkRid() })
+      .then(function (j) { if (j && j.ok) l.to_date = end; return j; }); }
+  /* MOVE: the one place the move is sent. Until the save script's link_move is live: add the new link, then end the old. */
+  function move(l, to) {
+    var lf = { from_table: 'area_reading', from_id: to.id, role: 'evidence', to_table: 'files', to_id: l.to_id, from_date: String(to.period_start || '').slice(0, 10) };
+    return window.sinkSend({ action: 'link_add', fields: lf, request_id: window.sinkRid() }).then(function (k) {
+      if (!(k && k.ok && k.result && k.result.status === 'saved')) return { ok: false, why: (k && k.message) || 'no answer. Try again.' };   // DUPLICATE included
+      var nl = Object.assign({ id: k.result.id || '' }, lf); rows('links').push(nl);
+      return endLink(l).then(function (j) { return j && j.ok ? { ok: true, link: nl } : { ok: false, half: true, old: l, link: nl }; });
     });
   }
   function redraw(a, s, th, date) { try { window.roundPhotoCtlRedraw(a, s, th, date); } catch (x) {} }

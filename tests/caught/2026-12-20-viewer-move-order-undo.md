@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Photo on the wrong reading: no way to remove or move it from the viewer (the owner, H3 2 Dec and 4.3 pm) | tests/mocked/cdhub-photo-viewer-move.spec.js: Move adds the new link first, then ends the old one, and Undo moves it back @regression |
