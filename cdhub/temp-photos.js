@@ -14,7 +14,7 @@
   'use strict';
 
   var CSS = '#compPhotos .tpbar{display:flex;flex-wrap:wrap;gap:var(--house-gap,8px);align-items:center;margin:0 0 8px}'
-    + '#compPhotos .tpseg{display:inline-flex}#compPhotos .tpseg .btn[aria-pressed=true],#compPhotos .tpchips .btn[aria-pressed=true]{background:var(--sel-fill,var(--house-soft));box-shadow:inset 0 0 0 1px var(--house-soft-line)}'
+    + '#compPhotos .tpseg{display:inline-flex;gap:var(--house-gap,8px)}#compPhotos [data-tp-setup]{margin:12px 0}#compPhotos .tpseg .btn[aria-pressed=true],#compPhotos .tpchips .btn[aria-pressed=true]{background:var(--sel-fill,var(--house-soft));box-shadow:inset 0 0 0 1px var(--house-soft-line)}'
     + '#compPhotos .tpchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}'
     + '#compPhotos .tpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--house-gap,8px)}'
     + '#compPhotos .tpc{border:1px solid var(--house-soft-line);border-radius:var(--house-radius,8px);padding:var(--house-pad,8px);background:var(--house-card);display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-content:start}'
@@ -165,6 +165,7 @@
     }).join('') + '</div>';
     var all = can && left ? '<p><button type="button" class="btn" data-tp-rest>All the rest look right</button> <span class="msg" role="status" data-tp-restmsg>' + e(FAIL._rest || '') + '</span></p>'
       : (FAIL._rest ? '<p><span class="msg" role="status" data-tp-restmsg>' + e(FAIL._rest) + '</span></p>' : '');
+    if (!(ctx.items || []).length) return top + '<p class="mut" data-pr-empty>No photos yet. <a class="cb" href="#/round">Open The round</a></p>';
     var grid = list.length ? '<div class="tpgrid">' + list.map(function (c) { return cardHtml(c, ctx, can); }).join('') + '</div>'
       : '<p class="mut" data-pr-empty>' + (v.cards.length ? 'Nothing here.' : 'No round on this day. <a class="cb" href="#/round">Open The round</a>') + '</p>';
     return top + bar + chips + all + grid;

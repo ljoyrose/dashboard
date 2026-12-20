@@ -1,1 +1,1 @@
-| 20 Dec 2026 | Temperature photos listed one line per room, newest first, so the round order was lost and cards needing a look were not first | "@regression one card per thermometer in round order; flagged cards first" (tests/photo-review/temp-photos.test.js) |
+| 20 Dec 2026 | Temperature photos listed one line per room, newest first, so the round order was lost and cards needing a look were not first | node test in tests/photo-review/temp-photos.test.js: @regression one card per thermometer in round order; flagged cards first |
