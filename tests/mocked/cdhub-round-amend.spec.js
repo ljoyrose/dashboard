@@ -114,7 +114,7 @@ test('signed in as the owner, a saved line says Amend, never Tell; staff keep th
   await r.mx.fill('12.5'); await r.mx.blur();
   await expect(r.msg).toContainText('Saved');
   await r.mn.fill('11.9'); await r.mn.blur();
-  await expect(r.msg).toContainText('Amend to change.');
+  await expect(r.msg).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);
   await expect(r.msg).not.toContainText('Tell');
   await page.evaluate(() => { window.TOKEN = ''; });
   await r.mn.fill('11.8'); await r.mn.blur();

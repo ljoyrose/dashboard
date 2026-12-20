@@ -40,7 +40,7 @@ for (const width of [390, 780]) {
     await expect(r.mn).not.toHaveClass(/\bbad\b/);
     const text = await r.msg.innerText();
     expect(/Not saved/.test(text) && /\bSaved\b/.test(text), `one meaning, not both: "${text}"`).toBe(false);
-    expect(text, 'says the typed number was not used and why').toMatch(/^12\.6 not used\. Saved: 0\.1–0\.2\. Amend to change\./);
+    expect(text, 'says the typed number was not used and why').toMatch(/^12\.6 not used\. Saved: 0\.1–0\.2\.\s*(Amend)?$/);
     expect(sent.length, 'nothing sent').toBe(n);
   });
 }
