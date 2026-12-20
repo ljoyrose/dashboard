@@ -235,7 +235,7 @@ test('a photo with no answer says Not saved and too big to keep; nothing is left
   const big = await page.evaluate(() => sinkSend({ action: 'file_add', fields: { kind: 'photo', mime: 'image/jpeg', data_base64: 'A'.repeat(200000), name: 'p.jpg', taken_on: '2026-11-29' } }));
   expect(big).toMatchObject({ ok: false, kept: false });
   expect(big.message).toContain('too big to keep on this phone');
-  expect(big.message).not.toMatch(/Kept on this phone|will retry/);
+  expect(big.message).not.toMatch(/Kept on this (phone|device)|will retry/i);
   expect(await page.evaluate((r) => sinkMsg(r), big)).toMatch(/^Not saved: no answer .*too big to keep/);
   const box = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]'));
   expect(box.filter((x) => x.body && x.body.action === 'file_add')).toEqual([]);
@@ -256,5 +256,5 @@ test('Photos: Choose photo with no answer says Not saved once, too big to keep',
   const msg = page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"] [data-gal-msg]');
   await expect(msg).toContainText('too big to keep on this phone');
   expect((await msg.textContent()).match(/Not saved/g)).toHaveLength(1);
-  await expect(msg).not.toContainText(/Kept on this phone|will retry/);
+  await expect(msg).not.toContainText(/Kept on this (phone|device)|will retry/i);
 });

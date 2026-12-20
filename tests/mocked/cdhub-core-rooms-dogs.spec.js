@@ -375,7 +375,7 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await expect(page).toHaveURL(/#\/areas\/ar-a$/);
     await expect(page.locator('#main [data-room]')).toHaveCount(1);
     await expect(page.locator('#main [data-room]')).toHaveAttribute('data-room', 'ar-a');
-    const dog = page.locator('#main [data-move-dog="sub-x1"]');
+    const dog = page.locator('#main [data-dog-open="sub-x1"]');   // the name opens the card; Move… is its own button (20 Dec 2026)
     await expect(dog).toContainText('Pretend Adult One');
     await page.evaluate(() => go('dogs/sub-x1'));
     await expect(page.locator('#rows article.dc')).toHaveCount(1);
