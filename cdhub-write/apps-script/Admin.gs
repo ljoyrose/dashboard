@@ -418,9 +418,19 @@ function newerVersionLive_() {
     return seen.some(function (v) { return v && versionCmp_(v, BLD.VERSION) > 0; });
   } catch (e) { return false; }
 }
-function adminTriggerRefreshRetry() {
-  try { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === TRIGGER_RETRY_FN_) ScriptApp.deleteTrigger(t); }); } catch (e) { /* the next run clears it */ }
-  return refreshTimedJobs_();   // does nothing once a newer VERSION is published
+// 20 Dec 2026 (third review on #1542): a stale retry removes only the timer that started it (the event's triggerUid), so a
+// newer version's own retry is never removed by older code; a current retry also clears any spare retry timers.
+function adminTriggerRefreshRetry(e) {
+  var uid = e && e.triggerUid ? String(e.triggerUid) : '', stale = newerVersionLive_();
+  try {
+    ScriptApp.getProjectTriggers().forEach(function (t) {
+      if (t.getHandlerFunction() !== TRIGGER_RETRY_FN_) return;
+      if (stale && triggerId_(t) !== uid) return;   // not ours to remove
+      ScriptApp.deleteTrigger(t);
+    });
+  } catch (x) { /* the next run clears it */ }
+  if (stale) return { skipped: 'newer' };
+  return refreshTimedJobs_();
 }
 var TRIGGER_JOBS_ = [
   { key: 'trust', fn: 'adminTrustRenew', make: function (b) { return b.everyHours(1); } },

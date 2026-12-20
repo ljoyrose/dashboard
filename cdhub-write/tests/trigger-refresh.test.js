@@ -86,7 +86,8 @@ test('@regression a job that cannot be re-created keeps its old trigger, and ?st
 // refresh was never tried again for that VERSION. A failed or unfinished run now sets one more one-off timer (at most 3
 // tries per VERSION); a spare old trigger counts as unfinished and is warned about; the warning names remove-then-install.
 const RETRY = 'adminTriggerRefreshRetry';
-const runOnce = (env) => { const t = of(env, RETRY); assert.equal(t.length, 1, 'one retry timer set'); env.ctx[RETRY](); };
+// a time-driven run gets the event with the id of the timer that started it (triggerUid), as in Apps Script
+const runOnce = (env) => { const t = of(env, RETRY); assert.equal(t.length, 1, 'one retry timer set'); env.ctx[RETRY]({ triggerUid: t[0].getUniqueId() }); };
 test('@regression a failed refresh sets its own retry timer, and the retry re-creates the job on the new code', () => {
   const env = setUp({ trust: true });
   env.breakNewTrigger = HANDLERS.trust;
@@ -142,10 +143,28 @@ test('@regression a retry left from an older version does nothing after a newer 
   // the old retry fires, running the OLD code
   env.ctx.BLD.VERSION = was;
   const before = ids(env, HANDLERS.trust);
-  env.ctx[RETRY]();
+  env.ctx[RETRY]({ triggerUid: ids(env, RETRY)[0] });
   assert.deepEqual(ids(env, HANDLERS.trust), before, 'the old code made and deleted nothing');
   assert.equal(of(env, 'adminSaveWarmupOnce').length, 1, 'the new version\'s timer is still there');
   assert.equal(of(env, RETRY).length, 0, 'the stale retry cleared itself');
+});
+
+// 20 Dec 2026 (third review on #1542): a stale retry removed every retry timer before it saw it was stale, including the
+// newer version's own retry. It now removes only the timer that started it (the event's triggerUid).
+test('@regression a stale retry removes only itself, and the newer version keeps its own retry', () => {
+  const env = setUp({ trust: true });
+  env.breakNewTrigger = HANDLERS.trust;
+  env.ctx.adminSaveWarmupOnce();   // old VERSION fails: retry R1
+  const r1 = ids(env, RETRY)[0];
+  const was = env.ctx.BLD.VERSION;
+  env.ctx.BLD.VERSION = was + '-next';
+  env.ctx.doGet({ parameter: { warm: 'deploy' } });
+  env.ctx.adminSaveWarmupOnce();   // new VERSION also fails: retry R2
+  const r2 = ids(env, RETRY).find((u) => u !== r1);
+  assert.ok(r2, 'the newer version set its own retry');
+  env.ctx.BLD.VERSION = was;   // the old retry R1 fires, on the old code
+  env.ctx[RETRY]({ triggerUid: r1 });
+  assert.deepEqual(ids(env, RETRY), [r2], 'only the stale retry went');
 });
 
 test('@regression the warning tells the remove step first, then the install step', () => {

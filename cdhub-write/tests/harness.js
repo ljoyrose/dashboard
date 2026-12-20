@@ -168,7 +168,7 @@ function makeEnv(opts = {}) {
       removeAll: (keys) => { env.cacheCalls.removeAll = (env.cacheCalls.removeAll || 0) + 1; keys.forEach((k) => { delete env.cache[k]; }); }
     }) },
     ScriptApp: {
-      getProjectTriggers: () => env.triggers,
+      getProjectTriggers: () => env.triggers.slice(),   // 20 Dec 2026: a copy, as Apps Script returns (deleting while looping skipped entries)
       deleteTrigger: (t) => { if (env.breakDeleteTrigger && env.breakDeleteTrigger === t.getHandlerFunction()) throw new Error('Trigger busy'); (env.triggerLog = env.triggerLog || []).push('delete:' + t.getHandlerFunction()); env.triggers.splice(env.triggers.indexOf(t), 1); },
       newTrigger: (fn) => ({ timeBased() { return this; }, everyDays() { return this; }, everyHours(h) { this.h = h; return this; }, atHour() { return this; }, after(ms) { this.ms = ms; return this; }, create() {
         // 19 Dec 2026 (trigger refresh): each trigger has its own id, as Apps Script's do; env.breakNewTrigger = a handler name whose create throws
