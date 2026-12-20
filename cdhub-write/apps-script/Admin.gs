@@ -392,8 +392,11 @@ function adminSaveWarmupOnce() {
  * trigger is made FIRST and only then the old ones are deleted, so a job that is on never ends off. A job that is off stays
  * off. A job whose new trigger cannot be made keeps its old trigger (it still runs, on the old code) and ?status=1
  * sheetWarnings says so until a later run succeeds. Kept in Script Properties: numbers, the version and a time only.
+ * 20 Dec 2026 (review on #1542): only this one-off timer runs the new code, and it clears itself first, so a failed run
+ * was never tried again for that VERSION. A run with a job not re-created, or a spare old trigger it could not delete, now
+ * sets one more one-off timer 15 minutes on (retry: 1), at most TRIGGER_REFRESH_TRIES_ runs per VERSION (tries).
  */
-var TRIGGER_REFRESH_KEY_ = 'TRIGGER_REFRESH_LAST';
+var TRIGGER_REFRESH_KEY_ = 'TRIGGER_REFRESH_LAST', TRIGGER_REFRESH_TRIES_ = 3, TRIGGER_RETRY_MS_ = 15 * 60000;
 var TRIGGER_JOBS_ = [
   { key: 'trust', fn: 'adminTrustRenew', make: function (b) { return b.everyHours(1); } },
   { key: 'warm', fn: 'adminSaveWarmup', make: function (b) { return b.everyHours(WARM_EVERY_H_); } },
@@ -403,10 +406,20 @@ function triggerId_(t) { try { return t.getUniqueId(); } catch (e) { return null
 function refreshTimedJobs_() {
   var props = PropertiesService.getScriptProperties(), last = null;
   try { last = JSON.parse(props.getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { last = null; }
-  if (last && last.version === BLD.VERSION && !last.failed) return last;   // once per VERSION (a failed run tries again)
-  var out = { at: new Date().toISOString(), version: BLD.VERSION, refreshed: 0, kept_old: 0, failed: 0, count: {} };
+  var same = !!(last && last.version === BLD.VERSION);
+  if (same && !last.failed && !last.kept_old) return last;   // once per VERSION (a failed or unfinished run tries again)
+  if (same && (last.tries || 1) >= TRIGGER_REFRESH_TRIES_) return last;   // 3 tries per VERSION; the warning stays
+  var out = { at: new Date().toISOString(), version: BLD.VERSION, refreshed: 0, kept_old: 0, failed: 0, count: {}, tries: (same ? (last.tries || 1) : 0) + 1, retry: 0 };
+  var done = function () {
+    // not finished: one more one-off timer, on the new code (it runs this again, then the warm-up)
+    if ((out.failed || out.kept_old) && out.tries < TRIGGER_REFRESH_TRIES_) {
+      try { ScriptApp.newTrigger(WARM_ONCE_FN_).timeBased().after(TRIGGER_RETRY_MS_).create(); out.retry = 1; } catch (e) { /* the warning stays */ }
+    }
+    props.setProperty(TRIGGER_REFRESH_KEY_, JSON.stringify(out));
+    return out;
+  };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(30000); } catch (e) { out.failed = TRIGGER_JOBS_.length; props.setProperty(TRIGGER_REFRESH_KEY_, JSON.stringify(out)); return out; }
+  try { lock.waitLock(30000); } catch (e) { out.failed = TRIGGER_JOBS_.length; return done(); }
   try {
     TRIGGER_JOBS_.forEach(function (j) {
       var mine = function () { return ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === j.fn; }); };
@@ -414,7 +427,7 @@ function refreshTimedJobs_() {
       if (!old.length) { out.count[j.key] = 0; return; }   // off stays off
       var fresh;
       try { fresh = j.make(ScriptApp.newTrigger(j.fn).timeBased()).create(); }
-      catch (e) { out.failed++; out.kept_old += old.length; out.count[j.key] = old.length; return; }   // the old ones stay: the job stays on
+      catch (e) { out.failed++; out.count[j.key] = old.length; return; }   // the old ones stay: the job stays on (not spares)
       var fid = triggerId_(fresh);
       mine().forEach(function (t) {
         if (fid !== null && triggerId_(t) === fid) return;
@@ -424,16 +437,20 @@ function refreshTimedJobs_() {
       out.count[j.key] = mine().length;
     });
   } finally { try { lock.releaseLock(); } catch (e) { /* released with the run */ } }
-  props.setProperty(TRIGGER_REFRESH_KEY_, JSON.stringify(out));
-  return out;
+  return done();
 }
 function lastTriggerRefresh_() {
   try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(TRIGGER_REFRESH_KEY_) || 'null'); } catch (e) { return null; }
 }
 function triggerRefreshWarnings_() {
   var r = lastTriggerRefresh_();
-  if (!r || !r.failed) return [];
-  return [{ file: 'timed jobs', at: r.at, message: 'After the ' + r.version + ' publish, ' + r.failed + ' timed job(s) could not be re-created on the new code; they still run, on the old code. Switch the hourly file check off and on in Features, or run the install step from the editor.' }];
+  if (!r || (!r.failed && !r.kept_old)) return [];
+  // 20 Dec 2026 (review on #1542): an install step does nothing while a trigger exists, so the remove step comes first
+  var fix = ' In the editor run adminRemoveTrustRenew then adminInstallTrustRenew (the same pair for SaveWarmup and DailyBackup), or switch the hourly file check off and on in Features.';
+  var out = [];
+  if (r.failed) out.push({ file: 'timed jobs', at: r.at, message: 'After the ' + r.version + ' publish, ' + r.failed + ' timed job(s) could not be re-created on the new code; they still run, on the old code.' + (r.retry ? ' Tried again in 15 minutes.' : '') + fix });
+  if (r.kept_old) out.push({ file: 'timed jobs', at: r.at, message: 'After the ' + r.version + ' publish, ' + r.kept_old + ' spare old trigger(s) could not be removed, so a timed job may run twice.' + (r.retry ? ' Tried again in 15 minutes.' : '') + fix });
+  return out;
 }
 function adminInstallSaveWarmup() {
   var existing = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'adminSaveWarmup'; });

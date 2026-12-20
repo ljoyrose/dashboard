@@ -77,7 +77,62 @@ test('@regression a job that cannot be re-created keeps its old trigger, and ?st
   assert.equal(of(env, HANDLERS.warm).length, 1, 'the others are still re-created');
   const st = status(env);
   assert.equal(st.lastTriggerRefresh.failed, 1, JSON.stringify(st.lastTriggerRefresh));
+  assert.equal(st.lastTriggerRefresh.kept_old, 0, 'a job left on its old trigger is not a spare');
+  assert.ok(!st.sheetWarnings.some((w) => /spare/.test(w.message)));
   assert.ok(st.sheetWarnings.some((w) => w.file === 'timed jobs' && /could not be re-created/.test(w.message)), JSON.stringify(st.sheetWarnings));
+});
+
+// 20 Dec 2026 (review on #1542): only the publish's one-off timer runs the new code, and it clears itself first, so a failed
+// refresh was never tried again for that VERSION. A failed or unfinished run now sets one more one-off timer (at most 3
+// tries per VERSION); a spare old trigger counts as unfinished and is warned about; the warning names remove-then-install.
+const runOnce = (env) => { const t = of(env, 'adminSaveWarmupOnce'); assert.equal(t.length, 1, 'one one-off timer set'); env.ctx.adminSaveWarmupOnce(); };
+test('@regression a failed refresh sets its own retry timer, and the retry re-creates the job on the new code', () => {
+  const env = setUp({ trust: true });
+  env.breakNewTrigger = HANDLERS.trust;
+  env.ctx.adminSaveWarmupOnce();
+  env.breakNewTrigger = null;
+  runOnce(env);   // the retry timer the failed run set (no publish, no hand step)
+  assert.equal(of(env, HANDLERS.trust).length, 1);
+  const st = status(env);
+  assert.equal(st.lastTriggerRefresh.failed, 0, JSON.stringify(st.lastTriggerRefresh));
+  assert.equal(st.lastTriggerRefresh.tries, 2);
+  assert.equal(of(env, 'adminSaveWarmupOnce').length, 0, 'no timer left once it worked');
+});
+
+test('@regression the retries stop after 3 tries for one VERSION, and the warning stays', () => {
+  const env = setUp({ trust: true });
+  env.breakNewTrigger = HANDLERS.trust;
+  env.ctx.adminSaveWarmupOnce();
+  runOnce(env); runOnce(env);
+  assert.equal(of(env, 'adminSaveWarmupOnce').length, 0, 'no fourth try');
+  const st = status(env);
+  assert.equal(st.lastTriggerRefresh.tries, 3);
+  assert.ok(st.sheetWarnings.some((w) => w.file === 'timed jobs'));
+});
+
+test('@regression a spare old trigger that could not be deleted is tried again and warned about', () => {
+  const env = setUp({ warm: true });
+  env.breakDeleteTrigger = HANDLERS.warm;
+  env.ctx.adminSaveWarmupOnce();
+  assert.equal(of(env, HANDLERS.warm).length, 2, 'new made, old could not go');
+  let st = status(env);
+  assert.equal(st.lastTriggerRefresh.kept_old, 1);
+  assert.ok(st.sheetWarnings.some((w) => w.file === 'timed jobs' && /spare/.test(w.message)), JSON.stringify(st.sheetWarnings));
+  env.breakDeleteTrigger = null;
+  runOnce(env);
+  assert.equal(of(env, HANDLERS.warm).length, 1, 'the retry leaves exactly one');
+  st = status(env);
+  assert.equal(st.lastTriggerRefresh.kept_old, 0);
+  assert.ok(!st.sheetWarnings.some((w) => w.file === 'timed jobs'));
+});
+
+test('@regression the warning tells the remove step first, then the install step', () => {
+  const env = setUp({ trust: true });
+  env.breakNewTrigger = HANDLERS.trust;
+  env.ctx.adminSaveWarmupOnce();
+  const w = status(env).sheetWarnings.find((x) => x.file === 'timed jobs');
+  assert.ok(w, 'warned');
+  assert.match(w.message, /adminRemoveTrustRenew[^]*then[^]*adminInstallTrustRenew/);
 });
 
 test('a second run for the same VERSION changes nothing, and each job still has exactly one trigger', () => {
@@ -95,8 +150,7 @@ test('after a failed run the next run for the same VERSION tries again', () => {
   env.breakNewTrigger = HANDLERS.trust;
   env.ctx.adminSaveWarmupOnce();
   env.breakNewTrigger = null;
-  env.ctx.ScriptApp.newTrigger('adminSaveWarmupOnce').timeBased().after(1000).create();
-  env.ctx.adminSaveWarmupOnce();
+  runOnce(env);   // 20 Dec 2026: the failed run sets this timer itself (it was set by hand here before)
   assert.equal(of(env, HANDLERS.trust).length, 1);
   const st = status(env);
   assert.equal(st.lastTriggerRefresh.failed, 0);
@@ -114,7 +168,8 @@ test('?status lastTriggerRefresh holds numbers, the version and a time only', ()
   const env = setUp({ trust: true, warm: true, backup: true });
   env.ctx.adminSaveWarmupOnce();
   const r = status(env).lastTriggerRefresh;
-  assert.deepEqual(Object.keys(r).sort(), ['at', 'count', 'failed', 'kept_old', 'refreshed', 'version']);
+  assert.deepEqual(Object.keys(r).sort(), ['at', 'count', 'failed', 'kept_old', 'refreshed', 'retry', 'tries', 'version']);
+  ['retry', 'tries'].forEach((k) => assert.equal(typeof r[k], 'number'));
   assert.equal(r.version, env.ctx.BLD.VERSION);
   assert.match(r.at, /^\d{4}-\d\d-\d\dT/);
   ['failed', 'kept_old', 'refreshed'].forEach((k) => assert.equal(typeof r[k], 'number'));
