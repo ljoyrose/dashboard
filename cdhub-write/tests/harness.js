@@ -88,6 +88,19 @@ function makeEnv(opts = {}) {
       if (f.sheet && r + (nr || 1) - 1 > Math.max(f.maxRows || 0, f.sheet.length)) throw new Error('Those coordinates are outside the dimensions of the sheet.'); const grid = (fn) => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(fn(i, j)); out.push(row); } return out; }; return {
       // cells may hold text, real numbers or real dates (as Sheets does); shown the way the cell's number format says
       getDisplayValues: () => grid((i, j) => shown(cell(r + i, c + j), f.cfmt[(r + i) + ':' + (c + j)])),
+      // 20 Dec 2026 (late-slot targeted check): a TextFinder over this range, whole-cell matches on the shown text, in row
+      // order; env.breakTextFinder makes it throw (the save then falls back to the full read); env.finders counts searches
+      createTextFinder: (text) => {
+        if (env.breakTextFinder) throw new Error('TextFinder failed');
+        (env.finderRanges = env.finderRanges || []).push([f.title, r, c, nr || 1, nc || 1].join('|'));   // a search, not a read of the cells
+        let whole = false;
+        const tf = { matchEntireCell: (b) => { whole = !!b; return tf; }, matchCase: () => tf, useRegularExpression: () => tf,
+          findAll: () => { env.finders = (env.finders || 0) + 1; const out = [];
+            for (let i = 0; i < (nr || 1); i++) for (let j = 0; j < (nc || 1); j++) { const v = shown(cell(r + i, c + j), f.cfmt[(r + i) + ':' + (c + j)]); const t = String(text);
+              if (whole ? v === t : String(v).indexOf(t) >= 0) out.push({ getRow: () => r + i, getColumn: () => c + j }); }
+            return out; } };
+        return tf;
+      },
       getValues: () => grid((i, j) => { const v = cell(r + i, c + j); return v === undefined ? '' : v; }),
       getNumberFormats: () => grid((i, j) => f.cfmt[(r + i) + ':' + (c + j)] || 'General'),
       setNumberFormats: (fs) => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) f.cfmt[(r + i) + ':' + (c + j)] = fs[i][j]; },

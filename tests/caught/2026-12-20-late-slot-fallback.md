@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A failed search for a late reading's room must never miss a repeat: it reads every row as before and says so (overseer, late-slot targeted check) | node test in cdhub-write/tests/late-slot-check.test.js: @regression a failed search reads every row as before, still refuses the repeat, and records late_fallback |

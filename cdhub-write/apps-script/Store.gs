@@ -783,6 +783,47 @@ function store_warmHeads_(out) {
 /** A refusal that may come from a changed header: a read that used (or kept) a header drops it. */
 function store_headSuspect_(read) { if (read && read.headKey) store_headDrop_(String(read.headKey).slice('sheethead:'.length)); }
 
+/* 20 Dec 2026 (overseer): late-slot targeted check. The rows of one room, found by a search of column `col` (whole cell,
+ * exact case) over every data row of a tail read, and only those rows read, one read per run of rows close together.
+ * Returns {full: {c: [values of the found rows]}, rows}, values as store_readTail_ gives its whole columns. Throws on
+ * anything unexpected (a failed search, a found row whose cell is not `val` when read, a row read that holds `val` but
+ * was not found, a count that does not add up, more runs than STORE_LATE_RUNS_MAX_): the caller then reads every row. */
+var STORE_LATE_GAP_ = 4, STORE_LATE_RUNS_MAX_ = 40;
+function store_findRowsCols_(read, col, val, cols) {
+  var j = read.header.indexOf(col), lr = read.lastRow, sh = read.tab, w = read.width, types = read.types, want = String(val);
+  if (j < 0 || !sh || !lr || !w || want === '') throw new Error('late check: nothing to search');
+  var full = {}, rows = 0;
+  cols.forEach(function (c) { full[c] = []; });
+  if (lr < 2) return { full: full, rows: 0 };
+  var hits = sh.getRange(2, j + 1, lr - 1, 1).createTextFinder(want).matchEntireCell(true).matchCase(true).findAll(), seen = {};
+  var nums = hits.map(function (h) {
+    var n = h.getRow();
+    if (h.getColumn() !== j + 1 || n < 2 || n > lr || seen[n]) throw new Error('late check: an unexpected hit');
+    seen[n] = 1; return n;
+  }).sort(function (a, b) { return a - b; });
+  var runs = [];
+  nums.forEach(function (n) { var r = runs[runs.length - 1]; if (r && n - r.to <= STORE_LATE_GAP_ + 1) r.to = n; else runs.push({ from: n, to: n }); });
+  if (runs.length > STORE_LATE_RUNS_MAX_) { timing_('late_runs', runs.length); throw new Error('late check: too many runs'); }
+  var dts = (types || []).some(function (t) { return t === 'datetime'; });
+  runs.forEach(function (r) {
+    var len = r.to - r.from + 1, shown = sh.getRange(r.from, 1, len, w).getDisplayValues(), real = dts ? sh.getRange(r.from, 1, len, w).getValues() : null;
+    for (var i = 0; i < len; i++) {
+      var hit = !!seen[r.from + i], same = shown[i][j] === want;
+      if (hit !== same) throw new Error('late check: the search and the rows read disagree');
+      if (!hit) continue;
+      rows++;
+      cols.forEach(function (c) {
+        var k = read.header.indexOf(c);
+        if (k < 0) return;   // as a whole-column read: a column the sheet lacks has no values
+        var v = types && types[k] === 'datetime' ? real[i][k] : shown[i][k];
+        full[c].push(types && types[k] === 'datetime' ? (store_isDate_(v) ? v.toISOString() : String(v === undefined || v === null ? '' : v)) : v);
+      });
+    }
+  });
+  if (rows !== nums.length) throw new Error('late check: rows read do not match the rows found');
+  return { full: full, rows: rows };
+}
+
 /** Rows from..to of a Sheet tab as records, the same way store_readTail_ reads its tail (blank rows left out; a real date
  *  in a datetime column as London ISO text). Returns {rows, nums, records}. */
 function store_readBlock_(sh, head, w, types, from, to) {

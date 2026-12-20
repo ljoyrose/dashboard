@@ -803,12 +803,12 @@ function optionalCols_(spec) { return (spec.requestIdCol ? [spec.requestIdCol] :
 // only id, tenant_id and corrects_id of every row, which is all its checks need.
 var CORRECT_COLS_ = ['id', 'tenant_id', 'corrects_id'];
 // 1.5.103 (Store.gs HEADER KEPT 6 HOURS): an add to a table whose header is kept reads it from the kept copy
-function appendRead_(spec, req, nowMs) {
+function appendRead_(spec, req, nowMs, noLate) {
   var was = HEAD_KEEP_;
   HEAD_KEEP_ = !!(spec && req && req.action === 'add' && store_headKeepTitles_().indexOf(spec.file) >= 0);
-  try { return appendReadParts_(spec, req, nowMs); } finally { HEAD_KEEP_ = was; }
+  try { return appendReadParts_(spec, req, nowMs, noLate); } finally { HEAD_KEEP_ = was; }
 }
-function appendReadParts_(spec, req, nowMs) {
+function appendReadParts_(spec, req, nowMs, noLate) {
   if (spec.fastAppend && req && req.action === 'correct' && !spec.checkAgainst) {
     // CORRECTION, LAST ROWS FIRST (1.5.84, overseer; live 16 Dec 14:44-14:48Z: re-ticking a site as dogs came back is a
     // correction of the earlier tick, and each read id, tenant and corrects_id of all 13,700 rows, in_full_cols 4-5.4 s).
@@ -829,6 +829,8 @@ function appendReadParts_(spec, req, nowMs) {
   var fields = req && req.fields;
   var tailWanted = fast && !!spec.dupTimeCol && !lateSlot_(spec, fields, nowMs);
   var tailOnly = tailWanted;
+  var lateArea = noLate ? '' : lateArea_(spec, req, fast, tailWanted, nowMs);   // 20 Dec 2026 (overseer): see lateRead_
+  if (lateArea) { var lr = lateRead_(spec, lateArea, store_readTail_(spec.file, BLD.LIMITS.SAVE_TAIL_ROWS, []), null); if (lr) return lr; }
   // TAIL ONLY (1 Dec 2026: a reading save read every row's id and taken_at, 62,000 cells, 23 s on 31,000 rows). Rows are
   // appended in taken_at order (the script writes taken_at under the lock), so when the first of the last rows is older
   // than the repeat window, no row above it can be inside it. New ids are 12 characters, so they are not checked
@@ -879,6 +881,41 @@ function lateSlot_(spec, fields, nowMs) {
   if (!v) return false;   // no slot sent: the server stamps now
   var t = Date.parse(v);
   return isNaN(t) || t < nowMs - BLD.LIMITS.PERIOD_MAX_AGE_HOURS * 3600000 + 3600000;
+}
+
+/* 20 Dec 2026 (overseer): late-slot targeted check (live 20 Dec 01:12-01:35Z: back-filled November readings, lists of 6,
+ * took 20-45 s each, most of it reading the checked columns of all ~31,900 rows). Both repeat checks of a late reading
+ * (findDuplicate_ and sameSlot_) only ever match a row of the same room, so a late add reads only that room's rows:
+ * found by a search of area_id (Store.gs store_findRowsCols_) and read as the same checked columns, so the checks
+ * themselves are unchanged. Any failed search, mismatch or surprise reads every row as before (late_fallback).
+ * Timings: late_find (ms), late_rows (rows checked). New ids are the long kind, as after a tail read. */
+function lateArea_(spec, req, fast, tailWanted, nowMs) {
+  if (!fast || tailWanted || !spec.dupTimeCol || !spec.ageCap || !req || req.action !== 'add') return '';
+  if ((spec.dupKey || []).indexOf('area_id') < 0 || spec.dupNewestBy || spec.dupSkip || spec.dupDayCol || spec.requestIdCol) return '';
+  if (!lateSlot_(spec, req.fields, nowMs)) return '';
+  var a = req.fields && req.fields.area_id != null ? String(req.fields.area_id).trim() : '';
+  return ID_RE_.test(a) ? a : '';
+}
+/** The late read for one room against a tail read (memo: the rooms already searched in this list). null: read every row. */
+function lateRead_(spec, area, tail, memo) {
+  memo = memo || {};
+  if (memo[area]) return memo[area];
+  var t0 = Date.now(), out = null;
+  try {
+    if (tail && (tail.complete || !tail.tail)) {   // the whole table is in the last rows: every row in full, as before
+      out = { target: tail, tailOnly: true, fast: true, tailWanted: false, file: spec.file, idsPartial: false };
+      timing_('late_rows', (tail.records || []).length);
+    } else {
+      var got = store_findRowsCols_(tail, 'area_id', area, fastCols_(spec)), t = {};
+      for (var k in tail) if (Object.prototype.hasOwnProperty.call(tail, k)) t[k] = tail[k];
+      t.full = got.full;
+      timing_('late_rows', got.rows);
+      out = { target: t, tailOnly: false, fast: true, tailWanted: false, file: spec.file, idsPartial: true, lateArea: area, lateTail: tail, lateMemo: memo };
+      memo[area] = out;
+    }
+  } catch (e) { timing_('late_fallback', 1); out = null; }
+  timing_('late_find', Date.now() - t0);
+  return out;
 }
 
 var BURST_TAIL_ROWS_ = [1000, 2000, 4000];
@@ -947,7 +984,11 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var tailWanted = fast && !!spec.dupTimeCol && !lateSlot_(spec, req.fields, nowMs);
   var read, tailOnly, target;
   if (held && held.read && held.read.file === spec.file && held.read.fast === fast && held.read.tailWanted === tailWanted && req.action !== 'correct') {
-    read = held.read; tailOnly = read.tailOnly; target = read.target;
+    read = held.read;
+    // 20 Dec 2026 (overseer): a late read holds one room's rows; another room searches the same last rows (nothing written since)
+    var lateArea = lateArea_(spec, req, fast, tailWanted, nowMs);
+    if (read.lateArea && read.lateArea !== lateArea) { read = (lateArea && lateRead_(spec, lateArea, read.lateTail, read.lateMemo)) || appendRead_(spec, req, nowMs, true); held.read = read; }
+    tailOnly = read.tailOnly; target = read.target;
   } else {
     read = appendRead_(spec, req, nowMs);
     tailOnly = read.tailOnly; target = read.target; fast = read.fast;
@@ -1053,6 +1094,11 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   if (req.action === 'add' && hasReq && reqId) {
     var again = all.filter(function (r) { return r && r[spec.requestIdCol] === reqId; })[0];
     if (again) return { status: 'saved', table: spec.key, file: spec.file, id: again.id || '', at: '', who: who.who, repeat: true };
+  }
+  if (req.action === 'add' && read.lateArea && read.lateArea !== v.clean.area_id) {   // 20 Dec 2026 (overseer): never the wrong room's rows
+    timing_('late_fallback', 1);
+    read = appendRead_(spec, req, nowMs, true); target = read.target; tailOnly = read.tailOnly; if (held) held.read = read;
+    all = target.tail && !tailOnly ? fastRecords_(target) : target.records;
   }
   if (req.action === 'add') {
     var dup = findDuplicate_(spec, v.clean, all.concat(waiting, extra), nowMs, today) || (late ? sameSlot_(late, v.clean, all.concat(waiting, extra), nowMs) : null);

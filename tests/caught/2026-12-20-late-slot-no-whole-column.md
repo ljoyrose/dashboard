@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A back-dated list save read the checked columns of all ~31.9k rows of the temperature log, 20-45 s a list (live 20 Dec 01:12-01:35Z) | node test in cdhub-write/tests/late-slot-check.test.js: @regression a back-dated list save reads no whole column; late_find and late_rows are numbers |

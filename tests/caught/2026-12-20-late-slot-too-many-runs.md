@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A room whose rows are spread through the log in many runs must not be read run by run without limit (overseer, late-slot targeted check) | node test in cdhub-write/tests/late-slot-check.test.js: @regression a room whose rows lie in more than 40 separate runs reads every row as before, late_fallback and late_runs |

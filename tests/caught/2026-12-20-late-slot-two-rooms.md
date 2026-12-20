@@ -1,0 +1,1 @@
+| 20 Dec 2026 | A back-filled list across two rooms must refuse each repeat and save each new slot with one search per room (overseer, late-slot targeted check) | node test in cdhub-write/tests/late-slot-check.test.js: @regression a list of 6 back-dated readings across 2 rooms: each repeat refused, each new one saved, one search per room |
