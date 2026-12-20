@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Choosing a file that is too big left a check of the previous file running, so that file's preview and Import button came back after the new file was refused (Bugbot, PR 1534) | "Import & export: a file that is too big does not let the previous check put its Import button back" (tests/mocked/cdhub-gaps-import.spec.js) |

@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Temperature history for one room: a day with no reading for that room was painted in limit when another room was read (review) | tests/mocked/history-room-links.spec.js "temperature history for one room: a day with no reading" |

@@ -1,0 +1,1 @@
+| 18 Dec 2026 | A second press on Send again while the first was storing could write a photo already sent back to this device (Bugbot, PR 1507) | "a second press on Send again while the first is storing does nothing" (tests/mocked/cdhub-send-again-photo.spec.js) |
