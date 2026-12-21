@@ -11,6 +11,7 @@
       "GATE-LOG.csv (9 gate names, 3 Oct 2026)",
       "THE-STAGE-TRANSITIONS.md (8 transitions + after-8 routes)"
     ],
+    "legacy_stamper_ids": { "lisa": "owner" },
     "how_conflicts_work": "A gate whose conflict_ids include an OPEN conflict reports WAITS-OWNER and is never auto-passed. The owner's reply flips that conflict's status to RESOLVED (data change only, no code change)."
   },
   "gates": [

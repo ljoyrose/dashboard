@@ -398,3 +398,14 @@ test('cli: --list and --selftest exit 0', () => {
   assert.equal(cli(['--list']).code, 0);
   assert.equal(cli(['--selftest']).code, 0);
 });
+
+// ---- stored cards stamped with an earlier stamper id still pass (read old, write new) -------------------------------
+test('@regression a card stamped with a legacy stamper id passes like the current id', () => {
+  const legacy = Object.keys(data()._header.legacy_stamper_ids || {});
+  assert.ok(legacy.length > 0, 'legacy_stamper_ids is empty');
+  for (const id of legacy) {
+    assert.equal(evalCard(clean({ Lock: { verdict: 'GO', stamped_by: id } }), '3->4', data()).result, 'PASS', id);
+    assert.equal(evalCard(clean({ Lock: { verdict: 'GO', stamped_by: id.toUpperCase() } }), '3->4', data()).result, 'PASS', id);
+  }
+  assert.equal(evalCard(clean({ Lock: { verdict: 'GO', stamped_by: 'nobody-known' } }), '3->4', data()).result, 'FAIL');
+});

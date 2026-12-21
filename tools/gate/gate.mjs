@@ -98,7 +98,10 @@ export function evalGate(gate, entry, data) {
     }
   }
   if (gate.guard_type === 'Owner stamp') {
-    const by = norm(entry.stamped_by || '');
+    // Stored cards may carry an earlier stamper id: read it as its current id (read old, write new).
+    const legacy = (data && data._header && data._header.legacy_stamper_ids) || {};
+    const raw = norm(entry.stamped_by || '');
+    const by = Object.prototype.hasOwnProperty.call(legacy, raw) ? norm(legacy[raw]) : raw;
     const allowed = ['owner', gate.stamp_exception].filter(Boolean);
     if (!allowed.includes(by)) return out('FAIL', `a ${gate.id} stamp must be given by ${allowed.join(' or ')}, not "${entry.stamped_by ?? 'nobody'}"`);
   }
