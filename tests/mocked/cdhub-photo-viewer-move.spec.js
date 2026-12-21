@@ -1,4 +1,4 @@
-// PHOTO ON THE WRONG READING (the owner 20 Dec 2026: "Need to be able to remove image when placed on wrong place"): the
+// PHOTO ON THE WRONG READING: the
 // photo viewer removes a photo from any day's reading (the link ends the day before it started, so it was never in force;
 // the file stays) and moves it to another reading of the same room, the same day's other slot or a day either side. The
 // move adds the new link first and ends the old one after, so the photo is never on no reading. Statuses only from the save
@@ -66,7 +66,7 @@ test('Move adds the new link first, then ends the old one, and Undo moves it bac
   await ov.locator('[data-pe-target]').selectOption('ar-am');
   await ov.getByRole('button', { name: 'Move here' }).click();
   await expect(ov.locator('[data-pe-msg]')).toContainText('Moved to ');
-  await expect(ov.locator('[data-pe-msg]')).toContainText(/ · (am|pm) · /);   // photo labels say am/pm (owner rule)
+  await expect(ov.locator('[data-pe-msg]')).toContainText(/ · (am|pm) · /);   // photo labels say am/pm
   expect(sent.map((b) => b.action)).toEqual(['link_add', 'link_end']);
   expect(sent[0].fields).toMatchObject({ from_id: 'ar-am', role: 'evidence', to_id: 'fil-x', from_date: '2026-12-02' });
   expect(sent[1].fields).toMatchObject({ id: 'lnk-pm', to_date: '2026-12-01' });

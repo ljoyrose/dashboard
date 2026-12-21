@@ -1,1 +1,1 @@
-| 20 Dec 2026 | Photo on the wrong reading: no way to remove or move it from the viewer (the owner, H3 2 Dec and 4.3 pm) | tests/mocked/cdhub-photo-viewer-move.spec.js: a photo still linked to a replaced reading opens from its correction, with Remove and Move @regression |
+| 20 Dec 2026 | Photo on the wrong reading: no way to remove or move it from the viewer | tests/mocked/cdhub-photo-viewer-move.spec.js: a photo still linked to a replaced reading opens from its correction, with Remove and Move @regression |

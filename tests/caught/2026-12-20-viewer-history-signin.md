@@ -1,1 +1,1 @@
-| 20 Dec 2026 | A History photo opened only the Drive copy: no Remove or Move for a photo on the wrong reading (the owner) | tests/mocked/cdhub-photo-viewer-history.spec.js: a photo link opened signed out keeps the ask through the sign-in, with nothing over the sign-in button @regression |
+| 20 Dec 2026 | A History photo opened only the Drive copy: no Remove or Move for a photo on the wrong reading | tests/mocked/cdhub-photo-viewer-history.spec.js: a photo link opened signed out keeps the ask through the sign-in, with nothing over the sign-in button @regression |

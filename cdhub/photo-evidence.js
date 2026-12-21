@@ -133,7 +133,7 @@
         });
       });
     });
-    /* Move to another reading (the owner 20 Dec 2026: a photo on the wrong reading): same room, the same day's other slot or a
+    /* Move to another reading (a photo on the wrong reading): same room, the same day's other slot or a
        day either side, readings that exist only. The new link is added first and the old one ended after, so the photo is never
        on no reading; if the second step fails it says so and offers to finish. Statuses come only from the save script. */
     var mv = o.querySelector('[data-pe-move]'), box = o.querySelector('[data-pe-moveto]');
@@ -154,7 +154,7 @@
       if (!opts.length) sel.value = '';
       var pickOther = function () { other.hidden = sel.value !== ''; };
       sel.addEventListener('change', pickOther); pickOther();
-      /* another room or day (20 Dec 2026, a photo filed on the wrong room): that room's readings saved on that day, same rules */
+      /* another room or day (a photo filed on the wrong room): that room's readings saved on that day, same rules */
       box.querySelector('[data-pe-find]').addEventListener('click', function () {
         var ra = box.querySelector('[data-pe-room]').value, d = box.querySelector('[data-pe-day]').value, rn = box.querySelector('[data-pe-room]').selectedOptions[0].textContent;
         var got = rows('area_reading').filter(function (x) { return ok(x) && x.area_id === ra && String(x.period_start || '').slice(0, 10) === d; });
@@ -188,7 +188,7 @@
       b.addEventListener('click', function () { b.disabled = true; endLink(res.old).then(function (j) { if (j && j.ok) { say(o, '\u2713 Moved.', 'good'); redraw(area || r.area_id, slot, th, day); } else { b.disabled = false; say(o, 'Not finished: ' + ((j && j.message) || 'no answer. Try again.'), 'warn').appendChild(b); } }); });
     }
   }
-  /* "4.3 · am · 19 Dec · 11.2–12.5 °C" for a reading row; photo labels say am/pm (owner rule), any other time "Spot HH:MM" */
+  /* "4.3 · am · 19 Dec · 11.2–12.5 °C" for a reading row; photo labels say am/pm, any other time "Spot HH:MM" */
   function label(x) {
     var at = String(x.period_start || ''), room = ((window.CD && (CD.allAreas || CD.areas)) || []).filter(function (a) { return a.id === x.area_id; })[0];
     return [room ? room.cabin || room.code : '', { '00:00': 'am', '12:00': 'pm' }[at.slice(11, 16)] || 'Spot ' + at.slice(11, 16), window.dmy ? window.dmy(at.slice(0, 10)) : at.slice(0, 10),

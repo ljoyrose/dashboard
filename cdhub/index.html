@@ -7598,7 +7598,7 @@ function roundReadTips(why){ return ROUND_READ_TIPS.map(function(t){ return {tip
  .sort(function(a,b){ return b.n-a.n; }).slice(0,2).map(function(x){ return x.tip; }); }
 function roundKeepOn(date){ var P=window.BLDEvidencePhoto; return !!(P&&P.ruleOn(T['BLD-breeding_rule.csv']||[],'job.temps_keep_photo',date,false)); }
 function roundReadTools(){ return BLDLazy.load(['staff/modules/temperature/reader.js','staff/modules/temperature/evidence.js']).then(function(){ return window.BLDTempEvidence&&window.BLDTempReader?{E:window.BLDTempEvidence,R:window.BLDTempReader}:null; },function(){ return null; }); }
-/* #/round?photo=<reading>&from=history: a photo on the History page opens here, with Remove and Move (20 Dec 2026).
+/* #/round?photo=<reading>&from=history: a photo on the History page opens here, with Remove and Move.
    A box shows at once while the hub loads; none over the sign-in, which keeps the ask; Close goes Back to History. */
 var PE_ASK=null;
 function roundPhotoAsk(q){ var p=new URLSearchParams(q); if(!p.get('photo')) return;

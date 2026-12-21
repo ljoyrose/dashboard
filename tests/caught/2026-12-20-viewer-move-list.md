@@ -1,1 +1,1 @@
-| 20 Dec 2026 | Photo on the wrong reading: no way to remove or move it from the viewer (the owner, H3 2 Dec and 4.3 pm) | tests/mocked/cdhub-photo-viewer-move.spec.js: Move lists only this room's readings that exist, the same day and a day either side, never a replaced one @regression |
+| 20 Dec 2026 | Photo on the wrong reading: no way to remove or move it from the viewer | tests/mocked/cdhub-photo-viewer-move.spec.js: Move lists only this room's readings that exist, the same day and a day either side, never a replaced one @regression |

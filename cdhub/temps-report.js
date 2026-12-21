@@ -216,7 +216,7 @@
     p.querySelector('#rpGo').onclick = function () {
       var o = choice();
       /* a photo removed or moved on this device that the records read here do not show yet: the paper copy waits, so it never
-         carries this device's word for it, nor the old photo (20 Dec 2026) */
+         carries this device's word for it, nor the old photo */
       if (window.evChangedAny && window.evChangedAny()) { p.querySelector('#rpMsg').textContent = 'Photo change updating. Print in a minute.'; return; }
       if (!o.summary && !o.table && !o.photos) { p.querySelector('#rpMsg').textContent = 'Tick at least one: summary calendars, room tables or photo evidence.'; return; }
       rep.innerHTML = build(o);

@@ -1,4 +1,4 @@
-// PHOTO VIEWER FROM HISTORY (20 Dec 2026): a kept photo on the Temperature history page (round tiles, the month report
+// PHOTO VIEWER FROM HISTORY: a kept photo on the Temperature history page (round tiles, the month report
 // table and its photo pages) and on Compliance opens the hub's one photo viewer, with Remove and Move, instead of only the
 // Drive copy. History links to cdhub/#/round?photo=<reading>&from=history; the viewer shows at once with "Loading the
 // photo…", never over the sign-in (the ask is kept through it), and Close goes Back to History where it was. The links
@@ -124,7 +124,7 @@ test('Remove on an Empty reading leaves it Empty, and a removed photo never show
   await expect(page.locator('[data-photo-kept]').filter({ hasText: 'Photo saved' })).toHaveCount(0);
 });
 
-// MASTER 20 Dec 2026: after a Remove or Move in the viewer, History never shows the old photo as current, even for a moment.
+// After a Remove or Move in the viewer, History never shows the old photo as current, even for a moment.
 // It shows what happened in the photo's own space until its read of the records agrees; after 1 minute, "Updating…".
 test('back on History after a Remove, the photo shows Photo removed until the records agree, then Updating… after a minute @regression', async ({ page, guard }) => {
   await page.addInitScript(() => localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/TESTSINK/exec'));
@@ -169,7 +169,7 @@ test('back on History after a Remove, the photo shows Photo removed until the re
   expect(await page.evaluate(() => sessionStorage.getItem('pe.changed'))).toBe('{}');
 });
 
-// The owner's case (REGISTERS review): a photo kept with a reading that a correction replaced. History's thumbnail names
+// A photo kept with a reading that a correction replaced. History's thumbnail names
 // the original; the viewer opens through the correction and offers Move.
 test('a photo kept with a corrected-away reading opens from History through the correction, with Move offered @regression', async ({ page, guard }) => {
   await history(page, guard);
@@ -183,7 +183,7 @@ test('a photo kept with a corrected-away reading opens from History through the 
   expect(ids).toEqual(['rdg-2', '']);   // R2's other reading that day; never the original or its correction
 });
 
-// MASTER 20 Dec 2026: a Move run through History. The old cell says Photo moved and never shows the photo; once the
+// A Move run through History. The old cell says Photo moved and never shows the photo; once the
 // records agree the photo shows on its new reading; a Move undone leaves each cell as it was.
 async function sinkOk(page) {
   await page.addInitScript(() => localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/TESTSINK/exec'));
@@ -236,7 +236,7 @@ test('a Move through History: the old cell says Photo moved, the new one shows t
   await expect(am.locator('[data-ev-chg], a.evph')).toHaveCount(0);
 });
 
-// REGISTERS review: "Photo removed", "Photo moved" and "Updating…" are this device's, not the records'. The printed register
+// "Photo removed", "Photo moved" and "Updating…" are this device's, not the records'. The printed register
 // never carries them, nor the old photo: Print waits until the records read here agree.
 test('while a photo change is not in the records yet, Print / Save as PDF waits and prints nothing @regression', async ({ page, guard }) => {
   await world(page, guard);

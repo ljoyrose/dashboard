@@ -1,1 +1,1 @@
-| 20 Dec 2026 | Photo on the wrong reading: no way to remove or move it from the viewer (the owner, H3 2 Dec and 4.3 pm) | tests/mocked/cdhub-photo-viewer-move.spec.js: Remove works on a photo kept weeks ago: the link ends the day before it started and the file is kept @regression |
+| 20 Dec 2026 | Photo on the wrong reading: no way to remove or move it from the viewer | tests/mocked/cdhub-photo-viewer-move.spec.js: Remove works on a photo kept weeks ago: the link ends the day before it started and the file is kept @regression |

@@ -1,1 +1,1 @@
-| 20 Dec 2026 | Photo on the wrong reading: no way to remove or move it from the viewer (the owner, H3 2 Dec and 4.3 pm) | tests/mocked/cdhub-photo-viewer-move.spec.js: a move whose second step fails says the photo is on both readings and finishes on a second try @regression |
+| 20 Dec 2026 | Photo on the wrong reading: no way to remove or move it from the viewer | tests/mocked/cdhub-photo-viewer-move.spec.js: a move whose second step fails says the photo is on both readings and finishes on a second try @regression |
