@@ -73,8 +73,8 @@
     if (typeof document === 'undefined' || document.getElementById('rota-css')) return;
     var st = document.createElement('style'); st.id = 'rota-css';
     st.textContent = '.rota-form form{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:8px 0}'
-      + '.rota-form label{display:grid;gap:2px;font-size:var(--fs-small);color:var(--muted)}'
-      + '.rota-form input,.rota-form select{min-height:40px;background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 8px;color:var(--ink)}'
+      + '#main .rota-form label{display:grid;gap:2px;min-width:72px;font-size:var(--fs-small);color:var(--muted)}'
+      + '#main .rota-form input,#main .rota-form select{min-height:44px;min-width:72px;background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 8px;color:var(--ink)}'
       + '.rota-grid{width:100%;border-collapse:collapse}.rota-grid th,.rota-grid td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}'
       + '.rota-grid tr[aria-current] th{font-weight:700}';
     document.head.appendChild(st);
