@@ -21,7 +21,7 @@ test('Rota sits in People, loads its two files only when opened, and lists the s
   const card = page.locator('#main section[data-rota]');
   await expect(card).toBeVisible();
   expect(asked.sort()).toEqual(['rota-rules.js', 'rota-view.js']);
-  await expect(card.locator('[data-rota-setup]')).toContainText('the duty_assignment table and the leave table');
+  await expect(card.locator('[data-rota-setup]')).toContainText('Set up the rota tables');
   await expect(card.locator('table.rota-grid tbody tr')).toHaveCount(7);
   await expect(card).not.toContainText(/\d{2}:\d{2}/);
 });
