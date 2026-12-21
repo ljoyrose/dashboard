@@ -4820,12 +4820,24 @@ document.addEventListener('click',async function(ev){
  if(!(r.ok&&r.result&&r.result.status==='saved')&&r.code!=='DUPLICATE'){ if(!r.ok&&!r.kept){ applyTurn(img); save.hidden=true; }
   if(msg){ msg.textContent=(r.fields&&r.fields.effective_from)?'Not turned: already turned today. Try again tomorrow.':sinkMsg(r); if(r.kept) msg.dataset.turnRid=rid; }
   return; }
- (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:(r.result&&r.result.id)||'',rule_key:key,value:String(want),effective_from:day,source:'Turned on the dog card',note:'',set_at:(r.result&&r.result.at)||new Date().toISOString()});
- save.hidden=true; if(msg) msg.textContent=r.ok?'\u2713 Saved':sinkMsg(r);
+ var kept=turnKeep(key,String(want),day,r,{source:'Turned on the dog card'});
+ save.hidden=true; if(msg) msg.textContent=!kept?TURN_LATER:r.ok?'\u2713 Saved':sinkMsg(r);
  photoImgs(img.getAttribute('data-photo-id')).forEach(function(x){ applyTurn(x); });   /* every copy (19 Dec 2026) */
 });
 /* kept photo turn answered: see photo-turn-settle.js (19 Dec 2026) */
-function turnSettled(it,j){ if(/^photo\.rotate\./.test(it.body.fields&&it.body.fields.rule_key)) BLDLazy.load(['photo-turn-settle.js']).then(function(){ BLDTurnSettle(it,j); },function(){ var m=document.querySelector('[data-turn-rid="'+it.id+'"]'); if(m) m.textContent='Not turned: reload the page to see the saved turn.'; }); }
+function turnSettled(it,j){ if(/^photo\.rotate\./.test(it.body.fields&&it.body.fields.rule_key)) BLDLazy.load(['photo-turn-settle.js']).then(function(){ BLDTurnSettle(it,j); },function(){
+ /* the settle code could not load: still go by the answer (21 Dec 2026, review): saved joins the list, refused puts the turn in force back */
+ var f=it.body.fields, ok=j&&j.ok&&j.result&&j.result.status==='saved'&&turnKeep(f.rule_key,String(f.value),f.effective_from,j,f), m=document.querySelector('[data-turn-rid="'+it.id+'"]');
+ [].forEach.call(document.querySelectorAll('[data-turn-file]'),function(w){ var img=BLDPhotos.rotateKey(w.getAttribute('data-turn-file'))===f.rule_key&&w.closest('article.dc'); img=img&&img.querySelector('img.dogphoto'); if(img) photoImgs(img.getAttribute('data-photo-id')).forEach(function(x){ applyTurn(x); }); });
+ if(m){ m.removeAttribute('data-turn-rid'); m.textContent=ok?'\u2713 Saved':j&&j.ok?TURN_LATER:'Not turned: reload the page to see the saved turn.'; } }); }
+/* A saved turn joins the page's rule list, so it is the turn in force here. A repeat answer (save script: same rule, day and
+   value already there, nothing written) is the turn in force only if no later row from that day changed it: false then
+   (21 Dec 2026, review: turned 90, 180, then 90 again the same day stays 180 in the records). */
+var TURN_LATER='Not turned: a later turn today stands. Try tomorrow.';
+function turnKeep(key,val,day,r,src){ var rs=(T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]), res=r.result||{}, at=-1;
+ if(res.repeat){ rs.forEach(function(x,i){ if(res.id&&x.id===res.id) at=i; });
+  if(at>=0) return !rs.slice(at+1).some(function(x){ return x.rule_key===key&&x.effective_from===day&&String(x.value)!==val; }); }
+ rs.push({id:res.id||'',rule_key:key,value:val,effective_from:day,source:(src&&src.source)||'',note:'',set_at:res.at||new Date().toISOString()}); return true; }
 /* which dogs' Photos are open, so a redraw (a save, or a read landing behind the copy) does not shut them (22 Nov 2026) */
 var GAL_OPEN={};
 document.addEventListener('toggle',function(e){ var el=e.target;

@@ -207,3 +207,48 @@ test('photo turn: a save answered already in the records counts as saved and sta
   await page.evaluate(() => drawDogs());
   await expect(page.locator('.dc[data-dog="sub-a"] img.dogphoto')).toHaveAttribute('data-rot', '180');
 });
+
+// Review 21 Dec 2026: the save script answers a turn already saved today as a repeat (saved, nothing written) even when a
+// later turn the same day replaced it. Turned 180 then back to 90 the same day: the records keep 180, so 90 never shows as saved.
+const REPEAT = { ok: true, result: { status: 'saved', id: 'k-am', at: '', repeat: true } };
+async function laterToday(page) {
+  await page.evaluate(() => { const d = todayLondon(); T['BLD-breeding_rule.csv'].push(
+    { id: 'k-am', rule_key: 'photo.rotate.fil-1', value: '180', effective_from: d, source: 'Turned on the dog card', note: '', set_at: '' },
+    { id: 'k-pm', rule_key: 'photo.rotate.fil-1', value: '270', effective_from: d, source: 'Turned on the dog card', note: '', set_at: '' }); });
+}
+test('photo turn: a repeat of a turn a later turn today replaced is not shown as saved @regression', async ({ page, guard }) => {
+  const { card, img, save } = await open(page, guard, REPEAT);
+  await laterToday(page);   // today: 180 then 270; the picture shows 180 again (the arrows), and the script says it is a repeat
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Not turned: a later turn today stands. Try tomorrow.');
+  await expect(img).toHaveAttribute('data-rot', '270');   // the turn in force, never the repeat
+  await expect(save).toBeHidden();
+});
+test('photo turn: a kept turn answered as a repeat a later turn replaced goes back to the turn in force @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // kept with no signal on purpose
+  const { net, card, img, save } = await open(page, guard, REPEAT);
+  net.down = true;
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText(/Not sent yet/);
+  await laterToday(page);
+  net.down = false;
+  await page.evaluate(() => hubFlush());
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Not turned: a later turn today stands. Try tomorrow.');
+  await expect(img).toHaveAttribute('data-rot', '270');
+  await expect(save).toBeHidden();
+});
+// Review 21 Dec 2026: if the settle code cannot load, a kept turn that was saved never says Not turned.
+test('photo turn: a kept turn saved when its settle code cannot load says Saved and stays turned @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|Failed to load resource|photo-turn-settle/);
+  const { net, card, img } = await open(page, guard, { ok: true, result: { status: 'saved', id: 'k9', at: '2026-12-21T10:00:00Z' } });
+  net.down = true;
+  await card.locator('[data-turn-save]').click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText(/Not sent yet/);
+  await page.route(/\/cdhub\/photo-turn-settle\.js/, (route) => route.abort('failed'));
+  net.down = false;
+  await page.evaluate(() => hubFlush());
+  await expect(card.locator('[data-photo-msg]')).toHaveText('\u2713 Saved');
+  await expect(img).toHaveAttribute('data-rot', '180');
+  await page.evaluate(() => drawDogs());   // the saved row is in the list: a redraw keeps the turn
+  await expect(page.locator('.dc[data-dog="sub-a"] img.dogphoto')).toHaveAttribute('data-rot', '180');
+});

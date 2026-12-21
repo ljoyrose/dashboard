@@ -1,0 +1,1 @@
+| 21 Dec 2026 | A photo turn saved again the same day after a different turn showed Saved though the records kept the later turn (Claude review, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a repeat of a turn a later turn today replaced is not shown as saved @regression |

@@ -3,7 +3,7 @@
  * never shows a turn the save script did not confirm). Loaded the first time a kept turn is answered (kept at install in
  * sw.js, so it loads with no signal). Saved: its rule row joins the page's list, so it is the turn in force here. Refused:
  * every card showing that photo goes back to the turn in force, and the card the turn was saved from says why.
- * Uses the page's T, BLDPhotos, applyTurn, photoTurn and sinkMsg. No names in here.
+ * Uses the page's T, BLDPhotos, applyTurn, photoTurn, sinkMsg, turnKeep and TURN_LATER. No names in here.
  *   BLDTurnSettle(item, answer)   item: the kept save ({id, body: {table, fields}}); answer: the script's answer
  */
 (function (root) {
@@ -11,10 +11,7 @@
   root.BLDTurnSettle = function (item, j) {
     var f = (item && item.body && item.body.fields) || {};
     if (item.body.table !== 'breeding_rule') return;
-    if (j && j.ok && j.result && j.result.status === 'saved') {
-      (T['BLD-breeding_rule.csv'] = T['BLD-breeding_rule.csv'] || []).push({ id: j.result.id || '', rule_key: f.rule_key, value: String(f.value),
-        effective_from: f.effective_from, source: f.source || '', note: '', set_at: j.result.at || new Date().toISOString() });
-    }
+    var kept = j && j.ok && j.result && j.result.status === 'saved' && turnKeep(f.rule_key, String(f.value), f.effective_from, j, f);   // a repeat a later turn replaced is not kept
     [].forEach.call(document.querySelectorAll('[data-turn-file]'), function (w) {
       if (BLDPhotos.rotateKey(w.getAttribute('data-turn-file')) !== f.rule_key) return;
       var card = w.closest('article.dc'), img = card && card.querySelector('img.dogphoto'), m = card && card.querySelector('[data-photo-msg]'), sv = w.querySelector('[data-turn-save]');
@@ -23,7 +20,7 @@
       if (m && m.getAttribute('data-turn-rid') === item.id) {
         m.removeAttribute('data-turn-rid');
         var why = String((j && j.message) || 'refused');
-        m.textContent = j && j.ok ? sinkMsg(j) : 'Not turned: ' + why + (/[.!?]$/.test(why) ? '' : '.');
+        m.textContent = kept ? sinkMsg(j) : j && j.ok ? TURN_LATER : 'Not turned: ' + why + (/[.!?]$/.test(why) ? '' : '.');
       }
     });
   };
