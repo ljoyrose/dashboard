@@ -112,7 +112,7 @@
     's-clock': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
     's-repeat': '<path d="M4 12v-3a3 3 0 0 1 3-3h13m-3-3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3h-13m3 3l-3-3l3-3"/>',
     's-send': '<path d="M10 14l11-11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1-1 0l-3.5-7l-7-3.5a.55 .55 0 0 1 0-1l18-6.5"/>',
-    // The fold chevron on every section heading (the owner, 2 Nov): Tabler chevron-down, grey, a quarter turn when folded.
+    // The fold chevron on every section heading: Tabler chevron-down, grey, a quarter turn when folded.
     chev: '<path d="M6 9l6 6l6-6"/>'
   };
   function addIcons() {

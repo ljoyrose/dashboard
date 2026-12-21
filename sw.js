@@ -8,7 +8,7 @@ var SHELL = [
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png',
   'money/', 'money/index.html', 'money/core.js', 'cdhub/', 'cdhub/index.html', 'cdhub/hub-nav.js', 'cdhub/sop-index.json', 'cdhub/asset-types.json', 'cdhub/asset-type-icons.svg', 'studio/', 'studio/index.html',
   'factory/', 'factory/index.html', 'food/', 'food/index.html', 'marketplace/', 'marketplace/index.html',
-  // CD Hub files that save or queue, and what they load, kept at install so a save works offline (17 Dec 2026)
+  // CD Hub files that save or queue, and what they load, kept at install so a save works offline
   'breed-better/hub-view.js', 'cdhub/admin-future.json', 'cdhub/admin.js', 'cdhub/bb-host.js', 'cdhub/collected.js',
   'cdhub/diet-card.js', 'cdhub/enquiries-view.js', 'cdhub/health-check-ui.js', 'cdhub/health-check.js',
   'cdhub/import-specs.json', 'cdhub/import-ui.js', 'cdhub/items-view.js', 'cdhub/med-course-form.js',
@@ -16,8 +16,8 @@ var SHELL = [
   'cdhub/photo-review.js', 'cdhub/staff/lib/evidence-photo.js', 'cdhub/staff/lib/photos.js', 'cdhub/staff/lib/qr.js',
   'cdhub/staff/modules/temperature/evidence.js', 'cdhub/temp-amend.js', 'cdhub/visits.js', 'cdhub/work-actions.js'
 ];
-// CD Hub files that only read or draw: kept the first time the page uses them, never fetched at install (17 Dec 2026;
-// tests/mocked/pwa-and-keys.spec.js checks both lists cover every script cdhub/index.html loads)
+// CD Hub files that only read or draw: kept the first time the page uses them, never fetched at install
+// (tests/mocked/pwa-and-keys.spec.js checks both lists cover every script cdhub/index.html loads)
 var LATER = [
   'section-menu.js',   // the shared read-only section menu (several hubs)
   'breed-better/add-dog.js', 'breed-better/dna-panel.js', 'breed-better/score.js', 'cdhub/check-rules.js',

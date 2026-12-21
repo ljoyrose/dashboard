@@ -52,7 +52,7 @@ test.describe('Install on your phone', () => {
         return out.sort();
       });
       expect(kept.length).toBeGreaterThan(5);
-      // only files on the service worker's own list (17 Dec 2026: the list now names every CD Hub script; read it, not a copy)
+      // only files on the service worker's own list (it names every CD Hub script; read it, not a copy)
       const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
       const list = swList(sw, 'SHELL').concat(swList(sw, 'LATER')).map((x) => x.replace(/^\.\//, '')).concat(['sw.js']);
       for (const p of kept) expect(p.startsWith(BASE) && list.includes(p.slice(BASE.length)), 'kept: ' + p).toBe(true);
@@ -111,11 +111,11 @@ test('@regression every published hub page is on the service worker list', () =>
   }
 });
 
-// 17 Dec 2026 @regression: offline, the CD Hub page loaded but its scripts (and the ones it loads on first use, which save
+// @regression: offline, the CD Hub page loaded but its scripts (and the ones it loads on first use, which save
 // and queue) were not in the kept copy, so it stopped at "Could not load". The rule: every file the page reaches (its own
 // script tags and every quoted .js / .json name, followed through the files they name in turn) is kept; a file that saves or
 // queues, and every file it reaches, at install (SHELL); the rest on first use (LATER); every listed file exists (one missing
-// file fails the whole install). Bugbot on #1467: a file loaded by a lazy file (health-check.js, meds-import.js, visits.js,
+// file fails the whole install). A file loaded by a lazy file (health-check.js, meds-import.js, visits.js,
 // import-specs.json ...) was missed when only the page itself was read.
 const swList = (sw, name) => { const a = sw.indexOf('var ' + name + ' = ['), b = sw.indexOf('];', a); return a < 0 ? [] : (sw.slice(a, b).match(/'[^']+'/g) || []).map((x) => x.slice(1, -1)); };
 function cdhubReach() {
@@ -146,7 +146,7 @@ test('@regression every file the CD Hub page reaches is kept: saving ones and wh
   expect(later).toContain('section-menu.js');
 });
 
-// Bugbot on #1467 @regression: offline, a script not kept yet was answered with the home page (status 200), so its loader
+// @regression: offline, a script not kept yet was answered with the home page (status 200), so its loader
 // took it as loaded and the view stayed broken. Only a page falls back to the home page; a script or data file fails.
 test('@regression offline, a script not kept yet fails instead of coming back as the home page', async () => {
   const vm = require('vm');
@@ -166,7 +166,7 @@ test('@regression offline, a script not kept yet fails instead of coming back as
   expect(await ask('cdhub/', 'navigate')).toBe(home);
 });
 
-// 17 Dec 2026 @regression: a new kept-copy version fetched every file again. A file the old copy already holds is asked for
+// @regression: a new kept-copy version fetched every file again. A file the old copy already holds is asked for
 // with its ETag; unchanged (304), the old copy is reused and nothing is downloaded again; changed, the new one is kept.
 test('@regression a new version reuses an unchanged kept file (ETag 304) and keeps a changed one', async () => {
   const vm = require('vm');
