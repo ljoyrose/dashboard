@@ -133,7 +133,22 @@ def split_commands(cmd):
     return out
 
 
+def strip_redirects(tokens):
+    """Drop shell redirections (2>&1, >file, < file): they are not arguments."""
+    out, skip = [], False
+    for t in tokens:
+        if skip:
+            skip = False
+            continue
+        if re.match(r"^\d*[<>]", t):
+            skip = bool(re.match(r"^\d*[<>]+$", t))
+            continue
+        out.append(t)
+    return out
+
+
 def strip_prefix(tokens):
+    tokens = strip_redirects(tokens)
     while tokens and (re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]) or tokens[0] in ("sudo", "command", "exec", "env", "nohup")):
         tokens = tokens[1:]
     if tokens and tokens[0] == "timeout" and len(tokens) > 1:

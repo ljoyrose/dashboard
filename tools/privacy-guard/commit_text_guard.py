@@ -34,7 +34,8 @@ def utc(iso):
 
 
 def check(base, head, branch, deny, allow, number=""):
-    found = [(r, m) for r, m in pt.check_branch(branch, deny, allow, number)]
+    # The branch number is the PR number expected when the branch was made (it can race); words are what is ruled out.
+    found = [(r, m) for r, m in pt.check_branch(branch, deny, allow)]
     for sha, date, msg in commits(base, head):
         if utc(date) < CUTOFF:
             continue

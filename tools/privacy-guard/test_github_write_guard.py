@@ -52,6 +52,8 @@ class Hook(unittest.TestCase):
     def test_git_push_branch(self):
         self.assertEqual(hook("git push -u origin claude/Owner-Request")[0], 2)
         self.assertEqual(hook("git push -u origin claude/staff-temp-note")[0], 2)
+        self.assertEqual(hook("git push -q -u origin claude/ref-12 2>&1 | tail -2")[0], 0)
+        self.assertEqual(hook("git push -u origin claude/ref-12 > out.txt")[0], 0)
         self.assertEqual(hook("gh api -X POST repos/o/r/branches/claude%2Fx/rename -f new_name=claude/ref-12")[0], 0)
         self.assertEqual(hook("gh api -X POST repos/o/r/branches/claude%2Fx/rename -f new_name=claude/temp-fix")[0], 2)
 
