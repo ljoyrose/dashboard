@@ -234,7 +234,7 @@
         S.done = true;
         var kept = !files.length || (c.photoWaits !== false && keepProof(r.requestId || rid, files));
         draw();
-        say('Waiting on this device. Sends when there\u2019s signal.' + (files.length ? (kept ? ' The photo goes with it.' : (c.photoWaits === false ? ' The photo is not sent with a save that waits: take it again once this is saved.' : ' The photo could not be kept on this phone; add it again once it is saved.')) : ''));
+        say('Waiting on this device. Sends when there\u2019s signal.' + (files.length ? (kept ? ' The photo goes with it.' : (c.photoWaits === false ? ' The photo is not sent with a save that waits: take it again once this is saved.' : ' The photo could not be kept on this device; add it again once it is saved.')) : ''));
         return;
       }
       draw();

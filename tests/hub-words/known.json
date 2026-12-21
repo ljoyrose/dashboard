@@ -339,9 +339,6 @@
   "cdhub/checks/index.html": [
    "Daily checks are now on Jobs: one card per job, tap to tick it done."
   ],
-  "cdhub/health-check-ui.js": [
-   "The photo could not be kept on this phone; add it again once it is saved."
-  ],
   "cdhub/jobs-view.js": [
    "whole-site tap"
   ],

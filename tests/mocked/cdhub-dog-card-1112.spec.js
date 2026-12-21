@@ -655,7 +655,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await page.evaluate(() => go('areas'));   // the round is left: the day's one row tries to go
     await expect.poll(() => tries.length).toBeGreaterThan(0);
     const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').filter((x) => x.body && x.body.action === 'add_session').length);
-    await expect.poll(kept).toBe(1);                                   // kept here, not lost
+    await expect.poll(kept).toBe(1);                                   // kept on this phone, not lost
     const first = tries.find((b) => b.action === 'add_session'), rid = first.request_id || first.requestId;
     expect(rid, 'the row carries a request id').toBeTruthy();
     const before = tries.length;

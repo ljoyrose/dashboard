@@ -115,7 +115,7 @@ test('an older set-aside proof photo never changes what a new stored one says @r
     hubProofOffer(a, 'prescription', 'rx-test-4', 'prescription.jpg', 'Prescription: Pretend', medRxSender('rx-test-4', '2026-11-11'));
   });
   await page.locator('[data-proof-for="prescription"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-  await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send (kept on this device).');
+  await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send (kept on this device). It is sent when there is signal.');
 });
 
 // The Round keep offer reads its own slot's current photo: an older removed one whose store failed changes nothing.
