@@ -1,0 +1,1 @@
+| 21 Dec 2026 | A setting changed back to its earlier value the same day was answered as a repeat and not written, so the in-between value stayed in force (Claude review of the photo turn, PR 1445) | cdhub-write/tests/breeding.test.js: breeding rules: a change back to an earlier value the same day is a new row that wins @regression |

@@ -1867,7 +1867,9 @@ var TABLES = {
     // SAME DAY (owner 4 Dec 2026: a setting could not be corrected on the day it was set). The same rule, date, value and end
     // again is a repeat: answered as saved, nothing written (dupRepeat). A different value from the same date is a new row;
     // every reader takes the later row on a tie (rows are appended), so the newest change wins from that date.
-    dupKey: ['rule_key', 'effective_from', 'value', 'to_date'], dupTimeCol: null, dupRepeat: true,
+    // A change back the same day (90, then 180, then 90) is a new row: a repeat only when the newest row for the same rule,
+    // date and end already has this value (dupRepeatSame, 21 Dec 2026, review of the photo turn).
+    dupKey: ['rule_key', 'effective_from', 'value', 'to_date'], dupTimeCol: null, dupRepeat: true, dupRepeatSame: ['rule_key', 'effective_from', 'to_date'],
     stamp: function (row, ctx) { row.set_at = ctx.nowIso; row.set_by = ctx.whoId || ctx.who; },
     checkRow: function (row, errors) {
       if (row.to_date && row.effective_from && !errors.to_date && !errors.effective_from && row.to_date < row.effective_from) {
