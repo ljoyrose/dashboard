@@ -108,7 +108,7 @@ test('@regression every published hub page is on the service worker list', () =>
   }
 });
 
-// 17 Dec 2026 @regression: Remove selected and Sort photos moved to a file loaded on first use (cdhub/photo-saves.js), which
+// @regression: Remove selected and Sort photos moved to a file loaded on first use (cdhub/photo-saves.js), which
 // the phone's kept copy did not hold, so offline they stopped at "Could not load". A file loaded on first use that saves or
 // queues must be on the service worker list.
 test('@regression the CD Hub photo saves file loaded on first use is on the service worker list', () => {

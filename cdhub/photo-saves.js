@@ -1,7 +1,7 @@
 /*!
- * Photo saves loaded on first use (17 Dec 2026): Remove selected in a dog's Photos. Uses the hub page's own helpers and
+ * Photo saves loaded on first use: Remove selected in a dog's Photos. Uses the hub page's own helpers and
  * copy of the rows (T, sinkSend, saveState, linkEndKeep, clearCardPhoto, gallerySync). No names in here.
- * Removed only when the save script said so (the owner 17 Dec 2026); a refused one comes back, named; a card change is
+ * Removed only when the save script said so; a refused one comes back, named; a card change is
  * confirmed step by step (clearCardPhoto) and said as it stands: removed, waiting to send, or not taken off the card.
  */
 /* exported galleryBulkRemove, galPhotoName */
@@ -24,7 +24,7 @@ function galleryBulkRemove(dog){
  gallerySync(dog);
  var msg=g.querySelector('[data-gal-msg]'); if(msg) msg.textContent=ends.length+' saving';
  function say(t){ var box=galBox(dog), m=box&&box.querySelector('[data-gal-msg]'); if(m) m.textContent=t; GAL_MSG[dog]=t; }
- /* the owner 17 Dec 2026: Removed only when the save script said so; a refused one comes back, named */
+ /* Removed only when the save script said so; a refused one comes back, named */
  function done(res){ var ok=0, wait=0, no=[], card=[];
   ends.forEach(function(e,i){ var j=res[i], b=by[e.id];
    var st=saveState(j); if(st==='saved') ok++; else if(st==='kept') wait++;
