@@ -1,0 +1,1 @@
+| 21 Dec 2026 | A redraw while What was done? was open saved the reading without a tap and dropped the note | "@regression a redraw while What was done? is open saves nothing" (tests/mocked/cdhub-temp-gap.spec.js) |

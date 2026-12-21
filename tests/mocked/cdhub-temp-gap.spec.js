@@ -175,3 +175,18 @@ test('@regression a reading kept for sending, then refused or taken out of the o
   await expect(page.locator('.tmin' + q)).toHaveValue('');
   await expect(page.locator('.tmsg' + q + ' [data-tnone]')).toHaveCount(1);
 });
+
+test('@regression a redraw while What was done? is open saves nothing and asks Check this reading again', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  const r = await rooms(page);
+  await tabClick(page, '#nav button[data-go="round"]');
+  const a = r[1].id, q = `[data-area="${a}"][data-slot="am"]`, msg = page.locator('.tmsg' + q);
+  await page.locator('.tmin' + q).fill('1.0'); await page.locator('.tmin' + q).blur();
+  await page.locator('.tmax' + q).fill('1.0'); await page.locator('.tmax' + q).blur();
+  await msg.getByRole('alertdialog', { name: 'Check this reading' }).getByRole('button', { name: 'Keep' }).click();
+  await expect(msg.locator('[data-tnote-in]')).toBeFocused();
+  await page.evaluate(() => go('round', false));                               // a redraw before Save reading
+  await expect(msg.getByRole('alertdialog', { name: 'Check this reading' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(sent.filter((b) => b.table === 'area_reading')).toEqual([]);         // nothing saved without a tap
+});

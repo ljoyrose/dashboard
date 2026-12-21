@@ -6352,7 +6352,7 @@ function roundTempHtml(aid,label,sel,date,k){
       return '<span class="sl">'+slot+'</span>'
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
-       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+(hold?' data-rid="'+esc(hold.rid)+'"':'')+'>'+(t.at?(t.empty?'empty, saved':'saved'):hold?esc(HUB_KEPT_MSG):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>'+(wait?tReask(aid,slot,th):'')+(!wait&&tempDue(date,slot)?' <span class="tnone" data-tnone>'+SV_CLOCK+'No reading yet</span>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
+       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+(hold?' data-rid="'+esc(hold.rid)+'"':'')+'>'+(t.at?(t.empty?'empty, saved':'saved'):hold?esc(HUB_KEPT_MSG):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>'+(wait&&wait.asked?tReask(aid,slot,th):'')+(!wait&&tempDue(date,slot)?' <span class="tnone" data-tnone>'+SV_CLOCK+'No reading yet</span>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
        +roundPhotoCtl(aid,slot,th,date,t); }).join('')
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
@@ -7410,6 +7410,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   if(el) el.classList.add('bad'); tSay(msgEl,(which=='min'?'Min':'Max')+': '+(c.nan?'not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5')); return; }
  if(el) el.classList.remove('bad');
  var t=TYPED[tk]||(TYPED[tk]={min:'',max:''});
+ if(t[which]!==c.val) t.note='';   /* a new number: an earlier What was done? does not go with it */
  t[which]=c.val; if(el) el.value=c.val;
  /* max lower than min = typed the wrong way round: say so loudly, mark both boxes, save nothing (the owner, 7 Nov 2026) */
  var pq='[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel, pair=document.querySelectorAll('.tmin'+pq+',.tmax'+pq);
@@ -7427,7 +7428,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   var os=slot==='am'?'pm':'am', ov=(ROUND[k]&&ROUND[k][tSlotKey(os,th,multi)])||TYPED[k+'__'+os+(multi?'@'+th:'')]||{};
   var bad=BLDTempPair.odd(t.min,[ov.min])?'min':BLDTempPair.odd(t.max,[ov.max])?'max':'';
   var bd=bandFor(inCabin(areaId,date),date), out=[t.min,t.max].some(function(v){ var x=tempVerdict(v,bd); return x&&x!=='ok'; });
-  if(bad&&msgEl){ tempCheckAsk(msgEl,t,bad,out,function(){ return document.querySelector('.t'+bad+'[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel); },
+  if(bad&&msgEl){ t.asked=1; tempCheckAsk(msgEl,t,bad,out,function(){ return document.querySelector('.t'+bad+'[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel); },
    function(){ return tempSave(areaId,slot,which,t[which],el,msgEl,th); }); return; } }
  t.busy=true;
  var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th; if(t.note) f.mitigation_note=t.note;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
@@ -7445,13 +7446,13 @@ function tAsk(m,html){ var b=m.querySelector('.rempty'); m.innerHTML=html; if(b)
 function tempCheckAsk(msgEl,t,which,outOfBand,box,keep){
  tAsk(msgEl,'<span class="tcheck" role="alertdialog" aria-label="Check this reading">'+esc(BLDTempPair.checkWords(t[which]))
   +' <button type="button" class="btn" data-tcheck="keep">Keep</button> <button type="button" class="btn quiet" data-tcheck="change">Change</button></span>');
- msgEl.querySelector('[data-tcheck="keep"]').addEventListener('click',function(){ t.kept=t.min+'|'+t.max;
-  if(!outOfBand){ keep(); return; }
+ msgEl.querySelector('[data-tcheck="keep"]').addEventListener('click',function(){
+  if(!outOfBand){ t.kept=t.min+'|'+t.max; keep(); return; }   /* kept only once saving: a redraw with the note open asks again, it never saves */
   /* kept, and outside the room's band (the owner 3 Dec 2026): an optional "What was done?", saved with the reading (mitigation_note) */
   tAsk(msgEl,'<span class="tcheck" data-tnote><label>What was done? <span class="mut">(optional)</span> <input class="inp" type="text" maxlength="200" data-tnote-in placeholder="e.g. heater on, door closed"></label>'
    +' <button type="button" class="btn" data-tnote-save>Save reading</button></span>');
   var inp=msgEl.querySelector('[data-tnote-in]'); inp.focus();
-  msgEl.querySelector('[data-tnote-save]').addEventListener('click',function(){ t.note=inp.value.trim(); keep(); }); });
+  msgEl.querySelector('[data-tnote-save]').addEventListener('click',function(){ t.note=inp.value.trim(); t.kept=t.min+'|'+t.max; keep(); }); });
  msgEl.querySelector('[data-tcheck="change"]').addEventListener('click',function(){ tSay(msgEl,''); var b=box(); if(b){ b.focus(); if(b.select) b.select(); } });
 }
 /* Correct a saved reading (owner only: an owner Google sign-in on this browser). The reading is never edited: a correction
