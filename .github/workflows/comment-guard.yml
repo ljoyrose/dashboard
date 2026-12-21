@@ -13,8 +13,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
 
 concurrency:
   group: comment-guard-${{ github.event.comment.id || github.event.review.id }}
@@ -24,6 +22,10 @@ jobs:
   comment:
     name: Comment guard (public repo)
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write # to replace a comment that breaks the rule
+      pull-requests: write # to replace a review or review reply that breaks the rule
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
