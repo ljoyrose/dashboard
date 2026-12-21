@@ -1,4 +1,4 @@
-// Data checks: Not applicable per dog (the owner 17 Dec 2026: every missed item gets Complete and Not needed; Not needed never
+// Data checks: Not applicable per dog (every missed item gets Complete and Not needed; Not needed never
 // counts as missing; who and when are kept; nothing is deleted). Only per-dog checks (microchip, date of birth, placed in an
 // area) offer it. A check_log row (data_check, item, outcome not_needed) marks it; Undo is a new row (outcome needed,
 // note_for_id = the marker). Invented rows only; pretend save script.

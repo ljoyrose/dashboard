@@ -1,4 +1,4 @@
-// Breed Better calendar: Not needed and Undo in the browser (the owner 17 Dec 2026: every missed or due item gets Complete and
+// Breed Better calendar: Not needed and Undo in the browser (every missed or due item gets Complete and
 // Not needed; Not needed never counts as missing). A saved answer moves the item to Done; Undo brings it back; a refusal
 // changes nothing and says so. Invented animals and rows only (the hub's own test dogs); pretend save script.
 const fs = require('fs');

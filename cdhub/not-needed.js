@@ -1,5 +1,5 @@
 /*!
- * BLDNotNeeded - "Not needed" on a due item (the owner 17 Dec 2026: every missed or due item gets Complete and Not needed;
+ * BLDNotNeeded - "Not needed" on a due item (every missed or due item gets Complete and Not needed;
  * Not needed never counts as missing). Loaded on first use. Uses the hub page's own helpers (CD, sinkAct, drawDogs, vaxReopen).
  * (Vaccinations' Next dose not needed is in vax-saves.js, with the other vaccination saves.) Nothing is ever deleted.
  * The card changes only when the save script said saved; waiting for approval or kept says so and leaves the card as it was.

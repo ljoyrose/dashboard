@@ -1,4 +1,4 @@
-// Vaccinations: Next dose not needed (the owner 17 Dec 2026: every missed or due item gets Complete and Not needed; Not
+// Vaccinations: Next dose not needed (every missed or due item gets Complete and Not needed; Not
 // needed never counts as missing; who and when are kept; nothing is deleted). A marker row (event_kind next_dose_not_needed,
 // next_due_on_card = the due date it covers) closes that due date; Undo voids the marker. Invented rows only; pretend script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');

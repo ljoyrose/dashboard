@@ -1929,7 +1929,7 @@ async function fileAddSure(fields){
  return j;
 }
 function tile(c,n,k,s){ return '<div class="tile '+c+'"><div class="n">'+n+'</div><div class="k">'+k+'</div>'+(s?'<div class="src">'+s+'</div>':'')+'</div>'; }
-/* data checks a dog is marked Not applicable for (the owner 17 Dec 2026): check_log data_check rows, outcome not_needed,
+/* data checks a dog is marked Not applicable for: check_log data_check rows, outcome not_needed,
    with no Undo since. A dog marked is never counted as missing. */
 function dcNA(){ var L=T['BLD-check_log.csv']||[], fix={}, o={date_of_birth:{},microchip:{},placed_in_area:{}};
  L.forEach(function(r){ if(r.outcome==='needed'&&r.note_for_id) fix[r.note_for_id]=1; });   /* Undo: a 'needed' row for the marker */
@@ -5181,7 +5181,7 @@ document.addEventListener('click',async function(ev){
 function weighReopen(id,text){ var c=document.querySelector('#rows article.dc[data-dog="'+id+'"]'); if(!c) return;
  var w=c.querySelector('details.wtc'); if(w) w.open=true;
  var m=w&&w.querySelector('[data-weigh-msg]'); if(m) showSave(m,text); }
-/* vaccination saves (Add, Archive, Delete forever, Next dose not needed) load on first use (17 Dec 2026) */
+/* vaccination saves (Add, Archive, Delete forever, Next dose not needed) load on first use */
 function vaxLazy(fn,m){ BLDLazy.load(['vax-saves.js']).then(function(){ fn(BLDVaxSaves); },function(){ if(m) m.textContent='Could not load: try again'; }); }
 function vaxReopen(id,text){ var c=document.querySelector('#rows article.dc[data-dog="'+id+'"]'); if(!c) return;
  var more=c.querySelector('details[data-k="more"]'), v=c.querySelector('details.vacc'); if(more) more.open=true; if(v) v.open=true;

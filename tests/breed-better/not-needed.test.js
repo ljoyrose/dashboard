@@ -1,5 +1,5 @@
 'use strict';
-// Breed Better calendar: Not needed (the owner 17 Dec 2026: every missed or due item gets Complete and Not needed; Not needed
+// Breed Better calendar: Not needed (every missed or due item gets Complete and Not needed; Not needed
 // never counts as missing). check_log rows, check_type_id bb_check: item '<criterion id>' closes the due date in happened_at;
 // '<criterion id>:all' says the check does not apply to this animal at all; a later row, outcome needed, note_for_id = the marker, undoes
 // it. Invented rows only.

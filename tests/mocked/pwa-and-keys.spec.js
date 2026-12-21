@@ -108,7 +108,7 @@ test('@regression every published hub page is on the service worker list', () =>
   }
 });
 
-// 17 Dec 2026 @regression: Not needed (cdhub/not-needed.js) is loaded on first use and saves: it must be in the kept copy.
+// @regression: Not needed (cdhub/not-needed.js) is loaded on first use and saves: it must be in the kept copy.
 test('@regression the CD Hub Not needed file loaded on first use is on the service worker list', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   for (const f of ['cdhub/not-needed.js', 'cdhub/vax-saves.js']) {   // both save, both load on first use

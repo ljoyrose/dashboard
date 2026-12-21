@@ -977,7 +977,7 @@
   /** The Calendar's items, from the lines the calculator already worked out (no table of its own):
    *  done = a dated record still valid, on its own date; due / overdue = the date each check's rules give for its next record;
    *  missing = no current record at all (no date, listed apart). */
-  /** Not needed (the owner 17 Dec 2026: every missed or due item gets Complete and Not needed; Not needed never counts as
+  /** Not needed (every missed or due item gets Complete and Not needed; Not needed never counts as
    *  missing). check_log rows, check_type_id bb_check, outcome not_needed: item '<criterion id>' closes the due date in
    *  happened_at; item '<criterion id>:all' says the check does not apply to this animal at all. Undo is a later row, outcome needed,
    *  note_for_id = the marker. Returns {'<subject>|<item>': row} for the markers still in force. */

@@ -1,8 +1,8 @@
 /*!
- * BLDVaxSaves - the dog card's vaccination saves, loaded on first use (17 Dec 2026): Add vaccination, Archive (hide, kept),
- * Delete forever (the owner's own button, 17 Nov 2026) and Next dose not needed. Uses the hub page's own helpers (CD, T,
+ * BLDVaxSaves - the dog card's vaccination saves, loaded on first use: Add vaccination, Archive (hide, kept),
+ * Delete forever (removes the row) and Next dose not needed. Uses the hub page's own helpers (CD, T,
  * sinkAct, drawDogs, vaxReopen, showSave, sinkMsg, hubProofOffer). No names in here.
- * Next dose not needed (the owner 17 Dec 2026: every due item gets Complete and Not needed; Not needed never counts as missing):
+ * Next dose not needed (every due item gets Complete and Not needed; Not needed never counts as missing):
  * a vaccination row, event_kind next_dose_not_needed, next_due_on_card = the due date it covers; the script writes who in source.
  * Undo archives that marker (vaccination_void, no confirm; the row stays). The card changes only when the answer is saved.
  */
