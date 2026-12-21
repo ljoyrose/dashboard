@@ -1,0 +1,1 @@
+| 21 Dec 2026 | A page's waiting card (shown while its lazy parts load) had its own fold button, gone a moment later; the fold check raced it and failed busy test runs on every PR | tests/mocked/cdhub-wait-card-no-fold.spec.js: the waiting card a page shows while its parts load has no fold button, and the page replaces it @regression |
