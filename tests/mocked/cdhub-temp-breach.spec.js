@@ -143,3 +143,16 @@ test('@regression a breach link opens The round on the reading\'s day for that v
   await page.evaluate(() => go('today', false));
   expect(await page.evaluate(() => CD._roundDate)).toBe(days.y);
 });
+
+// Owner 21 Dec 2026: breaches only from readings entered live (typed within 24 h), not back-filled.
+test('@regression a back-filled out-of-band reading is no breach; one typed live, or the next morning from a photo, still is', async ({ page, guard }) => {
+  await open(page, guard);
+  const r = await rooms(page);
+  const d = await page.evaluate(() => { const t = todayISO(), at = (n) => { const x = new Date(t + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - n); return x.toISOString().slice(0, 10); }; return { t, y: at(1), old: at(3) }; });
+  await reading(page, { id: 'rd-back', area_id: r[0].id, min_c: '1.0', max_c: '1.0', period_start: d.old + 'T00:00:00+00:00', taken_at: d.t + 'T08:00:00Z' });
+  await reading(page, { id: 'rd-live', area_id: r[1].id, min_c: '1.0', max_c: '1.0' });   // AM today, typed at 08:00
+  await reading(page, { id: 'rd-photo', area_id: r[1].id, min_c: '1.0', max_c: '1.0', period_start: d.y + 'T12:00:00+00:00', taken_at: d.t + 'T08:00:00Z' });
+  await page.evaluate(() => go('decide', false));
+  await expect(page.locator('#decideCard .mrow', { hasText: r[1].code + ' below band 1.0 °C – act or correct' })).toHaveCount(2);
+  await expect(page.locator('#decideCard .mrow', { hasText: r[0].code + ' below band 1.0 °C – act or correct' })).toHaveCount(0);
+});

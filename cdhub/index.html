@@ -2580,6 +2580,12 @@ function needsToday(){
    in force for the dogs there that day). It closes when the reading carries what was done (mitigation_note), or when it was
    amended (a correction row points at it, or it is one). A room marked empty is never a breach. Room codes only. */
 var BREACH_DAYS=7;
+/* Owner 21 Dec 2026: breaches only from readings entered live (typed within 24 h), not back-filled. The 24 h run from the end of the
+   reading's own slot (AM ends 12:00, PM at midnight; a day with no slot at midnight), so a reading typed next morning from a photo
+   still counts. A row with no typing time (taken_at) or no slot counts: it cannot be shown to be back-filled. */
+function enteredLive(r){ var ps=String(r.period_start||''), tk=Date.parse(String(r.taken_at||'')), own=Date.parse(ps.length===10?ps+'T00:00:00':ps);
+ if(!ps||isNaN(tk)||isNaN(own)) return true;
+ return tk-own<=(ps.length===10?48:36)*3600e3; }
 function tempBreaches(){
  var today=todayISO(), d0=new Date(today+'T12:00:00Z'); d0.setUTCDate(d0.getUTCDate()-(BREACH_DAYS-1)); var from=d0.toISOString().slice(0,10);
  var rows=T['BLD-area_reading.csv']||[], fixed={}, code={}, order={}, out=[];
@@ -2587,7 +2593,7 @@ function tempBreaches(){
  (CD.allAreas||CD.areas||[]).forEach(function(a){ code[a.id]=a.code||a.id; });
  walkList().forEach(function(c,i){ order[c.area.id]=i; });
  rows.forEach(function(r){ var at=String(r.period_start||r.taken_at||''), day=at.slice(0,10);
-  if(!r.area_id||day<from||day>today||roomEmpty(r)||String(r.mitigation_note||'').trim()||r.corrects_id||fixed[r.id]) return;
+  if(!r.area_id||day<from||day>today||roomEmpty(r)||String(r.mitigation_note||'').trim()||r.corrects_id||fixed[r.id]||!enteredLive(r)) return;
   var bd=bandFor(inCabin(r.area_id,day),day), lo=tempVerdict(r.min_c,bd)==='low'||tempVerdict(r.max_c,bd)==='low', hi=tempVerdict(r.max_c,bd)==='high'||tempVerdict(r.min_c,bd)==='high';
   if(!lo&&!hi) return;
   var v=lo?Math.min(parseFloat(r.min_c),parseFloat(r.max_c)):Math.max(parseFloat(r.min_c),parseFloat(r.max_c)), hr=parseInt(at.slice(11,13),10);

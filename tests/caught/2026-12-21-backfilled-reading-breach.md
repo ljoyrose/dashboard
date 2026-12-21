@@ -1,0 +1,1 @@
+| 21 Dec 2026 | A back-filled temperature reading (typed long after its day) showed as an open breach | "@regression a back-filled out-of-band reading is no breach" (tests/mocked/cdhub-temp-breach.spec.js) |
