@@ -9186,7 +9186,7 @@ function bbScoreOn(){
  if(on===null&&!SW.busy&&SINK_RE.test(sinkGet(SINK_URL_KEY))) sinkSwitches().then(function(){ if(String(SHOWN||'').split('/')[0]==='breed') go(SHOWN,false); });
  return on; }
 function bbV(){var u=sinkGet(SINK_URL_KEY);return Object.assign({T:T,today:todayISO(),esc:esc,tableOff:function(k){ return sinkTableOff(k)?sinkOffNote(k):''; },dogs:CD._byId||{},photoId:dogPhotoId,photoFor:function(d){ return cardPhotoId(d,dogPhotos(d)); },gallery:function(id){ var d=CD._byId&&CD._byId[id]; return d?galleryHtml(d,dogPhotos(d),GAL_DOG,!!GAL_OPEN[galKey(id,GAL_DOG)],true):''; },after:function(){ loadDogPhotos(); recThumbsLoad(); },ownerPage:ownerPageUrl()?ownerPageUrl()+'?page=approve&section=inspect':'',
- canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,viewFile:bbViewFile,refresh:function(){ go(SHOWN,false); }},window.BBHOST);}   /* ownerPage: Inspector links (BB More) */
+ canWrite:function(){ return SINK_RE.test(sinkGet(SINK_URL_KEY)); },viewOk:function(){ return !!TOKEN&&typeof BLDLazy!=='undefined'; },enrol:bbEnrol,unenrol:bbUnenrol,setRule:bbSetRule,saveScore:bbSaveScore,scoreOn:bbScoreOn,saveCheck:bbSaveCheck,saveFtb:bbSaveFtb,certFiles:bbCertFiles,certOffer:bbCertOffer,viewFile:bbViewFile,refresh:function(){ go(SHOWN,false); }},window.BBHOST);}   /* ownerPage: Inspector links (BB More) */
 /* BB enrol / un-enrol (the owner 15 Nov 2026): an enrolled_in link row, subject -> score_scheme, saved by link_add / link_end.
    Never deleted: un-enrol fills the link's to_date with a reason. The page's own copy is updated so it redraws without a reload. */
 function bbSaved(j){ if(!(j&&j.ok&&j.result&&j.result.status==='saved')) throw new Error(sinkMsg(j||{})); return j.result; }
@@ -9223,7 +9223,7 @@ function bbViewFile(id,name,url){ if(!TOKEN||!id) return Promise.reject(new Erro
 document.addEventListener('click',function(e){
  if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
  var a=e.target&&e.target.closest&&e.target.closest('#main a[href^="https://drive.google.com/file/d/"][target="_blank"]');
- if(!a||a.hasAttribute('data-bb-viewfile')) return;
+ if(!a||a.hasAttribute('data-bb-viewfile')||!TOKEN||typeof BLDLazy==='undefined') return;   /* no token: leave the link alone (a popup opened later would be blocked); Breed Better's View buttons carry data-bb-viewfile and are handled there */
  var m=/\/file\/d\/([A-Za-z0-9_-]+)/.exec(a.getAttribute('href')||''); if(!m) return;
  e.preventDefault();
  bbViewFile(m[1],(a.getAttribute('aria-label')||a.textContent||'').trim()||'File',a.getAttribute('href')).catch(function(){ window.open(a.getAttribute('href'),'_blank','noopener'); }); });

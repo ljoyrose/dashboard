@@ -58,7 +58,7 @@ test('a PDF is shown in the page where the browser can, else as Open PDF from th
 });
 
 // A link to a kept Drive file anywhere in the hub page (dog documents, proof photos, items) opens over the page too (20 Dec 2026).
-test('a Drive file link inside the hub page opens the viewer, and a modified click still opens the link @regression', async ({ page, context }) => {
+test('a Drive file link inside the hub page opens the viewer over the page @regression', async ({ page, context }) => {
   await page.route('**/files/DRIVEany123*', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(PNG, 'base64') }));
   await ready(page);
   await page.evaluate(() => {
@@ -71,4 +71,27 @@ test('a Drive file link inside the hub page opens the viewer, and a modified cli
   await expect(page.locator('[data-fv] strong')).toHaveText('Vaccination certificate');
   expect(context.pages().length).toBe(pages);
   await page.locator('[data-fv-close]').click();
+});
+
+test('modified clicks, links outside the page, links without a new tab, and a second quick click leave the link alone or keep one viewer @regression', async ({ page }) => {
+  await page.route('**/files/DRIVEmod123*', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(PNG, 'base64') }));
+  await ready(page);
+  const out = await page.evaluate(() => {
+    // after the hub's own handler, record whether it took the click, then stop the browser following the link
+    const seen = []; document.addEventListener('click', (e) => { seen.push(e.defaultPrevented); e.preventDefault(); }, false);
+    const href = 'https://drive.google.com/file/d/DRIVEmod123/view';
+    const mk = (parent, target) => { const a = document.createElement('a'); a.href = href; a.textContent = 'File'; if (target) a.target = target; parent.appendChild(a); return a; };
+    const main = document.getElementById('main');
+    const ev = (o) => new MouseEvent('click', Object.assign({ bubbles: true, cancelable: true }, o));
+    const a = mk(main, '_blank'), plain = mk(main, ''), outside = mk(document.body, '_blank');
+    a.dispatchEvent(ev({ ctrlKey: true })); a.dispatchEvent(ev({ metaKey: true })); a.dispatchEvent(ev({ shiftKey: true })); a.dispatchEvent(ev({ button: 1 }));
+    plain.dispatchEvent(ev({})); outside.dispatchEvent(ev({}));
+    const modifiedOrOutside = seen.slice(); const viewers = document.querySelectorAll('[data-fv]').length;
+    seen.length = 0; a.dispatchEvent(ev({})); a.dispatchEvent(ev({}));
+    return { modifiedOrOutside, viewers, quick: seen, viewersAfter: document.querySelectorAll('[data-fv]').length };
+  });
+  expect(out.modifiedOrOutside).toEqual([false, false, false, false, false, false]);   // none was taken by the hub
+  expect(out.viewers).toBe(0);
+  expect(out.quick).toEqual([true, true]);   // both clicks were taken by the hub, and the second replaces the first viewer
+  await expect(page.locator('[data-fv]')).toHaveCount(1);
 });
