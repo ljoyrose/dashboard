@@ -14,7 +14,7 @@ function addVis(env, lines) { const f = env.file('BLD-field_visibility.csv')[0];
 
 test('microchip and the colour lists: nothing until the owner adds rows; owner rows let the owner read, never staff', () => {
   const env = standardEnv({ props: { READ_ENABLED: 'true' } });
-  env.addFile('BLD-microchip.csv', ['id,tenant_id,subject_id,chip_number', `mc-1,${fx.TENANT},sub-test-a,000000000000001`].join('\r\n') + '\r\n');
+  env.addFile('BLD-microchip.csv', ['id,tenant_id,subject_id,chip_number', `mc-1,${fx.TENANT},sub-test-a,900000000000901`].join('\r\n') + '\r\n');
   env.addFile('BLD-coat_colour.csv', ['id,name,base_family,swatch_hex,nose_pigment_applies', 'cc-1,Red,red,swatch-red,yes'].join('\r\n') + '\r\n');
   env.addFile('BLD-coat_pattern.csv', ['id,name', 'cp-1,Solid'].join('\r\n') + '\r\n');
   env.addFile('BLD-nose_pigment.csv', ['id,name,code,swatch_hex', 'np-1,Black,B,swatch-black'].join('\r\n') + '\r\n');
@@ -24,7 +24,7 @@ test('microchip and the colour lists: nothing until the owner adds rows; owner r
   addVis(env, ['*', 'id', 'name'].map((f) => fv('coat_pattern', f, 'aud-admin')));
   addVis(env, ['*', 'id', 'name'].map((f) => fv('nose_pigment', f, 'aud-admin')));
   const mc = read(env, { table: 'microchip' });
-  assert.equal(mc.ok, true, JSON.stringify(mc)); assert.equal(mc.result.rows[0].chip_number, '000000000000001');
+  assert.equal(mc.ok, true, JSON.stringify(mc)); assert.equal(mc.result.rows[0].chip_number, '900000000000901');
   assert.equal(read(env, { table: 'coat_colour' }).result.rows[0].name, 'Red');
   assert.equal(read(env, { table: 'coat_colour' }).result.fields.includes('swatch_hex'), false);
   assert.equal(read(env, { table: 'coat_pattern' }).ok, true);

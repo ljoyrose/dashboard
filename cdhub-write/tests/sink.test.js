@@ -911,7 +911,7 @@ test('a role sees only the columns the owner allowed: no tenant_id, no unlisted 
   r.result.rows.forEach((row) => assert.deepEqual(Object.keys(row), ['id', 'code', 'grouping', 'group_sort']));
   r = read(env, { table: 'subject' });
   assert.deepEqual(Array.from(r.result.fields), ['id', 'name', 'dob']);                      // chip_number (condition) and sex (redaction) stay hidden
-  assert.equal(JSON.stringify(r).includes('999000000000001'), false);
+  assert.equal(JSON.stringify(r).includes('900000000000991'), false);
   r = read(env, { table: 'occupancy' });
   assert.deepEqual(Array.from(r.result.fields), ['subject_id', 'area_id', 'off_site_kind', 'moved_in', 'classification']);   // not id, moved_out, classification_note
   assert.equal(JSON.stringify(r).includes('SLA label'), true);                               // classification is allowed, its text is returned

@@ -32,7 +32,7 @@ test('print: litter cards look like kennel cards and list only litters still on 
     ],
     qr_tag: [tag('lit-new', 'LLLLLLLL'), tag('lit-old', 'MMMMMMMM'), tag('dam1', 'DDDDDDDD', 'subject'), tag('ar-a', 'RRRRRRRR', 'area')],
     coat_colour: [{ id: 'cc-1', name: 'Pretend Gold' }], coat_pattern: [{ id: 'cp-1', name: 'Parti' }], nose_pigment: [],
-    microchip: [{ id: 'm1', subject_id: 'dam1', chip_number: '123456789012345' }],
+    microchip: [{ id: 'm1', subject_id: 'dam1', chip_number: '900000000000345' }],
     check_type: [
       { type_key: 'nails', label: 'Nails', target: 'dog', group: 'Grooming', every_days: '28', effective_from: '2026-01-01', active: 'true' },
       { type_key: 'ears', label: 'Ears', target: 'dog', group: 'Grooming', every_days: '28', effective_from: '2026-01-01', active: 'true' },
@@ -85,7 +85,7 @@ test('print: litter cards look like kennel cards and list only litters still on 
   await page.getByRole('button', { name: 'Dog cards' }).click();
   const dam = page.locator('.dcard[data-dog="dam1"]');
   await expect(dam.locator('.name')).toHaveText('Pretend Dam');
-  await expect(dam.locator('[data-k="chip"] b')).toHaveText('123 456 789 012 345');
+  await expect(dam.locator('[data-k="chip"] b')).toHaveText('900 000 000 000 345');
   await expect(dam.locator('[data-k="dob"] dd')).toHaveText('2 Mar 2021');   // one date format everywhere (the owner 13 Nov 2026): never DD/MM/YY
   await expect(dam.locator('[data-k="photo"] img')).toHaveAttribute('src', /thumbnail\?id=FAKEmainFromLink9/);
   await expect(dam.locator('.code svg')).toHaveCount(1);
