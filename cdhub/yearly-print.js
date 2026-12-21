@@ -421,15 +421,15 @@
     var k = str(r.off_site_kind).toLowerCase(), c = str(r.classification).toLowerCase();
     return k === 'sold' || k === 'owned_by_family' || k === 'deceased' || c === 'sold' || c === 'collected' || c === 'deceased';
   }
-  /** On site during YYYY-MM. With no occupancy rows, the subject's current on-site flag is used. */
-  function onSiteIn(dog, ym, ctx) {
+  /** On site at some point from `start` to `end` (ISO days, both counted). The day moved in and the day moved out both
+      count. With no occupancy rows, the subject's current on-site flag is used. */
+  function onSiteBetween(dog, start, end, ctx) {
     if (!dog) return false;
     var all = rowsOf(ctx, 'BLD-occupancy.csv');
     if (!all.length) return !!dog.onSite;
-    var mine = all.filter(function (r) { return str(r.subject_id) === str(dog.id); });
-    if (!mine.length) return false;
-    var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1;
-    var start = ym + '-01', end = isoDay(y, m, daysIn(y, m));
+    return spansHit(all.filter(function (r) { return str(r.subject_id) === str(dog.id); }), start, end);
+  }
+  function spansHit(mine, start, end) {
     return mine.some(function (r) {
       if (goneOcc(r)) return false;
       var inn = str(r.moved_in).slice(0, 10), out = str(r.moved_out).slice(0, 10);
@@ -437,6 +437,18 @@
       if (out && out < start) return false;
       return true;
     });
+  }
+  /** Each day of `days` -> on site that day. */
+  function onSiteDays(dog, days, ctx) {
+    var all = rowsOf(ctx, 'BLD-occupancy.csv'), out = {};
+    var mine = all.length ? all.filter(function (r) { return str(r.subject_id) === str(dog.id); }) : null;
+    days.forEach(function (iso) { out[iso] = mine ? spansHit(mine, iso, iso) : !!dog.onSite; });
+    return out;
+  }
+  /** On site during YYYY-MM. */
+  function onSiteIn(dog, ym, ctx) {
+    var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1;
+    return onSiteBetween(dog, ym + '-01', isoDay(y, m, daysIn(y, m)), ctx);
   }
   function reqRows(ctx) {
     return (ctx && (ctx.requirements || ((ctx.tables || {})['BLD-requirement.csv']))) || [];
@@ -531,6 +543,7 @@
       (ctx.dogs || []).forEach(function (dog) {
         if (!onSiteIn(dog, ym, ctx) || !expectedDog(type, dog, today, ctx.areas)) return;
         add(dog.id, dog.name || dogName(ctx, dog.id), true, dog.dob, dog.kind);
+        byId[dog.id].here = onSiteDays(dog, days, ctx);
       });
     } else if (axis === 'areas') {
       activeAreas(ctx, ym).forEach(function (a) { add(a.id, a.name, true, ''); });
@@ -555,7 +568,8 @@
           return true;
         }).map(function (l) { return axis === 'dogs' && l.concern && l.concern[id] ? Object.assign({}, l, { outcome: 'concern' }) : l; });
         var born = byId[id].dob && iso < String(byId[id].dob).slice(0, 10);
-        var required = byId[id].expected && !born && iso <= today && !!first && iso >= first && inForce[iso]
+        var away = axis === 'dogs' && byId[id].here && !byId[id].here[iso];   // not on site that day: before arrival, after leaving
+        var required = byId[id].expected && !born && !away && iso <= today && !!first && iso >= first && inForce[iso]
           && !(axis === 'dogs' && youngOn(type, byId[id], iso, ctx));
         var mark = markOf(hit, required);
         marks[id][iso] = mark;

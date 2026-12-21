@@ -1,0 +1,1 @@
+| 21 Dec 2026 | The yearly print and Checks register marked days before a subject arrived, or after it left, in the same month as missed | tests/yearly-print.test.js no missed day before a subject arrived or after it left in the month, and the register agrees |
