@@ -1,7 +1,8 @@
 name: PR text guard
 # This repo is PUBLIC, and so is every PR title and description. Fails a PR whose title or description holds a
 # denylisted term, an email, a Drive id, a phone number, an @name, words about people or decisions, or more than
-# 3 lines above "Notes: see PR ledger row." (rules: tools/privacy-guard/pr_text_guard.py). Runs again on every edit.
+# 3 lines above "Notes: see PR ledger row."; the title is "<area>: ref <PR number>" (rules: tools/privacy-guard/pr_text_guard.py).
+# Runs again on every edit.
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
@@ -29,5 +30,6 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
         run: python3 tools/privacy-guard/pr_text_guard.py
