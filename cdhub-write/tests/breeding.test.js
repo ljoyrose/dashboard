@@ -82,7 +82,7 @@ test('breeding rules: a same-day change is a new row that wins; the same value a
   assert.equal(D.ruleValue(recs(env), 'link_kind.enrolled_in.inherit_at_birth', '2026-12-04'), 'none', 'the later row wins on the tie');
 });
 
-// A CHANGE BACK THE SAME DAY (21 Dec 2026, review of the photo turn): 90, then 180, then 90 again on one day. The third save
+// A CHANGE BACK THE SAME DAY: 90, then 180, then 90 again on one day. The third save
 // was answered as a repeat of the first (saved, nothing written), so 180 stayed in force while the page said Saved at 90.
 // Now it is a new row and wins; a fourth 90 is a repeat of the newest row.
 test('breeding rules: a change back to an earlier value the same day is a new row that wins @regression', () => {
@@ -102,7 +102,7 @@ test('breeding rules: a change back to an earlier value the same day is a new ro
   assert.equal(recs(env).length, 3);
 });
 
-// The same inside one list save (review of PR 1563): a value changed and changed back in one add_many is two rows, and the
+// The same inside one list save: a value changed and changed back in one add_many is two rows, and the
 // change back is in force, never a repeat of an older row.
 test('breeding rules: a change back inside one list save is a new row that wins @regression', () => {
   const env = env0();

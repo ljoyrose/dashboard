@@ -1048,7 +1048,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     // a repeat of a setting already in force (dupRepeat): answered as saved, nothing written (4 Dec 2026)
     if (dup && spec.dupRepeat) {
       // in force means the setting's newest row (dupRepeatSame: same rule and day) already says this. Set 90, then 180, then
-      // 90 again the same day: the newest says 180, so 90 is a change back and gets its own row (21 Dec 2026, review)
+      // 90 again the same day: the newest says 180, so 90 is a change back and gets its own row
       var last = spec.dupRepeatSame ? all.concat(extra || []).filter(function (r) {   // extra: rows taken earlier in the same list save, newer than the file's
         return r && spec.dupRepeatSame.every(function (k) { return dupSame_(spec, k, r, v.clean); }); }).pop() : null;
       if (!last || spec.dupKey.every(function (k) { return dupSame_(spec, k, last, v.clean); })) {
