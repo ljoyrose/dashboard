@@ -1,0 +1,1 @@
+| 21 Dec 2026 | When the turn settle code could not load, Save stayed shown after the picture went back (Claude review of the fix, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a kept turn refused when its settle code cannot load hides Save @regression |

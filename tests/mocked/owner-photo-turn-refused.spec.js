@@ -252,3 +252,38 @@ test('photo turn: a kept turn saved when its settle code cannot load says Saved 
   await page.evaluate(() => drawDogs());   // the saved row is in the list: a redraw keeps the turn
   await expect(page.locator('.dc[data-dog="sub-a"] img.dogphoto')).toHaveAttribute('data-rot', '180');
 });
+
+// Review of the fix (21 Dec 2026): a kept turn answered "waiting for approval" says so, not "a later turn today stands".
+test('photo turn: a kept turn answered waiting for approval says so, never that a later turn stands @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // kept with no signal on purpose
+  const { net, card, img, save } = await open(page, guard, { ok: true, result: { status: 'queued', id: 'q1' } });
+  net.down = true;
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText(/Not sent yet/);
+  net.down = false;
+  await page.evaluate(() => hubFlush());
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Sent, waiting for approval');
+  await expect(img).toHaveAttribute('data-rot', '90');   // not in force until approved
+  await expect(save).toBeHidden();
+});
+// A repeat of a row this page has not read (saved from another device today): the page cannot tell which turn is in force,
+// so it never says Saved.
+test('photo turn: a repeat of a row this page has not read never says Saved @regression', async ({ page, guard }) => {
+  const { card, save } = await open(page, guard, { ok: true, result: { status: 'saved', id: 'k-other-device', at: '', repeat: true } });
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Already saved today. Reload to see the turn in force.');
+  await expect(save).toBeHidden();
+});
+// When the settle code cannot load, Save is hidden too once the answer is in.
+test('photo turn: a kept turn refused when its settle code cannot load hides Save @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|Failed to load resource|photo-turn-settle/);
+  const { net, card, img, save } = await open(page, guard, { ok: false, code: 'INVALID', message: 'The value is not allowed.' });
+  net.down = true;
+  await save.click();
+  await expect(card.locator('[data-photo-msg]')).toHaveText(/Not sent yet/);
+  await page.route(/\/cdhub\/photo-turn-settle\.js/, (route) => route.abort('failed'));
+  net.down = false;
+  await page.evaluate(() => hubFlush());
+  await expect(img).toHaveAttribute('data-rot', '90');
+  await expect(save).toBeHidden();
+});

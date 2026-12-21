@@ -3,7 +3,7 @@
  * never shows a turn the save script did not confirm). Loaded the first time a kept turn is answered (kept at install in
  * sw.js, so it loads with no signal). Saved: its rule row joins the page's list, so it is the turn in force here. Refused:
  * every card showing that photo goes back to the turn in force, and the card the turn was saved from says why.
- * Uses the page's T, BLDPhotos, applyTurn, photoTurn, sinkMsg, turnKeep and TURN_LATER. No names in here.
+ * Uses the page's T, BLDPhotos, applyTurn, photoTurn, sinkMsg, turnKeep and turnSay. No names in here.
  *   BLDTurnSettle(item, answer)   item: the kept save ({id, body: {table, fields}}); answer: the script's answer
  */
 (function (root) {
@@ -20,7 +20,7 @@
       if (m && m.getAttribute('data-turn-rid') === item.id) {
         m.removeAttribute('data-turn-rid');
         var why = String((j && j.message) || 'refused');
-        m.textContent = kept ? sinkMsg(j) : j && j.ok ? TURN_LATER : 'Not turned: ' + why + (/[.!?]$/.test(why) ? '' : '.');
+        m.textContent = turnSay(kept, j) || 'Not turned: ' + why + (/[.!?]$/.test(why) ? '' : '.');
       }
     });
   };

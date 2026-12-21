@@ -1,0 +1,1 @@
+| 21 Dec 2026 | A kept photo turn answered waiting for approval said a later turn today stands (Claude review of the fix, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a kept turn answered waiting for approval says so, never that a later turn stands @regression |

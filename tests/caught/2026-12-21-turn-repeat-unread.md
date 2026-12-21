@@ -1,0 +1,1 @@
+| 21 Dec 2026 | A photo turn answered as a repeat of a row the page had not read said Saved though another turn could be in force (Claude review of the fix, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a repeat of a row this page has not read never says Saved @regression |
