@@ -144,7 +144,7 @@ test.describe('CD Hub: sign-in and reading the BLD tables (mocked)', () => {
     await Promise.all(waiting.splice(0).map((r) => r.fallback().catch(() => {})));
     await expect(page.locator('#livepill')).toContainText('live');
     await expect(page.locator('#boot')).toHaveCount(0);
-    await expect(page.locator('#nav button[data-go]')).toHaveCount(15);   // Socialisation added under Compliance; Yearly print beside Items; Decide in Main
+    await expect(page.locator('#nav button[data-go]')).toHaveCount(16);   // Rota under People; Socialisation added under Compliance; Yearly print beside Items; Decide in Main
   });
 
   test('a failed Drive read shows the message @regression', async ({ page, guard, allowedConsole }) => {
@@ -219,7 +219,7 @@ test.describe('CD Hub: navigation', () => {
     const more = page.locator('#nav .house-more > [data-slot]');
     expect(await more.evaluateAll((b) => b.map((x) => x.dataset.slot))).toEqual(await more.evaluateAll((b) => b.map((x) => x.dataset.slot).sort()));   // colour order
     const lit = await page.evaluate(() => HubNav.VIEWS.litters.label);   // the species group word
-    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Socialisation', 'Items', 'Yearly print', lit, 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
+    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Socialisation', 'Items', 'Yearly print', lit, 'Areas', 'The round', 'SOPs', 'Temps', 'Rota', 'Enquiries']);
     await expect(page.locator('#nav .house-more a[href="./history.html"]')).toHaveText('Temps');
     await expect(page.locator('#nav button[data-reload], #nav button[data-signout]')).toHaveCount(0);
     await expect(page.locator('header button[data-reload]')).toHaveCount(1);
