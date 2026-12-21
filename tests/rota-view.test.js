@@ -44,7 +44,7 @@ test('what is missing is listed in the owner\'s words', () => {
   const gaps = V.setupGaps(v);
   // a weekly rota (the default) needs no week A
   assert.equal(gaps.length, 2);
-  assert.match(gaps[0], /the duty_assignment table and the leave table/);
+  assert.match(gaps[0], /Set up the rota tables/);
   assert.match(gaps[1], /rota\.managers/);
   assert.match(V.page(v), /data-rota-setup/);
 });
@@ -94,4 +94,11 @@ test('each form saves exactly the fields the save script takes, or says what is 
   assert.equal(V.formFields('pattern', form({ person_id: '' })), 'Choose a person.');
   assert.equal(V.formFields('leave', form({ person_id: 'sc-stf001', from_date: '2026-12-24', to_date: '2026-12-20', hours: '9' })), 'The last day cannot be before the first.');
   assert.equal(V.formFields('leave', form({ person_id: 'sc-stf001', from_date: '2026-12-24', hours: '0' })), 'Give the hours.');
+});
+
+test('with no staff codes yet there is no form, so no empty Person box', () => {
+  const html = V.page(view({ 'BLD-code_register.csv': [] }));
+  assert.match(html, /data-rota-nopeople/);
+  assert.doesNotMatch(html, /data-rota-form=/);
+  assert.match(V.page(view()), /data-rota-form="leave"/);
 });

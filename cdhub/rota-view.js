@@ -57,7 +57,7 @@
   /** What is still to set up before the page can save, in the owner's order. Empty when ready. */
   function setupGaps(v) {
     var gaps = [];
-    if (v.has && (!v.has(DUTY) || !v.has(LEAVE))) gaps.push('Create the duty_assignment table and the leave table in the tables folder, each with its heading row.');
+    if (v.has && (!v.has(DUTY) || !v.has(LEAVE))) gaps.push('Set up the rota tables: on the owner page, Features on/off, press Set up for Staff rota and for Holiday and sickness.');
     if (!Object.keys(managers(v)).length) gaps.push('Name the rota managers: a settings row rota.managers = person:<code id>, one per manager, joined by |.');
     if (R.rule(rows(v, RULES), 'rota.repeat', v.today) === 'fortnightly' && !R.rule(rows(v, RULES), 'rota.week_a_starts', v.today)) gaps.push('Say which Monday is week A: a settings row rota.week_a_starts.');
     if (!people(v).length) gaps.push('Give staff their codes: the rota lists people by their staff code.');
@@ -88,7 +88,7 @@
     var gaps = setupGaps(v), h = [];
     h.push('<section class="card" data-rota style="margin-top:16px"><h2 class="hx5">Rota</h2>');
     if (gaps.length) h.push('<div class="card acc4" role="status" data-rota-setup><p style="margin:0 0 6px">Before the rota can be used:</p><ol style="margin:0">'
-      + gaps.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ol></div>');
+      + gaps.map(function (g) { return '<li>' + esc(g).replace(/\b(rota\.[a-z_.]+)/g, '<code>$1</code>') + '</li>'; }).join('') + '</ol></div>');
     h.push('<p class="rota-week" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
       + '<button type="button" class="btn" data-rota-week="-7" aria-label="Previous week">\u2039</button>'
       + '<strong>' + esc(short(mon)) + ' \u2013 ' + esc(short(sun)) + '</strong>'
@@ -136,35 +136,39 @@
       h.push('</ul>');
     }
 
-    var people_ = opts([['', 'Choose']].concat(list.map(function (p) { return [esc(p.id), esc(p.name)]; })), '');
-    var shift = opts([['DAY', 'Day'], ['OVERNIGHT', 'Overnight (key holder)']], 'DAY');
-    h.push('<details class="rota-form"><summary>Weekly pattern</summary><form data-rota-form="pattern">'
-      + '<label>Person <select name="person_id" required>' + people_ + '</select></label> '
-      + '<label>Shift <select name="shift_code">' + shift + '</select></label> '
-      + '<label>Weekday <select name="dow">' + opts([1, 2, 3, 4, 5, 6, 7].map(function (n) { return [String(n), DAY_WORD[n]]; }), '1') + '</select></label> '
-      + (fortnight ? '<label>Week <select name="repeat_week">' + opts([['', 'Every week'], ['A', 'Week A'], ['B', 'Week B']], '') + '</select></label> ' : '')
-      + '<button class="btn" type="submit">Add to the pattern</button></form>');
-    var pattern = R.current(c.duties).filter(function (r) { return !r.on_date && r.status !== 'off'; })
-      .sort(function (a, b) { return (+a.dow - +b.dow) || String(a.shift_code).localeCompare(b.shift_code); });
-    if (pattern.length) h.push('<ul class="rota-pattern">' + pattern.map(function (r) {
-      return '<li>' + DAY_WORD[+r.dow] + ' \u00b7 ' + SHIFT_WORD[r.shift_code] + (r.repeat_week ? ' \u00b7 week ' + esc(r.repeat_week) : '') + ' \u00b7 ' + who(r.person_id)
-        + ' <button type="button" class="btn" data-rota-drop="' + esc(r.id) + '" aria-label="Take ' + who(r.person_id) + ' off ' + DAY_WORD[+r.dow] + ' ' + SHIFT_WORD[r.shift_code] + '">Take off</button></li>';
-    }).join('') + '</ul>');
-    h.push('</details>');
-    h.push('<details class="rota-form"><summary>One day</summary><form data-rota-form="day">'
-      + '<label>Date <input type="date" name="on_date" required value="' + esc(v.today) + '"></label> '
-      + '<label>Person <select name="person_id" required>' + people_ + '</select></label> '
-      + '<label>Shift <select name="shift_code">' + shift + '</select></label> '
-      + '<label>They are <select name="status">' + opts([['on', 'on'], ['off', 'off']], 'on') + '</select></label> '
-      + '<button class="btn" type="submit">Save the day</button></form></details>');
-    h.push('<details class="rota-form"><summary>Holiday or sickness</summary><form data-rota-form="leave">'
-      + '<label>Person <select name="person_id" required>' + people_ + '</select></label> '
-      + '<label>Kind <select name="leave_type">' + opts([['holiday', 'Holiday'], ['sick', 'Sick']], 'holiday') + '</select></label> '
-      + '<label>From <input type="date" name="from_date" required></label> '
-      + '<label>To <input type="date" name="to_date"></label> '
-      + '<label>Hours <input type="number" name="hours" min="0.25" step="0.25" required inputmode="decimal"></label> '
-      + '<label>Note <input type="text" name="note" maxlength="200"></label> '
-      + '<button class="btn" type="submit">Save</button></form></details>');
+    // no one to choose yet (no staff codes): no forms, so no empty Person box; the set-up list says what to do
+    if (!list.length) h.push('<p class="mut" data-rota-nopeople>The forms appear once staff have codes.</p>');
+    else {
+      var people_ = opts([['', 'Choose']].concat(list.map(function (p) { return [esc(p.id), esc(p.name)]; })), '');
+      var shift = opts([['DAY', 'Day'], ['OVERNIGHT', 'Overnight (key holder)']], 'DAY');
+      h.push('<details class="rota-form"><summary>Weekly pattern</summary><form data-rota-form="pattern">'
+        + '<label>Person <select name="person_id" required>' + people_ + '</select></label> '
+        + '<label>Shift <select name="shift_code">' + shift + '</select></label> '
+        + '<label>Weekday <select name="dow">' + opts([1, 2, 3, 4, 5, 6, 7].map(function (n) { return [String(n), DAY_WORD[n]]; }), '1') + '</select></label> '
+        + (fortnight ? '<label>Week <select name="repeat_week">' + opts([['', 'Every week'], ['A', 'Week A'], ['B', 'Week B']], '') + '</select></label> ' : '')
+        + '<button class="btn" type="submit">Add to the pattern</button></form>');
+      var pattern = R.current(c.duties).filter(function (r) { return !r.on_date && r.status !== 'off'; })
+        .sort(function (a, b) { return (+a.dow - +b.dow) || String(a.shift_code).localeCompare(b.shift_code); });
+      if (pattern.length) h.push('<ul class="rota-pattern">' + pattern.map(function (r) {
+        return '<li>' + DAY_WORD[+r.dow] + ' \u00b7 ' + SHIFT_WORD[r.shift_code] + (r.repeat_week ? ' \u00b7 week ' + esc(r.repeat_week) : '') + ' \u00b7 ' + who(r.person_id)
+          + ' <button type="button" class="btn" data-rota-drop="' + esc(r.id) + '" aria-label="Take ' + who(r.person_id) + ' off ' + DAY_WORD[+r.dow] + ' ' + SHIFT_WORD[r.shift_code] + '">Take off</button></li>';
+      }).join('') + '</ul>');
+      h.push('</details>');
+      h.push('<details class="rota-form"><summary>One day</summary><form data-rota-form="day">'
+        + '<label>Date <input type="date" name="on_date" required value="' + esc(v.today) + '"></label> '
+        + '<label>Person <select name="person_id" required>' + people_ + '</select></label> '
+        + '<label>Shift <select name="shift_code">' + shift + '</select></label> '
+        + '<label>They are <select name="status">' + opts([['on', 'on'], ['off', 'off']], 'on') + '</select></label> '
+        + '<button class="btn" type="submit">Save the day</button></form></details>');
+      h.push('<details class="rota-form"><summary>Holiday or sickness</summary><form data-rota-form="leave">'
+        + '<label>Person <select name="person_id" required>' + people_ + '</select></label> '
+        + '<label>Kind <select name="leave_type">' + opts([['holiday', 'Holiday'], ['sick', 'Sick']], 'holiday') + '</select></label> '
+        + '<label>From <input type="date" name="from_date" required></label> '
+        + '<label>To <input type="date" name="to_date"></label> '
+        + '<label>Hours <input type="number" name="hours" min="0.25" step="0.25" required inputmode="decimal"></label> '
+        + '<label>Note <input type="text" name="note" maxlength="200"></label> '
+        + '<button class="btn" type="submit">Save</button></form></details>');
+    }
     h.push('<p class="msg" data-rota-msg role="status">' + (S.msg ? esc(S.msg) : '') + '</p></section>');
     return h.join('');
   }
