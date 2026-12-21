@@ -1,4 +1,4 @@
-// A WAITING ROUND PHOTO'S ROW (19 Dec 2026, the owner on her device): the row read "3A.1/2 3A.1/2 · evening" because the
+// A WAITING ROUND PHOTO'S ROW: the row read "3A.1/2 3A.1/2 · evening" because the
 // room's only thermometer is named with the room's code, and Open went to the room's card top, with the evening row out
 // of sight below the dogs, so it looked as if nothing happened. Now the name shows once, and Open brings that slot's row
 // into view, marks it and puts the cursor in its min box. Invented room and thermometer; pretend save script.
@@ -38,8 +38,8 @@ test('Open on a waiting evening photo brings the evening row into view, marks it
   await expect(min.locator('xpath=ancestor::*[contains(concat(" ",@class," ")," tmp ")][1]')).toHaveAttribute('data-round-here', '');
 });
 
-// THE OWNER'S 4.3 REPRO (19 Dec 2026, 23:55Z): Photo on am, then Photo on pm opened two Take/Choose boxes with no slot on
-// them, the newest on top; Choose in the top box (she meant am) kept the photo under pm. Each box now says its slot and
+// ROOM 4.3 REPRO: Photo on am, then Photo on pm opened two Take/Choose boxes with no slot on
+// them, the newest on top; Choose in the top box (meant for am) kept the photo under pm. Each box now says its slot and
 // room, and the am box sits above the pm box whichever was opened first.
 for (const order of [['am', 'pm'], ['pm', 'am']]) {
   test(`two photo boxes opened ${order.join(' then ')}: each names its slot, am is on top, and Choose there keeps the photo under am @regression`, async ({ page, guard }) => {
@@ -55,7 +55,7 @@ for (const order of [['am', 'pm'], ['pm', 'am']]) {
   });
 }
 
-// 3A.1/2, 20 Dec 2026: a photo kept with its thermometer named, in a room whose Round line shows no thermometer (one or
+// 3A.1/2: a photo kept with its thermometer named, in a room whose Round line shows no thermometer (one or
 // none needed that day), showed "Add photo" on the card instead of the waiting photo, and a second photo could be added.
 // A thermometer only tells two apart; with fewer than two the slot's photo is that photo.
 test('a waiting photo kept with its thermometer named shows as waiting on a Round line drawn without one @regression', async ({ page, guard }) => {
@@ -70,7 +70,7 @@ test('a waiting photo kept with its thermometer named shows as waiting on a Roun
   await expect(page.locator(`#main .tphoto[data-area="${room.id}"][data-slot="pm"]`).first()).toContainText('Photo waiting to send');
 });
 
-// 3A.1/2, 20 Dec 2026: the pm reading was corrected twice within minutes. A photo waiting for it must link to the reading
+// 3A.1/2: the pm reading was corrected twice within minutes. A photo waiting for it must link to the reading
 // in force when it sends, never to one a correction has replaced.
 test('a waiting photo links to the corrected reading, not the one the correction replaced @regression', async ({ page, guard }) => {
   await page.setViewportSize({ width: 390, height: 760 });
@@ -92,7 +92,7 @@ test('a waiting photo links to the corrected reading, not the one the correction
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['ar-fixed']);
 });
 
-// Review 21 Dec 2026: a room that needed two thermometers and now needs one. A photo for the second thermometer still
+// A room that needed two thermometers and now needs one. A photo for the second thermometer still
 // waiting is never replaced (and deleted) by a new photo for the room's one line.
 test('a new photo never replaces a waiting photo taken for another thermometer @regression', async ({ page, guard }) => {
   const room = await open(page, guard);

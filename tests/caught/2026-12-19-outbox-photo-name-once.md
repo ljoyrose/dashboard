@@ -1,1 +1,1 @@
-| 19 Dec 2026 | A waiting photo's row read "3A.1/2 3A.1/2 · evening" when the room's thermometer is named with the room's code (the owner's device) | tests/mocked/cdhub-outbox-photo-open.spec.js: a waiting photo whose thermometer is named like its room shows the room code once @regression |
+| 19 Dec 2026 | A waiting photo's row read "3A.1/2 3A.1/2 · evening" when the room's thermometer is named with the room's code | tests/mocked/cdhub-outbox-photo-open.spec.js: a waiting photo whose thermometer is named like its room shows the room code once @regression |

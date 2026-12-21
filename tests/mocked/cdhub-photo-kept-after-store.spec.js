@@ -170,7 +170,7 @@ test('the Done line says kept on this phone only for photos that are stored @reg
   });
   expect(out.failed).toBe(' 1 photo waiting to send (keep this page open: this device could not store it).');
   expect(out.stored).toBe(' 1 photo kept on this phone: it goes with the save.');
-  expect(out.pending.replace(/[\u200b\u2060]/g, '')).toBe(' 1 photo on its way.');   // its line's own invisible mark set aside (21 Dec 2026)
+  expect(out.pending.replace(/[\u200b\u2060]/g, '')).toBe(' 1 photo on its way.');   // its line's own invisible mark set aside
 });
 
 // A store still running when Done is pressed says "on its way"; if it then fails, the line changes to keep this page open.
@@ -188,7 +188,7 @@ test('the Done line changes to keep this page open when a photo store fails afte
 });
 
 // One recheck per Done line: a second Done for the same job replaces the first. It goes on while the line is off the page
-// (a redraw brings the line back from its kept copy), and stops once the store settles (21 Dec 2026, review).
+// (a redraw brings the line back from its kept copy), and stops once the store settles.
 test('a second Done does not start a second recheck, and the recheck stops once the store settles @regression', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   const ticks = await page.evaluate(async () => {
@@ -207,7 +207,7 @@ test('a second Done does not start a second recheck, and the recheck stops once 
   expect(ticks.after).toBeLessThanOrEqual(1);   // the store settled: the loop stops at its next tick
 });
 
-// Review 21 Dec 2026: with two Done lines on screen saying the same words, a late store failure changed the first one it
+// With two Done lines on screen saying the same words, a late store failure changed the first one it
 // found, not its own; and a dog card redraw brought "on its way" back from its kept copy. Each line now carries its own
 // mark: only its line changes, in its kept copy too, and it turns from good to warn.
 test('a late store failure changes only its own Done line, its kept copy too, and turns it to a warning @regression', async ({ page, guard }) => {

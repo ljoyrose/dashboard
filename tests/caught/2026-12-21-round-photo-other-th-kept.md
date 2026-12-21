@@ -1,1 +1,1 @@
-| 21 Dec 2026 | A new Round photo replaced and deleted a waiting photo taken for another thermometer once the room needed only one (Claude review, PR 1556) | tests/mocked/cdhub-outbox-photo-open.spec.js: a new photo never replaces a waiting photo taken for another thermometer @regression |
+| 21 Dec 2026 | A new Round photo replaced and deleted a waiting photo taken for another thermometer once the room needed only one | tests/mocked/cdhub-outbox-photo-open.spec.js: a new photo never replaces a waiting photo taken for another thermometer @regression |
