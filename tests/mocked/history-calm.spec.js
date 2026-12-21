@@ -1,4 +1,4 @@
-// Temperatures (History) page: layout, information, colour and audit rules (the owner, 11 Nov 2026:
+// Temperatures (History) page: layout, information, colour and audit rules (
 // "the info i need without looking alarming"). Pretend Drive only; every row here is invented.
 // RULES is the one list later screens reuse (round, year report, prints).
 const { test, expect } = require('../support/test');
@@ -62,7 +62,7 @@ function expected() {
   const needed = { 'area-r1': ['2026-01-05', '2026-01-12'], 'area-r2': ['2026-01-05', '2026-01-12'], 'area-r3': ['2026-01-05', '2026-01-12'], 'area-r4': ['2026-01-05', '2026-01-10'] };
   let slots = 0;
   for (const [, [a, b]] of Object.entries(needed)) for (let d = 5; d <= +b.slice(8); d++) slots += (d === 12 && b === '2026-01-12') ? 1 : 2;   // today PM is due
-  // Temps A (the owner 17 Nov 2026): below the minimum is outside; over the maximum is "warm: cooling action", not outside.
+  // Temps A: below the minimum is outside; over the maximum is "warm: cooling action", not outside.
   const read = R.length, out = R.filter((r) => +r[3] < 10).length, warm = R.filter((r) => +r[3] >= 10 && +r[4] > 26).length;
   return { read, out, warm, miss: slots - read };
 }
@@ -136,7 +136,7 @@ test('information: one short line per room, a tick inside the limit, the unit on
   await expect(drill.locator('#d-out')).toHaveText(RULES.words.outsideLine);
   // 20 Dec 2026 (owner, "Indoors is tidier"): one Indoors table, no Rooms tiles; the header says AM and PM once.
   const lines = drill.locator('tr.irow');
-  await expect(lines.locator('td:first-child')).toHaveText(['R1', 'R2', 'R3', 'R4']);   // the owner 18 Nov 2026: no "(retired …)" in the calendar
+  await expect(lines.locator('td:first-child')).toHaveText(['R1', 'R2', 'R3', 'R4']);   // no "(retired …)" in the calendar
   await expect(lines.locator('[data-slot="am"]')).toHaveText(Array(4).fill('12.0–15.0 ✓'));
   await expect(lines.locator('[data-slot="pm"]')).toHaveText(Array(4).fill('12.5–16.0 ✓'));
   for (const t of await lines.locator('[data-slot]').allTextContents()) { expect(t).toMatch(RULES.words.indoorCell); expect(t).not.toContain('°C'); }
@@ -287,7 +287,7 @@ test('audit: a room in use with no readings at all is listed, never hidden, and 
 
 module.exports = { RULES };
 
-// Room empty (the owner 11 Nov 2026): no dog present, a flag on the slot's reading. With no reading the slot is covered
+// Room empty: no dog present, a flag on the slot's reading. With no reading the slot is covered
 // (never missed); outside the limit while empty is flagged "Room empty" but never counted as outside the limit.
 test('audit: Room empty is covered, never missed; an outside reading in an empty room is flagged but not counted', async ({ page, guard }) => {
   const extra = '\nrdg-e1,area-r3,2026-01-07T16:00:00Z,2026-01-07T12:00:00+00:00,,,,,stf-1,,yes'
@@ -319,7 +319,7 @@ test('audit: Room empty is covered, never missed; an outside reading in an empty
   await expect(jan).toHaveAttribute('data-miss', '0');
 });
 
-// the owner 18 Nov 2026 ("mark h2 (iso) as empty since 01/01/25 ... temps can stay in records just hide them"): a room.empty
+// a room.empty
 // need row makes the room Room empty AM and PM on every day it covers. Its readings stay in the file but no figure shows,
 // nothing is outside and nothing is missed. Rule-driven: the row, never a room name in code.
 test('audit: a room marked empty by a room.empty row shows empty AM and PM, its temperatures hidden, never outside or missed', async ({ page, guard }) => {
@@ -342,11 +342,11 @@ test('audit: a room marked empty by a room.empty row shows empty AM and PM, its 
   expect((await day(page, '2026-01-08').getAttribute('class')).split(' ')[1]).toBe('nd');
 });
 
-// Two named thermometers in one room (the owner 11 Nov 2026, H5/6): one line each, "H5/6 · H5" and "H5/6 · H6", each
+// Two named thermometers in one room (Area 2): one line each, "Area 2 · P1" and "Area 2 · P2", each
 // missed on its own. An older reading with no thermometer_id still counts for a room with only one thermometer.
 test('audit: a room with two thermometers has a line per thermometer; a blank thermometer_id counts for a one-thermometer room', async ({ page, guard }) => {
-  const rooms = 'id,code,group_sort\narea-h,H5/6,1\narea-s,S1,2\n';
-  const thermos = 'id,tenant_id,name,area_id\nth-h6,t,H6,area-h\nth-h5,t,H5,area-h\nth-s,t,S1,area-s\n';
+  const rooms = 'id,code,group_sort\narea-h,Area 2,1\narea-s,S1,2\n';
+  const thermos = 'id,tenant_id,name,area_id\nth-h6,t,P2,area-h\nth-h5,t,P1,area-h\nth-s,t,S1,area-s\n';
   const readings = 'id,area_id,taken_at,period_start,min_c,max_c,read_method,thermometer_id\n'
     + 'rdg-1,area-h,2026-01-12T09:00:00Z,2026-01-12T00:00:00+00:00,12.0,15.0,camera,th-h5\n'
     + 'rdg-2,area-s,2026-01-12T09:00:00Z,2026-01-12T00:00:00+00:00,12.0,15.0,camera,\n';
@@ -359,13 +359,13 @@ test('audit: a room with two thermometers has a line per thermometer; a blank th
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   await page.locator('#rdate').fill('2026-01-12');
   await page.locator('#rdate').dispatchEvent('change');
-  await expect(page.locator('#view-d .rtile .rn')).toHaveText(['H5/6 · H5', 'H5/6 · H6', 'S1']);
-  await expect(page.locator('#view-d .rtile', { hasText: 'H5/6 · H5' }).locator('.warn')).toHaveCount(0);
-  await expect(page.locator('#view-d .rtile', { hasText: 'H5/6 · H6' })).not.toContainText('missed');   // no reading: blank
+  await expect(page.locator('#view-d .rtile .rn')).toHaveText(['Area 2 · P1', 'Area 2 · P2', 'S1']);
+  await expect(page.locator('#view-d .rtile', { hasText: 'Area 2 · P1' }).locator('.warn')).toHaveCount(0);
+  await expect(page.locator('#view-d .rtile', { hasText: 'Area 2 · P2' })).not.toContainText('missed');   // no reading: blank
   await expect(page.locator('#view-d .rtile', { hasText: 'S1' }).locator('.warn')).toHaveCount(0);
 });
 
-// Links (the owner 12 Nov 2026, "I need the temps to show continuously"): BLD-area_link rows make an old room's readings
+// Links: BLD-area_link rows make an old room's readings
 // show for the room it became. A split room shows in both new rooms; a merged room shows the widest of its old
 // readings (lowest MIN, highest MAX), never an average. The old rooms keep their own lines; nothing is rewritten.
 test('audit: area links show old rooms\' readings in the new rooms, widest for a merged slot', async ({ page, guard }) => {
@@ -394,7 +394,7 @@ test('audit: area links show old rooms\' readings in the new rooms, widest for a
   await expect(page.locator('#view-d .rtile', { hasText: '(from' })).toHaveCount(0);
 });
 
-// the owner 12 Nov 2026 (every limit is a dated row; overseer sweep T4): a room is judged by the band for the youngest dog in
+// a room is judged by the band for the youngest dog in
 // it that day, as the staff round and the hub do, never by the adult band alone. Invented dog and rows only.
 test('audit: a room holding a puppy under 4 weeks is judged by the puppy band that day; an adult room by the adult band', async ({ page, guard }) => {
   const bands = 'id,band,age_from_days,age_to_days,min_temp,max_temp,from_date,to_date\n'
@@ -415,12 +415,12 @@ test('audit: a room holding a puppy under 4 weeks is judged by the puppy band th
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   await page.locator('.yr-btn[data-yr="2026"]').click();
   await openDay(page, '2026-01-05');
-  // Temps A (the owner 17 Nov 2026): R1 holds a 4-day-old puppy. The room is judged on the adult row (12.0–15.0 is in);
+  // Temps A: R1 holds a 4-day-old puppy. The room is judged on the adult row (12.0–15.0 is in);
   // 26–28 is for the bed spot, and with no bed spot reading the slot says so - never outside.
   const r1 = page.locator('#drill tr.irow', { hasText: 'R1' });
   await expect(r1.locator('.warn')).toHaveCount(0);
   await expect(r1.locator('[data-slot="am"]')).toContainText('12.0–15.0 ✓');
-  await expect(r1.locator('.cool-act')).toHaveCount(0);   // the owner 18 Nov 2026: no "bed spot not recorded" words
+  await expect(r1.locator('.cool-act')).toHaveCount(0);   // no "bed spot not recorded" words
   await expect(r1).not.toContainText('bed spot not recorded');
   // R2 has no dogs: the adult band, 12.0–15.0 is in
   await expect(page.locator('#drill tr.irow', { hasText: 'R2' }).locator('[data-slot="am"]')).toContainText('12.0–15.0 ✓');
@@ -474,7 +474,7 @@ test('audit: a reading with max lower than min is flagged, even when both figure
   await expect(page.locator('#view-c .mitem[data-month="1"]')).toContainText('1 max lower than min');
 });
 
-// the owner 12 Nov 2026 (t957u/t958u): July/August cells take their colour from the day's readings and the standing
+// July/August cells take their colour from the day's readings and the standing
 // limits (empty from_date / to_date, as on the live band table). Invented rooms and figures only. Outside the
 // limit is solid orange (.warn); a missed needed reading is an orange outline (.miss). The day panel does not
 // repeat empty "what was done" lines or "(from …)" source text.
@@ -563,7 +563,7 @@ test('audit: July and August indoor days colour from the readings; outside-limit
   const julyIn = await paint('2026-07-12');
   const bare = await dayM('2026-07-01').evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(julyIn.bg, 'an in-limit July day is not the empty-cell fill').not.toBe(bare);
-  // the owner 17 Nov 2026: in limit is the solid green (the pale tint with a frame looked "weird"), the same colour as the legend
+  // in limit is the solid green (the pale tint with a frame looked "weird"), the same colour as the legend
   const solid = await page.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--ljr-5)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; });
   expect(julyIn.bg).toBe(solid);
 });
@@ -663,7 +663,7 @@ test('21 Nov (Steward on #346): the outdoor calendar has an amber corner dot on 
   await expect(day(9).locator('.d-dot.idot-warn')).toHaveCount(1);
 });
 
-// the owner 18 Nov 2026: "PDF A and B and also both month and year - all options selectable by user". Print / PDF builds the
+// Print / PDF builds the
 // pages from the same day rules as the screen: B summary calendars, A room tables, for one month or a whole year.
 test('Print / PDF: summary and room table for a month, totals and outside list from the records; the year skips months not begun', async ({ page, guard }) => {
   await open(page, guard);
@@ -678,7 +678,7 @@ test('Print / PDF: summary and room table for a month, totals and outside list f
   const rep = page.locator('#report');
   await expect(rep.locator('.rp-page')).toHaveCount(2);
   await expect(rep.locator('[data-rp="summary"]')).toHaveAttribute('data-month', '2026-01');
-  await expect(rep.locator('[data-rp="table"] tbody th[rowspan]')).toHaveText(['R1', 'R2', 'R3', 'R4']);   // the page's own room names (no "(retired …)" since the owner 18 Nov 2026)
+  await expect(rep.locator('[data-rp="table"] tbody th[rowspan]')).toHaveText(['R1', 'R2', 'R3', 'R4']);   // the page's own room names (no "(retired …)" since)
   const want = expected();
   await expect(rep.locator('[data-rp="table"] [data-rp-totals]')).toContainText(`Readings taken: ${want.read} · outside the limit: ${want.out}`);
   await expect(rep.locator('[data-rp-totals]').first()).not.toContainText('missed');
@@ -754,7 +754,6 @@ test('a corrected temperature replaces the original on the page and the print; t
   await expect(tbl.locator('[data-rp-totals]')).toContainText('outside the limit: 0');
 });
 
-// the owner 22 Nov 2026: "print pages for month ... fit on one page nicely for each type, particularly the tick versions".
 // A full month for 30 rooms: the summary is one A4 sheet and the room table is one A4 sheet, checked in a real PDF.
 test('Print / PDF: a 30-room month prints the summary on one page and the room table on one page', async ({ page, guard }, info) => {
   const n = 30;
@@ -797,7 +796,7 @@ test('Print / PDF: a 30-room month prints the summary on one page and the room t
   }
 });
 
-// the owner 29 Nov 2026 ("need the backlog filled in"): every slot that needed a reading and has none, as a file in the
+// every slot that needed a reading and has none, as a file in the
 // Import readings format, to fill in and import. The count is worked out here from the rows, not by the page.
 test('Report: Download missing slots gives every needed slot with no reading, in the Import readings format, which imports once filled in @regression @live', async ({ page, guard }) => {
   await open(page, guard);

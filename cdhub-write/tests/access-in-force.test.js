@@ -1,5 +1,5 @@
 'use strict';
-// Flap access rows: a voided row (to_date before from_date) never counts; with a date, an ended or future row does not either (OV12 18 Nov 2026, 3A.1/2).
+// Flap access rows: a voided row (to_date before from_date) never counts; with a date, an ended or future row does not either (OV12 18 Nov 2026, Area 1).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../../cdhub/staff/lib/capacity.js');

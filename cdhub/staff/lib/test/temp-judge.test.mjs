@@ -1,5 +1,5 @@
 // node --test cdhub/staff/lib/test/
-// Temps A (the owner 17 Nov 2026): the room on the adult row (over its max = cooling action, never outside); puppies under
+// Temps A: the room on the adult row (over its max = cooling action, never outside); puppies under
 // four weeks: the bed spot on their own row; no bed spot = "not recorded", never outside.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,14 +16,14 @@ test('adult room: below the minimum is outside; over the maximum is cooling acti
 });
 
 test('puppy room: the room on the adult row, the bed spot on the puppy row', () => {
-  assert.equal(J.judge({ min: '16.0', max: '21.0' }, pup, adult, true), 'nospot');            // H5/6 in October
+  assert.equal(J.judge({ min: '16.0', max: '21.0' }, pup, adult, true), 'nospot');            // Area 2 in October
   assert.equal(J.judge({ min: '16.0', max: '21.0', spot: '27.0' }, pup, adult, true), 'ok');
   assert.equal(J.judge({ min: '16.0', max: '21.0', spot: '24.5' }, pup, adult, true), 'spotcold');
   assert.equal(J.judge({ min: '16.0', max: '21.0', spot: '29.0' }, pup, adult, true), 'spothot');
   assert.equal(J.judge({ min: '8.0', max: '21.0', spot: '27.0' }, pup, adult, true), 'cold');  // the room itself too cold
   assert.equal(J.judge({ min: '18.0', max: '27.0', spot: '27.0' }, pup, adult, true), 'warm');
   assert.equal(J.isBreach('nospot'), false);
-  assert.equal(J.words('nospot'), '');   // the owner 18 Nov 2026: no "bed spot not recorded" words anywhere
+  assert.equal(J.words('nospot'), '');   // no "bed spot not recorded" words anywhere
   assert.equal(J.isBreach('spotcold'), true);
 });
 

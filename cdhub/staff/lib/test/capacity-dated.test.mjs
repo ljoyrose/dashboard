@@ -1,4 +1,4 @@
-// BLDCapacity dated limits (the owner 12 Nov 2026): rows in force on a date; old placements judged by the rule then. Invented rows.
+// BLDCapacity dated limits: rows in force on a date; old placements judged by the rule then. Invented rows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -104,7 +104,7 @@ test('facts and summary: size from the latest weight with the cut-off rows, the 
   assert.equal(C.summary(r), 'Takes 3 small with limited access. 1 of 3 now.');
 });
 
-test('flap set to limited but limits only recorded for free access: unknown, and the reason says so (3A.1/2, 17 Nov 2026)', () => {
+test('flap set to limited but limits only recorded for free access: unknown, and the reason says so (Area 1, 17 Nov 2026)', () => {
   const rows = [{ area_id: 'r2', access_type: 'free', size_band: '10-25kg (medium)', max_dogs: '3' }];
   const r = C.check({ areaId: 'r2', access: 'limited', capacity: rows, dogs: [{ id: 'a', size: 'medium' }, { id: 'b', size: 'medium' }], date: '2026-11-17' });
   assert.equal(r.status, 'unknown');
@@ -122,7 +122,7 @@ const POSTER = [];
   Object.keys(p).forEach((sz) => POSTER.push({ rule_key: `space.${mode}.mum_with_pups.${sz}.1`, value: String(p[sz]), effective_from: '2026-11-11' }));
 });
 
-test('space rules: 3A.1/2 (9 m²) with the flap shut gets 4 small, 3 medium or 2 large, small/medium mum with pups but not large', () => {
+test('space rules: Area 1 (9 m²) with the flap shut gets 4 small, 3 medium or 2 large, small/medium mum with pups but not large', () => {
   const space = C.spaceRules(POSTER, '2026-11-17');
   const rows = C.deriveRows('r3', 9, space).filter((r) => r.access_type === 'limited');
   const by = Object.fromEntries(rows.map((r) => [r.size_band, r.max_dogs]));
