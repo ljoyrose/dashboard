@@ -59,7 +59,7 @@
     var gaps = [];
     if (v.has && (!v.has(DUTY) || !v.has(LEAVE))) gaps.push('Create the duty_assignment table and the leave table in the tables folder, each with its heading row.');
     if (!Object.keys(managers(v)).length) gaps.push('Name the rota managers: a settings row rota.managers = person:<code id>, one per manager, joined by |.');
-    if (!R.rule(rows(v, RULES), 'rota.week_a_starts', v.today)) gaps.push('Say which Monday is week A: a settings row rota.week_a_starts.');
+    if (R.rule(rows(v, RULES), 'rota.repeat', v.today) === 'fortnightly' && !R.rule(rows(v, RULES), 'rota.week_a_starts', v.today)) gaps.push('Say which Monday is week A: a settings row rota.week_a_starts.');
     if (!people(v).length) gaps.push('Give staff their codes: the rota lists people by their staff code.');
     return gaps;
   }

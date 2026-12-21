@@ -42,11 +42,17 @@ test('what is missing is listed in the owner\'s words', () => {
   const v = view({ 'BLD-breeding_rule.csv': [] });
   v.has = () => false;
   const gaps = V.setupGaps(v);
-  assert.equal(gaps.length, 3);
+  // a weekly rota (the default) needs no week A
+  assert.equal(gaps.length, 2);
   assert.match(gaps[0], /the duty_assignment table and the leave table/);
   assert.match(gaps[1], /rota\.managers/);
-  assert.match(gaps[2], /rota\.week_a_starts/);
   assert.match(V.page(v), /data-rota-setup/);
+});
+
+test('a fortnightly rota also asks which Monday is week A', () => {
+  const v = view({ 'BLD-breeding_rule.csv': [{ rule_key: 'rota.repeat', value: 'fortnightly', effective_from: '2026-01-01' }] });
+  v.has = () => false;
+  assert.ok(V.setupGaps(v).some((g) => /rota\.week_a_starts/.test(g)));
 });
 
 test('the week shows who is on, who is away, and warns when Day or Overnight is short', () => {
