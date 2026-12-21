@@ -97,11 +97,17 @@
       + (S.week ? '<button type="button" class="btn" data-rota-week="0">This week</button>' : '') + '</p>');
 
     var warn = R.warnings(mon, c, 7).filter(function (w) { return w.kind !== 'requests' && w.date >= v.today; });
-    if (warn.length) h.push('<ul class="rota-warn" data-rota-warn>' + warn.map(function (w) {
+    // one line per day (at most 7), not a list: the house folds a long phone list behind "+N more", and these must stay in view
+    var byDay = {}, days = [];
+    warn.forEach(function (w) {
       var t = w.kind === 'no_key_holder' ? 'No one on Overnight (key holder)' : w.kind === 'day_short' ? 'Day: ' + w.have + ' of ' + w.need + ' on'
         : 'Day: ' + w.dogs + ' dogs, needs ' + w.need + ' on';
-      return '<li>' + esc(short(w.date)) + ': ' + esc(t) + (w.cause === 'leave' ? ' (someone is away)' : '') + '</li>';
-    }).join('') + '</ul>');
+      if (!byDay[w.date]) { byDay[w.date] = []; days.push(w.date); }
+      byDay[w.date].push(esc(t) + (w.cause === 'leave' ? ' (someone is away)' : ''));
+    });
+    if (days.length) h.push('<div class="rota-warn" data-rota-warn role="note">' + days.map(function (d) {
+      return '<p style="margin:0 0 4px">' + esc(short(d)) + ': ' + byDay[d].join('; ') + '</p>';
+    }).join('') + '</div>');
 
     h.push('<table class="rota-grid"><thead><tr><th scope="col">Day</th><th scope="col">Day shift</th><th scope="col">Overnight</th></tr></thead><tbody>');
     for (var i = 0; i < 7; i++) {
