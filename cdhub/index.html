@@ -121,17 +121,17 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .radd{max-width:100%}   /* The round's "add a dog" list: a long name never scrolls a 360px phone sideways (20 Nov 2026) */
 .filt select,.fpanel select,.sortsel{padding:0 10px}
 .btn[disabled],#main button[disabled]{cursor:not-allowed;opacity:.6}
-@media (hover:hover){:where(.sel-side,.sel-line) .filt select:hover, :where(.sel-side,.sel-line) .fpanel select:hover, :where(.sel-side,.sel-line) .frow select:hover, :where(.sel-side,.sel-line) #main select:hover{outline:1px solid var(--hov-line);outline-offset:-1px;}
+@media (hover:hover){.filt select:hover, .fpanel select:hover, .frow select:hover, #main select:hover{outline:1px solid var(--hov-line);outline-offset:-1px;}
 .filt select:hover, .fpanel select:hover, .frow select:hover, #main select:hover {background:var(--hov);}
-:where(.sel-side,.sel-line) :is(.btn, .cb, .ci, .tl, .next button, .sfb, .achip, #main a.dchip, #main button:not(.tile):not(.ttl):not(.dj-n):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add), .sortsel):hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+:is(.btn, .cb, .ci, .tl, .next button, .sfb, .achip, #main a.dchip, #main button:not(.tile):not(.ttl):not(.dj-n):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add), .sortsel):hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
 .btn:hover, .cb:hover, .ci:hover, .tl:hover, .next button:hover, .sfb:hover, .achip:hover, #main a.dchip:hover, #main button:not(.tile):not(.ttl):not(.dj-n):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add):hover, .sortsel:hover {background:var(--hov)}
 .mrow.go:hover {background:var(--hov);}}
 .sfb[aria-pressed="true"],.fbtn[aria-expanded="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;}
 .fbtn[aria-expanded="true"]{box-shadow:inset var(--sel-side-w) 0 0 var(--hc-bar)}   /* open Filter: also the side line when a person picks Colour side line (--sel-side-w is 0 otherwise) */
 .sv-line{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}.sv-ic{display:inline-flex}.sv-ic svg{width:16px;height:16px}
 .sv-line.good .sv-ic{color:var(--house-ok)}.sv-line.wait .sv-ic{color:var(--muted)}
-@media (hover:hover){:where(.sel-side,.sel-line) .btn.yes:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
-.btn.yes:hover {background:var(--hov)}:where(.sel-side,.sel-line) .btn.no:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+@media (hover:hover){.btn.yes:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+.btn.yes:hover {background:var(--hov)}.btn.no:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
 .btn.no:hover {background:var(--hov)}}
 .dc .nl .st{border:0;padding:0;height:auto;font-size:var(--fs-small)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
@@ -149,7 +149,7 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
 .pill.w{border-color:var(--ljr-3-text);background:var(--ljr-3-tint)}
 .pill.i{border-color:var(--press)}
 .cnt{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:var(--house-count-w);height:var(--house-count-h);padding:0 var(--house-count-pad);border-radius:var(--house-count-r);border:1px solid var(--ink);font-size:var(--fs-small);font-weight:600;line-height:var(--house-count-lh);white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink);background:transparent;flex:none}
-.cnt.wide{width:auto;min-width:30px;padding:0 6px}a.cnt{text-decoration:none}:where(.sel-side,.sel-line) a.cnt:hover,:where(.sel-side,.sel-line) a.cnt:active{outline:1px solid var(--hov-line);outline-offset:-1px}a.cnt:hover, a.cnt:active {background:var(--hov)}
+.cnt.wide{width:auto;min-width:30px;padding:0 6px}a.cnt{text-decoration:none}a.cnt:hover,a.cnt:active{outline:1px solid var(--hov-line);outline-offset:-1px}a.cnt:hover, a.cnt:active {background:var(--hov)}
 .cnt.need{border-color:var(--ljr-2);background:transparent}
 .cnt.ok{border-color:transparent}
 .card h4 .cnt,.card .hx4 .cnt,.mcard h3 .cnt{margin-left:auto}
@@ -159,7 +159,7 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
 .pill:hover,.cnt:hover,.dpill:hover,.live:hover{outline:none}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c,var(--ljr-0));flex:none;vertical-align:0}
 .info{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid var(--press);border-radius:var(--radius);font-size:var(--fs-small);font-weight:600;color:var(--muted);cursor:pointer;vertical-align:middle}
-@media (hover:hover){:where(.sel-side,.sel-line) .info:hover,:where(.sel-side,.sel-line) #sopcard .sopgrp>summary:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+@media (hover:hover){.info:hover,#sopcard .sopgrp>summary:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
 .info:hover, #sopcard .sopgrp>summary:hover {background:var(--hov)}}
 /* EVERYTHING PRESSED IS A HOUSE TAP (2 Dec 2026, usability guard: Compliance's count links were 9-33px wide, the "i" 20px,
    the month arrows and Done narrower than tall). 44px for a finger, 36px for a mouse (--house-btn). The "i" keeps its 20px
@@ -183,7 +183,7 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
 .tile .k{font-size:var(--fs-small);font-weight:600;margin-top:2px}
 .tile .src{font-size:var(--fs-small);color:var(--muted);margin-top:4px;line-height:1.4}
 button.tile{cursor:pointer;border-color:var(--press);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;width:100%}
-@media (hover:hover){:where(.sel-side,.sel-line) button.tile:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+@media (hover:hover){button.tile:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
 button.tile:hover {background:var(--hov)}}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
 table{width:100%;border-collapse:collapse;font-size:var(--fs-small)}
@@ -534,7 +534,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .wt .up,.wt .dn{color:var(--ink);font-weight:600}
 .wt.none{color:var(--muted);font-size:var(--fs-small)}
 .wtc{cursor:pointer;border-radius:var(--radius);padding:2px 4px;margin:-2px -4px;border:1px solid transparent}
-@media (hover:hover){:where(.sel-side,.sel-line) .wtc:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+@media (hover:hover){.wtc:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
 .wtc:hover {background:var(--hov)}}
 details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's -4px sides scrolled the dog card sideways */
 .spk{color:var(--ljr-6);overflow:visible}
@@ -650,7 +650,7 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 .dcs{border-bottom:1px solid var(--line)}
 .dcs>summary{display:flex;align-items:center;gap:8px;padding:0 12px;cursor:pointer;list-style:none;user-select:none;font-size:var(--fs-small);color:var(--muted);min-width:0;height:var(--house-btn);overflow:hidden;border-top:1px solid var(--press);box-sizing:border-box}
 .dcs>summary::-webkit-details-marker{display:none}
-@media (hover:hover){:where(.sel-side,.sel-line) .dcs>summary:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+@media (hover:hover){.dcs>summary:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
 .dcs>summary:hover {background:var(--hov)}}
 .dcs>summary svg{flex:none;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dcs>summary .dcs-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -811,7 +811,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 @media print{.meds .med-bar,.meds .med-form,.meds .med-cform,.meds .med-rxform,.meds .med-batchform,.meds .med-find,.meds .med-acts{display:none!important}}
 .litopen,.litdog,.litback a,.dc a.roomlink,.dc a.parentlink{display:inline-flex;align-items:center;min-height:44px}
 .dc a.roomlink{padding:0 8px;margin-left:-8px;border-radius:12px;font-weight:600;color:inherit}
-@media (hover:hover){:where(.sel-side,.sel-line) .dc a.roomlink:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px}.dc a.roomlink:hover {background:var(--hov)}}
+@media (hover:hover){.dc a.roomlink:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px}.dc a.roomlink:hover {background:var(--hov)}}
 @media print{#main .dc [data-cabin-move]{display:none!important}.dc a.roomlink,.dc a.parentlink{min-height:0!important}.dc .parents{display:none!important}.dc details.notes,.litcard details.notes{display:none!important}.note-print{display:block!important;margin:2px 0;font-size:var(--fs-small)}}
 .note-print{display:none}   /* the notes box is on screen only; the latest note prints on one line (1 Dec 2026) */
 .litform{display:grid;gap:8px;max-width:420px}.litform label{display:grid;gap:4px}.litform input,.litform select,.litform .btn{min-height:44px}.litadd summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.litform [aria-invalid="true"]{outline:2px solid var(--ink)}
@@ -822,7 +822,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .dcs-link::after{content:'\203A';margin-left:auto;flex:0 0 auto}
 .dcs-nolink::after{content:none}
 .dcs-nolink,.dcs-nolink:hover{cursor:default;background:transparent}
-@media (hover:hover){:where(.sel-side,.sel-line) .dcs-link:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
+@media (hover:hover){.dcs-link:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
 .dcs-link:hover {background:var(--hov)}}
 .lims{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
 .pill.lim{border-width:2px}

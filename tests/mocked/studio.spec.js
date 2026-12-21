@@ -792,7 +792,7 @@ test.describe('Studio page', () => {
     const box0 = await other.boundingBox();
     await other.hover();
     expect(await other.boundingBox()).toEqual(box0);
-    expect(await other.evaluate((e) => { const c = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return { s: c.outlineStyle, grey: c.backgroundColor === hov }; }), 'hover = the pale grey fill, no line (12 Nov 2026)').toEqual({ s: 'none', grey: true });
+    expect(await other.evaluate((e) => { const c = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove(); return { s: c.outlineStyle, w: c.outlineWidth, line: c.outlineColor === line, grey: c.backgroundColor === hov }; }), 'hover = the pale grey fill (12 Nov 2026) and a thin quiet grey line (20 Dec 2026)').toEqual({ s: 'solid', w: '1px', line: true, grey: true });
     const lab = await page.locator('.col[data-stage="5"] .col-head .lab').evaluate((e) => getComputedStyle(e).color);
     expect(lab).toBe(await page.evaluate(() => getComputedStyle(document.body).color));
     // Keyboard focus is a 1px ink line inside, never the browser blue.
@@ -957,7 +957,7 @@ test.describe('Studio page', () => {
     await noSidewaysScroll(page, 'Filter panel on the phone');
   });
 
-  test('hover rule (the owner, 12 Nov 2026): every control type hovers with the pale grey fill and no line, and nothing moves', async ({ page, guard }) => {
+  test('hover rule (the owner, 12 Nov 2026; thin line 20 Dec 2026): every control type hovers with the pale grey fill and a thin grey line, and nothing moves', async ({ page, guard }) => {
     await open(page, guard, '#/line');
     await openFilters(page);
     const ink = await page.evaluate(() => getComputedStyle(document.body).color);
@@ -971,12 +971,12 @@ test.describe('Studio page', () => {
       await el.scrollIntoViewIfNeeded();
       const b0 = await el.boundingBox();
       await el.hover();
-      const st = await el.evaluate((e) => { const c = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return { s: c.outlineStyle, grey: c.backgroundColor === hov }; });
-      expect(st, `${k} hover`).toEqual({ s: 'none', grey: true });
+      const st = await el.evaluate((e) => { const c = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove(); return { s: c.outlineStyle, w: c.outlineWidth, line: c.outlineColor === line, grey: c.backgroundColor === hov }; });
+      expect(st, `${k} hover`).toEqual({ s: 'solid', w: '1px', line: true, grey: true });
       expect(await el.boundingBox(), `${k} must not move`).toEqual(b0);
       if (k === 'pill') { await page.mouse.move(0, 400); await page.keyboard.press('Escape'); } // close the Filter panel so it covers nothing
     }
-    // Meaning-coloured buttons rest on their own colour line and keep it; hover is the same pale grey fill, no coloured line.
+    // Meaning-coloured buttons rest on their own colour line and keep it; hover is the same pale grey fill and the thin quiet grey line.
     await page.locator('#filtersBtn').hover();
     expect(await page.locator('#filtersBtn').evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(await page.locator('#sortBtn').evaluate((e) => getComputedStyle(e).backgroundColor));
     await go(page, 'review');
@@ -985,16 +985,16 @@ test.describe('Studio page', () => {
     const yRest = await yes.evaluate((e) => getComputedStyle(e).backgroundColor);
     await yes.hover();
     const yb0 = await yes.evaluate((e) => getComputedStyle(e).borderTopColor);
-    const ys = await yes.evaluate((e) => { const c = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove();
-      return { s: c.outlineStyle, b: c.borderTopColor, bg: c.backgroundColor, hov }; });
-    expect(ys.s, 'no coloured line on hover').toBe('none');
+    const ys = await yes.evaluate((e) => { const c = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove();
+      return { s: c.outlineStyle, oc: c.outlineColor, line, b: c.borderTopColor, bg: c.backgroundColor, hov }; });
+    expect([ys.s, [ys.line, ys.b].includes(ys.oc)], 'a thin line on hover, the quiet grey or its own colour').toEqual(['solid', true]);
     expect(ys.b).not.toBe(ink); // rests on its green line and keeps it on hover
     expect(ys.bg, 'the pale grey fill on hover').toBe(ys.hov);
     expect(ys.bg).not.toBe(yRest);
     expect(await yes.boundingBox()).toEqual(y0);
     await no.hover();
-    const ns = await no.evaluate((e) => { const c = getComputedStyle(e); return { s: c.outlineStyle, b: c.borderTopColor }; });
-    expect(ns.s, 'no coloured line on hover').toBe('none'); expect(ns.b).not.toBe(ink); // rose resting line kept
+    const ns = await no.evaluate((e) => { const c = getComputedStyle(e), pr = document.createElement('span'); pr.style.color = 'var(--hov-line)'; e.parentElement.appendChild(pr); const line = getComputedStyle(pr).color; pr.remove(); return { s: c.outlineStyle, oc: c.outlineColor, line, b: c.borderTopColor }; });
+    expect([ns.s, [ns.line, ns.b].includes(ns.oc)], 'a thin line on hover, the quiet grey or its own colour').toEqual(['solid', true]); expect(ns.b).not.toBe(ink); // rose resting line kept
     await go(page, 'line');
     // Selected: the pale grey fill plus a 1px line in the quiet control grey, never ink.
     await page.mouse.move(0, 0);
@@ -1310,7 +1310,7 @@ test.describe('Studio page', () => {
       await expect(el, sel + ' is read-only').toHaveCSS('outline-style', 'none');
     }
     const b = page.locator('#filtersBtn'); const bRest = await b.evaluate((e) => getComputedStyle(e).backgroundColor); await b.hover();
-    await expect(b).toHaveCSS('outline-style', 'none');
+    await expect(b).toHaveCSS('outline-style', 'solid');   // the thin hover line (the owner, 20 Dec 2026)
     expect(await b.evaluate((e) => getComputedStyle(e).backgroundColor), 'pressables hover with the pale grey fill').not.toBe(bRest);
   });
 

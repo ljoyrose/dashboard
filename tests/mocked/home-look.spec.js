@@ -102,13 +102,13 @@ test.describe('Home: house look', () => {
         expect(bad, `${look} ${title}`).toEqual([]);
       }
       await goTab(page, 'map', 'Dashboard');
-      // Hover (the owner, 12 Nov 2026): the pale grey fill and no line, on a button, a tile and a link card.
+      // Hover (the owner, 12 Nov 2026): the pale grey fill; Owner 20 Dec 2026: plus a thin quiet grey line, on a button, a tile and a link card.
       for (const sel of ['#urgentOne a.btn', 'a.hometile >> nth=0', 'a.keytile >> nth=0']) {
         const el = page.locator(sel);
         if (!(await el.count())) continue;
         await el.hover(); await settle(el);
-        const o = await el.evaluate((e) => { const c = getComputedStyle(e); const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return [c.outlineStyle, c.backgroundColor === hov]; });
-        expect(o, sel + ' hover').toEqual(['none', true]);
+        const o = await el.evaluate((e) => { const c = getComputedStyle(e); const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove(); return [c.outlineStyle, c.outlineWidth, c.outlineColor === line, c.backgroundColor === hov]; });
+        expect(o, sel + ' hover').toEqual(['solid', '1px', true, true]);
       }
       // Read-only pills: hovering changes nothing.
       for (const sel of ['#needsToday .mtag >> nth=0']) {
@@ -120,14 +120,14 @@ test.describe('Home: house look', () => {
         expect(after, sel + ' changed on hover').toBe(before);
       }
       // The Needs you pills open what they count (the owner, 2 Nov): each is a link to Do for its group; hover = the pale grey fill,
-      // no line, urgent ones too (12 Nov 2026), never moves.
+      // and a thin quiet grey line (20 Dec 2026), urgent ones too, never moves.
       for (const el of await page.locator('#needsSplit .cnt').all()) {
         expect(await el.evaluate((e) => e.tagName)).toBe('A');
         await expect(el).toHaveAttribute('href', /^#\/do\/(urgent|soon|todo)$/);
         const box = await el.boundingBox();
         await el.hover(); await settle(el);
-        const o = await el.evaluate((e) => { const c = getComputedStyle(e); const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return { os: c.outlineStyle, grey: c.backgroundColor === hov }; });
-        expect(o.os, 'no line on hover').toBe('none');
+        const o = await el.evaluate((e) => { const c = getComputedStyle(e); const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove(); return { os: c.outlineStyle, ow: c.outlineWidth, ln: c.outlineColor === line, grey: c.backgroundColor === hov }; });
+        expect([o.os, o.ow, o.ln], 'a thin quiet grey line on hover').toEqual(['solid', '1px', true]);
         expect(o.grey, 'the pale grey fill on hover').toBe(true);
         expect(await el.boundingBox()).toEqual(box);
       }
@@ -135,9 +135,9 @@ test.describe('Home: house look', () => {
   }
 
   // House hover rule (the owner, 12 Nov 2026, replaces 28 Oct): every control, meaning-coloured or neutral, hovers with the pale grey fill
-  // (--hov) and no line; a meaning colour keeps its resting line. Checked in light and dark.
+  // (--hov) and, since the owner's 20 Dec 2026 ruling, a thin quiet grey line; a meaning colour keeps its resting line. Light and dark.
   for (const scheme of ['light', 'dark']) {
-    test(`${scheme}: hover is the pale grey fill and no line, coloured and neutral controls alike (12 Nov 2026)`, async ({ page }) => {
+    test(`${scheme}: hover is the pale grey fill and a thin grey line, coloured and neutral controls alike (12 Nov / 20 Dec 2026)`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto('./');
       await signIn(page);
@@ -154,8 +154,8 @@ test.describe('Home: house look', () => {
           const col = (v) => { const d = document.createElement('i'); d.style.color = v; document.body.appendChild(d); const x = getComputedStyle(d).color; d.remove(); return x; };
           const ink = getComputedStyle(document.body).color, card = col(root.getPropertyValue('--card').trim());
           const hc = col(c.getPropertyValue('--hc').trim() || 'transparent');
-          const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove();
-          return { outline: c.outlineStyle + ' ' + c.outlineWidth + ' ' + c.outlineOffset, os: c.outlineStyle, oc: c.outlineColor, ink, bg: c.backgroundColor, card, hc, hov,
+          const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove();
+          return { outline: c.outlineStyle + ' ' + c.outlineWidth + ' ' + c.outlineOffset, os: c.outlineStyle, ow: c.outlineWidth, oc: c.outlineColor, line, ink, bg: c.backgroundColor, card, hc, hov,
             rest, coloured };
         }, [coloured, rest]);
       };
@@ -163,15 +163,15 @@ test.describe('Home: house look', () => {
       const coloured = [['a.ment.bad', 'rose money entity'], ['a.ment:not(.bad)', 'copper money entity']];
       const run = async (list) => { for (const [sel, name] of list) {
         const r = await check(sel, true);
-        expect(r.os, name + ': no coloured line on hover').toBe('none');
+        expect([r.os, r.ow, r.oc], name + ': a thin quiet grey line on hover, no coloured line').toEqual(['solid', '1px', r.line]);
         expect(r.bg, name + ': the pale grey fill on hover').toBe(r.hov);
       } };
       for (const sel of ['#urgentOne a.btn']) {
         const r = await check(sel, false);
-        expect(r.os, sel + ': no line on hover').toBe('none');
+        expect([r.os, r.ow, r.oc], sel + ': a thin quiet grey line on hover').toEqual(['solid', '1px', r.line]);
         expect(r.bg, sel + ': the pale grey fill on hover').toBe(r.hov);
       }
-      // A hub tile's links (its name and its 3 numbers): the pale grey fill on hover, no ring (the owner, 12 Nov 2026).
+      // A hub tile's links (its name and its 3 numbers): the pale grey fill on hover (12 Nov 2026) and a thin quiet grey line (20 Dec 2026).
       for (const sel of ['.hubtile a.hgo', '.hubtile a.hk']) {
         const el = page.locator(sel).first();
         await el.scrollIntoViewIfNeeded();
@@ -180,10 +180,10 @@ test.describe('Home: house look', () => {
           const c = getComputedStyle(e), d = document.createElement('i');
           d.style.color = getComputedStyle(e.closest('.hubtile')).getPropertyValue('--sc').trim() || getComputedStyle(document.body).color;
           document.body.appendChild(d); const sc = getComputedStyle(d).color; d.remove();
-          const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove();
-          return { os: c.outlineStyle, oc: c.outlineColor, sc, bg: c.backgroundColor, hov };
+          const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; (e.parentElement || document.body).appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove();
+          return { os: c.outlineStyle, ow: c.outlineWidth, oc: c.outlineColor, line, sc, bg: c.backgroundColor, hov };
         });
-        expect(r.os, sel + ': no ring on hover').toBe('none');
+        expect([r.os, r.ow, r.oc], sel + ': a thin quiet grey line on hover').toEqual(['solid', '1px', r.line]);
         expect(r.bg, sel + ': the pale grey fill on hover').toBe(r.hov);
       }
       await goTab(page, 'money', 'Money'); // the money entity cards moved off Main into More (the owner, 2 Nov)

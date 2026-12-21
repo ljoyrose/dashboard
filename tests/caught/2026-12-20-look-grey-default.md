@@ -1,1 +1,1 @@
-| 20 Dec 2026 | The house hover and selected look had become coloured lines for everyone; the owner keeps grey as the default (old saved choices mean grey too) | "@regression grey by default (" (tests/mocked/selected-look-line.spec.js) |
+| 20 Dec 2026 | The house hover and selected look had become coloured lines for everyone; the owner keeps grey as the default (old saved choices mean grey too), with a thin quiet grey line on hover (the owner, 20 Dec 2026) | "@regression grey by default (" (tests/mocked/selected-look-line.spec.js) |

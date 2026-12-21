@@ -1,5 +1,5 @@
-// Selected look (the owner, 20 Dec 2026: "B grey default"): with no choice, hover is the pale grey fill with no line and selected is
-// that fill plus a 1px quiet grey line, never ink, never purple. Colour side line and Colour line apply only when a person picks them;
+// Selected look (the owner, 20 Dec 2026: "B grey default", then "Add thin outline" in the quiet grey): with no choice, hover is the pale
+// grey fill plus a 1px quiet grey line and selected is that fill plus the same 1px quiet grey line, never ink, never purple. Colour side line and Colour line apply only when a person picks them;
 // the old saved "line" and "soft" mean the grey default. In every look a selected or open control draws a line, never only bold words. Also: a colour a page sets for its own rows (--v) is not hidden by the house --hc.
 // Invented rows only; pretend Google, Drive and save script.
 const fs = require('fs');
@@ -106,13 +106,13 @@ async function looks(page) {
 }
 
 for (const [what, sel] of [['nothing saved', undefined], ['Calm', 'calm'], ['the old "line"', 'line'], ['the old "soft"', 'soft']]) {
-  test(`@regression grey by default (${what}): hover is the grey fill with no line; selected the grey fill and a quiet grey line, never ink or purple`, async ({ page }) => {
+  test(`@regression grey by default (${what}): hover is the grey fill and a thin quiet grey line; selected the grey fill and a quiet grey line, never ink or purple`, async ({ page }) => {
     await open(page, 'items', sel);
     await expect(page.locator('#itmPage')).toBeVisible();
     const d = await looks(page);
     expect(d.cls).not.toMatch(/\bsel-(side|line)\b/);
     expect(d.hovBg).toBe(d.grey);
-    expect(d.hovLine).toBe('');
+    expect(d.hovLine).toBe(d.press);
     expect(d.selBg).toBe(d.grey);
     expect(d.selLine).toBe(d.press);
     expect(d.side).toBe('');
@@ -128,6 +128,7 @@ test('@regression Colour side line applies only when picked', async ({ page }) =
   expect(d.selBg).toBe(d.card);
   expect(d.side).not.toBe('');
   expect(d.hovLine).not.toBe('');
+  expect(d.hovLine, 'the section colour, not the quiet grey').not.toBe(d.press);
 });
 
 test('@regression Colour line applies only when picked', async ({ page }) => {
