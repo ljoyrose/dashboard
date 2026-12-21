@@ -1,10 +1,10 @@
 /*!
  * BLDTempImport - bring paper or spreadsheet temperature readings into BLD-area_reading (owner only).
  *
- * the owner, 22 Nov 2026 ("yes please add now"): the round lost the readings after 14:44 (the sign-in ran out) and she has
+ * the round lost the readings after 14:44 (the sign-in ran out) and she has
  * them on paper. One row per room, thermometer and slot. Columns:
  *   date        2026-11-22 or 22/11/2026
- *   room        the room's code as on the round (3A.1/2)
+ *   room        the room's code as on the round (Area 1)
  *   thermometer its name; may be blank when the room has one thermometer (or none)
  *   slot        overnight (morning, am) or day (afternoon, pm): the round's period_start, 00:00 or 12:00 London time
  *   min, max    degrees C, at most 1 decimal (a comma decimal is a point); both, or neither with room_empty yes
@@ -12,7 +12,7 @@
  *   note        optional; saved as the reading's note (what was done)
  * Every row is checked first; the screen shows the counts, the first rows and the rows with a problem, each with its
  * reason. Nothing is saved until the owner presses "Import N rows", and then 25 rows at a time as one list save through
- * the save script (the owner 29 Nov 2026: a large file crashed Chrome and each row was its own slow save). A slot
+ * the save script (a large file crashed Chrome and each row was its own slow save). A slot
  * already filled (read for the file's own days) is skipped, so the same file imported twice saves nothing twice. A row a week or more old, or an unusual temperature the owner has seen in
  * the preview, is sent with confirm_unusual yes (the script's "save anyway"; never stored).
  * Pure functions only; module.js draws the screen. Loaded only when the owner opens it.

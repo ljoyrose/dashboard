@@ -132,7 +132,7 @@
     var r = remembered(ROOM_KEY);
     return r ? { areaId: r.areaId, at: r.at } : null;
   }
-  /* One round item per thermometer (H5/6 is one room with 2 named thermometers). An item's key is its
+  /* One round item per thermometer (Area 2 is one room with 2 named thermometers). An item's key is its
      thermometer id, or the room id when there are no thermometer rows. */
   function itemKey(a) { return a.thermometerId || a.id; }
   /* Which item a saved reading covers: its thermometer_id; with none (older rows), the room's only thermometer. */
@@ -152,7 +152,7 @@
   }
   /* The round is the thermometer rows (BLD-thermometer: name, area_id), never a coded list: a room with no
      thermometer (a field) is not on it, a corridor is its own place, and a place with two thermometers lists both,
-     each by name ("H5/6 · H5"), each with its own reading (thermometer_id). When something is
+     each by name ("Area 2 · T1"), each with its own reading (thermometer_id). When something is
      needed comes only from BLD-requirement rows through the shared lib ("A standard"):
      BLDOccupancy.inUse (room.in_use) and BLDThermometer.neededOn (reading.temperature), both via BLDNeeds.coversDay.
      With no thermometer rows yet, every room in use that day is listed. */
@@ -433,7 +433,7 @@
       if (sp === null) { setMsg(msg, 'Bed spot: one decimal place, or leave it empty.', 'bad'); return; }
       if (!none && window.BLDTempPair && window.BLDTempPair.swapped(mn, mx)) { setMsg(msg, window.BLDTempPair.message, 'bad'); return; }
       var b = empty ? null : breach(lim, num(mn), num(mx), sp ? num(sp) : null);
-      // Outside the limit: "What was done?" stays open as a prompt, never a block (the owner 17 Dec 2026: "all reasons are
+      // Outside the limit: "What was done?" stays open as a prompt, never a block ("all reasons are
       // optional and the save does not fail if not entered"). The save script treats the note as optional too.
       var f = { area_id: o.area.id, period_start: slot.periodStart };
       if (o.area.thermometerId && table === 'area_reading') f.thermometer_id = o.area.thermometerId;
@@ -463,7 +463,7 @@
         held = '';
       });
     }
-    /* AUTO-KEEP (the owner 17 Dec 2026: a photo taken for a reading is ALWAYS kept; one kept only on a tap was lost). The photo
+    /* AUTO-KEEP (a photo taken for a reading is ALWAYS kept; one kept only on a tap was lost). The photo
        the numbers came from goes into the photo outbox as soon as the reading is saved, queued or kept on this device: no Keep
        tap. The line says what is true: saving, waiting to send, or saved only once its link_add answered saved. The reading's
        own "Saved" never covers the photo. Remove sets it aside on this device (never deleted); Undo sends it on. */
@@ -571,7 +571,7 @@
     return L && links && links.length ? L.expand(rows || [], links) : (rows || []).slice();
   }
   /* ------------------------------------------------------------------ add earlier reading (a past day) */
-  /* the owner, 11 Nov 2026: entry is never closed. An earlier reading can be typed later for any past slot, for every
+  /* entry is never closed. An earlier reading can be typed later for any past slot, for every
      thermometer needed that day (BLDThermometer.neededList), retired ones included. The round itself only shows
      today's. Saved with that slot's period_start, so History and the year report put it on the right day. */
   function backfill(host, o) {
@@ -804,7 +804,7 @@
   /* ------------------------------------------------------------------ readings import (owner) */
   /* paper or spreadsheet readings into the temperature list. Check every row, show it, save only on
      the press (readings-import.js has the rules).
-     the owner 29 Nov 2026 ("the size of the file crashed Chrome"): the check drew one table row per line, so 60,000 lines
+     the check drew one table row per line, so 60,000 lines
      were ~480,000 page elements. Now the screen shows the counts, the first PREVIEW_ROWS rows and up to PROBLEM_ROWS rows
      with a problem; every row is still checked. Which slots are already filled is read for the file's own days (in
      WINDOW_DAYS blocks, so no read is cut short at the script's row limit), not only the last two days. Ready rows go
@@ -920,7 +920,7 @@
 
   /* ------------------------------------------------------------------ year report (the inspector's annualised record) */
   /* Report choices: one per room; a room with two or more thermometers also gets one per thermometer, by name
-     ("H5/6 · H5"), value "areaId|thermometerId". The room choice keeps every reading in the room. */
+     ("Area 2 · T1"), value "areaId|thermometerId". The room choice keeps every reading in the room. */
   function reportChoices(areas, thermos) {
     var out = [];
     areas.forEach(function (a) {
@@ -1012,7 +1012,7 @@
       rows.forEach(function (r) {
         tb.appendChild(h('tr', { class: r.breach || r.flag ? 'tg-br' : '' }, [
           h('td', { text: dayWords(r.date) }), h('td', { text: r.slot }), h('td', { text: r.min === null ? '' : r.min.toFixed(1) }), h('td', { text: r.max === null ? '' : r.max.toFixed(1) }),
-          h('td', { text: r.spot }), h('td', { text: r.note })   // neither how nor who/when is shown (the owner, 11 Nov; who is on hold)
+          h('td', { text: r.spot }), h('td', { text: r.note })   // neither how nor who/when is shown (who is on hold)
         ]));
       });
       out.appendChild(h('h3', { text: 'Every reading' }));
@@ -1053,10 +1053,10 @@
     inForce(staff).forEach(function (r) {
       var at = String(r.period_start || r.taken_at || '');
       if (r.area_id !== areaId || at.slice(0, 4) !== year) return;
-      // the owner, 11 Nov 2026: how a reading was taken (read_method, camera_value_changed) is saved only, never shown.
+      // how a reading was taken (read_method, camera_value_changed) is saved only, never shown.
       var empty = String(r.room_empty || '').toLowerCase() === 'yes';
       // judged: the save script's own verdict on the day's limit (in_range / mitigation_required, Specs.gs tempJudgeRow_),
-      // so a puppy bed spot or an age row breach counts without a note (notes are optional, the owner 17 Dec 2026)
+      // so a puppy bed spot or an age row breach counts without a note (notes are optional)
       out.push({ kind: 'staff', kindLabel: 'Staff', date: at.slice(0, 10), slot: slotOf(at), sort: at, min: num(r.min_c), max: num(r.max_c), spot: r.spot_c || '', empty: empty,
         judged: r.in_range === 'N' || r.mitigation_required === 'Y',
         note: [empty ? 'Room empty' : '', r.linked_from ? 'From ' + codeOf(r.linked_from) : '', r.mitigation_note || ''].filter(Boolean).join(' · ') });
