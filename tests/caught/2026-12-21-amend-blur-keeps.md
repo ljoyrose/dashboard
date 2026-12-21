@@ -1,0 +1,1 @@
+| 21 Dec 2026 | Clicking into a saved box and out again withdrew the typed-over number | "@regression leaving a box without typing does not withdraw the typed-over number" (tests/mocked/cdhub-temp-typed-over-saved.spec.js) |

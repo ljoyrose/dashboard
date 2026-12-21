@@ -7310,7 +7310,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), tk=k+'__'+slot+(multi?'@'+th:'');
  var have=(ROUND[k]&&ROUND[k][sk])||{}, thSel=multi&&th?'[data-th="'+th+'"]':'';
  /* saved: shows what is saved (17 Dec) */
- if(have.at){ var hv=String(have[which]||'').replace(',','.'), rv=String(raw).trim().replace(',','.'), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); if(df&&rv) (TOVER[tk]||(TOVER[tk]={}))[which]=rv; else if(TOVER[tk]&&!(el&&el._ns)) delete TOVER[tk][which];   /* cleared or put back by hand: withdrawn */
+ if(have.at){ var hv=String(have[which]||'').replace(',','.'), rv=String(raw).trim().replace(',','.'), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); var rok=rv&&temp1dp(rv); if(df&&rok&&rok.ok) (TOVER[tk]||(TOVER[tk]={}))[which]=rok.val; else if(TOVER[tk]&&(df||(el&&el._typed&&!el._ns))) delete TOVER[tk][which];   /* only a valid 1 dp number is kept for Amend; cleared, put back by hand or invalid: withdrawn */
   if(df){ el.value=hv; el._typed=0; el.classList.remove('bad'); el._ns=1; setTimeout(function(){ el._ns=0; }); }
   if(msgEl){ Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
    /* one meaning: the typed number was not used, the saved reading stands */

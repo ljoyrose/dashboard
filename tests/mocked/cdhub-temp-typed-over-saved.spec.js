@@ -148,3 +148,31 @@ test('going back into a box that only shows the saved number again does not with
   await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
   await expect(r.msg.locator('.tc-min'), 'the typed 12.6 is still offered').toHaveValue('12.6');
 });
+
+// A typed-over number that is not 1 decimal place is never offered rounded: Amend opens with the saved reading.
+test('@regression a typed-over number with two decimals is not offered rounded by Amend', async ({ page, guard }) => {
+  const { r } = await savedRound(page, guard, 780);
+  await r.mn.fill('19.35'); await r.mn.blur();
+  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await expect(r.msg.locator('.tc-min'), 'never a rounded 19.4').toHaveValue('0.1');
+});
+
+// Cancel drops the typed-over number: the next Amend does not send it.
+test('@regression Cancel drops the typed-over number, so the next Amend opens with the saved reading', async ({ page, guard }) => {
+  const { r } = await savedRound(page, guard, 780);
+  await r.mn.fill('12.6'); await r.mn.blur();
+  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await expect(r.msg.locator('.tc-min')).toHaveValue('12.6');
+  await r.msg.getByRole('button', { name: 'Cancel' }).click();
+  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await expect(r.msg.locator('.tc-min'), 'the cancelled 12.6 is gone').toHaveValue('0.1');
+});
+
+// Clicking into a box and out again, typing nothing, keeps the typed-over number.
+test('@regression leaving a box without typing does not withdraw the typed-over number', async ({ page, guard }) => {
+  const { r } = await savedRound(page, guard, 780);
+  await r.mn.fill('12.6'); await r.mn.blur();
+  await r.mn.focus(); await r.mn.blur();
+  await r.msg.getByRole('button', { name: 'Amend', exact: true }).click();
+  await expect(r.msg.locator('.tc-min')).toHaveValue('12.6');
+});

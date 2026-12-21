@@ -1,0 +1,1 @@
+| 21 Dec 2026 | Amend offered a typed-over 19.35 rounded to 19.4, a number nobody typed | "@regression a typed-over number with two decimals is not offered rounded by Amend" (tests/mocked/cdhub-temp-typed-over-saved.spec.js) |

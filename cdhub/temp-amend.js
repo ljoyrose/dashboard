@@ -19,13 +19,14 @@ window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
  var mk=function(cls,label,val){ var i=document.createElement('input'); i.className=cls; i.setAttribute('aria-label',label); i.value=val==null?'':String(val); if(cls!=='tc-why'){ i.inputMode='decimal'; i.size=5; } return i; };
  var multi=roundThermos(areaId,date).length>1, tk=roundKey(date,areaId)+'__'+slot+(multi?'@'+th:''), ov=Object.assign({},TOVER[tk]||{});   /* a number typed over the saved reading opens here */
  ['min','max'].forEach(function(w){ var b=document.querySelector('.t'+w+'[data-area="'+areaId+'"][data-slot="'+slot+'"]'+(multi&&th?'[data-th="'+th+'"]':'')), f=b&&b===document.activeElement, v=f&&String(b.value).trim(), hv=String(have[w]==null?'':have[w]).trim(); if(v&&(hv===''||+v!==+hv)) ov[w]=v; else if(f&&b._typed){ delete ov[w]; if(TOVER[tk]) delete TOVER[tk][w]; } });   /* still in the box, not yet left */
- var mn=mk('tc-min','Amended lowest',d1(ov.min!=null?ov.min:have.min)), mx=mk('tc-max','Amended highest',d1(ov.max!=null?ov.max:have.max)), why=mk('tc-why','Why it is wrong','');
+ var mn=mk('tc-min','Amended lowest',ov.min!=null?ov.min:d1(have.min)), mx=mk('tc-max','Amended highest',ov.max!=null?ov.max:d1(have.max)), why=mk('tc-why','Why it is wrong','');
  var ref=document.createElement('span'); ref.className='mut tc-ref'; ref.textContent='Saved: '+(have.min||'?')+'\u2013'+(have.max||'?');
  why.placeholder='Why it is wrong';
  var go=document.createElement('button'); go.type='button'; go.className='btn tc-send'; go.textContent='Send amendment';
  var no=document.createElement('button'); no.type='button'; no.className='btn tc-cancel'; no.textContent='Cancel';
  var acts=document.createElement('span'); acts.className='tc-acts'; acts.appendChild(go); acts.appendChild(no);
- no.addEventListener('click',function(){ var kept=go.disabled&&out.textContent; msgEl.textContent=''; was.forEach(function(n){ msgEl.appendChild(n); }); msgEl.classList.remove('tmsg-amend');
+ no.addEventListener('click',function(){ var kept=go.disabled&&out.textContent; delete TOVER[tk]; msgEl.textContent='';   /* Cancel drops the typed-over number too */
+  was.forEach(function(n){ msgEl.appendChild(n); }); msgEl.classList.remove('tmsg-amend');
   if(kept){ var k=document.createElement('span'); k.className='tc-msg'; showSave(k,'Amendment: '+out.textContent); msgEl.append(' ',k); } });
  var out=document.createElement('span'); out.className='tc-msg'; out.setAttribute('role','status');
  var note=document.createElement('span'); note.className='tc-note'; note.setAttribute('role','alert');   /* refusals here, under Min and Max: a line kept for them (rule 9) */
@@ -51,7 +52,7 @@ window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
    Array.prototype.forEach.call(document.querySelectorAll('.tmin[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=a.val; });
    Array.prototype.forEach.call(document.querySelectorAll('.tmax[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel),function(b){ b.value=z.val; });
    var ch=[['min',have.min,a.val],['max',have.max,z.val]].filter(function(x){ return +x[1]!==+x[2]; }).map(function(x){ return x[0]+' '+x[1]+' \u2192 '+x[2]; });
-   var done=document.createElement('span'); done.className='tc-done'; msgEl.textContent=''; msgEl.appendChild(done);
+   var done=document.createElement('span'); done.className='tc-done'; msgEl.classList.remove('tmsg-amend'); msgEl.textContent=''; msgEl.appendChild(done);
    var line=function(text,cls){ var p=document.createElement('span'); if(cls) p.className=cls; if(cls) p.textContent=text; else showSave(p,text); done.appendChild(p); };
    line('Saved');
    line('Amended: '+(ch.join(', ')||'same numbers')+' at '+hhmmNow()+(reason?' \u00b7 '+reason:''),'mut tc-hist');
@@ -59,7 +60,7 @@ window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
    tempCorrectOffer(msgEl,areaId,slot,th,{id:nv.id,min:a.val,max:z.val},date); roundRefresh(date); return;
   }
   showSave(out,sinkMsg(r));
-  if(r.kept) no.disabled=false;   /* kept: Cancel may close */
+  if(r.kept||r.ok) no.disabled=false;   /* kept or queued: Cancel may close */
   if(!(r.ok||r.kept)){ go.disabled=false; no.disabled=false; if(r.fields&&r.fields.reason){ why.classList.add('bad'); why.focus(); } }   /* refused: loud, at the field */
  });
 };
