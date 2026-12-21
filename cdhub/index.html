@@ -8622,7 +8622,7 @@ function hubProofOffer(after,fromTable,id,name,source,send){
  var host=document.createElement('div'); host.setAttribute('data-proof-for',fromTable); after.parentNode.insertBefore(host,after.nextSibling);
  var mine=null, s=send||hubPhotoSender(), sq={fileAdd:function(f,rid){ return s.fileAdd(f,rid).then(function(r){ if(r&&r.job) mine=r.job; return r; }); },linkAdd:s.linkAdd};
  P.offer(host,{send:sq,fromTable:fromTable,fromIds:[id],day:todayLondon(),name:name,source:source,
-  onKept:function(){ var j=mine; if(!j||PQ.indexOf(j)<0) return;   /* this offer's own photo, nothing else (19 Dec 2026) */ var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent=j.mem?PQ_NOT_STORED:'Photo kept on this device. Sends when there\u2019s signal.'; } },
+  onKept:function(){ var j=mine; if(!j||PQ.indexOf(j)<0) return;   /* this offer's own photo, nothing else (19 Dec 2026) */ var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent=j.mem?PQ_NOT_STORED:'Photo waiting to send (kept on this device).'; } },
   title:'Add proof',hint:fromTable==='vaccination'?'A photo or PDF of the vaccination card, or skip.':'A photo or PDF of the label or the vet\u2019s note, or skip.'});
 }
 function donePhotoHub(key,res){
