@@ -207,7 +207,7 @@ function hoverRead(sel) {
   const s = getComputedStyle(e), r = e.getBoundingClientRect();
   // The pale grey hover fill (house.css --hov, the owner 12 Nov 2026), read through a probe beside the element so dark mode and looks count.
   const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; (e.parentElement || document.body).appendChild(pr);
-  pr.style.color = 'var(--hov-line)'; const line = getComputedStyle(pr).color;   // the thin hover line's quiet grey (the owner, 20 Dec 2026)
+  pr.style.color = 'var(--hov-line)'; const line = getComputedStyle(pr).color;   // the thin hover line's quiet grey
   const hov = getComputedStyle(pr).backgroundColor; pr.remove();
   return { hov, line, x: r.x, y: r.y, w: r.width, h: r.height, outline: s.outlineStyle + ' ' + s.outlineWidth + ' ' + s.outlineColor, offset: s.outlineOffset, ow: s.outlineWidth, os: s.outlineStyle, oc: s.outlineColor, bg: s.backgroundColor, border: s.borderTopColor, shadow: s.boxShadow, transform: s.transform };
 }

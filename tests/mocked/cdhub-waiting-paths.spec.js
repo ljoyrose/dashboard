@@ -55,7 +55,7 @@ test('a Today checklist line not done has its own button to where it is done', a
   for (let i = 0; i < n; i++) {
     const r = rows.nth(i);
     const bad = await r.locator('.mk.bad').count();
-    await expect(r.locator('button[data-go], a[data-round-focus]')).toHaveCount(bad ? 1 : 0);   // a temperature gap opens the round at its room (3 Dec 2026)
+    await expect(r.locator('button[data-go], a[data-round-focus]')).toHaveCount(bad ? 1 : 0);   // a temperature gap opens the round at its room
   }
   const am = rows.filter({ hasText: 'AM temperature' });
   if (await am.locator('.mk.bad').count()) {

@@ -66,7 +66,7 @@ test.describe('CD Hub: jobs', () => {
     ]));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
-    await expect(page.locator('#compJobs .jcards')).toBeVisible();   // owner 4 Dec 2026: one card per job, no table
+    await expect(page.locator('#compJobs .jcards')).toBeVisible();   //  one card per job, no table
     const late = await page.locator('#compJobs .jcard[data-job]').evaluateAll((rs) => rs.map((r) => +(r.querySelector('[data-n="late"]').textContent) || 0));
     expect(late).toEqual(late.slice().sort((a, b) => a - b));
     const link = page.locator('#compJobs .jcard[data-job="nails"] a.jc-sop');
@@ -223,7 +223,7 @@ test.describe('CD Hub: record an SOP check', () => {
     expect(sent[0].request_id).toMatch(/^.{8,}$/);
     await expect(page.locator('#compJobs .jcard[data-job="bowls"] [data-n="last"]')).toContainText('20 Nov 2026');
     const nails = page.locator('#compJobs .jcard[data-job="nails"]');
-    const dueBefore = Number(await nails.locator('[data-n="late"]').innerText());   // never recorded since 2020: late, not due (2 Dec 2026)
+    const dueBefore = Number(await nails.locator('[data-n="late"]').innerText());   // never recorded since 2020: late, not due
     await expect(nails.locator('[data-job-pick="nails"]')).toBeHidden();
     await nails.getByRole('button', { name: 'Done: Pretend nails' }).click();
     expect(sent).toHaveLength(1);

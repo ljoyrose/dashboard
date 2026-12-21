@@ -1,4 +1,4 @@
-// Open temperature breaches (the owner 3 Dec 2026). A saved reading outside its room's band is an open item on Today and in
+// Open temperature breaches. A saved reading outside its room's band is an open item on Today and in
 // Decide ("<room code> below band 1.0 °C – act or correct") until it carries what was done (mitigation_note) or it is amended;
 // Today's checklist has "No temperature out of band" (a cross while one is open, with a link to the first); the band flag and
 // its action line show once a slot, not once for min and again for max. Invented rooms and readings (room codes only).
@@ -144,7 +144,7 @@ test('@regression a breach link opens The round on the reading\'s day for that v
   expect(await page.evaluate(() => CD._roundDate)).toBe(days.y);
 });
 
-// Owner 21 Dec 2026: breaches only from readings entered live (typed within 24 h), not back-filled.
+//  breaches only from readings entered live (typed within 24 h), not back-filled.
 test('@regression a back-filled out-of-band reading is no breach; one typed live, or the next morning from a photo, still is', async ({ page, guard }) => {
   await open(page, guard);
   const r = await rooms(page);

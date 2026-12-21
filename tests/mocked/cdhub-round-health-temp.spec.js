@@ -1,4 +1,4 @@
-// The round with both the per-dog Health check and the temperature gap (17 Dec 2026). The two came in apart and met in one
+// The round with both the per-dog Health check and the temperature gap. The two came in apart and met in one
 // block of hub CSS; this checks both stay: each dog line keeps its Health check, a due slot keeps "No reading yet", Compliance
 // keeps Check one dog…, Today keeps its open breaches line, and none of the new controls prints. Invented rows; pretend save script.
 const { tabClick } = require('../support/tabs');

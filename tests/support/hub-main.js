@@ -127,7 +127,7 @@ async function steadyRows(page, rowSel, iconSel) {
 }
 
 // A group of numbers (the owner, 2 Nov): same size (18px / 600) on one baseline; a late one has a rose ring sized to it, others none;
-// hover shows the pale grey fill (the owner, 12 Nov 2026) and a thin quiet grey line (the owner, 20 Dec 2026); focus the 1px ink line, no fill; no layout change. links = the number
+// hover shows the pale grey fill and a thin quiet grey line; focus the 1px ink line, no fill; no layout change. links = the number
 // links, v = the number inside.
 async function numberGroup(page, links, v) {
   const els = page.locator(links);

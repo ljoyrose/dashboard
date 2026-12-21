@@ -3,7 +3,7 @@
 //   count is the black badge: --house-broken-fill with a --house-broken-ink number, the owner 3 Nov 2026)
 // 2 no coloured words   3 1px lines; every pressable rests on one clear control line (3:1)   4 one 12px radius
 // 5 dark frame top and bottom; light tabs with no ring, a colour bar that widens   6 counts are a fixed 30 x 24 pill (14px number)
-// 7 Lexend 400/600, nothing under 13px   9 date pills always ringed   10 hover: the pale grey fill (12 Nov 2026) + a thin grey line (20 Dec 2026)
+// 7 Lexend 400/600, nothing under 13px   9 date pills always ringed   10 hover: the pale grey fill + a thin grey line
 // 13 friendly empty states. Plus: no colour written in the page. Pretend Google and Drive; invented data only.
 const fs = require('fs');
 const path = require('path');
@@ -256,7 +256,7 @@ test.describe('Factory look: frame', () => {
   });
 });
 
-test.describe('Factory look: hover = the pale grey fill (the owner, 12 Nov 2026) and a thin grey line (20 Dec 2026); nothing moves', () => {
+test.describe('Factory look: hover = the pale grey fill and a thin grey line; nothing moves', () => {
   for (const scheme of ['light', 'dark']) {
     test(`${scheme}: every control hovers with the pale grey fill and a thin grey line; meaning controls keep their resting colour line and icon`, async ({ page, guard }) => {
       await open(page, guard, '#/me/all', { scheme });
@@ -283,7 +283,7 @@ test.describe('Factory look: hover = the pale grey fill (the owner, 12 Nov 2026)
         const b = await look(el);
         a.box = a2.box;
         expect(b.box, `${k} must not move`).toEqual(a.box);
-        // Owner 20 Dec 2026: hover shows a thin outline (replaces the 12 Nov no-line rule): 1px, the quiet grey; a meaning control may keep its own colour.
+        // hover shows a thin outline: 1px, the quiet grey; a meaning control may keep its own colour.
         expect([b.os, b.ow], `${k} draws a thin line on hover`).toEqual(['solid', '1px']);
         expect(k in meaning ? [b.line, a.bc].includes(b.oc) : b.oc === b.line, `${k} hover line is the quiet grey${k in meaning ? ' or its own colour' : ''} (${b.oc})`).toBe(true);
         expect(b.bg, `${k} hover is the pale grey fill`).toBe(b.hov);

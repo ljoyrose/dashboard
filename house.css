@@ -1,7 +1,7 @@
 /* House look: the shared parts every hub uses (the owner, 28 Oct 2026). ONE file; the numbers and colours come from tokens.css.
    Load order on every hub: tokens.css, then this file, then the page's own <style> (layout and anything only that page has).
    Rules: one 12px radius (dots and rings round); 1px lines, 3px left colour bars; Lexend 400/500/600 at 14 / 15 / 18px only, no coloured
-   words, sentence case; one control line; buttons 36px (44px on a phone); hover and tap = a pale grey fill and a thin grey line (20 Dec 2026); selected = the
+   words, sentence case; one control line; buttons 36px (44px on a phone); hover and tap = a pale grey fill and a thin grey line; selected = the
    same pale grey fill plus a 1px quiet grey line inside (never purple, never ink); nothing ever moves, focus = a 1px ink line inside;
    read-only pills never hover; bottom tabs only widen their colour bar; no solid fills (small status dots and switch knobs only);
    counts one fixed 30 x 24 pill (14px); date pills always ringed; 12px between cards, 16px under a section header, 12px inside a card;
@@ -20,15 +20,15 @@
   --hov-grey: color-mix(in srgb, var(--house-muted) var(--house-hov-mix, var(--house-tint)), var(--house-card));   /* the pale grey, by name, for rules that keep it in every look */
   --hov: var(--hov-grey);   /* the pale grey fill for hover, tap and selected */
   --sel-fill: var(--hov-grey);
-  /* Grey by default; coloured lines only if a person picks them under Look (the owner, 20 Dec 2026). --hc / --hc-bar (the section
+  /* Grey by default; coloured lines only if a person picks them under Look. --hc / --hc-bar (the section
      colour; ink unless data-slot="2".."7" is set) are used only by the colour looks below. */
   --hc: var(--ink); --hc-bar: var(--ink);
-  --hov-line: var(--house-press); --sel-side-w: 0px;   /* hover: a thin quiet grey line inside (the owner, 20 Dec 2026) */
+  --hov-line: var(--house-press); --sel-side-w: 0px;   /* hover: a thin quiet grey line inside */
   --frame-hov: color-mix(in srgb, var(--house-frame-ink) var(--house-tint), var(--house-frame));   /* the same quiet fill on the dark frame */
 }
-/* The "soft" look choice is grey too now (the owner, 12 Nov 2026): purple on hover or selected is gone everywhere. A saved "line" or
+/* The "soft" look choice is grey too now: purple on hover or selected is gone everywhere. A saved "line" or
    "soft", Calm, or nothing saved all mean this grey default. */
-/* Colour choices under Look (20 Dec 2026); grey default. One person's choice on one device, off unless picked (section 5). */
+/* Colour choices under Look; grey default. One person's choice on one device, off unless picked (section 5). */
 :root.sel-side { --hov: var(--card); --sel-fill: var(--card); --sel-bd: transparent; --hov-line: var(--hc); --sel-side-w: var(--house-sel-side); }
 :root.sel-line { --hov: var(--card); --sel-fill: var(--card); --sel-bd: var(--hc); --hov-line: var(--hc); }
 /* Section colours (LJR7 slots: 2 Compliance, 3 Money, 4 Ops, 5 People, 6 Sales, 7 Ideas). Lines use the darker -text stop so a 1px
@@ -153,11 +153,11 @@ header.house-head > .house-row, .house-page.house-page { box-sizing: border-box;
 .btn.yes > :is(.ti, svg, .icon) { color: var(--ljr-5-text); } .btn.no > :is(.ti, svg, .icon), .btn.danger > :is(.ti, svg, .icon) { color: var(--ljr-2-text); }
 
 /* 5 The hover rule (the owner, 12 Nov 2026; replaces the 3 Nov line rule). Her words: "purple outline on hover/click is a lot".
-   Owner 20 Dec 2026: hover shows a thin outline (replaces the 12 Nov no-line rule). Hover and tap (press): the PALE GREY FILL (--hov)
+    hover shows a thin outline. Hover and tap (press): the PALE GREY FILL (--hov)
    plus ONE 1px line inside in the quiet control grey (--hov-line = --house-press). Selected (on, pressed, aria-current): the same fill
    (--sel-fill) and the same 1px quiet grey line (--sel-bd), never purple, never ink, plus a tick in the label. A meaning button
    (--hmc) keeps its own resting line colour on hover, so it shows no new colour.
-   Grey by default; coloured lines only if a person picks them under Look (the owner, 20 Dec 2026):
+   Grey by default; coloured lines only if a person picks them under Look:
      Colour side line (html.sel-side): hover is a 1px line inside in the section colour (--hc; a meaning button its --hmc), no fill;
        selected is a 3px side line in that colour (--hc-bar), a layer with a curved left border so nothing moves, plus the tick.
      Colour line (html.sel-line): the same hover line; selected is a 1px section-colour line inside, plus the tick.
@@ -366,10 +366,10 @@ nav.house-tabs [data-slot="8"] { --c: var(--ljr-8-icon); --f: var(--ljr-8-icon);
 
 /* 13 Clickable info (the owner, 2 Nov 2026): every number, card, chip and row that gives info opens what it counts. a.house-go = a number,
    summary card or heading that is itself a link. [data-open-row] = a row or card whose one .house-open control opens it; a click
-   anywhere on it presses that control (toolkit.js). Hover: the pale grey fill (12 Nov 2026) and a thin grey line (20 Dec 2026); keyboard: the 1px ink line inside. */
+   anywhere on it presses that control (toolkit.js). Hover: the pale grey fill and a thin grey line; keyboard: the 1px ink line inside. */
 a.house-go { color: inherit; text-decoration: none; cursor: pointer; }
 [data-open-row] { cursor: pointer; }
-/* Rows inside a card never draw their own hover line (the owner); they take --hov (the grey fill by default, the card in a colour look). A link row (a.house-go) does take the thin hover line. */
+/* Rows inside a card never draw their own hover line; they take --hov (the grey fill by default, the card in a colour look). A link row (a.house-go) does take the thin hover line. */
 @media (hover: hover) { a.house-go:hover, [data-open-row]:hover { background: var(--hov); } a.house-go:hover { outline: var(--house-line) solid var(--hov-line); outline-offset: calc(-1 * var(--house-line)); } }
 [data-open-row]:has(.house-open:focus-visible) { outline: var(--house-focus) solid var(--ink); outline-offset: -1px; }
 /* When the icon font cannot load, an icon-only button shows its name as a word (toolkit.js adds .house-iw). */
@@ -424,7 +424,7 @@ a.house-go { color: inherit; text-decoration: none; cursor: pointer; }
 .hm-nums > :not(.hm-n) { grid-column: 1 / -1; }
 a.hm-n[class] { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: var(--house-pad); color: var(--ink); text-decoration: none; min-width: 0; }
 /* One group, one size (the owner, 2 Nov): all three numbers 18px / 600 on one baseline, each in the same box; a late one (above 0) wears a
-   rose ring sized to that number, the others no ring. Hover and press: the pale grey fill (12 Nov 2026) and a thin grey line (20 Dec 2026). */
+   rose ring sized to that number, the others no ring. Hover and press: the pale grey fill and a thin grey line. */
 .hm-v { box-sizing: border-box; display: inline-flex; align-items: center; height: 28px; padding: 0 6px; margin-left: -6px; border: var(--house-line) solid transparent;
   border-radius: var(--radius); font-size: var(--fs-figure); font-weight: 600; line-height: 26px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
 .hm-v.need { border-color: var(--house-late); }
@@ -446,7 +446,7 @@ a.hm-n[class] { display: flex; flex-direction: column; align-items: flex-start; 
 
 /* 15 Fold (the owner, 2 Nov 2026): every card or section with a heading folds down to its heading row (toolkit.js DashKit.fold adds the
    button after every redraw). The chevron is a grey 16px outline icon (Tabler chevron-down) in a house control (36px, 44px on a phone, the
-   one 1px control line, no fill) at rest; hover and press show the pale grey fill and a thin grey line (20 Dec 2026), focus the 1px ink line inside; nothing moves. Folded, it turns a
+   one 1px control line, no fill) at rest; hover and press show the pale grey fill and a thin grey line, focus the 1px ink line inside; nothing moves. Folded, it turns a
    quarter (not with reduced motion). In a flex heading row it is the row's last part; otherwise it sits over the row's right end
    (.house-fold-abs, its place set by toolkit.js) and the row keeps that room free (.house-fold-pad). The heading row's count ring and
    links stay in view when folded. On a phone a list of more than 5 rows shows 3 and a "+N more" button.

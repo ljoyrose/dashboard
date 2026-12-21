@@ -1,5 +1,5 @@
 'use strict';
-/** 3 Dec 2026: the second-look check on a typed temperature (cdhub/staff/lib/temp-pair.js odd / checkWords), one set of limits. */
+/** The second-look check on a typed temperature (cdhub/staff/lib/temp-pair.js odd / checkWords), one set of limits. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const P = require('../../cdhub/staff/lib/temp-pair.js');

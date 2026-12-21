@@ -148,9 +148,9 @@
   --house-tint: 14%;               /* the pale tint for a badge's own colour (brand initials); never a state */
   --house-hov-mix: 14%;            /* how much muted goes into the card for the pale grey hover / selected fill (house.css --hov).
                                       Warm dark uses 10% so the control line (--house-press) stays 3:1 on it (the owner, 12 Nov 2026). */
-  /* D2 Hover and selected: grey by default (the owner, 12 Nov 2026: hover the pale grey fill, selected the same fill plus the 1px quiet
+  /* D2 Hover and selected: grey by default (hover the pale grey fill, selected the same fill plus the 1px quiet
      grey line, never purple, never ink; a tick in a selected label). Grey by default; coloured lines only if a person picks them under
-     Look (the owner, 20 Dec 2026). Colour choices under Look (20 Dec 2026); grey default: Colour side line (a 3px side line in the
+     Look. Colour choices under Look; grey default: Colour side line (a 3px side line in the
      section colour, inset and curved with the corners like the card lines) and Colour line (a 1px section-colour line inside). */
   --house-sel-side: 3px;           /* the selected side line */
   --house-sel-tick: "\2713\00a0";  /* the tick before a selected label */

@@ -127,7 +127,7 @@ test.describe('CD Hub: every small control answers a tap', () => {
 });
 
 // Found by the hover test on 20 Nov 2026 (JOB CDH-HT.1): the "choose a rule" list on Compliance was the one list on the
-// hub with no hover fill. House rule (the owner, 12 Nov 2026): hover shows the pale grey fill; the owner 20 Dec 2026: plus a thin quiet grey line.
+// hub with no hover fill. House rule: hover shows the pale grey fill plus a thin quiet grey line.
 test('Compliance: the "choose a rule" list shows the pale grey fill and the thin grey line on hover', async ({ page }) => {
   await signIn(page);
   await open(page, 'compliance');

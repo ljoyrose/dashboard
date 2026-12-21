@@ -469,7 +469,7 @@
   .hk > span:last-child, .hsub { font-size: var(--fs-small); color: var(--muted); line-height: 1.3; }
   .hubtile a.xml.need { border: 1px solid var(--house-late); border-radius: 999px; padding: 0 8px; }
   .hubtile a.xml { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: var(--house-btn-phone); min-height: var(--house-btn-phone); font-size: var(--fs-small); font-weight: 600; padding: 0 4px; pointer-events: auto; }
-  /* Hover and press: the pale grey fill (the owner, 12 Nov 2026) and a thin grey line (20 Dec 2026); nothing moves. Keyboard focus: the 1px ink line inside. Grey by default; coloured lines only if a person picks them under Look (the owner, 20 Dec 2026). */
+  /* Hover and press: the pale grey fill and a thin grey line; nothing moves. Keyboard focus: the 1px ink line inside. Grey by default; coloured lines only if a person picks them under Look. */
   .hubtile a, .hubtile a:hover, .hubtile a:active, .hubtile a:focus { background: transparent; box-shadow: none; }
   .hubtile a:focus:not(:focus-visible) { outline: none; }
   @media (hover: hover) { .hubtile a:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
@@ -596,7 +596,7 @@
   .btn, .subnav a, .picker select, input.find { border-color: var(--ctl); }
   .subnav a { display: inline-flex; align-items: center; }
   @media (max-width: 600px) { .btn, .subnav a, .index .btn, .index.top .btn, .picker select, input.find, .urgent .btn { min-height: 44px; } }
-  /* Hover: the pale grey fill and a thin grey line (20 Dec 2026). Selected: the same fill plus the 1px quiet grey line inside (the owner, 12 Nov 2026). Never moves. Grey by default; coloured lines only if a person picks them under Look (the owner, 20 Dec 2026). */
+  /* Hover: the pale grey fill and a thin grey line. Selected: the same fill plus the 1px quiet grey line inside. Never moves. Grey by default; coloured lines only if a person picks them under Look. */
   .subnav a[aria-current="page"] { outline: 1px solid var(--sel-bd); outline-offset: -1px; background: var(--sel-fill); border-color: var(--ctl); }
   @media (hover: hover) {
     :is(.btn, .subnav a, a.keytile, a.card, a.ment):hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
@@ -662,9 +662,9 @@ html.dash-locked header .btn:hover {background:var(--hov)} }
   /* Bottom tabs: ../house.css section 6 (the same bar on every page). Keys see the frame's light ring on the dark bar. */
   html body nav.house-tabs .ht:focus-visible { outline: 1px solid var(--frame-ink) !important; outline-offset: -1px !important; }
   html { scroll-padding-bottom: 104px; } body { padding-bottom: 104px; }
-  /* House hover rule (the owner, 12 Nov 2026, replaces 28 Oct): hover and tap = the pale grey fill and a thin grey line (20 Dec 2026), for every control, meaning
+  /* House hover rule: hover and tap = the pale grey fill and a thin grey line, for every control, meaning
      colours too. Selected = the same fill plus the 1px quiet grey line inside (--sel-bd). Focus stays the 1px ink line inside.
-    Grey by default; coloured lines only if a person picks them under Look (the owner, 20 Dec 2026). */
+    Grey by default; coloured lines only if a person picks them under Look. */
   .btn.danger { --hc: var(--ljr-2); --hl: var(--ljr-2); --hmc: var(--ljr-2); }
   .btn.ai { --hc: var(--ljr-7); --hl: var(--ljr-7); --hmc: var(--ljr-7); }
   a.ment { --hc: var(--ljr-3); --hl: var(--ljr-3); }
@@ -2804,7 +2804,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
   // The first reads after sign-in are still running (a 5-minute reread keeps the last numbers instead).
   function firstRead() { return ['readfirst', 'drive', 'cf', 'money', 'hubs'].some(function (k) { return S[k].status === 'loading' && !S[k].data; }); }
   function needsCount() { return signedIn ? needsToday().length : 0; }
-  // ---- Needs you as hub colour cards (the owner, 13 Nov 2026; the 12 Nov house look: no fill at rest, pale grey on hover and tap and a thin grey line (20 Dec 2026)).
+  // ---- Needs you as hub colour cards).
   // The same 5 rows as before, most urgent first, grouped by hub. A hub's card sits where its most urgent row would sit, so the
   // first card still holds the first row. The card carries the hub's 3px line, icon, name and its own count; rows inside carry
   // only their tag and text. A row with no hub (a failed read, the Bin) sits on a Dashboard card. Nothing is folded shut. ----

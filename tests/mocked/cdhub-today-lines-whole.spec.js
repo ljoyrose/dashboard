@@ -1,4 +1,4 @@
-// Today checklist lines are shown whole (17 Dec 2026): on a phone a two-line title used to push its detail line (e.g. the
+// Today checklist lines are shown whole: on a phone a two-line title used to push its detail line (e.g. the
 // rooms still missing a reading) out of the 2-line cap, so it was cut off with "…". Screen and print. Invented rooms.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 

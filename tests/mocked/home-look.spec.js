@@ -102,7 +102,7 @@ test.describe('Home: house look', () => {
         expect(bad, `${look} ${title}`).toEqual([]);
       }
       await goTab(page, 'map', 'Dashboard');
-      // Hover (the owner, 12 Nov 2026): the pale grey fill; Owner 20 Dec 2026: plus a thin quiet grey line, on a button, a tile and a link card.
+      // Hover: the pale grey fill plus a thin quiet grey line, on a button, a tile and a link card.
       for (const sel of ['#urgentOne a.btn', 'a.hometile >> nth=0', 'a.keytile >> nth=0']) {
         const el = page.locator(sel);
         if (!(await el.count())) continue;
@@ -120,7 +120,7 @@ test.describe('Home: house look', () => {
         expect(after, sel + ' changed on hover').toBe(before);
       }
       // The Needs you pills open what they count (the owner, 2 Nov): each is a link to Do for its group; hover = the pale grey fill,
-      // and a thin quiet grey line (20 Dec 2026), urgent ones too, never moves.
+      // and a thin quiet grey line, urgent ones too, never moves.
       for (const el of await page.locator('#needsSplit .cnt').all()) {
         expect(await el.evaluate((e) => e.tagName)).toBe('A');
         await expect(el).toHaveAttribute('href', /^#\/do\/(urgent|soon|todo)$/);
@@ -135,9 +135,9 @@ test.describe('Home: house look', () => {
   }
 
   // House hover rule (the owner, 12 Nov 2026, replaces 28 Oct): every control, meaning-coloured or neutral, hovers with the pale grey fill
-  // (--hov) and, since the owner's 20 Dec 2026 ruling, a thin quiet grey line; a meaning colour keeps its resting line. Light and dark.
+  // (--hov) and also a thin quiet grey line; a meaning colour keeps its resting line. Light and dark.
   for (const scheme of ['light', 'dark']) {
-    test(`${scheme}: hover is the pale grey fill and a thin grey line, coloured and neutral controls alike (12 Nov / 20 Dec 2026)`, async ({ page }) => {
+    test(`${scheme}: hover is the pale grey fill and a thin grey line, coloured and neutral controls alike`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto('./');
       await signIn(page);
@@ -171,7 +171,7 @@ test.describe('Home: house look', () => {
         expect([r.os, r.ow, r.oc], sel + ': a thin quiet grey line on hover').toEqual(['solid', '1px', r.line]);
         expect(r.bg, sel + ': the pale grey fill on hover').toBe(r.hov);
       }
-      // A hub tile's links (its name and its 3 numbers): the pale grey fill on hover (12 Nov 2026) and a thin quiet grey line (20 Dec 2026).
+      // A hub tile's links (its name and its 3 numbers): the pale grey fill on hover and a thin quiet grey line.
       for (const sel of ['.hubtile a.hgo', '.hubtile a.hk']) {
         const el = page.locator(sel).first();
         await el.scrollIntoViewIfNeeded();

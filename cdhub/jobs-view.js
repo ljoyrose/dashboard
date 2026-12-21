@@ -213,7 +213,7 @@
     notes.forEach(function (l) { var k = l.note; if (seenNote[k]) return; seenNote[k] = 1;
       var lateOn = showLate(v, v.today || String(l.taken_at || '').slice(0, 10));
       h += '<p class="note" data-owner-note>Owner\u2019s note: ' + e(l.note) + (l.taken_at && lateOn ? ' <span class="mut">(entered ' + e(v.dmy ? v.dmy(String(l.taken_at).slice(0, 10)) : String(l.taken_at).slice(0, 10)) + (l.taken_by ? ' by ' + e(l.taken_by) : '') + ')</span>' : '') + '</p>'; });
-    /* owner 4 Dec 2026 ("better layout, 2 sizes"): one card per job, no table. Heading (name, how often, status on the
+    /* one card per job, no table. Heading (name, how often, status on the
        right), then one short facts line, then the day, Done and + Photo on one row, then the SOP as a side note.
        Two cards across on a wide screen; nothing scrolls sideways. */
     h += '<ul class="jcards">' + rows.map(function (r) {

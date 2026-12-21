@@ -764,7 +764,7 @@ test.describe('GA Hub house look', () => {
     expect(blue(cool[0])).toBeGreaterThan(0); expect(blue(cool[1])).toBeGreaterThan(0);  // cool: blue over red
   });
 
-  test('controls: every one rests on the same clear 1px line (never ink), 12px corners, 14px/600, 36px tall; hover = the pale grey fill (the owner, 12 Nov 2026) and a thin grey line (20 Dec 2026), and nothing moves', async ({ page }) => {
+  test('controls: every one rests on the same clear 1px line (never ink), 12px corners, 14px/600, 36px tall; hover = the pale grey fill and a thin grey line, and nothing moves', async ({ page }) => {
     await sheets(page, book());
     await open(page);
     for (const tab of ['home', 'orders', 'products', 'ga']) {
@@ -787,7 +787,7 @@ test.describe('GA Hub house look', () => {
         const restBg = await el.evaluate((e) => getComputedStyle(e).backgroundColor);
         await el.hover();
         const hv = await el.evaluate((e) => { const s = getComputedStyle(e); const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove(); return { os: s.outlineStyle, ow: s.outlineWidth, oc: s.outlineColor, line, bw: s.borderTopWidth, bc: s.borderTopColor, coloured: e.matches('.yes, .no'), bg: s.backgroundColor, hov }; });
-        // the owner (12 Nov 2026): every control hovers with the pale grey fill; Owner 20 Dec 2026: plus a thin outline, the quiet grey
+        // every control hovers with the pale grey fill plus a thin outline, the quiet grey
         // (a meaning control keeps its own colour, so no new colour shows).
         expect(hv.bw).toBe('1px');
         expect([hv.os, hv.ow], `${tab}: a thin line on hover`).toEqual(['solid', '1px']);
@@ -835,7 +835,7 @@ test.describe('GA Hub house look', () => {
         const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove();
         return { os: s.outlineStyle, ow: s.outlineWidth, lc: s.outlineColor, line, own: oc, bc: s.borderTopColor, bg: s.backgroundColor, hov }; });
       const check = (l, what) => {
-        expect([l.os, l.ow], what + ': a thin line on hover (20 Dec 2026)').toEqual(['solid', '1px']);
+        expect([l.os, l.ow], what + ': a thin line on hover').toEqual(['solid', '1px']);
         expect([l.own, l.line].includes(l.lc), what + ': the hover line is its own colour or the quiet grey, never a new colour').toBe(true);
         expect(l.bc, what + ': keeps its resting line in its own colour').toBe(l.own);
         expect(l.bc, what + ': resting line is not ink').not.toBe(ink);

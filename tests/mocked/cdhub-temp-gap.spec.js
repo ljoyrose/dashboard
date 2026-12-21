@@ -1,4 +1,4 @@
-// The temperature gap, named (the owner 3 Dec 2026). Today's checklist names the rooms still without a reading (room codes,
+// The temperature gap, named. Today's checklist names the rooms still without a reading (room codes,
 // at most 3, then +N); its The round opens the round at the first one, outlined; the round marks a due slot "No reading yet";
 // a typed reading far off (outside 5-35 °C, or 8 °C or more from the room's other reading that day) asks "Check this reading"
 // with Keep / Change and never refuses; kept outside the band, an optional "What was done?" saves with the reading. None of

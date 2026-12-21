@@ -372,7 +372,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await max.fill('13.2'); await max.blur();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toMatchObject({ table: 'area_reading', fields: { area_id: area, min_c: '11.3', max_c: '13.2' } });
-    await expect(page.locator('#rstat')).toContainText(/Temperatures saved: 1 of \d+ rooms AM · 0 of \d+ PM/);   // the owner 30 Nov: "18 of 23 saved"
+    await expect(page.locator('#rstat')).toContainText(/Temperatures saved: 1 of \d+ rooms AM · 0 of \d+ PM/);   //  "18 of 23 saved"
     await expect(page.locator('#kept-readings')).toContainText('11.3–13.2');
     const dialogs = []; page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });   // the owner 16 Nov: one tap, no pop-up
     await page.locator(`.rempty[data-area="${area}"][data-slot="pm"]`).click();

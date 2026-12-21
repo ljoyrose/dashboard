@@ -1,4 +1,4 @@
-// Per-dog health check, two more ways in (3 Dec 2026; the owner could not find it: her hub has no staff jobs). The round: a
+// Per-dog health check, two more ways in. The round: a
 // "Health check" button in each dog line's right-hand group, next to present / not here. Compliance › Daily records: "Check
 // one dog…" on the Health check card, then a dog from the round's list and Open. Both open the same panel through the one
 // [data-hc-open] listener. Neither is printed. Invented rooms, dogs and rows; pretend save script and Drive.
@@ -34,7 +34,7 @@ test('The round: each dog line has Health check beside present / not here; it op
   await tabClick(page, '#nav button[data-go="round"]');
   const line = page.locator('.drow').first();
   const btn = line.locator('.herebtns [data-hc-open]');
-  await expect(btn).toHaveAttribute('title', 'Health check');   // 3 Dec 2026: a stethoscope icon, so present / not here and it share one line on a phone
+  await expect(btn).toHaveAttribute('title', 'Health check');   // a stethoscope icon, so present / not here and it share one line on a phone
   await expect(btn.locator('use')).toHaveAttribute('href', '#i-stethoscope');
   const dog = await btn.getAttribute('data-hc-open');
   const name = await page.evaluate((id) => shownDogName(CD._byId[id]) || id, dog);

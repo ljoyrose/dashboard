@@ -89,7 +89,7 @@
   .btn.yes .ti { color: var(--ljr-5-text); } .btn.no .ti, .lk.off .ti, a.pill.alert.has .ti { color: var(--ljr-2-text); }
   label.date.over, label.date.soon { background: color-mix(in srgb, var(--mc) 10%, var(--surface)); }
 
-  /* Hover and tap: the pale grey fill and a thin grey line (20 Dec 2026). Selected: the same fill plus the 1px quiet grey line inside (the owner, 12 Nov 2026). Nothing moves. Grey by default; coloured lines only if a person picks them under Look (the owner, 20 Dec 2026). */
+  /* Hover and tap: the pale grey fill and a thin grey line. Selected: the same fill plus the 1px quiet grey line inside. Nothing moves. Grey by default; coloured lines only if a person picks them under Look. */
   .btn.on, button.pill.on, a.pill.on, .fbtn.on, .ch.on, .ico.on, button.pill[aria-pressed="true"] { background: var(--sel-fill); outline: 1px solid var(--sel-bd); outline-offset: -1px; }
   @media (hover: hover) {
     :is(.btn, button.pill, a.pill, .fbtn, .ch, label.date, .more, .undo, .copy, .tick, a.chip, details.arch > summary, .ico, .flagb, .opt, .mark, .plus, a.lk, button.lk, .sbox, .stage, .fdet > summary):hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}

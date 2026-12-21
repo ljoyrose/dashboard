@@ -284,7 +284,7 @@ select[data-imp-kind],select[data-imp-job],select[data-exp-kind]{min-height:44px
 @media (hover:hover){.compfold>summary:hover::after{background:var(--hov)}}
 .urg{display:inline-flex;align-items:center;gap:6px;font-weight:600}.urg-ring{box-sizing:border-box;width:20px;height:20px;border:2px solid var(--house-late);border-radius:50%;display:inline-grid;place-items:center;flex:none}.urg-ring>i{width:10px;height:10px;border-radius:50%;background:var(--c,var(--ljr-0))}.urg>svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}ul.urgl{list-style:none;margin:8px 0;padding:0}ul.urgl>li{margin:0 0 10px}
 ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ctemps .ctl{margin:4px 0 0;padding-left:20px;font-size:var(--fs-small)}
-/* Compliance jobs as cards (owner 4 Dec 2026): one column on a phone, two on a wide screen; nothing scrolls sideways */
+/* Compliance jobs as cards: one column on a phone, two on a wide screen; nothing scrolls sideways */
 #compJobs .jcards{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 @media (min-width:720px){#compJobs .jcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #compJobs .jcard{min-width:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:10px 12px}
@@ -477,11 +477,11 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 #main .herebtns button[aria-pressed="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;font-weight:600}   /* the house selected look (follows the Look setting): no colour fill */
 .herebtns button[aria-pressed="true"]::before{content:"\2713\00a0"}
 .herebtns.on button[aria-pressed="false"]{opacity:.5}
-/* Per-dog health check from Compliance's Health check card (3 Dec 2026): Check one dog…, then a dog and Open. Not printed. */
+/* Per-dog health check from Compliance's Health check card: Check one dog…, then a dog and Open. Not printed. */
 .hcpick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px}.hcpick-row{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}.hcpick-row[hidden]{display:none}
 .hcpick select{min-height:var(--house-btn);min-width:10em;max-width:100%}
 @media print{.hcpick{display:none!important}}
-/* The temperature gap (3 Dec 2026): No reading yet beside a due slot (a clock and words, not colour alone), the room opened from
+/* The temperature gap: No reading yet beside a due slot (a clock and words, not colour alone), the room opened from
    Today outlined, and the second-look question on a typed reading. None of them is printed. */
 .tnone{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-small);font-weight:600}.tnone svg{width:16px;height:16px;flex:none;color:var(--house-soon)}   /* the words stay ink; the clock carries the colour */
 #main .card.rfocus{outline:2px solid var(--ink);outline-offset:2px}
@@ -494,7 +494,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 /* 3 Dec 2026 (the owner: no button alone on its own line): on The round the dog's chip gives way so present / not here sit
    beside it; the chip's words wrap inside it. Its tap stays 44px on a phone. Screen only. */
 @media screen{.drow>.dchip:first-child{flex:1 1 9em;min-width:0;white-space:normal;text-align:left;flex-wrap:wrap}}
-/* 3 Dec 2026: a line that also carries the Health check icon gives the chip a smaller start, so all three buttons still fit beside it on a phone. */
+/* A line that also carries the Health check icon gives the chip a smaller start, so all three buttons still fit beside it on a phone. */
 @media screen{.drow:has(>.herebtns .hcib)>.dchip:first-child{flex-basis:6em}}
 .dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}.dedit-form h4+.dcs-row{display:grid;align-items:start}@media(min-width:768px){.dedit-form h4+.dcs-row{grid-template-columns:1fr 1fr}}
 .lbar .lbhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}.lbok{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);font-size:var(--fs-small)}
@@ -2554,7 +2554,7 @@ function needsToday(){
  closedAudit(date).forEach(function(x){ if(x.dogs) out.push({title:x.label+' is closed but in use',sub:x.message,date:date,tone:'late',go:'compliance',kind:'rule'}); });
  /* foundation: repeating job (every_days over 1) with a late dog, room or litter: one line per job, most late first, at most 6 (2 Dec 2026). Opens Compliance > Jobs. */
  lateJobRows().forEach(function(x){ out.push(x); });
- /* a saved reading outside its room's band, not yet acted on or amended (3 Dec 2026): waits on the owner, so Decide shows it too */
+ /* a saved reading outside its room's band, not yet acted on or amended: needs a decision, so Decide shows it too */
  tempBreaches().forEach(function(b){ out.push({title:b.code+' '+(b.dir==='below'?'below band':'above band')+' '+b.val+' \u00b0C \u2013 act or correct',
   sub:(b.slot==='am'?'AM':'PM')+' reading, '+dmy(b.day),date:b.day,tone:'late',kind:'record',go:'round',focus:{area:b.area,slot:b.slot,day:b.day}}); });
  if(LAZY.soc.ready()){ try{ BLDSocPlan.homeLines(socView()).forEach(function(x){ out.push(x); }); }catch(e){ console.warn('Socialisation lines:',e); } }
@@ -2576,11 +2576,11 @@ function needsToday(){
  CD._needs={date:date,built:CD._built,list:out};
  return out;
 }
-/* OPEN TEMPERATURE BREACHES (the owner 3 Dec 2026): a reading saved in the last BREACH_DAYS days outside its room's band (the band
+/* OPEN TEMPERATURE BREACHES: a reading saved in the last BREACH_DAYS days outside its room's band (the band
    in force for the dogs there that day). It closes when the reading carries what was done (mitigation_note), or when it was
    amended (a correction row points at it, or it is one). A room marked empty is never a breach. Room codes only. */
 var BREACH_DAYS=7;
-/* Owner 21 Dec 2026: breaches only from readings entered live (typed within 24 h), not back-filled. The 24 h run from the end of the
+/*  breaches only from readings entered live (typed within 24 h), not back-filled. The 24 h run from the end of the
    reading's own slot (AM ends 12:00, PM at midnight; a day with no slot at midnight, on the local clock as isoAt, so clock-change
    days are right), so a reading typed next morning from a photo still counts. A row with no typing time (taken_at) or no slot
    counts: it cannot be shown to be back-filled. */
@@ -2948,7 +2948,7 @@ function todayChecklist(date,unplacedN){
  var A=liveCabins(), N=A.length;
  var got=function(a,slot){ var t=(ROUND[roundKey(date,a.id)]||{})['t_'+slot]; return !!(t&&(t.min||t.max||t.empty)); };
  var has=function(slot){ return A.filter(function(a){ return got(a,slot); }).length; };
- /* the temperature gap by name (the owner 3 Dec 2026): the room codes still without a reading, in the round's order, at most 3 */
+ /* the temperature gap by name: the room codes still without a reading, in the round's order, at most 3 */
  var miss={am:[],pm:[]}; walkList().forEach(function(c){ ['am','pm'].forEach(function(sl){ if(!got(c.area,sl)) miss[sl].push(c); }); });
  var gap=function(sl){ var m=miss[sl]; return m.length?' \u00b7 missing '+m.slice(0,3).map(function(c){ return c.cabin; }).join(', ')+(m.length>3?' +'+(m.length-3):''):''; };
  var br=tempBreaches().map(function(b){ return {area:b.area,slot:b.slot,day:b.day}; });
@@ -6326,7 +6326,7 @@ function roundThermos(aid,date){ var all=T['BLD-thermometer.csv']||[];
  if(!window.BLDThermometer||!all.length) return [];
  return BLDThermometer.neededList(all.filter(function(t){ return t.area_id===aid; }),date,CD.req||[]); }
 function tSlotKey(slot,th,multi){ return 't_'+slot+(multi&&th?'@'+th:''); }
-/* A slot that should have its reading by now (3 Dec 2026, the temperature gap): an earlier day, this morning, or this afternoon
+/* A slot that should have its reading by now: an earlier day, this morning, or this afternoon
    from TEMP_PM_FROM (the hour the afternoon reading can be saved, as tempSave says). */
 var TEMP_PM_FROM='12:00';
 function tempDue(date,slot){ var today=todayISO(); return date<today||(date===today&&(slot==='am'||hhmmNow()>=TEMP_PM_FROM)); }
@@ -6336,7 +6336,7 @@ function roundTempHtml(aid,label,sel,date,k){
   return (nm?'<div class="mut tline" data-th="'+esc(th)+'">'+esc(nm)+'</div>':'')
    +'<div class="tmp"'+thA+'>'
    +['am','pm'].map(function(slot){ var t=(ROUND[k]&&ROUND[k][tSlotKey(slot,th,multi)])||{};
-      /* not saved yet, so a redraw must not empty the boxes or say "No reading yet" (20 Dec 2026): a reading kept on this device
+      /* not saved yet, so a redraw must not empty the boxes or say "No reading yet": a reading kept on this device
          for sending (the outbox), or one typed here and waiting (Keep / Change) */
       var hold=t.at?null:roundHeld(aid,date,slot,th), tyk=k+'__'+slot+(multi?'@'+th:''), ty=t.at||hold?null:TYPED[tyk];
       if(ty&&ty.busy){ delete TYPED[tyk]; ty=null; }   /* kept, then refused or removed from the outbox: not entered, so "No reading yet" shows and it can be typed again */
@@ -6346,7 +6346,7 @@ function roundTempHtml(aid,label,sel,date,k){
       var vmin=tempVerdict(t.min,bd), vmax=tempVerdict(t.max,bd);
       var said={}, flag=function(v,raw){ if(!v||v==='ok') return '';
         var act=actionFor(parseFloat(raw));
-        if(said[v+'|'+act]) return ''; said[v+'|'+act]=1;   /* min and max both out the same way: the flag and its action once a slot (3 Dec 2026) */
+        if(said[v+'|'+act]) return ''; said[v+'|'+act]=1;   /* min and max both out the same way: the flag and its action once a slot */
         return ' <span class="pill no" title="'+esc(act)+'">'+(v==='low'?'below band':'above band')+'</span>'
           +(act?' <span class="mut">'+esc(act)+'</span>':''); };
       return '<span class="sl">'+slot+'</span>'
@@ -7422,7 +7422,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the PM reading can be saved from 12:00':'That time has not arrived yet.'); return; }
  if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
  if(t.busy) return;
- /* a reading worth a second look (the owner 3 Dec 2026: 1.0 typed for 10.0): outside the usual range, or far from this room's
+ /* a reading worth a second look: outside the usual range, or far from this room's
     other reading that day (BLDTempPair.odd). Never a refusal: Keep saves it as typed, Change goes back to the box. */
  if(window.BLDTempPair&&BLDTempPair.odd&&t.kept!==t.min+'|'+t.max){
   var os=slot==='am'?'pm':'am', ov=(ROUND[k]&&ROUND[k][tSlotKey(os,th,multi)])||TYPED[k+'__'+os+(multi?'@'+th:'')]||{};
@@ -7431,7 +7431,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   if(bad&&msgEl){ t.asked=1; tempCheckAsk(msgEl,t,bad,out,function(){ return document.querySelector('.t'+bad+'[data-area="'+areaId+'"][data-slot="'+slot+'"]'+thSel); },
    function(){ return tempSave(areaId,slot,which,t[which],el,msgEl,th); }); return; } }
  t.busy=true;
- var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th; if(t.note) f.mitigation_note=t.note;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
+ var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th; if(t.note) f.mitigation_note=t.note;   /* which thermometer: two in one room are kept apart */
  var rid=sinkRid(),eb=tGo(msgEl,rid);   /* a kept reading delivered later updates this line */
  var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  t.busy=!!r.kept;   /* kept on the phone: typing it again would send a second reading */
@@ -7448,7 +7448,7 @@ function tempCheckAsk(msgEl,t,which,outOfBand,box,keep){
   +' <button type="button" class="btn" data-tcheck="keep">Keep</button> <button type="button" class="btn quiet" data-tcheck="change">Change</button></span>');
  msgEl.querySelector('[data-tcheck="keep"]').addEventListener('click',function(){
   if(!outOfBand){ t.kept=t.min+'|'+t.max; keep(); return; }   /* kept only once saving: a redraw with the note open asks again, it never saves */
-  /* kept, and outside the room's band (the owner 3 Dec 2026): an optional "What was done?", saved with the reading (mitigation_note) */
+  /* kept, and outside the room's band: an optional "What was done?", saved with the reading (mitigation_note) */
   tAsk(msgEl,'<span class="tcheck" data-tnote><label>What was done? <span class="mut">(optional)</span> <input class="inp" type="text" maxlength="200" data-tnote-in placeholder="e.g. heater on, door closed"></label>'
    +' <button type="button" class="btn" data-tnote-save>Save reading</button></span>');
   var inp=msgEl.querySelector('[data-tnote-in]'); inp.focus();
@@ -8549,7 +8549,7 @@ function loadCalPhotos(){
  });
 }
 function jobCalHtml(){ if(typeof BLDJobCal==='undefined') return ''; var v=compJobsV(); v.calOpen=JCAL.open||null; v.vetVisits=T['BLD-visit.csv']||[]; v.dogNames={}; (T['BLD-subject.csv']||[]).forEach(function(r){ v.dogNames[r.id]=r.name; }); return hcPickIn(BLDJobCal.html(v,JCAL.ym||v.today.slice(0,7),true)); }
-/* Per-dog health check from Compliance (3 Dec 2026): "Check one dog…" under the Health check card's title, then a pick from the
+/* Per-dog health check from Compliance: "Check one dog…" under the Health check card's title, then a pick from the
    round's dogs (each room's dogs today, in the round's order) and Open, which the [data-hc-open] listener opens. The one-tap
    Done today stays as it is. */
 function hcRoundDogs(){ var day=todayISO(), seen={}, out=[];

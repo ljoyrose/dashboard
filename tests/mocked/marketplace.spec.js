@@ -1104,8 +1104,8 @@ test.describe('Marketplace house look', () => {
     }
   }
 
-  // HOUSE HOVER RULE (the owner, 12 Nov 2026, replaces 28 Oct): hover = the pale grey fill (--hov), meaning colours too. Owner 20 Dec 2026:
-  // hover shows a thin outline (replaces the 12 Nov no-line rule): 1px in the quiet grey; a meaning control keeps its own colour.
+  // HOUSE HOVER RULE: hover = the pale grey fill (--hov), meaning colours too
+  // hover shows a thin outline: 1px in the quiet grey; a meaning control keeps its own colour.
   // Selected = the same fill + a 1px quiet grey line (--sel-bd), never ink or purple. Nothing moves; read-only pills have no hover.
   const hoverLook = (el) => el.evaluate((e) => {
     const c = getComputedStyle(e), probe = (v) => { const s = document.createElement('span'); s.style.color = v; e.appendChild(s); const x = getComputedStyle(s).color; s.remove(); return x; };
@@ -1114,7 +1114,7 @@ test.describe('Marketplace house look', () => {
       hov: (() => { const s = document.createElement('span'); s.style.background = 'var(--hov)'; e.parentElement.appendChild(s); const x = getComputedStyle(s).backgroundColor; s.remove(); return x; })() };
   });
   const chan = (c) => { const m = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(c); return m ? [m[1] * 255, m[2] * 255, m[3] * 255] : (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); };
-  test('hover: neutral controls get the pale grey fill and a thin grey line (the owner, 12 Nov / 20 Dec 2026); nothing moves or resizes; read-only pills have no hover', async ({ page }) => {
+  test('hover: neutral controls get the pale grey fill and a thin grey line; nothing moves or resizes; read-only pills have no hover', async ({ page }) => {
     await lookSheets(page);
     await open(page, '#/do');
     for (const sel of ['#view a.btn[href*="vinted"]', '#view [data-action="pack"]', '#view .chip[data-site]:not([aria-pressed="true"])']) {

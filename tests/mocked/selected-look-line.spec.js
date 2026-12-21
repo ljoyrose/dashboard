@@ -1,4 +1,4 @@
-// Selected look (the owner, 20 Dec 2026: "B grey default", then "Add thin outline" in the quiet grey): with no choice, hover is the pale
+// Selected look: with no choice, hover is the pale
 // grey fill plus a 1px quiet grey line and selected is that fill plus the same 1px quiet grey line, never ink, never purple. Colour side line and Colour line apply only when a person picks them;
 // the old saved "line" and "soft" mean the grey default. In every look a selected or open control draws a line, never only bold words. Also: a colour a page sets for its own rows (--v) is not hidden by the house --hc.
 // Invented rows only; pretend Google, Drive and save script.

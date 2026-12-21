@@ -2,7 +2,7 @@
  * BLDTempPair - one check for a lowest and a highest temperature.
  * The same rule and words as tempPairError_ in cdhub-write/apps-script/Specs.gs:
  * when both numbers are filled in, the lowest cannot be higher than the highest.
- * odd(v, others) (3 Dec 2026): a reading worth a second look, never a refusal: outside CHECK_LOW-CHECK_HIGH °C, or CHECK_JUMP °C
+ * odd(v, others): a reading worth a second look, never a refusal: outside CHECK_LOW-CHECK_HIGH °C, or CHECK_JUMP °C
  * or more from another reading of the same room that day. checkWords(v) is the question to ask.
  * Works in a browser (window.BLDTempPair) and in Node (module.exports).
  */

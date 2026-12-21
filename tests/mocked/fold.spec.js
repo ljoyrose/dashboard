@@ -170,7 +170,7 @@ test('the chevron: grey outline icon in a house control (1px line); hover = the 
   await b.hover();
   const hov = await read();
   expect(hov.bg, 'the pale grey fill on hover (12 Nov 2026)').toBe(hov.hov); expect(hov.box, 'nothing moves on hover').toBe(rest.box);
-  expect([hov.os, hov.ow, hov.oc], 'a thin quiet grey line on hover (20 Dec 2026)').toEqual(['solid', '1px', hov.line]);
+  expect([hov.os, hov.ow, hov.oc], 'a thin quiet grey line on hover').toEqual(['solid', '1px', hov.line]);
   await page.mouse.move(0, 0);
   await b.focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
   const foc = await read();

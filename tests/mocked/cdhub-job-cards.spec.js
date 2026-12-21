@@ -1,4 +1,4 @@
-// Compliance jobs as cards (owner 4 Dec 2026: "Better layout design - shown in 2 sizes"). One card per job at a phone width
+// Compliance jobs as cards. One card per job at a phone width
 // (390px) and at an unfolded phone (860px): heading, one facts line, the day + Done + "+ Photo" on one row, no sideways
 // scroll. Invented jobs and rows only.
 const { tabClick } = require('../support/tabs');

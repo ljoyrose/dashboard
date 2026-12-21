@@ -3,7 +3,7 @@
 // one 12px radius (dots round), 1px lines (3px left colour bars), Lexend 400/600 at 13px or more, sentence case, no coloured
 // words, one control line, 36px buttons (44px on a phone), counts a fixed 30 x 22 pill, date pills ringed, deep frame top and
 // bottom with light tab buttons, 12px card padding and gaps, no solid fills, and the hover rule (the owner, 12 Nov 2026: hover = the
-// pale grey fill --hov plus a thin quiet grey line (20 Dec 2026), meaning colours keep their own; nothing moves; read-only pills never hover; bottom tabs only widen their bar).
+// pale grey fill --hov plus a thin quiet grey line, meaning colours keep their own; nothing moves; read-only pills never hover; bottom tabs only widen their bar).
 // Pretend Google, Drive and Sheets; every row is invented (tests/support/hubs.js).
 //
 // HOUSE_AUDIT=<file.json> runs every combination (light/dark x warm/cool x 1280/390, plus Look > Dark) and writes every
@@ -66,8 +66,7 @@ async function hoverRule(page, phone) {
       await loc.hover({ timeout: 1500 }).catch(() => {}); await settle(loc);
     }
     if (p.kind === 'neutral' || p.kind === 'meaning') {
-      // the owner (12 Nov 2026): "purple outline on hover/click is a lot"; Owner 20 Dec 2026: hover shows a thin outline (replaces the
-      // 12 Nov no-line rule). Hover = the pale grey fill plus a 1px quiet grey line inside; a meaning control keeps its own line colour.
+      // hover shows a thin outline. Hover = the pale grey fill plus a 1px quiet grey line inside; a meaning control keeps its own line colour.
       const drawn = after.os !== 'none' && after.ow !== '0px';
       if (p.kind === 'neutral' && (!drawn || after.ow !== '1px' || !near(after.oc, after.line))) add('hover line', 'hover is not the thin quiet grey line: ' + after.outline + ' (want 1px ' + after.line + ')');
       if (p.kind === 'meaning' && drawn && !near(after.oc, before.border) && !near(after.oc, after.line)) add('hover line', 'meaning hover line is a new colour: ' + after.oc + ' (resting ' + before.border + ')');
