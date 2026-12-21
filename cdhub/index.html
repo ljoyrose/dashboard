@@ -527,7 +527,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
 .fgrp .key{margin:0}
 .tmp{display:grid;grid-template-columns:auto repeat(2,minmax(0,160px)) minmax(0,1fr);gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
 .tmp .sl{font-size:var(--fs-small);color:var(--muted);font-weight:600}
-/* 19 Dec 2026 (owner): reading boxes left-aligned everywhere for consistency. */
+/* Reading boxes left-aligned everywhere for consistency. */
 .tmp input{width:100%;text-align:left;padding:0 10px;font-variant-numeric:tabular-nums}
 .tmp input.bad{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .tmp .msg.swapalert{font-weight:600;border:1px solid var(--ljr-2);background:var(--ljr-2-tint);border-radius:6px;padding:2px 6px}
@@ -538,7 +538,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
    sat before "pm", am and pm started at different places). Each slot is label, min, max, status, photo: every cell has its
    own column, so am and pm line up and a missing photo button moves nothing. Screen only: print keeps its own rules. */
 @media screen{
- .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) fit-content(24em) minmax(0,8.5em) 1fr;column-gap:8px;row-gap:8px}   /* photo beside Amend (19 Dec 2026, rule 7) */
+ .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) fit-content(24em) minmax(0,8.5em) 1fr;column-gap:8px;row-gap:8px}   /* photo beside Amend */
  .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
  .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
 }
@@ -7304,7 +7304,7 @@ function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) retu
  var n=parseFloat(v); if(n<-30||n>60) return {ok:false};
  return {ok:true,val:n.toFixed(1)}; }
 var TYPED={};   /* min/max typed on this page but not yet saved as a pair: TYPED[date__area__slot]={min,max} */
-var TOVER={};   /* a number typed over a SAVED reading (owner 19 Dec 2026, live): not used, kept here so Amend opens with it */
+var TOVER={};   /* a number typed over a SAVED reading: not used, kept here so Amend opens with it */
 async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  var c=temp1dp(raw);
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), tk=k+'__'+slot+(multi?'@'+th:'');
@@ -7313,7 +7313,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(have.at){ var hv=String(have[which]||'').replace(',','.'), rv=String(raw).trim().replace(',','.'), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); if(df&&rv) (TOVER[tk]||(TOVER[tk]={}))[which]=rv; else if(TOVER[tk]&&!(el&&el._ns)) delete TOVER[tk][which];   /* cleared or put back by hand: withdrawn */
   if(df){ el.value=hv; el._typed=0; el.classList.remove('bad'); el._ns=1; setTimeout(function(){ el._ns=0; }); }
   if(msgEl){ Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
-   /* one meaning (owner 19 Dec 2026, live: "Not saved: 12.6. Saved." said both): the typed number was not used, the saved reading stands */
+   /* one meaning: the typed number was not used, the saved reading stands */
    if((df||!(el&&el._ns))&&!msgEl.querySelector('.tcorr-form')) tLine(msgEl,sinkGoogle()&&have.id?(df?(rv||'blank')+' not used. ':'')+'Saved: '+(have.min||'?')+'\u2013'+(have.max||'?')+'.':'Already saved. Wrong? Tell '+ownerName()+'.'); } return; }   /* the owner 20 Dec 2026: shortest words */
  if(!c.ok){ if(TYPED[tk]) TYPED[tk][which]='';   /* refused: an earlier number in this box is not saved by the other box */
   if(el) el.classList.add('bad'); tSay(msgEl,(which=='min'?'Min':'Max')+': '+(c.nan?'not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5')); return; }
@@ -7339,7 +7339,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString(),id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=nv; if(multi) cur[sk]=nv; delete TYPED[tk];
   keptRow(areaId,ps,th?{min_c:t.min,max_c:t.max,thermometer_id:th}:{min_c:t.min,max_c:t.max},r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl);
-  if(nv.id&&msgEl) tempCorrectOffer(msgEl,areaId,slot,th,nv,date); }   /* Amend at once on a reading just saved (owner 19 Dec 2026, live: none until a redraw) */
+  if(nv.id&&msgEl) tempCorrectOffer(msgEl,areaId,slot,th,nv,date); }   /* Amend at once on a reading just saved */
 }
 /* Correct a saved reading (owner only: an owner Google sign-in on this browser). The reading is never edited: a correction
    row (action correct, corrects_id = the saved row) is sent and waits for approval on the owner page; once approved it
@@ -7347,7 +7347,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
 /* AMEND ON EVERY SAVED LINE (the owner 2 Dec 2026: she could not find Amend; it only showed after typing over a saved box).
    Signed in as the owner, each saved reading line carries Amend; staff lines are unchanged. */
 document.addEventListener('mousedown',function(e){ if(e.target&&e.target.closest&&e.target.closest('.tcorr')) e.preventDefault(); });
-document.addEventListener('input',function(e){ var t=e.target; if(t&&t.matches&&t.matches('.tmin,.tmax')) t._typed=1; });   /* typed by hand since the page last set it */   /* Amend keeps the box's focus: its line does not change under the pointer (review 19 Dec 2026) */
+document.addEventListener('input',function(e){ var t=e.target; if(t&&t.matches&&t.matches('.tmin,.tmax')) t._typed=1; });   /* typed by hand since the page last set it */   /* Amend keeps the box's focus: its line does not change under the pointer */
 document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-tcorr]'):null; if(!b) return;
  var area=b.getAttribute('data-area'), slot=b.getAttribute('data-slot'), th=b.getAttribute('data-th')||'', date=(CD._roundDate||todayISO());
  var have=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,roundThermos(area,date).length>1)]; var msgEl=b.closest('.tmsg');

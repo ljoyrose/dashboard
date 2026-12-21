@@ -1,4 +1,4 @@
-// The Round's temperature Amend after it is sent (the owner 19 Dec 2026, a folding device open: after a saved amend the form
+// The Round's temperature Amend after it is sent (on a folding device, after a saved amend the form
 // stayed open, so min and max showed twice with the reason, Why and a grey Send still there). Only the save script's "saved"
 // closes it to Saved, what changed and the reason, then Amend again; kept on the device never says Saved; Cancel sends nothing;
 // the script's photo_note shows when it is there. Invented rooms and readings; the save script is pretend.
@@ -72,7 +72,7 @@ test('an amend kept on the device never says Saved and the form stays open', asy
   await expect(r.msg.locator('.tc-msg')).not.toHaveText(/sending/);
   await expect(r.msg.locator('[data-saved="good"]')).toHaveCount(0);
   await expect(r.msg.locator('.tc-msg'), 'the status never says Saved').not.toContainText(/\bSaved\b/);
-  await expect(r.msg.locator('.tc-ref'), 'only the reference line says Saved: min–max (owner 20 Dec 2026)').toHaveText(/^Saved: /);
+  await expect(r.msg.locator('.tc-ref'), 'only the reference line says Saved: min–max').toHaveText(/^Saved: /);
   await expect(r.msg.locator('.tc-hist')).toHaveCount(0);
   await expect(r.msg.locator('.tc-min')).toBeVisible();
 });

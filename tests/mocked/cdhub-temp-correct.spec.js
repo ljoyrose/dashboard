@@ -37,9 +37,9 @@ test('owner Correct on a saved reading sends corrects_id and shows it waiting fo
   const saved = sent.find((b) => b.table === 'area_reading' && b.action === 'add');
   expect(saved, 'the reading was saved first').toBeTruthy();
   await mn.fill('19.0'); await mn.blur();
-  await expect(msg).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);   // the owner is never told to tell themselves (2 Dec 2026)
+  await expect(msg).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);   // the owner is never told to tell themselves
   await msg.getByRole('button', { name: 'Amend' }).click();
-  await expect(msg.locator('.tc-min')).toHaveValue('19.0');   // the number typed over the saved one opens ready to send (owner 19 Dec 2026)
+  await expect(msg.locator('.tc-min')).toHaveValue('19.0');   // the number typed over the saved one opens ready to send
   await msg.locator('.tc-min').fill('17.5');
   await msg.locator('.tc-why').fill('misread the dial');
   await msg.getByRole('button', { name: 'Send amendment' }).click();

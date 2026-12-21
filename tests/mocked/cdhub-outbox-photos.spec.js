@@ -34,8 +34,8 @@ test('a photo whose reading is not typed yet counts in the outbox line and says 
   await expect(page.locator('#hub-outbox [data-outbox-photos="1"]')).toBeVisible();
 });
 
-// The owner 19 Dec 2026, live: the photo's row said "3A.1/2 · evening · 19 Dec" and she could not tell it waited for the
-// evening reading (her typed reading had gone to the morning). The row now names the reading it waits for.
+// A photo row said "3A.1/2 · evening · 19 Dec" without saying it waited for the evening reading (the typed
+// reading had gone to the morning). The row now names the reading it waits for.
 test('a photo whose reading is not typed yet says which reading it waits for @regression', async ({ page, guard }) => {
   await open(page, guard, {});
   await page.evaluate((f) => pqAdd({ area: 'ar-none', slot: 'pm', th: '', date: '2026-11-11', fromId: '', file: f }), FILE);
@@ -62,7 +62,7 @@ test('each waiting photo is named by room, morning or evening and day; Open goes
   await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'pm', th: '', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
   const one = page.locator('#hub-outbox [data-outbox-photo]');
   await expect(one).toHaveCount(1);
-  await expect(one.locator('span')).toHaveText(room.code + ' \u00b7 ' + await page.evaluate(() => dmyShort('2026-11-11')) + ': waiting for pm');   // names the reading it waits for (19 Dec 2026)
+  await expect(one.locator('span')).toHaveText(room.code + ' \u00b7 ' + await page.evaluate(() => dmyShort('2026-11-11')) + ': waiting for pm');   // names the reading it waits for
   await page.evaluate(() => go('areas'));
   await one.getByRole('button', { name: 'Open' }).click();
   await expect.poll(() => page.evaluate(() => [SHOWN, CD._roundDate])).toEqual(['round', '2026-11-11']);

@@ -3,7 +3,7 @@
  * (17 Dec 2026, moved out of index.html). BLDTempAmend(msgEl, areaId, slot, th, have, date). It uses the page's own helpers
  * (temp1dp, sinkSend, ROUND, keptRow, showSave and the rest) by name. Why is optional; quick reasons fill it; a refusal
  * is shown at the button with the Why box marked; a saved amendment says what changed ("Amended: max 19.0 \u2192 19.3 at 11:20").
- * 19 Dec 2026 (owner, "go as recommended"): only the save script's "saved" closes the form to ✓ Saved, what changed, the reason,
+ * Only the save script's "saved" closes the form to ✓ Saved, what changed, the reason,
  * any photo_note, then Amend again; kept on the device or refused leaves it open. Cancel closes it with nothing sent. The form's
  * own styles live here, not in index.html.
  */
@@ -17,7 +17,7 @@ window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
  var was=Array.prototype.slice.call(msgEl.childNodes);   /* the line as it was, for Cancel */
  var box=document.createElement('span'); box.className='tcorr-form'; msgEl.classList.add('tmsg-amend');
  var mk=function(cls,label,val){ var i=document.createElement('input'); i.className=cls; i.setAttribute('aria-label',label); i.value=val==null?'':String(val); if(cls!=='tc-why'){ i.inputMode='decimal'; i.size=5; } return i; };
- var multi=roundThermos(areaId,date).length>1, tk=roundKey(date,areaId)+'__'+slot+(multi?'@'+th:''), ov=Object.assign({},TOVER[tk]||{});   /* a number typed over the saved reading opens here (owner 19 Dec 2026) */
+ var multi=roundThermos(areaId,date).length>1, tk=roundKey(date,areaId)+'__'+slot+(multi?'@'+th:''), ov=Object.assign({},TOVER[tk]||{});   /* a number typed over the saved reading opens here */
  ['min','max'].forEach(function(w){ var b=document.querySelector('.t'+w+'[data-area="'+areaId+'"][data-slot="'+slot+'"]'+(multi&&th?'[data-th="'+th+'"]':'')), f=b&&b===document.activeElement, v=f&&String(b.value).trim(), hv=String(have[w]==null?'':have[w]).trim(); if(v&&(hv===''||+v!==+hv)) ov[w]=v; else if(f&&b._typed){ delete ov[w]; if(TOVER[tk]) delete TOVER[tk][w]; } });   /* still in the box, not yet left */
  var mn=mk('tc-min','Amended lowest',d1(ov.min!=null?ov.min:have.min)), mx=mk('tc-max','Amended highest',d1(ov.max!=null?ov.max:have.max)), why=mk('tc-why','Why it is wrong','');
  var ref=document.createElement('span'); ref.className='mut tc-ref'; ref.textContent='Saved: '+(have.min||'?')+'\u2013'+(have.max||'?');
@@ -37,10 +37,10 @@ window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
  msgEl.textContent=''; msgEl.appendChild(box); mn.focus();
  go.addEventListener('click',async function(){
   var a=temp1dp(mn.value), z=temp1dp(mx.value), reason=why.value.trim();
-  mn.classList.remove('bad'); mx.classList.remove('bad'); note.textContent='';   /* refused here: loud, at the box to change (owner 19 Dec 2026, live: max under min went unseen) */
+  mn.classList.remove('bad'); mx.classList.remove('bad'); note.textContent='';   /* refused here: loud, at the box to change */
   if(!a.ok||!z.ok||a.val===''||z.val===''){ note.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; var nb=!a.ok||a.val===''?mn:mx; nb.classList.add('bad'); nb.focus(); return; }
   if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ note.textContent=window.BLDTempPair.message; mx.classList.add('bad'); mx.focus(); return; }
-  go.disabled=true; no.disabled=true; why.classList.remove('bad'); out.textContent='sending\u2026';   /* Why is optional (the owner 17 Dec 2026): nothing is refused here for it */
+  go.disabled=true; no.disabled=true; why.classList.remove('bad'); out.textContent='sending\u2026';   /* Why is optional: nothing is refused here for it */
   var f={area_id:areaId,min_c:a.val,max_c:z.val,period_start:isoAt(date,slot==='am'?'00':'12')}; if(th) f.thermometer_id=th;
   var r=await sinkSend({table:'area_reading',action:'correct',corrects_id:have.id,reason:reason,fields:f,request_id:sinkRid()});
   if(r.ok&&r.result&&r.result.status==='saved'){   /* the owner's own correction saves direct (owner 29 Nov 2026): replace it in place */

@@ -1,7 +1,7 @@
 // The Round never shows a number that was not saved (the owner 17 Dec 2026, room H5): "19" typed on the way to "19.3"
 // was saved as 19.0, then the box showed 19.3 under "Saved". Now a whole number is not saved (1 decimal place, as the
 // thermometer shows), and once a reading is saved its boxes show the saved numbers; a typed change is put back and the
-// line says it was not used (19 Dec 2026: never "Not saved" and "Saved" at once). Invented rooms; pretend save script.
+// line says it was not used. Invented rooms; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
 

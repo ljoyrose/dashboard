@@ -1,4 +1,4 @@
-// A number typed over a SAVED Round reading (the owner 19 Dec 2026, live: AM saved 0.1 / 0.2, then 12.6 typed straight into
+// A number typed over a SAVED Round reading (AM saved 0.1 / 0.2, then 12.6 typed straight into
 // the min box): the box went blank and red, hiding the saved reading, and the line said "Not saved: 12.6. Saved. Amend to
 // correct it" (Not saved and Saved at once). Now the box shows the saved number again, the line says plainly that the typed
 // number was not used because the reading is already saved, and Amend opens with the typed number ready, the saved
@@ -81,7 +81,7 @@ test("Amend shows on every saved slot: one saved just now on this page, and whil
   await expect(r.msg.locator('.tc-min'), "am's form is still open").toBeVisible();
 });
 
-// Review findings on #1532 (19 Dec 2026).
+// Edge cases: typed-over numbers and Amend.
 test('Amend tapped straight after typing over a saved box (no leaving the box first) opens the form @regression', async ({ page, guard }) => {
   const { r } = await savedRound(page, guard, 780);
   await r.mn.fill('12.6');   // still in the box

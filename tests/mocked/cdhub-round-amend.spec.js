@@ -103,7 +103,7 @@ test('Amend with max under min is refused in plain words and sends nothing', asy
   await r.msg.locator('.tc-max').fill('9.0');
   await r.msg.locator('.tc-why').fill('misread');
   await r.msg.getByRole('button', { name: 'Send amendment' }).click();
-  await expect(r.msg.locator('.tc-note')).toHaveText(await page.evaluate(() => window.BLDTempPair.message));   // in the line kept under Min and Max (19 Dec 2026)
+  await expect(r.msg.locator('.tc-note')).toHaveText(await page.evaluate(() => window.BLDTempPair.message));   // in the line kept under Min and Max
   expect(sent.filter((b) => b.action === 'correct')).toHaveLength(0);
 });
 
