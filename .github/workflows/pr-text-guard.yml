@@ -1,0 +1,33 @@
+name: PR text guard
+# This repo is PUBLIC, and so is every PR title and description. Fails a PR whose title or description holds a
+# denylisted term, an email, a Drive id, a phone number, an @name, words about people or decisions, or more than
+# 3 lines above "Notes: see PR ledger row." (rules: tools/privacy-guard/pr_text_guard.py). Runs again on every edit.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-text-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-text:
+    name: PR text guard (public repo)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Self-test (fake terms only)
+        run: python3 tools/privacy-guard/test_pr_text_guard.py
+
+      - name: Check the PR title and description
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+        run: python3 tools/privacy-guard/pr_text_guard.py
