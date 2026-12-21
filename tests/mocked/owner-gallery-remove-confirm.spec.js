@@ -1,5 +1,5 @@
-// Removed only when the save script said so (the owner 17 Dec 2026: "an app will have a bug reported if it says saved without
-// actually saving"). Gallery Remove selected counts the confirmed removals; a refused one comes back on screen, named. The
+// Removed only when the save script said so: saying saved without a saved answer is a bug. Gallery Remove selected counts
+// the confirmed removals; a refused one comes back on screen, named. The
 // photo editor's Remove says "Photo removed" only when the removal was saved. Invented rows only; pretend save script.
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');

@@ -1,7 +1,7 @@
 /*!
- * Photo saves loaded on first use (17 Dec 2026): Remove selected and Sort photos in a dog's Photos. Uses the hub page's own helpers and
+ * Photo saves loaded on first use: Remove selected and Sort photos in a dog's Photos. Uses the hub page's own helpers and
  * copy of the rows (T, sinkSend, saveState, linkEndKeep, clearCardPhoto, gallerySync). No names in here.
- * Removed only when the save script said so (the owner 17 Dec 2026); a refused one comes back, named; a card change is
+ * Removed only when the save script said so; a refused one comes back, named; a card change is
  * confirmed step by step (clearCardPhoto) and said as it stands: removed, waiting to send, or not taken off the card.
  */
 /* exported galleryBulkRemove, galPhotoName, photoSortOpen, photoSortClose, PHOTO_SORT */
@@ -24,7 +24,7 @@ function galleryBulkRemove(dog){
  gallerySync(dog);
  var msg=g.querySelector('[data-gal-msg]'); if(msg) msg.textContent=ends.length+' saving';
  function say(t){ var box=galBox(dog), m=box&&box.querySelector('[data-gal-msg]'); if(m) m.textContent=t; GAL_MSG[dog]=t; }
- /* the owner 17 Dec 2026: Removed only when the save script said so; a refused one comes back, named */
+ /* Removed only when the save script said so; a refused one comes back, named */
  function done(res){ var ok=0, wait=0, no=[], card=[];
   ends.forEach(function(e,i){ var j=res[i], b=by[e.id];
    var st=saveState(j); if(st==='saved') ok++; else if(st==='kept') wait++;
@@ -91,7 +91,7 @@ function photoSortRemove(){
  var q=photoSortQueue('link_end',{id:item.link_id, to_date:to, reason:GAL_REMOVED}), e={type:'remove', item:item, index:S.i, q:q, S:S};
  S.stack.push(e);
  S.list.splice(S.i,1); if(S.i>=S.list.length) S.i=Math.max(0,S.list.length-1); photoSortPaint();
- q.p.then(function(j){ if(sortOk(j,e,'Not removed')) return;   /* refused: it comes back (17 Dec 2026) */
+ q.p.then(function(j){ if(sortOk(j,e,'Not removed')) return;   /* refused: it comes back */
   linkEndDrop(item.link_id); var r=sortRow(item.link_id); if(r&&r._local){ r.to_date=r.end_reason=''; delete r._local; }
   var C=sortNow(S.dog); if(!C) return gallerySync(S.dog);
   if(!C.list.some(function(x){ return x.id===item.id; })) C.list.splice(Math.min(e.index,C.list.length),0,item); photoSortPaint(); });

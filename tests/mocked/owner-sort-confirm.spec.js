@@ -1,5 +1,5 @@
-// Sort photos: Remove and Make main are done only when the save script said so (the owner 17 Dec 2026: "an app will have a
-// bug reported if it says saved without actually saving"). A refused Remove puts the photo back in the sort list; a refused
+// Sort photos: Remove and Make main are done only when the save script said so; saying saved without a saved answer is a
+// bug. A refused Remove puts the photo back in the sort list; a refused
 // Make main puts the old main back; the sort note names the photo. Invented rows only; pretend save script.
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');

@@ -910,7 +910,7 @@ body:not(:has(#nav:not([hidden]):not(.hidden):not(:empty))) #hub-outbox{bottom:c
 }());
 
 var FOLDER=window.DASH_CONFIG.cdhub.folderId;
-/* DEMO (owner 22 Nov 2026): ?demo=1 on this owner page reads ONLY the demo folder, never the live folder or the save script;
+/* DEMO: ?demo=1 on this owner page reads ONLY the demo folder, never the live folder or the save script;
    every non-GET, save-script or Sheets request is refused; no device copy; a DEMO banner on screen and in print; exports
    carry DEMO. Only this page reads ?demo (never the inspector, guest or staff pages). */
 var DEMO=/(?:^|&)demo=1(?:&|$)/.test(String(location.search||'').replace(/^\?/,'')) && !!window.DASH_CONFIG.cdhub.demoFolderId;
@@ -1294,7 +1294,7 @@ async function listFolder(){
   }while(pt);
   return files;
 }
-/* TOO BIG TO EXPORT (owner 29 Nov 2026): Drive exports a Sheet as CSV only up to 10 MB (about 50,000 job log rows); past
+/* TOO BIG TO EXPORT: Drive exports a Sheet as CSV only up to 10 MB (about 50,000 job log rows); past
    that the hub stopped. A Sheet too big to export is read through the Sheets API in blocks of SHEET_BLOCK rows, no CSV kept. */
 var SHEET_BLOCK=10000;
 function exportTooBig(e){ return !!(e&&e.status===403&&(/exportSizeLimitExceeded/i.test(e.reason||'')||/too large to be exported/i.test(e.message||''))); }
@@ -3416,7 +3416,7 @@ async function saveMed(evt,dogId,nameSlug,form){
  if(form.batch&&form.batch.value.trim()) fields.batch=form.batch.value.trim();
  if(form.use_by&&form.use_by.value) fields.batch_use_by=form.use_by.value;
  if(fields.batch_use_by&&fields.given_on&&fields.given_on>fields.batch_use_by){ showSave(msg,'Not saved: that batch was past its use-by on that day. Use another batch.'); return false; }   /* owner decision c: refused, not only warned */
- /* SAME SAVE PATH AS TEMPERATURES (owner 1 Dec 2026): a dose goes through the hub outbox (kept on the phone, resent with the same
+ /* SAME SAVE PATH AS TEMPERATURES: a dose goes through the hub outbox (kept on the phone, resent with the same
     request id until answered, one row under the script's lock). While TABLE_ON_dispense is off, or the script predates the
     medicines table, it answers at once and the old direct write below is used. */
  if(!SINK_RE.test(sinkGet(SINK_URL_KEY))) await saveUrlLoad();
@@ -4077,7 +4077,7 @@ function friendFill(box){ var sel=box&&box.querySelector('[data-friend-pick]'); 
  (CD.dogs||[]).filter(function(o){ return o.id!==id&&(typeof BLDDue==='undefined'||!BLDDue.onSite||BLDDue.onSite(o,occ,st,day,rules)); }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }).forEach(function(o){ var op=document.createElement('option'); op.value=o.id; op.textContent=o.name||o.id; sel.appendChild(op); }); }
 document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendFill(t); },true);
 function friendReopen(id,text){ FRIEND_OPEN[id]=1; drawDogs(); var box=document.querySelector('details.friends[data-dog="'+CSS.escape(id)+'"]'), b=box&&box.querySelector('[data-friend-msg]'); friendFill(box); if(b&&text) b.innerHTML=saveHtml(text); }
-/* Play groups (owner 29 Nov 2026): a BLD-group row; a dog is in it through an open BLD-links row (role member_of, subject ->
+/* Play groups: a BLD-group row; a dog is in it through an open BLD-links row (role member_of, subject ->
    group; the rows dog jobs read for only_groups), in several groups if need be. The card says "Play groups: 2, 6"; Set members
    saves only the differences (link_add / link_end). Nothing is deleted: a removal ends the link today. */
 var PG={open:'',msg:''};
@@ -4236,7 +4236,7 @@ document.addEventListener('click',function(ev){
    end reason marks it removed and photos.js treats it as ended straight away. */
 var GAL_REMOVED='Removed from gallery', GAL_EDIT='Removed in gallery edit', GAL_PICK={};
 /* Take a removed photo off the dog card: end any other open link to the same file, and clear the old photo cell when it is that file. */
-/* A card photo change waiting for its kept link ends (17 Dec 2026): sent once every one of them is saved, never if one is refused.
+/* A card photo change waiting for its kept link ends: sent once every one of them is saved, never if one is refused.
    Kept on this device (CARD_AFTER) so a reload does not lose it. */
 var CARD_AFTER='cdhub.card.after';
 function cardAfter(dog,o){ var m; try{ m=JSON.parse(localStorage.getItem(CARD_AFTER)||'{}'); if(dog) m[dog]=o; localStorage.setItem(CARD_AFTER,JSON.stringify(m)); }catch(e){ m={}; } return m; }
@@ -4271,9 +4271,9 @@ var GAL_MSG={}, GAL_KEEP={};   /* each dog's last gallery message, drawn back in
    GAL_KEEP: a Photos box kept, even empty, from a Remove until closed, unless all was done, so its answer is seen */
 /* one save answer: saved (or already in the records, or that link already ended), kept on this device, or refused */
 function saveState(j){ return j&&((j.ok&&j.result&&j.result.status==='saved')||j.code==='DUPLICATE'||hubAlreadyEnded(j))?'saved':j&&j.kept?'kept':'refused'; }
-/* the owner 22 Nov 2026 (a removed photo came back): a read that started before a save could land after it and put the old
+/* A removed photo must not come back: a read that started before a save could land after it and put the old
    link row back. A saved removal is kept on this phone and laid over every read until a live read shows the row ended (two
-   days at most). Only this page's copy changes; a refused removal is not kept (17 Dec 2026). */
+   days at most). Only this page's copy changes; a refused removal is not kept. */
 var LINK_ENDS_KEY='cdhub.link.ends';
 function linkEndsGet(){ try{ var o=JSON.parse(localStorage.getItem(LINK_ENDS_KEY)||'{}'); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
 function linkEndsSet(o){ try{ if(Object.keys(o).length) localStorage.setItem(LINK_ENDS_KEY,JSON.stringify(o)); else localStorage.removeItem(LINK_ENDS_KEY); }catch(e){ /* private window: this visit still shows it */ } }
@@ -4519,7 +4519,7 @@ document.addEventListener('click',async function(ev){
  var again=galBox(dog,tb);
  if(again){ again.open=true; var m2=again.querySelector('[data-gal-msg]'); if(m2) m2.textContent='\u2713 Saved'; }
 });
-/* ✎ Crop or adjust a saved photo (owner 17 Nov 2026): the Take/Upload crop tool opens on the saved picture (Drive, this
+/* ✎ Crop or adjust a saved photo: the Take/Upload crop tool opens on the saved picture (Drive, this
    sign-in); the edit is a NEW file (file_add), the original never changed or deleted. In the gallery the old link ends
    ("Replaced by edited copy") and the copy takes its place; if it was main, or from the card's Edit photo, it becomes main. */
 var GAL_EDITED='Replaced by edited copy';
@@ -6461,7 +6461,7 @@ function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:f
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
    gave up with "Someone else is saving right now"). The time limit starts when a save is sent, not while it waits. */
 var sinkWaiting=0, sinkNoMany=false;
-/* LIST SAVES THE PHONE OUTLASTS (owner 30 Nov 2026): the script writes a list about 8 s a row, so a list of 20 outlasted the
+/* LIST SAVES THE PHONE OUTLASTS: the script writes a list about 8 s a row, so a list of 20 outlasted the
    phone's wait and was kept as "not sent" though saved. A list is at most SINK_MANY_MAX rows; the phone waits 150 s plus
    SINK_WAIT_PER_ROW a row. */
 var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
@@ -6470,7 +6470,7 @@ var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
 var SINK_WAIT_PER_KB=40;
 function sinkWaitMs(body){ var d=body&&body.fields&&body.fields.data_base64;
  return SINK_WAIT_BASE+(body&&Array.isArray(body.items)?body.items.length*SINK_WAIT_PER_ROW:0)+(typeof d==='string'?Math.ceil(d.length/1024)*SINK_WAIT_PER_KB:0); }
-/* TWO LANES (owner 30 Nov 2026): temperature readings go in one lane, everything else (Present, a job, a move) in the
+/* TWO LANES: temperature readings go in one lane, everything else (Present, a job, a move) in the
    other; each sends one request at a time and waits only for its own. A save that meets the other lane's write is answered
    BUSY and sent again by itself (sinkFetchBusy). */
 var SINK_LANES={hot:{q:[],line:[],sending:[],pumping:false},cold:{q:[],line:[],sending:[],pumping:false},bulk:{q:[],line:[],sending:[],pumping:false}};
@@ -6552,7 +6552,7 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
   .then(function(res){ clearTimeout(tm); gone(); return res.json().then(function(j){ if(j&&j.ok) freshAfterSave(body); return j; }).catch(function(){ return {ok:false,code:'BAD_ANSWER',message:'The save script did not answer properly (signed out of Google, or the address is wrong). Nothing is known to be saved.'}; }); },
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.':'no connection. Try again.'}; }); }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
-/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) when pressed and leaves only when
+/* NEVER LOSE AN ENTRY: every save is kept on this device (cdhub.outbox) when pressed and leaves only when
    the script answers; unanswered, it is resent with the SAME request id (ids remembered 6 h): soon after opening, every minute
    while any wait, when signal returns or the page is shown, and on Send now; after 5 h not by itself. A refusal stays as Not
    saved. Code and token are never kept. */
@@ -6703,7 +6703,7 @@ setInterval(hubQuietRenew,60000);
 /* One read through the save script for the check before a resend: {ok, rows, truncated}. Reads never wait for saves. */
 function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
  return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
-/* OLD ENTRIES CHECKED, NOT SENT (owner 30 Nov 2026): an entry kept over 5 hours is never sent by itself; on the automatic
+/* OLD ENTRIES CHECKED, NOT SENT: an entry kept over 5 hours is never sent by itself; on the automatic
    sends (at most every 10 minutes) one that can be looked up (a temperature, a daily check) is looked for in the records.
    Found = saved, it leaves the box. Not found or not checked = it stays; only Send (checking again first) sends it. */
 var HUB_OLD_EVERY=10*60000, hubOldAt=0;
@@ -7225,14 +7225,14 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'\u2713 Photo kept with the reading.',
   onKept:function(){ if(!pqFor(areaId,slot,th||'',date)) return; var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent='Photo waiting to send. It is kept on this phone and sent when there is signal.'; } }});
 }
-/* Read and keep on the Round (owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading offers Take or Choose
+/* Read and keep on the Round: while job.temps_keep_photo is on, Photo on a reading offers Take or Choose
    photo; the picture is read for MIN and MAX (staff Temps' reader) into the boxes for the person to check; Save sends the
    reading, then Keep photo (file_add + link_add evidence) keeps the picture only if selected (spot checks). */
 var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
    (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
-/* PHOTO OUTBOX (owner 1 Dec 2026): a Round proof photo goes to this phone's IndexedDB first (too big for the localStorage
+/* PHOTO OUTBOX: a Round proof photo goes to this phone's IndexedDB first (too big for the localStorage
    outbox; never in memory only, so closing or reloading cannot lose it), then file_add + link_add evidence to the reading;
    retried each minute and when the signal returns ("Photo waiting to send" until linked). The reading saves first and never
    waits for the photo. Same request ids each time, so a repeat is answered from the script's cache (6 h). */
@@ -8065,7 +8065,7 @@ function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
-/* Kept temperature photos for an inspector (owner 30 Nov 2026): shown only once the reading is confirmed as matching it AND
+/* Kept temperature photos for an inspector: shown only once the reading is confirmed as matching it AND
    the owner approves it as viewable; both are link rows (who, when); Withdraw ends the approval. Rules in photo-review.js;
    gate kinds are rule rows link_kind.evidence_checked and link_kind.inspector_view; the script refuses either save without them. */
 function prOpts(){ return {links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:T['BLD-area_reading.csv']||[],day:todayISO(),areaName:function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; }}; }
@@ -8655,7 +8655,7 @@ function compStateHtml(iso){ var c=compCredentials(iso), n={ok:0,soon:0,late:0,n
      +(x.sop?'<br><span class="mut">'+esc(x.sop)+'</span>':'')+(x.src&&hideSource(x.src)?'<br><span class="mut">'+esc(hideSource(x.src))+'</span>':'')+'</li>'; }).join('')+'</ul>'; }).join('')
    +compCredAddHtml();
  return compFold('compState','state','Requirements'+cntPill(n.late,n.late?'need':''),body); }
-/* ADD FORMS (29 Nov 2026): an inspection, a finding, a requirement (licence, certificate, service) and a renewal are new rows
+/* ADD FORMS: an inspection, a finding, a requirement (licence, certificate, service) and a renewal are new rows
    (the script's inspection, finding, credential, credential_version specs; owner only, each off until its switch is on). After a
    save the proof offer (Take / Choose photo or PDF / Skip) keeps the report with the row. Nothing changed or removed here. */
 var COMP_ADD={
