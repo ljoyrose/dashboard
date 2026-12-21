@@ -155,7 +155,7 @@
 
   /**
    * Whether one access row counts. A row whose to_date is before its from_date was voided (it never applied; OV12 18 Nov
-   * 2026, 3A.1/2) and never counts. With a date, the row must also be in force that day (inForce: started, not ended).
+   * 2026, Area 1) and never counts. With a date, the row must also be in force that day (inForce: started, not ended).
    */
   function accessRowCounts(r, date) {
     var f = ymd(r && r.from_date), t = ymd(r && r.to_date);
@@ -288,7 +288,7 @@
     }
     if (!o.access) res.notes.push('The flap is not set for this room, so the stricter limit is used.');
     if (o.access && derivedFor.indexOf(String(o.access).toLowerCase()) >= 0) res.notes.push('Limits for ' + o.access + ' access worked out from the room size (' + o.m2 + ' m²) and the space rules.');
-    // (3A.1/2) the flap was set to one way but the limits are only recorded for the other. Say so.
+    // (Area 1) the flap was set to one way but the limits are only recorded for the other. Say so.
     else if (!rows.some(function (r) { return String(r.access_type).toLowerCase() === String(o.access).toLowerCase(); })) {
       var have = rows.map(function (r) { return String(r.access_type).toLowerCase(); }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
       res.notes.push('The flap is set to ' + o.access + ' access, but this room only has limits for ' + have.join(' and ') + ' access.');

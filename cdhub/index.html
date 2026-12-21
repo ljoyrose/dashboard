@@ -6211,7 +6211,7 @@ function foldAreaReadings(rows){
   var cur=ROUND[k]||(ROUND[k]={areaId:r.area_id,date:at.slice(0,10),subjects:null,access:''});
   var sl=isNaN(hr)||hr<12?'am':'pm', v={min:r.min_c,max:r.max_c,spot:r.spot_c,at:r.taken_at||'',empty:roomEmpty(r),id:r.id||''};
   cur['t_'+sl]=v;
-  if(r.thermometer_id) cur['t_'+sl+'@'+r.thermometer_id]=v;   /* a room with two thermometers (H5/6) keeps one reading each */
+  if(r.thermometer_id) cur['t_'+sl+'@'+r.thermometer_id]=v;   /* a room with two thermometers (Area 2) keeps one reading each */
  });
  Object.keys(ROUND).forEach(function(k){ if(ROUND[k].subjects===null) delete ROUND[k].subjects; });
 }
@@ -6252,7 +6252,7 @@ function unplacedWhy(d,date){
  return {from:aid,text:'in '+code+(why?' ('+why+')':'')};
 }
 /* The round's temperature lines (OV11 15 Nov 2026): one line per thermometer needed that day (BLD-thermometer +
-   need rows), so a room with two (H5/6) keeps a reading each and every save names its thermometer_id. A room with
+   need rows), so a room with two (Area 2) keeps a reading each and every save names its thermometer_id. A room with
    one thermometer keeps its single line; a room with none (no rows yet) saves by room as before. */
 function roundThermos(aid,date){ var all=T['BLD-thermometer.csv']||[];
  if(!window.BLDThermometer||!all.length) return [];
@@ -7330,7 +7330,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'); return; }
  if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
  if(t.busy) return; t.busy=true;
- var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): H5 and H6 apart */
+ var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): T1 and T2 apart */
  var rid=sinkRid(),eb=tGo(msgEl,rid);   /* a kept reading delivered later updates this line */
  var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  t.busy=!!r.kept;   /* kept on the phone: typing it again would send a second reading */
@@ -7567,8 +7567,8 @@ document.addEventListener('change',function(ev){
    roundProof(area,slot,th,date,res.photo,1);   /* kept at once, sent once the reading saves; an offer from a save meanwhile goes */
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
-   /* NOT READ, STILL KEPT (the owner 2 Dec 2026, room H6: the reader failed, the screen filled with its log, and the photo
-      was lost when she typed the numbers). The photo goes into the photo outbox at once, kept on this phone: it waits for
+   /* NOT READ, STILL KEPT (case: the reader failed, the screen filled with its log, and the photo was lost when the
+      numbers were typed). The photo goes into the photo outbox at once, kept on this phone: it waits for
       this slot's reading and is sent and linked as proof the moment that reading saves (pqRun), with no extra tap. One plain
       line, at most two tips; what the reader tried is in a closed "Details for support" fold and the console. */
    if(!res.read){
@@ -7625,7 +7625,7 @@ async function roundAddLitter(areaId,litterId,msgEl){
  for(var i=0;i<ids.length;i++){ tSay(msgEl,'saving '+(i+1)+' of '+ids.length+'\u2026');
   var r=await sinkPost('occupancy',{subject_id:ids[i],area_id:areaId});
   if(r.ok&&r.result&&r.result.status==='saved'||r.code==='DUPLICATE'){ ok++; var d=CD._byId[ids[i]]; if(d) d.area_id=areaId; }
-  else { bad=sinkMsg(r); if(r.kept&&ids[i+1]) bad+='; '+(ids.length-i-1)+' not moved: move again once sent'; break; } }   /* H6: never queued behind another move */
+  else { bad=sinkMsg(r); if(r.kept&&ids[i+1]) bad+='; '+(ids.length-i-1)+' not moved: move again once sent'; break; } }   /* never queued behind another move */
  var date=(CD._roundDate||todayISO()), k=roundKey(date,areaId), cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
  cur.subjects=CD.dogs.filter(function(x){ return x.area_id===areaId; }).map(function(x){ return x.id; });
  CD._roundMsg={area:areaId,text:ok+' moved'+(bad?'; stopped: '+bad:' \u2713')};
@@ -7947,7 +7947,7 @@ function sopCardHtml(r){
 /* One check_log save, the same fields as a tap on The Board → Jobs. The queue keeps the request id, so a retry does not save twice. */
 var SAVE_MEM={};
 function saveMem(key,sig){ var m=SAVE_MEM[key]; if(!m||m.sig!==sig) m=SAVE_MEM[key]={sig:sig,rids:[],from:0}; return m; }
-function bldRest(f){ return BLDLazy.load(['keep-rest.js']).then(function(){ return f(BLDKeepRest); },function(){ return '; the rest not kept: try again once sent'; }); }   /* H6 */
+function bldRest(f){ return BLDLazy.load(['keep-rest.js']).then(function(){ return f(BLDKeepRest); },function(){ return '; the rest not kept: try again once sent'; }); }
 function pushCheckLog(logs, fields, res){ var n0=logs.length; pushCheckLog0(logs, fields, res);
  if(res&&res.status==='queued') for(var i=n0;i<logs.length;i++) logs[i]._queued=1; }   /* waiting for the owner's approval: shown here, not yet in the records (job evidence waits for the real row) */
 function pushCheckLog0(logs, fields, res){

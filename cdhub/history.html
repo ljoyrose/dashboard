@@ -699,7 +699,7 @@ function needStart(aid){
     if(r.need_type==='reading.temperature'&&r.target_table==='thermometer'&&ids[r.target_id]&&f&&(!start||f<start)) start=f; });
   return start||FIRST_DAY;
 }
-/* A line is a unit: the room, or, for a room with two or more thermometers (H5/6: H5 and H6), "room|thermometer"
+/* A line is a unit: the room, or, for a room with two or more thermometers (Area 2: T1 and T2), "room|thermometer"
    (the owner 11 Nov 2026: each reading shown in the room by thermometer name). A reading names its thermometer
    (thermometer_id); an older one with none counts for the room's only thermometer, or stays on a room line. */
 function roomThermos(aid){ return THERMOS.filter(function(t){ return t.area_id===aid; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||''),'en',{numeric:true}); }); }

@@ -81,7 +81,7 @@ var TABLES = {
       // as non-compliant. A reading is optional then (staff may still read it: a dog may move in later), but both
       // min and max or neither. in_range / compliant stay blank for a room-empty row (3 Dec 2026: other rows are judged).
       room_empty:          { type: 'enum', values: ['yes'] },
-      // Report 11 Nov 2026: "room H5/6 has 2 named thermometers". Optional: blank = one reading per room per slot, as before.
+      // A room can have more than one named thermometer. Optional: blank = one reading per room per slot, as before.
       thermometer_id:      { type: 'ref', lookup: 'thermometer' }
     },
     // duplicate guard: same tenant + same area + same thermometer (blank = none named) + same period (morning/afternoon
