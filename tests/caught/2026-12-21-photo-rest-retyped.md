@@ -1,0 +1,1 @@
+| 21 Dec 2026 | Claude review of #1552: All the rest look right checked a card whose Min was just retyped (against the old number), and cards hidden by a filter | "@regression All the rest look right skips a card whose numbers were retyped, and is not offered under a filter that hides those cards" (tests/mocked/cdhub-photo-review.spec.js) |

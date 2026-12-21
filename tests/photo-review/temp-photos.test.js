@@ -37,3 +37,12 @@ test('the screen opens on the newest round with a photo still to check', () => {
   assert.deepStrictEqual(V.start([{ state: 'checked', at: '2026-12-19T12:00:00Z' }, { state: 'unchecked', at: '2026-12-18T12:00:00+00:00' }], '2026-12-20', 9), { day: '2026-12-18', half: 'pm' });
   assert.deepStrictEqual(V.start([], '2026-12-20', 14), { day: '2026-12-20', half: 'pm' });
 });
+
+test('@regression a second photo of one reading, or a photo of a reading that is not the card\'s, gets a card of its own', () => {
+  const readings = [rd('r1', 'a1', '2026-12-19T00:00:00Z', '18.0', '22.0', '', { taken_at: '2026-12-19T09:00:00Z' }), rd('r0', 'a1', '2026-12-19T00:00:00Z', '18.1', '22.1', 'tx', { taken_at: '2026-12-19T08:00:00Z' })];
+  const two = Object.assign(item('r1'), { file: 'f-r1b', drive: 'd-r1b' });
+  const v = V.build({ items: [item('r1'), two, item('r0')], readings, places: places.slice(0, 1), day: '2026-12-19', half: 'am' });
+  const shown = v.cards.filter((c) => c.item).map((c) => c.item.reading + '|' + c.item.file).sort();
+  assert.deepStrictEqual(shown, ['r0|f-r0', 'r1|f-r1', 'r1|f-r1b']);
+  assert.strictEqual(v.counts.photos, 3);
+});

@@ -39,7 +39,7 @@
   function typed(r) { return !!r && (num(r.min_c) !== null || num(r.max_c) !== null); }
 
   /** The screen's state: day, half (am|pm), filter. Kept while the page is open. */
-  var S = { day: '', half: '', filter: 'all' }, FAIL = {};
+  var S = { day: '', half: '', filter: 'all' }, FAIL = {}, SEEN = {}, BUSY = 0;   /* SEEN: photos that loaded here; BUSY: a save is on its way */
 
   /** In-force readings (not replaced by a correction) keyed by card, for one day and half. */
   function roundReadings(readings, cardOf, day, half) {
@@ -73,12 +73,33 @@
     });
     var now = roundReadings(o.readings, cardOf, day, half);
     var prev = half === 'pm' ? roundReadings(o.readings, cardOf, day, 'am') : roundReadings(o.readings, cardOf, addDay(day, -1), 'pm');
-    var photo = {};
-    (o.items || []).forEach(function (x) { if (x.state !== 'amended' && !photo[x.reading]) photo[x.reading] = x; });
     Object.keys(now).forEach(function (k) { if (!byKey[k]) { var r = now[k]; add(t(r.area_id), o.areaName ? o.areaName(t(r.area_id)) : t(r.area_id), t(r.thermometer_id), t(r.thermometer_id)); } });
+    /* Every kept photo of this round has a card; none is dropped (review 21 Dec 2026). A photo whose reading was amended
+       (the Round's Amend keeps the old row) shows on the reading in force, marked via, so Matches links it there first.
+       A second photo, or a photo on a reading that is not the card's, gets a card of its own. */
+    var rid = {}, next = {}, own = {}, mine = [];
+    (o.readings || []).forEach(function (r) { rid[t(r.id)] = r; if (t(r.corrects_id)) next[t(r.corrects_id)] = t(r.id); });
+    (o.items || []).forEach(function (x) { if (x.state !== 'amended') own[x.reading + '|' + x.file] = 1; });
+    (o.items || []).forEach(function (x) {
+      var y = x;
+      if (x.state === 'amended') {
+        var cur = x.reading; for (var i = 0; i < 20 && next[cur]; i++) cur = next[cur];
+        if (cur === x.reading || !rid[cur] || own[cur + '|' + x.file]) return;
+        y = Object.assign({}, x, { reading: cur, via: x.reading, amended: '', state: 'unchecked', checked: null, shown: null });
+        own[cur + '|' + x.file] = 1;
+      }
+      var r = rid[y.reading], at = r ? t(r.period_start) || t(r.taken_at) : '';
+      if (r && at.slice(0, 10) === day && halfOf(at) === half) mine.push({ y: y, r: r });
+    });
+    mine.forEach(function (m) {
+      var k = cardOf(t(m.r.area_id), t(m.r.thermometer_id)), c = byKey[k];
+      if (c && now[k] && t(now[k].id) === m.y.reading && !c._x) { c._x = m.y; return; }
+      var name = o.areaName ? o.areaName(t(m.r.area_id)) : (c ? c.areaName : t(m.r.area_id));
+      cards.push({ key: k + '|' + m.y.reading + '|' + m.y.file, area: t(m.r.area_id), areaName: c ? c.areaName : name, th: c ? c.th : '', thName: c ? c.thName : '', _r: m.r, _x: m.y });
+    });
     var counts = { all: cards.length, todo: 0, out: 0, noReading: 0, noPhoto: 0, photos: 0, checked: 0 };
     cards.forEach(function (c) {
-      var r = now[c.key] || null, x = r ? photo[t(r.id)] || null : null, empty = !!r && /^y/i.test(t(r.room_empty));
+      var r = c._r || now[c.key] || null, x = c._x || null, empty = !!r && /^y/i.test(t(r.room_empty));
       c.reading = r; c.item = x; c.empty = empty;
       c.min = r ? t(r.min_c) : ''; c.max = r ? t(r.max_c) : ''; c.by = r ? t(r.taken_by) : ''; c.at = r ? t(r.taken_at) : '';
       c.state = x ? x.state : 'none';
@@ -163,7 +184,7 @@
       var c = f[0] === 'all' ? n.all : n[f[0]];
       return '<button type="button" class="btn quiet" data-tp-filter="' + f[0] + '" aria-pressed="' + (S.filter === f[0]) + '">' + f[1] + ' ' + c + '</button>';
     }).join('') + '</div>';
-    var all = can && left ? '<p><button type="button" class="btn" data-tp-rest>All the rest look right</button> <span class="msg" role="status" data-tp-restmsg>' + e(FAIL._rest || '') + '</span></p>'
+    var all = can && left && (S.filter === 'all' || S.filter === 'todo') ? '<p><button type="button" class="btn" data-tp-rest>All the rest look right</button> <span class="msg" role="status" data-tp-restmsg>' + e(FAIL._rest || '') + '</span></p>'
       : (FAIL._rest ? '<p><span class="msg" role="status" data-tp-restmsg>' + e(FAIL._rest) + '</span></p>' : '');
     if (!(ctx.items || []).length) return top + '<p class="mut" data-pr-empty>No photos yet. <a class="cb" href="#/round">Open The round</a></p>';
     var grid = list.length ? '<div class="tpgrid">' + list.map(function (c) { return cardHtml(c, ctx, can); }).join('') + '</div>'
@@ -176,7 +197,7 @@
   /** Link the reading to its photo with a role; keeps the new row in the page's copy. */
   function linkAdd(ctx, x, role) {
     return ctx.sinkSend({ action: 'link_add', fields: { from_table: 'area_reading', from_id: x.reading, role: role, to_table: 'files', to_id: x.file, from_date: ctx.today, source: 'App, Temperature photos' }, request_id: ctx.sinkRid() }).then(function (k) {
-      if (!saved(k)) return { ok: false, msg: ctx.sinkMsg(k || {}) };
+      if (!saved(k)) return { ok: false, kept: !!(k && k.kept), msg: ctx.sinkMsg(k || {}) };
       var L = ctx.T['BLD-links.csv'] || (ctx.T['BLD-links.csv'] = []);
       L.push({ id: k.result.id || '', from_table: 'area_reading', from_id: x.reading, role: role, to_table: 'files', to_id: x.file, from_date: ctx.today, to_date: '', set_by: 'you', set_on: ctx.today });
       return { ok: true };
@@ -191,7 +212,7 @@
     var x = c.item, old = c.reading || {}, fl = { area_id: c.area, min_c: min, max_c: max, period_start: t(old.period_start) || x.at };
     if (t(old.thermometer_id)) fl.thermometer_id = t(old.thermometer_id);
     var r = await ctx.sinkSend({ table: 'area_reading', action: 'correct', corrects_id: x.reading, reason: 'Typed from the photo', fields: fl, request_id: ctx.sinkRid() });
-    if (!saved(r)) return { ok: false, msg: ctx.sinkMsg(r || {}) };
+    if (!saved(r)) return { ok: false, kept: !!(r && r.kept), msg: ctx.sinkMsg(r || {}) };
     var nid = r.result.id || '', R = ctx.T['BLD-area_reading.csv'] || (ctx.T['BLD-area_reading.csv'] = []);
     R.push(Object.assign({ id: nid, corrects_id: x.reading, taken_at: r.result.at || new Date().toISOString() }, fl));
     var nx = { reading: nid, file: x.file }, k1 = await linkAdd(ctx, nx, 'evidence'), k2 = k1.ok ? await linkAdd(ctx, nx, 'evidence_checked') : k1;
@@ -206,11 +227,13 @@
     if (!box) return;
     var ctx0 = getCtx();
     Array.prototype.forEach.call(box.querySelectorAll('img[data-pr-thumb]'), function (img) {
-      ctx0.photoFull(img.getAttribute('data-pr-thumb')).then(function (u) { if (u) img.src = u; else img.replaceWith(document.createTextNode('Photo')); });
+      var id = img.getAttribute('data-pr-thumb');
+      ctx0.photoFull(id).then(function (u) { if (u) { img.src = u; SEEN[id] = 1; } else img.replaceWith(document.createTextNode('Photo')); });
     });
     box.addEventListener('click', async function (ev) {
       var b = ev.target.closest && ev.target.closest('button'); if (!b || !box.contains(b)) return;
       var ctx = getCtx(), card = b.closest('[data-tp-key]');
+      if (BUSY && !b.hasAttribute('data-tp-big')) return;   /* one save at a time: no second save of the same photo */
       if (b.hasAttribute('data-tp-big')) { var big = card.classList.toggle('big'); b.setAttribute('aria-expanded', String(big)); b.setAttribute('aria-label', big ? 'Make photo small' : 'Enlarge photo'); return; }
       if (b.hasAttribute('data-tp-day')) { S.day = ctx.addDay(S.day, +b.getAttribute('data-tp-day')); FAIL = {}; ctx.redraw(); return; }
       if (b.hasAttribute('data-tp-half')) { S.half = b.getAttribute('data-tp-half'); FAIL = {}; ctx.redraw(); return; }
@@ -220,9 +243,19 @@
         var res = await ctx.turnOn(); if (res.ok) { ctx.redraw(); return; } om.textContent = res.msg; b.disabled = false; return;
       }
       if (b.hasAttribute('data-tp-rest')) {
-        var todo = rest(current(ctx)), rm = box.querySelector('[data-tp-restmsg]'), bad = 0, why = '';
-        b.disabled = true; rm.textContent = 'Saving\u2026'; FAIL = {};
-        for (var i = 0; i < todo.length; i++) { var k = await check(ctx, todo[i].item); if (!k.ok) { bad++; why = k.msg; FAIL[todo[i].key] = k.msg; } }
+        /* only cards on screen, whose photo loaded here and whose boxes still hold the saved numbers (review 21 Dec 2026) */
+        var drawn = {};
+        Array.prototype.forEach.call(box.querySelectorAll('[data-tp-key]'), function (el) {
+          var mn = el.querySelector('input.tp-min'), mx = el.querySelector('input.tp-max');
+          drawn[el.getAttribute('data-tp-key')] = { min: mn ? mn.value : null, max: mx ? mx.value : null };
+        });
+        var todo = rest(current(ctx)).filter(function (c) {
+          var d = drawn[c.key];
+          return d && SEEN[c.item.drive] && (d.min === null || num(d.min) === num(c.min)) && (d.max === null || num(d.max) === num(c.max));
+        }), rm = box.querySelector('[data-tp-restmsg]'), bad = 0, why = '';
+        if (!todo.length) { rm.textContent = 'Nothing to check: check each card by itself.'; return; }
+        BUSY = 1; b.disabled = true; rm.textContent = 'Saving\u2026'; FAIL = {};
+        try { for (var i = 0; i < todo.length; i++) { var k = await check(ctx, todo[i].item); if (!k.ok) { bad++; why = k.msg; FAIL[todo[i].key] = k.msg; } } } finally { BUSY = 0; }
         FAIL._rest = bad ? bad + ' of ' + todo.length + ' not saved: ' + why : '';
         ctx.redraw(); return;
       }
@@ -230,20 +263,23 @@
       var c = current(ctx).cards.filter(function (y) { return y.key === card.getAttribute('data-tp-key'); })[0], msg = card.querySelector('[data-pr-msg]');
       if (!c || !c.item) return;
       var r;
+      try {
       if (b.hasAttribute('data-pr-check')) {
         var hi = ctx.temp1dp(card.querySelector('.tp-max').value), lo = ctx.temp1dp(card.querySelector('.tp-min').value);
         if (!hi.ok || !lo.ok || hi.val === '' || lo.val === '') { msg.textContent = 'Type Min and Max, 1 decimal place, e.g. 18.5'; return; }
         if (ctx.swapped && ctx.swapped(lo.val, hi.val)) { msg.textContent = ctx.swappedMsg; return; }
-        b.disabled = true; msg.textContent = 'Saving\u2026';
+        BUSY = 1; b.disabled = true; msg.textContent = 'Saving\u2026';
         r = !c.noReading && num(lo.val) === num(c.min) && num(hi.val) === num(c.max) ? await check(ctx, c.item) : await correct(ctx, c, lo.val, hi.val);
-      } else if (b.hasAttribute('data-pr-show')) { b.disabled = true; msg.textContent = 'Saving\u2026'; r = await linkAdd(ctx, c.item, 'inspector_view'); }
+      } else if (b.hasAttribute('data-pr-show')) { BUSY = 1; b.disabled = true; msg.textContent = 'Saving\u2026'; r = await linkAdd(ctx, c.item, 'inspector_view'); }
       else if (b.hasAttribute('data-pr-withdraw')) {
-        b.disabled = true; msg.textContent = 'Saving\u2026';
+        BUSY = 1; b.disabled = true; msg.textContent = 'Saving\u2026';
         var id = c.item.shown && c.item.shown.id, w = await ctx.sinkSend({ action: 'link_end', fields: { id: id, to_date: ctx.today, reason: 'Withdrawn from records' }, request_id: ctx.sinkRid() });
         r = saved(w) ? { ok: true } : { ok: false, msg: ctx.sinkMsg(w || {}) };
         if (r.ok) (ctx.T['BLD-links.csv'] || []).forEach(function (l) { if (l.id === id) l.to_date = ctx.today; });
       } else return;
-      if (r.ok) { delete FAIL[c.key]; ctx.redraw(); } else { FAIL[c.key] = r.msg; msg.textContent = r.msg; b.disabled = false; }
+      } finally { BUSY = 0; }
+      /* kept on this device: it is on its way, so the button stays off (no second save of the same photo) */
+      if (r.ok) { delete FAIL[c.key]; ctx.redraw(); } else { FAIL[c.key] = r.msg; msg.textContent = r.msg; b.disabled = !!r.kept; }
     });
   }
 

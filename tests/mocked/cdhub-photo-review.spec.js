@@ -12,6 +12,7 @@ function put(world, name, content) {
   const like = world.files.find((x) => x.name === 'BLD-area.csv' && !x.trashed);
   world.file('fx-' + name, name, content, { parents: like.parents, driveId: like.driveId, mimeType: like.mimeType });
 }
+const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 const URL_ = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const RULES = ['k1,t,link_kind.evidence,Evidence,2026-01-01,Pretend,,,,', 'k2,t,link_kind.evidence_checked,Reading matches photo,2026-01-01,Pretend,,,,', 'k3,t,link_kind.inspector_view,Shown to inspector,2026-01-01,Pretend,,,,'];
 
@@ -43,6 +44,8 @@ async function setUp(page, guard, o) {
     const bad = o.fail(b);
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bad ? { ok: false, code: 'NOT_SAVED', message: 'Pretend refusal' } : { ok: true, result: { status: 'saved', id: 'lnk-new-' + sent.length, at: '2026-11-29T20:00:00Z' } }) });
   });
+  // the photos load as real images, so the screen knows each was seen (All the rest look right needs that)
+  await page.route(/\/drive\/v3\/files\/DRIVEthermoPhoto\d\?[^#]*alt=media/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
   await HUBS.cdhub.open(page, guard);
   await page.evaluate(() => go('compliance'));
   const box = page.locator('#compPhotos');
@@ -173,6 +176,43 @@ test('@regression no inspector wording on Temperature photos', async ({ page, gu
   await expect(box).toContainText('A photo shows on your records only after you approve it.');
   await expect(box).toContainText('On records');
   expect((await box.innerText()).toLowerCase()).not.toContain('inspector');
+});
+
+// 21 Dec 2026 (Claude review of #1552): The round's Amend keeps the old reading row and adds a correction, with no photo
+// link on the new row. The photo was dropped from every card ("No photo") and left out of "n of m checked".
+test('@regression a photo whose reading was amended in The round shows on the reading in force; Matches links it there first', async ({ page, guard }) => {
+  const { sent, box } = await setUp(page, guard, {
+    round: ['2026-11-29', 'am'],
+    more: ['rdg-1c,t,area-1,2026-11-29T10:00:00Z,2026-11-29T00:00:00Z,17.6,23.9,,Sample Staff A,rdg-1,'],
+  });
+  const one = card(box, 'rdg-1c|fil-1');
+  await expect(one).toHaveAttribute('data-pr-state', 'unchecked');
+  await expect(one.getByLabel('Min · bottom right')).toHaveValue('17.6');
+  await expect(box.locator('[data-pr-item$="|fil-1"]')).toHaveCount(1);
+  await one.getByRole('button', { name: 'Matches' }).click();
+  await expect(card(box, 'rdg-1c|fil-1')).toHaveAttribute('data-pr-state', 'checked');
+  expect(sent.map((b) => [b.action, b.fields.from_id, b.fields.role])).toEqual([['link_add', 'rdg-1c', 'evidence'], ['link_add', 'rdg-1c', 'evidence_checked']]);
+});
+
+// 21 Dec 2026 (Claude review of #1552): "All the rest look right" checked a card whose Min had just been retyped, against the
+// old number, and cards hidden by a filter.
+test('@regression All the rest look right skips a card whose numbers were retyped, and is not offered under a filter that hides those cards', async ({ page, guard }) => {
+  const { sent, box } = await setUp(page, guard, {
+    round: ['2026-11-29', 'am'],
+    thermos: ['th-a', 'th-b'],
+    more: ['rdg-4,t,area-1,2026-11-29T09:07:00Z,2026-11-29T00:00:00Z,18.0,21.0,,Sample Staff A,,th-b'],
+    moreFiles: ['fil-4,t,photo,DRIVEthermoPhoto4,,image/jpeg,2026-11-29'],
+    moreLinks: ['l6,t,area_reading,rdg-4,files,fil-4,evidence,,,2026-11-29,,Round,Sample Staff A,2026-11-29T09:08:00Z,'],
+  });
+  await box.locator('[data-tp-filter="noPhoto"]').click();
+  await expect(box.getByRole('button', { name: 'All the rest look right' })).toHaveCount(0);
+  await box.locator('[data-tp-filter="all"]').click();
+  await expect(box.locator('[data-pr-item] img[src^="blob:"]')).toHaveCount(2);   // both photos seen here
+  await card(box, 'rdg-4|fil-4').getByLabel('Min · bottom right').fill('17.5');
+  await box.getByRole('button', { name: 'All the rest look right' }).click();
+  await expect(card(box, 'rdg-1|fil-1')).toHaveAttribute('data-pr-state', 'checked');
+  expect(sent.map((b) => b.fields.from_id + ':' + b.fields.role)).toEqual(['rdg-1:evidence_checked']);   // never the retyped card
+  await expect(card(box, 'rdg-4|fil-4')).toHaveAttribute('data-pr-state', 'unchecked');
 });
 
 // 17 Dec 2026 (P1): a correction removed the reading its photo was kept with (rdg-1 is gone; rdg-1b corrects it). The photo
