@@ -1,0 +1,55 @@
+name: Comment guard
+# This repo is PUBLIC, and so is every comment, review and review reply: "ref <number>" (plus commit ids) only
+# (tools/privacy-guard/comment_guard.py). A comment that breaks the rule fails this run and is replaced with
+# "ref <number>" at once, so it is public for seconds, not for good. A tool-added footer is removed.
+# Fixed technical output from the repo's own bots is skipped.
+on:
+  issue_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+  pull_request_review:
+    types: [submitted, edited]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: comment-guard-${{ github.event.comment.id || github.event.review.id }}
+  cancel-in-progress: true
+
+jobs:
+  comment:
+    name: Comment guard (public repo)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the comment
+        id: check
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body || github.event.review.body }}
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login || github.event.review.user.login }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+        run: python3 tools/privacy-guard/comment_guard.py
+
+      - name: Replace the comment on GitHub
+        if: ${{ !cancelled() && steps.check.outputs.replace != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          TEXT: ${{ steps.check.outputs.replace }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          REVIEW_ID: ${{ github.event.review.id }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$EVENT" in
+            issue_comment) gh api -X PATCH "repos/$REPO/issues/comments/$COMMENT_ID" -f body="$TEXT" --jq .id ;;
+            pull_request_review_comment) gh api -X PATCH "repos/$REPO/pulls/comments/$COMMENT_ID" -f body="$TEXT" --jq .id ;;
+            pull_request_review) gh api -X PUT "repos/$REPO/pulls/$PR_NUMBER/reviews/$REVIEW_ID" -f body="$TEXT" --jq .id ;;
+          esac
