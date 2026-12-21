@@ -333,15 +333,22 @@
              this device once it is delivered (rids), and to a dose waiting for approval once its row is on file (awaits); the
              link starts on the first dose's day */
           var linked = first && c.pqAdd ? proofs.filter(function (k) { return !k.bad; }) : [];
-          linked.forEach(function (k) { c.pqAdd({ id: k.pid || undefined, fromTable: 'dispense', ids: ids.slice(), rids: rids.slice(), awaits: awaits.slice(), area: '', slot: '', th: '', date: first, fileId: k.id || '', file: k.id ? null : k.fields }); });
+          if (linked.length) say('Keeping the proof…');
+          /* the message waits for the device's storage: "waits on this device" only once each proof is stored, never while it
+             is only in memory (a reload would lose it); a failed store says keep this page open, as the other proof lines do */
+          return Promise.all(linked.map(function (k) {
+            return Promise.resolve(c.pqAdd({ id: k.pid || undefined, fromTable: 'dispense', ids: ids.slice(), rids: rids.slice(), awaits: awaits.slice(), area: '', slot: '', th: '', date: first, fileId: k.id || '', file: k.id ? null : k.fields })).then(function (j) { return !j || j.mem; }, function () { return true; });
+          })).then(function (mem) { mem = mem.some(Boolean);
           S.busy = false;
           var t = saved + ' saved, ' + waiting + ' waiting' + (waiting ? ' on this phone (they send when the signal is back)' : '') + (approval ? ', ' + approval + ' sent, waiting for approval' : '') + '.';
           if (refused.length) t += ' Not saved: ' + refused.join('; ') + '.';
           var bad = proofs.filter(function (k) { return k.bad; }), lost = proofs.filter(function (k) { return !k.bad && !k.id; });
           if (bad.length) t += ' Proof not kept: ' + bad.map(function (k) { return k.name; }).join(', ') + ' could not be read; add it again.';
-          if (lost.length) t += ' Proof not kept yet: ' + lost.map(function (k) { return k.name + (k.why ? ' (' + k.why + ')' : ''); }).join('; ') + (first ? '; it waits on this device and sends with the doses.' : '.');
+          if (lost.length) t += ' Proof not kept yet: ' + lost.map(function (k) { return k.name + (k.why ? ' (' + k.why + ')' : ''); }).join('; ') + (first ? (mem ? '; it waits here and sends with the doses.' : '; it waits on this device and sends with the doses.') : '.');
           if (linked.length && (rids.length || awaits.length)) t += ' The proof joins ' + (rids.length ? 'doses waiting on this device when they send' : '') + (rids.length && awaits.length ? ', and ' : '') + (awaits.length ? 'doses waiting for approval once approved' : '') + '.';
+          if (mem) t += ' Keep this page open: this device could not store the proof.';
           S.done = true; S.msg = t; draw();
+          });
         });
       });
   }

@@ -180,6 +180,19 @@ test('with no signal, the proof file waits on this phone and joins the imported 
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
 });
 
+test('with no signal and a device that cannot store the proof, the import says keep this page open, never waits on this device @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // no signal on purpose
+  const net = { down: true };
+  await open(page, guard, { net });
+  await page.evaluate(() => { window.pqPut = (j) => { j.mem = true; return Promise.resolve(); }; });   // the device's storage refused the write
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('[data-mip-go]').click();
+  const msg = p.locator('[data-mip-msg]');
+  await expect(msg).toContainText('0 saved, 2 waiting');
+  await expect(msg).toContainText('Keep this page open: this device could not store the proof.');
+  await expect(msg).not.toContainText('waits on this device');
+});
+
 test('a dose saved on a try whose answer was lost, then answered already saved with no row id: the proof is kept aside, then after Undo joins the row found by its request id, never dropped @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/ERR_FAILED|net::/);   // the lost answer is cut off on purpose
   const net = { lose: true };

@@ -1,0 +1,1 @@
+| 21 Dec 2026 | The import said its proof waits on this device when the device could not store it (only in memory; a reload lost it) | "with no signal and a device that cannot store the proof, the import says keep this page open" (tests/mocked/cdhub-meds-import.spec.js) |
