@@ -452,3 +452,41 @@ test('no missed day before the check started, none for a subject with no kind on
   assert.equal(reg.some((k) => k.startsWith('2026-05-0') && k.includes('Type late') && k < '2026-05-10'), false);
   assert.equal(reg.some((k) => k.includes('Type adult') && k.endsWith('|s-k')), false);
 });
+
+test('no missed day before a subject arrived or after it left in the month, and the register agrees @regression', () => {
+  const today = '2026-06-15';
+  const types = [{ id: 't-day', type_key: 'type_day', label: 'Type day', target: 'none', site_scope: 'per_dog', every_days: '1', effective_from: '2026-01-01' }];
+  const dogs = [
+    { id: 's-a', name: 'Subject A', kind: 'Adult', dob: '2020-01-01', onSite: true },
+    { id: 's-b', name: 'Subject B', kind: 'Adult', dob: '2020-01-01', onSite: true }
+  ];
+  const tables = {
+    'BLD-occupancy.csv': [
+      { id: 'o1', subject_id: 's-a', area_id: 'r1', moved_in: '2026-05-15', moved_out: '2026-05-25' },
+      { id: 'o2', subject_id: 's-b', area_id: 'r1', moved_in: '2026-01-01' }
+    ]
+  };
+  // records start on the first day of the month (subject on site all month); the arrival day has a record
+  const logs = [log('l1', 't-day', '2026-05-01', 's-b'), log('l2', 't-day', '2026-05-15', 's-a')];
+  const c = ctx({ today: today, types: types, logs: logs, dogs: dogs, tables: tables,
+    dogName: (id) => (dogs.find((d) => d.id === id) || {}).name || '' });
+  const src = Y.catalogue(c).find((s) => s.typeKey === 'type_day');
+  const g = Y.gridMonth(src, '2026-05', c);
+  const missDays = (id) => g.days.filter((d) => g.marks[id][d] === 'miss');
+
+  assert.deepEqual(g.rows.map((r) => r.id).sort(), ['s-a', 's-b']);
+  // before arrival and after leaving: blank, not missed
+  assert.deepEqual(missDays('s-a').filter((d) => d < '2026-05-15' || d > '2026-05-25'), []);
+  assert.equal(g.marks['s-a']['2026-05-03'], '');
+  assert.equal(g.marks['s-a']['2026-05-28'], '');
+  // on site: the record ticks, an empty day is missed, and the day it left still counts
+  assert.notEqual(g.marks['s-a']['2026-05-15'], 'miss');
+  assert.ok(missDays('s-a').includes('2026-05-20'));
+  assert.ok(missDays('s-a').includes('2026-05-25'));
+  // the subject on site all month is unchanged
+  assert.ok(missDays('s-b').includes('2026-05-03'));
+  assert.ok(missDays('s-b').includes('2026-05-28'));
+
+  const reg = Y.missedFor(c, '2026-05', today).filter((m) => m.sid === 's-a').map((m) => m.date);
+  assert.deepEqual(reg, missDays('s-a'));
+});
