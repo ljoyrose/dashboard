@@ -102,6 +102,21 @@ test('breeding rules: a change back to an earlier value the same day is a new ro
   assert.equal(recs(env).length, 3);
 });
 
+// The same inside one list save (review of PR 1563): a value changed and changed back in one add_many is two rows, and the
+// change back is in force, never a repeat of an older row.
+test('breeding rules: a change back inside one list save is a new row that wins @regression', () => {
+  const env = env0();
+  const D = require('../records/due.js');
+  const k = 'link_kind.enrolled_in.inherit_at_birth', f = (value) => ({ rule_key: k, value, effective_from: '2026-12-21' });
+  assert.equal(rule(env, f('sch_2')).ok, true);
+  const r = save(env, { v: 1, request_id: 'r-batch-brl001', code: env.codes.owner, action: 'add_many', items: [
+    { request_id: 'r-it-brl0001', table: 'breeding_rule', fields: f('none') },
+    { request_id: 'r-it-brl0002', table: 'breeding_rule', fields: f('sch_2') }] });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(recs(env).map((x) => x.value), ['sch_2', 'none', 'sch_2'], 'the change back is written');
+  assert.equal(D.ruleValue(recs(env), k, '2026-12-21'), 'sch_2');
+});
+
 test('breeding rules: the table has its own switch and is off by default', () => {
   const env = standardEnv();
   env.addFile('BLD-breeding_rule.csv', fx.headerOnly(fx.BREEDING_RULE_HEADER));
