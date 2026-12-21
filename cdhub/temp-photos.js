@@ -1,7 +1,7 @@
 /*!
- * BLDTempPhotos - Compliance > Temperature photos, one screen per round (the owner's mock-up, 20 Dec 2026).
+ * BLDTempPhotos - Compliance > Temperature photos, one screen per round.
  * One card per thermometer in The round's order (H5/6 is two cards). The photo enlarges on this page, never in Drive.
- * Min before Max, as on every other screen (the owner, 20 Dec 2026); each label says where it is on the display.
+ * Min before Max, as on every other screen; each label says where it is on the display.
  * Cards that need a look come first.
  * "Matches" saves evidence_checked; different numbers save a correction and keep the first reading (corrects_id).
  * "All the rest look right" checks each remaining card with no flag on this screen, one save each, each shown honestly.
@@ -74,7 +74,7 @@
     var now = roundReadings(o.readings, cardOf, day, half);
     var prev = half === 'pm' ? roundReadings(o.readings, cardOf, day, 'am') : roundReadings(o.readings, cardOf, addDay(day, -1), 'pm');
     Object.keys(now).forEach(function (k) { if (!byKey[k]) { var r = now[k]; add(t(r.area_id), o.areaName ? o.areaName(t(r.area_id)) : t(r.area_id), t(r.thermometer_id), t(r.thermometer_id)); } });
-    /* Every kept photo of this round has a card; none is dropped (review 21 Dec 2026). A photo whose reading was amended
+    /* Every kept photo of this round has a card; none is dropped. A photo whose reading was amended
        (the Round's Amend keeps the old row) shows on the reading in force, marked via, so Matches links it there first.
        A second photo, or a photo on a reading that is not the card's, gets a card of its own. */
     var rid = {}, next = {}, own = {}, mine = [];
@@ -243,7 +243,7 @@
         var res = await ctx.turnOn(); if (res.ok) { ctx.redraw(); return; } om.textContent = res.msg; b.disabled = false; return;
       }
       if (b.hasAttribute('data-tp-rest')) {
-        /* only cards on screen, whose photo loaded here and whose boxes still hold the saved numbers (review 21 Dec 2026) */
+        /* only cards on screen, whose photo loaded here and whose boxes still hold the saved numbers */
         var drawn = {};
         Array.prototype.forEach.call(box.querySelectorAll('[data-tp-key]'), function (el) {
           var mn = el.querySelector('input.tp-min'), mx = el.querySelector('input.tp-max');

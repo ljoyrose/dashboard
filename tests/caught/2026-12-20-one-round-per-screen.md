@@ -1,1 +1,1 @@
-| 20 Dec 2026 | The owner's mock-up: photos were listed for all days and the photo opened in Drive | "@regression one round per screen: AM | PM switch, Min · bottom right before Max · top right, and the photo enlarges on the page, never in Drive" (tests/mocked/cdhub-photo-review.spec.js) |
+| 20 Dec 2026 | Temperature photos listed all days at once and the photo opened in Drive | "@regression one round per screen: AM | PM switch, Min · bottom right before Max · top right, and the photo enlarges on the page, never in Drive" (tests/mocked/cdhub-photo-review.spec.js) |

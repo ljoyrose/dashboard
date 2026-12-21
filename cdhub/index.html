@@ -986,7 +986,7 @@ var LAZY={
  soc:{src:['soc-plan.js','soc-page.js'],ready:function(){return typeof BLDSocPlan!=='undefined'&&typeof pageSoc==='function';},files:[]},
  socif:{src:['soc-plan.js','soc-page.js'],ready:function(){return LAZY.soc.ready()||!socWanted();},files:[]},
  fv:{src:['file-view.js'],ready:function(){return typeof BLDFileView!=='undefined';},files:[]},   /* a kept file shown over the page (20 Dec 2026) */
- pr:{src:['photo-review.js','temp-photos.js'],ready:function(){return typeof BLDPhotoReview!=='undefined'&&typeof BLDTempPhotos!=='undefined';},files:[]},   /* Temperature photos: loads with Compliance (17 Dec 2026); its screen too (20 Dec 2026) */
+ pr:{src:['photo-review.js','temp-photos.js'],ready:function(){return typeof BLDPhotoReview!=='undefined'&&typeof BLDTempPhotos!=='undefined';},files:[]},   /* Temperature photos: gate rules and its screen, loaded with Compliance */
  dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  walk:{src:['area-walk.js'],ready:function(){ if(typeof BLDAreaWalk==='undefined') return false; BLDAreaWalk.style(); return true; },files:[]},   /* Areas: dog rows with size and chip (area walk, 20 Dec 2026) */
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
@@ -8260,10 +8260,10 @@ function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
-/* Compliance > Temperature photos (the owner, 30 Nov 2026; one screen per round, 20 Dec 2026): a photo shows on the
-   records only after the reading is confirmed as matching it AND the owner approves it. Both are link rows; Withdraw
+/* Compliance > Temperature photos, one screen per round: a photo shows on the
+   records only after the reading is confirmed as matching it AND an owner sign-in approves it. Both are link rows; Withdraw
    ends the approval. Gate rules: photo-review.js; the screen: temp-photos.js (both load with Compliance). The gate kinds
-   are the owner's rule rows link_kind.evidence_checked and link_kind.inspector_view; the script refuses either save until
+   are the rule rows link_kind.evidence_checked and link_kind.inspector_view; the script refuses either save until
    they exist, and "Turn photo checks on" saves them (owner only). */
 var PR_ON={evidence_checked:'Reading matches photo',inspector_view:'Shown on records'};
 function tpCtx(){ var P=window.BLDPhotoReview, V=window.BLDTempPhotos, d=todayISO(), R=T['BLD-area_reading.csv']||[], an=function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; };

@@ -1,6 +1,6 @@
-// CD Hub Compliance > Temperature photos (the owner, 30 Nov 2026): a kept photo shows on the records only after the
+// CD Hub Compliance > Temperature photos: a kept photo shows on the records only after the
 // reading is confirmed as matching it AND the owner approves it. Both are link rows; Withdraw ends the approval.
-// 20 Dec 2026: one screen per round (day, AM | PM), one card per thermometer, Min then Max, flagged cards first.
+// One screen per round (day, AM | PM), one card per thermometer, Min then Max, flagged cards first.
 // Invented rows only; pretend save script and Drive.
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
@@ -85,14 +85,14 @@ test('Matches with a different number saves a correction; the first reading is k
   expect(await page.evaluate(() => T['BLD-area_reading.csv'].some((r) => r.id === 'rdg-1'))).toBe(true);   // the first reading stays
 });
 
-// 20 Dec 2026 (the owner's mock-up): one screen per round; Min before Max, as on every screen; the photo enlarges here.
+// One screen per round; Min before Max, as on every screen; the photo enlarges here.
 test('@regression one round per screen: AM | PM switch, Min · bottom right before Max · top right, and the photo enlarges on the page, never in Drive', async ({ page, guard }) => {
   const { box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
   await expect(box.locator('[data-tp-half="am"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(box.locator('[data-pr-item]')).toHaveCount(1);
   await expect(card(box, 'rdg-1|fil-1')).toBeVisible();
   const labels = await card(box, 'rdg-1|fil-1').locator('.tpv label').allTextContents();
-  expect(labels).toEqual(['Min · bottom right', 'Max · top right']);   // Min first everywhere (the owner, 20 Dec 2026)
+  expect(labels).toEqual(['Min · bottom right', 'Max · top right']);   // Min first, as on every screen
   await expect(card(box, 'rdg-1|fil-1').getByLabel('Max · top right')).toHaveValue('23.9');
   await expect(box.locator('a[href*="drive.google.com"]')).toHaveCount(0);
   const big = card(box, 'rdg-1|fil-1').getByRole('button', { name: 'Enlarge photo' });
@@ -104,7 +104,7 @@ test('@regression one round per screen: AM | PM switch, Min · bottom right befo
   await expect(card(box, 'rdg-2|fil-2')).toHaveAttribute('data-pr-state', 'checked');
 });
 
-// 20 Dec 2026: H5/6 has two thermometers, so two cards (one per thermometer), in the round's order.
+// A room with two thermometers, so two cards (one per thermometer), in the round's order.
 test('@regression a room with two thermometers shows one card for each, named', async ({ page, guard }) => {
   const { box } = await setUp(page, guard, {
     round: ['2026-11-29', 'am'],
@@ -118,7 +118,7 @@ test('@regression a room with two thermometers shows one card for each, named', 
   await expect(box.locator('[data-tp-key="area-1|th-b"]')).toContainText('Pretend B');
 });
 
-// 20 Dec 2026: flagged cards first; chips count them; "All the rest look right" checks only the unflagged ones, one save each.
+// Flagged cards first; chips count them; "All the rest look right" checks only the unflagged ones, one save each.
 test('@regression flagged cards come first, chips count them, and All the rest look right checks only unflagged cards; a refused save says so', async ({ page, guard }) => {
   const { sent, box } = await setUp(page, guard, {
     round: ['2026-11-29', 'am'],
@@ -178,7 +178,7 @@ test('@regression no inspector wording on Temperature photos', async ({ page, gu
   expect((await box.innerText()).toLowerCase()).not.toContain('inspector');
 });
 
-// 21 Dec 2026 (Claude review of #1552): The round's Amend keeps the old reading row and adds a correction, with no photo
+// The round's Amend keeps the old reading row and adds a correction, with no photo
 // link on the new row. The photo was dropped from every card ("No photo") and left out of "n of m checked".
 test('@regression a photo whose reading was amended in The round shows on the reading in force; Matches links it there first', async ({ page, guard }) => {
   const { sent, box } = await setUp(page, guard, {
@@ -194,8 +194,8 @@ test('@regression a photo whose reading was amended in The round shows on the re
   expect(sent.map((b) => [b.action, b.fields.from_id, b.fields.role])).toEqual([['link_add', 'rdg-1c', 'evidence'], ['link_add', 'rdg-1c', 'evidence_checked']]);
 });
 
-// 21 Dec 2026 (Claude review of #1552): "All the rest look right" checked a card whose Min had just been retyped, against the
-// old number, and cards hidden by a filter.
+// "All the rest look right" must not check a card whose Min was just retyped (against the old
+// number), nor cards hidden by a filter.
 test('@regression All the rest look right skips a card whose numbers were retyped, and is not offered under a filter that hides those cards', async ({ page, guard }) => {
   const { sent, box } = await setUp(page, guard, {
     round: ['2026-11-29', 'am'],
@@ -230,7 +230,7 @@ test('@regression a photo kept with a reading a correction removed shows under t
   await expect(box.locator('[data-pr-item$="|fil-1"]')).toHaveCount(1);   // listed once, under the reading in force
 });
 
-// 20 Dec 2026: #/compliance/compPhotos opens the fold and scrolls to it, as compJobs does.
+// #/compliance/compPhotos opens the fold and scrolls to it, as compJobs does.
 test('@regression #/compliance/compPhotos opens Temperature photos and brings it into view', async ({ page, guard }) => {
   await setUp(page, guard);
   await page.evaluate(() => { COMP.shut.photos = true; go('compliance/compPhotos'); });

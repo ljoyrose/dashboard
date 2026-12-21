@@ -1,5 +1,5 @@
 // node --test tests/photo-review/  (npm run test:unit)
-// Compliance > Temperature photos, one screen per round (20 Dec 2026): which cards need a look, and their order.
+// Compliance > Temperature photos, one screen per round: which cards need a look, and their order.
 const test = require('node:test');
 const assert = require('node:assert');
 const V = require('../../cdhub/temp-photos.js');
