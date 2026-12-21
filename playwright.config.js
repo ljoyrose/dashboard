@@ -24,8 +24,9 @@ module.exports = defineConfig({
   timeout: 30_000,
   expect: { timeout: 7_000 },
   fullyParallel: true,
-  // 20 Dec 2026: CI runners have 4 processors; Playwright's default used 2, so every shard ran half its speed (slowest 12.6 min).
-  workers: process.env.CI ? 4 : undefined,
+  // 21 Dec 2026: 2 on CI, the known-good setting. 4 (20 Dec, #1555) failed the fold check on Dogs both tries on the first
+  // publish run, so nothing was published. Any other number is tried off the main line first, over several runs.
+  workers: process.env.CI ? 2 : undefined,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI
