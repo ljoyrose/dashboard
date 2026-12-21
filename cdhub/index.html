@@ -2580,10 +2580,11 @@ function needsToday(){
    in force for the dogs there that day). It closes when the reading carries what was done (mitigation_note), or when it was
    amended (a correction row points at it, or it is one). A room marked empty is never a breach. Room codes only. */
 var BREACH_DAYS=7;
-/*  breaches only from readings entered live (typed within 24 h), not back-filled. The 24 h run from the end of the
+/* Breaches only from readings entered live (saved within 24 h), not back-filled. The 24 h run from the end of the
    reading's own slot (AM ends 12:00, PM at midnight; a day with no slot at midnight, on the local clock as isoAt, so clock-change
-   days are right), so a reading typed next morning from a photo still counts. A row with no typing time (taken_at) or no slot
-   counts: it cannot be shown to be back-filled. */
+   days are right), so a reading typed next morning from a photo still counts. A row with no taken_at or no slot
+   counts: it cannot be shown to be back-filled. taken_at is the save time, so a reading delivered more than 24 h after its slot
+   ends (kept offline) counts as back-filled: a known limit. */
 function enteredLive(r){ var m=/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d))?/.exec(String(r.period_start||'')), tk=Date.parse(String(r.taken_at||''));
  if(!m||isNaN(tk)) return true;
  return tk-new Date(+m[1],m[2]-1,+m[3],m[4]!=null&&+m[4]<12?12:24).getTime()<=24*3600e3; }

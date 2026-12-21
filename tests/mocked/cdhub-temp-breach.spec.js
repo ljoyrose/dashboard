@@ -144,7 +144,7 @@ test('@regression a breach link opens The round on the reading\'s day for that v
   expect(await page.evaluate(() => CD._roundDate)).toBe(days.y);
 });
 
-//  breaches only from readings entered live (typed within 24 h), not back-filled.
+// Breaches only from readings entered live (saved within 24 h), not back-filled.
 test('@regression a back-filled out-of-band reading is no breach; one typed live, or the next morning from a photo, still is', async ({ page, guard }) => {
   await open(page, guard);
   const r = await rooms(page);
