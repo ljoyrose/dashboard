@@ -2,7 +2,7 @@
  * CDImports - More > Import and export (owner only). Loads the first time the page opens (LAZY.imp in index.html), with
  * import-engine.js; the rules (import-specs.json) are fetched only when a template is asked for. Nothing here is on the
  * page's first load.
- *   page(v)        Import (open) and Export (closed). One Choose a CSV file: the heading row names the record type.
+ *   page(v)        Import (open) and Export (closed). Choose CSV files (one or more): each file is one record type, named by its heading row; several are checked one at a time.
  *                  Templates sit in a closed fold. Export gives records on file in their template's layout, and the
  *                  items' test history (CDItems.history)
  *   bind(root, v)  the download buttons, and Import: choose, detect, every row checked and shown, one press saves the
@@ -84,9 +84,10 @@
     var js = jobs(v.T, v.today);
     var pick = Object.keys(GAPS_LABEL).map(function (k) { return '<option value="gaps:' + k + '">' + esc(GAPS_LABEL[k]) + '</option>'; }).join('')
       + kinds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(label(k)) + '</option>'; }).join('');
-    return '<h2>Import &amp; export</h2><p class="sub help">Choose a CSV file. The heading row names the record type. Nothing is saved until you press Import.</p>'
+    return '<h2>Import &amp; export</h2><p class="sub help">Choose one or more CSV files. The heading row of each file names its record type: one record type per file. Nothing is saved until you press Import.</p>'
       + fold('impImport', 'impImport', 'Import',
-        '<p><label class="btn">Choose a CSV file<input type="file" accept=".csv,text/csv" data-imp-file hidden></label></p>'
+        '<p><label class="btn">Choose CSV files<input type="file" accept=".csv,text/csv" multiple data-imp-file hidden></label></p>'
+        + '<div data-imp-queue>' + queueHtml(v) + '</div>'
         + '<div data-gaps-preview>' + v.gapsPreview() + '</div>'
         + '<div data-imp-preview>' + previewHtml(v) + '</div>'
         + '<div data-imp-unknown' + (RUN.unknown ? '' : ' hidden') + '>' + unknownHtml(v, pick) + '</div>'
@@ -168,18 +169,26 @@
     main.dataset.impBound = '1';
     main.addEventListener('change', function (ev) {
       var inp = ev.target.closest && ev.target.closest('[data-imp-file]');
-      if (inp && inp.files && inp.files[0] && !RUN.busy && !(v.GAPS && v.GAPS.busy)) choose(main, v, inp.files[0]);
+      if (!inp || !inp.files || !inp.files[0] || RUN.busy || (v.GAPS && v.GAPS.busy)) return;
+      var files = [].slice.call(inp.files);
+      RUN.queue = files.length > 1 ? { files: files, i: 0, log: [] } : null;   // several files: checked one at a time, each with its own Import
+      choose(main, v, files[0]);
     });
     main.addEventListener('click', function (ev) {
       if (ev.target.closest && ev.target.closest('[data-gaps-cancel]')) RUN.seq = (RUN.seq || 0) + 1;
       var g = ev.target.closest && ev.target.closest('[data-imp-go]'), c = ev.target.closest && ev.target.closest('[data-imp-cancel]');
+      var nx = ev.target.closest && ev.target.closest('[data-imp-next]');
+      if (nx) { if (!RUN.busy && !(v.GAPS && v.GAPS.busy)) next(main, v); return; }
       var pickGo = ev.target.closest && ev.target.closest('[data-imp-pick-go]');
       if (pickGo && RUN.unknown && RUN.unknown.text) { checkChosen(main, v, (main.querySelector('[data-imp-pick]') || {}).value); return; }
       if (g && !g.disabled) { g.disabled = true; return save(main, v); }
       if (c) {
         if (RUN.busy) { RUN.stop = true; c.disabled = true; c.textContent = 'Stopping…'; return; }
         RUN.seq = (RUN.seq || 0) + 1;
-        RUN.plan = null; RUN.unknown = null; RUN.msg = 'Cancelled. Nothing was saved. Choose another file.';
+        // Cancel after an import keeps what the import said, so the file log never reads "nothing saved"
+        var rd = main.querySelector('[data-imp-run-msg][data-imp-done]'), gd = main.querySelector('[data-gaps-msg][data-gaps-done]');
+        if (rd || gd) { RUN.plan = null; RUN.unknown = null; if (v.GAPS) v.GAPS.plan = null; draw(main, v); if (v.gapsDraw) v.gapsDraw(); return; }
+        RUN.plan = null; RUN.unknown = null; RUN.msg = 'Cancelled. Nothing was saved' + (moreFiles() ? ' from this file.' : '. Choose another file.');
         if (v.GAPS) { v.GAPS.plan = null; v.GAPS.msg = ''; }
         draw(main, v); if (v.gapsDraw) v.gapsDraw();
         var mm = main.querySelector('[data-imp-run-msg]'); if (mm) mm.textContent = RUN.msg;
@@ -249,6 +258,7 @@
   }
   function draw(main, v) {
     var o = main.querySelector('[data-imp-preview]'); if (o) o.innerHTML = previewHtml(v);
+    var qd = main.querySelector('[data-imp-queue]'); if (qd) qd.innerHTML = queueHtml(v);
     var u = main.querySelector('[data-imp-unknown]');
     if (u) { u.hidden = !RUN.unknown; u.innerHTML = unknownHtml(v, pickOptions(v)); }
   }
@@ -272,12 +282,50 @@
     if (v.gapsDraw) v.gapsDraw();
   }
 
+  /* ---- Several files: one file is checked at a time, with its own preview and Import; Next file moves on.
+     What happened to each earlier file stays listed, so a file passed over unimported reads as nothing saved, never as saved. */
+  function moreFiles() { var q = RUN.queue; return !!(q && q.i < q.files.length - 1); }
+  function queueHtml(v) {
+    var q = RUN.queue, esc = v.esc; if (!q) return '';
+    var f = q.files[q.i];
+    return (q.log.length ? '<ul data-imp-files>' + q.log.map(function (x) { return '<li><b>' + esc(x.name) + '</b>: ' + esc(x.text) + '</li>'; }).join('') + '</ul>' : '')
+      + '<p data-imp-file-n>File ' + (q.i + 1) + ' of ' + q.files.length + ': <b>' + esc(f.name) + '</b></p>'
+      + (moreFiles() ? '<p><button type="button" class="btn" data-imp-next>Next file (' + (q.i + 2) + ' of ' + q.files.length + ')</button></p>' : '');
+  }
+  function fileOutcome(main) {
+    var g = main.querySelector('[data-gaps-msg]'), r = main.querySelector('[data-imp-run-msg]');
+    if (g && g.hasAttribute('data-gaps-done')) return g.textContent;
+    if (r && r.hasAttribute('data-imp-done')) return r.textContent;
+    return 'not imported, nothing saved';
+  }
+  function next(main, v) {
+    var q = RUN.queue; if (!moreFiles()) return;
+    q.log.push({ name: q.files[q.i].name, text: fileOutcome(main) });
+    q.i++;
+    choose(main, v, q.files[q.i]);
+  }
+  /** Heading rows in the file, each {line, kind}: more than one means the file mixes sections (or repeats a heading). */
+  function headRows(text, G, S) {
+    var E = root.BLDImportEngine, rows = E ? E.csvRows(text) : [], out = [];
+    rows.forEach(function (r, i) {
+      if (r.filter(function (c) { return String(c == null ? '' : c).trim(); }).length < 2) return;
+      var line = r.map(function (c) { return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"'; }).join(',');
+      var k = (G && G.detect(line).kind) || (S && E.detect(S, line).key) || '';
+      if (k) out.push({ line: i + 1, kind: k });
+    });
+    return out;
+  }
+  function mixedText(h) {
+    return 'This file has ' + h.length + ' heading rows (rows ' + h.map(function (x) { return x.line; }).join(', ') + '), so it holds more than one section. Nothing was checked or saved. Put each section in its own file, then choose the files together.';
+  }
+
   function choose(main, v, file) {
     var E = root.BLDImportEngine, m = main.querySelector('[data-imp-run-msg]');
     var say = function (t) { RUN.msg = t; if (m) m.textContent = t; };
     var seq = RUN.seq = (RUN.seq || 0) + 1;   // a refused file still drops a check already running
     clearPlans(v); draw(main, v);
-    var gm = main.querySelector('[data-gaps-msg]'); if (gm) gm.textContent = '';
+    var gm = main.querySelector('[data-gaps-msg]'); if (gm) { gm.textContent = ''; gm.removeAttribute('data-gaps-done'); }
+    var rm0 = main.querySelector('[data-imp-run-msg]'); if (rm0) rm0.removeAttribute('data-imp-done');
     if (!E) return say('Not loaded. Try again.');
     if (file.size > 5 * 1024 * 1024) return say('That file is too big (5 MB at most).');
     say('Reading the file…');
@@ -286,9 +334,15 @@
       if (seq !== RUN.seq) return;
       var text = a[0], G = a[1] || root.BLDGapsImport;
       var gaps = G && G.detect(text);
-      if (gaps && gaps.kind) return runGaps(main, v, text, gaps.kind, G, seq);
+      if (gaps && gaps.kind) {
+        var h0 = headRows(text, G, SPEC);   // the record-type rules when already here: a missing-record file never waits on them
+        if (h0.length > 1) return say(mixedText(h0));   // never a part of the file imported as if it were all of it
+        return runGaps(main, v, text, gaps.kind, G, seq);
+      }
       return specs().then(function (S) {
         if (seq !== RUN.seq) return;
+        var h = headRows(text, G, S);
+        if (h.length > 1) return say(mixedText(h));
         var found = E.detect(S, text);
         if (found.key) return runEngine(main, v, text, found.key, S, seq);
         RUN.unknown = { text: text, heads: (gaps && gaps.heads && gaps.heads.length) ? gaps.heads : headsOf(text) };
