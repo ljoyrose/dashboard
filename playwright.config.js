@@ -24,6 +24,8 @@ module.exports = defineConfig({
   timeout: 30_000,
   expect: { timeout: 7_000 },
   fullyParallel: true,
+  // 20 Dec 2026: CI runners have 4 processors; Playwright's default used 2, so every shard ran half its speed (slowest 12.6 min).
+  workers: process.env.CI ? 4 : undefined,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI
@@ -56,6 +58,7 @@ module.exports = defineConfig({
       // Optional. Only opens the three real web addresses, signed out. Skipped unless LIVE_SMOKE=1.
       name: 'live-smoke',
       testDir: './tests/live',
+      ...restPart('live'),
       use: { ...devices['Desktop Chrome'], baseURL: LIVE },
     },
     // Save drill (4 Dec 2026): only with DRILL=1, against the throwaway TEST copy of the save script (tests/drill). Never in
