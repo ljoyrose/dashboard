@@ -105,7 +105,7 @@
       var noteIn = el(doc, 'input', { class: 'bs-in', type: 'text', maxlength: '500', placeholder: 'e.g. fans on, doors open' });
       var errs = { min_c: el(doc, 'span', { class: 'bs-err' }), max_c: el(doc, 'span', { class: 'bs-err' }), spot_c: el(doc, 'span', { class: 'bs-err' }), mitigation_note: el(doc, 'span', { class: 'bs-err' }), area_id: el(doc, 'span', { class: 'bs-err' }) };
       var bandNote = el(doc, 'div', { class: 'bs-band' });
-      var noteRow = fieldRow(doc, 'What was done about it', noteIn, errs.mitigation_note, 'Needed when a reading is outside the band.');
+      var noteRow = fieldRow(doc, 'What was done about it', noteIn, errs.mitigation_note, 'Optional. Say what was done, if anything.');
       noteRow.hidden = true;
       var result = el(doc, 'div', { class: 'bs-result', role: 'status', 'aria-live': 'polite' });
       var requestId = null; // reused if the same entry is sent again after a network failure
@@ -140,10 +140,8 @@
         result.textContent = ''; result.className = 'bs-result';
         var fields = { area_id: a.id, min_c: minIn.value, max_c: maxIn.value, read_method: 'typed' };
         if (spotIn.value.trim()) fields.spot_c = spotIn.value;
-        if (!noteRow.hidden) {
-          if (!noteIn.value.trim()) { errs.mitigation_note.textContent = 'Say what was done about it.'; return; }
-          fields.mitigation_note = noteIn.value;
-        }
+        // 20 Dec 2026 (owner: reasons are optional): an outside-the-band reading saves with or without a note
+        if (!noteRow.hidden && noteIn.value.trim()) fields.mitigation_note = noteIn.value;
         btn.disabled = true;
         requestId = requestId || save.newRequestId();
         save.submit('area_reading', fields, { requestId: requestId }).then(function (r) {
