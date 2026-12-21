@@ -1,0 +1,1 @@
+| 21 Dec 2026 | With two Done lines on screen, a late photo store failure changed the first matching line, not its own, and a dog card redraw brought back on its way (Claude review, PR 1556) | tests/mocked/cdhub-photo-kept-after-store.spec.js: a late store failure changes only its own Done line, its kept copy too, and turns it to a warning @regression |

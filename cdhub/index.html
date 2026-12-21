@@ -7523,6 +7523,7 @@ function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).le
    to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
 function roundProof(area,slot,th,date,photo,keepBox){
  var saved=roundSlotSaved(area,slot,th,date), old=pqFor(area,slot,th,date);
+ if(old&&(old.th||'')!==(th||'')) old=null;   /* another thermometer's photo is never replaced, even once the room needs one (21 Dec 2026, review) */
  if(old&&old.linking){ old.aside=new Date().toISOString(); old.why='replaced'; pqPut(old); old=null; }   /* link on its way: aside, not lost */
  else if(old&&!(old.linked&&old.linked.length)) pqDrop(old); else old=null;   /* 17 Dec 2026: a newer picture replaces the one still waiting, never a second (stored first, then the old one deleted) */
  if(keepBox){ var of=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(of) of.remove(); } else roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
@@ -8661,8 +8662,12 @@ function evBack(){ var t='|'+todayLondon(); PQ.forEach(function(j){ if(!j.hold||
 function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PICK[id]||[]).length) return false;
  evSay(id,'Add a photo first: this job needs one.'); return true; }
 /* After a Done save: ids = rows saved now, rids = saves kept here. Photos go to the photo outbox; returns words for the line. */
-var EV_T={};
-function evRe(a,b){ for(var w=document.createTreeWalker(document.body,4),n;(n=w.nextNode());) if(n.nodeValue.indexOf(a)>=0) return n.nodeValue=n.nodeValue.replace(a,b); }
+/* each Done line ends in its own invisible mark, so a late store failure rewrites that line only, on screen and in the
+   copies a redraw uses (dog card, Compliance); the line turns from good to warn (21 Dec 2026, review) */
+var EV_T={}, EV_N=0;
+function evRe(a,b){ for(var w=document.createTreeWalker(document.body,4),n;(n=w.nextNode());) if(n.nodeValue.indexOf(a)>=0){ n.nodeValue=n.nodeValue.replace(a,b); var m=n.parentNode&&n.parentNode.closest('.msg'); if(m) m.classList.replace('good','warn'); }
+ Object.keys(DDUE_MSG).forEach(function(k){ var x=DDUE_MSG[k]; if(x&&x.text) x.text=x.text.replace(a,b); });
+ if(COMP.doneNote&&COMP.doneNote.html) COMP.doneNote.html=COMP.doneNote.html.replace(esc(a),esc(b)); }
 function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean); awaits=(awaits||[]).filter(Boolean);
  if(!ph.length||(!ids.length&&!rids.length&&!awaits.length)) return '';
  delete EV_PICK[id]; evRedraw(id);
@@ -8672,8 +8677,8 @@ function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]
  /* kept only once stored (20 Dec 2026) */
  var bad=w+' waiting to send (keep this page open: this device could not store '+(one?'it':'them')+').';
  if(js.some(function(j){ return j.mem; })) return bad;
- if(js.some(function(j){ return j.mem==null; })){ var t=120; clearTimeout(EV_T[id]); EV_T[id]=setTimeout(function k(){ if(js.some(function(j){ return j.mem; })) return evRe(way,bad);
-  if(--t&&js.some(function(j){ return j.mem==null; })&&document.body.textContent.indexOf(way)>=0) EV_T[id]=setTimeout(k,500); },500); return way; }   /* late fail warns; one loop per line (20 Dec 2026) */
+ if(js.some(function(j){ return j.mem==null; })){ var t=120; way+=(++EV_N).toString(2).replace(/0/g,'\u200b').replace(/1/g,'\u2060'); clearTimeout(EV_T[id]); EV_T[id]=setTimeout(function k(){ if(js.some(function(j){ return j.mem; })) return evRe(way,bad);
+  if(--t&&js.some(function(j){ return j.mem==null; })) EV_T[id]=setTimeout(k,500); },500); return way; }   /* late fail warns; one loop per line (20 Dec 2026) */
  if(awaits.length&&!ids.length&&!rids.length) return w+' kept on this phone: '+(one?'it joins':'they join')+' the record once the owner approves it.';
  return rids.length?w+' kept on this phone: '+(one?'it goes':'they go')+' with the save.':way; }
 document.addEventListener('change',function(e){ var t=e.target; if(!(t&&t.matches&&t.matches('input[data-ev-file]'))) return;

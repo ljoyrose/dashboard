@@ -91,3 +91,15 @@ test('a waiting photo links to the corrected reading, not the one the correction
   }, [FILE]);
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['ar-fixed']);
 });
+
+// Review 21 Dec 2026: a room that needed two thermometers and now needs one. A photo for the second thermometer still
+// waiting is never replaced (and deleted) by a new photo for the room's one line.
+test('a new photo never replaces a waiting photo taken for another thermometer @regression', async ({ page, guard }) => {
+  const room = await open(page, guard);
+  const left = await page.evaluate(async ([r, f, png]) => {
+    await pqAdd({ area: r.id, slot: 'pm', th: 'th-B', date: '2026-11-11', fromId: '', file: f });
+    await roundProof(r.id, 'pm', '', '2026-11-11', png);
+    return PQ.filter((j) => j.area === r.id && j.slot === 'pm').map((j) => j.th || '');
+  }, [room, FILE, PNG]);
+  expect(left.sort()).toEqual(['', 'th-B']);
+});
