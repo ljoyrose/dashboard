@@ -6816,7 +6816,7 @@ function hubRefuse(id,j){
  hubLine(id,j);   /* its line says Not saved, not "will retry" */
  hubDrop(id);
 }
-/* a kept entry's line shows the answer (19 Dec 2026) */
+/* a kept entry's line shows the answer */
 function hubLine(id,j){ var el=document.querySelector('[data-rid="'+id+'"]'); if(el){ el.removeAttribute('data-rid'); showSave(el,sinkMsg(j||{})); } }
 function hubAlreadyEnded(j){ return !!(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/already ended/i.test(j.message||'')); }
 /* A save the script does not know yet ("Unknown action": the Present row before the next script update) is kept, not
