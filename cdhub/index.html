@@ -2581,11 +2581,12 @@ function needsToday(){
    amended (a correction row points at it, or it is one). A room marked empty is never a breach. Room codes only. */
 var BREACH_DAYS=7;
 /* Owner 21 Dec 2026: breaches only from readings entered live (typed within 24 h), not back-filled. The 24 h run from the end of the
-   reading's own slot (AM ends 12:00, PM at midnight; a day with no slot at midnight), so a reading typed next morning from a photo
-   still counts. A row with no typing time (taken_at) or no slot counts: it cannot be shown to be back-filled. */
-function enteredLive(r){ var ps=String(r.period_start||''), tk=Date.parse(String(r.taken_at||'')), own=Date.parse(ps.length===10?ps+'T00:00:00':ps);
- if(!ps||isNaN(tk)||isNaN(own)) return true;
- return tk-own<=(ps.length===10?48:36)*3600e3; }
+   reading's own slot (AM ends 12:00, PM at midnight; a day with no slot at midnight, on the local clock as isoAt, so clock-change
+   days are right), so a reading typed next morning from a photo still counts. A row with no typing time (taken_at) or no slot
+   counts: it cannot be shown to be back-filled. */
+function enteredLive(r){ var m=/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d))?/.exec(String(r.period_start||'')), tk=Date.parse(String(r.taken_at||''));
+ if(!m||isNaN(tk)) return true;
+ return tk-new Date(+m[1],m[2]-1,+m[3],m[4]!=null&&+m[4]<12?12:24).getTime()<=24*3600e3; }
 function tempBreaches(){
  var today=todayISO(), d0=new Date(today+'T12:00:00Z'); d0.setUTCDate(d0.getUTCDate()-(BREACH_DAYS-1)); var from=d0.toISOString().slice(0,10);
  var rows=T['BLD-area_reading.csv']||[], fixed={}, code={}, order={}, out=[];
@@ -6337,7 +6338,9 @@ function roundTempHtml(aid,label,sel,date,k){
    +['am','pm'].map(function(slot){ var t=(ROUND[k]&&ROUND[k][tSlotKey(slot,th,multi)])||{};
       /* not saved yet, so a redraw must not empty the boxes or say "No reading yet" (20 Dec 2026): a reading kept on this device
          for sending (the outbox), or one typed here and waiting (Keep / Change) */
-      var hold=t.at?null:roundHeld(aid,date,slot,th), ty=t.at||hold?null:TYPED[k+'__'+slot+(multi?'@'+th:'')], wait=ty&&(ty.min||ty.max)?ty:null;
+      var hold=t.at?null:roundHeld(aid,date,slot,th), tyk=k+'__'+slot+(multi?'@'+th:''), ty=t.at||hold?null:TYPED[tyk];
+      if(ty&&ty.busy){ delete TYPED[tyk]; ty=null; }   /* kept, then refused or removed from the outbox: not entered, so "No reading yet" shows and it can be typed again */
+      var wait=ty&&(ty.min||ty.max)?ty:null;
       if(hold) t={min:hold.min,max:hold.max,empty:hold.empty}; else if(wait) t={min:wait.min,max:wait.max};
       var bd=bandFor(sel,date);
       var vmin=tempVerdict(t.min,bd), vmax=tempVerdict(t.max,bd);
@@ -6879,7 +6882,7 @@ function hubDelivered(item,j){
   var multi=roundThermos(f.area_id,date).length>1, k=roundKey(date,f.area_id), cur=ROUND[k]||(ROUND[k]={areaId:f.area_id,date:date,access:''});
   var nv=f.room_empty==='yes'?{min:'',max:'',at:j.result.at||new Date().toISOString(),empty:true,id:j.result.id||''}:{min:f.min_c,max:f.max_c,at:j.result.at||new Date().toISOString(),id:j.result.id||''};
   cur['t_'+slot]=nv; if(multi) cur[tSlotKey(slot,th,multi)]=nv;
-  var kf={}; ['min_c','max_c','room_empty','thermometer_id'].forEach(function(c){ if(f[c]) kf[c]=f[c]; }); keptRow(f.area_id,f.period_start,kf,j);
+  var kf={}; ['min_c','max_c','room_empty','thermometer_id','mitigation_note'].forEach(function(c){ if(f[c]) kf[c]=f[c]; }); keptRow(f.area_id,f.period_start,kf,j);
   try{ roundRefresh(date); }catch(e){}
   var el0=document.querySelector('[data-rid="'+item.id+'"]'); if(el0) showSave(el0,sinkMsg(j));
   try{ roundPhotoCtlRedraw(f.area_id,slot,th,date); if(el0&&j.result.status==='saved') roundPhoto(f.area_id,slot,th,j,date,el0); if(PQ.length) pqRun(); }catch(e){}   /* confirmed late: the photo joins it now */

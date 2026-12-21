@@ -1,0 +1,1 @@
+| 21 Dec 2026 | A reading kept for sending and then refused still looked entered on the round, and typing it again did nothing | "@regression a reading kept for sending, then refused or taken out of the outbox" (tests/mocked/cdhub-temp-gap.spec.js) |

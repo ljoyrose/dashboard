@@ -161,3 +161,17 @@ test('@regression a reading kept on this device for sending shows its numbers an
   await expect(page.locator('.tmsg' + q)).toHaveAttribute('data-rid', 'rid-kept-1');   // its later answer lands on this line
   await expect(page.locator('.tmsg' + q + ' [data-tnone]')).toHaveCount(0);
 });
+
+test('@regression a reading kept for sending, then refused or taken out of the outbox, shows No reading yet and can be typed again', async ({ page, guard }) => {
+  await open(page, guard);
+  const r = await rooms(page);
+  const a = r[1].id;
+  await page.evaluate((id) => {
+    hubStop = true;
+    TYPED[roundKey(todayISO(), id) + '__am'] = { min: '18.0', max: '20.0', busy: true };   // kept on this device; the outbox no longer holds it
+    go('round', false);
+  }, a);
+  const q = `[data-area="${a}"][data-slot="am"]`;
+  await expect(page.locator('.tmin' + q)).toHaveValue('');
+  await expect(page.locator('.tmsg' + q + ' [data-tnone]')).toHaveCount(1);
+});

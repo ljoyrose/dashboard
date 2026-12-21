@@ -156,3 +156,26 @@ test('@regression a back-filled out-of-band reading is no breach; one typed live
   await expect(page.locator('#decideCard .mrow', { hasText: r[1].code + ' below band 1.0 °C – act or correct' })).toHaveCount(2);
   await expect(page.locator('#decideCard .mrow', { hasText: r[0].code + ' below band 1.0 °C – act or correct' })).toHaveCount(0);
 });
+
+test('@regression a reading kept with What was done? and delivered later is not an open breach', async ({ page, guard }) => {
+  await open(page, guard);
+  const r = await rooms(page);
+  await page.evaluate((id) => {
+    const t = todayISO();
+    hubDelivered({ id: 'rid-late-1', body: { action: 'add', table: 'area_reading', request_id: 'rid-late-1', fields: { area_id: id, min_c: '1.0', max_c: '1.0', period_start: t + 'T00:00:00+00:00', mitigation_note: 'heater on' } } },
+      { ok: true, result: { status: 'saved', id: 'rd-late-1', at: new Date().toISOString() } });
+    go('decide', false);
+  }, r[1].id);
+  await expect(page.locator('#decideCard')).toBeVisible();
+  await expect(page.locator('#decideCard .mrow', { hasText: r[1].code + ' below band 1.0 °C – act or correct' })).toHaveCount(0);
+});
+
+test('@regression the 24 h for a live reading run from the slot end on the local clock, so clock-change days are right', async ({ page, guard }) => {
+  await open(page, guard);
+  const got = await page.evaluate(() => [
+    ['2026-10-25T00:00:00+01:00', '2026-10-26T11:30:00Z'],   // AM on the autumn change day (13 h long): typed next day 11:30, still live
+    ['2026-10-25', '2026-10-26T23:30:00Z'],                  // a day with no slot on that day ends at local midnight
+    ['2026-03-29T00:00:00+00:00', '2026-03-30T11:30:00Z'],   // spring change day: the next day's 12:30 local is past it
+  ].map(([p, t]) => enteredLive({ period_start: p, taken_at: t })));
+  expect(got).toEqual([true, true, false]);
+});
