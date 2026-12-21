@@ -433,7 +433,8 @@
       if (sp === null) { setMsg(msg, 'Bed spot: one decimal place, or leave it empty.', 'bad'); return; }
       if (!none && window.BLDTempPair && window.BLDTempPair.swapped(mn, mx)) { setMsg(msg, window.BLDTempPair.message, 'bad'); return; }
       var b = empty ? null : breach(lim, num(mn), num(mx), sp ? num(sp) : null);
-      if (b && !noteIn.value.trim()) { setMsg(msg, 'Say what was done.', 'bad'); noteIn.focus(); return; }
+      // Outside the limit: "What was done?" stays open as a prompt, never a block (the owner 17 Dec 2026: "all reasons are
+      // optional and the save does not fail if not entered"). The save script treats the note as optional too.
       var f = { area_id: o.area.id, period_start: slot.periodStart };
       if (o.area.thermometerId && table === 'area_reading') f.thermometer_id = o.area.thermometerId;
       // An earlier reading is typed from a photo: saved as 'photo', never shown.
@@ -978,8 +979,8 @@
       if (endDay > today) endDay = today;
       var lim = limitFor(areaId, bands, [], endDay);
       // a room-only row (no age) is the fixed limit; otherwise the limit is set by the youngest dog on the day, so
-      // the report marks a breach where staff recorded one (a "what was done" note) or the reading broke the
-      // widest band in the rows.
+      // the report marks a breach where the save script judged one on the day (in_range N), staff recorded one (a
+      // "what was done" note, on older rows), or the reading broke the widest band in the rows.
       function widest(day) {
         var w = bandsOn(bands, day).filter(function (b) { return (!b.area_id || b.area_id === areaId) && num(b.min_temp) !== null; });
         return { lo: w.length ? Math.min.apply(null, w.map(function (b) { return num(b.min_temp); })) : null,
@@ -1026,7 +1027,7 @@
       var outside = (lo !== null && r.min !== null && r.min < lo) || (hi !== null && r.max !== null && r.max > hi);
       // Room empty: an outside reading is flagged with the caveat, never counted as outside the limit.
       if (r.empty) { r.flag = !!(r.flag || outside); r.breach = false; return; }
-      r.breach = hadNote || outside;
+      r.breach = hadNote || outside || !!r.judged;
     }
   }
   /* A correction replaces the reading it corrects: the original is not shown, and a correction with no
@@ -1054,7 +1055,10 @@
       if (r.area_id !== areaId || at.slice(0, 4) !== year) return;
       // the owner, 11 Nov 2026: how a reading was taken (read_method, camera_value_changed) is saved only, never shown.
       var empty = String(r.room_empty || '').toLowerCase() === 'yes';
+      // judged: the save script's own verdict on the day's limit (in_range / mitigation_required, Specs.gs tempJudgeRow_),
+      // so a puppy bed spot or an age row breach counts without a note (notes are optional, the owner 17 Dec 2026)
       out.push({ kind: 'staff', kindLabel: 'Staff', date: at.slice(0, 10), slot: slotOf(at), sort: at, min: num(r.min_c), max: num(r.max_c), spot: r.spot_c || '', empty: empty,
+        judged: r.in_range === 'N' || r.mitigation_required === 'Y',
         note: [empty ? 'Room empty' : '', r.linked_from ? 'From ' + codeOf(r.linked_from) : '', r.mitigation_note || ''].filter(Boolean).join(' · ') });
     });
     guest.forEach(function (r) {
