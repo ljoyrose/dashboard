@@ -1,6 +1,6 @@
 /*!
- * BLDTurnSettle - a photo turn kept on this device, answered later (19 Dec 2026, Bugbot on PR 1445; owner rule: the screen
- * never shows a turn the save script did not confirm). Loaded the first time a kept turn is answered (kept at install in
+ * BLDTurnSettle - a photo turn kept on this device, answered later (the screen never shows a turn the save script did
+ * not confirm). Loaded the first time a kept turn is answered (kept at install in
  * sw.js, so it loads with no signal). Saved: its rule row joins the page's list, so it is the turn in force here. Refused:
  * every card showing that photo goes back to the turn in force, and the card the turn was saved from says why.
  * Uses the page's T, BLDPhotos, applyTurn, photoTurn, sinkMsg, turnKeep and turnSay. No names in here.

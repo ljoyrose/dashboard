@@ -1,4 +1,4 @@
-// Photo turn refused (17 Dec 2026, save audit): a turn the save script refuses never stays on screen looking saved.
+// Photo turn refused: a turn the save script refuses never stays on screen looking saved.
 // The picture goes back to the turn in force and Save hides; the message says why. Invented rows only (Dog A).
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
@@ -63,7 +63,7 @@ test('photo turn: already turned today puts the picture back and says Not turned
   await expect(save).toBeHidden();
 });
 
-// Bugbot on PR 1445 (19 Dec 2026): the screen never shows a turn the save script did not confirm.
+// The screen never shows a turn the save script did not confirm.
 // A turn kept on this device (no signal) and refused later goes back to the turn in force, with the reason.
 test('photo turn: a turn kept on this device and refused later goes back to the turn in force @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the turn is kept with no signal on purpose
@@ -208,7 +208,7 @@ test('photo turn: a save answered already in the records counts as saved and sta
   await expect(page.locator('.dc[data-dog="sub-a"] img.dogphoto')).toHaveAttribute('data-rot', '180');
 });
 
-// Review 21 Dec 2026: the save script answers a turn already saved today as a repeat (saved, nothing written) even when a
+// The save script answers a turn already saved today as a repeat (saved, nothing written) even when a
 // later turn the same day replaced it. Turned 180 then back to 90 the same day: the records keep 180, so 90 never shows as saved.
 const REPEAT = { ok: true, result: { status: 'saved', id: 'k-am', at: '', repeat: true } };
 async function laterToday(page) {
@@ -237,7 +237,7 @@ test('photo turn: a kept turn answered as a repeat a later turn replaced goes ba
   await expect(img).toHaveAttribute('data-rot', '270');
   await expect(save).toBeHidden();
 });
-// Review 21 Dec 2026: if the settle code cannot load, a kept turn that was saved never says Not turned.
+// If the settle code cannot load, a kept turn that was saved never says Not turned.
 test('photo turn: a kept turn saved when its settle code cannot load says Saved and stays turned @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|Failed to load resource|photo-turn-settle/);
   const { net, card, img } = await open(page, guard, { ok: true, result: { status: 'saved', id: 'k9', at: '2026-12-21T10:00:00Z' } });
@@ -253,7 +253,7 @@ test('photo turn: a kept turn saved when its settle code cannot load says Saved 
   await expect(page.locator('.dc[data-dog="sub-a"] img.dogphoto')).toHaveAttribute('data-rot', '180');
 });
 
-// Review of the fix (21 Dec 2026): a kept turn answered "waiting for approval" says so, not "a later turn today stands".
+// A kept turn answered "waiting for approval" says so, not "a later turn today stands".
 test('photo turn: a kept turn answered waiting for approval says so, never that a later turn stands @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // kept with no signal on purpose
   const { net, card, img, save } = await open(page, guard, { ok: true, result: { status: 'queued', id: 'q1' } });

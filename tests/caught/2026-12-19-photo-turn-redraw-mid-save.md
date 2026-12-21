@@ -1,1 +1,1 @@
-| 19 Dec 2026 | A photo turn saved while the cards redrew showed on the redrawn card as not turned, with no message (own review, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a turn saved while the cards redraw shows turned on the redrawn card @regression |
+| 19 Dec 2026 | A photo turn saved while the cards redrew showed on the redrawn card as not turned, with no message | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a turn saved while the cards redraw shows turned on the redrawn card @regression |

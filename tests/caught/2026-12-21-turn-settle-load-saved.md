@@ -1,1 +1,1 @@
-| 21 Dec 2026 | A kept photo turn that saved said Not turned when the settle code could not load (Claude review, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a kept turn saved when its settle code cannot load says Saved and stays turned @regression |
+| 21 Dec 2026 | A kept photo turn that saved said Not turned when the settle code could not load | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a kept turn saved when its settle code cannot load says Saved and stays turned @regression |

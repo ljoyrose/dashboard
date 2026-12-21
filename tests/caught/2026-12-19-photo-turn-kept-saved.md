@@ -1,1 +1,1 @@
-| 19 Dec 2026 | A photo turn kept on the device and saved later was not the turn in force here, so a later refusal showed an older turn (Bugbot, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a kept turn saved later is the one a later refusal puts back @regression |
+| 19 Dec 2026 | A photo turn kept on the device and saved later was not the turn in force here, so a later refusal showed an older turn | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a kept turn saved later is the one a later refusal puts back @regression |

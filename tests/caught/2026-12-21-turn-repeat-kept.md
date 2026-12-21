@@ -1,1 +1,1 @@
-| 21 Dec 2026 | A kept photo turn answered as a repeat stayed shown though a later turn that day was in force (Claude review, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a kept turn answered as a repeat a later turn replaced goes back to the turn in force @regression |
+| 21 Dec 2026 | A kept photo turn answered as a repeat stayed shown though a later turn that day was in force | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: a kept turn answered as a repeat a later turn replaced goes back to the turn in force @regression |

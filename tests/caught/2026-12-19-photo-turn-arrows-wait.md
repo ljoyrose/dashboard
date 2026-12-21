@@ -1,1 +1,1 @@
-| 19 Dec 2026 | The photo turn arrows worked while a save was on its way, so a refusal could undo a newer turn on screen (Bugbot, PR 1445) | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: the turn arrows wait while a save is on its way @regression |
+| 19 Dec 2026 | The photo turn arrows worked while a save was on its way, so a refusal could undo a newer turn on screen | tests/mocked/owner-photo-turn-refused.spec.js: photo turn: the turn arrows wait while a save is on its way @regression |
