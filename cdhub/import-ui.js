@@ -185,6 +185,9 @@
       if (c) {
         if (RUN.busy) { RUN.stop = true; c.disabled = true; c.textContent = 'Stopping…'; return; }
         RUN.seq = (RUN.seq || 0) + 1;
+        // 21 Dec 2026 (review): Cancel after an import keeps what the import said, so the file log never reads "nothing saved"
+        var rd = main.querySelector('[data-imp-run-msg][data-imp-done]'), gd = main.querySelector('[data-gaps-msg][data-gaps-done]');
+        if (rd || gd) { RUN.plan = null; RUN.unknown = null; if (v.GAPS) v.GAPS.plan = null; draw(main, v); if (v.gapsDraw) v.gapsDraw(); return; }
         RUN.plan = null; RUN.unknown = null; RUN.msg = 'Cancelled. Nothing was saved' + (moreFiles() ? ' from this file.' : '. Choose another file.');
         if (v.GAPS) { v.GAPS.plan = null; v.GAPS.msg = ''; }
         draw(main, v); if (v.gapsDraw) v.gapsDraw();

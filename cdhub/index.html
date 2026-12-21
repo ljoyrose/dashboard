@@ -8574,8 +8574,9 @@ document.addEventListener('click',function(ev){
  if(t) return gapsLoad('gaps-import.js','BLDGapsImport').then(function(G){ if(m) m.textContent=G?G.download(t.textContent):'Not loaded. Try again.'; });
  var c=ev.target.closest&&ev.target.closest('[data-gaps-cancel]'); if(!c) return;
  if(GAPS.busy){ GAPS.stop=true; c.disabled=true; c.textContent='Stopping…'; return; }
- GAPS.plan=null; GAPS.msg=''; gapsDraw();
- if(m) m.textContent='Cancelled. Nothing was saved. Choose another file.';
+ var kept=m&&m.hasAttribute('data-gaps-done');   // 21 Dec 2026 (review): after an import, Cancel keeps what it said
+ GAPS.plan=null; if(!kept) GAPS.msg=''; gapsDraw();
+ if(m&&!kept) m.textContent='Cancelled. Nothing was saved'+(document.querySelector('[data-imp-next]')?' from this file.':'. Choose another file.');
  var inp=document.querySelector('[data-imp-file]'); if(inp) inp.value='';
 });
 document.addEventListener('click',async function(ev){

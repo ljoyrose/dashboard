@@ -735,6 +735,19 @@ test('Import several files at once: a file passed over with Next file is listed 
   expect(bodies).toEqual([]);
 });
 
+// 21 Dec 2026 (review of the multi-file import): Cancel pressed after an import must not turn the file log into "nothing saved".
+test('Import several files at once: Cancel pressed after a file was imported keeps its saved count in the file log @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await many(page, [['daily.csv', DAILY_CSV], ['temps.csv', TEMPS_CSV]]);
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  await page.locator('[data-gaps-cancel]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  await page.locator('[data-imp-next]').click();
+  await expect(page.locator('[data-imp-files] li')).toHaveText(['daily.csv: Saved 1, not saved 0.']);
+  expect(sent(bodies)).toHaveLength(1);
+});
+
 test('Import a file holding two sections (two heading rows): nothing is checked or saved, and the rows of each heading are named @regression', async ({ page, guard }) => {
   const bodies = await openGaps(page, guard);
   await choose(page, 'day.csv', DAILY_CSV + '\n' + TEMPS_CSV);
