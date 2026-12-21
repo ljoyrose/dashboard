@@ -9,7 +9,7 @@ const O = req('../occupancy.js');
 const C = req('../capacity.js');
 
 const AREA = 'area-h56';
-const areas = [{ id: AREA, code: 'H5/6', grouping: 'H', group_sort: '1', use: 'Whelping, free access' }];
+const areas = [{ id: AREA, code: 'Area 2', grouping: 'H', group_sort: '1', use: 'Whelping, free access' }];
 const cap = [
   { area_id: AREA, access_type: 'free', size_band: 'medium + pups', max_dogs: '1', from_date: '', to_date: '' },
   { area_id: AREA, access_type: 'free', size_band: '10-25kg (medium)', max_dogs: '3', from_date: '', to_date: '' }
@@ -53,7 +53,7 @@ test('no date overlap between the three invented litter windows', () => {
   }
 });
 
-test('mid-window, the dam and her pups are in H5/6; other litters are not', () => {
+test('mid-window, the dam and her pups are in Area 2; other litters are not', () => {
   assert.deepEqual(O.inArea(occupancy, AREA, '2025-08-01').sort(), ['sub-dam-a', 'sub-pup-a1', 'sub-pup-a2']);
   assert.deepEqual(O.inArea(occupancy, AREA, '2026-06-15').sort(), ['sub-dam-b', 'sub-pup-b1', 'sub-pup-b2']);
   assert.deepEqual(O.inArea(occupancy, AREA, '2026-10-15').sort(), ['sub-dam-c', 'sub-pup-c1', 'sub-pup-c2']);
@@ -63,7 +63,7 @@ test('mid-window, the dam and her pups are in H5/6; other litters are not', () =
   assert.equal(O.rowOn(occupancy, 'sub-pup-a1', '2025-07-20').area_id, AREA);
 });
 
-test('after the window, and today, collected pups are gone; current dam C and her pups stay in H5/6', () => {
+test('after the window, and today, collected pups are gone; current dam C and her pups stay in Area 2', () => {
   assert.deepEqual(O.inArea(occupancy, AREA, '2025-09-15'), []);
   assert.deepEqual(O.inArea(occupancy, AREA, '2026-07-22'), []);
   const today = O.dailyList(T, '2026-11-12');

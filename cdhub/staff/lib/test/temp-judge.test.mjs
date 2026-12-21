@@ -16,7 +16,7 @@ test('adult room: below the minimum is outside; over the maximum is cooling acti
 });
 
 test('puppy room: the room on the adult row, the bed spot on the puppy row', () => {
-  assert.equal(J.judge({ min: '16.0', max: '21.0' }, pup, adult, true), 'nospot');            // H5/6 in October
+  assert.equal(J.judge({ min: '16.0', max: '21.0' }, pup, adult, true), 'nospot');            // Area 2 in October
   assert.equal(J.judge({ min: '16.0', max: '21.0', spot: '27.0' }, pup, adult, true), 'ok');
   assert.equal(J.judge({ min: '16.0', max: '21.0', spot: '24.5' }, pup, adult, true), 'spotcold');
   assert.equal(J.judge({ min: '16.0', max: '21.0', spot: '29.0' }, pup, adult, true), 'spothot');

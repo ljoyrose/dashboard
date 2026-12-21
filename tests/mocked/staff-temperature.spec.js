@@ -9,13 +9,13 @@ const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
 const ROLE = { v: 'OWNER' };   // the role a read reply reports (STAFF PR 443)
 const TABLES = {
-  area: [{ id: 'area-old', code: '3A.2/3', group_sort: '2' }, { id: 'area-new', code: '3A.1/2', group_sort: '2' }],
+  area: [{ id: 'area-old', code: '3A.2/3', group_sort: '2' }, { id: 'area-new', code: 'Area 1', group_sort: '2' }],
   subject: [], occupancy: [], subject_status: [], check_type: [], check_log: [], area_capacity: [], area_access: [], litter: [], capacity_setting: [], qr_tag: [],
   temperature_band: [{ id: 'tb-1', band: 'Rest', age_from_days: '0', age_to_days: '', min_temp: '10', max_temp: '20' }],
   area_reading: [],
   thermometer: [
     { id: 'thm-old', name: '3A.2/3', area_id: 'area-old' },
-    { id: 'thm-new', name: '3A.1/2', area_id: 'area-new' }
+    { id: 'thm-new', name: 'Area 1', area_id: 'area-new' }
   ],
   // the owner 11 Nov 2026, "A standard": when things are needed is need rows, never dates on the thing.
   requirement: [
@@ -58,7 +58,7 @@ test('a thermometer ended 11 Nov is not in the 12 Nov round; its 10 Nov reading 
   const sent = await setup(page);
   await page.goto('cdhub/staff/#m/temperature');
   const cards = page.locator('.cards .card .nm');
-  await expect(cards).toHaveText(['3A.1/2']);
+  await expect(cards).toHaveText(['Area 1']);
 
   await page.locator('.tg-row').getByRole('button', { name: 'Earlier', exact: true }).click();
   await page.getByLabel('Day').fill('2026-11-10');
@@ -305,7 +305,7 @@ test('Sensor CSV opens for an owner: room picker and file box; a sensor file is 
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sensor back-up import' })).toBeVisible();
   const room = page.getByLabel('Room');
-  await expect(room.locator('option')).toHaveText(['Choose the room', '3A.1/2']);   // rooms in use today, one choice each
+  await expect(room.locator('option')).toHaveText(['Choose the room', 'Area 1']);   // rooms in use today, one choice each
   await expect(room.locator('option').nth(1)).toHaveAttribute('value', 'area-new');   // a room id, so the save names a room
   await expect(page.getByLabel('Sensor name')).toBeVisible();
   await page.getByLabel('File to import').setInputFiles({ name: 'sample-sensor.csv', mimeType: 'text/csv',

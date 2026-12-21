@@ -15,7 +15,7 @@ new Function(readFileSync(new URL('../module.js', import.meta.url), 'utf8'))();
 const { roundAreas, areaRows } = globalThis.window.BLDTemperature;
 
 const RAW = [
-  { id: 'a1', code: '3A.1/2', group_sort: '1' }, { id: 'a2', code: '3A.3/4/5', group_sort: '2' },
+  { id: 'a1', code: 'Area 1', group_sort: '1' }, { id: 'a2', code: '3A.3/4/5', group_sort: '2' },
   { id: 'ac', code: '3A corridor', group_sort: '3' }, { id: 'f1', code: 'Field 1', group_sort: '4' },
   { id: 'old', code: '3A.2/3', group_sort: '0' }
 ];
@@ -27,7 +27,7 @@ const NEED = [
 const areas = areaRows(RAW, NEED, '2026-11-12');
 
 test('a room whose room.in_use rows have ended reads "(retired 11 Nov 2026)" and sorts last; no ZZ_ name check', () => {
-  assert.deepEqual(areas.map((a) => a.label), ['3A.1/2', '3A.3/4/5', '3A corridor', 'Field 1', '3A.2/3 (retired 11 Nov 2026)']);
+  assert.deepEqual(areas.map((a) => a.label), ['Area 1', '3A.3/4/5', '3A corridor', 'Field 1', '3A.2/3 (retired 11 Nov 2026)']);
   assert.equal(areaRows(RAW, NEED, '2026-11-11').find((a) => a.id === 'old').label, '3A.2/3');
   assert.equal(areaRows([{ id: 'z', code: 'ZZ_old' }], [], '2026-11-12')[0].label, 'ZZ_old');
 });
@@ -38,7 +38,7 @@ test('no thermometer rows yet: every room in use that day is listed', () => {
 });
 
 test('Owner 11 Nov: the old thermometer is due up to and including 11 Nov, the new one from 12 Nov', () => {
-  const rows = [{ id: 't-old', name: '3A.2/3', area_id: 'old' }, { id: 't-new', name: '3A.1/2', area_id: 'a1' }];
+  const rows = [{ id: 't-old', name: '3A.2/3', area_id: 'old' }, { id: 't-new', name: 'Area 1', area_id: 'a1' }];
   assert.deepEqual(roundAreas(areas, rows, '2026-11-11', NEED).map((x) => x.id), ['old']);
   assert.deepEqual(roundAreas(areas, rows, '2026-11-12', NEED).map((x) => x.id), ['a1']);
 });
@@ -50,6 +50,6 @@ test('only places with a thermometer are on the round, in room order; two thermo
     { id: 't1b', name: 'T1 spare', area_id: 'a1' }
   ], '2026-11-12', NEED);
   assert.deepEqual(r.map((x) => x.id), ['a1', 'a1', 'ac']);
-  assert.deepEqual(r.map((x) => x.label), ['3A.1/2 · T1', '3A.1/2 · T1 spare', '3A corridor']);
+  assert.deepEqual(r.map((x) => x.label), ['Area 1 · T1', 'Area 1 · T1 spare', '3A corridor']);
   assert.deepEqual(r.map((x) => x.thermometerId), ['t1', 't1b', 't3']);
 });

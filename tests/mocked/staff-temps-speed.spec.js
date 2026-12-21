@@ -13,10 +13,10 @@ test.use({ allowedConsole: async ({}, use) => use([/404/]) });
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
 const TABLES = {
-  area: [{ id: 'area-new', code: '3A.1/2', group_sort: '2' }],
+  area: [{ id: 'area-new', code: 'Area 1', group_sort: '2' }],
   subject: [], occupancy: [], subject_status: [], check_type: [], check_log: [], area_capacity: [], area_access: [], litter: [], capacity_setting: [], qr_tag: [],
   temperature_band: [{ id: 'tb-1', band: 'Rest', age_from_days: '0', age_to_days: '', min_temp: '10', max_temp: '20' }],
-  area_reading: [], thermometer: [{ id: 'thm-new', name: '3A.1/2', area_id: 'area-new' }],
+  area_reading: [], thermometer: [{ id: 'thm-new', name: 'Area 1', area_id: 'area-new' }],
   requirement: [{ id: 'req-2', need_type: 'reading.temperature', target_table: 'thermometer', target_id: 'thm-new', from_date: '2026-11-01', to_date: '' }]
 };
 
@@ -42,7 +42,7 @@ test('Temps: reopening within 2 minutes reads nothing, later only the readings; 
   await page.clock.setFixedTime(new Date('2026-11-12T09:00:00Z'));
   const { reads } = await setup(page);
   await page.goto('cdhub/staff/#m/temperature');
-  await expect(page.locator('.cards .card .nm')).toHaveText(['3A.1/2']);
+  await expect(page.locator('.cards .card .nm')).toHaveText(['Area 1']);
   const first = reads.length;
   for (const t of ['area', 'subject', 'thermometer', 'temperature_band']) expect(count(reads, t)).toBe(1);
   // the round reads readings from yesterday on only
@@ -50,15 +50,15 @@ test('Temps: reopening within 2 minutes reads nothing, later only the readings; 
   await expect(page.locator('[data-lists-asof]')).toContainText(/^Rooms and dogs as of \d\d:\d\d/);
   await page.evaluate(() => { location.hash = '#home'; });
   await page.evaluate(() => { location.hash = '#m/temperature'; });
-  await expect(page.locator('.cards .card .nm')).toHaveText(['3A.1/2']);
+  await expect(page.locator('.cards .card .nm')).toHaveText(['Area 1']);
   expect(reads.slice(first)).toEqual([]);   // reopened within 2 minutes: nothing is read again
   await page.evaluate(() => { location.hash = '#home'; });
   await page.clock.setFixedTime(new Date('2026-11-12T09:03:00Z'));   // after 2 minutes only the readings are read again
   await page.evaluate(() => { location.hash = '#m/temperature'; });
-  await expect(page.locator('.cards .card .nm')).toHaveText(['3A.1/2']);
+  await expect(page.locator('.cards .card .nm')).toHaveText(['Area 1']);
   expect(reads.slice(first).map((r) => r.table)).toEqual(['area_reading']);
   await page.locator('[data-lists-refresh]').click();
-  await expect(page.locator('.cards .card .nm')).toHaveText(['3A.1/2']);
+  await expect(page.locator('.cards .card .nm')).toHaveText(['Area 1']);
   expect(count(reads, 'area')).toBe(2);
 });
 
@@ -72,7 +72,7 @@ test('Temps: a read that never answers shows a plain line with Try again within 
   await expect(page.locator('[data-load-timeout]')).toHaveText('The records did not answer in 45 seconds. Nothing is lost. Try again.');
   s.state.hang = null;
   await page.locator('[data-load-retry]').click();
-  await expect(page.locator('.cards .card .nm')).toHaveText(['3A.1/2']);
+  await expect(page.locator('.cards .card .nm')).toHaveText(['Area 1']);
 });
 
 test('Jobs: a records read that never answers shows Try again within 45 s', async ({ page }) => {
@@ -116,7 +116,7 @@ test('Temps: a reading kept on the phone is sent as soon as the page is shown ag
     localStorage.setItem('bld.outbox', JSON.stringify([{ id: body.request_id, body, at: '2026-11-12T08:59:00Z' }]));
   });
   await page.goto('cdhub/staff/#m/temperature');
-  await expect(page.locator('.cards .card .nm')).toHaveText(['3A.1/2']);
+  await expect(page.locator('.cards .card .nm')).toHaveText(['Area 1']);
   await page.waitForLoadState('load');
   state.offline = false;   // signal back, but no timer runs: only showing the page again can send it now
   await page.evaluate(() => {
@@ -149,7 +149,7 @@ test('Temps: signal back while a send that will fail is under way sends the kept
     localStorage.setItem('bld.outbox', JSON.stringify([{ id: body.request_id, body, at: '2026-11-12T08:59:00Z' }]));
   });
   await page.goto('cdhub/staff/#m/temperature');
-  await expect(page.locator('.cards .card .nm')).toHaveText(['3A.1/2']);
+  await expect(page.locator('.cards .card .nm')).toHaveText(['Area 1']);
   await page.waitForLoadState('load');
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
@@ -185,7 +185,7 @@ test('Temps: as the phone locks, a kept reading is handed to the browser to send
     localStorage.setItem('bld.outbox', JSON.stringify([{ id: body.request_id, body, at: '2026-11-12T08:59:00Z' }]));
   });
   await page.goto('cdhub/staff/#m/temperature');
-  await expect(page.locator('.cards .card .nm')).toHaveText(['3A.1/2']);
+  await expect(page.locator('.cards .card .nm')).toHaveText(['Area 1']);
   await page.waitForLoadState('load');
   state.offline = false;
   await page.evaluate(() => {
