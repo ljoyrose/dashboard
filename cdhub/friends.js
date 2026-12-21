@@ -1,6 +1,6 @@
 /*!
- * BLDFriends - BFFs and frienemies on the dog card: the dog list and the saves, loaded when the section opens (17 Dec 2026).
- * The owner 17 Dec 2026: "make process clearer and cant be both". Choose BFF or frienemy first, then the dog, then one button
+ * BLDFriends - BFFs and frienemies on the dog card: the dog list and the saves, loaded when the section opens.
+ * One kind per pair of dogs. Choose BFF or frienemy first, then the dog, then one button
  * that names the action ("Add Dog A as BFF"). A pair of dogs is never both: the dog list leaves out every dog already linked
  * to this one (either kind, either direction; those show on the card with End), the page refuses a pair already linked, and
  * the save script's LINK_CONFLICT answer is shown with an End button for the old link. After a save the form starts again

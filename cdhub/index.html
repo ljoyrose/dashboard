@@ -4069,10 +4069,10 @@ function videoHtml(d){
   +'<button type="submit">Add video</button><p class="mut" data-video-msg role="status"></p></form>'
   +'</div></details>';
 }
-/* BFFs and frienemies (the owner: "who they like to run with"). Always on the card, even with none: choose BFF or frienemy
-   first, then the dog, then one button naming it ("Add Dog A as BFF"; the owner 17 Dec 2026: "make process clearer and cant
-   be both"), and End on each. One BLD-subject_link row per pair, read both ways (owner-only saves subject_link /
-   subject_link_end, behind TABLE_ON_subject_link). The words come from the owner's link_kind.bff / link_kind.not_with rows.
+/* BFFs and frienemies: which dogs run well together, and which not. Always on the card, even with none: choose BFF or
+   frienemy first, then the dog, then one button naming it ("Add Dog A as BFF"; a pair is never both kinds), and End on
+   each. One BLD-subject_link row per pair, read both ways (owner-only saves subject_link / subject_link_end, behind
+   TABLE_ON_subject_link). The words come from the link_kind.bff / link_kind.not_with rows.
    Choosing and saving (friends.js) load when the section opens. */
 var FRIEND_KINDS=[['bff','BFFs','Add BFF'],['not_with','Frienemies','Add frienemy']], FRIEND_OPEN={};
 function friendWord(kind,dflt){ var w=dflt; (typeof BLDLinks!=='undefined'?BLDLinks.kinds(T['BLD-breeding_rule.csv']||[],todayISO()):[]).forEach(function(k){ if(k.kind===kind&&k.label) w=k.label; }); return w; }

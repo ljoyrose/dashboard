@@ -108,7 +108,7 @@ test('@regression every published hub page is on the service worker list', () =>
   }
 });
 
-// 17 Dec 2026 @regression: the BFFs / frienemies saves (cdhub/friends.js) load when the section opens: kept for offline.
+// @regression: the BFFs / frienemies saves (cdhub/friends.js) load when the section opens: kept for offline.
 test('@regression the CD Hub BFFs file loaded on first use is on the service worker list', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   expect(sw).toContain("'cdhub/friends.js'");

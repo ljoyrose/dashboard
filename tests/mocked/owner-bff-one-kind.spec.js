@@ -1,4 +1,4 @@
-// BFFs / Frienemies: one kind per pair, and a clearer flow (the owner 17 Dec 2026: "make process clearer and cant be both").
+// BFFs / Frienemies: one kind per pair, and a clearer flow.
 // Choose the kind first, then the dog, then one button naming the action; the dog list leaves out dogs already linked; a pair
 // already linked is refused, by the page and by the save script (LINK_CONFLICT), with End for the old link. Invented dogs and
 // rows only; pretend save script.
@@ -76,7 +76,7 @@ test('BFFs / Frienemies: the save script refusing a pair (LINK_CONFLICT) says so
   expect(sent[1]).toMatchObject({ action: 'subject_link_end', fields: { id: 'slk-9' } });
 });
 
-// Bugbot on #1466: the saves load on first use, so the first press waits for friends.js.
+// The saves load on first use, so the first press waits for friends.js.
 test('BFFs / Frienemies: End pressed twice while its code loads sends one end @regression', async ({ page, guard }) => {
   let release; const gate = new Promise((r) => { release = r; });
   await page.route(/\/cdhub\/friends\.js(\?|$)/, async (route) => { await gate; await route.continue(); });
