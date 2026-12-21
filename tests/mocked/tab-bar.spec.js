@@ -26,7 +26,7 @@ const PLAN = {
   marketplace: { tabs: ['Main', 'Decide', 'Do', 'Reply', 'New Stock', 'More'], phone: ['Main', 'Decide', 'Do', 'Reply', 'Stock', 'More'], more: ['Insights'] },
   studio: { tabs: ['Main', 'Decide', 'Do', 'Line', 'More'], more: ['Kits'] },
   factory: { tabs: ['Main', 'Decide', 'Do', 'Rooms', 'More'], more: ['Today', 'Docs', 'Mine'] }, // Mine: the old Main list (#/me/all) after Main became the hub Main (the owner, 2 Nov)
-  cdhub: { tabs: ['Main', 'Compliance', 'Records', 'People', 'More'], more: ['Today', 'Do', 'Decide', 'Socialisation', 'Items', 'Yearly print', 'Litters', 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries'] }, // menu option A (the owner 14 Nov 2026); Socialisation is the programme log
+  cdhub: { tabs: ['Main', 'Compliance', 'Records', 'People', 'More'], more: ['Today', 'Do', 'Decide', 'Socialisation', 'Items', 'Yearly print', 'Litters', 'Areas', 'The round', 'SOPs', 'Temps', 'Rota', 'Enquiries'] }, // menu option A (the owner 14 Nov 2026); Socialisation is the programme log
   food: { tabs: ['Main', 'Invoices', 'Orders', 'Products', 'More'], more: ['Do', 'Review', 'Brands', 'GA'] }, // Do + Review: the cards and growth moved off Main (2 Nov)
   estate: { tabs: ['Main', 'Do', 'Shops', 'More'], more: ['All', 'Unchecked', 'DNS & Email', 'Access'] }, // All: the old Home list after Main became the hub Main (2 Nov); DNS & Email: JOB 6.3 (12 Nov)
 };
@@ -182,7 +182,9 @@ for (const [hub, H] of Object.entries(ALL)) {
     // A click outside shuts it too.
     await more.click();
     await expect(menu).toBeVisible();
-    await page.mouse.click(640, 200);
+    // outside the menu, wherever it sits: a fixed point fell inside it once People gained Rota (20 Dec 2026)
+    const mb = await menu.boundingBox();
+    await page.mouse.click(mb.x > 60 ? mb.x - 40 : mb.x + mb.width + 40, mb.y + 20);
     await expect(menu).toBeHidden();
   });
 
