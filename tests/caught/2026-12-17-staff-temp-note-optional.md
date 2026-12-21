@@ -1,0 +1,1 @@
+| 17 Dec 2026 | A staff or guest temperature outside the limit could not be saved until What was done was filled; the owner ruled every reason optional | "below the limit: it asks what was done, saves without it (17 Dec 2026), and the card says Outside" (tests/mocked/cdhub-round.spec.js) |
