@@ -1,0 +1,1 @@
+| - | regression | tests/mocked/cdhub-outbox-photo-open.spec.js: two photo boxes opened ${order.join(' then ')}: each names its slot, am is on top, and Choose there keeps the photo under am @regression |
