@@ -7421,7 +7421,7 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
    photo (camera) or Choose photo (gallery). The picture is read for MIN and MAX (staff Temps' reader), the
    numbers go in the boxes to check; Save sends the reading; the same picture is then offered with Keep photo
-   (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026). */
+   (file_add + link_add role evidence), kept only if tapped (spot checks). */
 var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
@@ -7449,13 +7449,13 @@ function pqAdd(o){ var j={id:o.id||pqId(),hold:!!o.hold,key:o.key||'',thumb:o.th
 function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
  PQ_BUSY=(async function(){
   for(var i=0;i<PQ.slice().length;i++){ var j=PQ[i]; if(!j||j.hold) continue;
-   /* JOB EVIDENCE (4 Dec 2026): a photo for rows saved by request id. A save still kept here is waited for; once it
+   /* JOB EVIDENCE: a photo for rows saved by request id. A save still kept here is waited for; once it
       is delivered its row ids are here (pqRidSaved; delivered queued: they wait for approval, below); a save that left the
       box with no row (refused) is let go. */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[];
     j.rids.forEach(function(r){ var sr=rm[r], to; if(sr&&sr.ids){ to=sr.q?(j.awaits=j.awaits||[]):(j.ids=j.ids||[]); sr.ids.forEach(function(x){ if(x&&to.indexOf(x)<0) to.push(x); }); } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); });
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
-   /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" has its row's id already; the
+   /* WAITING FOR APPROVAL (a photo is never lost): a save answered "queued" has its row's id already; the
       photo waits until a read from Drive has that row (a row added here for a queued save is marked _queued until a fresh
       read replaces it). A rejected save never gets its row: its photo stays here, never deleted. */
    if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
