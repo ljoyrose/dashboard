@@ -266,7 +266,7 @@ test.describe('Money Hub phone: the problem screens fit at 390px', () => {
     await page.goto('money/');
     await signInHeader(page);
     await expect(page.locator('#view')).toContainText('This page is for the owner only');
-    expect(await sideScroll(page), 'Lisa-only card').toBe(false);
+    expect(await sideScroll(page), 'owner-only card').toBe(false);
   });
 
   // J34b-F20 (fixed): a long address on the the owner-only card wraps instead of pushing the page sideways.
@@ -275,7 +275,7 @@ test.describe('Money Hub phone: the problem screens fit at 390px', () => {
     await page.goto('money/');
     await signInHeader(page);
     await expect(page.locator('#view')).toContainText('This page is for the owner only');
-    expect(await sideScroll(page), 'Lisa-only card').toBe(false);
+    expect(await sideScroll(page), 'owner-only card').toBe(false);
   });
 
   test('the "Sign in again" banner: no sideways scroll', async ({ page, guard, allowedConsole }) => {

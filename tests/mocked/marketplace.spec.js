@@ -295,7 +295,7 @@ test.describe('Marketplace page', () => {
   });
   test('person chips: hidden until a card has another owner; picking CY shows only CY\'s cards and is remembered', async ({ page }) => {
     const rows = [
-      ['RM|L1', 'remove', 'Clothes', 'Lisa jumper', JSON.stringify({ platform: 'eBay' }), ago(5)],
+      ['RM|L1', 'remove', 'Clothes', 'Sample jumper', JSON.stringify({ platform: 'eBay' }), ago(5)],
       ['RM|L2', 'remove', 'Clothes', 'CY dress', JSON.stringify({ platform: 'Vinted', owner: 'CY' }), ago(5)],
     ];
     await sheets(page, rows);
@@ -306,7 +306,7 @@ test.describe('Marketplace page', () => {
     await expect(page.locator('[data-who="CY"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#view .needs')).toHaveText('Do now: 1');
     await expect(page.locator('#view')).toContainText('CY dress');
-    await expect(page.locator('#view')).not.toContainText('Lisa jumper');
+    await expect(page.locator('#view')).not.toContainText('Sample jumper');
     await page.reload();
     await expect(page.locator('[data-who="CY"]')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('[data-site="eBay"]').click();                         // site chips narrow it further

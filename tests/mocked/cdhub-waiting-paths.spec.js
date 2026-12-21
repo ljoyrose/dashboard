@@ -5,7 +5,7 @@ const { buildWorld, IDS } = require('../support/world');
 
 const WORK = [
   'id,raised_on,raised_by,area,item,status,blocked_on,owner,evidence,note',
-  'W905,2026-11-01,Lisa,rules,Pretend rule groups,OPEN,,Claude,,Pretend note shown once',
+  'W905,2026-11-01,Staff A,rules,Pretend rule groups,OPEN,,Claude,,Pretend note shown once',
 ].join('\n') + '\n';
 const test = base.extend({ world: async ({}, use) => {
   const d = buildWorld();
