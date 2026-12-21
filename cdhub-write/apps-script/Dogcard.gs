@@ -439,7 +439,7 @@ function sinkSubjectLink_(req) {
     });
     var clash = open.filter(function (r) { return r.kind === kind; })[0];
     if (clash) throw err_('DUPLICATE', 'These two dogs already have that link.', { duplicate_of: clash.id });
-    // one kind per pair (17 Dec 2026): an open link of another kind, either way round, is refused, so a page
+    // one kind per pair: an open link of another kind, either way round, is refused, so a page
     // working from an old copy cannot make a pair both; conflicts_with names the link to end first
     if (open.length) throw err_('LINK_CONFLICT', 'These two are already linked the other way. End that link first.', { conflicts_with: open[0].id });
     var id = dogcardAppend_(spec, { subject_id: a, other_subject_id: b, kind: kind, from_date: from, to_date: '',
