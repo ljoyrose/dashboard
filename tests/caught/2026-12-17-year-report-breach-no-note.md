@@ -1,0 +1,1 @@
+| 17 Dec 2026 | With the note optional, a breach saved with no note (for example a puppy bed spot outside its row) was not counted or marked in the year report, which used the note as the proof | "year report: a breach saved with no note (a puppy bed spot outside its row) is still counted and marked, from the save script verdict" (tests/mocked/staff-temperature.spec.js) |

@@ -40,12 +40,11 @@ const tile = (page, code) => page.locator('.rtile').filter({ has: page.locator('
 const row = (page, code) => page.locator('.rtable tbody tr').filter({ has: page.locator('td.nm', { hasText: code }) });
 
 for (const width of [390, 780]) {
-  test(`the table says Empty once for an empty room and due for a reading not yet due, never a dash; tiles and table agree (${width}px) @regression`, async ({ page, guard }) => {
+  test(`the table says empty under AM and PM for an empty room and due for a reading not yet due, never a dash; tiles and table agree (${width}px) @regression`, async ({ page, guard }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page, guard, `${DAY}T10:00:00`);
-    // empty room: one cell, not four dashes
-    await expect(row(page, 'E1').locator('td')).toHaveCount(2);
-    await expect(row(page, 'E1').locator('td[data-k="empty"]')).toHaveText('Empty');
+    // empty room: empty under AM and under PM, not four dashes
+    await expect(row(page, 'E1').locator('td')).toHaveText(['E1', 'empty', 'empty']);
     await expect(tile(page, 'E1')).toContainText('AM empty');
     // not yet due: the word, in both views
     await expect(tile(page, 'M1')).toContainText('AM due');
@@ -70,7 +69,7 @@ for (const at of ['14:00', '20:00']) {
     await expect(row(page, 'M1').locator('td[data-k="due"]')).toHaveText(['due', 'due']);
     await expect(tile(page, 'E1')).not.toContainText('due');
     await expect(row(page, 'E1')).not.toContainText('due');
-    await expect(row(page, 'E1').locator('td[data-k="empty"]')).toHaveText('Empty');
+    await expect(row(page, 'E1').locator('td[data-k="empty"]')).toHaveText(['empty', 'empty']);
   });
 }
 

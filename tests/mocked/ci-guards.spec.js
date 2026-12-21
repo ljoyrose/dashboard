@@ -281,6 +281,7 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(cfg).toContain("LANE === 'crawl' ? { testMatch: CRAWL } : LANE === 'rest' ? { testIgnore: CRAWL } : {}");
     expect(cfg).toMatch(/name: 'mocked',\n\s+testDir: '\.\/tests\/mocked',\n\s+\.\.\.laneFilter,\n\s+\.\.\.restPart\('mocked'\),/);
     expect(cfg).toMatch(/name: 'phone',\n\s+testDir: '\.\/tests\/phone',\n\s+\.\.\.restPart\('phone'\),/);
+    expect(cfg).toMatch(/name: 'live-smoke',\n\s+testDir: '\.\/tests\/live',\n\s+\.\.\.restPart\('live'\),/);   // 20 Dec 2026: one part, not every part
     // The required check: the merge job keeps the name, waits for every shard, still reports when one fails, and is red unless all passed.
     expect(tests).toMatch(/\n  tests:\n    name: Browser tests \(pretend Google and Drive\)\n    needs: \[shards, unit\]\n    if: \$\{\{ !cancelled\(\) \}\}/);
     expect(tests).toContain('test "${{ needs.shards.result }}" = success');
@@ -310,6 +311,17 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(require('../support/lane-plan.json').parts, 'tests/support/lane-plan.json made for ' + n + ' parts (tools/lane-plan/make.js)').toBe(n);
     expect(lanes.parsePart('2/' + n)).toEqual({ k: 2, n });
     expect(() => lanes.parsePart('0/' + n)).toThrow();
+  });
+
+  // 20 Dec 2026: every merge waited about 14 min for Publish site. The hosted runners have 4 processors, but Playwright's
+  // default is half of them, so each shard ran 2 tests at a time (slowest 12.6 min). On CI the suite runs 4 at a time.
+  // 21 Dec 2026: at 4 the fold check (fold.spec, Dogs) failed both tries on the first publish run and nothing was published.
+  // Back to 2, the known-good setting, stated outright so a change to it is a decision, not a default.
+  test('browser test shards on CI run 2 tests at a time, the known-good setting @regression', () => {
+    const show = "const c=require('./playwright.config.js'); process.stdout.write(String(c.workers));";
+    const run = (env) => execFileSync(process.execPath, ['-e', show], { cwd: REPO, env: { ...process.env, ...env }, encoding: 'utf8' });
+    expect(run({ CI: 'true' }), 'workers on CI').toBe('2');
+    expect(read('.github/workflows/tests.yml'), 'shards run on the 4-processor hosted runner').toMatch(/\n  shards:[\s\S]*?runs-on: ubuntu-24.04\n/);
   });
 
   // 2 Dec 2026: a publish run with one red shard ran all 8 shards anyway and held the publish queue about 18 more minutes.

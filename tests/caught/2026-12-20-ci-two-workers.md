@@ -1,0 +1,1 @@
+| 20 Dec 2026 | Every merge waited about 14 min for Publish site: the hosted runners have 4 processors but Playwright's default ran 2 tests at a time per shard, so the slowest shard took 12.6 min | "browser test shards on CI run 2 tests at a time, the known-good setting @regression" (tests/mocked/ci-guards.spec.js) |
