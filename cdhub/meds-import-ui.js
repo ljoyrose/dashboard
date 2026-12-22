@@ -290,14 +290,17 @@
   /* ---- import --------------------------------------------------------------------------------------------------- */
   /** A file kept as proof: uploaded once (file_add through the outbox); its id is linked to every dose. Without an answer
       (no signal) each dose's link carries the file itself and the photo outbox sends it later. */
+  /* A proof file is sent once now under the photo outbox's own request id (pq...-f), so a resend from the outbox is the same
+     request and never a second copy. Answers {pid, id, name} when kept, {pid, id: '', name, fields, why} when the outbox must
+     send it, or {name, bad} when the file could not be read (reported, never dropped). */
   function keepFile(file, kind) {
-    var c = ctx();
+    var c = ctx(), pid = c.pqId ? c.pqId() : '';
     return readB64(file).then(function (b64) {
       var fields = (c.fileFields || function (f, d) { return { kind: kind, mime: f.type || (/\.pdf$/i.test(f.name || '') ? 'application/pdf' : 'application/octet-stream'), data_base64: d, name: f.name || 'file', taken_on: today(), source: 'import: ' + S.name }; })(file, b64, kind);
-      return c.send({ action: 'file_add', fields: fields, request_id: c.rid() }).then(function (r) {
-        return r && r.ok && r.result && r.result.id ? { id: r.result.id, name: file.name } : { id: '', name: file.name, fields: fields, why: (r && r.message) || '' };
-      });
-    });
+      return c.send({ action: 'file_add', fields: fields, request_id: pid ? pid + '-f' : c.rid() }).then(function (r) {
+        return r && r.ok && r.result && r.result.id ? { pid: pid, id: r.result.id, name: file.name } : { pid: pid, id: '', name: file.name, fields: fields, why: (r && !r.kept && r.code !== 'NETWORK' && r.message) || '' };
+      }, function () { return { pid: pid, id: '', name: file.name, fields: fields, why: '' }; });
+    }, function () { return { name: file.name, bad: true }; });
   }
   function run() {
     var c = ctx(), items = S.items.filter(function (i) { return i.ticked; });
@@ -308,31 +311,44 @@
     var proofs = [];
     keepFile(S.file, srcKind).then(function (k) { proofs.push(k); })
       .then(function () { return S.proof.reduce(function (p, f) { return p.then(function () { return keepFile(f, /^image\//.test(f.type || '') ? 'photo' : 'upload').then(function (k) { proofs.push(k); }); }); }, Promise.resolve()); })
-      .catch(function () { /* proof is optional: the doses still go */ })
       .then(function () {
-        var saved = 0, waiting = 0, approval = 0, refused = [], i = 0;
+        var saved = 0, waiting = 0, approval = 0, refused = [], i = 0, ids = [], rids = [], awaits = [], first = '';
         if (big && c.bulk) saves.forEach(function (s) { c.bulk[s.request_id] = 1; });   // a big import never holds today's taps up
         return saves.reduce(function (p, s) {
           return p.then(function () {
             say('Saving ' + (++i) + ' of ' + saves.length + '…');
             return c.send(s).then(function (r) {
+              var at = s.fields.given_on;
               if (r && r.ok && r.result && r.result.id) {
-                if (r.result.status === 'queued') approval++; else saved++;   // waiting for the owner's approval is not saved yet (17 Dec 2026)
-                proofs.forEach(function (k) { if (c.pqAdd) c.pqAdd({ fromTable: 'dispense', fromId: r.result.id, area: '', slot: '', th: '', date: s.fields.given_on, fileId: k.id || '', file: k.id ? null : k.fields }); });
-              } else if (r && r.kept) {
-                waiting++;
-                if (c.keepProof) c.keepProof(s.request_id, { date: s.fields.given_on, files: proofs.filter(function (k) { return k.id; }).map(function (k) { return k.id; }) });
-              } else refused.push('row ' + (/row (\d+)/.exec(s.fields.note) || [0, '?'])[1] + ': ' + ((r && r.message) || 'not saved'));
+                if (r.result.status === 'queued') { approval++; awaits.push(r.result.id); } else { saved++; ids.push(r.result.id); }   // waiting for approval is not saved yet
+              } else if (r && r.kept) { waiting++; rids.push(s.request_id); }
+              else at = '';
+              if (at && (!first || at < first)) first = at;
+              if (!at) refused.push('row ' + (/row (\d+)/.exec(s.fields.note) || [0, '?'])[1] + ': ' + ((r && r.message) || 'not saved'));
             }, function () { refused.push('a row could not be sent'); });
           });
         }, Promise.resolve()).then(function () {
           if (c.bulk) saves.forEach(function (s) { delete c.bulk[s.request_id]; });
+          /* each proof: one photo-outbox entry for every dose of this import. Linked now to the saved doses, to a dose kept on
+             this device once it is delivered (rids), and to a dose waiting for approval once its row is on file (awaits); the
+             link starts on the first dose's day */
+          var linked = first && c.pqAdd ? proofs.filter(function (k) { return !k.bad; }) : [];
+          if (linked.length) say('Keeping the proof…');
+          /* the message waits for the device's storage: "waits on this device" only once each proof is stored, never while it
+             is only in memory (a reload would lose it); a failed store says keep this page open, as the other proof lines do */
+          return Promise.all(linked.map(function (k) {
+            return Promise.resolve(c.pqAdd({ id: k.pid || undefined, fromTable: 'dispense', ids: ids.slice(), rids: rids.slice(), awaits: awaits.slice(), area: '', slot: '', th: '', date: first, fileId: k.id || '', file: k.id ? null : k.fields })).then(function (j) { return !j || j.mem; }, function () { return true; });
+          })).then(function (mem) { mem = mem.some(Boolean);
           S.busy = false;
           var t = saved + ' saved, ' + waiting + ' waiting' + (waiting ? ' on this phone (they send when the signal is back)' : '') + (approval ? ', ' + approval + ' sent, waiting for approval' : '') + '.';
           if (refused.length) t += ' Not saved: ' + refused.join('; ') + '.';
-          var lost = proofs.filter(function (k) { return !k.id && k.why; });
-          if (lost.length) t += ' Proof not kept yet: ' + lost.map(function (k) { return k.name + ' (' + k.why + ')'; }).join('; ') + '.';
+          var bad = proofs.filter(function (k) { return k.bad; }), lost = proofs.filter(function (k) { return !k.bad && !k.id; });
+          if (bad.length) t += ' Proof not kept: ' + bad.map(function (k) { return k.name; }).join(', ') + ' could not be read; add it again.';
+          if (lost.length) t += ' Proof not kept yet: ' + lost.map(function (k) { return k.name + (k.why ? ' (' + k.why + ')' : ''); }).join('; ') + (first ? (mem ? '; it waits here and sends with the doses.' : '; it waits on this device and sends with the doses.') : '.');
+          if (linked.length && (rids.length || awaits.length)) t += ' The proof joins ' + (rids.length ? 'doses waiting on this device when they send' : '') + (rids.length && awaits.length ? ', and ' : '') + (awaits.length ? 'doses waiting for approval once approved' : '') + '.';
+          if (mem) t += ' Keep this page open: this device could not store the proof.';
           S.done = true; S.msg = t; draw();
+          });
         });
       });
   }
