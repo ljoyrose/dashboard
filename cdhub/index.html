@@ -5799,7 +5799,7 @@ function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS
  var at=f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')), row=at&&at.closest('.tmp');
  if(f.slot) card.classList.add('rfocus');   /* opened from a temperature gap: that room's card outlined until the next draw */
  /* Open: the slot's row */
- if(row){ row.scrollIntoView({block:'center'}); row.setAttribute('data-round-here',''); setTimeout(function(){ row.removeAttribute('data-round-here'); },3000); } else card.scrollIntoView({block:'start'});
+ card.scrollIntoView({block:'start'}); if(row){ row.scrollIntoView({block:'nearest'}); row.setAttribute('data-round-here',''); setTimeout(function(){ row.removeAttribute('data-round-here'); },3000); }
  var el=f.what==='add'?card.querySelector('.radd'):at||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
  var date=CD._roundDate||todayISO();
