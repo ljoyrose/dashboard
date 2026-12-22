@@ -369,6 +369,33 @@ test('Import & export, Import a file: items are checked, one already on file is 
   expect(sent(bodies)).toEqual([{ table: 'items', action: 'add', fields: { item_no: 'T-002', name: 'Pretend item two', kind_key: 'test_kind', made_on: '2025-02-01' }, request_id: expect.any(String) }]);
 });
 
+test('Import a file: once rows are saved the button reads Close, and Close keeps the saved line @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { items: true });
+  await importFile(page, 'items', 'items.csv', ITEMS + 'T-002,Pretend item two,test_kind,,,,,,,,\n');
+  await expect(page.locator('[data-imp-preview] [data-imp-cancel]')).toHaveText('Cancel');
+  await page.locator('[data-imp-go]').click();
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('Saved 1, not saved 0.');
+  await expect(page.locator('[data-imp-preview] [data-imp-cancel]')).toHaveText('Close');
+  await page.locator('[data-imp-preview] [data-imp-cancel]').click();
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('Saved 1, not saved 0.');
+  await expect(page.locator('[data-imp-counts]')).toHaveCount(0);
+  expect(sent(bodies)).toHaveLength(1);
+});
+
+test('Import a missing-records file: once rows are saved the button reads Close, and Close keeps the saved line @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await choose(page, 'daily.csv', DAILY_CSV);
+  await expect(page.locator('[data-gaps-cancel]')).toHaveText('Cancel');
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  await expect(page.locator('[data-gaps-cancel]')).toHaveText('Close');
+  await page.locator('[data-gaps-cancel]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  await expect(page.locator('[data-gaps-go], [data-gaps-cancel]')).toHaveCount(0);
+  expect(sent(bodies)).toHaveLength(1);
+});
+
 test('Import & export, Import a file: a table switched off is checked but nothing is saved, and it says so', async ({ page, guard }) => {
   const bodies = await openGaps(page, guard);
   await tablesOn(page, { items: false });
@@ -700,4 +727,59 @@ test('Import and export Record type pickers are 44px tall on a device, the same 
     await expect(el).toBeVisible();
     expect((await el.boundingBox()).height, sel).toBeGreaterThanOrEqual(44);
   }
+});
+
+const DAILY_CSV = ['date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id', `${day(2)},Pretend room cleaned,Room 1,,,done,,,,,`].join('\n') + '\n';
+const TEMPS_CSV = `date,room,thermometer,slot,min,max,room_empty,note,room_id,thermometer_id\n${day(2)},Room 1,Thermo 1,day,16,21,,,,\n`;
+const many = (page, files) => page.locator('[data-imp-file]').setInputFiles(files.map(([name, text]) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) })));
+
+test('Import several files at once: each file is checked and imported on its own, Next file moves on, and the earlier file keeps its saved count @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await many(page, [['daily.csv', DAILY_CSV], ['temps.csv', TEMPS_CSV]]);
+  await expect(page.locator('[data-imp-file-n]')).toHaveText('File 1 of 2: daily.csv');
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Daily jobs');
+  expect(bodies).toEqual([]);   // nothing saved before the press
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  await page.locator('[data-imp-next]').click();
+  await expect(page.locator('[data-imp-file-n]')).toHaveText('File 2 of 2: temps.csv');
+  await expect(page.locator('[data-imp-next]')).toHaveCount(0);
+  await expect(page.locator('[data-imp-files] li')).toHaveText(['daily.csv: Saved 1, not saved 0.']);
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Temperatures');
+  expect(sent(bodies)).toHaveLength(1);   // the second file waits for its own Import
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  expect(sent(bodies).map((x) => x.table)).toEqual(['check_log', 'area_reading']);
+});
+
+test('Import several files at once: a file passed over with Next file is listed as not imported, nothing saved, never as saved @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await many(page, [['daily.csv', DAILY_CSV], ['temps.csv', TEMPS_CSV]]);
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Daily jobs');
+  await page.locator('[data-imp-next]').click();
+  await expect(page.locator('[data-imp-files] li')).toHaveText(['daily.csv: not imported, nothing saved']);
+  await expect(page.locator('[data-gaps-kind]')).toContainText('Temperatures');
+  expect(bodies).toEqual([]);
+});
+
+// Cancel pressed after an import must not turn the file log into "nothing saved".
+test('Import several files at once: Cancel pressed after a file was imported keeps its saved count in the file log @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await many(page, [['daily.csv', DAILY_CSV], ['temps.csv', TEMPS_CSV]]);
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  await page.locator('[data-gaps-cancel]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  await page.locator('[data-imp-next]').click();
+  await expect(page.locator('[data-imp-files] li')).toHaveText(['daily.csv: Saved 1, not saved 0.']);
+  expect(sent(bodies)).toHaveLength(1);
+});
+
+test('Import a file holding two sections (two heading rows): nothing is checked or saved, and the rows of each heading are named @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await choose(page, 'day.csv', DAILY_CSV + '\n' + TEMPS_CSV);
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('This file has 2 heading rows (rows 1, 4), so it holds more than one section. Nothing was checked or saved. Put each section in its own file, then choose the files together.');
+  await expect(page.locator('[data-gaps-go]')).toHaveCount(0);
+  await expect(page.locator('[data-imp-go]')).toHaveCount(0);
+  expect(bodies).toEqual([]);
 });
