@@ -58,7 +58,7 @@ test('a late deep clean (2 rooms) and a late nails job (3 dogs) show as two Home
   const jobs = page.locator('#compJobs');
   await expect(jobs).toBeVisible();
   await expect(jobs.locator('details.compfold')).toHaveAttribute('open', '');
-  await expect(jobs.locator('tr[data-job="deep_clean"] td[data-n="late"]')).toHaveText('2');
+  await expect(jobs.locator('.jcard[data-job="deep_clean"] [data-n="late"]')).toHaveText('2');
   // Do lists the same lines in the Needs you today card
   await page.evaluate(() => go('work'));
   await expect(page.locator('#needsCard .mrow .t').filter({ hasText: /^(Nails ears teeth|Deep clean): / })).toHaveCount(2);
@@ -77,10 +77,10 @@ test('nothing late: no late-jobs line on Home @regression @live', async ({ page,
 test('a dog that arrived 3 days ago is not counted late for a 30-day job on hub Compliance Jobs @regression @live', async ({ page, guard }) => {
   await open(page, guard);
   await page.evaluate(() => go('compliance'));
-  const row = page.locator('#compJobs tr[data-job="nails_ears_teeth"]');
-  await expect(row.locator('td[data-n="late"]')).toHaveText('3');   // Dogs A, B and C; not Dog D
-  await expect(row.locator('td[data-n="due"]')).toHaveText('0');
-  await expect(row.locator('td[data-n="done"]')).toContainText('1');   // Dog D: counted from the day it came, not late
+  const row = page.locator('#compJobs .jcard[data-job="nails_ears_teeth"]');
+  await expect(row.locator('[data-n="late"]')).toHaveText('3');   // Dogs A, B and C; not Dog D
+  await expect(row.locator('[data-n="due"]')).toHaveText('0');
+  await expect(row.locator('[data-n="done"]')).toContainText('1');   // Dog D: counted from the day it came, not late
 });
 
 test('more than 6 late jobs: 6 lines, then one line for the rest, most late first @regression @live', async ({ page, guard }) => {
