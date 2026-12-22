@@ -27,7 +27,7 @@
   var RANK = { ok: 0, none: 1, soon: 2, due: 3, fail: 4, expired: 5 };
   var WORD = { ok: 'In date', none: 'No test set', soon: 'Due soon', due: 'Overdue', fail: 'Failed', expired: 'Expired' };
   var PILL = { ok: 'itm-g', none: '', soon: 'w', due: 'no', fail: 'no', expired: 'no' };
-  var S = { filter: 'all', q: '', open: '', form: '', msg: '', busy: false, ticks: {}, retry: {}, gal: '' };
+  var S = { filter: 'all', q: '', open: '', form: '', msg: '', busy: false, ticks: {}, retry: {}, fileNo: {}, gal: '' };
 
   function rows(T, f) { return (T && T[f]) || []; }
   function t(x) { return String(x == null ? '' : x).trim(); }
@@ -339,7 +339,7 @@
       + '<div class="itm-btns"><button type="button" class="btn" data-itm-form="add">' + ic('plus') + 'Add</button>'
       + '<button type="button" class="btn" data-itm-report="print">' + ic('report') + 'Report</button>'
       + '<button type="button" class="btn" data-itm-report="csv">' + ic('csv') + 'CSV</button></div>'
-      + (S.form === 'add' ? addForm(v) : '') + (S.msg ? '<p role="status">' + e(S.msg) + '</p>' : '')
+      + (S.form === 'add' ? addForm(v) : '') + stat(e)
       + '<div class="itm-bar" role="group" aria-label="Show">'
       + [['all', 'All'], ['ok', 'In date'], ['soon', 'Due soon'], ['due', 'Overdue'], ['archived', 'Archived']].map(function (f) {
         return '<button type="button" class="itm-f" data-itm-filter="' + f[0] + '" aria-pressed="' + (S.filter === f[0]) + '">' + f[1] + ' ' + counts[f[0]] + '</button>';
@@ -413,7 +413,7 @@
       + (it.made_on || it.expires_on ? '<p class="mut">' + (it.made_on ? 'Made ' + e(v.dmy(it.made_on)) + ' ' : '') + (it.expires_on ? 'Expiry ' + e(v.dmy(it.expires_on)) : '') + '</p>' : '')
       + (pics.length || it.photo ? '<p><a href="' + e(pics.length ? pics[pics.length - 1].href : fileHref(it.photo)) + '" target="_blank" rel="noopener">Photo</a>' + (pics.length && pics[pics.length - 1].on ? ' <span class="mut">' + e(v.dmy(pics[pics.length - 1].on)) + '</span>' : '') + '</p>' : '')
       + (x.archived && x.useRow ? '<p class="mut">Last in use ' + e(v.dmy(x.useRow.to_date)) + (x.useRow.source ? ': ' + e(BLDDisplay.hideSource(x.useRow.source)) : '') + '</p>' : '')
-      + (S.msg ? '<p role="status">' + e(S.msg) + '</p>' : '');
+      + stat(e);
     if (!x.archived) {
       h += '<div class="itm-btns"><button type="button" class="btn" data-itm-form="photo">' + ic('camera') + 'Photo</button>' + x.s.lines.map(function (l) { return '<button type="button" class="btn" data-itm-form="test:' + e(l.key) + '">' + ic('test') + e(l.label) + '</button>'; }).join('')
         + '<button type="button" class="btn" data-itm-form="move">' + ic('place') + 'Move</button>'
@@ -617,12 +617,18 @@
       return send({ kind: fkind, mime: f.mime, data_base64: f.b64, name: file.name || '', taken_on: d.on || v.today, source: el.getAttribute('data-src') || 'upload' });
     }).then(function (r) { return join(r, fkind); });
   }
+  /* the save line; one that names what was not saved is in the warning colour */
+  /* a save's line is never hidden: shown on another item or the list, it starts with the name of the item it was for */
+  /* (also when it finishes after going back to the list; an add's own line on the list needs no name, its
+     form is there; away from its item, the Retry button is on the item, so the line says so) */
+  function stat(e) { var away = S.msgOf && S.msgOf !== S.open && !(S.msgOf === '+' && !S.open) && S.msgName, m = away ? S.msgName + ': ' + S.msg.replace('Retry below', 'open the item to retry') : S.msg; return S.msg ? '<p role="status"' + (/^Not saved/.test(S.msg) ? ' class="itm-lim no"' : '') + '>' + e(m) + '</p>' : ''; }
+  function nameOf(v, id) { var x = id && list(v.T, v.today).filter(function (z) { return z.it.id === id; })[0]; return x ? (String(x.it.item_no || '') + ' ' + String(x.it.name || '')).trim() : ''; }
   function why(r) { if (!r) return 'Not saved.'; if (r instanceof Error) return r.message; if (r.fields) return Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' '); return r.message || 'Not saved.'; }
-  /** After the main row saved: run the follow-on saves; the item still gets its tick, any that failed are named. */
+  /** After the main row saved: run the follow-on saves. Any that failed are named as not saved, and the item gets no tick. */
   function after(steps, id, done) {
     return Promise.all(steps.map(function (p) { return p.then(function (r) { return r; }, function (x) { return x; }); })).then(function (rs) {
       var bad = rs.filter(function (x) { return x && (x instanceof Error || x.ok === false); }).map(why);
-      done(id, bad.length ? 'Saved. Not saved: ' + bad.join(' ') : 'Saved.');
+      done(id, bad.length ? 'Not saved: ' + bad.join(' ') + ' The rest is saved.' : 'Saved.');
     });
   }
 
@@ -654,9 +660,9 @@
   }
 
   function onSave(v, form) {
-    var kind = form.getAttribute('data-itm-save'), d = {};
+    var kind = form.getAttribute('data-itm-save'), d = {}, it = S.open;   // the item saved, even if another is open when it lands
     Array.prototype.forEach.call(form.elements, function (el) { if (el.name) d[el.name] = t(el.value); });
-    var done = function (id, msg) { S.busy = false; S.form = ''; S.msg = msg; if (id) S.ticks[id] = true; v.redraw(); };
+    var done = function (id, msg) { S.busy = false; if (S.open === it) S.form = ''; S.msg = msg; S.msgOf = tie; if (id) S.ticks[id] = !/^Not saved/.test(msg); v.redraw(); };
     var hadFile = !!chosenFile(form);
     // a refused save keeps what was typed (the page redraws from rows, so the answers are put back); a chosen file
     // cannot be put back by a page, so it says so
@@ -666,7 +672,8 @@
       if (nf) Array.prototype.forEach.call(nf.elements, function (el) { if (el.name && el.type !== 'file' && Object.prototype.hasOwnProperty.call(d, el.name)) el.value = d[el.name]; });
     };
     if (S.busy) return;
-    S.busy = true; S.msg = 'Saving…'; v.redraw();
+    var tie = it || (kind === 'add' ? '+' : '');   // an add is tied to the new item by the name typed
+    S.busy = true; S.msg = 'Saving…'; S.msgOf = tie; S.msgName = it ? nameOf(v, it) : (String(d.item_no || '') + ' ' + String(d.name || '')).trim(); v.redraw();
     var ITEM = ['item_no', 'name', 'kind_key', 'make', 'model', 'serial_no', 'size', 'made_on', 'expires_on', 'note'];
     var pick = function () { var f = {}; ITEM.forEach(function (k) { if (d[k]) f[k] = d[k]; }); return f; };
     var place = function (id, area, from, why2) { return linkAdd(v, { from_table: 'items', from_id: id, to_table: 'area', to_id: area, role: PLACE, from_date: from, source: why2 }); };
@@ -692,33 +699,33 @@
         return after(steps, id, done);
       }, fail);
     } else if (kind === 'edit') {
-      var g = pick(); g.corrects_id = S.open;
-      post(v, 'items', g).then(function (r) { if (!r || !r.ok) return fail(r); return after([fileAdd(v, form, d, 'items', S.open, 'main')], S.open, done); }, fail);
+      var g = pick(); g.corrects_id = it;
+      post(v, 'items', g).then(function (r) { if (!r || !r.ok) return fail(r); return after([fileAdd(v, form, d, 'items', it, 'main')], it, done); }, fail);
     } else if (kind === 'move') {
-      var old = placeOn(v.T, S.open, v.today);
+      var old = placeOn(v.T, it, v.today);
       if (old && d.from_date <= t(old.from_date)) return fail({ message: 'Pick a day after ' + v.dmy(old.from_date) + ', when it went to its current room.' });
       // one link_add: placed_in allows one at a time, so the save ends the old room the day before (STAFF, PR 563)
-      place(S.open, d.area_id, d.from_date, 'Moved on the Items page').then(function (r2) {
+      place(it, d.area_id, d.from_date, 'Moved on the Items page').then(function (r2) {
         if (!r2 || !r2.ok) return fail(r2);
         var ended = (r2.result && r2.result.ended) || (old ? [old.id] : []);
         rows(v.T, LINKS).forEach(function (l) { if (ended.indexOf(l.id) >= 0 && !t(l.to_date)) l.to_date = addDays(d.from_date, -1); });
-        done(S.open, 'Saved.');
+        done(it, 'Saved.');
       }, fail);
     } else if (kind === 'photo') {
       if (!hadFile) return fail({ message: 'Take a photo or choose one first.' });
-      fileAdd(v, form, d, 'items', S.open, 'main').then(function (r) { if (!r || !r.ok) return fail(r); done(S.open, 'Saved.'); }, fail);
+      fileAdd(v, form, d, 'items', it, 'main').then(function (r) { if (!r || !r.ok) return fail(r); done(it, 'Saved.'); }, fail);
     } else if (kind === 'archive') {
-      var y = list(v.T, v.today).filter(function (z) { return z.it.id === S.open; })[0];
+      var y = list(v.T, v.today).filter(function (z) { return z.it.id === it; })[0];
       var toDate = addDays(d.out_on, -1);   // the last day in use is the day before (dates are inclusive), so it leaves the list now
       var from = (y && y.useRow && y.useRow.from_date) || day(y && y.it.first_at) || toDate;
       if (from > toDate) from = toDate;
-      post(v, 'requirement', { need_type: NEED, target_table: 'items', target_id: S.open, from_date: from, to_date: toDate, source: d.why + (d.note ? ': ' + d.note : '') })
+      post(v, 'requirement', { need_type: NEED, target_table: 'items', target_id: it, from_date: from, to_date: toDate, source: d.why + (d.note ? ': ' + d.note : '') })
         .then(function (r) {
           if (!r || !r.ok) return fail(r);
           // proof of why (the owner 29 Nov 2026), joined to the archive row as evidence; the archive stands either way
           var rid = r.result && r.result.id;
-          if (!rid || !hadFile) return done(S.open, 'Archived.');
-          after([fileAdd(v, form, d, 'requirement', rid, 'evidence')], S.open, function (id, msg) { done(id, msg.replace(/^Saved\./, 'Archived.')); });
+          if (!rid || !hadFile) return done(it, 'Archived.');
+          after([fileAdd(v, form, d, 'requirement', rid, 'evidence')], it, function (id, msg) { done(id, msg.replace(/^Saved\./, 'Archived.')); });
         }, fail);
     } else if (kind === 'test') {
       var key = form.getAttribute('data-key'), ty = typeOn(v.T, key, d.on), values = {}, reads = [];
@@ -733,7 +740,7 @@
       });
       if (Object.keys(d).some(function (k) { return k.indexOf('r_') === 0 && d[k] !== '' && num(d[k]) === ''; })) return fail({ message: 'Type each reading as a number, e.g. 0.09.' });
       var when = testAt(d.on, v.today), at = when.at;
-      var lf = { check_type_id: ty.id, item_id: S.open, outcome: d.outcome, happened_at: at, how_recorded: 'typed' };
+      var lf = { check_type_id: ty.id, item_id: it, outcome: d.outcome, happened_at: at, how_recorded: 'typed' };
       if (d.note || d.by) lf.note = [d.by ? 'by ' + d.by : '', d.note].filter(Boolean).join('. ');
       if (when.earlier) lf.confirm_unusual = 'yes';   // an Earlier entry: the owner chose the date
       if (d.outcome === 'concern' && !d.note) return fail({ message: 'Say briefly what failed.' });
@@ -743,11 +750,11 @@
         var logId = r.result.id;
         Object.keys(values).forEach(function (k) { (v.T['BLD-check_value.csv'] = v.T['BLD-check_value.csv'] || []).push({ check_log_id: logId, field_key: k, value: values[k] }); });
         var rk = {}; rows(v.T, 'BLD-reading_kinds.csv').forEach(function (k) { rk[k.id] = k; });
-        var itm = (list(v.T, v.today).filter(function (z) { return z.it.id === S.open; })[0] || {}).it || { id: S.open };
+        var itm = (list(v.T, v.today).filter(function (z) { return z.it.id === it; })[0] || {}).it || { id: it };
         reads.forEach(function (x, n) {
           var k = rk[x.kind_id] || {}, L = limitOn(v.T, x.kind_id, itm, d.on), inr = inLimit(L, x.value);
           x.rid = rid + '-r' + (n + 1);
-          x.fields = { kind_id: x.kind_id, item_id: S.open, check_log_id: logId, value: x.value, unit_id: k.unit_id || '', precision_dp: k.precision_dp || '',
+          x.fields = { kind_id: x.kind_id, item_id: it, check_log_id: logId, value: x.value, unit_id: k.unit_id || '', precision_dp: k.precision_dp || '',
             limit_id: (L && L.id) || '', in_range: inr === null ? '' : String(inr), taken_at: at, how_entered: 'typed', source: 'staff' };
           if (when.earlier) x.fields.confirm_unusual = 'yes';
           if (v.who) x.fields.taken_by = v.who;
@@ -755,8 +762,9 @@
         S.testOn = '';
         return sendReads(v, logId, reads).then(function (left) {
           return fileAdd(v, form, d, 'check_log', logId, d.file_kind === 'certificate' ? 'certificate' : 'evidence').then(function (r3) { return r3; }, function (x) { return x; }).then(function (r3) {
-            var fileBad = r3 && (r3 instanceof Error || r3.ok === false) ? ' File not saved: ' + why(r3) : '';
-            done(S.open, (left ? 'Test saved. Values not all saved.' : 'Saved.') + fileBad);
+            var fNo = r3 && (r3 instanceof Error || r3.ok === false), no = (left ? ['the values (Retry below)'] : []).concat(fNo ? ['the file: ' + why(r3)] : []);
+            if (left && fNo) S.fileNo[logId] = true;
+            done(it, no.length ? 'Not saved: ' + no.join('; ') + '. The test is saved.' : 'Saved.');
           });
         });
       }, fail);
@@ -788,7 +796,7 @@
       return;
     }
     var e = v.esc, xs = filtered(list(v.T, on)), w = window.open('', '_blank');
-    if (!w) { S.msg = 'Allow pop-ups to print the report.'; v.redraw(); return; }
+    if (!w) { S.msg = 'Allow pop-ups to print the report.'; S.msgOf = ''; v.redraw(); return; }
     var body = (typeof self !== 'undefined' && self.CD_DEMO ? '<p style="background:#AF2420;color:#FFFFFF;font-weight:600;padding:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact">DEMO: pretend data, not real records</p>' : '') + '<h1>Items</h1><p>As at ' + e(v.dmy(on)) + '. Printed ' + e(new Date().toLocaleString('en-GB')) + '. Filter: ' + e(S.filter) + (S.q ? ', search "' + e(S.q) + '"' : '') + '.</p>'
       + '<table><thead><tr><th>No.</th><th>Photo</th><th>Item</th><th>Kind</th><th>Room</th><th>Expiry</th><th>Test</th><th>Last</th><th>Next</th><th>Status</th><th>Readings</th><th>Evidence</th></tr></thead><tbody>'
       + xs.map(function (x) {
@@ -822,8 +830,9 @@
       else if (b.hasAttribute('data-itm-retry')) {
         var logId = b.getAttribute('data-itm-retry');
         if (S.busy || !S.retry[logId]) return;
-        S.busy = true; S.msg = 'Saving…'; v.redraw();
-        sendReads(v, logId, S.retry[logId]).then(function (left) { S.busy = false; S.msg = left ? 'Values not all saved.' : 'Saved.'; if (!left) S.ticks[S.open] = true; v.redraw(); });
+        S.busy = true; S.msg = 'Saving…'; S.msgOf = S.open; S.msgName = nameOf(v, S.open); v.redraw();
+        var it = S.open;
+        sendReads(v, logId, S.retry[logId]).then(function (left) { S.busy = false; var f = S.fileNo[logId]; S.msg = left ? 'Not saved: the values (Retry below).' : f ? 'Not saved: the file. Choose it again. The values are saved.' : 'Saved.'; S.msgOf = it; S.ticks[it] = !left && !f; v.redraw(); });
         return;
       }
       v.redraw();
