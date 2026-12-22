@@ -29,11 +29,12 @@ class Api:
     def __init__(self, token, repo, dry, delay, max_writes):
         self.token, self.repo, self.dry, self.delay, self.max_writes = token, repo, dry, delay, max_writes
         self.writes = 0
+        self.skipped = 0
 
     def call(self, method, path, data=None):
         url = path if path.startswith("http") else f"{API}/repos/{self.repo}/{path}"
         body = json.dumps(data).encode() if data is not None else None
-        for _ in range(5):
+        for attempt in range(6):
             req = urllib.request.Request(url, data=body, method=method, headers={
                 "Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
                 "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json"})
@@ -42,13 +43,22 @@ class Api:
                     self.pace(r.headers)
                     return json.loads(r.read() or b"null")
             except urllib.error.HTTPError as e:
-                if e.code in (403, 429) and (e.headers.get("Retry-After") or e.headers.get("X-RateLimit-Remaining") == "0"):
-                    wait = int(e.headers.get("Retry-After") or max(1, int(e.headers.get("X-RateLimit-Reset", "0")) - int(time.time())))
-                    print(f"rate limited: waiting {wait}s", flush=True)
-                    time.sleep(min(wait + 1, 3700))
+                text = e.read().decode("utf-8", "replace").lower() if e.fp else ""
+                if e.code in (403, 429) and (e.headers.get("Retry-After") or e.headers.get("X-RateLimit-Remaining") == "0"
+                                             or "rate limit" in text):
+                    reset = int(e.headers.get("X-RateLimit-Reset") or 0)
+                    wait = int(e.headers.get("Retry-After") or (reset - int(time.time()) if reset else 60))
+                    print(f"rate limited: waiting {max(wait, 60)}s", flush=True)
+                    time.sleep(min(max(wait, 60) + 1, 3700))
+                    continue
+                if e.code >= 500:
+                    time.sleep(10 * (attempt + 1))
                     continue
                 raise
-        raise RuntimeError("gave up after repeated rate limits")
+            except urllib.error.URLError:
+                time.sleep(10 * (attempt + 1))
+                continue
+        raise RuntimeError("gave up after repeated rate limits or server errors")
 
     def pace(self, headers):
         """Wait for the reset when the hourly allowance is nearly spent."""
@@ -71,10 +81,17 @@ class Api:
             page += 1
 
     def write(self, method, path, text):
+        """True when written (or would be, in a dry run). A text the token may not edit (403/404/422) is skipped."""
         if self.max_writes and self.writes >= self.max_writes:
             return False
         if not self.dry:
-            self.call(method, path, {"body": text})
+            try:
+                self.call(method, path, {"body": text})
+            except urllib.error.HTTPError as e:
+                if e.code in (403, 404, 422):
+                    self.skipped += 1
+                    return False
+                raise
             time.sleep(self.delay)
         self.writes += 1
         return True
@@ -124,6 +141,8 @@ def main():
     counts = sweep(api)
     for kind, c in counts.items():
         print(f"{kind}: seen {c['seen']}, {'would change' if dry else 'changed'} {c['changed']}")
+    if api.skipped:
+        print(f"skipped (not editable with this token): {api.skipped}")
     if api.max_writes and api.writes >= api.max_writes:
         print(f"stopped at MAX_WRITES={api.max_writes}; run again to continue")
     return 0

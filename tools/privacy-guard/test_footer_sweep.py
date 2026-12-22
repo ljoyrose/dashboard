@@ -25,5 +25,49 @@ class Strip(unittest.TestCase):
             self.assertIsNone(fs.stripped(body), repr(body))
 
 
+class Calls(unittest.TestCase):
+    """The HTTP layer with a fake urlopen: no network."""
+
+    def setUp(self):
+        import io, urllib.error, urllib.request
+        self.io, self.err, self.req = io, urllib.error, urllib.request
+        self.real_open, self.real_sleep = urllib.request.urlopen, fs.time.sleep
+        fs.time.sleep = lambda s: None
+
+    def tearDown(self):
+        self.req.urlopen, fs.time.sleep = self.real_open, self.real_sleep
+
+    def fail(self, code, headers=None, text=""):
+        import email.message
+        h = email.message.Message()
+        for k, v in (headers or {}).items():
+            h[k] = v
+        return self.err.HTTPError("u", code, "x", h, self.io.BytesIO(text.encode()))
+
+    def test_write_skips_a_text_the_token_cannot_edit(self):
+        def opener(req, timeout=0):
+            raise self.fail(403, text="Resource not accessible by integration")
+        self.req.urlopen = opener
+        api = fs.Api("t", "o/r", False, 0, 0)
+        self.assertFalse(api.write("PUT", "pulls/1/reviews/2", "ref 1"))
+        self.assertEqual((api.writes, api.skipped), (0, 1))
+
+    def test_secondary_limit_and_server_error_are_retried(self):
+        seq = [self.fail(403, text="You have exceeded a secondary rate limit"), self.fail(502)]
+
+        class Ok:
+            headers = {}
+            def read(self): return b"[]"
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def opener(req, timeout=0):
+            if seq:
+                raise seq.pop(0)
+            return Ok()
+        self.req.urlopen = opener
+        self.assertEqual(fs.Api("t", "o/r", False, 0, 0).call("GET", "issues/comments"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
