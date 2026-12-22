@@ -110,8 +110,9 @@ for (const width of [780, 1000, 1440]) {
     const amend = r.msg.getByRole('button', { name: 'Amend' });
     const photo = page.locator(`.tphoto[data-area="${await r.mn.getAttribute('data-area')}"][data-slot="pm"] .btn`);
     await expect(amend).toBeVisible(); await expect(photo).toBeVisible();
-    const a = await amend.boundingBox(), p = await photo.boundingBox();
-    expect(p.x - (a.x + a.width), 'photo right after Amend').toBeLessThanOrEqual(24);
+    const a = await amend.boundingBox(), p = await photo.boundingBox(), m = await r.msg.boundingBox(), line = await r.msg.evaluate((el) => el.parentNode.getBoundingClientRect().right);
+    expect(p.x - (m.x + m.width), 'photo right after the line\'s message column').toBeLessThanOrEqual(24);
+    expect(line - (p.x + p.width), 'not at the far edge').toBeGreaterThan(24);
     expect(Math.abs(p.y - a.y), 'same row').toBeLessThanOrEqual(24);
   });
 }

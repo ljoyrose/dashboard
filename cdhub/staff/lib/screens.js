@@ -140,7 +140,7 @@
         result.textContent = ''; result.className = 'bs-result';
         var fields = { area_id: a.id, min_c: minIn.value, max_c: maxIn.value, read_method: 'typed' };
         if (spotIn.value.trim()) fields.spot_c = spotIn.value;
-        // 20 Dec 2026 (owner: reasons are optional): an outside-the-band reading saves with or without a note
+        // an outside-the-band reading saves with or without a note
         if (!noteRow.hidden && noteIn.value.trim()) fields.mitigation_note = noteIn.value;
         btn.disabled = true;
         requestId = requestId || save.newRequestId();

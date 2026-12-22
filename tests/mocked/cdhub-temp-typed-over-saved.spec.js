@@ -9,6 +9,12 @@ const { tabClick } = require('../support/tabs');
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_only_typed/exec';
 const DAY = '2026-11-11';
 
+// An unusual reading asks Check this reading first: Keep saves it as typed (outside the room's band it then offers an
+// optional note: Save reading saves without one).
+async function keepIfAsked(msg) {
+  for (let i = 0; i < 2 && await msg.locator('[data-tcheck="keep"]').count(); i++) await msg.locator('[data-tcheck="keep"]').click();
+  if (await msg.locator('[data-tnote-save]').count()) await msg.locator('[data-tnote-save]').click();
+}
 async function savedRound(page, guard, width) {
   await page.setViewportSize({ width, height: 900 });
   const sent = [];
@@ -26,6 +32,7 @@ async function savedRound(page, guard, width) {
   const r = { mn: page.locator(`.tmin[data-area="${area}"][data-slot="am"]`), mx: page.locator(`.tmax[data-area="${area}"][data-slot="am"]`), msg: page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`) };
   await r.mn.fill('0.1'); await r.mn.blur();
   await r.mx.fill('0.2'); await r.mx.blur();
+  await keepIfAsked(r.msg);
   await expect(r.msg).toContainText('Saved');
   return { sent, r };
 }
@@ -76,6 +83,7 @@ test("Amend shows on every saved slot: one saved just now on this page, and whil
   const pm = { mn: page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`), mx: page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`), msg: page.locator(`.tmsg[data-area="${area}"][data-slot="pm"]`) };
   await pm.mn.fill('12.3'); await pm.mn.blur();
   await pm.mx.fill('13.6'); await pm.mx.blur();
+  await keepIfAsked(pm.msg);
   await expect(pm.msg).toContainText('Saved');
   await expect(pm.msg.getByRole('button', { name: 'Amend', exact: true }), "pm offers Amend while am's form is open").toBeVisible();
   await expect(r.msg.locator('.tc-min'), "am's form is still open").toBeVisible();

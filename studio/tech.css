@@ -48,7 +48,7 @@
 .ttile svg.hi { width: 16px; height: 16px; flex: none; color: var(--ljr-0-icon); transition: color .15s ease-out; }
 .ttile:hover svg.hi, .ttile:focus-within svg.hi { color: var(--tic, var(--ljr-0-icon)); }
 a.tt-rev { text-decoration: none; min-height: var(--house-btn); border-color: var(--press); }
-@media (hover: hover) { a.tt-rev:hover { background: var(--hov); } }
+@media (hover: hover) { a.tt-rev:hover{ outline: 1px solid var(--hov-line); outline-offset: -1px; } a.tt-rev:hover { background: var(--hov); } }
 a.tt-rev:focus-visible { outline: var(--house-focus) solid var(--ink); outline-offset: -1px; }
 .tform { display: flex; flex-direction: column; gap: 10px; margin: 0 0 var(--house-gap); }
 .tform h4 { margin: 0; }
