@@ -1,4 +1,4 @@
-// A WAITING ROUND PHOTO'S ROW: the row read "3A.1/2 3A.1/2 · evening" because the
+// A WAITING ROUND PHOTO'S ROW: the row read "3A.1/2 3A.1/2 · PM" because the
 // room's only thermometer is named with the room's code, and Open went to the room's card top, with the evening row out
 // of sight below the dogs, so it looked as if nothing happened. Now the name shows once, and Open brings that slot's row
 // into view, marks it and puts the cursor in its min box. Invented room and thermometer; pretend save script.
@@ -24,7 +24,7 @@ test('a waiting photo whose thermometer is named like its room shows the room co
     T['BLD-thermometer.csv'] = (T['BLD-thermometer.csv'] || []).concat([{ id: 'th-same', name: r.code, area_id: r.id }]);
     return pqAdd({ area: r.id, slot: 'pm', th: 'th-same', date: '2026-11-11', fromId: '', file: f });
   }, [room, FILE]);
-  await expect(page.locator('#hub-outbox [data-outbox-photo] span')).toHaveText(room.code + ' \u00b7 evening \u00b7 ' + await page.evaluate(() => dmyShort('2026-11-11')));
+  await expect(page.locator('#hub-outbox [data-outbox-photo] span')).toHaveText(room.code + ' \u00b7 PM \u00b7 ' + await page.evaluate(() => dmyShort('2026-11-11')));
 });
 
 test('Open on a waiting evening photo brings the evening row into view, marks it and puts the cursor in its min box @regression @live', async ({ page, guard }) => {

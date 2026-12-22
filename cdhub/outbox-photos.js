@@ -1,6 +1,6 @@
 /*!
  * BLDOutboxPhotos - one row per photo waiting on this device in the outbox line (17 Dec 2026), loaded when one waits.
- *   BLDOutboxPhotos.rows(queue) -> HTML: room, thermometer (two in a room), morning or evening and day, or "Job photo"
+ *   BLDOutboxPhotos.rows(queue) -> HTML: room, thermometer (two in a room), AM or PM and day, or "Job photo"
  *     and its day, with Open (that Round slot), Remove (kept aside on this device; Undo brings it back) and, when the
  *     photo's own slot has no saved reading, "Keep with the <day> reading" (near).
  *   BLDOutboxPhotos.near(job) -> {id, date, th} or null: a saved reading in force of the same room, slot and thermometer
@@ -33,7 +33,7 @@
         nr = rd && !j.fromId && !pqSaved(j) && near(j), lost = !rd && !j.fromId && !j.ids && !(j.rids || []).length && !(j.awaits || []).length;
       // the thermometer's name only when it is not the room's own code (never "3A.1/2 3A.1/2")
       return '<div class="hob-row" data-outbox-photo="' + esc(j.id) + '"><span class="mut">'
-        + esc(rd ? (a ? a.code : 'A room') + (tm && tm.name && tm.name !== (a && a.code) ? ' ' + tm.name : '') + ' \u00b7 ' + (j.slot > 'am' ? 'evening' : 'morning') + ' \u00b7 ' + dmyShort(j.date)
+        + esc(rd ? (a ? a.code : 'A room') + (tm && tm.name && tm.name !== (a && a.code) ? ' ' + tm.name : '') + ' \u00b7 ' + (j.slot > 'am' ? 'PM' : 'AM') + ' \u00b7 ' + dmyShort(j.date)
           : 'Job photo \u00b7 ' + dmyShort(String(j.at).slice(0, 10)) + (lost ? ': it has no saved job to go with, so it cannot send' : '')) + '</span>'
         + (nr ? '<button type="button" class="btn" data-outbox-photo-join>Keep with the ' + esc(dmyShort(nr.date)) + ' reading</button>' : '')
         + (rd ? '<button type="button" class="btn quiet" data-outbox-photo-open>Open</button>' : '')
