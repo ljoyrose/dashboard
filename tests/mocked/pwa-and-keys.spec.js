@@ -52,7 +52,7 @@ test.describe('Install on your phone', () => {
         return out.sort();
       });
       expect(kept.length).toBeGreaterThan(5);
-      for (const p of kept) expect(p, 'kept: ' + p).toMatch(new RegExp('^' + esc(BASE) + /(|index\.html|auth\.js|config\.js|toolkit\.js|tokens\.css|house\.css|manifest\.webmanifest|sw\.js|icons\/icon[-\w]*\.(svg|png)|money\/|money\/index\.html|money\/core\.js|cdhub\/|cdhub\/index\.html|cdhub\/hub-nav\.js|cdhub\/outbox-photos\.js|cdhub\/outbox-again\.js|cdhub\/keep-rest\.js|cdhub\/move-list\.js|cdhub\/area-walk\.js|cdhub\/staff\/lib\/photo-rows\.js|cdhub\/staff\/lib\/photo-outbox\.js|cdhub\/health-check-ui\.js|cdhub\/health-check\.js|cdhub\/staff\/modules\/jobs\/photos\.js|cdhub\/sop-index\.json|cdhub\/asset-types\.json|cdhub\/asset-type-icons\.svg|studio\/|studio\/index\.html|factory\/|factory\/index\.html|food\/|food\/index\.html|marketplace\/|marketplace\/index\.html)$/.source));
+      for (const p of kept) expect(p, 'kept: ' + p).toMatch(new RegExp('^' + esc(BASE) + /(|index\.html|auth\.js|config\.js|toolkit\.js|tokens\.css|house\.css|manifest\.webmanifest|sw\.js|icons\/icon[-\w]*\.(svg|png)|money\/|money\/index\.html|money\/core\.js|cdhub\/|cdhub\/index\.html|cdhub\/hub-nav\.js|cdhub\/outbox-photos\.js|cdhub\/outbox-again\.js|cdhub\/keep-rest\.js|cdhub\/move-list\.js|cdhub\/area-walk\.js|cdhub\/staff\/lib\/photo-rows\.js|cdhub\/staff\/lib\/photo-outbox\.js|cdhub\/health-check-ui\.js|cdhub\/health-check\.js|cdhub\/staff\/modules\/jobs\/photos\.js|cdhub\/sop-index\.json|cdhub\/friends\.js|cdhub\/asset-types\.json|cdhub\/asset-type-icons\.svg|studio\/|studio\/index\.html|factory\/|factory\/index\.html|food\/|food\/index\.html|marketplace\/|marketplace\/index\.html)$/.source));
     });
   });
 });
@@ -106,4 +106,11 @@ test('@regression every published hub page is on the service worker list', () =>
   for (const hub of ['money', 'cdhub', 'studio', 'factory', 'food', 'marketplace']) {
     expect(sw, hub).toContain(`'${hub}/', '${hub}/index.html'`);
   }
+});
+
+// @regression: the BFFs / frienemies saves (cdhub/friends.js) load when the section opens: kept for offline.
+test('@regression the CD Hub BFFs file loaded on first use is on the service worker list', () => {
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  expect(sw).toContain("'cdhub/friends.js'");
+  expect(fs.existsSync(path.join(ROOT, 'cdhub/friends.js'))).toBe(true);
 });
