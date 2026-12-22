@@ -55,7 +55,7 @@ test('stock lists the batches of the medicines this dog has with what is left an
   await expect(stock.locator('[data-k="med-stock-all"] [data-batch="mbt-4"]')).toBeVisible();
 });
 
-test('a dose from a batch past its use-by is refused; Batch received saves one row; Close batch needs a reason @regression @live', async ({ page, guard }) => {
+test('a dose from a batch past its use-by is refused; Batch received saves one row; Close batch saves No reason given when none is picked @regression @live', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard);
   const f = meds.locator('form.med-form');
   await f.locator('input[name=product]').fill('Pretend tablet');
@@ -82,11 +82,8 @@ test('a dose from a batch past its use-by is refused; Batch received saves one r
   const row = meds.locator('[data-k="med-stock"] > [data-k="med-batch"][data-batch="mbt-3"]');
   await row.getByRole('button', { name: 'Close batch' }).click();
   const cf = row.locator('form.med-bend');
-  await cf.getByRole('button', { name: 'Close batch' }).click();
-  expect(st.bodies.length).toBe(1);
-  await cf.locator('select[name=why]').selectOption('Thrown away: past use-by');
-  await cf.getByRole('button', { name: 'Close batch' }).click();
+  await cf.getByRole('button', { name: 'Close batch' }).click();   // no reason picked: sent with the marker
   await expect.poll(() => st.bodies.length).toBe(2);
-  expect(st.bodies[1].fields).toMatchObject({ corrects_id: 'mbt-3', end_reason: 'Thrown away: past use-by', batch: 'PT-0' });
+  expect(st.bodies[1].fields).toMatchObject({ corrects_id: 'mbt-3', end_reason: 'No reason given', batch: 'PT-0' });
   await expect(meds.locator('[data-batch="mbt-3"]')).toHaveCount(0);
 });

@@ -578,10 +578,10 @@ test('v11.10 Fix 5: the same item sold twice = two cards, each with its order no
     await terms.locator('[data-v="Set"]').click();
     await expect(page.locator('#banner')).toContainText('Type what to change first');
     expect(writes).toEqual([]);
-    await terms.locator('[data-note]').fill('min 50, phone 0113 000 0000');
+    await terms.locator('[data-note]').fill('min 50, phone 0113 496 0000');
     await terms.locator('[data-v="Set"]').click();
     await expect.poll(() => writes.length).toBe(1);
-    expect(writes[0].body.values[0].slice(0, 2)).toEqual(['Set', 'min 50, phone 0113 000 0000']);
+    expect(writes[0].body.values[0].slice(0, 2)).toEqual(['Set', 'min 50, phone 0113 496 0000']);
     const link = page.locator('.card', { hasText: 'download it' });
     await expect(link.locator('a', { hasText: 'Open the link' })).toHaveAttribute('href', 'https://files.example/s/abc');
     await expect(link.locator('a', { hasText: 'Open 6 TRADE' })).toHaveAttribute('href', 'https://drive.google.com/drive/folders/TRADEFOLDERID');
@@ -1104,16 +1104,17 @@ test.describe('Marketplace house look', () => {
     }
   }
 
-  // HOUSE HOVER RULE: hover = the pale grey fill (--hov), no line, meaning colours too.
+  // HOUSE HOVER RULE: hover = the pale grey fill (--hov), meaning colours too
+  // hover shows a thin outline: 1px in the quiet grey; a meaning control keeps its own colour.
   // Selected = the same fill + a 1px quiet grey line (--sel-bd), never ink or purple. Nothing moves; read-only pills have no hover.
   const hoverLook = (el) => el.evaluate((e) => {
     const c = getComputedStyle(e), probe = (v) => { const s = document.createElement('span'); s.style.color = v; e.appendChild(s); const x = getComputedStyle(s).color; s.remove(); return x; };
     return { style: c.outlineStyle, width: c.outlineWidth, offset: c.outlineOffset, line: c.outlineColor, bg: c.backgroundColor,
-      ink: probe('var(--ink)'), ok: probe('var(--ok)'), need: probe('var(--need)'), tc: probe('var(--tc)'), press: probe('var(--house-press)'), surface: getComputedStyle(document.querySelector('#view .card') || document.body).backgroundColor,
+      ink: probe('var(--ink)'), ok: probe('var(--ok)'), need: probe('var(--need)'), tc: probe('var(--tc)'), press: probe('var(--house-press)'), hl: probe('var(--hov-line)'), surface: getComputedStyle(document.querySelector('#view .card') || document.body).backgroundColor,
       hov: (() => { const s = document.createElement('span'); s.style.background = 'var(--hov)'; e.parentElement.appendChild(s); const x = getComputedStyle(s).backgroundColor; s.remove(); return x; })() };
   });
   const chan = (c) => { const m = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(c); return m ? [m[1] * 255, m[2] * 255, m[3] * 255] : (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); };
-  test('hover: neutral controls get the pale grey fill and no line (the owner, 12 Nov 2026); nothing moves or resizes; read-only pills have no hover', async ({ page }) => {
+  test('hover: neutral controls get the pale grey fill and a thin grey line; nothing moves or resizes; read-only pills have no hover', async ({ page }) => {
     await lookSheets(page);
     await open(page, '#/do');
     for (const sel of ['#view a.btn[href*="vinted"]', '#view [data-action="pack"]', '#view .chip[data-site]:not([aria-pressed="true"])']) {
@@ -1121,7 +1122,7 @@ test.describe('Marketplace house look', () => {
       const before = await el.boundingBox(), rest = await hoverLook(el);
       await el.hover();
       const h = await hoverLook(el);
-      expect(h.style, `${sel}: no line on hover`).toBe('none');
+      expect([h.style, h.width, h.line], `${sel}: a thin quiet grey line on hover`).toEqual(['solid', '1px', h.hl]);
       expect(h.bg, `${sel}: the pale grey fill on hover`).toBe(h.hov);
       expect(await el.boundingBox(), `${sel} moved or resized on hover`).toEqual(before);
     }
@@ -1136,16 +1137,17 @@ test.describe('Marketplace house look', () => {
     }
   });
 
-  test('hover: meaning-coloured controls (green Yes, rose No) get the same pale grey fill, no coloured line, and keep their resting line', async ({ page }) => {
+  test('hover: meaning-coloured controls (green Yes, rose No) get the same pale grey fill, no new colour on the line, and keep their resting line', async ({ page }) => {
     await lookSheets(page);
     await open(page, '#/decide');
     for (const [s, key, lean] of [['[data-ans="GO|1"][data-v="Yes"]', 'ok', 'green'], ['[data-ans="GO|1"][data-v="No"]', 'need', 'red']]) {
       const el = page.locator(s), before = await el.boundingBox(), rest = await hoverLook(el);
       await el.hover();
       const h = await hoverLook(el);
-      expect(h.style, `${s}: no coloured line on hover`).toBe('none');
       expect(h.bg, `${s}: the pale grey fill on hover`).toBe(h.hov);
       const border = await el.evaluate((e) => getComputedStyle(e).borderTopColor);
+      expect([h.style, h.width], `${s}: a thin line on hover`).toEqual(['solid', '1px']);
+      expect([border, h.hl].includes(h.line), `${s}: the hover line is its own colour or the quiet grey (${h.line})`).toBe(true);
       expect(border, `${s}: keeps its resting line`).toBe(h[key]);
       const [r, g] = chan(border);
       if (lean === 'green') expect(g, `${s}: resting line is green`).toBeGreaterThan(r); else expect(r, `${s}: resting line is rose`).toBeGreaterThan(g);
