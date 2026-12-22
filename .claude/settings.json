@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__.*github.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/privacy-guard/github_write_guard.py\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

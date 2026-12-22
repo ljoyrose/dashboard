@@ -63,11 +63,28 @@ test.describe('Learning loop is mechanical @ci-guard', () => {
     expect(Caught.unlisted(['| 29 Nov 2026 | pretend | "a pretend bug that came back once @regression" |'], spec)).toEqual([]);   // an entry file row: it passes
     const md = read('TESTS.md');
     expect(md).toContain('tests/caught/');
-    expect(read('.github/pull_request_template.md')).toContain('tests/caught/');
   });
 
-  test('the pull request checklist still asks "Bug fix? Regression test added?"', () => {
-    expect(read('.github/pull_request_template.md')).toMatch(/Bug fix\? Regression test added\?/);
+  // PR text is public: title and description are each exactly "ref <PR number>"; the regression checklist lives in
+  // TESTS.md and the PR ledger, and the PR text guard checks every PR title and description.
+  test('the pull request template is the reference only, and the PR text guard checks every PR', () => {
+    expect(read('.github/pull_request_template.md').trim()).toBe('ref');
+    const wf = read('.github/workflows/pr-text-guard.yml');
+    expect(wf).toMatch(/types: \[opened, edited, reopened, synchronize\]/);
+    expect(wf).toContain('python3 tools/privacy-guard/pr_text_guard.py');
+    expect(wf).toContain('python3 tools/privacy-guard/test_pr_text_guard.py');
+    expect(wf).toContain('python3 tools/privacy-guard/commit_text_guard.py');
+  });
+
+  // Every session that opens this repo blocks non-technical GitHub text at source; comments are checked and
+  // replaced in CI as the backstop.
+  test('the session hook guards every Bash and GitHub tool call, and the comment guard covers all comment kinds', () => {
+    const hooks = JSON.parse(read('.claude/settings.json')).hooks.PreToolUse;
+    const h = hooks.find((x) => /Bash/.test(x.matcher) && /github/.test(x.matcher));
+    expect(h.hooks[0].command).toContain('tools/privacy-guard/github_write_guard.py');
+    const cg = read('.github/workflows/comment-guard.yml');
+    ['issue_comment:', 'pull_request_review_comment:', 'pull_request_review:'].forEach((t) => expect(cg).toContain(t));
+    expect(cg).toContain('python3 tools/privacy-guard/comment_guard.py');
   });
 
   test('the fix-without-a-test warning workflow is still there and still only warns', () => {
@@ -200,11 +217,11 @@ test.describe('Alarm wiring @ci-guard', () => {
   test('every workflow that can open an issue does it with the built-in token only (no stored secrets but the privacy denylist)', () => {
     const secrets = [];
     fs.readdirSync(path.join(REPO, '.github', 'workflows')).forEach((f) => {
-      // One exception: the privacy guard reads its denylist from the PRIVACY_DENYLIST secret (it can never live in this public repo).
+      // One exception: the privacy guard, the PR text guard and the comment guard read the denylist from the PRIVACY_DENYLIST secret (it can never live in this public repo).
       // Second: the save-script publish uses exactly its GAS_ secrets (six, plus the optional owner page one), and nothing else.
       // Third (4 Dec 2026): the save-drill test copy uses only the Google sign-in and the live id (to refuse it), never the
       // live deployment or status address.
-      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(f === 'privacy-guard.yml' && m[1] === 'PRIVACY_DENYLIST') && !(f === 'script-publish.yml' && GAS_SECRETS.includes(m[1])) && !(f === 'drill-script.yml' && DRILL_SECRETS.includes(m[1]))) secrets.push(`${f}: uses secrets.${m[1]}`); });
+      [...read('.github/workflows/' + f).matchAll(/secrets\.([A-Za-z0-9_]+)/g)].forEach((m) => { if (m[1] !== 'GITHUB_TOKEN' && !(['privacy-guard.yml', 'pr-text-guard.yml', 'comment-guard.yml'].includes(f) && m[1] === 'PRIVACY_DENYLIST') && !(f === 'script-publish.yml' && GAS_SECRETS.includes(m[1])) && !(f === 'drill-script.yml' && DRILL_SECRETS.includes(m[1]))) secrets.push(`${f}: uses secrets.${m[1]}`); });
     });
     expect(secrets).toEqual([]);
   });
