@@ -7979,10 +7979,10 @@ async function sendPlans(memKey, plans, msg){
 /* A ticked row's own amount box (a job that asks an amount, several ticked: 1 Dec 2026). Not there = undefined (the shared box). */
 function tickAmount(el){ var row=el.closest('.job-amt-row'), box=row&&row.querySelector('.job-amt'); return box?box.value.trim().replace(',','.'):undefined; }
 function tickPick(el){ var p={kind:el.getAttribute('data-kind')||'',id:el.value||'',area_id:el.getAttribute('data-area')||''}, a=tickAmount(el); if(a!==undefined) p.amount=a; return p; }
+/* a ticked one with no amount stops the whole save: named, ticks kept */
 function skippedWords(root, ids){
  if(!ids||!ids.length) return '';
- var names=ids.map(function(id){ var b=root&&root.querySelector('.job-amt[data-for="'+CSS.escape(id)+'"]'); return (b&&b.getAttribute('data-label'))||id||'one'; });
- return 'Not sent, no amount typed: '+names.join(', ')+'.';
+ return 'Not saved: no amount typed for '+ids.map(function(id){ var b=root&&root.querySelector('.job-amt[data-for="'+CSS.escape(id)+'"]'); return (b&&b.getAttribute('data-label'))||id||'one'; }).join(', ')+'. Nothing was sent.';
 }
 function readExtra(root, prefix){
  var extra={}, item=root.querySelector('[data-'+prefix+'-item]'), amount=root.querySelector('[data-'+prefix+'-amount]'), note=root.querySelector('[data-'+prefix+'-note]');
@@ -8000,8 +8000,7 @@ async function sopRecord(btn){
  var v=jobsV(), dayEl=box.querySelector('[data-sop-day]'), day=(dayEl&&dayEl.value)||v.today;
  if(day>v.today){ if(msg) msg.textContent='Pick today or an earlier day.'; return; }
  var plan=BLDJobsView.tapPlans(v, key, picked, readExtra(box,'sop'), day, new Date().toISOString());
- var skip=skippedWords(box, plan.skipped);
- if(plan.error){ if(msg) msg.textContent=plan.error+(skip?' '+skip:''); return; }
+ if(plan.error){ showSave(msg, skippedWords(box, plan.skipped)||plan.error); return; }
  if(evStop(key,day)) return;
  btn.disabled=true;
  var sent=await sendPlans('sop:'+key, plan.plans, msg);
@@ -8009,7 +8008,7 @@ async function sopRecord(btn){
  drawSops();
  /* the card is drawn again: the result goes beside the new button, a good save too (4 Dec 2026: "Saving…" with no ✓ after) */
  var again=document.querySelector('[data-sop-record="'+CSS.escape(key)+'"] [data-sop-msg]');
- if(again) again.innerHTML=saveHtml(sent.message)+(evSaid?' <span data-ev-done>'+esc(evSaid)+'</span>':'')+(skip?' <span data-skipped>'+esc(skip)+'</span>':'');
+ if(again) again.innerHTML=saveHtml(sent.message)+(evSaid?' <span data-ev-done>'+esc(evSaid)+'</span>':'');
  if(!evSaid) hubDonePhoto(document.querySelector('[data-sop-record="'+CSS.escape(key)+'"]'), key, sent.ids, day, 'check_log', key);   /* photos already sent: no second offer */
 }
 /* Checked today: an SOP with no check in force. The first time also adds the check_type row, then one check_log. */
@@ -8052,13 +8051,12 @@ async function jobDone(btn){
  var dayEl=box&&box.querySelector('[data-job-day]'), v=jobsV(), day=(dayEl&&dayEl.value)||v.today;
  if(day>v.today){ if(msg) msg.textContent='Pick today or an earlier day.'; return; }
  var plan=BLDJobsView.tapPlans(v, key, picked, pick?readExtra(pick,'job'):{}, day, new Date().toISOString());
- var skip=skippedWords(pick, plan.skipped);
- if(plan.error){ if(msg) msg.textContent=plan.error+(skip?' '+skip:''); return; }
+ if(plan.error){ showSave(msg, skippedWords(pick, plan.skipped)||plan.error); return; }
  btn.disabled=true;
  var sent=await sendPlans('job:'+key, plan.plans, msg);
  var evSaid=evAfter(key,day,sent.ids,sent.kept,null,sent.queued);
- if(!sent.ok&&!sent.added){ btn.disabled=false; if(msg&&(skip||evSaid)) msg.insertAdjacentHTML('beforeend',(evSaid?' <span data-ev-done>'+esc(evSaid)+'</span>':'')+(skip?' <span data-skipped>'+esc(skip)+'</span>':'')); return; }
- COMP.doneNote={key:key, html:saveHtml(sent.message)+(evSaid?' <span data-ev-done>'+esc(evSaid)+'</span>':'')+(skip?' <span data-skipped>'+esc(skip)+'</span>':'')};
+ if(!sent.ok&&!sent.added){ btn.disabled=false; if(msg&&evSaid) msg.insertAdjacentHTML('beforeend',' <span data-ev-done>'+esc(evSaid)+'</span>'); return; }
+ COMP.doneNote={key:key, html:saveHtml(sent.message)+(evSaid?' <span data-ev-done>'+esc(evSaid)+'</span>':'')};
  go('compliance', false);
  COMP.doneNote=null;
  var note=document.querySelector('[data-job-msg="'+CSS.escape(key)+'"]');
