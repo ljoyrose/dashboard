@@ -1,0 +1,67 @@
+name: PR text guard
+# This repo is PUBLIC, and so is every PR title and description: each is exactly "ref <PR number>"
+# (rules: tools/privacy-guard/pr_text_guard.py); everything else lives in the private PR ledger.
+# Runs again on every edit. Also checks the branch name and new commit messages (commit_text_guard.py), and removes
+# tool-added blocks (session footer, code-review bot summary) from the description.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-text-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-text:
+    name: PR text guard (public repo)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write # only to remove tool-added blocks from the description
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Self-test (fake terms only)
+        run: |
+          python3 tools/privacy-guard/test_pr_text_guard.py
+          python3 tools/privacy-guard/test_github_write_guard.py
+
+      - name: Check the PR title and description
+        if: ${{ !cancelled() }}
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+        run: python3 tools/privacy-guard/pr_text_guard.py
+
+      - name: Check the branch name and new commit messages
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+        run: python3 tools/privacy-guard/commit_text_guard.py
+
+      - name: Remove tool-added blocks (session footer, code-review bot summary) from the description
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Read the description as it is now (a tool can add its block after the event), not the event copy.
+          gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/now.txt"
+          python3 -c 'import json,sys; sys.path.insert(0,"tools/privacy-guard"); import pr_text_guard as pt; b=open(sys.argv[1]).read().strip(); c=pt.author_text(b); print(json.dumps({"body": c}) if c != b else "")' "$RUNNER_TEMP/now.txt" > "$RUNNER_TEMP/body.json"
+          if [ -s "$RUNNER_TEMP/body.json" ]; then gh api -X PATCH "repos/$REPO/pulls/$PR_NUMBER" --input "$RUNNER_TEMP/body.json" --jq .number; fi
