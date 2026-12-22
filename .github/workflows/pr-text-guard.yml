@@ -63,5 +63,5 @@ jobs:
         run: |
           # Read the description as it is now (a tool can add its block after the event), not the event copy.
           gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/now.txt"
-          python3 -c 'import json,sys; sys.path.insert(0,"tools/privacy-guard"); import pr_text_guard as pt; b=open(sys.argv[1]).read().strip(); c=pt.author_text(b); print(json.dumps({"body": c}) if c != b else "")' "$RUNNER_TEMP/now.txt" > "$RUNNER_TEMP/body.json"
+          python3 -c 'import json,sys; sys.path.insert(0,"tools/privacy-guard"); import pr_text_guard as pt; b=open(sys.argv[1]).read().strip(); c=pt.author_text(b); sys.stdout.write(json.dumps({"body": c}) if c != b else "")' "$RUNNER_TEMP/now.txt" > "$RUNNER_TEMP/body.json"
           if [ -s "$RUNNER_TEMP/body.json" ]; then gh api -X PATCH "repos/$REPO/pulls/$PR_NUMBER" --input "$RUNNER_TEMP/body.json" --jq .number; fi

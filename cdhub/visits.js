@@ -46,8 +46,10 @@ var VisitView = (function () {
       '.vis-ticks{display:flex;flex-wrap:wrap;gap:4px 12px}.vis-ticks label{flex-direction:row;align-items:center;gap:6px;min-height:44px;font-size:inherit}',
       '.vis-ticks input{width:20px;height:20px}.vis-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
       '.vis-chips{display:flex;flex-wrap:wrap;gap:6px}.vis-chips label{flex-direction:row;align-items:center;gap:6px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:999px;font-size:inherit}',
-      '#main .vis-chips label:hover{background:var(--hov)}.vis-chips label:has(input:checked){background:var(--hov);border-color:var(--sel-bd)}',
-      '.vis-url{word-break:break-all;background:var(--hov);padding:8px;border-radius:6px}.vis-bad{color:var(--ink);font-weight:600}',
+      '@media (hover:hover){#main .vis-chips label:hover{outline:1px solid var(--hov-line);outline-offset:-1px}}#main .vis-chips label:hover {background:var(--hov)}',
+      '.vis-chips label:has(input:checked){background:var(--sel-fill);border-color:var(--hc,var(--ink))}',
+      '.vis-chips label:has(input:checked) {border-color:var(--sel-bd)}',
+      '.vis-url{word-break:break-all;background:var(--hov-grey);padding:8px;border-radius:6px}.vis-bad{color:var(--ink);font-weight:600}',
       '.vis-fields{margin-left:26px}'
     ].join('\n');
     document.head.appendChild(st);
