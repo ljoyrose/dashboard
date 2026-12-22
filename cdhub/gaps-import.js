@@ -406,7 +406,7 @@
       }).join('') + '</tbody></table></div>'
       + (shown.length < rows.length ? '<p data-gaps-more>' + (rows.length - shown.length) + ' more rows checked and not shown.</p>' : '')
       + '<p class="gaps-go">' + (n.ready ? '<button class="btn" type="button" data-gaps-go>Import ' + n.ready + ' row' + (n.ready === 1 ? '' : 's') + '</button> ' : '')
-      + '<button class="btn quiet" type="button" data-gaps-cancel>Cancel</button></p>';
+      + '<button class="btn quiet" type="button" data-gaps-cancel>' + (p.done ? 'Close' : 'Cancel') + '</button></p>';
   }
 
   /* ---- Download a template: line 1 a plain rule (detect() leaves it out), line 2 the heading row. No example rows. */
