@@ -1,0 +1,81 @@
+name: Comment guard
+# This repo is PUBLIC, and so is every issue, comment, review and review reply: "ref <number>" (plus commit ids) only
+# (tools/privacy-guard/comment_guard.py). Text that breaks the rule fails this run and is replaced with "ref <number>".
+# The old text stays in GitHub's edit history until GitHub purges it, so this limits exposure; the session hook
+# (github_write_guard.py) is what stops it being sent. A tool-added footer is removed.
+# Fixed technical output from the repo's own bots is skipped.
+on:
+  issues:
+    types: [opened, edited, reopened]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+  pull_request_review:
+    types: [submitted, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comment-guard-${{ github.event_name }}-${{ github.event.comment.id || github.event.review.id || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  comment:
+    name: Comment guard (public repo)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write # to replace a comment that breaks the rule
+      pull-requests: write # to replace a review or review reply that breaks the rule
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the comment
+        id: check
+        if: ${{ github.event_name != 'issues' }}
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body || github.event.review.body }}
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login || github.event.review.user.login }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+        run: python3 tools/privacy-guard/comment_guard.py
+
+      - name: Check the issue title and description
+        id: issue
+        if: ${{ github.event_name == 'issues' }}
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          COMMENT_BODY: ${{ github.event.issue.body }}
+          COMMENT_AUTHOR: ${{ github.event.issue.user.login }}
+          NUMBER: ${{ github.event.issue.number }}
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+        run: python3 tools/privacy-guard/comment_guard.py
+
+      - name: Replace the issue title and description on GitHub
+        if: ${{ !cancelled() && steps.issue.outputs.replace != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEXT: ${{ steps.issue.outputs.replace }}
+          NUMBER: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: gh api -X PATCH "repos/$REPO/issues/$NUMBER" -f title="ref $NUMBER" -f body="$TEXT" --jq .number
+
+      - name: Replace the comment on GitHub
+        if: ${{ !cancelled() && steps.check.outputs.replace != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          TEXT: ${{ steps.check.outputs.replace }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          REVIEW_ID: ${{ github.event.review.id }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$EVENT" in
+            issue_comment) gh api -X PATCH "repos/$REPO/issues/comments/$COMMENT_ID" -f body="$TEXT" --jq .id ;;
+            pull_request_review_comment) gh api -X PATCH "repos/$REPO/pulls/comments/$COMMENT_ID" -f body="$TEXT" --jq .id ;;
+            pull_request_review) gh api -X PUT "repos/$REPO/pulls/$PR_NUMBER/reviews/$REVIEW_ID" -f body="$TEXT" --jq .id ;;
+          esac
