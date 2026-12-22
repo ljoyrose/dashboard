@@ -1,4 +1,4 @@
-// Home (the Dashboard) in the house look (LINKS-COMFORT-BRIEF v3, 28 Oct 2026): 1px lines, hover never moves anything,
+// Home (the Dashboard) in the house look (LINKS-COMFORT-BRIEF v3): 1px lines, hover never moves anything,
 // nothing under 13px, two weights, no coloured words, no solid colour fills, dark frame, phone without sideways scroll,
 // dark mode contrast. Plus the home improvements: Needs you split, the Next card and the green-tick empty state.
 const { test, expect, buildWorld } = require('../support/test');
@@ -18,7 +18,7 @@ const noSidewaysScroll = async (page, where) => {
   expect(w.doc, `${where}: page is ${w.doc}px wide on a ${w.screen}px screen`).toBeLessThanOrEqual(w.screen + 1);
   expect(w.body, `${where}: body is ${w.body}px wide on a ${w.screen}px screen`).toBeLessThanOrEqual(w.screen + 1);
 };
-const VIEWS = [['map', 'Dashboard'], ['money', 'Money'], ['drives', 'Drives'], ['bin', 'Bin'], ['changes', 'Changes · Recent']]; // Money moved off Main into More (the owner, 2 Nov)
+const VIEWS = [['map', 'Dashboard'], ['money', 'Money'], ['drives', 'Drives'], ['bin', 'Bin'], ['changes', 'Changes · Recent']]; // Money moved off Main into More
 const goTab = async (page, key, title) => {
   await tabClick(page, `#mainNav a[data-nav="${key}"]`);
   await expect(page.locator('#hereTitle')).toHaveText(title);
@@ -119,7 +119,7 @@ test.describe('Home: house look', () => {
         const after = await el.evaluate((e) => { const c = getComputedStyle(e); return [c.outlineStyle, c.borderTopColor, c.backgroundColor].join('|'); });
         expect(after, sel + ' changed on hover').toBe(before);
       }
-      // The Needs you pills open what they count (the owner, 2 Nov): each is a link to Do for its group; hover = the pale grey fill,
+      // The Needs you pills open what they count: each is a link to Do for its group; hover = the pale grey fill,
       // and a thin quiet grey line, urgent ones too, never moves.
       for (const el of await page.locator('#needsSplit .cnt').all()) {
         expect(await el.evaluate((e) => e.tagName)).toBe('A');
@@ -134,7 +134,7 @@ test.describe('Home: house look', () => {
     });
   }
 
-  // House hover rule (the owner, 12 Nov 2026, replaces 28 Oct): every control, meaning-coloured or neutral, hovers with the pale grey fill
+  // House hover rule: every control, meaning-coloured or neutral, hovers with the pale grey fill
   // (--hov) and also a thin quiet grey line; a meaning colour keeps its resting line. Light and dark.
   for (const scheme of ['light', 'dark']) {
     test(`${scheme}: hover is the pale grey fill and a thin grey line, coloured and neutral controls alike`, async ({ page }) => {
@@ -186,7 +186,7 @@ test.describe('Home: house look', () => {
         expect([r.os, r.ow, r.oc], sel + ': a thin quiet grey line on hover').toEqual(['solid', '1px', r.line]);
         expect(r.bg, sel + ': the pale grey fill on hover').toBe(r.hov);
       }
-      await goTab(page, 'money', 'Money'); // the money entity cards moved off Main into More (the owner, 2 Nov)
+      await goTab(page, 'money', 'Money'); // the money entity cards moved off Main into More
       await run(coloured);
       await goTab(page, 'bin', 'Bin');
       const allow = page.locator('[data-action="grantwrite"]');
@@ -275,7 +275,7 @@ test.describe('Home: house look', () => {
         const v = (n) => { const d = document.createElement('i'); d.style.color = root.getPropertyValue(n).trim(); document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
         const allowed = new Set([v('--ink'), v('--muted'), v('--frame-ink')]);
         const fills = new Set(['--ljr-2', '--ljr-3', '--ljr-4', '--ljr-5', '--ljr-6', '--ljr-7', '--ljr-8', '--ljr-2-solid', '--ljr-7-solid', '--ljr-8-solid', '--ljr-2-text', '--ljr-7-text'].map(v));
-        // The one exception (the owner, 3 Nov 2026): a broken count is the black badge, its number --house-broken-ink on --house-broken-fill.
+        // The one exception: a broken count is the black badge, its number --house-broken-ink on --house-broken-fill.
         const badge = (e) => e.matches('.broken') && getComputedStyle(e).color === v('--house-broken-ink') && getComputedStyle(e).backgroundColor === v('--house-broken-fill');
         const words = L.visibleText().filter((e) => !allowed.has(getComputedStyle(e).color) && !badge(e)).map((e) => getComputedStyle(e).color + ' "' + e.textContent.trim().slice(0, 30) + '"');
         const solid = Array.from(document.querySelectorAll('.mtag, .cnt, .chip, .btn, nav.main .n, .stat, a.hometile, a.keytile, .ment, .banner'))
@@ -306,7 +306,7 @@ test.describe('Home: house look', () => {
       expect(c.bc).toBe(late ? 'rgb(230, 68, 61)' : 'rgb(138, 127, 112)'); // rose ring (late) or the grey read-only ring
       await expect(page.locator('#mainNav a[data-nav="map"]')).toHaveAttribute('aria-label', late ? /late$/ : /waiting$/);
       expect(c.bg).toBe('rgba(0, 0, 0, 0)'); // ring only, no fill (the owner's tab picks, 2 Nov)
-      expect([c.h, c.w], 'tab count 24 x 24 (a 14px number, Lisa\'s pick A)').toEqual([24, 24]);
+      expect([c.h, c.w], 'tab count 24 x 24 (a 14px number, pick A)').toEqual([24, 24]);
     }
   });
 
@@ -325,7 +325,7 @@ test.describe('Home: house look', () => {
     const split = page.locator('#needsSplit .cnt');
     const sum = (await split.allTextContents()).reduce((a, t) => a + Number(t.match(/^\d+/)[0]), 0);
     expect(sum, 'urgent + due soon + to do = Needs you').toBe(total);
-    // "+N more" is one short link to Do (the owner, 2 Nov).
+    // "+N more" is one short link to Do.
     if (total > 1) {
       const more = next.locator('a.more');
       await expect(more).toHaveText('+' + (total - 1) + ' more');
