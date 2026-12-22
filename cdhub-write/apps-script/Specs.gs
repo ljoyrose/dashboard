@@ -16,7 +16,7 @@ var ROLE_ALL = ['OWNER', 'STAFF', 'VET', 'TRAINER'];
 var ROLE_GUEST = 'GUEST';
 
 /** The default allow-list: the temperature log (plus the approvals queue, see Config.gs PENDING_FILE). */
-var READ_METHODS_ = ['camera', 'typed', 'photo'];   // photo (11 Nov 2026): typed later from a photo. Saved, never shown (the owner 11 Nov)
+var READ_METHODS_ = ['camera', 'typed', 'photo'];   // photo: typed later from a photo. Saved, never shown
 
 var TABLES = {
 
@@ -60,7 +60,7 @@ var TABLES = {
     ownerCorrectDirect: true,   // 29 Nov 2026 (owner): an OWNER correction is written at once (then the original is deleted, above); others queue
     ownerEditable: true,
     alwaysPending: false,
-    defaultMode: 'direct',   // the owner 16 Oct: temperature readings go straight in; corrections always wait
+    defaultMode: 'direct',   // temperature readings go straight in; corrections always wait
     // Report 11 Nov 2026 ("remove 7 day limit on readings"): any role may send a period_start older than 7 days, back as
     // far as temperature records are kept (BLD-retention_setting row for section temperature, else the default in
     // Config.gs). Never a future time. taken_at/taken_by still show when it was typed.
@@ -81,7 +81,7 @@ var TABLES = {
       // as non-compliant. A reading is optional then (staff may still read it: a dog may move in later), but both
       // min and max or neither. in_range / compliant stay blank for a room-empty row (3 Dec 2026: other rows are judged).
       room_empty:          { type: 'enum', values: ['yes'] },
-      // Report 11 Nov 2026: "room H5/6 has 2 named thermometers". Optional: blank = one reading per room per slot, as before.
+      // A room can have more than one named thermometer. Optional: blank = one reading per room per slot, as before.
       thermometer_id:      { type: 'ref', lookup: 'thermometer' }
     },
     // duplicate guard: same tenant + same area + same thermometer (blank = none named) + same period (morning/afternoon
@@ -92,7 +92,7 @@ var TABLES = {
     // 3 Dec 2026 (owner request 3): the computed columns are filled from the room's band as the row is saved (tempJudgeRow_)
     judgeRow: function (row, ctx) { tempJudgeRow_(row, ctx.tenant); },
     stamp: function (row, ctx) {
-      row.precision_dp = '1';   // the owner 7 Nov 2026: room temperatures are kept to 1 decimal place
+      row.precision_dp = '1';   // room temperatures are kept to 1 decimal place
       if (row.min_c !== '' && row.max_c !== '') row[''] = (parseFloat(row.max_c) - parseFloat(row.min_c)).toFixed(1);   // the 7th column (blank or variance_c)
       row.taken_at = ctx.nowIso;
       row.taken_by = ctx.who;
@@ -137,7 +137,7 @@ var TABLES = {
     noCorrect: true,
     alwaysPending: false,
     defaultMode: 'direct',
-    ageCap: { retentionSection: 'temperature', field: 'period_start' },   // as area_reading (the owner 11 Nov 2026)
+    ageCap: { retentionSection: 'temperature', field: 'period_start' },   // as area_reading
     input: {
       area_id:              { type: 'ref', lookup: 'area', required: true },
       min_c:                { type: 'temp', required: true },
@@ -543,11 +543,11 @@ var TABLES = {
     // (fastAppend) instead of every column of every row. A row inside that window higher up the sheet still forces
     // the checked columns to be read. Nothing here rewrites an existing row.
     fastAppend: true,
-    dupDateCols: ['happened_at'],   // S2: a different day written on paper is a different record   // outcome: a concern, not done or part done after a done is a new record, not a repeat (the owner 13 Nov 2026)
+    dupDateCols: ['happened_at'],   // S2: a different day written on paper is a different record   // outcome: a concern, not done or part done after a done is a new record, not a repeat
     dupSkip: function (r) { return r.outcome === 'note'; },   // a note is in addition to done: never a duplicate, never blocks one
     stamp: function (row, ctx) { row.taken_at = ctx.nowIso; row.taken_by = ctx.who; },
     checkRow: function (row, errors, lookups) {
-      // a concern, not done or part done saves with or without a note (the owner 17 Dec 2026: "all reasons are optional")
+      // a concern, not done or part done saves with or without a note
       // a note added to a record already saved (13 Nov 2026: "in addition to done rather than instead")
       if (row.outcome === 'note') {
         if (row.note === '' && !errors.note) errors.note = 'Type the note.';
@@ -1258,7 +1258,7 @@ var TABLES = {
   },
 
   // ---------------------------------------------------------------- who sees what (Breed Better, 4 Dec 2026)
-  // Master BLD-SCHEMA 20.1 Q3 (the owner 15 Nov): who sees what lives in the LIVE field_visibility rows, no new table. This save
+  // Master BLD-SCHEMA 20.1 Q3: who sees what lives in the LIVE field_visibility rows, no new table. This save
   // writes ONLY the rows that say what an outside viewer sees of Breed Better: table_name score_view, one of the four things
   // that can be shared, for an outside audience. It can NEVER write a row for staff, the owner or the platform
   // (aud-staff, aud-admin, aud-platform): those rows decide what a staff code may read (Read.gs), so this path cannot change
@@ -1332,7 +1332,7 @@ var TABLES = {
       var words = {};
       records.forEach(function (r) { var w = String(r.state || '').trim(); if (w) words[w.toLowerCase()] = w; });
       var w = String(row.state || '').trim().toLowerCase();
-      // Collected is the leaving word (owner, 15 Dec 2026). It is allowed the first time, and her own spelling is kept
+      // Collected is the leaving word. It is allowed the first time, and her own spelling is kept
       // when a row already uses it. Every other word still has to be one her rows already hold.
       if (!errors.state && w === 'collected') row.state = words[w] || 'Collected';
       else if (!errors.state && !words[w]) errors.state = 'Pick a status from the list.';
@@ -1468,9 +1468,9 @@ var TABLES = {
       make:        { type: 'text' },
       model:       { type: 'text' },
       serial_no:   { type: 'text' },
-      size:        { type: 'text' },                   // e.g. 2.2 kg, 6 L (the owner 14 Nov: extinguisher type and size)
+      size:        { type: 'text' },                   // e.g. 2.2 kg, 6 L (extinguisher type and size)
       made_on:     { type: 'date' },                   // date of manufacture, from the label (a fact about the thing, not a period: S4.15 not engaged)
-      expires_on:  { type: 'date' },                   // the maker's end-of-life / expiry date from the label (the owner 14 Nov: "expiry date")
+      expires_on:  { type: 'date' },                   // the maker's end-of-life / expiry date from the label
       photo:       { type: 'text' },                   // a file id from the photo save
       note:        { type: 'text' },
       corrects_id: { type: 'text' }                    // a change: the item's FIRST row id
@@ -1864,7 +1864,7 @@ var TABLES = {
       // not a column: "yes" keeps a value outside the usual range (overseer 12 Nov 2026: a council may allow it)
       confirm_unusual: { type: 'enum', values: ['yes'] }
     },
-    // SAME DAY (owner 4 Dec 2026: a setting could not be corrected on the day it was set). The same rule, date, value and end
+    // SAME DAY (a setting could not be corrected on the day it was set). The same rule, date, value and end
     // again is a repeat: answered as saved, nothing written (dupRepeat). A different value from the same date is a new row;
     // every reader takes the later row on a tie (rows are appended), so the newest change wins from that date.
     dupKey: ['rule_key', 'effective_from', 'value', 'to_date'], dupTimeCol: null, dupRepeat: true,
@@ -2978,7 +2978,7 @@ var RETIRED_TABLES = {
   }
 };
 
-/** dogId:not_here | dogId:concern[:words] | dogId:note[:words]. Words are optional (the owner 17 Dec 2026). Returns the cleaned text. */
+/** dogId:not_here | dogId:concern[:words] | dogId:note[:words]. Words are optional. Returns the cleaned text. */
 function checkExceptions_(raw, errors, lookups) {
   var parts = String(raw || '').split('|'), out = [], seen = {}, i;
   for (i = 0; i < parts.length; i++) {
