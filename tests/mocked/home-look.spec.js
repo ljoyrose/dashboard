@@ -134,7 +134,7 @@ test.describe('Home: house look', () => {
     });
   }
 
-  // House hover rule (replaces 28 Oct): every control, meaning-coloured or neutral, hovers with the pale grey fill
+  // House hover rule: every control, meaning-coloured or neutral, hovers with the pale grey fill
   // (--hov) and no line; a meaning colour keeps its resting line. Checked in light and dark.
   for (const scheme of ['light', 'dark']) {
     test(`${scheme}: hover is the pale grey fill and no line, coloured and neutral controls alike (12 Nov 2026)`, async ({ page }) => {
