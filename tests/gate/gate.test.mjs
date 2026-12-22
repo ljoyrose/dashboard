@@ -189,11 +189,11 @@ test('Slot: FULL FAILs at 5->6 and at rescue->slot; OPEN passes', () => {
   assert.equal(evalCard(clean({ Slot: ok('FULL') }), 'rescue->slot', data()).result, 'FAIL');
   assert.equal(evalCard(clean({ Slot: ok('OPEN') }), 'rescue->slot', data()).result, 'PASS');
 });
-test('Base (ruled C2): passes at 2->3 for the owner or Claude, no longer waits', () => {
+test('Base (C2): passes at 2->3 for the owner or Claude, no longer waits', () => {
   assert.equal(evalCard(clean({ Base: own('GO') }), '2->3', data()).result, 'PASS');
   assert.equal(evalCard(clean({ Base: ok('GO') }), '2->3', data()).result, 'PASS');
 });
-test('verdict words (ruled C3): RECYCLE at Merit FAILs, not WAITS-OWNER; GO still passes', () => {
+test('verdict words (C3): RECYCLE at Merit FAILs, not WAITS-OWNER; GO still passes', () => {
   const r = evalCard(clean({ Merit: own('RECYCLE') }), '1->2', data());
   assert.equal(r.result, 'FAIL');
   assert.match(r.rows[0].reasons.join(), /not allowed at MERIT/);
