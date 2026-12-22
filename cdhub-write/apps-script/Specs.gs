@@ -16,7 +16,7 @@ var ROLE_ALL = ['OWNER', 'STAFF', 'VET', 'TRAINER'];
 var ROLE_GUEST = 'GUEST';
 
 /** The default allow-list: the temperature log (plus the approvals queue, see Config.gs PENDING_FILE). */
-var READ_METHODS_ = ['camera', 'typed', 'photo'];   // photo (11 Nov 2026): typed later from a photo. Saved, never shown
+var READ_METHODS_ = ['camera', 'typed', 'photo'];   // photo: typed later from a photo. Saved, never shown
 
 var TABLES = {
 

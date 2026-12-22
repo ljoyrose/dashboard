@@ -152,7 +152,7 @@
   }
   /* The round is the thermometer rows (BLD-thermometer: name, area_id), never a coded list: a room with no
      thermometer (a field) is not on it, a corridor is its own place, and a place with two thermometers lists both,
-     each by name ("Area 2 · T1"), each with its own reading (thermometer_id). When something is
+     each by name ("Area 2 · P1"), each with its own reading (thermometer_id). When something is
      needed comes only from BLD-requirement rows through the shared lib ("A standard"):
      BLDOccupancy.inUse (room.in_use) and BLDThermometer.neededOn (reading.temperature), both via BLDNeeds.coversDay.
      With no thermometer rows yet, every room in use that day is listed. */
@@ -920,7 +920,7 @@
 
   /* ------------------------------------------------------------------ year report (the inspector's annualised record) */
   /* Report choices: one per room; a room with two or more thermometers also gets one per thermometer, by name
-     ("Area 2 · T1"), value "areaId|thermometerId". The room choice keeps every reading in the room. */
+     ("Area 2 · P1"), value "areaId|thermometerId". The room choice keeps every reading in the room. */
   function reportChoices(areas, thermos) {
     var out = [];
     areas.forEach(function (a) {

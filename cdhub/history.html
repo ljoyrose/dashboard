@@ -655,7 +655,7 @@ function isRetired(aid){ var e=areaEnd(aid); return !!e&&e<TODAY_STR; }
 /* a retired room shows its own name without the ZZ_ filing mark, and the room it became (BLD-area_link). */
 function areaCode(aid){ return String(AREA_NAMES[aid]||String(aid||'').replace(/^area-/,'').replace(/-/g,' ')).replace(/^ZZ_/,''); }
 function areaNow(aid){ var to=''; (LINKS||[]).forEach(function(l){ if(l&&l.from_area_id===aid&&l.to_area_id&&l.to_area_id!==aid) to=l.to_area_id; }); return to; }
-/* no "(retired 2 Nov 2026)" after a renamed cabin's name in the calendar; it still sorts last */
+/* no "(retired <date>)" after a renamed cabin's name in the calendar; it still sorts last */
 function areaName(aid){ if(!isRetired(aid)) return areaCode(aid); var to=areaNow(aid);
   return areaCode(aid)+(to?', now '+areaCode(to):''); }
 function roomEmptyOn(aid,day){ var O=window.BLDOccupancy; return !!(O&&O.emptyOn&&O.emptyOn(aid,day,REQ)); }
@@ -698,7 +698,7 @@ function needStart(aid){
     if(r.need_type==='reading.temperature'&&r.target_table==='thermometer'&&ids[r.target_id]&&f&&(!start||f<start)) start=f; });
   return start||FIRST_DAY;
 }
-/* A line is a unit: the room, or, for a room with two or more thermometers (Area 2: T1 and T2), "room|thermometer"
+/* A line is a unit: the room, or, for a room with two or more thermometers (Area 2: P1 and P2), "room|thermometer"
  (each reading shown in the room by thermometer name). A reading names its thermometer
    (thermometer_id); an older one with none counts for the room's only thermometer, or stays on a room line. */
 function roomThermos(aid){ return THERMOS.filter(function(t){ return t.area_id===aid; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||''),'en',{numeric:true}); }); }

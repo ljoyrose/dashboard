@@ -6563,7 +6563,7 @@ async function sinkGate(){
 function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:function(x){ for(var i=0;i<x.length;i++) x[i]=Math.floor(Math.random()*256); return x; }}).getRandomValues(a);
  return 'cd'+Array.prototype.map.call(a,function(b){ return ('0'+b.toString(16)).slice(-2); }).join(''); }
 /* one POST, text/plain (no pre-flight): {ok, result} or {ok:false, code, message, fields} */
-/* One POST with a time limit. 17 Nov 2026: 40 s became 150 s - live saves took 17-127 s
+/* One POST with a time limit of 150 s (live saves take 17-127 s)
    (the server finished and wrote the row after the phone had said "no answer"). No answer in 150 s = said plainly, may still have saved. */
 /* Saves go one at a time from this device. The time limit starts when a save is sent, not while it waits. */
 var sinkWaiting=0, sinkNoMany=false;
@@ -7319,7 +7319,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  if(t.min!==''&&t.max!==''&&Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'the afternoon reading can be saved from 12:00':'That time has not arrived yet.'); return; }
  if(t.min===''||t.max===''){ tSay(msgEl,t.min===t.max?'':'type '+(t.min===''?'min':'max')+' too, then it saves'); return; }
  if(t.busy) return; t.busy=true;
- var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer (OV11 15 Nov): T1 and T2 apart */
+ var f={area_id:areaId,min_c:t.min,max_c:t.max,period_start:ps}; if(th) f.thermometer_id=th;   /* which thermometer: P1 and P2 apart */
  var rid=sinkRid(),eb=tGo(msgEl,rid);   /* a kept reading delivered later updates this line */
  var r=await sinkPost('area_reading',f,rid); hubAsideCover(f,r);
  t.busy=!!r.kept;   /* kept on the phone: typing it again would send a second reading */
