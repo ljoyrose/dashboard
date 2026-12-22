@@ -3101,6 +3101,7 @@ function saveArea(dogId,subjectId,areaId,btn){ return saveListed('BLD-occupancy.
    open) with search and a filter per medicine. A dose saved here can be amended (a new corrects_id row with why) or removed
    (corrects_id and a fixed reason; nothing deleted) or given proof (photo or PDF, photo outbox).
    Doses copied from job records have no Amend: they are changed where they were recorded. */
+var NO_WHY='No reason given';   /* reasons are optional; this marker keeps an ending row an ending row */
 var MED_END_REASONS=['Not given: dog refused','Entered on the wrong dog','Entered twice','Wrong medicine entered','Vet stopped it'];
 function medMonthName(iso){ var m=/^(\d{4})-(\d{2})/.exec(iso||''); return m?['January','February','March','April','May','June','July','August','September','October','November','December'][+m[2]-1]+' '+m[1]:'No date'; }
 function medName(t){ return medUnnamed(t.product,t.need)?'Not named':(t.product||'Not named'); }
@@ -3178,7 +3179,7 @@ function medChangeForm(row,dogId,t,kind){
  var f=document.createElement('form'); f.className='dcs-form med-change'; f.setAttribute('data-kind',kind);
  f.setAttribute('aria-label',(kind==='remove'?'Remove ':'Amend ')+medName(t)+' on '+dmy(t.on));
  f.innerHTML=kind==='remove'
-  ?'<label>Why remove it<select name="why" required><option value="">Pick a reason</option>'+MED_END_REASONS.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label>'
+  ?'<label>Why remove it<select name="why"><option value="">'+NO_WHY+'</option>'+MED_END_REASONS.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label>'
    +'<p class="mut">The dose stays on the record, marked removed with the reason. Nothing is deleted.</p><button type="submit">Remove dose</button>'
   :'<div class="dcs-row"><label>Date<input type="date" name="on" value="'+esc(t.on)+'" max="'+todayLondon()+'"></label><label style="flex:2">Product<input type="text" name="product" value="'+esc(t.product||'')+'" required></label></div>'
    +'<div class="dcs-row"><label>Dose<input type="text" name="dose" value="'+esc(t.dose||'')+'" required></label><label>Route<input type="text" name="route" value="'+esc(t.route||'')+'"></label></div>'
@@ -3196,7 +3197,7 @@ async function saveMedChange(f,dogId,t,kind){
  /* 2 Dec 2026 (registers audit): an Amend or Remove keeps the dose's course slot, how it was given and its prescription */
  var raw=(T['BLD-dispense.csv']||[]).filter(function(x){ return x.id===t.id; })[0]||{};
  ['course_id','planned_at','outcome','outcome_reason','prescription_id'].forEach(function(k){ if(raw[k]) fields[k]=raw[k]; });
- if(kind==='remove'){ if(!f.why.value){ showSave(msg,'Not saved: pick a reason'); return; } fields.end_reason=f.why.value; }
+ if(kind==='remove') fields.end_reason=f.why.value||NO_WHY;
  else{ fields.given_on=f.on.value; fields.product=f.product.value.trim(); fields.dose_volume=f.dose.value.trim(); fields.route=f.route.value.trim().toLowerCase();
   fields.batch=f.batch.value.trim(); fields.batch_use_by=f.use_by.value; fields.change_reason=f.why.value.trim(); }
  if(!SINK_RE.test(sinkGet(SINK_URL_KEY))) await saveUrlLoad();
@@ -3307,10 +3308,10 @@ document.addEventListener('click',async function(e){
   if(typeof medCourseOpen!=='function'){ b.disabled=true; try{ await BLDLazy.load(['med-course-form.js']); }catch(err){ b.disabled=false; showSave(medMsg(b.parentNode),'Could not open: try again'); return; } b.disabled=false; }
   medCourseOpen(act,b,box,dogId); return; }
  if(act==='cstop'){ var hs=b.closest('[data-k="med-course"]'); if(hs.querySelector('form.med-stop')) return;
-  hs.insertAdjacentHTML('beforeend','<form class="dcs-form med-stop" aria-label="Stop course early"><label>Why stop it<select name="why" required><option value="">Pick a reason</option>'+MED_STOP.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">Doses not yet given come off Due today. The course stays on the record as stopped.</p><button type="submit">Stop course</button></form>');
+  hs.insertAdjacentHTML('beforeend','<form class="dcs-form med-stop" aria-label="Stop course early"><label>Why stop it<select name="why"><option value="">'+NO_WHY+'</option>'+MED_STOP.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">Doses not yet given come off Due today. The course stays on the record as stopped.</p><button type="submit">Stop course</button></form>');
   var sf=hs.querySelector('form.med-stop');
-  sf.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(sf), c0=medCourseRow(hs.getAttribute('data-cur')); if(!sf.why.value){ showSave(m,'Not saved: pick a reason'); return; }
-   var fields={subject_id:dogId,product:c0.product,dose_volume:c0.dose_volume,route:c0.route||'',times:c0.times,start_on:c0.start_on,end_on:todayLondon(),corrects_id:c0.id,end_reason:sf.why.value};
+  sf.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(sf), c0=medCourseRow(hs.getAttribute('data-cur'));
+   var fields={subject_id:dogId,product:c0.product,dose_volume:c0.dose_volume,route:c0.route||'',times:c0.times,start_on:c0.start_on,end_on:todayLondon(),corrects_id:c0.id,end_reason:sf.why.value||NO_WHY};
    if(fields.end_on<c0.start_on) fields.end_on=c0.start_on;
    ['days','doses','repeat','repeat_n','repeat_weekday'].forEach(function(k){ if(c0[k]) fields[k]=c0[k]; });   /* the stop keeps the plan's length, so doses given stay counted */
    var span=Math.round((Date.parse(c0.end_on)-Date.parse(c0.start_on))/864e5)+1; if(!c0.days&&!c0.doses&&span>=1&&span<=365) fields.days=String(span);
@@ -3324,11 +3325,11 @@ document.addEventListener('click',async function(e){
  if(kind==='given'){ var id1=await medSend('dispense',Object.assign({outcome:'given'},base),b,medMsg(slot)); if(id1) medDoseSaved(box,dogId,id1,Object.assign({outcome:'given'},base),'Given '+hhmmNow()); return; }
  if(slot.querySelector('form')) return;
  slot.insertAdjacentHTML('beforeend',kind==='not_given'
-  ?'<form class="dcs-form med-sform"><label>Why not given<select name="why" required><option value="">Pick a reason</option>'+MED_NOT_GIVEN.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><button type="submit">Save not given</button></form>'
+  ?'<form class="dcs-form med-sform"><label>Why not given<select name="why"><option value="">'+NO_WHY+'</option>'+MED_NOT_GIVEN.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><button type="submit">Save not given</button></form>'
   :'<form class="dcs-form med-sform"><label>Given at<input type="time" name="at" value="'+esc(hhmmNow())+'" required></label><button type="submit">Save given late</button></form>');
  var sf2=slot.querySelector('form.med-sform');
  sf2.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(sf2), fl=Object.assign({},base);
-  if(kind==='not_given'){ if(!sf2.why.value){ showSave(m,'Not saved: pick a reason'); return; } fl.outcome='not_given'; fl.outcome_reason=sf2.why.value; }
+  if(kind==='not_given'){ fl.outcome='not_given'; fl.outcome_reason=sf2.why.value; }   /* why is optional: blank saves blank */
   else{ fl.outcome='late'; fl.note='Given at '+sf2.at.value; }
   var id2=await medSend('dispense',fl,sf2.querySelector('button[type=submit]'),m); if(id2) medDoseSaved(box,dogId,id2,fl,(kind==='late'?'Given late ':'Not given ')+hhmmNow()); });
  sf2.querySelector('select,input').focus();
@@ -3406,11 +3407,11 @@ document.addEventListener('click',function(e){
  var row=b.closest('[data-k="med-rx"]'), id=row.getAttribute('data-rx');
  if(act==='rxproof'){ hubProofOffer(row.querySelector('.med-acts'),'prescription',id,'prescription.jpg','Prescription',medRxSender(id,todayLondon())); return; }
  if(row.querySelector('form.med-rxoff')) return;
- row.insertAdjacentHTML('beforeend','<form class="dcs-form med-rxoff"><label>Why take it off file<select name="why" required><option value="">Pick a reason</option>'+MED_RX_OFF.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">It stays on the record, marked off file with the reason.</p><button type="submit">Take off file</button></form>');
+ row.insertAdjacentHTML('beforeend','<form class="dcs-form med-rxoff"><label>Why take it off file<select name="why"><option value="">'+NO_WHY+'</option>'+MED_RX_OFF.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">It stays on the record, marked off file with the reason.</p><button type="submit">Take off file</button></form>');
  var of=row.querySelector('form.med-rxoff');
- of.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(of); if(!of.why.value){ showSave(m,'Not saved: pick a reason'); return; }
+ of.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(of);
   var cur=(T['BLD-prescription.csv']||[]).filter(function(r){ return r.id===row.getAttribute('data-cur'); })[0]; if(!cur) return;
-  var fields={subject_id:dogId,vet:cur.vet,issued_on:cur.issued_on,product:cur.product,dose:cur.dose||'',course_days:cur.course_days||'',repeats:cur.repeats||'',valid_until:cur.valid_until||'',corrects_id:cur.id,end_reason:of.why.value};
+  var fields={subject_id:dogId,vet:cur.vet,issued_on:cur.issued_on,product:cur.product,dose:cur.dose||'',course_days:cur.course_days||'',repeats:cur.repeats||'',valid_until:cur.valid_until||'',corrects_id:cur.id,end_reason:of.why.value||NO_WHY};
   var nid=await medSend('prescription',fields,of.querySelector('button[type=submit]'),m); if(!nid) return;
   T['BLD-prescription.csv'].push(Object.assign({id:nid},fields)); medRedraw(box,dogId,'Prescription taken off file '+hhmmNow()); });
  of.why.focus();
@@ -3467,11 +3468,11 @@ document.addEventListener('click',function(e){
   if(f){ f.remove(); b.setAttribute('aria-expanded','false'); return; }
   host.innerHTML=medBatchForm(); b.setAttribute('aria-expanded','true'); host.querySelector('input[name=product]').focus(); return; }
  var row=b.closest('[data-k="med-batch"]'); if(row.querySelector('form.med-bend')) return;
- row.insertAdjacentHTML('beforeend','<form class="dcs-form med-bend"><label>Why close it<select name="why" required><option value="">Pick a reason</option>'+MED_BATCH_END.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">It leaves the stock list and stays on the record with the reason.</p><button type="submit">Close batch</button></form>');
+ row.insertAdjacentHTML('beforeend','<form class="dcs-form med-bend"><label>Why close it<select name="why"><option value="">'+NO_WHY+'</option>'+MED_BATCH_END.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">It leaves the stock list and stays on the record with the reason.</p><button type="submit">Close batch</button></form>');
  var bf=row.querySelector('form.med-bend');
- bf.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(bf); if(!bf.why.value){ showSave(m,'Not saved: pick a reason'); return; }
+ bf.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(bf);
   var cur=(T['BLD-med_batch.csv']||[]).filter(function(r){ return r.id===row.getAttribute('data-batch'); })[0]; if(!cur) return;
-  var fields={product:cur.product,batch:cur.batch,use_by:cur.use_by,quantity:cur.quantity,unit:cur.unit||'',received_on:cur.received_on||'',supplier:cur.supplier||'',corrects_id:cur.id,end_reason:bf.why.value};
+  var fields={product:cur.product,batch:cur.batch,use_by:cur.use_by,quantity:cur.quantity,unit:cur.unit||'',received_on:cur.received_on||'',supplier:cur.supplier||'',corrects_id:cur.id,end_reason:bf.why.value||NO_WHY};
   var nid=await medSend('med_batch',fields,bf.querySelector('button[type=submit]'),m); if(!nid) return;
   T['BLD-med_batch.csv'].push(Object.assign({id:nid},fields)); medRedraw(box,dogId,'Batch closed '+hhmmNow()); });
  bf.why.focus();
