@@ -288,7 +288,8 @@ test('Import missing records, Download a template: each button saves its tab as 
     const lines = text.split('\r\n');
     expect(lines[0]).toMatch(/^".*17\/11\/2026.*Ids win over names\."$/);
     expect(lines[1].startsWith(head)).toBe(true);
-    expect(lines.slice(2)).toEqual(['']);
+    expect(lines[2]).toMatch(/^"EXAMPLE 17\/11\/2026",/);   // one example row under the headings, never saved
+    expect(lines.slice(3).filter((l) => !l.startsWith('"NAMES"'))).toEqual(['']);   // then the names on file, never imported
     expect(asked).toEqual([]);   // made on the page: nothing fetched for it
     await expect(page.locator('[data-gaps-msg]')).toContainText(file);
     await choose(page, file, text);
@@ -727,6 +728,33 @@ test('Import and export Record type pickers are 44px tall on a device, the same 
     await expect(el).toBeVisible();
     expect((await el.boundingBox()).height, sel).toBeGreaterThanOrEqual(44);
   }
+});
+
+test('Import a downloaded template with its EXAMPLE row kept: the example is named as not imported and only the real row is saved @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await choose(page, 'daily.csv', [
+    '"Daily jobs: one row per job and day."',
+    'date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id',
+    '"EXAMPLE 17/11/2026","Room clean","Room 1","","","done"',
+    `${day(2)},Pretend room cleaned,Room 1,,,done,,,,,`
+  ].join('\n') + '\n');
+  await expect(page.locator('[data-gaps-example]')).toHaveText("Row 3 is the template's example: not imported.");
+  expect(await counts(page)).toEqual({ ready: 1, have: 0, blank: 0, bad: 0 });
+  await expect(page.locator('[data-gaps-preview] tr[data-state="ready"] td').first()).toHaveText('4');
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  expect(sent(bodies)).toHaveLength(1);
+});
+
+test('Download a Temperatures template from the hub: NAMES rows list each room with its thermometer, and reading the file back imports none of them @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await openTemplates(page);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#impTpl [data-gaps-tpl]', { hasText: /^Temperatures$/ }).click()]);
+  const text = require('fs').readFileSync(await dl.path(), 'utf8');
+  expect(text.split('\r\n').filter((l) => l.startsWith('"NAMES"'))).toEqual(['"NAMES","Room 1","Thermo 1"', '"NAMES","Room 2"']);
+  await choose(page, 'temps.csv', text);
+  await expect(page.locator('[data-gaps-preview]')).toContainText("2 NAMES rows are the template's list of names: not imported.");
+  expect(bodies).toEqual([]);
 });
 
 const DAILY_CSV = ['date,job,room,dog,litter,outcome,note,job_key,room_id,dog_id,litter_id', `${day(2)},Pretend room cleaned,Room 1,,,done,,,,,`].join('\n') + '\n';
