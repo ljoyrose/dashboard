@@ -119,6 +119,35 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence', to_id: 'fil-1' });
   });
 
+  // HOW IT WAS READ:
+  // the same rule as the staff page. Choose photo = 'photo'; Take photo = 'camera' with camera_value_changed; nothing read = typed.
+  const readAndSave = async (page, sent, input, edit) => {
+    await page.evaluate(() => go('round', false));
+    const btn = page.locator('.rphoto[data-slot="am"]').first();
+    const area = await btn.getAttribute('data-area');
+    await btn.click();
+    const box = page.locator(`[data-round-read^="${area}|am"]`);
+    await box.locator(`input[data-rread="${input}"]`).setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+    await expect(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`)).toHaveValue('11.3');
+    if (edit) await page.locator(`.tmin[data-area="${area}"][data-slot="am"]`).fill(edit);
+    await box.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => sent.filter((b) => b.table === 'area_reading').length).toBe(1);
+    return sent.filter((b) => b.table === 'area_reading')[0].fields;
+  };
+  test('a reading read from a chosen photo is saved as read_method photo @regression', async ({ page, guard }) => {
+    const f = await readAndSave(page, await open(page, guard, [RULE]), 'choose');
+    expect(f.read_method).toBe('photo');
+    expect(f.camera_value_changed).toBeUndefined();
+  });
+  test('a reading read with Take photo and then changed is saved as camera, changed true; unchanged as changed false @regression', async ({ page, guard }) => {
+    const f = await readAndSave(page, await open(page, guard, [RULE]), 'take', '11.0');
+    expect(f).toMatchObject({ read_method: 'camera', camera_value_changed: 'true', min_c: '11.0' });
+  });
+  test('a reading read with Take photo and saved unchanged is camera, changed false', async ({ page, guard }) => {
+    const f = await readAndSave(page, await open(page, guard, [RULE]), 'take');
+    expect(f).toMatchObject({ read_method: 'camera', camera_value_changed: 'false' });
+  });
+
   test('a display held off to one side of the photo is still read (off-centre windows) @regression', async ({ page, guard }) => {
     test.setTimeout(60_000);
     await open(page, guard, [RULE]);
