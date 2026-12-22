@@ -1,5 +1,5 @@
 // Money Hub house look (LINKS-COMFORT-BRIEF v3 + the owner's 28 Oct rules), checked by computed style on every view.
-// 1 everything you press: the same clear 1px line (never ink at rest), 12px corners, 36px high, 14px 600; hover = the pale grey fill, no line (12 Nov 2026), nothing moves
+// 1 everything you press: the same clear 1px line (never ink at rest), 12px corners, 36px high, 14px 600; hover = the pale grey fill + a thin grey line, nothing moves
 // 2 every date pill: a plain 1px ring; late = rose ring + tint, soon = amber ring + tint
 // 3 no text under 13px, weights 400 and 600 only, no coloured words
 // 4 one radius (12px); circles only for status dots; count pills one fixed size (30 x 24, radius 12px, a 14px number)
@@ -132,8 +132,7 @@ test.describe('Money Hub look: rules 1-4 by computed style', () => {
 });
 
 test.describe('Money Hub look: house hover rule (hover = selected; nothing ever moves)', () => {
-  // the owner (12 Nov 2026): hover = the pale grey fill (--hov) and no line. Header buttons sit on the dark frame: its quiet fill
-  // (--frame-hov), no line. Selected = the same fill + a 1px quiet grey line (--sel-bd).
+  // hover = the pale grey fill (--hov) plus a thin outline, the quiet grey. Header buttons sit on the dark frame: its quiet fill (--frame-hov), no line. Selected = the same fill + a 1px quiet grey line (--sel-bd).
   // The bottom tabs are EXEMPT (the owner's tab rule): no ring, no outline, no fill; only the colour bar above the label widens.
   const CASES = [
     ['light', 'now', 'main .btn', 'neutral'], ['light', 'todo', 'main details > summary', 'neutral'], ['light', 'money', 'a.ent', 'neutral'],
@@ -161,7 +160,7 @@ test.describe('Money Hub look: house hover rule (hover = selected; nothing ever 
             ? { line: null, fill: probe('backgroundColor', 'var(--card)') }
             : kind === 'frame'
               ? { fill: probe('backgroundColor', 'var(--frame-hov)', e.parentElement) }
-              : { fill: probe('backgroundColor', 'var(--hov)', e.parentElement) };
+              : { fill: probe('backgroundColor', 'var(--hov)', e.parentElement), line: probe('color', 'var(--hov-line)', e.parentElement) };
           return { box: [r.x, r.y, r.width, r.height], ow: cs.outlineWidth, os: cs.outlineStyle, oo: cs.outlineOffset, oc: cs.outlineColor, bg: cs.backgroundColor, want, ink: probe('color', 'var(--ink)') };
         }, kind);
         const where = `${sel} (${scheme})`;
@@ -172,7 +171,8 @@ test.describe('Money Hub look: house hover rule (hover = selected; nothing ever 
           expect(await el.locator('.bar').evaluate((e) => getComputedStyle(e).width), where).toBe('40px'); // only the colour bar widens
           continue;
         }
-        expect(got.os, `${where} draws no line on hover`).toBe('none');
+        if (kind === 'frame') expect(got.os, `${where} draws no line on the dark frame`).toBe('none');
+        else expect([got.os, got.ow, got.oc], `${where} draws a thin quiet grey line on hover`).toEqual(['solid', '1px', got.want.line]);
         expect(got.bg, `${where} hover is the pale grey fill (12 Nov 2026)`).toBe(got.want.fill);
         expect(restBg, `${where} rests without that fill`).not.toBe(got.want.fill);
       }
