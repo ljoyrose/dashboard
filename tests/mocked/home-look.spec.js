@@ -1,4 +1,4 @@
-// Home (the Dashboard) in the house look (LINKS-COMFORT-BRIEF v3, 28 Oct 2026): 1px lines, hover never moves anything,
+// Home (the Dashboard) in the house look (LINKS-COMFORT-BRIEF v3): 1px lines, hover never moves anything,
 // nothing under 13px, two weights, no coloured words, no solid colour fills, dark frame, phone without sideways scroll,
 // dark mode contrast. Plus the home improvements: Needs you split, the Next card and the green-tick empty state.
 const { test, expect, buildWorld } = require('../support/test');
@@ -119,7 +119,7 @@ test.describe('Home: house look', () => {
         const after = await el.evaluate((e) => { const c = getComputedStyle(e); return [c.outlineStyle, c.borderTopColor, c.backgroundColor].join('|'); });
         expect(after, sel + ' changed on hover').toBe(before);
       }
-      // The Needs you pills open what they count (the owner, 2 Nov): each is a link to Do for its group; hover = the pale grey fill,
+      // The Needs you pills open what they count: each is a link to Do for its group; hover = the pale grey fill,
       // and a thin quiet grey line, urgent ones too, never moves.
       for (const el of await page.locator('#needsSplit .cnt').all()) {
         expect(await el.evaluate((e) => e.tagName)).toBe('A');
@@ -134,7 +134,7 @@ test.describe('Home: house look', () => {
     });
   }
 
-  // House hover rule (the owner, 12 Nov 2026, replaces 28 Oct): every control, meaning-coloured or neutral, hovers with the pale grey fill
+  // House hover rule: every control, meaning-coloured or neutral, hovers with the pale grey fill
   // (--hov) and also a thin quiet grey line; a meaning colour keeps its resting line. Light and dark.
   for (const scheme of ['light', 'dark']) {
     test(`${scheme}: hover is the pale grey fill and a thin grey line, coloured and neutral controls alike`, async ({ page }) => {
