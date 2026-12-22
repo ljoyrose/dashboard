@@ -15,9 +15,9 @@ new Function(readFileSync(new URL('../module.js', import.meta.url), 'utf8'))();
 const { roundAreas, areaRows } = globalThis.window.BLDTemperature;
 
 const RAW = [
-  { id: 'a1', code: 'Area 1', group_sort: '1' }, { id: 'a2', code: '3A.3/4/5', group_sort: '2' },
-  { id: 'ac', code: '3A corridor', group_sort: '3' }, { id: 'f1', code: 'Field 1', group_sort: '4' },
-  { id: 'old', code: '3A.2/3', group_sort: '0' }
+  { id: 'a1', code: 'Area 1', group_sort: '1' }, { id: 'a2', code: 'Area 3', group_sort: '2' },
+  { id: 'ac', code: 'Area 4', group_sort: '3' }, { id: 'f1', code: 'Area 5', group_sort: '4' },
+  { id: 'old', code: 'Area 0', group_sort: '0' }
 ];
 const NEED = [
   { need_type: 'room.in_use', target_table: 'area', target_id: 'old', from_date: '2025-01-01', to_date: '2026-11-11' },
@@ -27,8 +27,8 @@ const NEED = [
 const areas = areaRows(RAW, NEED, '2026-11-12');
 
 test('a room whose room.in_use rows have ended reads "(retired 11 Nov 2026)" and sorts last; no ZZ_ name check', () => {
-  assert.deepEqual(areas.map((a) => a.label), ['Area 1', '3A.3/4/5', '3A corridor', 'Field 1', '3A.2/3 (retired 11 Nov 2026)']);
-  assert.equal(areaRows(RAW, NEED, '2026-11-11').find((a) => a.id === 'old').label, '3A.2/3');
+  assert.deepEqual(areas.map((a) => a.label), ['Area 1', 'Area 3', 'Area 4', 'Area 5', 'Area 0 (retired 11 Nov 2026)']);
+  assert.equal(areaRows(RAW, NEED, '2026-11-11').find((a) => a.id === 'old').label, 'Area 0');
   assert.equal(areaRows([{ id: 'z', code: 'ZZ_old' }], [], '2026-11-12')[0].label, 'ZZ_old');
 });
 
@@ -38,18 +38,18 @@ test('no thermometer rows yet: every room in use that day is listed', () => {
 });
 
 test('Owner 11 Nov: the old thermometer is due up to and including 11 Nov, the new one from 12 Nov', () => {
-  const rows = [{ id: 't-old', name: '3A.2/3', area_id: 'old' }, { id: 't-new', name: 'Area 1', area_id: 'a1' }];
+  const rows = [{ id: 't-old', name: 'Area 0', area_id: 'old' }, { id: 't-new', name: 'Area 1', area_id: 'a1' }];
   assert.deepEqual(roundAreas(areas, rows, '2026-11-11', NEED).map((x) => x.id), ['old']);
   assert.deepEqual(roundAreas(areas, rows, '2026-11-12', NEED).map((x) => x.id), ['a1']);
 });
 
 test('only places with a thermometer are on the round, in room order; two thermometers in one room are listed by name', () => {
   const r = roundAreas(areas, [
-    { id: 't3', name: '3A corridor', area_id: 'ac' },
+    { id: 't3', name: 'Area 4', area_id: 'ac' },
     { id: 't1', name: 'T1', area_id: 'a1' },
     { id: 't1b', name: 'T1 spare', area_id: 'a1' }
   ], '2026-11-12', NEED);
   assert.deepEqual(r.map((x) => x.id), ['a1', 'a1', 'ac']);
-  assert.deepEqual(r.map((x) => x.label), ['Area 1 · T1', 'Area 1 · T1 spare', '3A corridor']);
+  assert.deepEqual(r.map((x) => x.label), ['Area 1 · T1', 'Area 1 · T1 spare', 'Area 4']);
   assert.deepEqual(r.map((x) => x.thermometerId), ['t1', 't1b', 't3']);
 });

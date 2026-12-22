@@ -257,20 +257,20 @@ test.describe('Temperature history reads area files by mime type', () => {
       f.size = String(content.length);
     };
     const area = live(guard.world, 'BLD-area.csv');
-    put('BLD-area.csv', 'id,code,group_sort\narea-old,3A.2-3,2\narea-new,Area 1,2\narea-f,Field 1,9\n');
-    guard.world.file('bld-thermo', 'BLD-thermometer.csv', 'id,tenant_id,name,area_id,made_at,made_by\nthm-1,t,3A.2/3,area-old,,\nthm-2,t,Area 1,area-new,,\n',
+    put('BLD-area.csv', 'id,code,group_sort\narea-old,Area 0A,2\narea-new,Area 1,2\narea-f,Area 5,9\n');
+    guard.world.file('bld-thermo', 'BLD-thermometer.csv', 'id,tenant_id,name,area_id,made_at,made_by\nthm-1,t,Area 0,area-old,,\nthm-2,t,Area 1,area-new,,\n',
       { parents: area.parents.slice(), driveId: area.driveId, mimeType: 'text/csv' });
     guard.world.file('bld-req', 'BLD-requirement.csv', 'id,tenant_id,need_type,target_table,target_id,from_date,to_date,source,set_by,set_on\nr1,t,reading.temperature,thermometer,thm-1,2025-01-01,2026-01-15,,,\nr2,t,reading.temperature,thermometer,thm-2,2026-01-16,,,,\nr3,t,room.in_use,area,area-old,2025-01-01,2026-01-15,,,\n',
       { parents: area.parents.slice(), driveId: area.driveId, mimeType: 'text/csv' });
     put('BLD-area_reading.csv', 'id,area_id,taken_at,min_c,max_c\na,area-old,2026-01-15T08:00,12,18\n');
     await openHistory(page);
     const round = page.locator('#view-d');
-    for (const [day, names] of [['2026-01-15', ['3A.2-3']], ['2026-01-16', ['Area 1']]]) {
+    for (const [day, names] of [['2026-01-15', ['Area 0A']], ['2026-01-16', ['Area 1']]]) {
       await page.locator('#rdate').fill(day);
       await page.locator('#rdate').dispatchEvent('change');
       await expect(round.locator('.rtile .rn')).toHaveText(names);
     }
-    await expect(round).not.toContainText('Field 1');
+    await expect(round).not.toContainText('Area 5');
   });
 
   test('the owner 11 Nov: an earlier reading typed on a later day shows on its own day (period_start), even for an ended thermometer', async ({ page, guard }) => {
@@ -280,8 +280,8 @@ test.describe('Temperature history reads area files by mime type', () => {
       f.size = String(content.length);
     };
     const area = live(guard.world, 'BLD-area.csv');
-    put('BLD-area.csv', 'id,code,group_sort\narea-old,3A.2-3,2\narea-new,Area 1,2\n');
-    guard.world.file('bld-thermo', 'BLD-thermometer.csv', 'id,tenant_id,name,area_id,made_at,made_by\nthm-1,t,3A.2/3,area-old,,\nthm-2,t,Area 1,area-new,,\n',
+    put('BLD-area.csv', 'id,code,group_sort\narea-old,Area 0A,2\narea-new,Area 1,2\n');
+    guard.world.file('bld-thermo', 'BLD-thermometer.csv', 'id,tenant_id,name,area_id,made_at,made_by\nthm-1,t,Area 0,area-old,,\nthm-2,t,Area 1,area-new,,\n',
       { parents: area.parents.slice(), driveId: area.driveId, mimeType: 'text/csv' });
     guard.world.file('bld-req', 'BLD-requirement.csv', 'id,tenant_id,need_type,target_table,target_id,from_date,to_date,source,set_by,set_on\nr1,t,reading.temperature,thermometer,thm-1,2025-01-01,2026-01-11,,,\nr2,t,reading.temperature,thermometer,thm-2,2026-01-12,,,,\nr3,t,room.in_use,area,area-old,2025-01-01,2026-01-11,,,\n',
       { parents: area.parents.slice(), driveId: area.driveId, mimeType: 'text/csv' });
@@ -290,7 +290,7 @@ test.describe('Temperature history reads area files by mime type', () => {
     const round = page.locator('#view-d');
     await page.locator('#rdate').fill('2026-01-10');
     await page.locator('#rdate').dispatchEvent('change');
-    await expect(round.locator('.rtile .rn')).toHaveText(['3A.2-3']);
+    await expect(round.locator('.rtile .rn')).toHaveText(['Area 0A']);
     await expect(round.locator('.rtile').first()).toContainText('18.5');
     await expect(page.locator('body')).not.toContainText(/camera|typed|photo/i);   // how a reading was taken is saved only
     await page.locator('#rdate').fill('2026-01-12');

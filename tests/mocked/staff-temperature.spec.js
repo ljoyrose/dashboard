@@ -9,12 +9,12 @@ const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
 const ROLE = { v: 'OWNER' };   // the role a read reply reports (STAFF PR 443)
 const TABLES = {
-  area: [{ id: 'area-old', code: '3A.2/3', group_sort: '2' }, { id: 'area-new', code: 'Area 1', group_sort: '2' }],
+  area: [{ id: 'area-old', code: 'Area 0', group_sort: '2' }, { id: 'area-new', code: 'Area 1', group_sort: '2' }],
   subject: [], occupancy: [], subject_status: [], check_type: [], check_log: [], area_capacity: [], area_access: [], litter: [], capacity_setting: [], qr_tag: [],
   temperature_band: [{ id: 'tb-1', band: 'Rest', age_from_days: '0', age_to_days: '', min_temp: '10', max_temp: '20' }],
   area_reading: [],
   thermometer: [
-    { id: 'thm-old', name: '3A.2/3', area_id: 'area-old' },
+    { id: 'thm-old', name: 'Area 0', area_id: 'area-old' },
     { id: 'thm-new', name: 'Area 1', area_id: 'area-new' }
   ],
   // when things are needed is need rows, never dates on the thing.
@@ -63,7 +63,7 @@ test('a thermometer ended 11 Nov is not in the 12 Nov round; its 10 Nov reading 
   await page.locator('.tg-row').getByRole('button', { name: 'Earlier', exact: true }).click();
   await page.getByLabel('Day').fill('2026-11-10');
   await page.getByLabel('Day').dispatchEvent('change');
-  await expect(cards).toHaveText(['3A.2/3 (retired 11 Nov 2026)']);
+  await expect(cards).toHaveText(['Area 0 (retired 11 Nov 2026)']);
   await cards.first().click();
   await expect(page.getByText('Earlier reading · 10 Nov 2026 Morning')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Read with camera' })).toHaveCount(0);
@@ -75,7 +75,7 @@ test('a thermometer ended 11 Nov is not in the 12 Nov round; its 10 Nov reading 
   await expect(page.getByText('Now press CLR')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.locator('.cards .card .nm')).toHaveText(['✓ 3A.2/3 (retired 11 Nov 2026)']);
+  await expect(page.locator('.cards .card .nm')).toHaveText(['✓ Area 0 (retired 11 Nov 2026)']);
 });
 
 test('an earlier reading cannot be for now or later: that is the round', async ({ page }) => {
@@ -243,7 +243,7 @@ test('year report: a new room includes readings from the old room linked into it
     await page.getByRole('button', { name: 'Open report' }).click();
     const rows = page.locator('.tg-tab').nth(1).locator('tbody tr');
     await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText('From 3A.2/3');
+    await expect(rows.first()).toContainText('From Area 0');
     await expect(rows.first()).toContainText('11.0');
     await expect(rows.nth(1)).not.toContainText('From');
   } finally { TABLES.area_reading = []; delete TABLES.area_link; }

@@ -104,7 +104,7 @@ test('facts and summary: size from the latest weight with the cut-off rows, the 
   assert.equal(C.summary(r), 'Takes 3 small with limited access. 1 of 3 now.');
 });
 
-test('flap set to limited but limits only recorded for free access: unknown, and the reason says so (Area 1, 17 Nov 2026)', () => {
+test('flap set to limited but limits only recorded for free access: unknown, and the reason says so (Area 1)', () => {
   const rows = [{ area_id: 'r2', access_type: 'free', size_band: '10-25kg (medium)', max_dogs: '3' }];
   const r = C.check({ areaId: 'r2', access: 'limited', capacity: rows, dogs: [{ id: 'a', size: 'medium' }, { id: 'b', size: 'medium' }], date: '2026-11-17' });
   assert.equal(r.status, 'unknown');
