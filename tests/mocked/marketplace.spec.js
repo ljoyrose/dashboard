@@ -578,10 +578,10 @@ test('v11.10 Fix 5: the same item sold twice = two cards, each with its order no
     await terms.locator('[data-v="Set"]').click();
     await expect(page.locator('#banner')).toContainText('Type what to change first');
     expect(writes).toEqual([]);
-    await terms.locator('[data-note]').fill('min 50, phone 0113 000 0000');
+    await terms.locator('[data-note]').fill('min 50, phone 0113 496 0000');
     await terms.locator('[data-v="Set"]').click();
     await expect.poll(() => writes.length).toBe(1);
-    expect(writes[0].body.values[0].slice(0, 2)).toEqual(['Set', 'min 50, phone 0113 000 0000']);
+    expect(writes[0].body.values[0].slice(0, 2)).toEqual(['Set', 'min 50, phone 0113 496 0000']);
     const link = page.locator('.card', { hasText: 'download it' });
     await expect(link.locator('a', { hasText: 'Open the link' })).toHaveAttribute('href', 'https://files.example/s/abc');
     await expect(link.locator('a', { hasText: 'Open 6 TRADE' })).toHaveAttribute('href', 'https://drive.google.com/drive/folders/TRADEFOLDERID');
@@ -1104,7 +1104,7 @@ test.describe('Marketplace house look', () => {
     }
   }
 
-  // HOUSE HOVER RULE (the owner, 12 Nov 2026, replaces 28 Oct): hover = the pale grey fill (--hov), no line, meaning colours too.
+  // HOUSE HOVER RULE: hover = the pale grey fill (--hov), no line, meaning colours too.
   // Selected = the same fill + a 1px quiet grey line (--sel-bd), never ink or purple. Nothing moves; read-only pills have no hover.
   const hoverLook = (el) => el.evaluate((e) => {
     const c = getComputedStyle(e), probe = (v) => { const s = document.createElement('span'); s.style.color = v; e.appendChild(s); const x = getComputedStyle(s).color; s.remove(); return x; };
