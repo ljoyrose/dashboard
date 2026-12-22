@@ -476,7 +476,7 @@
     }
     return out.map(function (r) { while (r.length > 1 && r[r.length - 1] === '') r.pop(); return r; });
   }
-  /** {name, file, text} for one tab's template (by kind, or by its button's name), or null. Built only when the owner presses.
+  /** {name, file, text} for one tab's template (by kind, or by its button's name), or null. Built only when the button is pressed.
       v (optional): the hub's records, for the NAMES rows. */
   function template(kind, v) {
     for (var k in NAMES) if (NAMES[k] === kind) kind = k;
