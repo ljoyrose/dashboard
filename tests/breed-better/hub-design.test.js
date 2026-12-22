@@ -338,7 +338,7 @@ test('section card headers keep rounded corners on hover, click and keyboard foc
   const src = fs.readFileSync(path.join(ROOT, 'breed-better', 'hub-view.js'), 'utf8');
   // the header takes the card's radius always, not only while hovered, so its outline is never square inside a rounded card
   assert.match(src, /\.bb-band>summary,\.bb-infobox>summary\{border-radius:inherit\}/);
-  assert.match(src, /\.bb-band>summary:hover,\.bb-band>summary:focus-visible,\.bb-band>summary:active\{outline:1px solid var\(--hc\);outline-offset:-1px\}/);
+  assert.match(src, /\.bb-band>summary:hover,\.bb-band>summary:focus-visible,\.bb-band>summary:active\{outline:1px solid var\(--bb-hc\);outline-offset:-1px\}/);
   assert.match(src, /\.bb-showdone>summary\{border-radius:var\(--radius\)\}/);
 });
 
