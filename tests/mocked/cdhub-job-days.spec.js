@@ -66,7 +66,7 @@ test('vet day button keeps done, part and missed; counts use that day @regressio
   expect(by.daily_clean.due).toBe(1);
   expect([by.deep_clean.due, by.deep_clean.late]).toEqual([0, 2]);   // never recorded, set up in 2020: late from the start (2 Dec 2026)
   expect(by.weight.last).toBe(back10);
-  await expect(page.locator('#compJobs tr[data-job="weight"]')).toContainText(uk(back10));
+  await expect(page.locator('#compJobs .jcard[data-job="weight"]')).toContainText(uk(back10));
 
   async function show(iso) {
     for (let i = 0; i < 3; i++) {

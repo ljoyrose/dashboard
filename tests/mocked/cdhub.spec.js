@@ -500,7 +500,7 @@ test.describe('CD Hub house look', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   });
 
-  test('controls: every one rests on the same clear 1px line (never ink, 3:1), 12px corners, 14px/600, 36px tall; hover = the pale grey fill and no line, nothing moves', async ({ page }) => {
+  test('controls: every one rests on the same clear 1px line (never ink, 3:1), 12px corners, 14px/600, 36px tall; hover = the pale grey fill and the thin grey line, nothing moves', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('cdhub/');
     await signIn(page);
@@ -527,11 +527,11 @@ test.describe('CD Hub house look', () => {
           before = await where();
         }
         await el.hover();
-        const hv = await el.evaluate((e) => { const s = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove();
-          return { os: s.outlineStyle, bw: s.borderTopWidth, bg: s.backgroundColor, hov }; });
-        // the owner (12 Nov 2026): "purple outline on hover/click is a lot". Every control, the fold chevron too, hovers with the pale
-        // grey fill and no line.
-        expect({ os: hv.os, bw: hv.bw }, `${tab} control ${i}`).toEqual({ os: 'none', bw: '1px' });
+        const hv = await el.evaluate((e) => { const s = getComputedStyle(e), pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove();
+          return { os: s.outlineStyle, ow: s.outlineWidth, oc: s.outlineColor, bw: s.borderTopWidth, bg: s.backgroundColor, hov, line }; });
+        // hover shows a thin outline. Every control,
+        // the fold chevron too, hovers with the pale grey fill and a 1px quiet grey line inside.
+        expect({ os: hv.os, ow: hv.ow, oc: hv.oc, bw: hv.bw }, `${tab} control ${i}`).toEqual({ os: 'solid', ow: '1px', oc: hv.line, bw: '1px' });
         expect(hv.bg, `${tab} control ${i}: the pale grey fill on hover`).toBe(hv.hov);
         expect(await where(), `${tab} control ${i}: nothing moves`).toEqual(before);
         await page.mouse.move(0, 0);
@@ -782,8 +782,8 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(cells).toHaveCount(6);
     await expect(card.locator('.mrow')).toHaveCount(3);
     await expect(card.locator('.mrow', { hasText: 'Outside' })).toContainText('invented long phrase for outside only');
-    await expect(card.locator('.mrow', { hasText: 'Morning' })).toBeVisible();
-    await expect(card.locator('.mrow', { hasText: 'Evening' })).toBeVisible();
+    await expect(card.locator('.mrow', { hasText: 'AM' })).toBeVisible();
+    await expect(card.locator('.mrow', { hasText: 'PM' })).toBeVisible();
     const wd = (days) => new Date(`${iso(days)}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short' });
     await expect(cells.nth(0)).toContainText(wd(1));
     await expect(cells.nth(0)).toContainText('20–29°');
@@ -862,11 +862,12 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await openTab(page, 'today');
     const card = page.locator('#todayChecklist');
     await expect(card.locator(':scope > .mrow.ckrow:not(.ck-sum)')).toHaveCount(5);   // only show if problem (4 Dec 2026): the 5 not done in full
-    await expect(card.locator('[data-ck-ok="1"]')).toHaveText('✓All 1 others OK');   // the done one folds into one line, with Details
-    await expect(card).toContainText('1 of 6 done');
+    await expect(card.locator('[data-ck-ok="2"]')).toHaveText('✓All 2 others OK');   // the done ones fold into one line, with Details
+    await expect(card).toContainText('2 of 7 done');   // + No temperature out of band (none open here)
+    await expect(card.locator('.mrow', { hasText: 'No temperature out of band' }).locator('.mk')).toHaveText('✓');
     await expect(card.locator('.mrow', { hasText: 'No cabin over its headcount' }).locator('.mk')).toHaveText('✓');
-    await expect(card.locator('.mrow', { hasText: 'Morning temperature in every cabin' }).locator('.mk')).toHaveText('✗');
-    await expect(card.locator('.mrow', { hasText: 'Morning temperature' })).toContainText('0 of 2 cabins');
+    await expect(card.locator('.mrow', { hasText: 'AM temperature in every cabin' }).locator('.mk')).toHaveText('✗');
+    await expect(card.locator('.mrow', { hasText: 'AM temperature' })).toContainText('0 of 2 cabins');
   });
 
   test('The round names each place "Step N: name" in words', async ({ page }) => {
