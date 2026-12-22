@@ -1,0 +1,1 @@
+| 22 Dec 2026 | A multi-page scan could not be kept as one file: several photos chosen together were not joined, and a PDF over the cap gave no size or way round | "three photos become one three-page PDF inside the size cap, and a cap too small says too big" (tests/mocked/pages-to-pdf.spec.js) |
