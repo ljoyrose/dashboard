@@ -93,7 +93,7 @@ test('Job evidence: with no signal the Done and its photos stay on the phone, an
   const c = card(page, 'food_bowls');
   await c.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
   await c.locator('[data-jcal-done]').click();
-  await expect(c.locator('[data-jcal-msg]')).toContainText('2 photos kept on this phone');
+  await expect(c.locator('[data-jcal-msg]')).toContainText('2 photos kept on this device');
   const kept = await page.evaluate(() => ({ box: JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.id), pq: PQ.map((j) => ({ rids: j.rids, ids: j.ids })) }));
   expect(kept.box).toHaveLength(1);                                                      // the Done is kept
   expect(kept.pq).toHaveLength(2);                                                       // and both photos, waiting for it
@@ -133,7 +133,7 @@ test('Job evidence: photos for a Done that waits for approval stay on the phone 
   const c = card(page, 'food_bowls');
   await c.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
   await c.locator('[data-jcal-done]').click();
-  await expect(c.locator('[data-ev-done]')).toContainText('2 photos kept on this phone: they join the record once the owner approves it.');
+  await expect(c.locator('[data-ev-done]')).toContainText('2 photos kept on this device: they join the record once the owner approves it.');
   const rowId = flat(sent).length ? 'chk-1-0' : '';
   expect(await page.evaluate(() => PQ.map((j) => j.awaits))).toEqual([[rowId], [rowId]]);
   await page.evaluate(() => pqRun());
