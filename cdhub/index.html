@@ -8600,7 +8600,7 @@ document.addEventListener('click',async function(ev){
    }); }));
  }
  var o=G.outcome(c,ready.length,bad);
- GAPS.busy=false; GAPS.stop=false; GAPS.msg=saveHtml(o.text,o.k); gapsDraw();
+ GAPS.busy=false; GAPS.stop=false; if(GAPS.plan) GAPS.plan.done=true; GAPS.msg=saveHtml(o.text,o.k); gapsDraw();
  if(m){ m.innerHTML=GAPS.msg; m.setAttribute('data-gaps-done',''); }
  var w=document.getElementById('jobCals'); if(w) w.outerHTML=jobCalHtml();
 });

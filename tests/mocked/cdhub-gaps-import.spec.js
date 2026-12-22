@@ -369,6 +369,33 @@ test('Import & export, Import a file: items are checked, one already on file is 
   expect(sent(bodies)).toEqual([{ table: 'items', action: 'add', fields: { item_no: 'T-002', name: 'Pretend item two', kind_key: 'test_kind', made_on: '2025-02-01' }, request_id: expect.any(String) }]);
 });
 
+test('Import a file: once rows are saved the button reads Close, and Close keeps the saved line @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { items: true });
+  await importFile(page, 'items', 'items.csv', ITEMS + 'T-002,Pretend item two,test_kind,,,,,,,,\n');
+  await expect(page.locator('[data-imp-preview] [data-imp-cancel]')).toHaveText('Cancel');
+  await page.locator('[data-imp-go]').click();
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('Saved 1, not saved 0.');
+  await expect(page.locator('[data-imp-preview] [data-imp-cancel]')).toHaveText('Close');
+  await page.locator('[data-imp-preview] [data-imp-cancel]').click();
+  await expect(page.locator('[data-imp-run-msg]')).toHaveText('Saved 1, not saved 0.');
+  await expect(page.locator('[data-imp-counts]')).toHaveCount(0);
+  expect(sent(bodies)).toHaveLength(1);
+});
+
+test('Import a missing-records file: once rows are saved the button reads Close, and Close keeps the saved line @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await choose(page, 'daily.csv', DAILY_CSV);
+  await expect(page.locator('[data-gaps-cancel]')).toHaveText('Cancel');
+  await page.locator('[data-gaps-go]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  await expect(page.locator('[data-gaps-cancel]')).toHaveText('Close');
+  await page.locator('[data-gaps-cancel]').click();
+  await expect(page.locator('[data-gaps-msg]')).toContainText('Saved 1, not saved 0.');
+  await expect(page.locator('[data-gaps-go], [data-gaps-cancel]')).toHaveCount(0);
+  expect(sent(bodies)).toHaveLength(1);
+});
+
 test('Import & export, Import a file: a table switched off is checked but nothing is saved, and it says so', async ({ page, guard }) => {
   const bodies = await openGaps(page, guard);
   await tablesOn(page, { items: false });
