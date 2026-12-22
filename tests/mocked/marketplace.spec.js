@@ -1104,7 +1104,7 @@ test.describe('Marketplace house look', () => {
     }
   }
 
-  // HOUSE HOVER RULE (replaces 28 Oct): hover = the pale grey fill (--hov), no line, meaning colours too.
+  // HOUSE HOVER RULE: hover = the pale grey fill (--hov), no line, meaning colours too.
   // Selected = the same fill + a 1px quiet grey line (--sel-bd), never ink or purple. Nothing moves; read-only pills have no hover.
   const hoverLook = (el) => el.evaluate((e) => {
     const c = getComputedStyle(e), probe = (v) => { const s = document.createElement('span'); s.style.color = v; e.appendChild(s); const x = getComputedStyle(s).color; s.remove(); return x; };
