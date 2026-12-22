@@ -148,6 +148,26 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     expect(f).toMatchObject({ read_method: 'camera', camera_value_changed: 'false' });
   });
 
+  test('a later photo that cannot be read leaves no earlier read_method: the typed reading is saved as typed @regression', async ({ page, guard }) => {
+    const sent = await open(page, guard, [RULE]);
+    await page.evaluate(() => go('round', false));
+    const btn = page.locator('.rphoto[data-slot="am"]').first();
+    const area = await btn.getAttribute('data-area');
+    await btn.click();
+    const box = page.locator(`[data-round-read^="${area}|am"]`);
+    const mn = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`), mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
+    await box.locator('input[data-rread="take"]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+    await expect(mn).toHaveValue('11.3');
+    await mn.fill(''); await mx.fill('');
+    await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await expect(box.locator('[data-rread-msg]')).toContainText('Couldn\u2019t read the numbers.');
+    await mn.fill('11.0'); await mn.blur(); await mx.fill('13.0'); await mx.blur();
+    await expect.poll(() => sent.filter((b) => b.table === 'area_reading').length).toBe(1);
+    const f = sent.filter((b) => b.table === 'area_reading')[0].fields;
+    expect(f.read_method).toBeUndefined();
+    expect(f.camera_value_changed).toBeUndefined();
+  });
+
   test('a display held off to one side of the photo is still read (off-centre windows) @regression', async ({ page, guard }) => {
     test.setTimeout(60_000);
     await open(page, guard, [RULE]);

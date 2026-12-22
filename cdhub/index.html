@@ -7558,6 +7558,7 @@ document.addEventListener('change',function(ev){
  var msg=box.querySelector('[data-rread-msg]'), date=(CD._roundDate||todayISO()), multi=roundThermos(area,date).length>1;
  var thSel=th?'[data-th="'+th+'"]':'', hk=roundKey(date,area)+'__'+slot+(th?'@'+th:'');
  var proof=box.hasAttribute('data-proof')||!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
+ if(!proof) delete RREAD[hk];   /* a new picture to read: an earlier read no longer says how this reading was read */
  msg.textContent=proof?'Keeping the photo\u2026':'Reading the photo\u2026';
  roundReadTools().then(function(t){
   if(!t){ msg.textContent=proof?'The photo could not be opened.':'The photo reader could not load. Type min and max.'; return; }
