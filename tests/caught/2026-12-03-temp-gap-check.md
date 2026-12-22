@@ -1,0 +1,1 @@
+| - | - | "a typed reading far off asks "Check this reading"; Change goes back to the box; Keep saves it as typed, with an optional What was done? when outside the band @regression @live" (tests/mocked/cdhub-temp-gap.spec.js) |

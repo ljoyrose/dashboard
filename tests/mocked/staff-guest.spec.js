@@ -42,7 +42,7 @@ test('a guest saves a room reading: one guest_reading row with the room and both
   expect(sent.some((b) => b.table === 'area_reading')).toBe(false);
 });
 
-// 20 Dec 2026 (owner: reasons are optional): a reading outside the band saves without "What was done about it".
+// a reading outside the band saves without "What was done about it".
 test('a room reading outside the band saves with the note box left empty @regression', async ({ page }) => {
   await page.route(SCRIPT, (route) => route.fulfill({ headers: CORS, json: { saveEnabled: true, readEnabled: true, tables: [], version: 'test' } }));
   await page.addInitScript(([c, u]) => { localStorage.setItem('bld.guest.code', c); localStorage.setItem('bld.scriptUrl', u); }, ['FAKEGUESTCODE', SCRIPT]);
