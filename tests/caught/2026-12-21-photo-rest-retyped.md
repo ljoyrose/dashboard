@@ -1,0 +1,1 @@
+| 21 Dec 2026 | See PR ledger. | "@regression All the rest look right skips a card whose numbers were retyped, and is not offered under a filter that hides those cards" (tests/mocked/cdhub-photo-review.spec.js) |

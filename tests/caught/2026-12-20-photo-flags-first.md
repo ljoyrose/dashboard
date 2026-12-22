@@ -1,0 +1,1 @@
+| 20 Dec 2026 | See PR ledger. | "@regression flagged cards come first, chips count them, and All the rest look right checks only unflagged cards; a refused save says so" (tests/mocked/cdhub-photo-review.spec.js) |
