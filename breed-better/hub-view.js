@@ -803,9 +803,15 @@
     return '';
   }
 
-  /** What is still needed to prove a check: the check's own proof_label, else its guidance, else a dated record of it. */
+  /** What is still needed to prove a check: the check's own proof_label, else its guidance, else a dated record of it.
+     The words come from the version of the check in force on the scoring day, whichever version graded the record. */
   function toProve(r, l) {
-    var crit = r && r.input ? r.input.criteria.filter(function (c) { return c.id === l.criterion_id; })[0] : null;
+    var all = r && r.input ? r.input.criteria : [];
+    var crit = all.filter(function (c) { return c.id === l.criterion_id; })[0] || null;
+    if (crit) {
+      var key = t(crit.key) || t(crit.id);
+      crit = all.filter(function (c) { return (t(c.key) || t(c.id)) === key && Score.inForce(c, r.input.asOf); })[0] || crit;
+    }
     var need = crit && (t(crit.proof_label) || t(crit.guidance));
     return 'To prove: ' + (need || 'a dated record of ' + t(l.label_then));
   }
