@@ -708,7 +708,7 @@
   }
 
   /** The verdict box: word, points, target (and the percent line), a bar split by section with the target marked, and why. */
-  function verdictHtml(r) {
+  function verdictHtml(r, heroOnly) {
     var k = verdictOf(r), all = r.points_available || 0, st = bandStats(r);
     var lost = Math.max(0, all - r.points_earned - r.points_unverified);
     var bar = all ? st.map(function (o) {
@@ -716,6 +716,8 @@
         + (o.unv ? '<span class="bb-tp" style="width:' + (100 * o.unv / all) + '%;--c:' + bandColour(o.band) + '" title="' + o.band.label + ': ' + o.unv + ' ' + r.extra.to_prove + '"></span>' : '');
     }).join('') : '';
     var pl = pctLine(r);
+    if (heroOnly) return { bar: all ? '<div class="bb-barw"><div class="bb-bar">' + bar + '</div>' + (hasTarget(r) ? '<span class="bb-tmark" style="left:' + Math.min(100, 100 * r.target / all) + '%" title="Target ' + r.target + '"></span>' : '') + '</div>' : '',
+      three: '<div class="bb-three"><span><b>' + fmt(r.points_earned) + '</b> earned</span><span><b>' + r.points_unverified + '</b> ' + r.extra.to_prove + '</span><span><b>' + fmt(lost) + '</b> lost</span></div>', pl: pl, all: all };
     return '<div class="card bb-vbox" data-main="1" style="--v:var(' + VTEXT[k] + ')"><div class="bb-vtop"><span class="bb-vl">' + ic(ICON[k], 28, 'var(' + VTEXT[k] + ')')
       + '<span><span class="bb-pts">' + nm() + ' verdict</span><br><span class="bb-vword">' + r.words[k] + '</span></span></span>'
       + '<span class="bb-vr"><span class="bb-huge">' + fmt(r.points_earned) + '</span><br><span class="bb-pts">of ' + all + ' points</span>'
@@ -744,9 +746,19 @@
       : v.photoFor ? '<button type="button" class="bb-dpic bb-dadd" data-go="dogs/' + esc(r.subject_id) + '" data-bb-photo="' + esc(r.subject_id) + '" aria-label="Add photo of ' + esc(r.name) + '">' + ic(ICON.camera, 24, 'var(--muted)') + '<span>Add photo</span></button>'
       : '<span class="bb-dpic" aria-hidden="true">' + ic(ICON.camera, 24, 'var(--muted)') + '</span>';
     var add = '';
-    return '<div class="bb-nav"><button type="button" class="bb-f" data-bb-back="1" data-go="breed/dogs">' + ic(ICON.left, 18) + 'Back</button>'
+    var nav = '<div class="bb-nav"><button type="button" class="bb-f" data-bb-back="1" data-go="breed/dogs">' + ic(ICON.left, 18) + 'Back</button>'
       + (list.length > 1 ? '<span class="bb-pn">' + step(prev, 'Previous', ICON.left) + '<span class="bb-pts">' + (at + 1) + ' of ' + list.length + '</span>' + step(next, 'Next', ICON.right) + '</span>' : '')
-      + '</div>'
+      + '</div>';
+    if (tab === 'score') {
+      var k = verdictOf(r), hv = verdictHtml(r, true);
+      return nav + '<div class="card bb-vbox bb-hero" data-main="1" style="--v:var(' + VTEXT[k] + ')"><div class="bb-hrow bb-dhead" data-subject-head data-bb-dog="' + esc(r.subject_id) + '"><span class="bb-dphoto">' + photoBox + add + '</span>'
+        + '<span class="bb-dtext"><h3 class="bb-dname" data-subject>' + esc(r.name) + '</h3>' + (sub ? '<span class="bb-dsub">' + esc(sub) + '</span>' : '')
+        + '<span class="bb-hscore"><span class="bb-huge">' + fmt(r.points_earned) + '</span><span class="bb-pts">of ' + hv.all + '</span></span>'
+        + '<span class="bb-dscore">' + pill(r) + '</span></span></div>'
+        + hv.bar + hv.three
+        + '<p class="bb-why">' + whyHtml(r) + (hv.pl ? ' <span class="bb-pts bb-pct">' + hv.pl + '</span>' : '') + dueCount(r).replace(/^,\s*/, ' · ') + '</p><p class="bb-pts bb-scored" data-meta="1">Scored on ' + day(r.as_of) + '</p></div>';
+    }
+    return nav
       + '<div class="bb-head bb-dhead" data-subject-head data-bb-dog="' + esc(r.subject_id) + '"><span class="bb-dphoto">' + photoBox + add + '</span>'
       + '<span class="bb-dtext"><h3 class="bb-dname" data-subject>' + esc(r.name) + '</h3>'
       + (sub ? '<span class="bb-dsub">' + esc(sub) + '</span>' : '')
@@ -778,7 +790,7 @@
     var dna = Dna ? Dna.card(v.T, r.subject_id, esc) : '';
     if (dna) dna = dna.replace('data-bb-band="__dna"', 'data-bb-band="__dna"' + (state.open.__dna ? ' open' : ''));
     /* the owner, 4 Dec 2026: the score first, then the groups; the animal's details are a side note, last */
-    return dogHead(v, r, c, 'score') + verdictHtml(r) + savedHtml(v, r) + dna
+    return dogHead(v, r, c, 'score') + savedHtml(v, r) + dna
       + sortBands(r.bands).map(function (b) { return bandHtml(v, r, b); }).join('') + galleryPart(v, r) + animalActsHtml(v, c, r.subject_id) + infoHtml(v, r);
   }
 
@@ -2029,6 +2041,13 @@
       + '.bb-dsub{color:var(--muted);font-size:var(--fs-small);font-weight:400}'
       + '.bb-dscore{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:500;margin-top:4px}'
       + '.bb-nav .bb-pn{gap:4px}}',
+    /* the dog page top: one card with the picture, the score and the verdict (the picture grows to 176px, never wider than 46% of the screen) */
+    '@media screen{.bb-hero{gap:12px}.bb-hero .bb-hrow{margin:0;align-items:center;gap:14px}.bb-hero .bb-dtext{gap:2px}.bb-hero .bb-dname{font-size:var(--fs-title,24px);font-weight:600}'
+      + '.bb-hero .bb-ph.bb-ph-big{width:min(176px,46vw);height:min(176px,46vw)}.bb-hero .bb-ph.bb-ph-big .bb-pic{inset:clamp(12px,3.4vw,20px)}'
+      + '.bb-hero .bb-dpic{width:min(176px,46vw);height:min(176px,46vw)}'
+      + '.bb-hscore{display:flex;align-items:baseline;gap:6px;margin-top:6px}.bb-hero .bb-huge{font-size:44px;line-height:1}.bb-hero .bb-dscore{margin-top:6px}'
+      + '.bb-hero .bb-three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bb-hero .bb-three b{font-size:20px;color:var(--ink);line-height:1.2}.bb-hero .bb-three>span{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:12px;padding:6px 4px;text-align:center}'
+      + '.bb-hero .bb-three>span:nth-child(1){border-color:var(--ljr-5);background:color-mix(in srgb,var(--ljr-5) 8%,transparent)}.bb-hero .bb-three>span:nth-child(2){border-color:var(--ljr-6);background:color-mix(in srgb,var(--ljr-6) 8%,transparent)}.bb-hero .bb-three>span:nth-child(3){border-color:var(--ljr-2);background:color-mix(in srgb,var(--ljr-2) 8%,transparent)}}',
     /* 4 Dec 2026, Calendar: the due lists by dog, the dog's name at the heading size. Screen only. */
     '@media screen{.bb-calsec{margin:0 0 12px}.bb-calgrp{margin:8px 0 0}.bb-caldog{margin:8px 0;font-size:var(--fs-head);font-weight:600}.bb-calsum{margin:0 0 8px}}',
     /* the five tabs, fixed at the bottom of Breed Better, directly above the house bar; the page pads so nothing hides under them */

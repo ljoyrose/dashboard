@@ -390,7 +390,7 @@ test('the dog page has the Information fold, the verdict box and a star on must-
   const html = View.page(v);
   View.open('');
   assert.match(html, /Information[\s\S]*Born 15 Jan 2023[\s\S]*Chocolate[\s\S]*Chip \.\.\.4821[\s\S]*2 birth groups/);
-  assert.match(html, /4 earned<\/span><span>5 to prove<\/span><span>0 lost/);
+  assert.match(html, /<b>4<\/b> earned<\/span><span><b>5<\/b> to prove<\/span><span><b>0<\/b> lost/);
   assert.match(html, /bb-tmark" style="left:66\.6/);
   assert.match(html, /aria-label="Must pass"[\s\S]*Check/);
   assert.match(html, /5 points still to prove could reach the target/);
