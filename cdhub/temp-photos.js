@@ -159,7 +159,7 @@
       : '<label>Min \u00b7 bottom right<b class="tp-min">' + (e(c.min) || '\u2013') + '</b></label><label>Max \u00b7 top right<b class="tp-max">' + (e(c.max) || '\u2013') + '</b></label>') + '</div>';
     var b = '';
     if (can && x && c.state === 'unchecked') b = '<button type="button" class="btn" data-pr-check>' + (c.noReading ? 'Save' : 'Approve') + '</button>'
-      + (c.noReading ? '' : ' <button type="button" class="btn quiet" data-pr-reject>Reject</button>');
+      + (c.noReading ? '' : ' <button type="button" class="btn quiet" data-pr-reject>Correct</button>');
     if (can && x && c.state === 'checked') b = '<button type="button" class="btn quiet" data-pr-show>Show on records</button>';
     if (can && x && c.state === 'shown') b = '<button type="button" class="btn quiet" data-pr-withdraw>Withdraw</button>';
     if (!can && x && c.state !== 'none') b = '<span class="mut" data-tp-blocked>' + e(blockedWord(ctx)) + '</span>';
@@ -172,8 +172,8 @@
   /* Why nothing can be approved on this device. ctx.why: '' (owner sign-in), 'off' (saving switched off here),
      'notowner' (this Google account is not an owner) or 'signin' (no Google sign-in, or it ended). */
   var WHY = {
-    off: 'Saving is switched off on this device, so photos cannot be approved here.',
-    notowner: 'This Google account cannot approve photos. Only the owner\u2019s account can.',
+    off: 'Saving is off on this device.',
+    notowner: 'Only the owner\u2019s account can approve.',
     signin: 'Sign in with Google to approve photos.'
   };
   var WHY_SHORT = { off: 'Saving is off on this device', notowner: 'Only the owner can approve', signin: 'Sign in to approve', setup: 'Photo checks are off' };
@@ -263,7 +263,7 @@
       if (b.hasAttribute('data-tp-half')) { S.half = b.getAttribute('data-tp-half'); FAIL = {}; ctx.redraw(); return; }
       if (b.hasAttribute('data-tp-filter')) { S.filter = b.getAttribute('data-tp-filter'); ctx.redraw(); return; }
       if (b.hasAttribute('data-tp-signin')) { if (ctx.signIn) ctx.signIn(); return; }
-      if (b.hasAttribute('data-pr-reject')) {   /* Reject: the numbers are wrong; type what the photo shows, then Save correction */
+      if (b.hasAttribute('data-pr-reject')) {   /* Correct: the numbers are wrong; type what the photo shows, then Save correction */
         var rmin = card && card.querySelector('input.tp-min'), rmsg = card && card.querySelector('[data-pr-msg]');
         if (rmin) { rmin.focus(); rmin.select(); }
         if (rmsg) rmsg.textContent = 'Type what the photo shows, then Save correction.';
