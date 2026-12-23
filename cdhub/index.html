@@ -851,10 +851,8 @@ details.allfig>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-smal
 @media screen{.dc .nmrow>.dedit{padding:0 12px}.dc .dfacts .coat{display:inline-flex;gap:4px}.dc .meta [data-cabin-move]{padding:0 12px}}
 /* Menu option A (14 Nov 2026): 5 tabs, square on a phone (the owner's pick b, 2 Nov) */
 @media (max-width: 600px) { #nav.house-tabs > .ht, #nav.house-tabs > .ht-more { max-width: calc(var(--house-tabs-h) - 2 * var(--house-tabs-gap)); } }
-/* Print (13 Nov 2026): A4 from the browser's Print or Save as PDF. Bars, buttons and forms stay off the paper; no card
-   splits across pages. The round prints as a two-column round sheet with blank min/max boxes; Dogs prints two cards a row.
-   The Videos section stays off this paper (the kennel card carries the one video QR). Inline-block, not grid, so Safari
-   and Chrome break pages the same way. Screen is unchanged. */
+/* Print: A4 from the browser. Bars, buttons, forms and Videos stay off the paper; no card splits. The round
+   prints as a two-column sheet; Dogs two cards a row. Inline-block, not grid, so Safari and Chrome break pages alike. */
 @media print{
 @page{size:A4;margin:0}   /* no room for the browser's header and footer: no page address on the paper */
 html,body{background:#fff!important;color:var(--ljr-8)!important;margin:0!important}
@@ -1059,6 +1057,10 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={}; v.built=CD._built;
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
  return v; }
 var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
+/* PAGE_SKIP: a page here opens once every later table but these (it does not read them) is in; PEND: not in yet */
+var PAGE_SKIP={compliance:/^BLD-(association|prospect\w*|export_route|breeder_category|household\w*|subject_owner|match_candidate|score_\w+|grade_band|viewer_level|audience|retention_setting|code_register|grant_\w+|qr_tag|delegation|person_role)\./},PEND={'*':1};
+function pageReady(id){ var s=PAGE_SKIP[id]; return !!s&&Object.keys(PEND).every(function(t){ return s.test(t); }); }
+function pageFirst(id){ if(PAGE_SKIP[id]) BLDLazy.load(['read-first.js']).then(function(){ readFirst(id); },function(){}); }
 /* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
 var LIVE_PAGES={compliance:1,yearly:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
@@ -1441,10 +1443,8 @@ if(window.DashAuth) DashAuth.onChange(function(saved){
 });
 (function waitGoogle(n){ if(!initGoogle() && n<100) setTimeout(function(){ waitGoogle(n+1); },100);
   else if(!auth.ready()){ LOAD.err='Google sign-in could not load. Check the connection and reload the page.'; render(); } })(0);
-/* READ_AT_ONCE: present files are read together, this many at a time, after the one folder list (never one-by-one: the
-   mocked boot test fails then). The friendly line shows after BOOT_SLOW_MS; a read is given up after BOOT_READ_MS.
-   First-screen and later files share ONE queue (first-screen first); a file whose Drive modifiedTime is unchanged since the
-   last read on this device is not read again (the folder list is always live). */
+/* READ_AT_ONCE: files are read this many at a time after the folder list (never one by one), first-screen and later
+   files in ONE queue; a file unchanged since the last read here is not read again. Slow line after BOOT_SLOW_MS. */
 var READ_AT_ONCE=10, READ_AT_ONCE_SLOW=3;
 /* WEAK LINK (OV13 follow-up): fewer reads at once when the browser says the link is slow (Network Information API:
    effectiveType slow-2g/2g/3g, or downlink under 1.5 Mbit/s). Browsers without it (Safari) read READ_AT_ONCE. */
@@ -1493,11 +1493,11 @@ function readQueue(limit){
   var running=0, q=[];
   function kick(){ while(running<limit&&q.length){ var it=q.shift(); running++;
     Promise.resolve().then(it.fn).then(function(v){ running--; kick(); return v; },function(e){ running--; kick(); throw e; }).then(it.res,it.rej); } }
-  return function(fn){ return new Promise(function(res,rej){ q.push({fn:fn,res:res,rej:rej}); kick(); }); };
+  var s=function(fn,key){ return new Promise(function(res,rej){ q.push({fn:fn,res:res,rej:rej,key:key}); kick(); }); }; s.q=q; return s;
 }
 function readPool(items,limit,fn,slot){
   slot=slot||readQueue(limit);
-  return Promise.all(items.map(function(item){ return slot(function(){ return fn(item); }).catch(function(){}); })).then(function(){});
+  return Promise.all(items.map(function(item){ return slot(function(){ return fn(item); },item).catch(function(){}); })).then(function(){});
 }
 /* Device copy (owner 13 Nov 2026): the last full read is kept on this device (IndexedDB) and shown at once next time,
    "updated x min ago", while the live read runs. Wiped on Sign out, "Signed out in another tab" and when Google refuses
@@ -1528,20 +1528,21 @@ function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
-var READ_MOD={}, READ_TXT={}, READING=0;   /* READING: the load() ticket still reading, 0 = none */
+var READ_MOD={}, READ_TXT={}, READING=0, QSLOT;   /* READING: the load() ticket still reading, 0 = none */
 function fileStamp(f){ return f&&f.id&&f.modifiedTime?f.id+'|'+f.modifiedTime:''; }
 /* BIG LOGS (29 Nov 2026): the job log and the room temperatures grow every day. Their CSV text is not kept or stored as
    well as their rows (that doubled the phone's copy); an unchanged one reuses the rows already on screen. If one of them
    cannot be read, the hub still opens: the rows on screen stay (or the list is empty) and a line says so. */
 var BIG_LOG={'BLD-check_log.csv':1,'BLD-area_reading.csv':1};
-function readSet(titles,byTitle,live,slot,prev,softLater){
+function readSet(titles,byTitle,live,slot,prev,softLater,land){
   var got={};
   return readPool(titles, readAtOnce(), function(title){
     var f=byTitle[title][0], st=fileStamp(f);
     var fresh=freshNeeded(title)||freshNeeded('*');   /* saved from here lately: Drive's modifiedTime may lag, read it anyway */
     if(!fresh&&BIG_LOG[title]&&st&&READ_MOD[title]===st&&prev&&Array.isArray(prev[title])&&prev[title].length){ got[title]={ok:true,rows:prev[title],kept:true}; return; }
     if(!fresh&&!BIG_LOG[title]&&st&&READ_MOD[title]===st&&typeof READ_TXT[title]==='string'){ got[title]={ok:true,txt:READ_TXT[title],kept:true}; return; }
-    return readOnceMore(function(){ return readDriveFile(f); }).then(function(txt){ got[title]=txt&&typeof txt==='object'&&Array.isArray(txt.rows)?{ok:true,rows:txt.rows,st:st}:{ok:true,txt:txt,st:st}; }, function(e){ got[title]={ok:false,e:e}; });
+    return readOnceMore(function(){ return readDriveFile(f); }).then(function(txt){ var g=got[title]=txt&&typeof txt==='object'&&Array.isArray(txt.rows)?{ok:true,rows:txt.rows,st:st}:{ok:true,txt:txt,st:st};
+      if(land) land(title,g.p=g.rows||parseCSV(String(g.txt||'').replace(/^\uFEFF/,''))); }, function(e){ got[title]={ok:false,e:e}; });
   },slot).then(function(){
     if(!live()) return null;
     var fail=null, failE=null, failT='', soft=[], why={};
@@ -1559,7 +1560,7 @@ function readSet(titles,byTitle,live,slot,prev,softLater){
       else if(g.kept) kept++; else { READ_TXT[title]=String(g.txt||''); if(g.st) READ_MOD[title]=g.st; else delete READ_MOD[title]; }
       var txt=String(g.txt||'').replace(/^﻿/,'');
       if(title==='BLD-_MANIFEST.csv' && !/^"?file,/i.test(txt)){ var nl=txt.indexOf('\n'); LOAD.manifestLine=txt.slice(0,nl<0?txt.length:nl).replace(/^"|"\s*$/g,'').trim(); txt=nl<0?'':txt.slice(nl+1); }
-      out[title]=parseCSV(txt);
+      out[title]=g.p||parseCSV(txt);
     });
     return {tables:out,kept:kept,soft:soft,why:why};
   });
@@ -1583,7 +1584,7 @@ async function load(){
   var ticket=++bootTicket;
   function live(){ return ticket===bootTicket; }
   function fin(){ if(READING===ticket) READING=0; }
-  READING=ticket;
+  READING=ticket; PEND={'*':1};
   var showing=LOAD.state==='ok';   /* Refresh keeps what is on screen and reads behind it */
   if(!showing){
     var c=await copyGet();
@@ -1631,14 +1632,17 @@ async function load(){
   if(missing.length) notes.push(plural(missing.length,'file')+' not in the folder: '+missing.join(', '));
   var first=bigLast(WANT.filter(function(t){ return byTitle[t] && !LATER[t]; })), later=WANT.filter(function(t){ return byTitle[t] && LATER[t]; });
   READING=ticket;
-  var slot=readQueue(readAtOnce());   /* one queue: the later files start as soon as a first-screen read finishes, not after all of them */
+  var slot=QSLOT=readQueue(readAtOnce());   /* one queue: the later files start as soon as a first-screen read finishes, not after all of them */
   var prevT=showing?T:{};
-  var p1=readSet(first,byTitle,live,slot,prevT), p2=readSet(later,byTitle,live,slot,prevT,true);
+  if(!showing){ PEND={}; later.forEach(function(t){ PEND[t]=1; }); }   /* no copy on screen: a later table goes in T as it lands */
+  var p1=readSet(first,byTitle,live,slot,prevT), p2=readSet(later,byTitle,live,slot,prevT,true,!showing&&function(t,rows){ if(!live()) return;
+    T[t]=rows; delete PEND[t]; if(LOAD.later==='wait'&&pageReady(SHOWN.split('/')[0])&&document.getElementById('cdWait')){ showTables(); redrawAfterRead(); } });
+  pageFirst(location.hash.slice(2).split(/[/?]/)[0]);
   var r1=await p1;
   if(!r1){ return; }
   if(r1.fail){ failed(r1.fail,r1.e,'files',r1.what); return; }
   endBootWait(ticket);
-  var keep=showing?T:{};   /* the copy's later tables stay until the live ones land */
+  var keep=T;   /* the copy's later tables stay until the live ones land */
   var soft1=r1.soft||[], why1=r1.why||{};
   var nt={};
   WANT.forEach(function(t){ nt[t]=byTitle[t]?(LATER[t]?(keep[t]||[]):r1.tables[t]):[]; });
@@ -6749,10 +6753,9 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.':'no connection. Try again.'}; }); }
 function tapMs(m){ try{ BLDLazy.load(['tap-ms.js']).then(function(){ BLDTapMs.go(m); },function(){}); }catch(e){} }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
-/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
-   only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
-   soon after opening, every minute while anything waits, when the signal returns or the page is shown, and on Send now.
-   After 5 hours it is no longer sent by itself. A refusal leaves the box as Not saved. Code and token are never kept. */
+/* NEVER LOSE AN ENTRY: every save is kept on this device (cdhub.outbox) until the script answers, and sent
+   again with the SAME request id (kept 6 hours by the script) on open, every minute, on signal and on Send now; not by itself
+   after 5 hours. A refusal shows Not saved. Code and token are never kept. */
 var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3600000,
     HUB_RETRY={NETWORK:1,UNREACHABLE:1,BAD_ANSWER:1,TIMEOUT:1,BUSY:1,CHANGED_DURING_WRITE:1,LOG_FAILED:1,SAVE_OFF:1,TABLE_OFF:1,NOT_CONFIGURED:1,NOT_SET_UP:1,GOOGLE_UNREACHABLE:1,FOLDER_UNREACHABLE:1,NO_CODE:1},   /* 'not this time': kept and tried again; any other answered error is a refusal */
     HUB_KEPT_MSG='Not sent yet. Kept on this device. Don\u2019t retype.', hubInFlight={}, hubTimer=null, hubFlushing=null,
@@ -6764,10 +6767,8 @@ var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3
     HUB_TERMINAL={INVALID:1,BAD_REQUEST:1,NOT_ALLOWED:1,HEADER_MISMATCH:1,FILE_NOT_ALLOWED:1},
     HUB_SIGNIN_MSG='Not sent yet: sign in again (or enter your code). Kept on this phone: do not type it again.',
     hubStop=false, hubWhy=false;
-/* STOPPED STAYS STOPPED (R4, 3 Dec 2026: an entry was sent again after Stop sending, because the stop lived only in this
-   page; a reload or a second tab started again and kept the save script busy). The stop is kept on this phone until
-   Send now. After HUB_BUSY_STOP "busy" answers in a row for one entry the phone stops by itself, so it never keeps the
-   script's lock busy. 'you' = stopped by a tap, 'busy' = stopped after busy answers. */
+/* STOPPED STAYS STOPPED: the stop is kept on this device until Send now. After HUB_BUSY_STOP "busy" answers
+   in a row for one entry it stops by itself. 'you' = stopped by a tap, 'busy' = stopped after busy answers. */
 var HUB_STOP_KEY='cdhub.outbox.stopped', HUB_BUSY_STOP=3, hubChipOpen=false;
 function hubHidden(v){ try{ if(v===undefined) return sessionStorage.getItem('cdhub.outbox.hidden')==='1'; if(v) sessionStorage.setItem('cdhub.outbox.hidden','1'); else sessionStorage.removeItem('cdhub.outbox.hidden'); }catch(e){} return !!v; }
 function hubStopRead(){ try{ return localStorage.getItem(HUB_STOP_KEY)||''; }catch(e){ return ''; } }
@@ -9629,7 +9630,8 @@ function goBody(id,push){
  if(id==='enquiries'&&typeof CDEnquiries!=='undefined') CDEnquiries.open(sub||'home');
  /* A read up to COMP_FRESH_MS old is shown at once with its time; an older one is read again first. */
  if(LIVE_PAGES[id]&&!LOAD.copy&&!READING&&readAgeMs()>COMP_FRESH_MS&&TOKEN&&Date.now()<TOKEN_EXP){ navPatch(); load(); return; }
- var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'?LOAD.later:'');
+ var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'&&!(LOAD.later==='wait'&&pageReady(id))?LOAD.later:'');
+ if(wait==='wait') pageFirst(id);
  var lzErr='';
  if(!wait){ var lz=lazyWait(id); if(lz&&lz.err){ wait='err'; lzErr='This page could not load: '+lz.err; } else if(lz) wait='loading'; }
  if(wait){
