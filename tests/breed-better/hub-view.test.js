@@ -585,7 +585,7 @@ test('an enrolled card has Un-enrol (off without a save route); a card not enrol
   const on = View.section({ T, today: '2026-06-17', esc, canWrite: () => true, enrol() {}, unenrol() {} }, 'a1');
   assert.match(on, /data-bb-unenrol="a1">Un-enrol/);
   const out = View.section({ T, today: '2026-06-18', esc, canWrite: () => true, enrol() {}, unenrol() {} }, 'a2');
-  assert.match(out, /Not in Breed 7/);
+  assert.match(out, /Not enrolled/);
   assert.match(out, /Ended 1 Mar 2026: Rehomed/);
   assert.match(out, /data-bb-enrol="a2" data-bb-scheme="s1">Enrol/);
   assert.equal(View.section({ T: tables({ 'BLD-score_scheme.csv': [] }), today: '2026-06-19', esc }, 'a3'), '');

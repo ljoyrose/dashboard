@@ -2565,7 +2565,7 @@
       }).join('') + '</ul>' : '')
       + '<span class="bb-acts">' + enrolBtn(v, c, id) + '</span>';
     return '<section class="bb-sec bb-out" data-k="bb" aria-label="' + nm() + '"><details class="bb-secf" data-bb-sec="' + esc(id) + '"' + (secOpen(id) || enrolMsg[id] ? ' open' : '') + '>'
-      + '<summary class="bb-chip bb-sechd">' + LOGO + '<span class="bb-sect">Not in ' + nm() + '</span><span class="bb-pts">' + (was ? 'Archived' : 'Enrol') + '</span>'
+      + '<summary class="bb-chip bb-sechd">' + LOGO + '<span class="bb-sect">Not enrolled</span><span class="bb-pts">' + (was ? 'Archived' : 'Enrol') + '</span>'
       + ic('M6 9l6 6l6 -6', 16) + '</summary><div class="bb-secbd">' + body + '</div></details></section>';
   }
 
