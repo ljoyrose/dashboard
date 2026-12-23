@@ -1020,10 +1020,11 @@ var LAZY={
  dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  walk:{src:['area-walk.js'],ready:function(){ if(typeof BLDAreaWalk==='undefined') return false; BLDAreaWalk.style(); return true; },files:[]},   /* Areas: dog rows with size and chip (area walk, 20 Dec 2026) */
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
+ rota:{src:['rota-rules.js','rota-view.js'],ready:function(){return typeof BLDRotaView!=='undefined';},files:['BLD-duty_assignment.csv','BLD-leave.csv']},   /* People > Rota */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif','pr'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
+var LAZY_FOR={rota:['rota'],areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif','pr'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
 addEventListener('load',function(){ setTimeout(function(){ BLDLazy.load(LAZY.walk.src).then(function(){ LAZY.walk.ready(); },function(){}); },3000); },{once:true});   /* rooms are walked on a poor signal: Areas' rows are ready before Areas opens */
 var LAZY_ERR='';
 function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }
@@ -1058,7 +1059,7 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={}; v.built=CD._built;
  v.types=v.types.filter(function(t){ var off=bbOnlyType(t)||!!keys[String(t.type_key||'').trim()]; if(off) ids[t.id]=1; return !off; });
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
  return v; }
-var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
+var LATER_PAGES={rota:1,imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
 /* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
 var LIVE_PAGES={compliance:1,yearly:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
@@ -4869,6 +4870,7 @@ document.addEventListener('click',async function(ev){
 });
 /* Turn the main photo (owner): the arrows turn the picture on screen; Save keeps it as the owner setting row
    photo.rotate.<file> from today. The rule list keeps one row per setting per day, so a second save today is refused. */
+/* A refused save puts back the turn in force. */
 document.addEventListener('click',async function(ev){
  var t=ev.target&&ev.target.closest?ev.target.closest('[data-turn],[data-turn-save]'):null; if(!t) return;
  var wrap=t.closest('[data-turn-file]'), card=t.closest('article.dc'), img=card&&card.querySelector('img.dogphoto');
@@ -4879,15 +4881,36 @@ document.addEventListener('click',async function(ev){
   var next=BLDPhotos.turned(+img.getAttribute('data-rot')||0,+t.getAttribute('data-turn'));
   applyTurn(img,next); save.hidden=(next===now); if(msg) msg.textContent=''; return;
  }
- var want=+img.getAttribute('data-rot')||0, day=todayLondon(), key=BLDPhotos.rotateKey(file);
- save.disabled=true; if(msg) msg.textContent='Saving\u2026';
- var r=await sinkPost('breeding_rule',{rule_key:key,value:String(want),effective_from:day,source:'Turned on the dog card'});
- save.disabled=false;
- if(!(r.ok&&r.result&&r.result.status==='saved')){ if(msg) msg.textContent=(r.fields&&r.fields.effective_from)?'Already turned today. Try again tomorrow.':sinkMsg(r); return; }
- (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:(r.result&&r.result.id)||'',rule_key:key,value:String(want),effective_from:day,source:'Turned on the dog card',note:'',set_at:(r.result&&r.result.at)||new Date().toISOString()});
- save.hidden=true; if(msg) msg.textContent='\u2713 Saved';
- photoImgs(img.getAttribute('data-photo-id'),card).forEach(function(x){ applyTurn(x); });
+ if(msg) delete msg.dataset.turnRid;   /* a newer save owns it */
+ var want=+img.getAttribute('data-rot')||0, day=todayLondon(), key=BLDPhotos.rotateKey(file), rid=sinkRid();
+ /* arrows wait for the save */
+ var dis=function(v){ [].forEach.call(wrap.querySelectorAll('button'),function(b){ b.disabled=v; }); }; dis(true); if(msg) msg.textContent='Saving\u2026';
+ var r=await sinkPost('breeding_rule',{rule_key:key,value:String(want),effective_from:day,source:'Turned on the dog card'},rid);
+ dis(false);
+ if(!(r.ok&&r.result&&r.result.status==='saved')&&r.code!=='DUPLICATE'){ if(!r.ok&&!r.kept){ applyTurn(img); save.hidden=true; }
+  if(msg){ msg.textContent=(r.fields&&r.fields.effective_from)?'Not turned: already turned today. Try again tomorrow.':sinkMsg(r); if(r.kept) msg.dataset.turnRid=rid; }
+  return; }
+ var kept=turnKeep(key,String(want),day,r,{source:'Turned on the dog card'});
+ save.hidden=true; if(msg) msg.textContent=kept&&r.ok?'\u2713 Saved':turnSay(kept,r);
+ photoImgs(img.getAttribute('data-photo-id')).forEach(function(x){ applyTurn(x); });   /* every copy */
 });
+/* kept photo turn answered: see photo-turn-settle.js */
+function turnSettled(it,j){ if(/^photo\.rotate\./.test(it.body.fields&&it.body.fields.rule_key)) BLDLazy.load(['photo-turn-settle.js']).then(function(){ BLDTurnSettle(it,j); },function(){
+ /* the settle code could not load: still go by the answer: saved joins the list, refused puts the turn in force back */
+ var f=it.body.fields, ok=j&&j.ok&&j.result&&j.result.status==='saved'&&turnKeep(f.rule_key,String(f.value),f.effective_from,j,f), m=document.querySelector('[data-turn-rid="'+it.id+'"]');
+ [].forEach.call(document.querySelectorAll('[data-turn-file]'),function(w){ var img=BLDPhotos.rotateKey(w.getAttribute('data-turn-file'))===f.rule_key&&w.closest('article.dc'), sv=w.querySelector('[data-turn-save]'); img=img&&img.querySelector('img.dogphoto'); if(img) photoImgs(img.getAttribute('data-photo-id')).forEach(function(x){ applyTurn(x); }); if(sv) sv.hidden=true; });
+ if(m){ m.removeAttribute('data-turn-rid'); m.textContent=ok?'\u2713 Saved':turnSay(ok,j)||'Not turned: reload the page to see the saved turn.'; } }); }
+/* A saved turn joins the page's rule list, so it is the turn in force here. A repeat answer (save script: same rule, day and
+   value already there, nothing written) is the turn in force only if no later row from that day changed it: false then
+   (turned 90, 180, then 90 again the same day stays 180 in the records). */
+var TURN_LATER='Not turned: a later turn today stands. Try tomorrow.', TURN_RELOAD='Already saved today. Reload to see the turn in force.';
+/* the line for a turn's answer: kept true/false/null from turnKeep */
+function turnSay(kept,j){ return kept?sinkMsg(j):kept===null?TURN_RELOAD:j&&j.ok&&j.result&&j.result.status==='saved'?TURN_LATER:j&&j.ok?sinkMsg(j):''; }
+function turnKeep(key,val,day,r,src){ var rs=(T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]), res=r.result||{}, at=-1;
+ if(res.repeat){ rs.forEach(function(x,i){ if(res.id&&x.id===res.id) at=i; });
+  if(at<0) return null;   /* a row this page has not read: which turn is in force is not known here */
+  return !rs.slice(at+1).some(function(x){ return x.rule_key===key&&x.effective_from===day&&String(x.value)!==val; }); }
+ rs.push({id:res.id||'',rule_key:key,value:val,effective_from:day,source:(src&&src.source)||'',note:'',set_at:res.at||new Date().toISOString()}); return true; }
 /* which dogs' Photos are open, so a redraw (a save, or a read landing behind the copy) does not shut them (22 Nov 2026) */
 var GAL_OPEN={};
 document.addEventListener('toggle',function(e){ var el=e.target;
@@ -6830,6 +6853,7 @@ function hubRefuse(id,j){
   rf.push({id:id,at:it.at,table:it.body.table||'',action:it.body.action||'',fields:it.body.fields||{},errors:errs,code:(j&&j.code)||'',message:(j&&(j.message||j.code))||''});
   hubPut(HUB_REFUSED,rf.slice(-50)); }
  var el=document.querySelector('[data-rid="'+id+'"]'); if(el){ el.removeAttribute('data-rid'); showSave(el,sinkMsg(j||{})); }   /* its line says Not saved, not "will retry" */
+ if(it) turnSettled(it,j||{});
  hubDrop(id);
 }
 function hubAlreadyEnded(j){ return !!(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/already ended/i.test(j.message||'')); }
@@ -6880,6 +6904,7 @@ function hubDelivered(item,j){
  if(j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id],j.result.status==='queued');   /* photos waiting for it */
  medsImportDelivered(item,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
+ turnSettled(item,j);
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
   var date=String(f.period_start).slice(0,10), slot=String(f.period_start).slice(11,13)==='12'?'pm':'am', th=f.thermometer_id||'';
   var multi=roundThermos(f.area_id,date).length>1, k=roundKey(date,f.area_id), cur=ROUND[k]||(ROUND[k]={areaId:f.area_id,date:date,access:''});
@@ -9399,6 +9424,8 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
 function impV(){ return {T:T,read:tableRead,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,gapsDraw:gapsDraw,gapsV:gapsV,gapsLoad:gapsLoad,GAPS:GAPS,status:gapsStatus,
  sink:{send:sinkSend,rid:sinkRid,bulk:SINK_BULK,fail:importFailText,many:SINK_MANY_MAX}}; }
 PAGES.imports=function(){ return CDImports.page(impV()); };
+function rotV(){ return {T:T,today:todayISO(),esc:esc,has:hasTable,dogs:function(){ return counts().here.length; },many:function(){ return spMany().toLowerCase(); },save:function(t,f){ return sinkPost(t,f).then(bbSaved); },redraw:function(){ go('rota',false); }}; }
+PAGES.rota=function(){ return BLDRotaView.page(rotV()); };   /* rota-view.js loads on first open of People > Rota (LAZY.rota) */
 PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
 /* Money and Ideas: sections the owner named (14 Nov 2026) with nothing in them yet; shown only once the owner switches them on. */
 PAGES.money=function(){ return '<section class="card" style="margin-top:24px"><h2 class="hx4">Money</h2><p class="mut">Nothing here yet.</p></section>'; };
@@ -9656,6 +9683,7 @@ function goBody(id,push){
  /* #/admin/owner-url (4 Dec 2026, the owner could not find where to add the owner page address): open its fold, scroll to it, focus the box */
  if(id==='admin'&&sub==='owner-url') ownerUrlFocus(20);
  if(id==='work'&&typeof CDWork!=='undefined') CDWork.bind(main,workV());
+ if(id==='rota'&&typeof BLDRotaView!=='undefined'&&!main.dataset.rotaBound){ main.dataset.rotaBound='1'; BLDRotaView.bind(main, rotV); }
  if(id==='items'&&typeof CDItems!=='undefined'&&!main.dataset.itmBound){ main.dataset.itmBound='1'; CDItems.bind(main, itmV); }
  if(id==='items') recThumbsLoad(main);
  if(id==='compliance'&&sub==='compJobs') setTimeout(function(){ var r=document.getElementById('compJobs'), d=r&&r.querySelector('details.compfold'); if(d&&!d.open) d.open=true; if(r){ r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'start'}); } },0);
