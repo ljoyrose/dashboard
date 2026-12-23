@@ -85,13 +85,19 @@ var BLDAreaWalk = (function () {
     var open = Array.prototype.map.call(document.querySelectorAll('#main details.amore[open]'), function (d) { return d.getAttribute('data-more'); });
     try { history.replaceState(Object.assign({}, history.state || {}, { y: window.scrollY, areasOpen: open }), ''); } catch (x) {}
   }, true);
-  document.addEventListener('toggle', function (e) {   /* a Details opened or closed after Back: the note follows it, so a redraw keeps the person's choice */
-    var d = e.target, s = history.state;
-    if (!d.matches || !d.matches('#main details.amore') || SHOWN !== 'areas' || !s || !s.areasOpen) return;
+  function noteOpen(d, isOpen) {   /* the note follows a Details opened or closed after Back, so a redraw keeps the person's choice */
+    var s = history.state;
+    if (!d || !d.classList || !d.classList.contains('amore') || SHOWN !== 'areas' || !s || !s.areasOpen) return;
     var aid = d.getAttribute('data-more'), open = s.areasOpen.filter(function (x) { return x !== aid; });
-    if (d.open) open.push(aid);
+    if (isOpen) open.push(aid);
     try { history.replaceState(Object.assign({}, s, { areasOpen: open }), ''); } catch (x) {}
-  }, true);
+  }
+  /* the tap on Summary notes the new state at once: toggle fires a task later, after a redraw may have replaced the element */
+  document.addEventListener('click', function (e) {
+    var sm = e.target.closest && e.target.closest('#main details.amore > summary');
+    if (sm && !e.defaultPrevented) noteOpen(sm.parentNode, !sm.parentNode.open);
+  });
+  document.addEventListener('toggle', function (e) { noteOpen(e.target, e.target.open); }, true);
   function wasOpen(aid) { var s = history.state; return !!(s && s.areasOpen && s.areasOpen.indexOf(aid) >= 0); }
   function returned() {
     var s = history.state, first = firstDraw; firstDraw = 0;
