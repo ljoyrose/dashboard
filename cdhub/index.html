@@ -555,7 +555,8 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
 .fgrp .key{margin:0}
 .tmp{display:grid;grid-template-columns:auto repeat(2,minmax(0,160px)) minmax(0,1fr);gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
 .tmp .sl{font-size:var(--fs-small);color:var(--muted);font-weight:600}
-.tmp input{width:100%;text-align:right;padding:0 10px;font-variant-numeric:tabular-nums}
+/* Reading boxes left-aligned everywhere for consistency. */
+.tmp input{width:100%;text-align:left;padding:0 10px;font-variant-numeric:tabular-nums}
 .tmp input.bad{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .tmp .msg.swapalert{font-weight:600;border:1px solid var(--ljr-2);background:var(--ljr-2-tint);border-radius:6px;padding:2px 6px}
 .tmp .hd2{font-size:var(--fs-small);color:var(--muted);text-align:right}
@@ -565,7 +566,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
    sat before "pm", am and pm started at different places). Each slot is label, min, max, status, photo: every cell has its
    own column, so am and pm line up and a missing photo button moves nothing. Screen only: print keeps its own rules. */
 @media screen{
- .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) minmax(0,1fr) minmax(0,8.5em);column-gap:8px;row-gap:8px}
+ .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) fit-content(24em) minmax(0,8.5em) 1fr;column-gap:8px;row-gap:8px}   /* photo beside Amend */
  .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
  .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
 }
@@ -581,11 +582,6 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
    why, then Send. The reading's own boxes do not move. Screen only. */
 @media screen{
  .tmp>.tmsg.tmsg-amend{grid-column:1/-1}
- .tcorr-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;max-width:32em;margin-top:4px}
- .tcorr-form>label{display:flex;flex-direction:column;gap:2px;min-width:0}
- .tcorr-form input{width:100%;min-width:0;box-sizing:border-box;min-height:var(--house-btn)}
- .tcorr-form>.tc-why-l,.tcorr-form>.tc-msg{grid-column:1/-1}
- .tcorr-form>.tc-send{grid-column:1/-1;justify-self:start}
  #main .tmsg:has(>.tcorr){display:flex;flex-direction:column;align-items:flex-start;gap:4px}   /* with Amend: the words, any hint, then Amend; Amend never sits over the hint */
 }
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
@@ -7381,6 +7377,7 @@ function isoAt(dateISO,hh){ var d=new Date(dateISO+'T'+hh+':00:00'), off=-d.getT
 /* a temps slot keeps Empty; saving sets it aside, a refused save puts it back to retry (15 Dec 2026) */
 function tGo(m,rid){var b=m&&m.querySelector('.rempty');if(m){m.textContent=SAVING_MSG;m.setAttribute('data-rid',rid)}return b}
 function tDone(m,b,r){showSave(m,sinkMsg(r));var k=r.ok&&r.result&&/^(saved|queued)$/.test(r.result.status);if(b&&!k&&!r.kept&&r.code!=='DUPLICATE')m.prepend(b,' ');return k}
+function tLine(m,s){var b=m.querySelector('.tcorr');if(!b){m.textContent=s;return}Array.prototype.slice.call(m.childNodes).forEach(function(n){if(n!==b)m.removeChild(n)});m.insertBefore(document.createTextNode(s+' '),b)}   /* keeps the Amend node */
 function tSay(m,s){if(!m)return;var b=m.querySelector('.rempty'),x=document.createElement('span');x.className='tsay';x.textContent=s;m.textContent='';if(b)m.append(b,' ');if(s)m.append(x)}
 function d1(v){ v=String(v==null?'':v).replace(',','.'); return v===''||isNaN(+v)?v:(+v).toFixed(1); }   /* a stored 11 shows as 11.0, so Amend passes the 1 dp rule */
 function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) return {ok:true,val:''};   /* "25,3" = 25.3 (OV11 15 Nov 2026) */
@@ -7389,6 +7386,7 @@ function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) retu
  var n=parseFloat(v); if(n<-30||n>60) return {ok:false};
  return {ok:true,val:n.toFixed(1)}; }
 var TYPED={};   /* min/max typed on this page but not yet saved as a pair: TYPED[date__area__slot]={min,max} */
+var TOVER={};   /* a number typed over a SAVED reading: not used, kept here so Amend opens with it */
 /* a room reading kept on this device and not sent yet (the outbox), for the round's line: {rid,min,max,empty} or null */
 function roundHeld(aid,date,slot,th){ var x=hubList(HUB_BOX).filter(function(it){ var b=it&&it.body, f=b&&b.fields||{}, ps=String(f.period_start||'');
   return b&&b.table==='area_reading'&&f.area_id===aid&&ps.slice(0,10)===date&&(ps.slice(11,13)==='12'?'pm':'am')===slot&&String(f.thermometer_id||'')===String(th||''); })[0];
@@ -7405,9 +7403,11 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), tk=k+'__'+slot+(multi?'@'+th:'');
  var have=(ROUND[k]&&ROUND[k][sk])||{}, thSel=multi&&th?'[data-th="'+th+'"]':'';
  /* saved: shows what is saved (17 Dec) */
- if(have.at){ var hv=String(have[which]||'').replace(',','.'), rv=String(raw).trim().replace(',','.'), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); if(df){ el.value=hv; el._ns=1; setTimeout(function(){ el._ns=0; }); }
+ if(have.at){ var hv=String(have[which]||'').replace(',','.'), rv=String(raw).trim().replace(',','.'), df=el&&rv!==hv&&!(rv&&hv&&+rv===+hv); var rok=rv&&temp1dp(rv); if(df&&rok&&rok.ok) (TOVER[tk]||(TOVER[tk]={}))[which]=rok.val; else if(TOVER[tk]&&(df||(el&&el._typed&&!el._ns))) delete TOVER[tk][which];   /* only a valid 1 dp number is kept for Amend; cleared, put back by hand or invalid: withdrawn */
+  if(df){ el.value=hv; el._typed=0; el.classList.remove('bad'); el._ns=1; setTimeout(function(){ el._ns=0; }); }
   if(msgEl){ Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
-   if(df||!(el&&el._ns)) msgEl.textContent=(df?'Not saved: '+(rv||'blank')+'. ':'')+(sinkGoogle()&&have.id?'Saved. Amend to correct it (the original is kept).':'already saved. Wrong? Tell '+ownerName()+' \u2014 a saved reading is never changed here'); } return; }
+   /* one meaning: the typed number was not used, the saved reading stands */
+   if((df||!(el&&el._ns))&&!msgEl.querySelector('.tcorr-form')) tLine(msgEl,sinkGoogle()&&have.id?(df?(rv||'blank')+' not used. ':'')+'Saved: '+(have.min||'?')+'\u2013'+(have.max||'?')+'.':'Already saved. Wrong? Tell '+ownerName()+'.'); } return; }   /* the owner 20 Dec 2026: shortest words */
  if(!c.ok){ if(TYPED[tk]) TYPED[tk][which]='';   /* refused: an earlier number in this box is not saved by the other box */
   if(el) el.classList.add('bad'); tSay(msgEl,(which=='min'?'Min':'Max')+': '+(c.nan?'not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5')); return; }
  if(el) el.classList.remove('bad');
@@ -7441,7 +7441,8 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
   var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString(),id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=nv; if(multi) cur[sk]=nv; delete TYPED[tk];
-  keptRow(areaId,ps,Object.assign({min_c:t.min,max_c:t.max},th?{thermometer_id:th}:{},t.note?{mitigation_note:t.note}:{}),r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
+  keptRow(areaId,ps,Object.assign({min_c:t.min,max_c:t.max},th?{thermometer_id:th}:{},t.note?{mitigation_note:t.note}:{}),r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl);
+  if(nv.id&&msgEl) tempCorrectOffer(msgEl,areaId,slot,th,nv,date); }   /* Amend at once on a reading just saved */
 }
 /* the room's empty button stays in the line while the check asks (as tSay keeps it) */
 function tAsk(m,html){ var b=m.querySelector('.rempty'); m.innerHTML=html; if(b) m.prepend(b,' '); }
@@ -7462,12 +7463,14 @@ function tempCheckAsk(msgEl,t,which,outOfBand,box,keep){
    replaces the original. Staff keep the line above unchanged. */
 /* AMEND ON EVERY SAVED LINE (the owner 2 Dec 2026: she could not find Amend; it only showed after typing over a saved box).
    Signed in as the owner, each saved reading line carries Amend; staff lines are unchanged. */
+document.addEventListener('mousedown',function(e){ if(e.target&&e.target.closest&&e.target.closest('.tcorr')) e.preventDefault(); });
+document.addEventListener('input',function(e){ var t=e.target; if(t&&t.matches&&t.matches('.tmin,.tmax')) t._typed=1; });   /* typed by hand since the page last set it */   /* Amend keeps the box's focus: its line does not change under the pointer */
 document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-tcorr]'):null; if(!b) return;
  var area=b.getAttribute('data-area'), slot=b.getAttribute('data-slot'), th=b.getAttribute('data-th')||'', date=(CD._roundDate||todayISO());
  var have=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,roundThermos(area,date).length>1)]; var msgEl=b.closest('.tmsg');
  if(have&&have.id&&msgEl) tempCorrectForm(msgEl,area,slot,th,have,date); });
 function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
- if(!sinkGoogle()||!have.id||msgEl.querySelector('.tcorr')) return;
+ if(!sinkGoogle()||!have.id||msgEl.querySelector('.tcorr,.tcorr-form')) return;
  var b=document.createElement('button'); b.type='button'; b.className='btn tcorr'; b.textContent='Amend';  /* the owner 30 Nov: "Amend", not "Correct", on every change button */
  b.addEventListener('click',function(){ tempCorrectForm(msgEl,areaId,slot,th,have,date); });
  msgEl.appendChild(document.createTextNode(' ')); msgEl.appendChild(b);
@@ -7616,7 +7619,7 @@ function roundPhotoCtl(aid,slot,th,date,t){
  /* kept only once stored: until its write has finished it says Photo saving (19 Dec 2026) */
  var inner=job?((PQ_SENDING[job.id]||job.mem==null)&&!job.err?'<span class="mut" data-photo-saving>Photo saving\u2026</span>':'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):'')+(job.mem?' (keep this page open: the phone could not store it)':job.err?'':' (kept on this device)')+'</span>')
   :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
-  :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="28" height="28" src="'+PQ_PIC[t.id]+'"> ':'')+'\u2713 Photo saved</button>'
+  :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="44" height="44" src="'+PQ_PIC[t.id]+'"> ':'<span aria-hidden="true">\ud83d\udcf7</span> ')+'\u2713 Photo saved</button>'
   :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
  return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
 function roundPhotoCtlRedraw(area,slot,th,date){

@@ -403,7 +403,6 @@
    "This phone cannot use the camera here. Type the numbers."
   ],
   "cdhub/staff/shell.js": [
-   "Phone",
    "Phone lost? Tell the owner.",
    "Remove my code from this phone",
    "Set up this phone",
