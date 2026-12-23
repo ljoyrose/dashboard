@@ -9,7 +9,7 @@ Made from the code by `node tools/save-inventory.js --write <this file>`; `tests
 | guest_reading | table (action add) | TABLE_ON_guest_reading; MODE_guest_reading | off | ON | BLD-guest_reading.csv | no | header 14 cols; reads BLD-area.csv | direct | GUEST | Visitor codes only; never touches the staff log. |
 | sensor_reading | table (action add) | TABLE_ON_sensor_reading; MODE_sensor_reading | off | ON | BLD-sensor_reading.csv | no | header 11 cols; reads BLD-area.csv | direct | OWNER | Owner import of sensor days. |
 | thermometer | table (action add) | TABLE_ON_thermometer; MODE_thermometer | off | ON | BLD-thermometer.csv | no | header 6 cols; reads BLD-area.csv | direct | OWNER | Owner list; owner edit can change a row in place. |
-| requirement | table (action add) | TABLE_ON_requirement; MODE_requirement | off | ON | BLD-requirement.csv | no | header 10 cols | direct | OWNER | Owner rows with dates. |
+| requirement | table (action add) | TABLE_ON_requirement; MODE_requirement | off | ON | BLD-requirement.csv | no | header 10 cols; reads BLD-requirement.csv | direct | OWNER | Owner rows with dates. |
 | area_link | table (action add) | TABLE_ON_area_link; MODE_area_link | off | ON | BLD-area_link.csv | no | header 9 cols; reads BLD-area.csv | direct | OWNER | Owner rows with dates; changes which readings count for a room. |
 | check_type | table (action add) | TABLE_ON_check_type; MODE_check_type | off | ON | BLD-check_type.csv | no | header 31 cols | direct | OWNER | Owner rule rows; changes what staff see as jobs. |
 | check_field | table (action add) | TABLE_ON_check_field; MODE_check_field | off | ON | BLD-check_field.csv | no | header 17 cols; reads BLD-check_type.csv | direct | OWNER | Owner rule rows; changes the questions on a job. |

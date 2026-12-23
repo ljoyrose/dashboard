@@ -57,7 +57,10 @@ function editRule_(name, table, day) {
 
 /** Common start: switch, code, list, row. Returns {who, spec, tenant, now, day, t, idx, cur}. */
 function editStart_(req, action) {
-  if (!editOn_()) throw err_('EDIT_OFF', 'Changing saved entries is switched off.');
+  // Ending a "not needed" row (its Undo) is a narrow built-in action that works with RECORD_EDIT_ON off, so the
+  // switch, which also allows edits and deletes, never has to be on for it. Everything else still needs the switch.
+  var narrow = !editOn_() && action === 'archive' && !!(specFor_(String(req.table || '')) || {}).notNeededRow;
+  if (!editOn_() && !narrow) throw err_('EDIT_OFF', 'Changing saved entries is switched off.');
   if (!saveEnabled_()) throw err_('SAVE_OFF', 'Saving is switched off.');
   var who = authSaver_(req);
   if (who.role === ROLE_INSPECTOR || who.role === ROLE_GUEST) throw err_('NOT_ALLOWED', 'This code can only look.');
@@ -66,16 +69,30 @@ function editStart_(req, action) {
   if (!tableOn_(spec)) throw err_('TABLE_OFF', 'Saving to ' + spec.file + ' is switched off.');
   var now = new Date(), day = todayLondon_(now), tenant = prop_(BLD.PROP.TENANT_ID);
   if (!tenant) throw err_('NOT_CONFIGURED', 'The tenant id has not been set up in the script (TENANT_ID).');
-  if (!editCan_(who, spec.key, action, day)) throw err_('NOT_ALLOWED', 'You are not allowed to do this. Ask the owner.');
+  // rowOnly: a role the table lets archive some rows only (requirement: staff end their own *.not_needed rows)
+  var rowOnly = null;
+  if (narrow) {
+    if (who.role !== 'OWNER' && who.role !== 'STAFF') throw err_('NOT_ALLOWED', 'You are not allowed to do this. Ask the owner.');
+    rowOnly = spec.notNeededRow;
+  } else if (!editCan_(who, spec.key, action, day)) {
+    if (action === 'archive' && spec.mayArchiveRow && spec.mayArchiveRow(who.role)) rowOnly = spec.mayArchiveRow(who.role);
+    else throw err_('NOT_ALLOWED', 'You are not allowed to do this. Ask the owner.');
+  }
   var rowId = String(req.record_id || '');
   if (!ID_RE_.test(rowId)) throw err_('INVALID', 'Say which entry.');
-  return { who: who, spec: spec, tenant: tenant, now: now, day: day, rowId: rowId };
+  return { who: who, spec: spec, tenant: tenant, now: now, day: day, rowId: rowId, rowOnly: rowOnly };
 }
 
 function editFind_(s) {
   var t = store_read_(s.spec.file, true);
-  if (!sameHeader_(t.header, s.spec.columns)) throw err_('HEADER_MISMATCH', s.spec.file + ' does not have the columns the save system expects, so nothing was changed.');
-  for (var i = 0; i < t.records.length; i++) if (t.records[i].id === s.rowId && t.records[i].tenant_id === s.tenant) return { t: t, idx: i, cur: t.records[i] };
+  // A header with the table's optional last columns (request_id, moreColumns, the header stopping after
+  // any one, as a save allows) is the table's own header, so an edit, archive or delete works on it too, writing every column.
+  var cols = s.spec.columns, more = optionalCols_(s.spec);
+  for (var mc = more.length; mc >= 1; mc--) {
+    if (sameHeader_(t.header, s.spec.columns.concat(more.slice(0, mc)))) { cols = s.spec.columns.concat(more.slice(0, mc)); break; }
+  }
+  if (!sameHeader_(t.header, cols)) throw err_('HEADER_MISMATCH', s.spec.file + ' does not have the columns the save system expects, so nothing was changed.');
+  for (var i = 0; i < t.records.length; i++) if (t.records[i].id === s.rowId && t.records[i].tenant_id === s.tenant) return { t: t, idx: i, cur: t.records[i], cols: cols };
   throw err_('NOT_FOUND', 'That entry was not found in ' + s.spec.file + '.');
 }
 
@@ -119,11 +136,11 @@ function editAudit_(s, a, action, before, after, reason) {
 
 /** Change the row; if the log line then fails, put the old row back so no change is ever left unlogged. */
 function editWriteLogged_(s, f, next, a, action, before, after, reason) {
-  store_replaceRow_(s.spec.file, s.spec.columns, f.idx, rowValues_(s.spec.columns, next), f.t);
+  store_replaceRow_(s.spec.file, f.cols, f.idx, rowValues_(f.cols, next), f.t);
   if (!a) return '';
   try { return editAudit_(s, a, action, before, after, reason); }
   catch (e) {
-    try { store_replaceRow_(s.spec.file, s.spec.columns, f.idx, rowValues_(s.spec.columns, f.cur), store_read_(s.spec.file, true)); }
+    try { store_replaceRow_(s.spec.file, f.cols, f.idx, rowValues_(f.cols, f.cur), store_read_(s.spec.file, true)); }
     catch (x) { throw err_('VERIFY_FAILED', 'The change was made but could not be logged, and putting the old values back could not be confirmed. Tell the owner now.', { file: s.spec.file }); }
     throw e;
   }
@@ -181,8 +198,12 @@ function sinkRecordArchive_(req) {
   if (s.spec.columns.indexOf('to_date') < 0) throw err_('ARCHIVE_NOT_SUPPORTED', 'This list has no end date, so an entry cannot be archived.');
   return withLock_(function () {
     var f = editFind_(s), to = String(req.to_date || '').trim() || s.day;
+    if (s.rowOnly && !s.rowOnly(f.cur)) throw err_('NOT_ALLOWED', 'You are not allowed to do this. Ask the owner.');
     if (!isRealDate_(to)) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { to_date: 'Use a real date.' } });
-    if (f.cur.from_date && to < String(f.cur.from_date)) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { to_date: 'The end date cannot be before the start date.' } });
+    // Withdrawn (the Undo of a "not needed" row): to_date the day before from_date, so it was never in force
+    var withdrawn = f.cur.from_date && to === addDays_(String(f.cur.from_date), -1) && !String(f.cur.to_date || '') &&
+      !!(s.spec.notNeededRow && s.spec.notNeededRow(f.cur));   // only a *.not_needed row still open
+    if (f.cur.from_date && to < String(f.cur.from_date) && !withdrawn) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: { to_date: 'The end date cannot be before the start date.' } });
     if (String(f.cur.to_date || '') && String(f.cur.to_date) <= to) throw err_('NOTHING_CHANGED', 'That entry has already ended.');
     var errors = {}, reason = editReason_(req, false, errors), next = {}, k;
     editStop_(errors);
@@ -204,7 +225,7 @@ function sinkRecordDelete_(req) {
     var a = editAuditRead_(), last = {}, k;
     for (k in f.cur) if (Object.prototype.hasOwnProperty.call(f.cur, k) && k !== 'tenant_id') last[k] = f.cur[k];
     var aid = editAudit_(s, a, 'delete', last, null, reason);   // logged first: a removal is never unlogged
-    store_removeRow_(s.spec.file, s.spec.columns, f.idx, f.t);
+    store_removeRow_(s.spec.file, f.cols, f.idx, f.t);
     return { status: 'deleted', table: s.spec.key, id: s.rowId, audit_id: aid, who: s.who.who };
   });
 }
