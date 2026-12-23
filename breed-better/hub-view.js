@@ -278,7 +278,10 @@
     dna: 'M14.8 14.8a4 4 0 1 0 -5.6 -5.6a4 4 0 0 0 5.6 5.6z M9.2 20.5a4 4 0 1 0 -5.7 -5.7 M14.8 3.5a4 4 0 0 0 5.7 5.7',
     eye: 'M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6',
     mark: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
-    camera: 'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2 M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'
+    camera: 'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2 M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+    edit: 'M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4 M13.5 6.5l4 4',
+    move: 'M5 9l-3 3l3 3 M9 5l3 -3l3 3 M15 19l-3 3l-3 -3 M19 9l3 3l-3 3 M2 12h20 M12 2v20',
+    stop: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M10 10l4 4 M14 10l-4 4'
   };
   var VTEXT = { pass: '--ljr-5-text', below_target: '--ljr-3-text', unverified: '--ljr-6-text', fail: '--ljr-2-text' };
   var BANDVAR = { red: '--ljr-2', orange: '--ljr-3', yellow: '--ljr-4', green: '--ljr-5', blue: '--ljr-6', purple: '--ljr-7', white: '--line', black: '--ink' };
@@ -1359,15 +1362,19 @@
     var why = setupWhy(v, what);
     return '<button type="button" class="bb-f" ' + attr + '="' + val + '"' + (why ? ' disabled title="' + v.esc(why) + '"' : '') + '>' + text + '</button>';
   }
+  function setupIcon(v, attr, val, label, icon, what) {
+    var why = setupWhy(v, what);
+    return '<button type="button" class="bb-f bb-ib" ' + attr + '="' + val + '" aria-label="' + label + '" title="' + v.esc(why || label) + '"' + (why ? ' disabled' : '') + '>' + ic(icon, 18) + '</button>';
+  }
   function setupAdd(v, what, parent) {
     var why = setupWhy(v, what), open = state.sys && state.sys.add && state.sys.what === what && state.sys.at === parent;
     return '<div class="bb-sys-add">' + (open ? setupForm(v, what, null, parent) : setupBtn(v, 'data-bb-sys-add', v.esc(what + ':' + parent), 'Add ' + SETUP_WORD[what], what) + (why ? ' <span class="bb-pts">' + v.esc(why) + '</span>' : ''))
       + msgHtml('sys:' + what + ':' + parent) + '</div>';
   }
   function setupAmend(v, what, id) {
-    return '<span class="bb-sys-btns">' + setupBtn(v, 'data-bb-sys-amend', v.esc(what + ':' + id), 'Amend', what)
-      + (what === 'check' ? ' ' + setupBtn(v, 'data-bb-sys-move', v.esc(what + ':' + id), 'Move', what) : '')
-      + (what === 'scheme' ? '' : ' ' + setupBtn(v, 'data-bb-sys-end', v.esc(what + ':' + id), 'End', what)) + '</span>';
+    return '<span class="bb-sys-btns">' + setupIcon(v, 'data-bb-sys-amend', v.esc(what + ':' + id), 'Amend', ICON.edit, what)
+      + (what === 'check' ? setupIcon(v, 'data-bb-sys-move', v.esc(what + ':' + id), 'Move', ICON.move, what) : '')
+      + (what === 'scheme' ? '' : setupIcon(v, 'data-bb-sys-end', v.esc(what + ':' + id), 'End', ICON.stop, what)) + '</span>';
   }
   /** The open Amend form for this row, if any. */
   function setupAmendForm(v, what, row) {
@@ -2029,6 +2036,9 @@
       + '.bb-dsub{color:var(--muted);font-size:var(--fs-small);font-weight:400}'
       + '.bb-dscore{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:500;margin-top:4px}'
       + '.bb-nav .bb-pn{gap:4px}}',
+    /* My system: Amend, Move and End are round icon buttons on one row, 8px apart; every row has the same height and gap above it */
+    '@media screen{.bb-sys-btns{display:inline-flex;flex-wrap:nowrap;gap:8px;flex:none}#main #bbRoot .bb-ib{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}'
+      + '.bb-sys-ans{margin-top:4px}.bb-sys-ans li{min-height:52px;padding:4px 0;flex-wrap:nowrap}.bb-sys-ans li>span:first-child{min-width:0;overflow-wrap:anywhere}.bb-sys-row{margin:8px 0;min-height:52px;align-items:center}.bb-line[data-bb-sys-check]{flex-wrap:nowrap;align-items:center;min-height:52px}.bb-line[data-bb-sys-check]>.bb-l{flex:1 1 auto;min-width:0}}',
     /* 4 Dec 2026, Calendar: the due lists by dog, the dog's name at the heading size. Screen only. */
     '@media screen{.bb-calsec{margin:0 0 12px}.bb-calgrp{margin:8px 0 0}.bb-caldog{margin:8px 0;font-size:var(--fs-head);font-weight:600}.bb-calsum{margin:0 0 8px}}',
     /* the five tabs, fixed at the bottom of Breed Better, directly above the house bar; the page pads so nothing hides under them */
