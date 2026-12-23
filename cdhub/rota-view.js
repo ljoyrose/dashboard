@@ -227,11 +227,25 @@
       if (typeof f === 'string') { S.msg = f; var m = main.querySelector('[data-rota-msg]'); if (m) m.textContent = f; return; }
       if (kind !== 'leave') { saveAll(v, DUTY, 'duty_assignment', [f]); return; }
       var parts = R.splitByYear(f.from_date, f.to_date, f.hours, ctx(v).rules);
+      var offs = f.leave_type === 'sick' ? sickOffRows(f.person_id, f.from_date, f.to_date, ctx(v)) : [];
       saveAll(v, LEAVE, 'leave', parts.map(function (p) {
         return { person_id: f.person_id, leave_type: f.leave_type, from_date: p.from_date, to_date: p.to_date, hours: String(p.hours), note: f.note, status: f.status };
-      }));
+      })).then(function () { if (offs.length && S.msg === 'Saved') saveAll(v, DUTY, 'duty_assignment', offs); });
     });
   }
 
-  return { FILES: FILES, page: page, bind: bind, people: people, managers: managers, setupGaps: setupGaps, formFields: formFields, _state: S };
+  /** One-day off rows for each shift the person is planned on from..to (at most 62 days): staff phones read
+      duty_assignment but not sick rows, so a sick day shows there as Off with no reason. */
+  function sickOffRows(personId, from, to, c) {
+    var out = [], d = from, end = to || from, n = 0;
+    while (d <= end && n++ < 62) {
+      R.SHIFTS.forEach(function (s) {
+        if (R.onShift(d, s, c).planned.indexOf(personId) >= 0) out.push({ shift_code: s, person_id: personId, on_date: d, status: 'off' });
+      });
+      d = R.addDays(d, 1);
+    }
+    return out;
+  }
+
+  return { FILES: FILES, page: page, bind: bind, people: people, managers: managers, setupGaps: setupGaps, formFields: formFields, sickOffRows: sickOffRows, _state: S };
 }));

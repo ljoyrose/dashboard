@@ -102,3 +102,16 @@ test('with no staff codes yet there is no form, so no empty Person box', () => {
   assert.doesNotMatch(html, /data-rota-form=/);
   assert.match(V.page(view()), /data-rota-form="leave"/);
 });
+
+test('sickness also gives one-day off rows for each planned shift, so the staff phone shows Off', () => {
+  const duties = [
+    { id: 'd1', shift_code: 'DAY', person_id: 'sc-stf001', dow: '1', status: 'on' },
+    { id: 'd2', shift_code: 'OVERNIGHT', person_id: 'sc-stf001', dow: '2', status: 'on' },
+    { id: 'd3', shift_code: 'DAY', person_id: 'sc-mgr001', dow: '1', status: 'on' }
+  ];
+  const rows = V.sickOffRows('sc-stf001', '2026-12-21', '2026-12-23', { rules: [], duties, leave: [] });
+  assert.deepEqual(rows, [
+    { shift_code: 'DAY', person_id: 'sc-stf001', on_date: '2026-12-21', status: 'off' },
+    { shift_code: 'OVERNIGHT', person_id: 'sc-stf001', on_date: '2026-12-22', status: 'off' }
+  ]);
+});
