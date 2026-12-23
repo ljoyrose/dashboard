@@ -1,4 +1,4 @@
-// THE WAITING CARD HAS NO FOLD (21 Dec 2026). A page that waits for its lazy parts (Dogs: Breed Better, enquiries, the job
+// THE WAITING CARD HAS NO FOLD. A page that waits for its lazy parts (Dogs: Breed Better, enquiries, the job
 // calendar, the SOC line) first draws a waiting card headed with the page's name, then the page itself. The waiting card
 // had its own fold button, gone a moment later: a fold pressed then did nothing, and checks that found it raced the redraw
 // (the fold check's "Fold Dogs" was that card's, and failed on busy test runs). Now the waiting card has no fold.
