@@ -3182,5 +3182,41 @@
  {
   "title": "a waiting photo is sent and linked as soon as its reading is typed on the Round, with no select and no wait @regression",
   "ref": 1629
+ },
+ {
+  "title": "the hub keeps the last 400 days and undated rows; the manifest count is the whole file @regression",
+  "ref": 1630
+ },
+ {
+  "title": "the window parser gives the same rows as the plain parser for the days it keeps @regression",
+  "ref": 1630
+ },
+ {
+  "title": "Today and The round on today read the file once; Yearly print and an older Round date read the older rows first @regression",
+  "ref": 1630
+ },
+ {
+  "title": "older readings that cannot be read say so, and Try again reads them @regression",
+  "ref": 1630
+ },
+ {
+  "title": "the data checks cover the window; Check all years reads older rows and checks them too @regression",
+  "ref": 1630
+ },
+ {
+  "title": "the copy kept on the device holds the window only, after older rows were read @regression",
+  "ref": 1630
+ },
+ {
+  "title": "Temperature history holds the year on screen; another year button reads that year, with every year offered @regression",
+  "ref": 1630
+ },
+ {
+  "title": "hub with ${n} readings: first screen under ${first / 1000} s and memory under ${heap} MB, also when opened again from the copy @regression",
+  "ref": 1630
+ },
+ {
+  "title": "Temperature history with ${n} readings: open under ${open / 1000} s and memory under ${heap} MB @regression",
+  "ref": 1630
  }
 ]
