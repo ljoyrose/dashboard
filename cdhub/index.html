@@ -5812,11 +5812,12 @@ function pageAreas(){
  var N=all.length;
  function cbtn(go,n,lab,on){ return '<button type="button" data-go="'+go+'" aria-pressed="'+String(!!on)+'"><b>'+n+'</b>'+lab+'</button>'; }
  var focusLab=filt==='nom2'?'m\u00b2 unconfirmed':filt==='nomode'?'need a mode':filt==='occ'?'occupied':(filt&&!AFILT[filt]?(shown[0]?shown[0].code:'Room not found'):'');
+ var scanB='<button type="button" class="btn quiet" data-hub-scan aria-expanded="false">Scan</button>', oneRoom=filt&&!AFILT[filt];   /* Scan (area-walk.js) */
  var h='<h2>Areas</h2>'
- +(focusLab?'<p class="filt" data-focus="room">'+esc(focusLab)+' <a href="#/areas">All cabins</a></p>':'')
+ +(focusLab?'<p class="filt" data-focus="room">'+esc(focusLab)+' <a href="#/areas">All cabins</a>'+(oneRoom?' '+scanB:'')+'</p>':'')
  +(filt?'':'<div class="afind" role="search"><label class="sbox srch"><svg class="ti" aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-find-dog list="afind-dogs" aria-label="Find a dog" placeholder="Find a dog" autocomplete="off"></label>'
   +'<datalist id="afind-dogs">'+dogsInCabins(all,date).map(function(x){ return '<option value="'+esc(x.name)+'"></option>'; }).join('')+'</datalist>'
-  +'<span class="mut" data-find-dog-msg role="status" aria-live="polite"></span></div>')
+  +scanB+'<span class="mut" data-find-dog-msg role="status" aria-live="polite"></span></div>')
  +'<div class="countline" role="group">'
  +cbtn('areas/cabins',N,'cabins',!filt||filt==='cabins')
  +cbtn('areas/nom2',noM2.length,'m\u00b2 unconfirmed',filt==='nom2')

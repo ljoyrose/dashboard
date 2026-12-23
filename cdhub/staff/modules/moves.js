@@ -1,5 +1,6 @@
 /*!
- * Scan and move: a room sign, then each card; each scan adds one BLD-occupancy row. The room is kept between scans.
+ * Scan: a dog card opens the dog. After a room sign, "Filling this room" on makes each dog scan move the dog there
+ * (one BLD-occupancy row, with Undo); off, a dog listed in another room asks first. The room is kept between scans.
  * The QR holds only a random id; BLD-qr_tag says what it means.
  */
 (function () {
@@ -86,8 +87,9 @@
 
       function drawHome() {
         var room = getRoom();
-        host.appendChild(h('h2', { text: room ? 'Filling ' + room.label : 'Scan a room sign' }));
-        host.appendChild(h('p', { class: 'sub', text: room ? 'Scan each dog card with your camera. Each scan saves one move.' : 'Point your phone camera at a room sign, then at each dog card.' }));
+        var filling = room && room.fill;
+        host.appendChild(h('h2', { text: filling ? 'Filling ' + room.label : 'Scan a room sign' }));
+        host.appendChild(h('p', { class: 'sub', text: filling ? 'Each scan moves the ' + one + ' to ' + room.label + '.' : 'Point your device camera at a room sign, then at each ' + one + ' card.' }));
         if (room) host.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Finished this room', onclick: function () { setRoom(null); c.go('home'); } }));
         if (!tags.ok) host.appendChild(say('QR codes are not switched on yet: ' + (tags.message || ''), 'warn'));
         if (window.BLDScan) host._bldScanStop = BLDScan.mount(host, c);
@@ -110,11 +112,18 @@
         var a = area(areaId);
         if (!a) { host.appendChild(say('That room is not in the room list.', 'bad')); return; }
         if (a.dogs === false) { host.appendChild(say(a.label + ': ' + many + ' are not placed here.', 'bad')); return; }   // a room.no_dogs row (e.g. a corridor)
-        var prev = getRoom(), added = prev && prev.areaId === areaId ? prev.added || [] : [];
-        setRoom({ areaId: areaId, label: a.label, at: Date.now(), added: added });
+        var prev = getRoom(), same = prev && prev.areaId === areaId, added = same ? prev.added || [] : [];
+        var room = { areaId: areaId, label: a.label, at: Date.now(), added: added, fill: !!(same && prev.fill) };   // another room starts off
+        setRoom(room);
         var ids = inRoom(areaId, added), r = checkRoom(areaId, ids);
         host.appendChild(h('h2', { text: a.label }));
-        host.appendChild(h('p', { class: 'sub', text: 'Now scan each dog card with your camera. ' + capLine(r) }));
+        var sub = h('p', { class: 'sub' });
+        function subLine() { sub.textContent = (room.fill ? 'Each scan moves the ' + one + ' here. ' : 'Scan a ' + one + ' card to open it. ') + capLine(r); }
+        subLine();
+        host.appendChild(h('button', { class: 'btn quiet', type: 'button', role: 'switch', 'aria-checked': String(room.fill), text: 'Filling this room', onclick: function (e) {
+          room.fill = !room.fill; room.at = Date.now(); setRoom(room); e.currentTarget.setAttribute('aria-checked', String(room.fill)); subLine();
+        } }));
+        host.appendChild(sub);
         if (r.status === 'over') host.appendChild(say('This room is already over its limit.', 'bad'));
         var msg = say('');
         var flaps = {};   // the two flap buttons: the lit one moves only when a save has landed
@@ -181,24 +190,61 @@
         } }));
       }
 
-      function outcome(results) {
+      function outcome(results, room) {
         results.forEach(function (x) {
           var res = x.res, ok = res.ok;
           /* kept on this device for later is not "Not saved" (20 Dec 2026): it says when it goes; "sent for approval" only on the script's queued */
           if (!ok && res.kept) { host.appendChild(say(labelOf(x.id) + ': not sent yet. Will send ' + (res.signIn ? 'after sign-in.' : res.code === 'SAVE_OFF' || res.code === 'TABLE_OFF' ? 'when saving is on.' : 'when online.'))); return; }
-          host.appendChild(say(ok ? labelOf(x.id) + (res.status === 'queued' ? ': sent for approval.' : ': moved. ' + BLDDone.by(res)) : labelOf(x.id) + ': Not saved: ' + (res.message || 'try again.') + (res.fields ? ' ' + Object.keys(res.fields).map(function (k) { return res.fields[k]; }).join(' ') : ''), ok ? 'good' : 'bad'));
+          host.appendChild(say(ok ? labelOf(x.id) + (res.status === 'queued' ? ': sent for approval.' : ': moved' + (room ? ' to ' + room.label : '') + '. ' + BLDDone.by(res)) : labelOf(x.id) + ': Not saved: ' + (res.message || 'try again.') + (res.fields ? ' ' + Object.keys(res.fields).map(function (k) { return res.fields[k]; }).join(' ') : ''), ok ? 'good' : 'bad'));
         });
       }
 
-      function drawDog(id, fromRoom) {
+      /* a dog listed in another room, scanned while not filling: nothing moves until Move to <room> */
+      function listedIn(id, dog, room) {
+        function to(f) { return function () { host.textContent = ''; f(); }; }
+        host.appendChild(h('div', { class: 'card', 'data-listed-in': '1' }, [h('div', { class: 'nm', text: labelOf(id) + ' is not listed in ' + room.label + '.' }), h('p', { class: 'sub', text: 'Listed in ' + dog.areaLabel + '.' }),
+          h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
+            h('button', { class: 'btn', type: 'button', text: 'Move to ' + room.label, onclick: to(function () { drawDog(id, false, true); }) }),
+            h('button', { class: 'btn quiet', type: 'button', text: 'Open card', onclick: to(function () { drawDog(id, true); }) }),
+            h('button', { class: 'btn quiet', type: 'button', text: 'Dismiss', onclick: function () {   // back to the room sign's own address
+              var t = tags.rows.filter(function (x) { return x.kind === 'area' && x.ref_id === room.areaId && String(x.active).toLowerCase() !== 'false'; })[0];
+              if (t) c.go('mv/' + t.tag); else { host.textContent = ''; drawRoom(room.areaId); }
+            } })])]));
+      }
+
+      /** Undo for a scan that moved a dog: a second move back to the room it was in, offered for 10 s; an Undo has no Undo. */
+      function undoMove(id, room, back) {
+        var msg = say(''), btn = h('button', { class: 'btn quiet', type: 'button', 'data-scan-undo': '1', text: 'Undo', onclick: function () {
+          btn.remove(); msg.className = 'msg'; msg.textContent = 'Saving...';
+          var row = { id: 'local-' + Date.now() + '-' + id, subject_id: id, area_id: back.areaId, moved_in: today };
+          var put = c.noteMove ? c.noteMove(row) : function () {};
+          c.save.submit('occupancy', { subject_id: id, area_id: back.areaId }, { requestId: c.save.newRequestId() }).then(function (res) {
+            if (res.ok) { room.added = (room.added || []).filter(function (x) { return x !== id; }); setRoom(room); }
+            else { put(); if (btn._live) msg.before(btn); }   // refused: the dog stays here and Undo comes back while its time lasts
+            msg.className = 'msg ' + (res.ok ? 'good' : 'bad');
+            msg.textContent = res.ok ? labelOf(id) + (res.status === 'queued' ? ': sent for approval.' : ': back in ' + back.label + '.') : labelOf(id) + ': Not saved: ' + (res.message || 'try again.');
+            if (host._lastLine) host._lastLine();
+          });
+        } });
+        btn._live = true; setTimeout(function () { btn._live = false; btn.remove(); }, 10000);
+        host.appendChild(btn); host.appendChild(msg);
+      }
+
+      function drawDog(id, fromRoom, moveNow) {
         var dog = d.dogs.filter(function (x) { return x.id === id; })[0], room = fromRoom ? null : getRoom();
+        if (room && dog && !moveNow && !room.fill && dog.known && dog.areaId !== room.areaId && (room.added || []).indexOf(id) < 0) { listedIn(id, dog, room); return; }
         host.appendChild(h('h2', { text: labelOf(id) }));
         var last = h('p', { class: 'sub', 'data-last-room': '1' });
         function lastLine() { var now = d.dogs.filter(function (x) { return x.id === id; })[0]; last.textContent = now ? (now.known ? 'Last recorded in ' + now.areaLabel : 'Room not recorded yet') : 'Not on the list of ' + many + ' on site.'; }
-        lastLine(); host.appendChild(last);
+        lastLine(); host.appendChild(last); host._lastLine = lastLine;
         if (room && dog) {
+          var back = dog.known ? { areaId: dog.areaId, label: dog.areaLabel } : null;
           if (dog.areaId === room.areaId || (room.added || []).indexOf(id) >= 0) host.appendChild(say('Already recorded in ' + room.label + '.', 'good'));
-          else moveOrWarn([id], room, function (results, r) { lastLine(); outcome(results); host.appendChild(h('p', { class: 'sub', text: capLine(r) })); });
+          else if (room.fill || moveNow) moveOrWarn([id], room, function (results, r) {
+            lastLine(); outcome(results, room); host.appendChild(h('p', { class: 'sub', text: capLine(r) }));
+            var res = results[0] && results[0].res;
+            if (back && res && res.ok && res.status !== 'queued') undoMove(id, room, back);
+          });
         } else if (!fromRoom) host.appendChild(say('Scan a room sign first to move this ' + one + '.', 'warn'));
         if (dog) host.appendChild(removeBox(id));
       }
@@ -239,7 +285,7 @@
         if (!moving.length) { host.appendChild(say('Already recorded in ' + room.label + '.', 'good')); return; }
         host.appendChild(h('button', { class: 'btn', type: 'button', text: 'Move ' + moving.length + ' to ' + room.label, onclick: function (e) {
           e.target.disabled = true;
-          moveOrWarn(moving, room, function (results, r) { outcome(results); host.appendChild(h('p', { class: 'sub', text: capLine(r) })); });
+          moveOrWarn(moving, room, function (results, r) { outcome(results, room); host.appendChild(h('p', { class: 'sub', text: capLine(r) })); });
         } }));
       }
     }
