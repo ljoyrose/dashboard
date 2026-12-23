@@ -115,3 +115,16 @@ test('sickness also gives one-day off rows for each planned shift, so the staff 
     { shift_code: 'OVERNIGHT', person_id: 'sc-stf001', on_date: '2026-12-22', status: 'off' }
   ]);
 });
+
+test('the hub grid names a sick person as sick on their planned shift', () => {
+  V._state.week = '';
+  const T = {
+    'BLD-duty_assignment.csv': [
+      { id: 'd1', shift_code: 'DAY', person_id: 'sc-stf001', dow: '2', status: 'on' },
+      { id: 'd2', shift_code: 'DAY', person_id: 'sc-stf001', on_date: '2026-12-22', status: 'off' }
+    ],
+    'BLD-leave.csv': [{ id: 'l1', person_id: 'sc-stf001', leave_type: 'sick', from_date: '2026-12-22', to_date: '2026-12-22', hours: '9', status: 'approved' }]
+  };
+  const html = V.page(view(T));
+  assert.match(html, /<th scope="row">Tue 22 Dec<\/th><td><span class="mut">Staff C sick<\/span><\/td>/);
+});

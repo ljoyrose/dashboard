@@ -112,7 +112,7 @@
     for (var i = 0; i < 7; i++) {
       var d = R.addDays(mon, i), day = R.onShift(d, 'DAY', c), night = R.onShift(d, 'OVERNIGHT', c);
       var cell = function (on) {
-        return on.people.map(who).join(', ') + (on.away.length ? (on.people.length ? ' \u00b7 ' : '') + '<span class="mut">' + on.away.map(function (a) { return who(a.person_id) + ' away'; }).join(', ') + '</span>' : '')
+        return on.people.map(who).join(', ') + (on.away.length ? (on.people.length ? ' \u00b7 ' : '') + '<span class="mut">' + on.away.map(function (a) { return who(a.person_id) + (a.leave_type === 'sick' ? ' sick' : ' away'); }).join(', ') + '</span>' : '')
           || '<span class="mut">no one</span>';
       };
       h.push('<tr' + (d === v.today ? ' aria-current="date"' : '') + '><th scope="row">' + esc(short(d)) + '</th><td>' + cell(day) + '</td><td>' + cell(night) + '</td></tr>');

@@ -165,7 +165,8 @@
     });
     duties.forEach(function (r) {
       if (r.shift_code !== shift || r.on_date !== d) return;
-      if (r.status === 'off') drop(r.person_id); else add(r.person_id);
+      if (r.status !== 'off') add(r.person_id);
+      else if (!awayOn(r.person_id, d, ctx.leave)) drop(r.person_id);   // off for a leave row this reader can see: kept, listed as away
     });
     var planned = order.filter(function (id) { return set[id]; }), people = [], away = [];
     planned.forEach(function (id) {
