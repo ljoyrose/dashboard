@@ -162,7 +162,7 @@ function sinkVaccination_(req) {
     // "next dose not needed" is its own dated row, event_kind next_dose_not_needed, for
     // this product from given_on (the day it was marked). The dose rows stay as they are; nothing is hidden.
     var kind = String(f.event_kind || '').trim() || 'vaccination';
-    if (kind !== 'vaccination' && kind !== 'next_dose_not_needed') throw err_('INVALID', 'Please check the highlighted fields.', { fields: { event_kind: 'A dose given, or next dose not needed.' } });
+    if (kind !== 'vaccination' && kind !== 'next_dose_not_needed') throw err_('INVALID', 'Please check the highlighted fields.', { fields: { event_kind: 'Dose given, or next dose not needed.' } });
     // the due date a "not needed" covers (optional): next_due_on_card, as a real date
     var covers_due = kind === 'vaccination' ? '' : String(f.next_due_on_card || '').trim();
     if (covers_due && !isRealDate_(covers_due)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { next_due_on_card: 'Use a real date as YYYY-MM-DD.' } });

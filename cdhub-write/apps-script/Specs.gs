@@ -281,11 +281,11 @@ var TABLES = {
       var undo = /^([a-z0-9_\-]{1,40})\.needed$/i.exec(String(row.need_type || ''));
       if (undo) {
         var was = lookups && lookups.requirement_need ? lookups.requirement_need[row.note_for_id] : undefined;
-        if (!row.note_for_id) errors.note_for_id = 'Say which "not needed" this undoes.';
-        else if (lookups && lookups.requirement_need && String(was || '').toLowerCase() !== undo[1].toLowerCase() + '.not_needed') errors.note_for_id = 'Only a "not needed" of the same kind can be undone this way.';
+        if (!row.note_for_id) errors.note_for_id = 'Say which Not needed to undo.';
+        else if (lookups && lookups.requirement_need && String(was || '').toLowerCase() !== undo[1].toLowerCase() + '.not_needed') errors.note_for_id = 'Only a Not needed of the same kind can be undone.';
         else if (lookups && lookups.requirement_table && lookups.requirement_target &&
-          (lkVal_(lookups.requirement_table[row.note_for_id]) !== String(row.target_table || '') || lkVal_(lookups.requirement_target[row.note_for_id]) !== String(row.target_id || ''))) errors.note_for_id = 'That "not needed" is for something else.';   // Bugbot on #1458
-      } else if (row.note_for_id && !errors.note_for_id) errors.note_for_id = 'Only an Undo (needed) row points at another row.';
+          (lkVal_(lookups.requirement_table[row.note_for_id]) !== String(row.target_table || '') || lkVal_(lookups.requirement_target[row.note_for_id]) !== String(row.target_id || ''))) errors.note_for_id = 'That Not needed is for another item.';   // Bugbot on #1458
+      } else if (row.note_for_id && !errors.note_for_id) errors.note_for_id = 'Only an Undo can point at another record.';
     }
   },
 
@@ -583,12 +583,12 @@ var TABLES = {
       // Undo of "not needed": a new row, outcome needed, whose note_for_id is the not_needed row. Owner and staff.
       if (row.outcome === 'needed') {
         var was = lookups && lookups.check_log_outcome ? lookups.check_log_outcome[row.note_for_id] : undefined;
-        if (!row.note_for_id) errors.note_for_id = 'Say which "not needed" this undoes.';
-        else if (lookups && lookups.check_log_outcome && was !== 'not_needed') errors.note_for_id = 'Only a "not needed" can be undone this way.';
+        if (!row.note_for_id) errors.note_for_id = 'Say which Not needed to undo.';
+        else if (lookups && lookups.check_log_outcome && was !== 'not_needed') errors.note_for_id = 'Only a Not needed can be undone.';
         else if (lookups && lookups.check_log_job && ['job', 'area', 'dog', 'litter', 'thing'].some(function (n, i) {
           var col = ['check_type_id', 'area_id', 'subject_id', 'litter_id', 'item_id'][i], set = lookups['check_log_' + n];
           return set && lkVal_(set[row.note_for_id]) !== String(row[col] || '');
-        })) errors.note_for_id = 'That "not needed" is for another job.';
+        })) errors.note_for_id = 'That Not needed is for another job.';
       } else if (row.outcome === 'note') {
         if (row.note === '' && !errors.note) errors.note = 'Type the note.';
         var target = lookups && lookups.check_log_outcome ? lookups.check_log_outcome[row.note_for_id] : undefined;

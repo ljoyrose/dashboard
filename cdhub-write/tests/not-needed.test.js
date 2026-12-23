@@ -196,7 +196,7 @@ test('@regression requirement Undo: staff add <thing>.needed naming the not_need
   const rows = recs(env, 'BLD-requirement.csv');
   assert.equal(JSON.stringify(rows.map((r) => [r.need_type, r.note_for_id, r.to_date])), JSON.stringify([['work.not_needed', '', ''], ['work.needed', nn.result.id, '']]));
   // refused: no pointer; a pointer at a row that is not a not_needed of the same kind; a pointer on any other row
-  assert.match(add(env.codes.staff, { need_type: 'work.needed', from_date: '2026-11-13' }).fields.note_for_id, /which "not needed"/);
+  assert.match(add(env.codes.staff, { need_type: 'work.needed', from_date: '2026-11-13' }).fields.note_for_id, /Say which Not needed/);
   const other = add(env.codes.staff, { need_type: 'test.not_needed', from_date: '2026-11-13' });
   assert.match(add(env.codes.staff, { need_type: 'work.needed', note_for_id: other.result.id, from_date: '2026-11-14' }).fields.note_for_id, /same kind/);
   assert.match(add(env.codes.owner, { need_type: 'room.in_use', note_for_id: nn.result.id, from_date: '2026-11-14' }).fields.note_for_id, /Only an Undo/);
@@ -270,8 +270,8 @@ test('@regression a need-row Undo must name the not_needed row of the same targe
   const nn = add({ need_type: 'work.not_needed' });
   const bad = add({ need_type: 'work.needed', target_id: 'cty-y', note_for_id: nn.result.id, from_date: '2026-11-12' });
   assert.equal(bad.ok, false);
-  assert.match(bad.fields.note_for_id, /something else/);
-  assert.match(add({ need_type: 'work.needed', target_table: 'items', note_for_id: nn.result.id, from_date: '2026-11-12' }).fields.note_for_id, /something else/);
+  assert.match(bad.fields.note_for_id, /another item/);
+  assert.match(add({ need_type: 'work.needed', target_table: 'items', note_for_id: nn.result.id, from_date: '2026-11-12' }).fields.note_for_id, /another item/);
   assert.equal(add({ need_type: 'work.needed', note_for_id: nn.result.id, from_date: '2026-11-12' }).ok, true);
 });
 
