@@ -3230,5 +3230,17 @@
  {
   "title": "a box round no display is not read and changes nothing; another box can be drawn @regression",
   "ref": 1631
+ },
+ {
+  "title": "the photo reader runs in a worker, so the page is not held while a photo is read @regression",
+  "ref": 1633
+ },
+ {
+  "title": "Select the display is offered at once, and a box read during the search fills min and max; the search then changes nothing @regression",
+  "ref": 1633
+ },
+ {
+  "title": "setting on: Save pressed while the chosen photo is still being read keeps the photo and the numbers as typed @regression",
+  "ref": 1633
  }
 ]
