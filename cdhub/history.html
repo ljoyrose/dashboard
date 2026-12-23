@@ -1022,6 +1022,7 @@ function missDownload(){
 }
 /* Save as PDF: the browser's print, with only the report on the page and its name as the file name. */
 function repPrint(){
+  if(YEAR_P){ var w=el('repSay'); if(w) w.textContent='Getting older readings\u2026'; YEAR_P.then(function(ok){ if(ok!==false) repPrint(); }); return; }
   var old=document.title;
   document.title='Room temperatures '+MONTHS[REP.m]+' '+REP.y+' '+(REP.u==='all'?'all rooms':unitName(REP.u));
   var say=el('repSay'); if(say) say.textContent='The print window is open: choose Save as PDF as the printer.';
@@ -1194,7 +1195,10 @@ function setYear(y){
   if(REP.y!==null&&REP.y!==y){ var mm=ds(y,REP.m,1)>TODAY_STR?+TODAY_STR.slice(5,7)-1:REP.m; REP.y=y; REP.m=mm; var r=el('view-r'); if(r){ r.innerHTML=buildReport(); evLoad(r); } }
   closeDrill();
 }
-async function yearRead(y){
+/* YEAR_P: the year read in progress; Save as PDF waits for it, so it never prints the year before */
+var YEAR_P=null;
+function yearRead(y){ var p=yearReadRun(y); YEAR_P=p; p.then(function(){ if(YEAR_P===p) YEAR_P=null; }); return p; }
+async function yearReadRun(y){
   var v=el('main'); if(v){ var w=document.createElement('p'); w.className='mut'; w.setAttribute('role','status'); w.setAttribute('data-old-wait',''); w.textContent='Getting older readings\u2026'; v.insertBefore(w,v.firstChild); }
   try{ await loadAreaData(); RD_YEAR=y; }
   catch(e){ if(v){ var p=v.querySelector('[data-old-wait]'); if(p){ p.removeAttribute('data-old-wait'); p.setAttribute('data-old-fail',''); p.className=''; p.innerHTML='Older readings could not be read. <button class="btn" type="button" onclick="yearRead('+y+')">Try again</button>'; } } return false; }
