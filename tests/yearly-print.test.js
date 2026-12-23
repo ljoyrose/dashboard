@@ -452,3 +452,23 @@ test('no missed day before the check started, none for a subject with no kind on
   assert.equal(reg.some((k) => k.startsWith('2026-05-0') && k.includes('Type late') && k < '2026-05-10'), false);
   assert.equal(reg.some((k) => k.includes('Type adult') && k.endsWith('|s-k')), false);
 });
+
+test('the room temperatures CSV lists a corrected reading once, with the corrected numbers', () => {
+  const c = ctx({ tables: { 'BLD-area_reading.csv': [
+    { id: 'r1', area_id: 'a1', min_c: '10.0', max_c: '19.0', period_start: '2026-02-02T08:00:00Z' },
+    { id: 'r2', area_id: 'a1', min_c: '10.0', max_c: '19.3', period_start: '2026-02-02T08:00:00Z', corrects_id: 'r1' }] } });
+  const csv = Y.toCsv({ period: 'month', year: 2026, month: 1, ids: ['area_reading'], today: TODAY }, c);
+  assert.ok(csv.includes('19.3'));
+  assert.ok(!csv.includes('10.0\u201319.0'));
+  assert.equal(csv.split(/\r?\n/).filter((l) => l.includes('Cabin A')).length, 1);
+});
+
+test('the CSV keeps a correction saved with no period_start on its original day', () => {
+  const c = ctx({ tables: { 'BLD-area_reading.csv': [
+    { id: 'r1', area_id: 'a1', min_c: '10.0', max_c: '19.0', period_start: '2026-01-02T08:00:00Z', taken_at: '2026-01-02T08:05:00Z' },
+    { id: 'r2', area_id: 'a1', min_c: '10.0', max_c: '19.3', taken_at: '2026-02-03T09:00:00Z', corrects_id: 'r1' }] } });
+  const jan = Y.toCsv({ period: 'month', year: 2026, month: 0, ids: ['area_reading'], today: TODAY }, c);
+  assert.ok(jan.includes('19.3'));
+  const feb = Y.toCsv({ period: 'month', year: 2026, month: 1, ids: ['area_reading'], today: TODAY }, c);
+  assert.ok(!feb.includes('19.3'));
+});

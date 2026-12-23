@@ -615,7 +615,15 @@
     else if (id === 'inspection') rows = rowsOf(ctx, 'BLD-inspection.csv');
     else if (id === 'deviation') rows = rowsOf(ctx, 'BLD-deviation.csv');
     else if (id === 'verification') rows = rowsOf(ctx, 'BLD-verification.csv');
-    else if (id === 'area_reading') rows = rowsOf(ctx, 'BLD-area_reading.csv');
+    else if (id === 'area_reading') {   // a corrected reading is left out; its correction takes its slot
+      var gone = {}, byId = {}, all = rowsOf(ctx, 'BLD-area_reading.csv');
+      all.forEach(function (r) { byId[str(r.id)] = r; if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
+      rows = all.filter(function (r) { return !gone[str(r.id)]; }).map(function (r) {
+        var o = r, k = 0;
+        while (!str(o.period_start) && str(o.corrects_id) && byId[str(o.corrects_id)] && k++ < 20) o = byId[str(o.corrects_id)];
+        return o === r || !str(o.period_start) ? r : Object.assign({}, r, { period_start: o.period_start });
+      });
+    }
     else if (id === 'outdoor_temp') rows = rowsOf(ctx, 'BLD-outdoor_temp.csv');
     else if (id === 'occupancy') rows = rowsOf(ctx, 'BLD-occupancy.csv');
     else if (id === 'stock_level') rows = rowsOf(ctx, 'BLD-stock_level.csv');
