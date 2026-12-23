@@ -579,3 +579,24 @@ test.describe('Breed 7 row spacing and type at phone, tablet and desktop', () =>
     });
   }
 });
+
+test.describe('Breed Better check lines', () => {
+  test.use({ viewport: { width: 390, height: 900 } });
+  test('every check line keeps its round status icon and its Open button in the same column', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-13T10:00:00Z'));
+    await page.goto('cdhub/#/breed/score.sub-test-dog-1');
+    await signIn(page);
+    await expect(root(page)).toContainText('Section A');
+    await page.evaluate(() => document.querySelectorAll('#bbRoot details.bb-band').forEach((d) => { d.open = true; }));
+    const geo = await page.evaluate(() => Array.from(document.querySelectorAll('#bbRoot .bb-line[data-bb-crit]')).filter((e) => e.getClientRects().length).map((e) => {
+      const b = e.querySelector('.bb-ib'), m = e.querySelector('.bb-mk'), r = e.getBoundingClientRect();
+      return { right: b ? Math.round(r.right - b.getBoundingClientRect().right) : null, w: b ? Math.round(b.getBoundingClientRect().width) : 0, mk: Math.round(m.getBoundingClientRect().left - r.left), mkw: Math.round(m.getBoundingClientRect().width) };
+    }));
+    expect(geo.length).toBeGreaterThan(3);
+    const withBtn = geo.filter((g) => g.right !== null);
+    expect(new Set(withBtn.map((g) => g.right)).size).toBe(1);
+    expect(withBtn.every((g) => g.w >= 44)).toBe(true);
+    expect(new Set(geo.map((g) => g.mk)).size).toBe(1);
+    expect(geo.every((g) => g.mkw === 28)).toBe(true);
+  });
+});

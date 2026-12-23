@@ -278,7 +278,8 @@
     dna: 'M14.8 14.8a4 4 0 1 0 -5.6 -5.6a4 4 0 0 0 5.6 5.6z M9.2 20.5a4 4 0 1 0 -5.7 -5.7 M14.8 3.5a4 4 0 0 0 5.7 5.7',
     eye: 'M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6',
     mark: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
-    camera: 'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2 M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'
+    camera: 'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2 M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+    edit: 'M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4 M13.5 6.5l4 4'
   };
   var VTEXT = { pass: '--ljr-5-text', below_target: '--ljr-3-text', unverified: '--ljr-6-text', fail: '--ljr-2-text' };
   var BANDVAR = { red: '--ljr-2', orange: '--ljr-3', yellow: '--ljr-4', green: '--ljr-5', blue: '--ljr-6', purple: '--ljr-7', white: '--line', black: '--ink' };
@@ -818,7 +819,7 @@
     else if (l.kind === 'status') res = '<span class="bb-pts">' + esc(plainWord(l.answer_then)) + '</span>';
     else {
       res = l.points === '' ? vpill('unverified', w) : '<span class="bb-pts">' + fmt(l.points) + ' of ' + l.points_max + '</span>';
-      mark = ic(l.points === '' ? ICON.unverified : ICON.pass, 16, 'var(' + (l.points === '' ? VTEXT.unverified : '--muted') + ')');
+      mark = l.points === '' ? ic(ICON.unverified, 16, 'var(' + VTEXT.unverified + ')') : +l.points >= +l.points_max ? ic(ICON.pass, 16, 'var(' + VTEXT.pass + ')') : ic(ICON.pass, 16, 'var(' + VTEXT.below_target + ')');
     }
     var when = l.date_then ? ' · ' + esc(day(l.date_then)) : '';
     if (l.rules_then) when += ' · rules of that date';
@@ -828,15 +829,16 @@
     var why = l.unknown_reason === 'not_accepted' && l.held_then ? esc(cap(plainWord(l.held_then))) + (l.answer_then ? ': ' + esc(plainWord(l.answer_then)) : '') + when
       : l.unknown_reason ? (REASON[l.unknown_reason] || '') + when : (l.answer_then ? 'Recorded: ' + esc(plainWord(l.answer_then)) + when : '');
     if (l.due_date && !l.due) why += ' · due ' + esc(day(l.due_date));
-    res += dueHtml(l);
+    res = '<span class="bb-res">' + res + dueHtml(l) + '</span>';
     var unverified = l.gate_outcome === 'unverified' || (l.kind === 'points' && l.points === '');
     /* Open stays on this page. data-go would be caught by the hub and sent back to the dog list. */
-    var openBtn = l.criterion_id ? ' <button type="button" class="bb-src" data-bb-edit="' + esc(l.criterion_id) + '">Open</button>' : '';
+    var openBtn = l.criterion_id ? '<button type="button" class="bb-src bb-ib" data-bb-edit="' + esc(l.criterion_id) + '" aria-label="Open" title="Open">' + ic(ICON.edit, 18) + '</button>' : '';
     /* the certificate at a glance: View beside Open when this result has one (its own, or the dog's Fit to Breed one) */
     var cert = r && l.evidence_id ? certsOf(v, l, r.subject_id).files.filter(function (f) { return f.url; })[0] : null;
-    if (cert) openBtn += ' <a class="bb-src" data-bb-cert-view' + (cert.fid ? ' data-bb-viewfile="' + esc(cert.fid) + '"' : '') + ' href="' + esc(cert.url) + '" target="_blank" rel="noopener" aria-label="View certificate">' + ic(ICON.eye, 16) + 'View</a>';
-    return '<div class="bb-line" data-bb-crit="' + esc(l.criterion_id) + '"><span class="bb-mk">' + mark + '</span><span class="bb-l">' + (l.kind === 'gate' ? star() : '') + esc(l.label_then) + '</span>' + res
-      + '<span class="bb-why">' + why + openBtn + '</span>'
+    if (cert) openBtn += '<a class="bb-src bb-ib" data-bb-cert-view' + (cert.fid ? ' data-bb-viewfile="' + esc(cert.fid) + '"' : '') + ' href="' + esc(cert.url) + '" target="_blank" rel="noopener" aria-label="View certificate" title="View certificate">' + ic(ICON.eye, 18) + '</a>';
+    var st = unverified ? 'unv' : (l.gate_outcome === 'fail' ? 'bad' : (l.kind === 'points' && +l.points < +l.points_max ? 'part' : 'ok'));
+    return '<div class="bb-line bb-k-' + st + '" data-bb-crit="' + esc(l.criterion_id) + '"><span class="bb-mk">' + mark + '</span><span class="bb-l">' + (l.kind === 'gate' ? star() : '') + esc(l.label_then) + '</span>' + res
+      + '<span class="bb-why">' + why + '</span>' + (openBtn ? '<span class="bb-acts">' + openBtn + '</span>' : '')
       + (unverified ? '<span class="bb-prove">' + esc(toProve(r, l)) + '</span>' : '') + '</div>';
   }
 
@@ -2029,6 +2031,20 @@
       + '.bb-dsub{color:var(--muted);font-size:var(--fs-small);font-weight:400}'
       + '.bb-dscore{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:500;margin-top:4px}'
       + '.bb-nav .bb-pn{gap:4px}}',
+    /* a check line: the status icon, the name and its result, then the record text with its round icon buttons in a fixed column at the right */
+    '#main #bbRoot .bb-line{display:grid;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"mk l res" "mk why acts" "mk prove prove";align-items:center;gap:2px 10px;margin:0 -8px;padding:10px 8px;border-radius:var(--radius);border-top:0}',
+    '#main #bbRoot .bb-line+.bb-line{box-shadow:0 -1px 0 var(--line)}',
+    '#main #bbRoot .bb-line:hover{background:color-mix(in srgb,var(--bb-hc,var(--ink)) 7%,var(--card));box-shadow:none}',
+    '#main #bbRoot .bb-line+.bb-line:hover,#main #bbRoot .bb-line:hover+.bb-line{box-shadow:none}',
+    '#main #bbRoot .bb-line>.bb-mk{grid-area:mk;align-self:start;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);box-sizing:border-box}',
+    '#main #bbRoot .bb-k-ok>.bb-mk{border-color:var(--ljr-5);background:color-mix(in srgb,var(--ljr-5) 12%,transparent)}#main #bbRoot .bb-k-part>.bb-mk{border-color:var(--ljr-3);background:color-mix(in srgb,var(--ljr-3) 12%,transparent)}#main #bbRoot .bb-k-unv>.bb-mk{border-color:var(--ljr-6);background:color-mix(in srgb,var(--ljr-6) 12%,transparent)}#main #bbRoot .bb-k-bad>.bb-mk{border-color:var(--ljr-2);background:color-mix(in srgb,var(--ljr-2) 12%,transparent)}',
+    '#main #bbRoot .bb-line>.bb-l{grid-area:l;flex:none;font-weight:600}',
+    '#main #bbRoot .bb-line>.bb-res{grid-area:res;justify-self:end;display:inline-flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}',
+    '#main #bbRoot .bb-line>.bb-why{grid-area:why;padding:0;color:var(--muted);flex:none}',
+    '#main #bbRoot .bb-line>.bb-acts{grid-area:acts;justify-self:end;display:inline-flex;gap:8px}',
+    '#main #bbRoot .bb-line>.bb-prove{grid-area:prove;padding:0}',
+    '#main #bbRoot .bb-ib{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--bb-hc,var(--ink));background:var(--card);text-decoration:none}',
+    '#main #bbRoot .bb-ib:hover,#main #bbRoot .bb-ib:active,#main #bbRoot .bb-ib:focus-visible{background:var(--bb-hc,var(--ink));color:var(--card);border-color:var(--bb-hc,var(--ink));outline:none}',
     /* 4 Dec 2026, Calendar: the due lists by dog, the dog's name at the heading size. Screen only. */
     '@media screen{.bb-calsec{margin:0 0 12px}.bb-calgrp{margin:8px 0 0}.bb-caldog{margin:8px 0;font-size:var(--fs-head);font-weight:600}.bb-calsum{margin:0 0 8px}}',
     /* the five tabs, fixed at the bottom of Breed Better, directly above the house bar; the page pads so nothing hides under them */
