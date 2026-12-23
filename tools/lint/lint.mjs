@@ -276,7 +276,28 @@ export function ruleWfConcurrency(text, file) {
   return topLevel(lines).some((x) => x.key === 'concurrency') ? [] : [finding('WF-CONCURRENCY', file, 1, 'no top-level concurrency: block')];
 }
 
-export const RULES = [ruleDupId, ruleImgAlt, ruleUnclosed, ruleColour, ruleConsoleLog, ruleTrailingWs, ruleWfPin, ruleWfPerms, ruleWfTimeout, ruleWfConcurrency];
+// ---------- 11. COMMENT-NOTE ----------
+// Comments say what the code does. A dated note, an owner date or an owner decision in a comment is a finding.
+const MON = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
+const NOTE_RES = [
+  new RegExp(`\\bowner(?:'s)?,? \\d{1,2} ${MON}\\b`, 'i'),
+  /\bowner(?:'s)? (?:said|asked|ruled|chose|picked|typed|decided|wanted|agreed|approved)\b/i,
+  new RegExp(`\\b\\d{1,2} ${MON} 20\\d\\d\\b`),
+];
+const COMMENT_RES = { js: /\/\*[\s\S]*?\*\/|(?<![:\w])\/\/[^\n]*/g, html: /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?<![:\w])\/\/[^\n]*/g, css: /\/\*[\s\S]*?\*\//g, yml: /(^|\s)#[^\n]*/g };
+export function ruleCommentNote(text, file) {
+  const e = ext(file), re = COMMENT_RES[e === 'mjs' ? 'js' : e];
+  if (!re) return [];
+  const at = lineIndex(text), out = [];
+  for (const m of text.matchAll(re)) {
+    m[0].split('\n').forEach((l, j) => {
+      if (NOTE_RES.some((r) => r.test(l))) out.push(finding('COMMENT-NOTE', file, at(m.index) + j, 'dated or owner note in a comment: say what the code does'));
+    });
+  }
+  return out;
+}
+
+export const RULES = [ruleDupId, ruleImgAlt, ruleUnclosed, ruleColour, ruleConsoleLog, ruleTrailingWs, ruleWfPin, ruleWfPerms, ruleWfTimeout, ruleWfConcurrency, ruleCommentNote];
 export const lintText = (text, file, ctx) => RULES.flatMap((r) => r(text, file, ctx));
 
 // ---------- repo run ----------
@@ -345,6 +366,12 @@ export function selftest() {
     { name: 'permissions read-all', rule: 'WF-PERMS', file: '.github/workflows/bad.yml', text: 'permissions: read-all\njobs: {}\n', want: 1 },
     { name: 'missing timeout', rule: 'WF-TIMEOUT', file: '.github/workflows/bad.yml', text: badWf, want: 1 },
     { name: 'missing concurrency', rule: 'WF-CONCURRENCY', file: '.github/workflows/bad.yml', text: badWf, want: 1 },
+    { name: 'owner date in a js comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: 'x = 1;   // the owner 12 Nov: show it\n', want: 1 },
+    { name: 'dated note in a block comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: '/* one\n   changed on 3 Dec 2026 */\nx();\n', want: 1 },
+    { name: 'owner decision in an html comment', rule: 'COMMENT-NOTE', file: 'p/index.html', text: '<!-- the owner chose blue -->\n<p>x</p>\n', want: 1 },
+    { name: 'dated note in a workflow comment', rule: 'COMMENT-NOTE', file: '.github/workflows/a.yml', text: 'on: push # since 1 Oct 2026\n', want: 1 },
+    { name: 'date in code, not a comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: 'expect(t).toBe("2 Mar 2026");\n', want: 0 },
+    { name: 'technical comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: '// the owner page reads the sheet; dates are ISO\n', want: 0 },
     { name: 'clean html', rule: '*', file: 'p/index.html', text: cleanHtml, want: 0 },
     { name: 'clean js', rule: '*', file: 'p/a.js', text: cleanJs, want: 0 },
     { name: 'clean workflow', rule: '*', file: '.github/workflows/ok.yml', text: cleanWf, want: 0 },
