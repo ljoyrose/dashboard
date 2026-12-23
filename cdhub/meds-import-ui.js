@@ -193,6 +193,8 @@
       panel = document.createElement('div'); panel.className = 'mip noprint'; panel.setAttribute('data-k', 'meds-import');
       document.body.appendChild(panel); document.addEventListener('keydown', onKey, true);
       panel.addEventListener('click', onClick); panel.addEventListener('change', onChange);
+      // A press on Import keeps the focus in a fix field, so the field's change redraw cannot replace the button mid-press; run() reads typed fixes.
+      panel.addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('[data-mip-go]')) e.preventDefault(); });
     }
     var h = '<div class="mip-in" role="dialog" aria-modal="true" aria-labelledby="mipT"><div class="mip-h"><button type="button" class="btn" data-mip-close aria-label="Close">×</button><h2 id="mipT">Import medicines</h2></div><div class="mip-b">';
     var choose = '<label class="btn">' + (S.parsed || S.pdf ? 'Choose another file' : 'Choose a file (CSV or PDF)') + '<input type="file" class="sr" data-mip-file accept=".csv,text/csv,application/pdf,.pdf"></label>';
@@ -218,11 +220,16 @@
       h += '<div class="mip-box" data-k="mip-proof"><b>Proof for these doses</b><span class="mip-sub">' + esc(S.name) + ' will be kept as proof on each imported dose. Add the vet letter or label photo too:</span>'
         + (S.proof.length ? '<span class="mip-sub" data-k="mip-proof-list">' + S.proof.map(function (p) { return esc(p.name); }).join(', ') + '</span>' : '')
         + '<label class="btn">Add file or photo<input type="file" class="sr" data-mip-proof accept="image/*,application/pdf"></label></div>';
-      h += '<button type="button" class="btn mip-go" data-mip-go' + (ticked && !S.busy && !S.done ? '' : ' disabled') + '>' + (S.done ? 'Imported' : 'Import ' + ticked + ' dose' + (ticked === 1 ? '' : 's')) + '</button>'
+      h += '<button type="button" class="btn mip-go" data-mip-go' + (ticked && !S.busy && !S.done ? '' : ' disabled') + '>' + (S.done ? doneWords(S.done) : 'Import ' + ticked + ' dose' + (ticked === 1 ? '' : 's')) + '</button>'
         + '<p class="mip-msg" role="status" aria-live="polite" data-mip-msg>' + esc(S.msg) + '</p>'
         + '<span class="mip-sub">Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this phone and send when it\'s back.</span>';
     }
     panel.innerHTML = h + '</div></div>';
+  }
+  /* The button after Import: Imported counts only the doses the save script wrote; doses still waiting (on this device or
+     for approval) and doses not imported are counted apart, each shown only when there are some. */
+  function doneWords(d) {
+    return 'Imported ' + d.saved + (d.waiting ? ' \u00b7 Waiting ' + d.waiting : '') + (d.not ? ' \u00b7 Not imported ' + d.not : '');
   }
   function rowHtml(it) {
     var f = it.fields, dogs = (ctx().dogs || []).slice().sort(function (a, b) { return str(a.name).localeCompare(str(b.name)); });
@@ -303,6 +310,12 @@
     }, function () { return { name: file.name, bad: true }; });
   }
   function run() {
+    var typed = false;
+    [].forEach.call(panel ? panel.querySelectorAll('input[data-mip-fix]') : [], function (t) {
+      var n = t.getAttribute('data-n'), k = t.getAttribute('data-mip-fix'), v = str(t.value), fx = S.fix[n] || (S.fix[n] = {});
+      if (str(fx[k]) !== v) { fx[k] = v; typed = true; }
+    });
+    if (typed && !S.busy) refresh();   // a fix still in its field counts, as if the field had been left first
     var c = ctx(), items = S.items.filter(function (i) { return i.ticked; });
     if (!items.length || S.busy) return;
     var out = S.I.toSaves(items, { sourceName: S.name, rid: c.rid }), saves = out.saves, big = saves.length > 6;
@@ -347,7 +360,7 @@
           if (lost.length) t += ' Proof not kept yet: ' + lost.map(function (k) { return k.name + (k.why ? ' (' + k.why + ')' : ''); }).join('; ') + (first ? (mem ? '; it waits here and sends with the doses.' : '; it waits on this device and sends with the doses.') : '.');
           if (linked.length && (rids.length || awaits.length)) t += ' The proof joins ' + (rids.length ? 'doses waiting on this device when they send' : '') + (rids.length && awaits.length ? ', and ' : '') + (awaits.length ? 'doses waiting for approval once approved' : '') + '.';
           if (mem) t += ' Keep this page open: this device could not store the proof.';
-          S.done = true; S.msg = t; draw();
+          S.done = { saved: saved, waiting: waiting + approval, not: refused.length }; S.msg = t; draw();
           });
         });
       });
