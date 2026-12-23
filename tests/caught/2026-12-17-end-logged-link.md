@@ -1,1 +1,0 @@
-| 17 Dec 2026 | Ending a photo or file link recorded when but not who ended it | node test in cdhub-write/tests/links.test.js: @regression link_end: who ended it, when and why are logged (one line per end); a log that fails never stops the end |
