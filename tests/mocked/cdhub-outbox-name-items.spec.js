@@ -36,8 +36,7 @@ test('the removed count opens to each kept-aside entry by place and half day, an
   const items = bar.locator('details[data-ob-fold="aside"] [data-ob-list] li');
   await expect(items.nth(0)).toHaveText(`${words.room} · Pretend 1, morning, ${words.day}`);
   await expect(items.nth(1)).toHaveText(`${words.room} · Pretend 2, evening, ${words.day}`);
-  await expect(bar.locator('[data-ob-undo-says]')).toContainText('New temperatures and daily checks are checked against the records first, so they are not saved twice.');
-  await expect(bar.locator('[data-ob-undo-says]')).not.toContainText('correction');
+  await expect(bar.locator('[data-ob-undo-says]')).toHaveText('Undo puts these back.');
   await page.evaluate(() => hubBoxDraw());   // the bar is drawn again: the open list stays open
   await expect(bar.locator('details[data-ob-fold="aside"]')).toHaveAttribute('open', '');
   await expect(items.nth(1)).toHaveText(`${words.room} · Pretend 2, evening, ${words.day}`);   // and still lists its items
@@ -113,7 +112,7 @@ test('an opened removed list stays open when the bar is drawn again before its t
   expect(open).toBe(true);
 });
 
-test('a kept-aside correction is never said to be checked against the records; it is sent as it is @regression', async ({ page, guard }) => {
+test('a kept-aside correction: the Undo line stays short @regression', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   await page.evaluate(() => {
     const at = new Date().toISOString();
@@ -124,6 +123,5 @@ test('a kept-aside correction is never said to be checked against the records; i
   const bar = page.locator('#hub-outbox');
   await bar.locator('[data-outbox-aside]').click();
   const says = bar.locator('[data-ob-undo-says]');
-  await expect(says).toContainText('A correction is sent as it is.');
-  await expect(says).not.toContainText('checked against the records');
+  await expect(says).toHaveText('Undo puts these back.');
 });

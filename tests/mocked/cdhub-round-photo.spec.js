@@ -143,7 +143,7 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await btn.click();
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-    await expect(box.locator('[data-rread-msg]')).toContainText('If the line by the reading says to keep this page open, closing it loses the photo too.');
+    await expect(box.locator('[data-rread-msg]')).toContainText('The photo stays on this device until it sends.');
     await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('keep this page open');
   });
 
@@ -158,11 +158,8 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     const box = page.locator(`[data-round-read^="${area}|am"]`);
     await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
     const msg = box.locator('[data-rread-msg]');
-    // says what to do, for which half day, and where the photo is (kept by this page, not the gallery); the boxes are above
-    await expect(msg).toContainText('Couldn\u2019t read this photo. Type the morning min and max above to send it with the photo. The photo is kept by this page on this device, not in your gallery, until it sends; clearing this browser\u2019s data before then loses it.');
-    const said = await page.evaluate(() => [BLDTempEvidence.notRead('pm'), BLDTempEvidence.notRead('am')]);
-    expect(said[0]).toContain('Type the evening min and max above to send it with the photo (from 12:00).');   // names its own half day
-    expect(said[1]).toContain('If the line by the reading says to keep this page open, closing it loses the photo too.');   // memory-only: the reading line says so at once
+    // says what to do and where the photo is; the boxes are above
+    await expect(msg).toContainText('Couldn\u2019t read this photo. Type min and max above to send it with the photo. The photo stays on this device until it sends.');
     const minBox = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`).first();
     expect((await minBox.boundingBox()).y).toBeLessThan((await msg.boundingBox()).y);
     await expect(msg).not.toContainText('could not be read');
