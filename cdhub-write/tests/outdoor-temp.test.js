@@ -134,7 +134,7 @@ const metCalls = (env) => env.fetches.filter((f) => f.met);
 const metJson = () => {
   const ts = [];
   const hour = (iso, temp, extra = {}) => ts.push({ time: iso, data: Object.assign({ instant: { details: { air_temperature: temp, cloud_area_fraction: 50, wind_speed: 5 } } }, extra) });
-  hour('2026-11-17T23:00:00Z', 99, { next_1_hours: { summary: { symbol_code: 'rain' }, details: { precipitation_amount: 9 } } });   // today: ignored
+  hour('2026-11-17T23:00:00Z', 6.5, { next_1_hours: { summary: { symbol_code: 'rain' }, details: { precipitation_amount: 9 } } });   // today: used only when Open-Meteo fails
   for (let h = 0; h <= 12; h++) hour('2026-11-18T' + String(h).padStart(2, '0') + ':00:00Z', 3 + h * 0.5,
     { next_1_hours: { summary: { symbol_code: h === 12 ? 'lightrainshowers_day' : 'cloudy' }, details: { precipitation_amount: 0.5 } },
       next_6_hours: { summary: { symbol_code: 'heavyrain' }, details: { precipitation_amount: 50, air_temperature_min: -20, air_temperature_max: 40 } } });
@@ -172,12 +172,30 @@ test('outdoor temp: Open-Meteo busy (429) on every try: 3 tries (waits 20 s, 60 
   assert.throws(() => env.ctx.run(), /Open-Meteo 429/);
   assert.equal(om(env).length, 3);
   assert.deepEqual(env.sleeps, [20000, 60000]);
-  assert.equal(byDay(env, TODAY), undefined);
+  assert.match(byDay(env, TODAY)[17], /^MET Norway/);
   assert.equal(byDay(env, '2026-11-18')[5], 'forecast');
   assert.match(env.log.join('\n'), /Busy \(429\) from api\.open-meteo\.com/);
   const bad = makeEnv([H], { status: 500 });
   assert.throws(() => bad.ctx.run(), /Open-Meteo 500/);
   assert.equal(om(bad).length, 1);
+});
+
+test('outdoor temp: Open-Meteo refused: today is filled from MET Norway (no current reading); a today row from Open-Meteo earlier today is kept', () => {
+  const env = makeEnv([H], { status: 429, met: { json: metJson() } });
+  assert.throws(() => env.ctx.run(), /Open-Meteo 429/);
+  const t = byDay(env, TODAY);
+  assert.equal(t[5], 'today');
+  assert.equal(t[6], '6.5'); assert.equal(t[8], '6.5');
+  assert.equal(t[17], 'MET Norway Locationforecast (CC BY 4.0)');
+  assert.equal(t[19], '');                                   // no current reading
+  const good = row('wx-0001', TODAY, 'today'); good[6] = '2'; good[17] = 'Open-Meteo (free, no key)'; good[15] = TODAY + 'T09:00Z'; good[19] = '4';
+  const keep = makeEnv([H, good], { status: 429, met: { json: metJson() } });
+  assert.throws(() => keep.ctx.run(), /Open-Meteo 429/);
+  assert.equal(byDay(keep, TODAY)[6], '2');
+  assert.equal(byDay(keep, TODAY)[19], '4');
+  const fine = makeEnv([H], { met: { json: metJson() } });
+  fine.ctx.run();
+  assert.equal(byDay(fine, TODAY)[17], 'Open-Meteo (free, no key)');   // Open-Meteo answered: today stays on Open-Meteo
 });
 
 test('outdoor temp: MET Norway refused or MET_CONTACT missing: Open-Meteo days still written; the run fails', () => {

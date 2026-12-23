@@ -111,11 +111,12 @@ function record_(pastDays) {
   var w = { c: c, sh: sh, data: data, byDate: byDate, ids: idMaker_(data), today: today, added: 0 };
   var failed = [];
 
-  try { metDays_(c, today).forEach(function (d) { writeDay_(w, d); }); }
+  var metToday = null;
+  try { metDays_(c, today).forEach(function (d) { if (d.date === today) metToday = d; else writeDay_(w, d); }); }
   catch (e) { failed.push(String(e.message || e)); Logger.log(String(e.message || e)); }
 
   var back = Math.min(Math.max(pastDays, staleSpan_(data, today)), CFG.MAX_PAST_DAYS);
-  var yesterday = addDays_(today, -1);
+  var yesterday = addDays_(today, -1), omFailed = false;
   try {
     openMeteoDays_(c, back).forEach(function (d) {
       var at = byDate[d.date], k = at ? String(data[at - 1][COL.reading_kind]) : '';
@@ -123,12 +124,19 @@ function record_(pastDays) {
       writeDay_(w, d);
     });
   }
-  catch (e) { failed.push(String(e.message || e)); Logger.log(String(e.message || e)); }
+  catch (e) { omFailed = true; failed.push(String(e.message || e)); Logger.log(String(e.message || e)); }
 
+  if (omFailed && metToday && !freshToday_(data, byDate, today)) writeDay_(w, metToday);
   w.ids.save();
   sh.sort(COL.on_date + 1, true);   // keep rows in date order
   if (failed.length) throw new Error(failed.join(' | '));
   return w.added;
+}
+
+/** True when today's row was already written from Open-Meteo today (it keeps its fuller figures and current reading). */
+function freshToday_(data, byDate, today) {
+  var at = byDate[today], r = at ? data[at - 1] : null;
+  return !!r && /^Open-Meteo/.test(String(r[COL.source])) && String(r[COL.captured_at]).slice(0, 10) === today;
 }
 
 /** A past day still marked forecast or today (never finalised) is stale. Returns the days back to the oldest stale,
@@ -165,7 +173,8 @@ function openMeteoDays_(c, pastDays) {
   return out;
 }
 
-/** The forecast days (after today, up to FORECAST_DAYS - 1 ahead) from MET Norway, as day objects for writeDay_. */
+/** Today and the forecast days (up to FORECAST_DAYS - 1 ahead) from MET Norway, as day objects for writeDay_.
+ *  Today covers only the hours still to come. */
 function metDays_(c, today) {
   var contact = String(PropertiesService.getScriptProperties().getProperty('MET_CONTACT') || '').trim();
   if (!contact) throw new Error('Script Property MET_CONTACT missing; forecast days not written.');
@@ -178,13 +187,13 @@ function metDays_(c, today) {
   return metReduce_(JSON.parse(resp.getContentText()), today);
 }
 
-/** MET Norway timeseries -> one day object per local date after today: min/max of the hourly (and 6-hourly)
+/** MET Norway timeseries -> one day object per local date from today on: min/max of the hourly (and 6-hourly)
  *  temperatures, mean cloud, top wind in km/h, rain summed over non-overlapping periods, the symbol nearest midday. */
 function metReduce_(json, today) {
   var last = addDays_(today, CFG.FORECAST_DAYS - 1), by = {};
   ((json.properties || {}).timeseries || []).forEach(function (t) {
     var at = new Date(t.time), date = Utilities.formatDate(at, CFG.TZ, 'yyyy-MM-dd');
-    if (date <= today || date > last) return;
+    if (date < today || date > last) return;
     var d = t.data || {}, now = (d.instant || {}).details || {}, h1 = d.next_1_hours, h6 = d.next_6_hours;
     var b = by[date] || (by[date] = { date: date, temps: [], clouds: [], wind: null, rain: 0, sym: '', symGap: 99 });
     if (now.air_temperature != null) b.temps.push(now.air_temperature);
