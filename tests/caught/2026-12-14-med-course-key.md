@@ -1,1 +1,0 @@
-| 14 Dec 2026 | The medicine course dose squares had no key a touch screen or screen reader could reach | "medicine course: the dose squares open a key that says what each colour is, reachable by a screen reader" (tests/mocked/owner-med-missed.spec.js) |

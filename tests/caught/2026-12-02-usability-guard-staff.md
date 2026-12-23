@@ -1,1 +1,0 @@
-| 2 Dec 2026 | The staff pages had no check that every box and tap is big enough to use | "usability guard, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px: every staff page" (tests/mocked/cdhub-usability-guard.spec.js) |

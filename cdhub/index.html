@@ -7467,7 +7467,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   var cur=ROUND[k]||(ROUND[k]={areaId:areaId,date:date,access:''});
   var nv={min:t.min,max:t.max,at:r.result.at||new Date().toISOString(),id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=nv; if(multi) cur[sk]=nv; delete TYPED[tk];
-  keptRow(areaId,ps,Object.assign({min_c:t.min,max_c:t.max},th?{thermometer_id:th}:{},t.note?{mitigation_note:t.note}:{}),r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
+  keptRow(areaId,ps,Object.assign({min_c:t.min,max_c:t.max},th?{thermometer_id:th}:{},t.note?{mitigation_note:t.note}:{}),r); roundRefresh(date); roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); if(PQ.length&&!PQ_BUSY) pqRun().then(hubBoxDraw,hubBoxDraw); }
 }
 /* the room's empty button stays in the line while the check asks (as tSay keeps it) */
 function tAsk(m,html){ var b=m.querySelector('.rempty'); m.innerHTML=html; if(b) m.prepend(b,' '); }

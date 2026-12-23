@@ -1,1 +1,0 @@
-| 2 Dec 2026 | Many late jobs would fill Home; at most 6 lines then one line for the rest, most late first | "more than 6 late jobs: 6 lines, then one line for the rest, most late first" (tests/mocked/cdhub-home-late-jobs.spec.js) |
