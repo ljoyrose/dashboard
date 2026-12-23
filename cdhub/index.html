@@ -7803,6 +7803,7 @@ function sinkCard(){
 function pageDecide(){
  var n=needsToday().filter(function(x){ return x.kind==='record'; });
  var h='<h2>Decide</h2>';
+ h+='<div data-gaps-slot><p class="mut">Register gaps: loading\u2026</p></div>'; ypOpen();   /* register gaps: decide-gaps.js, loaded when Decide opens */
  if(!(CD.work||[]).length) return h+'<div class="card acc2"><h4>The work list did not load</h4></div>';
  if(!n.length) return h+'<section class="mcard" id="decideCard"><p class="mut">Nothing is waiting on you.</p></section>';
  return h+'<section class="mcard need-card" id="decideCard" style="--hc:var(--ljr-1-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-list-check"/></svg>Waiting on you'+cntPill(n.length,'')+'</h3>'
@@ -9157,6 +9158,9 @@ function kennelNow(){
  for(i=0;i<cols.length;i++){ v=ok(t[cols[i]]); if(v) return v; }
  return '';
 }
+/* a record marked not needed on Decide is not listed as a gap here either; decide-gaps.js draws Decide's list */
+function ypOpen(g){ if(g) YP.gaps=g; var G=window.BLDDecideGaps; if(G) return G.hub(g);
+ gapsLoad('decide-gaps.js','BLDDecideGaps').then(function(M){ if(M) M.hub(); }); return g||[]; }
 function ypCtx(R){
  var dogs=[], seen={};
  function addDog(id,name,dob,area,on,kind,litter){ if(!id) return;
@@ -9211,7 +9215,7 @@ function pageYearly(){
    +'<p class="mut">This is the print view for this month. Nothing is sent until you press Print / PDF.</p>'
    +'<p><button type="button" class="btn" id="ypSopPrint">Print / PDF</button> <span class="mut" id="ypSopMsg" role="status"></span></p>'
    /* undated records stay on screen (same list as the yearly print) and are not copied into the print */
-   +BLDYearlyPrint.gapsHtml(built.gaps||[])
+   +BLDYearlyPrint.gapsHtml(ypOpen(built.gaps))
    /* a wide records table scrolls in its own box, not the page */
    +'<div id="ypSopPages" style="overflow-x:auto">'+built.html+'</div></section>';
  }
@@ -9259,7 +9263,7 @@ function ypGo(kind){
   if(kind==='csv'){ saveBlob(new Blob([BLDYearlyPrint.toCsv(choice,ctx)],{type:'text/csv;charset=utf-8'}),BLDYearlyPrint.fileName(choice)); ypSay('Downloaded '+choice.ids.length+' record '+(choice.ids.length===1?'type':'types')+'.'); return; }
   var built=BLDYearlyPrint.build(choice,ctx), rep=document.getElementById('ypReport');
   if(!rep){ rep=document.createElement('div'); rep.id='ypReport'; document.body.appendChild(rep); }
-  var gp=document.getElementById('ypGaps'); if(gp) gp.innerHTML=BLDYearlyPrint.gapsHtml(built.gaps);
+  var gp=document.getElementById('ypGaps'); if(gp) gp.innerHTML=BLDYearlyPrint.gapsHtml(ypOpen(built.gaps));
   rep.innerHTML=built.html; BLDYearlyPrint.fit(rep); document.body.classList.add('yp-printing');
   ypSay('Printing '+built.pages.length+' page'+(built.pages.length===1?'':'s')+'. In the print window choose Save as PDF.');
   return ypPhotos(rep).then(function(){ window.print(); });

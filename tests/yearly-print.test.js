@@ -452,3 +452,43 @@ test('no missed day before the check started, none for a subject with no kind on
   assert.equal(reg.some((k) => k.startsWith('2026-05-0') && k.includes('Type late') && k < '2026-05-10'), false);
   assert.equal(reg.some((k) => k.includes('Type adult') && k.endsWith('|s-k')), false);
 });
+
+// Each "not printed" gap names its record (table and id) so Decide's list can open that record's own editor or mark it
+// not needed. The print and the CSV are pinned below by hash; the gap ids never reach either.
+function wholePack() {
+  const tables = {
+    'BLD-microchip.csv': [{ id: 'mc-1', subject_id: 'd-a', chip_number: '900000000000001' }, { id: 'mc-2', subject_id: 'd-b', chip_number: '900000000000002', registered_on: '2026-01-04' }],
+    'BLD-microchip_registration.csv': [{ id: 'mr-1', microchip_id: 'mc-1', registry: 'Sample registry', registered_on: '2026-02-02' }],
+    'BLD-vaccination.csv': [{ id: 'v1', subject_id: 'd-a', given_on: '2026-02-04', product: 'Sample Vaccine' }, { id: 'v2', subject_id: 'd-b', product: 'Undated Vaccine' }],
+    'BLD-weight.csv': [{ id: 'w1', subject_id: 'd-a', performed_on: '2026-02-05', weight_kg: '12.5', unit: 'kg' }],
+    'BLD-credential.csv': [{ id: 'cr-1', label: 'Sample licence' }],
+    'BLD-credential_version.csv': [{ id: 'cv-1', credential_id: 'cr-1', from_date: '2026-01-10', to_date: '2027-01-09' }, { id: 'cv-2', credential_id: 'cr-1' }]
+  };
+  const logs = [log('l1', 'ct-p', '2026-02-02', 'd-a', 'ok', 'given'), log('l2', 'ct-w', '2026-01-05', '', 'ok'), log('l3', 'ct-h', '2026-03-01', 'd-a', 'concern', 'limp')];
+  const c = ctx({ tables: tables, logs: logs, meds: (ym) => {
+    const lines = ym !== '2026-02' ? [] : Meds.build([{ id: 'dsp1', subject_id: 'd-a', given_on: '2026-02-08', product: 'Med C', dose_volume: '1 tablet', given_by: 'Sample Staff' }], { month: ym, dog: () => ({ name: 'Dog A', chip: '' }) });
+    return { columns: Meds.COLUMNS, lines: lines, cell: (l, k) => Meds.cell(l, k) };
+  } });
+  const ids = Y.catalogue(c).map((s) => s.id);
+  const choice = { period: 'year', year: 2026, ids: ids, today: TODAY };
+  return { c, choice, built: Y.build(choice, c) };
+}
+
+test('each not-printed gap names its record (table and id), in the same order as before @regression', () => {
+  const { built } = wholePack();
+  assert.deepEqual(built.gaps.map((g) => [g.label, g.table, g.id]), [
+    ['Microchip register', 'microchip', 'mc-1'],
+    ['Vaccinations', 'vaccination', 'v2'],
+    ['External requirements', 'credential_version', 'cv-2']
+  ]);
+});
+
+test('yearly print and CSV are byte-identical to before the gap ids @regression', () => {
+  const crypto = require('node:crypto');
+  const { c, choice, built } = wholePack();
+  assert.ok(built.pages.length >= 5);   // a real pack: grids, lists, medicines and a licence
+  const h = (s) => crypto.createHash('sha256').update(s).digest('hex');
+  assert.equal(h(built.html), '5e2bf2084accd7adb4d3a07d0012129cad85e021bf3ee3b355df0bfbe27170c6');
+  assert.equal(h(Y.toCsv(choice, c)), 'ef99a7d6c38a362149c9598b4878c6c3c738032a9fc66d30452ab6cc1262d68a');
+  assert.equal(h(Y.gapsHtml(built.gaps)), '0ebbd84358e13f8e88cf5ccf7162b3b5a74dad761ac44ca527b82d9f05101ae6');
+});
