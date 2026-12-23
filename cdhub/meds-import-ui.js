@@ -222,7 +222,7 @@
         + '<label class="btn">Add file or photo<input type="file" class="sr" data-mip-proof accept="image/*,application/pdf"></label></div>';
       h += '<button type="button" class="btn mip-go" data-mip-go' + (ticked && !S.busy && !S.done ? '' : ' disabled') + '>' + (S.done ? doneWords(S.done) : 'Import ' + ticked + ' dose' + (ticked === 1 ? '' : 's')) + '</button>'
         + '<p class="mip-msg" role="status" aria-live="polite" data-mip-msg>' + esc(S.msg) + '</p>'
-        + '<span class="mip-sub">Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this phone and send when it\'s back.</span>';
+        + '<span class="mip-sub">Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this device and send when it\'s back.</span>';
     }
     panel.innerHTML = h + '</div></div>';
   }
@@ -353,7 +353,7 @@
             return Promise.resolve(c.pqAdd({ id: k.pid || undefined, fromTable: 'dispense', ids: ids.slice(), rids: rids.slice(), awaits: awaits.slice(), area: '', slot: '', th: '', date: first, fileId: k.id || '', file: k.id ? null : k.fields })).then(function (j) { return !j || j.mem; }, function () { return true; });
           })).then(function (mem) { mem = mem.some(Boolean);
           S.busy = false;
-          var t = saved + ' saved, ' + waiting + ' waiting' + (waiting ? ' on this phone (they send when the signal is back)' : '') + (approval ? ', ' + approval + ' sent, waiting for approval' : '') + '.';
+          var t = saved + ' saved, ' + waiting + ' waiting' + (waiting ? ' on this device (they send when the signal is back)' : '') + (approval ? ', ' + approval + ' sent, waiting for approval' : '') + '.';
           if (refused.length) t += ' Not saved: ' + refused.join('; ') + '.';
           var bad = proofs.filter(function (k) { return k.bad; }), lost = proofs.filter(function (k) { return !k.bad && !k.id; });
           if (bad.length) t += ' Proof not kept: ' + bad.map(function (k) { return k.name; }).join(', ') + ' could not be read; add it again.';

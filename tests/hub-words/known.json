@@ -360,10 +360,6 @@
   "cdhub/jobs-view.js": [
    "whole-site tap"
   ],
-  "cdhub/meds-import-ui.js": [
-   "Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this phone and send when it\\'s back.",
-   "on this phone (they send when the signal is back)"
-  ],
   "cdhub/staff/lib/bld-save.js": [
    "No answer yet. It is kept on this phone and sent again by itself, so do not type it again.",
    "No answer, and this is too big to keep on the phone, so it was not saved. Try again when there is signal.",

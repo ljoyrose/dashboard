@@ -163,13 +163,15 @@ test('proof for imported doses waiting for approval is linked only once their ro
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);   // the file is kept once
 });
 
-test('with no signal, the proof file waits on this phone and joins the imported doses once they send @regression', async ({ page, guard, allowedConsole }) => {
+test('with no signal, the proof file waits on this device and joins the imported doses once they send @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the no-signal part cuts the sends off on purpose
   const net = { down: true };
   const sent = await open(page, guard, { net });
   const p = await choose(page, 'meds.csv', FILE);
   await p.locator('[data-mip-go]').click();
-  await expect(p.locator('[data-mip-msg]')).toContainText('0 saved, 2 waiting');
+  await expect(p.locator('[data-mip-msg]')).toContainText('0 saved, 2 waiting on this device (they send when the signal is back)');
+  await expect(p.locator('[data-mip-msg]')).not.toContainText('phone');
+  await expect(p.locator('.mip-sub').last()).toContainText('the rest wait on this device and send');
   await expect(p.locator('[data-mip-msg]')).toContainText('Proof not kept yet: meds.csv; it waits on this device and sends with the doses.');
   net.down = false;   // the signal is back: the doses send, then the proof is kept once and joins each of them
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
