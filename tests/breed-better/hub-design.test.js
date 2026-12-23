@@ -124,7 +124,7 @@ test('the Calendar page: Due chosen first, live counts, Monday-start month, days
   View.setTab('dogs');
   // 4 Dec 2026: three counts, each a button to its list, and the lists above the month (by dog)
   assert.match(html, /<h3 class="bb-h">Calendar<\/h3><div class="bb-filt bb-calsum"[\s\S]*data-bb-caljump="overdue">Overdue <span class="cnt">\d+[\s\S]*data-bb-caljump="missing"[\s\S]*data-bb-caljump="soon">Due in 30 days <span class="cnt">1<\/span>/);
-  assert.match(html, /data-bb-band="cal-soon" open><summary>Due in 30 days[\s\S]*<h4 class="bb-caldog">Test Dog A<\/h4>[\s\S]*<div class="card bb-month">/);
+  assert.match(html, /<div class="card bb-month">[\s\S]*data-bb-band="cal-soon" open><summary>Due in 30 days[\s\S]*<h4 class="bb-caldog">Test Dog A<\/h4>/);
   assert.doesNotMatch(html, /Nothing here/);
   assert.match(html, /data-bb-cal="due" aria-pressed="true">Due <span class="cnt">\d+[\s\S]*data-bb-cal="done"[\s\S]*data-bb-cal="all"/);
   assert.match(html, /November 2026/);
