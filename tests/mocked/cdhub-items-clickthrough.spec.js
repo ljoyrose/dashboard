@@ -234,7 +234,7 @@ test.describe('CD Hub: items, click by click', () => {
     await page.locator('[data-itm-retry]').click();
     await expect(card(page).locator('[role="status"]')).toHaveText('Saved.');
     await expect(card(page).locator('[data-itm-retry]')).toHaveCount(0);
-    await expect(card(page).locator('.itm-tick')).toBeVisible();   // every part saved: now the tick
+    await expect(card(page).locator('.itm-tick')).toBeVisible();   // every part saved: the tick
     expect(sent.filter((b) => b.table === 'check_log').length).toBe(1);   // the test row is never resent
     const rs = sent.filter((b) => b.table === 'readings');
     expect(rs.length).toBe(2);
