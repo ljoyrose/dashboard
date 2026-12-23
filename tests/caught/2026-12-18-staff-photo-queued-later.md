@@ -1,1 +1,0 @@
-| 18 Dec 2026 | A staff photo added after its save was delivered as queued was let go, and a queued job save with several rows waited for only one (Bugbot, PR 1499) | cdhub/staff/lib/test/photo-outbox.test.mjs: a job photo added after its save was delivered as queued with several rows waits for every row and joins each once approved @regression |

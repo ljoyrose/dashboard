@@ -1,1 +1,0 @@
-| 20 Dec 2026 | A saved move from Areas left the dog listed in its old room until the next read; no Undo for a mis-tap | "a saved move says Moved to the room with Undo" (tests/mocked/cdhub-move-safety.spec.js) |
