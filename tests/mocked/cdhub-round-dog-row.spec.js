@@ -12,7 +12,7 @@ test('The round on a phone: a dog chip and present / not here share one line, 44
   const row = page.locator('#main .drow').filter({ has: page.locator('[data-dog-open="sub-test-dog-1"]') }).first();
   const here = row.locator('button[data-here]');
   await expect(here).toBeVisible();
-  // all three measured in one step, so a redraw can never land between them (a box read alone was once null under load)
+  // all three measured in one step, so a redraw can never land between them
   const [c, h, n] = await row.evaluate((r) => ['.dchip', 'button[data-here]', 'button[data-nothere]'].map((q) => { const b = r.querySelector(q).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }));
   expect(h.y, 'present beside the chip').toBeLessThan(c.y + c.height);
   expect(Math.abs(h.y - n.y)).toBeLessThan(2);

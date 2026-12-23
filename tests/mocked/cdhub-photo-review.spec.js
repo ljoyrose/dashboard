@@ -37,7 +37,7 @@ async function setUp(page, guard, o) {
   for (const id of ['DRIVEthermoPhoto1', 'DRIVEthermoPhoto2']) w.file(id, id + '.png', '', { mimeType: 'image/png' });
   await HUBS.cdhub.open(page, guard);
   // signed out only once the second batch of records (read after the page shows) is in: signing out while it reads
-  // makes that read fail, and Compliance then says so instead of drawing (about 1 run in 15 under load)
+  // makes that read fail, and Compliance then says so instead of drawing
   if (o.signedOut) { await page.waitForFunction(() => LOAD.later === 'ok'); await page.evaluate(() => { window.TOKEN = ''; }); }
   await page.evaluate(() => go('compliance'));
   const box = page.locator('#compPhotos');
