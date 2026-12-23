@@ -101,7 +101,7 @@ var BLDAreaWalk = (function () {
 
   /* Scan: Areas' Scan button opens the camera (staff/lib/scan.js, loaded on the first tap).
      A dog code opens its card, a room code its room; a code not on BLD-qr_tag (or retired) says so and changes nothing. With
-     one room open, a dog listed in another room asks first: Move to <room> (the hub's own move, with Undo), Open card or Dismiss. */
+     one room open, a dog listed in another room asks first: Move to <room> (the hub's own move, with Undo), Open card or Close. */
   var BAD = 'Code not recognised. Nothing was changed.', scanStop = null;
   function hh(tag, a, kids) {   /* the element maker scan.js expects */
     var e = document.createElement(tag);
@@ -152,7 +152,7 @@ var BLDAreaWalk = (function () {
     var here = (area(room) || {}).code || 'this room';
     box.innerHTML = '<div class="card" data-listed-in data-move-host="' + esc(room) + '"><b>' + esc(d.name) + '</b> is not listed in ' + esc(here) + '. <span class="mut">Listed in ' + esc(fa.code) + '.</span>'
       + '<div class="afind"><button type="button" class="btn" data-hscan="move">Move to ' + esc(here) + '</button><button type="button" class="btn quiet" data-hscan="open">Open card</button>'
-      + '<button type="button" class="btn quiet" data-hscan="dismiss">Dismiss</button></div><p class="mut" data-move-msg role="status"></p></div>';
+      + '<button type="button" class="btn quiet" data-hscan="dismiss">Close</button></div><p class="mut" data-move-msg role="status"></p></div>';
     box.onclick = function (e) {
       var b = e.target.closest('[data-hscan]'), k = b && b.getAttribute('data-hscan'), m = box.querySelector('[data-move-msg]');
       if (k === 'dismiss') scanClose();

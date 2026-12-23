@@ -1,6 +1,6 @@
 // Hub Scan: Areas has a Scan button. A dog code opens its card, a room code opens that room;
 // a code not on the list says "Code not recognised. Nothing was changed." With one room open, a dog listed in another room says
-// "<dog> is not listed in <this room>. Listed in <room>." with Move to <this room>, Open card and Dismiss, and nothing moves until
+// "<dog> is not listed in <this room>. Listed in <room>." with Move to <this room>, Open card and Close, and nothing moves until
 // Move to <this room>. Invented rows only; nothing live.
 const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
@@ -76,7 +76,7 @@ test('Hub Areas Scan: a dog code opens its card, a room code opens the room, an 
   expect(sent).toHaveLength(0);
 });
 
-test('Hub Areas Scan with one room open: a dog listed in another room says it is not listed here, with Move to this room, Open card and Dismiss @regression', async ({ page, guard }) => {
+test('Hub Areas Scan with one room open: a dog listed in another room says it is not listed here, with Move to this room, Open card and Close @regression', async ({ page, guard }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const sent = await openHub(page, guard);
   await page.evaluate(() => go('areas/area-2'));
@@ -84,7 +84,7 @@ test('Hub Areas Scan with one room open: a dog listed in another room says it is
   const ask = page.locator('#main [data-listed-in]');
   await expect(ask).toContainText('Test Dog One');
   await expect(ask).toContainText('Test Dog One is not listed in Test Cabin B. Listed in Test Cabin A.');
-  await ask.getByRole('button', { name: 'Dismiss' }).click();
+  await ask.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('#main [data-hub-scan-box]')).toHaveCount(0);
   expect(sent).toHaveLength(0);
   await scanCode(page, 'HUBDOGAA');

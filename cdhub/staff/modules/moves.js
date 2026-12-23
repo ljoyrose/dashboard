@@ -206,7 +206,7 @@
           h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
             h('button', { class: 'btn', type: 'button', text: 'Move to ' + room.label, onclick: to(function () { drawDog(id, false, true); }) }),
             h('button', { class: 'btn quiet', type: 'button', text: 'Open card', onclick: to(function () { drawDog(id, true); }) }),
-            h('button', { class: 'btn quiet', type: 'button', text: 'Dismiss', onclick: function () {   // back to the room sign's own address
+            h('button', { class: 'btn quiet', type: 'button', text: 'Close', onclick: function () {   // back to the room sign's own address
               var t = tags.rows.filter(function (x) { return x.kind === 'area' && x.ref_id === room.areaId && String(x.active).toLowerCase() !== 'false'; })[0];
               if (t) c.go('mv/' + t.tag); else { host.textContent = ''; drawRoom(room.areaId); }
             } })])]));
