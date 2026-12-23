@@ -38,7 +38,7 @@ test('Feeding by area: round order, each dog with food and grams x meals, room t
   await expect(r2.locator('[data-fd-total]')).toHaveText('Area total 540g a day');
   await expect(room.locator('[data-fd-room="ar-1"] .fd-b')).toHaveText('No diet');
   await expect(page.locator('#main')).not.toContainText('Dog D');
-  await expect(page.locator('#main .help')).toContainText('1 with no diet.');
+  await expect(page.locator('[data-fd-nodiet]')).toHaveText('1 with no diet.');
 });
 
 test('Feeding by food: one spelling each, its dogs and rooms, grams a day and kg a week; opens from Compliance', async ({ page, guard }) => {
@@ -52,4 +52,20 @@ test('Feeding by food: one spelling each, its dogs and rooms, grams a day and kg
   await expect(food.locator('.fd-b')).toHaveText(['Room 2 · 240g a day', 'Room 2 · 300g a day']);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(wide).toBe(false);
+});
+
+test('Feeding print: A4 with the date, no Print button or count line on paper, a block never splits, By food on a new page', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; go('feeding'); });
+  await page.locator('[data-fd-print]').click();
+  expect(await page.evaluate(() => window.__printed)).toBe(1);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('#main h2')).toHaveText(/^Feeding · \d{1,2} [A-Z][a-z]{2} \d{4}$/);
+  await expect(page.locator('[data-fd-print]')).toBeHidden();
+  await expect(page.locator('[data-fd-nodiet]')).toBeHidden();
+  const css = await page.evaluate(() => ({
+    blk: getComputedStyle(document.querySelector('.fd-blk')).breakInside,
+    food: getComputedStyle(document.querySelector('[data-fd="food"]')).breakBefore }));
+  expect(css).toEqual({ blk: 'avoid', food: 'page' });
+  await expect(page.locator('[data-fd="room"] [data-fd-room]')).toHaveCount(2);
 });

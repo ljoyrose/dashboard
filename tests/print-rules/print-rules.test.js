@@ -10,6 +10,7 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..', '..');
 const PRINTS = [
   'cdhub/yearly-print.js',
+  'cdhub/feeding-view.js',
   'cdhub/temps-report.js',
   'cdhub/history.html',
   'cdhub/checks-register.js',

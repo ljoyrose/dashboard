@@ -1,7 +1,8 @@
 /* CD Hub: Feeding, the feeding sheets on screen. By area: the round's areas in round order, each area's live dogs with
    food and grams x meals, and the area's grams a day. By food: each food's dogs and their areas, grams a day and kg a week.
    Live dogs only: hereNow, less dogs off site or whose latest occupancy row has ended. Diet rows and BLDDiet come from the dog card's diet loader (dietNeed in index.html).
-   Uses the hub's helpers: esc, hereNow, walkList, inCabin, todayLondon, todayISO, shownDogName, roomLink, dietOn, dietNeed. */
+   Print: A4 from the browser, one area or one food per block, By food from a new page.
+   Uses the hub's helpers: esc, dmy, hereNow, walkList, inCabin, todayLondon, todayISO, shownDogName, roomLink, dietOn, dietNeed. */
 var CDFeeding = (function () {
   'use strict';
   function n(v) { return Number(v).toLocaleString('en-GB', { maximumFractionDigits: 1 }); }
@@ -10,7 +11,10 @@ var CDFeeding = (function () {
   function row(a, b) { return '<div class="fd-row"><span class="fd-a">' + a + '</span><span class="fd-b">' + b + '</span></div>'; }
   function css() {
     return '<style>.fd-blk{margin:0 0 12px}.fd-blk h4{margin:0 0 4px}.fd-row{display:flex;flex-wrap:wrap;gap:2px 12px;padding:6px 0;border-top:1px solid var(--line)}'
-      + '.fd-a{flex:0 1 12em;min-width:0;overflow-wrap:anywhere}.fd-b{flex:1 1 14em;min-width:0;overflow-wrap:anywhere}</style>';
+      + '.fd-a{flex:0 1 12em;min-width:0;overflow-wrap:anywhere}.fd-b{flex:1 1 14em;min-width:0;overflow-wrap:anywhere}.fd-pdate{display:none}'
+      + '@media print{#main[data-view="feeding"]{font-size:10pt;line-height:1.3}#main[data-view="feeding"] .help,#main[data-view="feeding"] .fd-top{display:none!important}'
+      + '#main[data-view="feeding"] .card{border:0;padding:0;margin:0}#main[data-view="feeding"] .fd-pdate{display:inline}'
+      + '.fd-blk{break-inside:avoid;page-break-inside:avoid;margin:0 0 4mm}.fd-row{padding:1mm 0}[data-fd="food"]{break-before:page;page-break-before:always}}</style>';
   }
   function sheet() {
     var day = todayLondon(), keep = CD._roundDate, rooms, here = {};
@@ -31,8 +35,9 @@ var CDFeeding = (function () {
       dietNeed();
       return h + '<p class="mut" data-fd-wait>' + (DIET.st === 'err' ? 'Food could not load. <button type="button" class="btn" style="min-height:44px" data-diet-retry>Try again</button>' : 'Food: loading\u2026') + '</p>';
     }
-    var s = sheet(), any = s.rooms.length || s.unplaced.length;
-    h += css() + '<p class="sub help">Live ' + esc(dogWord(2)) + ' today.' + (s.noDiet ? ' ' + s.noDiet + ' with no diet.' : '') + '</p>';
+    var s = sheet(), day = todayLondon(), any = s.rooms.length || s.unplaced.length;
+    h = '<h2>Feeding<span class="fd-pdate"> \u00b7 ' + esc(dmy(day)) + '</span></h2>';
+    h += css() + '<p class="sub help">Live ' + esc(dogWord(2)) + ' today.</p><p class="fd-top">' + (s.noDiet ? '<span data-fd-nodiet>' + s.noDiet + ' with no diet.</span> ' : '') + '<button type="button" class="btn" data-fd-print>Print</button></p>';
     h += '<section class="card" data-fd="room"><h3 class="hx4">By area</h3>'
       + (any ? '' : '<p class="mut">No live ' + esc(dogWord(2)) + '.</p>')
       + s.rooms.map(function (r) {
@@ -50,5 +55,6 @@ var CDFeeding = (function () {
       + '</section>';
     return h;
   }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-fd-print]')) window.print(); });
   return { page: page };
 }());
