@@ -95,6 +95,7 @@ h3{font-size:var(--fs-head);margin:24px 0 12px;display:flex;align-items:center;g
 @media screen{:is(h2,h3):has(+:is(.card,.mcard,.mecards,.grid),+.help+:is(.card,.mcard,.mecards,.grid)){margin-bottom:var(--house-section-gap)}}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px;max-width:74ch}
 .mut{color:var(--muted);font-size:var(--fs-small)}
+.wkold{margin:4px 0 0}
 .acting{color:var(--frame-ink);background:var(--frame);font-size:var(--fs-small);padding:4px 16px}.acting [data-acting-who]{font-weight:600}.acting-note:not(:empty){display:inline-block;margin-left:4px}
 .szd{display:inline-block;width:10px;height:10px;border-radius:50%;border:3px solid;margin-right:4px;vertical-align:-1px;box-sizing:border-box}
 .note{font-size:var(--fs-small);color:var(--muted);margin:8px 0 12px}
@@ -2718,9 +2719,19 @@ function outdoorWeek(date){
  });
  return Object.keys(by).sort().slice(0,6).map(function(on){ return {on:on,row:by[on]}; });
 }
+/* Newest captured_at over forecast and today rows, as a Date; null when none. */
+function outdoorNewest(){ var best=null;
+ (CD.outdoor||[]).forEach(function(r){ if(r.kind!=='forecast'&&r.kind!=='today') return;
+  var t=new Date(String(r.cap||'')); if(!isNaN(t)&&(!best||t>best)) best=t; });
+ return best; }
+/* The stale-forecast line: '' while the newest forecast is under 6 hours old (or there is none). */
+function outdoorStaleLine(hasDays,now){ var t=outdoorNewest(); now=now||new Date();
+ if(!t||now-t<6*3600000) return '';
+ var w=t.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/London'});
+ return '<p class="mut wkold" data-outdoor-stale>'+esc(hasDays?'Forecast updated: '+w:'No forecast since '+w)+'</p>'; }
 function outdoorStrip(date){
  var days=outdoorWeek(date);
- if(!days.length) return '';
+ if(!days.length) return outdoorStaleLine(false);
  return '<div class="wk" tabindex="0" role="region" aria-label="Outdoor forecast: next 6 days">'
   +days.map(function(d){
     var r=d.row;
@@ -2745,7 +2756,7 @@ function outdoorStrip(date){
      +'</span>'
      +(windy?'<span class="ww"><svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d="M0 1h7M0 3.5h9M0 6h5" stroke-width="1.5" stroke-linecap="round"/></svg>Windy'+(windKph?'<span class="wdet sr-only"> '+windKph+' km/h</span>':'')+'</span>':'')
      +'</div>';
-  }).join('')+'</div>';
+  }).join('')+'</div>'+outdoorStaleLine(true);
 }
 /* foundation: readings against a rule band (temperature per place, per round slot) */
 function tempsCard(){
