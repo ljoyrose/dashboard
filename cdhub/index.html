@@ -9266,7 +9266,7 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
 function impV(){ return {T:T,read:tableRead,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,gapsDraw:gapsDraw,gapsV:gapsV,gapsLoad:gapsLoad,GAPS:GAPS,status:gapsStatus,
  sink:{send:sinkSend,rid:sinkRid,bulk:SINK_BULK,fail:importFailText,many:SINK_MANY_MAX}}; }
 PAGES.imports=function(){ return CDImports.page(impV()); };
-function rotV(){ return {T:T,today:todayISO(),esc:esc,has:hasTable,dogs:function(){ return counts().here.length; },save:function(t,f){ return sinkPost(t,f).then(bbSaved); },redraw:function(){ go('rota',false); }}; }
+function rotV(){ return {T:T,today:todayISO(),esc:esc,has:hasTable,dogs:function(){ return counts().here.length; },many:function(){ return spMany().toLowerCase(); },save:function(t,f){ return sinkPost(t,f).then(bbSaved); },redraw:function(){ go('rota',false); }}; }
 PAGES.rota=function(){ return BLDRotaView.page(rotV()); };   /* rota-view.js loads on first open of People > Rota (LAZY.rota) */
 PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
 /* Money and Ideas: sections the owner named (14 Nov 2026) with nothing in them yet; shown only once the owner switches them on. */

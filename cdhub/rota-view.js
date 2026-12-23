@@ -56,10 +56,10 @@
   /** What is still to set up before the page can save, in set-up order. Empty when ready. */
   function setupGaps(v) {
     var gaps = [];
-    if (v.has && (!v.has(DUTY) || !v.has(LEAVE))) gaps.push('Set up the rota tables: on the owner page, Features on/off, press Set up for Staff rota and for Holiday and sickness.');
+    if (v.has && (!v.has(DUTY) || !v.has(LEAVE))) gaps.push('Owner page > Features on/off > Set up: Staff rota, and Holiday and sickness.');
     if (!Object.keys(managers(v)).length) gaps.push('Name the rota managers: a settings row rota.managers = person:<code id>, one per manager, joined by |.');
-    if (R.rule(rows(v, RULES), 'rota.repeat', v.today) === 'fortnightly' && !R.rule(rows(v, RULES), 'rota.week_a_starts', v.today)) gaps.push('Say which Monday is week A: a settings row rota.week_a_starts.');
-    if (!people(v).length) gaps.push('Give staff their codes: the rota lists people by their staff code.');
+    if (R.rule(rows(v, RULES), 'rota.repeat', v.today) === 'fortnightly' && !R.rule(rows(v, RULES), 'rota.week_a_starts', v.today)) gaps.push('Set which Monday is week A.');
+    if (!people(v).length) gaps.push('Give each person a staff code.');
     return gaps;
   }
 
@@ -100,7 +100,7 @@
     var byDay = {}, days = [];
     warn.forEach(function (w) {
       var t = w.kind === 'no_key_holder' ? 'No one on Overnight (key holder)' : w.kind === 'day_short' ? 'Day: ' + w.have + ' of ' + w.need + ' on'
-        : 'Day: ' + w.dogs + ' dogs, needs ' + w.need + ' on';
+        : 'Day: ' + w.dogs + ' ' + (v.many ? v.many() : 'animals') + ', needs ' + w.need + ' on';
       if (!byDay[w.date]) { byDay[w.date] = []; days.push(w.date); }
       byDay[w.date].push(esc(t) + (w.cause === 'leave' ? ' (someone is away)' : ''));
     });

@@ -44,7 +44,7 @@ test('set-up gaps are listed in plain words', () => {
   const gaps = V.setupGaps(v);
   // a weekly rota (the default) needs no week A
   assert.equal(gaps.length, 2);
-  assert.match(gaps[0], /Set up the rota tables/);
+  assert.match(gaps[0], /Features on\/off > Set up/);
   assert.match(gaps[1], /rota\.managers/);
   assert.match(V.page(v), /data-rota-setup/);
 });
@@ -52,7 +52,7 @@ test('set-up gaps are listed in plain words', () => {
 test('a fortnightly rota also asks which Monday is week A', () => {
   const v = view({ 'BLD-breeding_rule.csv': [{ rule_key: 'rota.repeat', value: 'fortnightly', effective_from: '2026-01-01' }] });
   v.has = () => false;
-  assert.ok(V.setupGaps(v).some((g) => /rota\.week_a_starts/.test(g)));
+  assert.ok(V.setupGaps(v).some((g) => /week A/.test(g)));
 });
 
 test('the week shows who is on, who is away, and warns when Day or Overnight is short', () => {
