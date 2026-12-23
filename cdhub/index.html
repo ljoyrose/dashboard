@@ -6876,7 +6876,7 @@ function hubStopSending(why){ hubStop=true; hubChipOpen=false; hubStopSave(why==
 function hubDelivered(item,j){
  var f=item.body.fields||{};
  if(item.body.table==='area_reading') hubAsideCover(f,j);
- if(item.body.table==='check_log'&&j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id]);   /* job evidence waiting for this save */
+ if(j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id],j.result.status==='queued');   /* photos waiting for it */
  medsImportDelivered(item,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
@@ -7530,12 +7530,13 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
       is delivered its row ids are here (pqRidSaved); a save that left the box with no row (refused) is let go. */
    j.noRow=j.notSent=0; if(j.lost&&j.lost.length){ j.rids=(j.rids||[]).concat(j.lost); j.lost=[]; }   /* re-checked each pass */
    if(j.rids&&j.rids.length){ var rm=pqRidMap(), inBox=hubList(HUB_BOX), left=[], nsx=hubList(HUB_REFUSED).concat(hubList(HUB_ASIDE).filter(function(x){ return x.asideFrom==='refused'; }));
-    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&sr.ids){ j.ids=j.ids||[]; sr.ids.forEach(function(x){ if(x&&j.ids.indexOf(x)<0) j.ids.push(x); }); if(!sr.ids.length){ (j.lost=j.lost||[]).push(r); j.noRow=1; } } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); else{ (j.lost=j.lost||[]).push(r); if(nsx.some(function(x){ return x.id===r; })) j.notSent=1; else j.noRow=1; } });   /* refused (the owner 17 Dec: nothing lost silently): kept aside, not sent */
+    j.rids.forEach(function(r){ var sr=rm[r]; if(sr&&!(sr.ids||[])[0]) sr=(T['BLD-'+(j.fromTable||'check_log')+'.csv']||[]).filter(function(x){ return x.request_id===r&&!x._queued; }).map(function(x){ return {ids:[x.id]}; })[0]||sr;   /* a repeat (no id): its row by request id */
+     if(sr&&sr.ids&&sr.ids.length){ var to=sr.q?(j.awaits=j.awaits||[]):(j.ids=j.ids||[]); sr.ids.forEach(function(x){ if(x&&to.indexOf(x)<0) to.push(x); }); } else if(sr){ (j.lost=j.lost||[]).push(r); j.noRow=1; } else if(inBox.some(function(x){ return x.id===r; })) left.push(r); else{ (j.lost=j.lost||[]).push(r); if(nsx.some(function(x){ return x.id===r; })) j.notSent=1; else j.noRow=1; } });   /* q: waiting for approval; refused: kept aside, not sent */
     if(left.length!==j.rids.length){ j.rids=left; await pqPut(j); } }
    /* WAITING FOR APPROVAL (the owner 4 Dec 2026: never lose a photo): a save answered "queued" already has its row's id; the
       photo waits until that row is in the records as read from Drive (a row added here for a queued save is marked _queued,
       and a fresh read replaces it). A rejected save never gets its row: its photo stays here, waiting, never deleted. */
-   if(j.awaits&&j.awaits.length){ var lg=T['BLD-check_log.csv']||[], still=[];
+   if(j.awaits&&j.awaits.length){ var lg=T['BLD-'+(j.fromTable||'check_log')+'.csv']||[], still=[];
     j.awaits.forEach(function(a){ if(lg.some(function(r){ return r.id===a&&!r._queued; })){ j.ids=j.ids||[]; if(j.ids.indexOf(a)<0) j.ids.push(a); } else still.push(a); });
     if(still.length!==j.awaits.length){ j.awaits=still; await pqPut(j); } }
    if((j.noRow||j.notSent)&&!(j.ids||[]).length&&!(j.rids||[]).length&&!(j.awaits||[]).length){ await pqNoRow(j); continue; }   /* 18 Dec: gone with no row or refused: kept aside */
@@ -7588,7 +7589,7 @@ function pqLinkHad(lf){ return (T['BLD-links.csv']||[]).filter(function(x){ retu
 /* Delivered kept saves: request id -> row ids (14 days), so a waiting photo can join them. */
 var PQ_RID_KEY='cdhub.pq.rids';
 function pqRidMap(){ try{ var m=JSON.parse(localStorage.getItem(PQ_RID_KEY)||'{}'); return m&&typeof m==='object'?m:{}; }catch(e){ return {}; } }
-function pqRidSaved(rid,ids){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now};
+function pqRidSaved(rid,ids,q){ if(!rid) return; var m=pqRidMap(), now=Date.now(); m[rid]={ids:(ids||[]).filter(Boolean),at:now,q:q?1:0};
  Object.keys(m).forEach(function(k){ if(now-(m[k].at||0)>14*864e5) delete m[k]; });
  try{ localStorage.setItem(PQ_RID_KEY,JSON.stringify(m)); }catch(e){}
  var go=0; PQ.forEach(function(j){ if(j.rids&&j.rids.indexOf(rid)>=0) go=1; else if(j.lost&&j.lost.indexOf(rid)>=0){ go=1; if(j.aside&&(j.why==='no row'||j.why==='not sent')){ delete j.aside; delete j.why; pqPut(j); } } }); if(go) Promise.resolve(PQ_BUSY).then(pqRun); }   /* aside for this save: joins now */
@@ -8512,8 +8513,7 @@ function medsImportProofs(){ try{ var o=JSON.parse(localStorage.getItem(MEDS_IMP
 function medsImportDelivered(item,j){ if(!item||!item.body||item.body.table!=='dispense'||!j||!j.ok||!j.result||!j.result.id) return;
  var o=medsImportProofs(), p=o[item.id]; if(!p) return; delete o[item.id]; try{ localStorage.setItem(MEDS_IMPORT_PROOF,JSON.stringify(o)); }catch(e){}
  (p.files||[]).forEach(function(fid){ pqAdd({fromTable:'dispense',fromId:j.result.id,area:'',slot:'',th:'',date:p.date,fileId:fid}); }); }
-function medsImportV(){ return {T:T,dogs:CD.dogs||[],today:todayISO(),send:sinkSend,rid:sinkRid,bulk:SINK_BULK,pqAdd:pqAdd,
- keepProof:function(rid,p){ var o=medsImportProofs(); o[rid]=p; try{ localStorage.setItem(MEDS_IMPORT_PROOF,JSON.stringify(o)); }catch(e){} }}; }
+function medsImportV(){ return {T:T,dogs:CD.dogs||[],today:todayISO(),send:sinkSend,rid:sinkRid,bulk:SINK_BULK,pqAdd:pqAdd,pqId:pqId}; }
 function medsImportBtn(){ var c=document.getElementById('medsCsv'); if(!c||!c.parentNode) return;
  var b=c.parentNode.querySelector('[data-med-import]');
  if(!medsImportOwner()){ if(b) b.remove(); return; }
@@ -8703,11 +8703,12 @@ function gapsPreview(){ return GAPS.plan&&window.BLDGapsImport?BLDGapsImport.pre
 function gapsDraw(){ var out=document.querySelector('[data-gaps-preview]'); if(out) out.innerHTML=gapsPreview(); }
 document.addEventListener('click',function(ev){
  var t=ev.target.closest&&ev.target.closest('[data-gaps-tpl]'),m=document.querySelector('[data-gaps-msg]');
- if(t) return gapsLoad('gaps-import.js','BLDGapsImport').then(function(G){ if(m) m.textContent=G?G.download(t.textContent):'Not loaded. Try again.'; });
+ if(t) return gapsLoad('gaps-import.js','BLDGapsImport').then(function(G){ if(m) m.textContent=G?G.download(t.textContent,gapsV()):'Not loaded. Try again.'; });
  var c=ev.target.closest&&ev.target.closest('[data-gaps-cancel]'); if(!c) return;
  if(GAPS.busy){ GAPS.stop=true; c.disabled=true; c.textContent='Stopping…'; return; }
- GAPS.plan=null; GAPS.msg=''; gapsDraw();
- if(m) m.textContent='Cancelled. Nothing was saved. Choose another file.';
+ var kept=m&&m.hasAttribute('data-gaps-done');   // after an import, Cancel keeps what it said
+ GAPS.plan=null; if(!kept) GAPS.msg=''; gapsDraw();
+ if(m&&!kept) m.textContent='Cancelled. Nothing was saved'+(document.querySelector('[data-imp-next]')?' from this file.':'. Choose another file.');
  var inp=document.querySelector('[data-imp-file]'); if(inp) inp.value='';
 });
 document.addEventListener('click',async function(ev){
@@ -8731,7 +8732,7 @@ document.addEventListener('click',async function(ev){
    }); }));
  }
  var o=G.outcome(c,ready.length,bad);
- GAPS.busy=false; GAPS.stop=false; GAPS.msg=saveHtml(o.text,o.k); gapsDraw();
+ GAPS.busy=false; GAPS.stop=false; if(GAPS.plan) GAPS.plan.done=true; GAPS.msg=saveHtml(o.text,o.k); gapsDraw();
  if(m){ m.innerHTML=GAPS.msg; m.setAttribute('data-gaps-done',''); }
  var w=document.getElementById('jobCals'); if(w) w.outerHTML=jobCalHtml();
 });
