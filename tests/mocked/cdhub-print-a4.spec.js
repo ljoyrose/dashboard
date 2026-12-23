@@ -63,7 +63,7 @@ test.describe('CD Hub print on A4', () => {
     });
   }
 
-  test('room cards print two a sheet, each whole, QR at least 50 mm (the owner 18 Nov 2026) @regression', async ({ page }) => {
+  test('room cards print two a sheet, each whole, QR at least 50 mm @regression', async ({ page }) => {
     await P.openCards(page);
     // the wide fallback font (as on CI, or a printer with no web font) makes the tallest cards
     await page.addStyleTag({ content: '*{font-family:"DejaVu Sans",Verdana,sans-serif!important}' });

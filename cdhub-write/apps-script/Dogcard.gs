@@ -476,6 +476,8 @@ function sinkSubjectLinkEnd_(req) {
     var rowId = String(f.id || '').trim(), today = todayLondon_(now), to = String(f.to_date || '').trim() || today;
     if (!ID_RE_.test(rowId)) throw err_('INVALID', 'Say which link to end.');
     if (!isRealDate_(to)) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_date: 'Use a real date as YYYY-MM-DD.' } });
+    var rerr = {}, reason = dogcardText_(f.reason, 'reason', rerr, 200);   // optional; logged with who and when
+    if (Object.keys(rerr).length) throw err_('INVALID', 'Please check the highlighted fields.', { fields: rerr });
     var tRead = Date.now(), read = store_read_(spec.file, true);
     dogcardHeader_(read, spec.need, spec.file);
     timing_('slk_read', Date.now() - tRead);
@@ -487,7 +489,7 @@ function sinkSubjectLinkEnd_(req) {
     if (to < String(rec.from_date || '')) throw err_('INVALID', 'Please check the highlighted fields.', { fields: { to_date: 'The end date cannot be before the start date.' } });
     var row = read.header.map(function (h) { return h === 'to_date' ? to : (rec[h] == null ? '' : String(rec[h])); });
     store_replaceRow_(spec.file, read.header, idx, row, read);
-    return { status: 'saved', id: rowId, ended: to };
+    return { status: 'saved', id: rowId, ended: to, logged: endEventsLog_('subject_link', [rowId], who, now, reason) };
   });
 }
 

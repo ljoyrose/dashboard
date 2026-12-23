@@ -38,9 +38,10 @@ async function checkFolds(page, where) {
     await b.focus(); await page.keyboard.press('Enter');
     await expect(b).toHaveAttribute('aria-expanded', 'true');
     await expect.poll(async () => { const v = await shown(); return !!v && v.length > 0 && v.every((x) => x); }, where + ' ' + label + ' Enter opens').toBe(true);
-    await page.keyboard.press('Space');
+    // focus is put on the chevron before each key: a read landing late can redraw the card, and keys then go to the page
+    await b.focus(); await page.keyboard.press('Space');
     await expect(b).toHaveAttribute('aria-expanded', 'false');
-    await page.keyboard.press('Space');
+    await b.focus(); await page.keyboard.press('Space');
     await expect(b).toHaveAttribute('aria-expanded', 'true');
   }
   return n;

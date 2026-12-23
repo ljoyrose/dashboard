@@ -99,5 +99,72 @@ var BLDAreaWalk = (function () {
     if (first && NAV === 'back_forward' && s.y) setTimeout(function () { if (SHOWN === 'areas') window.scrollTo(0, s.y); }, 0);   /* back from another page: the hub was loaded again; after the draw has put the page at the top */
   }   /* the note stays with this entry (Back draws Areas twice: popstate, then hashchange); the next way out writes it again */
 
+  /* Scan: Areas' Scan button opens the camera (staff/lib/scan.js, loaded on the first tap).
+     A dog code opens its card, a room code its room; a code not on BLD-qr_tag (or retired) says so and changes nothing. With
+     one room open, a dog listed in another room asks first: Move to <room> (the hub's own move, with Undo), Open card or Close. */
+  var BAD = 'Code not recognised. Nothing was changed.', scanStop = null;
+  function hh(tag, a, kids) {   /* the element maker scan.js expects */
+    var e = document.createElement(tag);
+    Object.keys(a || {}).forEach(function (k) { var v = a[k]; if (k === 'text') e.textContent = v; else if (k === 'class') e.className = v; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); });
+    (kids || []).forEach(function (x) { e.appendChild(x); });
+    return e;
+  }
+  function camOff() { if (scanStop) { try { scanStop(); } catch (e) { /* already off */ } scanStop = null; } }
+  function scanClose() {
+    camOff();
+    var b = document.querySelector('#main [data-hub-scan-box]'), t = document.querySelector('#main [data-hub-scan][aria-expanded="true"]');
+    if (b) b.remove();
+    if (t) t.setAttribute('aria-expanded', 'false');
+  }
+  function scanOpen(btn, said) {
+    var box = document.querySelector('#main [data-hub-scan-box]');
+    if (!box) { box = document.createElement('div'); box.setAttribute('data-hub-scan-box', ''); (btn.closest('.afind,.filt') || btn).insertAdjacentElement('afterend', box); }
+    btn.setAttribute('aria-expanded', 'true');
+    box.onclick = null;
+    box.innerHTML = said ? '<p class="msg bad" role="status" data-hub-scan-msg>' + esc(said) + '</p>' : '';
+    var room = btn.closest('.filt') ? AREAFOCUS : '';
+    BLDLazy.load(['staff/lib/scan.js']).then(function () {
+      if (!box.isConnected) return;
+      camOff();
+      scanStop = BLDScan.mount(box, { h: hh, bad: BAD, bare: 1, go: function (f) { scanStop = null; found(btn, box, f.split('/')[1], room); } });
+      (function gone() { if (!scanStop) return; if (!box.isConnected) camOff(); else setTimeout(gone, 1000); }());   /* a redraw took the box: the camera goes off */
+    }, function () { box.innerHTML = '<p class="mut" role="status">Scan didn\u2019t load. Try again with signal.</p>'; });
+  }
+  function found(btn, box, tag, room) {
+    if (!T['BLD-qr_tag.csv'] && LOAD.later !== 'ok') {   /* the code list is read after the first screen: wait for it, never "not recognised" */
+      if (LOAD.later === 'err') { scanOpen(btn, 'Codes didn\u2019t load. Scan again.'); return; }
+      box.innerHTML = '<p class="msg" role="status" data-hub-scan-msg>Checking code\u2026</p>';
+      (function wait() { if (!box.isConnected) return; if (T['BLD-qr_tag.csv'] || LOAD.later === 'ok' || LOAD.later === 'err') found(btn, box, tag, room); else setTimeout(wait, 300); }());
+      return;
+    }
+    var r = (T['BLD-qr_tag.csv'] || []).filter(function (x) { return x.tag === tag && String(x.active).toLowerCase() !== 'false'; })[0];
+    var area = function (id) { return (CD.allAreas || []).filter(function (x) { return x.id === id; })[0]; };
+    var k = r && r.kind, id = r && r.ref_id, d = k === 'subject' && CD._byId[id], a = k === 'area' && area(id);
+    var th = k === 'thermometer' && (T['BLD-thermometer.csv'] || []).filter(function (x) { return x.id === id; })[0];
+    if (!r) { scanOpen(btn, BAD); return; }
+    if (a) { location.hash = '#/areas/' + a.id; return; }
+    if (th && th.area_id) { ROUND_FOCUS = { area: th.area_id, what: 'temp', th: id }; location.hash = '#/round'; return; }   /* its room on The round */
+    if (k === 'site') { location.hash = '#/today'; return; }
+    if (k === 'litter' && (CD.litters || []).some(function (l) { return l.id === id; })) { location.hash = '#/litters/' + id; return; }
+    if (!d) { scanOpen(btn, 'Open in the staff app.'); return; }   /* a known code the hub does not open */
+    var from = !d.off && d.area_id, fa = from && area(from);
+    if (!room || !fa || from === room) { location.hash = '#/dogs/' + d.id; return; }
+    var here = (area(room) || {}).code || 'this room';
+    box.innerHTML = '<div class="card" data-listed-in data-move-host="' + esc(room) + '"><b>' + esc(d.name) + '</b> is not listed in ' + esc(here) + '. <span class="mut">Listed in ' + esc(fa.code) + '.</span>'
+      + '<div class="afind"><button type="button" class="btn" data-hscan="move">Move to ' + esc(here) + '</button><button type="button" class="btn quiet" data-hscan="open">Open card</button>'
+      + '<button type="button" class="btn quiet" data-hscan="dismiss">Close</button></div><p class="mut" data-move-msg role="status"></p></div>';
+    box.onclick = function (e) {
+      var b = e.target.closest('[data-hscan]'), k = b && b.getAttribute('data-hscan'), m = box.querySelector('[data-move-msg]');
+      if (k === 'dismiss') scanClose();
+      else if (k === 'open') location.hash = '#/dogs/' + d.id;
+      else if (k === 'move') { b.disabled = true; BLDLazy.load(MOVE_JS).then(function () { applyDogMove(d.id, room, m); }, function () { b.disabled = false; m.textContent = 'Move list didn\u2019t load. Try again with signal.'; }); }
+    };
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#main [data-hub-scan]');
+    if (b) { if (b.getAttribute('aria-expanded') === 'true') scanClose(); else scanOpen(b); }
+  });
+  addEventListener('hashchange', camOff);
+
   return { style: style, chip: chip, dogLine: dogLine, takes: takes, takesBy: takesBy, wasOpen: wasOpen, returned: returned };
 })();

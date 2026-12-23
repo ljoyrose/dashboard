@@ -1,1 +1,0 @@
-| 20 Dec 2026 | Import preview on a narrow screen hid the header and dropped empty cells, so a blank thermometer shifted later values and the owner could not tell which field a value belonged to (Bugbot, PR 1534) | tests/mocked/cdhub-gaps-import.spec.js: "Import missing records, Temperatures: readings go through the readings import" |

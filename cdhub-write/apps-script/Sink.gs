@@ -165,6 +165,26 @@ function appendPendingEvent_(ev) {
   }
 }
 
+/** WHO ENDED IT, AND WHEN. An end that only fills to_date records neither, and
+ *  a new column would block saves until the sheet is edited, so each end is one line in the approvals log (append only):
+ *  event ended, kind, row_id, by, role, at (London), note = the reason given (one line, at most 200 characters).
+ *  Many ends in one save are written in one append. The end itself never fails because this log did: the reply says
+ *  logged:false instead. End events live in the _pending log. */
+function endEventsLog_(kind, ids, who, now, reason) {
+  if (!ids || !ids.length) return true;
+  try {
+    var p = loadPending_(), at = londonIso_(now), note = String(reason || '').replace(/[\r\n]+/g, ' ').slice(0, 200);
+    var rows = ids.map(function (id) {
+      var full = {}, ev = { event_id: newId_('evt', now), pending_id: 'end-' + id, event: 'ended', at: at, by: who.who, role: who.role || 'OWNER',
+        kind: kind, row_id: id, note: note, result: 'ended' };
+      BLD.PENDING_COLUMNS.forEach(function (c) { full[c] = ev[c] === undefined ? '' : ev[c]; });
+      return rowValues_(BLD.PENDING_COLUMNS, full);
+    });
+    store_appendMany_(BLD.PENDING_FILE, BLD.PENDING_COLUMNS, rows, p);
+    return true;
+  } catch (e) { Logger.log('Ended ' + ids.join(',') + ' but could not log it: ' + (e && e.message)); return false; }
+}
+
 /** If the read-back check failed, record it in the approvals queue (append-only) so the owner can see it. */
 function logWriteFailure_(e, spec, rowId, by, now, pendingId) {
   if (!e || e.code !== 'VERIFY_FAILED') return;
