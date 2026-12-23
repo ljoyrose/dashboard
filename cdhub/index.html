@@ -8903,7 +8903,7 @@ function cntPill0(c){ return '<span class="cnt'+(String(c).length>2?' wide':'')+
 function compGroups(G,id){ id=id||'cg'; var n=function(x){ var t=0; String(x).replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ t+=+d; }); return t; };
  return '<div data-sm-slot="'+id+'">'+secSlot(id,G.map(function(g,i){ return [g[0],'#'+id+(i+1)]; }))+'</div>'
   +G.map(function(g,i){ return '<h3 class="cg" id="'+id+(i+1)+'">'+esc(g[0])+' '+cntPill0(g[2]!=null?g[2]:n(g[1]))+'</h3>'+g[1]+'<button type="button" class="btn quiet" data-sm-back="'+id+'">Back to menu</button>'; }).join(''); }
-/* URGENT WARNINGS (mock-up 7 Nov, H-06): the SOP colour in a red ring, an icon and the word "Urgent" (never colour alone);
+/* URGENT WARNINGS: the SOP colour in a red ring, an icon and the word "Urgent" (never colour alone);
    a warning NEVER stops work. Sources: a closed room with a dog in it, a room over its limit, a temperature out of range
    today; overdue crucial requirements once BLD-credential exists. SOP colour from sop-index.json by SOP name, else grey. */
 function sopSlot(name){ var r=(SOP.rows||[]).filter(function(x){ return x.short_name===name; })[0]; var i=r?SOP_COLOURS.indexOf(r.colour):-1; return i<0?0:i+1; }
