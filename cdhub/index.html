@@ -1019,11 +1019,12 @@ var LAZY={
  pr:{src:['photo-review.js'],ready:function(){return typeof BLDPhotoReview!=='undefined';},files:[]},   /* Temperature photos: loads with Compliance (17 Dec 2026) */
  dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  walk:{src:['area-walk.js'],ready:function(){ if(typeof BLDAreaWalk==='undefined') return false; BLDAreaWalk.style(); return true; },files:[]},   /* Areas: dog rows with size and chip (area walk, 20 Dec 2026) */
+ fd:{src:['staff/lib/feed-sheet.js','feeding-view.js'],ready:function(){return typeof CDFeeding!=='undefined';},files:[]},
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif','pr'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
+var LAZY_FOR={feeding:['fd'],areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif','pr'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
 addEventListener('load',function(){ setTimeout(function(){ BLDLazy.load(LAZY.walk.src).then(function(){ LAZY.walk.ready(); },function(){}); },3000); },{once:true});   /* rooms are walked on a poor signal: Areas' rows are ready before Areas opens */
 var LAZY_ERR='';
 function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }
@@ -1058,7 +1059,7 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={}; v.built=CD._built;
  v.types=v.types.filter(function(t){ var off=bbOnlyType(t)||!!keys[String(t.type_key||'').trim()]; if(off) ids[t.id]=1; return !off; });
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
  return v; }
-var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
+var LATER_PAGES={feeding:1,imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
 /* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
 var LIVE_PAGES={compliance:1,yearly:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
@@ -3740,7 +3741,7 @@ function dietNeed(){ var l=window._driveFiles; if(/wait|err/.test(DIET.st)||!l||
 function dietWait(f){ return '<div class="meta" data-diet-wait="'+(f||'')+'">'+(DIET.st=='err'?'<span>Food could not load.</span><button type="button" class="btn" style="min-height:44px" data-diet-retry>Try again</button>':'<span class="mut">Food: loading…</span>')+'</div>'; }
 function dietSlot(d){ dietNeed(); return dietOn()?CDDiet.cardLine(d):dietWait(); }
 function dietFormSlot(d){ dietNeed(); return dietOn()?CDDiet.form(d):dietWait('form'); }
-function dietPaint(){ document.querySelectorAll('[data-diet-wait]').forEach(function(el){ var a=el.closest('article.dc'),d=a&&CD._byId[a.getAttribute('data-dog')]; if(d) el.outerHTML=el.getAttribute('data-diet-wait')?dietFormSlot(d):dietSlot(d); }); }
+function dietPaint(){ if(SHOWN==='feeding'&&document.querySelector('[data-fd-wait]')){ go('feeding',false); return; } document.querySelectorAll('[data-diet-wait]').forEach(function(el){ var a=el.closest('article.dc'),d=a&&CD._byId[a.getAttribute('data-dog')]; if(d) el.outerHTML=el.getAttribute('data-diet-wait')?dietFormSlot(d):dietSlot(d); }); }
 document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('[data-diet-retry]')){ DIET.st=''; dietPaint(); } });
 /* A correction is a new row whose corrects_id points at the old one. The list shows only rows nothing else corrects. */
 function liveWeights(rows){ var replaced={}; (rows||[]).forEach(function(r){ if(r.corrects) replaced[r.corrects]=1; });
@@ -6375,7 +6376,7 @@ function pageRound(){
  var h='<h2>The round</h2>'
  +'<div class="filt"><span class="rdate-out"><label class="mut" for="rdate">Date</label><input id="rdate" type="date" value="'+date+'">'
  +roundOutdoorHtml(date)+'</span>'
- +'<a class="btn" href="./history.html">Temperature history</a>'
+ +'<a class="btn" href="./history.html">Temperature history</a><a class="btn" href="#/feeding">Feeding sheets</a>'
  +'<span class="mut" id="rstat" role="status">'+(sinkOn()?roundSavedText(date):'')+'</span></div>';
  h+=sinkCard();
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>All present, no moves</button><span class="mut" data-pall-site-msg role="status"></span></div>';
@@ -8885,7 +8886,7 @@ function pageCompliance(){
  lg.forEach(function(x){ probs.push({who:x.dam,t:capFirst(spT('{g}s too close: '))+(x.days===0?'same day':x.days+' days apart'),s:litName(x.prev)+' ('+dmy(litDob(x.prev))+') → '+litName(x.next)+' ('+dmy(litDob(x.next))+'). Your rule: '+x.months+' months.'}); });
  da.forEach(function(x){ probs.push({who:x.dam,t:'Mated too young',s:'Mated '+dmy(x.on)+(x.est?spT(' (estimated from the {g}, no mating row)'):'')+', born '+dmy(x.dob)+'. Your rule: '+x.months+' months.'}); });
  lc.forEach(function(x){ probs.push({who:x.dam,t:spT('Too many {g}s'),s:capFirst(spT('{g} '))+x.n+' ('+litName(x.litter)+', '+dmy(litDob(x.litter))+'). Your rule: '+x.max+'.'}); });
- var h='<h2>Compliance</h2><p class="sub help">Data checks, your rules and room limits.</p>';
+ var h='<h2>Compliance</h2><p class="sub help">Data checks, your rules and room limits.</p><p><a href="#/feeding">Feeding sheets</a></p>';
  var asAt=/^\d{4}-\d{2}-\d{2}$/.test(COMP.asAt)&&COMP.asAt<=today?COMP.asAt:today, past=asAt!==today;
  h+='<div class="frow" id="asAtRow"><label for="compAsAt">What was true on</label> <input id="compAsAt" type="date" max="'+today+'" value="'+asAt+'">'
   +(past?' <button type="button" class="btn" id="compAsAtToday">Back to today</button>':'')+'</div>'
@@ -9398,6 +9399,7 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
 function impV(){ return {T:T,read:tableRead,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,gapsDraw:gapsDraw,gapsV:gapsV,gapsLoad:gapsLoad,GAPS:GAPS,status:gapsStatus,
  sink:{send:sinkSend,rid:sinkRid,bulk:SINK_BULK,fail:importFailText,many:SINK_MANY_MAX}}; }
 PAGES.imports=function(){ return CDImports.page(impV()); };
+PAGES.feeding=function(){ return CDFeeding.page(); }; SECTIONS.push(['feeding','Feeding']);
 PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
 /* Money and Ideas: sections the owner named (14 Nov 2026) with nothing in them yet; shown only once the owner switches them on. */
 PAGES.money=function(){ return '<section class="card" style="margin-top:24px"><h2 class="hx4">Money</h2><p class="mut">Nothing here yet.</p></section>'; };
