@@ -69,6 +69,21 @@
     return rows;
   }
   function empty(r) { return !r.some(function (c) { return String(c).trim(); }); }
+  /* The template's example row: its first cell starts EXAMPLE, so it is never saved, only shown as skipped */
+  var EXAMPLE_RE = /^EXAMPLE\b/;
+  function isExample(r) { return EXAMPLE_RE.test(String((r || [])[0] == null ? '' : r[0]).trim()); }
+  var SAMPLE = { date: '17/11/2026', datetime: '17/11/2026', bool: 'yes', count: '1', number: '21.4', temp: '18.5' };
+  /** One example value per column: what a filled-in row looks like. Names are placeholders, never a real record. */
+  function exampleRow(fs) {
+    var c = [];
+    fs.forEach(function (f) {
+      if (f.nameCol) c.push('Name as shown in the hub');
+      var d = f.def, v = d.type === 'enum' ? d.values[0] : SAMPLE[d.type] || (d.type === 'text' && d.required ? 'text' : '');
+      c.push(f.nameCol ? '' : v);
+    });
+    c[0] = 'EXAMPLE' + (c[0] ? ' ' + c[0] : '');
+    return c;
+  }
 
   /** The fields a template offers, in the script's order: [{name, def, nameCol}] (nameCol: the name beside a ref id). */
   /** o (optional): {fixed: {field: id}} set for every row, {drop: [field]} not asked; neither is a column. */
@@ -101,7 +116,8 @@
     var rule = ((o && o.title) || key) + ': one row per record. Needed: ' + (need.join(', ') || 'nothing') + '; ' + DATES + '.' +
       (allowed.length ? ' Allowed: ' + allowed.join('; ') + '.' : '') + ' Ids win over names.' +
       (Object.keys(fixed).length ? ' [fixed: ' + Object.keys(fixed).map(function (k) { return k + '=' + fixed[k]; }).join('; ') + ']' : '');
-    return { name: (o && o.title) || key, file: (o && o.file) || 'import-' + key.replace(/_/g, '-') + '.csv', text: q(rule) + '\r\n' + headings(t, o).join(',') + '\r\n' };
+    return { name: (o && o.title) || key, file: (o && o.file) || 'import-' + key.replace(/_/g, '-') + '.csv', base: q(rule) + '\r\n' + headings(t, o).join(',') + '\r\n',
+      text: q(rule) + '\r\n' + headings(t, o).join(',') + '\r\n' + exampleRow(fields(t, o)).map(q).join(',') + '\r\n' };   // an export has no example row
   }
 
   /** Records on file in their template's layout (line 1 the rule, line 2 the headings), so the file reads back as "already
@@ -122,7 +138,7 @@
       });
       return c.map(q).join(',');
     });
-    return { file: tp.file.replace(/^import-/, 'export-'), count: out.length, text: tp.text + out.map(function (l) { return l + '\r\n'; }).join('') };
+    return { file: tp.file.replace(/^import-/, 'export-'), count: out.length, text: tp.base + out.map(function (l) { return l + '\r\n'; }).join('') };
   }
 
   /** One cell by the script's type rules: {v} the value to send, or {why}. */
@@ -198,6 +214,7 @@
     data.forEach(function (r, n) {
       var get = function (c) { return fixed[c] && cols[c] == null ? fixed[c] : cols[c] == null ? '' : String(r[cols[c]] == null ? '' : r[cols[c]]).trim(); };
       if (empty(r)) return;   // an empty line is not a record
+      if (isExample(r)) { (out.examples = out.examples || []).push(h + 2 + n); return; }   // the template's example: never saved
       var x = { line: h + 2 + n, state: 'bad', why: '', fields: {} };
       out.rows.push(x);
       var has = function (f) { return get(f.name) || (f.nameCol && get(f.nameCol)); };
@@ -281,5 +298,5 @@
     return { key: tie ? '' : best };
   }
 
-  return { fields: fields, template: template, exportCsv: exportCsv, check: check, counts: counts, kinds: kinds, detect: detect, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
+  return { isExample: isExample, fields: fields, template: template, exportCsv: exportCsv, check: check, counts: counts, kinds: kinds, detect: detect, classOf: classOf, CLASS: CLASS, headings: headings, isoOf: isoOf, csvRows: csvRows, MAX_ROWS: MAX_ROWS };
 }));
