@@ -7742,10 +7742,9 @@ document.addEventListener('change',function(ev){
  roundReadTools().then(function(t){
   if(!t){ msg.textContent=proof?'The photo could not be opened.':'The photo reader could not load. Type min and max.'; return; }
   if(proof){ t.E.readFile(f,null,function(res){ if(old()) return; if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
-  t.E.readFile(f,t.R,function got(res){
+  var got; t.E.readFile(f,t.R,got=function(res){
    if(old()) return;
    if(res.error){ msg.textContent=res.error+' Type min and max.'; return; }
-   if(res.photo) roundProof(area,slot,th,date,res.photo,1);   /* kept at once, sent once the reading saves; an offer from a save meanwhile goes */
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    /* not read: the photo waits in the photo outbox and goes with this slot's reading once it saves; the reader's notes in a closed fold */
@@ -7754,7 +7753,7 @@ document.addEventListener('change',function(ev){
     var tips=roundReadTips(res.why||'');
     if(tips.length){ var tl=document.createElement('span'); tl.className='mut rread-tips'; tl.setAttribute('data-rread-tips',''); tl.textContent=' '+tips.join(' '); msg.appendChild(tl); }
     if(res.why){ var wd=document.createElement('details'); wd.setAttribute('data-rread-why',''); wd.innerHTML='<summary>Details for support</summary>'; var wp=document.createElement('p'); wp.className='mut'; wp.textContent=res.why; wd.appendChild(wp); msg.appendChild(wd); if(window.console) console.info('Round photo not read: '+res.why); }
-    if(res.photo) t.E.offerBox(msg,box,res.photo,t.R,function(r){ old()||got({read:r}); });
+    if(res.photo) t.E.offerBox(msg,box,res.photo,t.R,function(r){ if(!old()){ got({read:r}); ROUND_HELD[sk]++; } });
     if(mn) mn.focus(); return; }
    if(mn) mn.value=res.read.min; if(mx) mx.value=res.read.max;
    msg.textContent='Photo read min '+res.read.min+', max '+res.read.max+'. Check them against the photo. ';
@@ -7767,7 +7766,7 @@ document.addEventListener('change',function(ev){
     var k=roundKey(date,area), sk=tSlotKey(slot,th,multi);
     if(ROUND[k]&&ROUND[k][sk]&&ROUND[k][sk].at) box.remove(); else save.disabled=false;
    });
-  });
+  },function(p){ if(old()) return; roundProof(area,slot,th,date,p,1); t.E.offerBox(msg,box,p,t.R,function(r){ if(!old()){ got({read:r}); ROUND_HELD[sk]++; } }); });
  });
 });
 /* SAVED, COUNTED (the owner 30 Nov 2026: "show a line like 18 of 23 saved"). Rooms whose reading (or Empty mark) the

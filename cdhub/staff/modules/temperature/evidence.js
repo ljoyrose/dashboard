@@ -30,6 +30,7 @@
   else root.BLDTempEvidence = factory();
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  var HERE = typeof document !== 'undefined' && document.currentScript && document.currentScript.src || '';
 
   var KEY = 'job.temps_keep_photo';
 
@@ -161,15 +162,47 @@
     c.width = 0; c.height = 0;
     return got;
   }
-  /** readStill one place per task, so the page draws and answers between them; done(read or null). */
+  /* The reader in a Web Worker (read-worker.js, next to this file), so the page never stops while a picture is read.
+     One worker for the page, started on first use; null where workers cannot run, and the page thread reads instead. */
+  var WK = null, WK_OFF = false, WK_N = 0, WK_WAIT = {};
+  function worker() {
+    if (WK || WK_OFF) return WK;
+    try {
+      if (typeof Worker === 'undefined' || !HERE) throw new Error('no worker');
+      WK = new Worker(HERE.replace(/[^/]*$/, 'read-worker.js'));
+      WK.onmessage = function (e) { var d = e.data || {}, f = WK_WAIT[d.id]; delete WK_WAIT[d.id]; if (f) f(d.error ? null : d.r, !!d.error); };
+      WK.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); offWorker(); };
+    } catch (e) { WK = null; WK_OFF = true; }
+    return WK;
+  }
+  function offWorker() {
+    WK_OFF = true; if (WK) try { WK.terminate(); } catch (e) {} WK = null;
+    var w = WK_WAIT; WK_WAIT = {}; Object.keys(w).forEach(function (k) { w[k](null, true); });
+  }
+  /** One place read by the worker, or on this thread when there is none: done(answer). */
+  function readPlaceAsync(img, R, b, c, g, done) {
+    var w = worker();
+    if (!w) { done(readPlace(img, R, b, c, g)); return; }
+    var W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height, sw = W0 * b[2], sh = H0 * b[3], W = 480, H = Math.max(40, Math.round(W * sh / sw));
+    c.width = W; c.height = H;
+    g.drawImage(img, W0 * b[0], H0 * b[1], sw, sh, 0, 0, W, H);
+    var gray = R.toGray(g.getImageData(0, 0, W, H).data, W, H), id = ++WK_N;
+    g.clearRect(0, 0, W, H);
+    WK_WAIT[id] = function (r, failed) { if (failed) done(readPlace(img, R, b, c, g)); else done(r); };
+    try { w.postMessage({ id: id, gray: gray, W: W, H: H }, [gray.buffer]); } catch (e) { delete WK_WAIT[id]; offWorker(); done(readPlace(img, R, b, c, g)); }
+  }
+  /** readStill place by place, each read in the worker (or one per task on this thread); done(read or null). */
   function readStillSteps(img, R, out, done) {
     out.why = [];
     var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), list = places(img, R, c, g), i = 0;
     (function next() {
       if (i >= list.length) { c.width = 0; c.height = 0; done(null); return; }
-      var b = list[i++], got = tried(readPlace(img, R, b, c, g), b, out);
-      if (got) { c.width = 0; c.height = 0; done(got); return; }
-      setTimeout(next, 0);
+      var b = list[i++];
+      readPlaceAsync(img, R, b, c, g, function (r) {
+        var got = tried(r, b, out);
+        if (got) { c.width = 0; c.height = 0; done(got); return; }
+        setTimeout(next, 0);
+      });
     }());
   }
   /** Read MAX and MIN inside one box [x, y, w, h] (fractions) of a picture: {max, min} or null. */
@@ -208,10 +241,11 @@
       go.disabled = true;
       var im = new Image();
       im.onload = function () {
-        var got = null;
-        try { got = readBox(im, R, [r.x, r.y, r.w, r.h]); } catch (e) { got = null; }
-        im.src = '';
-        if (got) { wrap.remove(); done(got); } else notRead();
+        var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+        readPlaceAsync(im, R, [r.x, r.y, r.w, r.h], c, g, function (a) {
+          c.width = 0; c.height = 0; im.src = '';
+          if (a && a.max !== null) { wrap.remove(); done({ max: a.max, min: a.min }); } else notRead();
+        });
       };
       im.onerror = notRead;
       im.src = img.src;
@@ -219,13 +253,14 @@
   }
   /** A "Select the display" button in host: it opens boxRead under box; done({max, min}) once a box is read. */
   function offerBox(host, box, photo, R, done) {
+    if (box.querySelector('[data-rread-box]')) return;   // a box is being drawn already
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'btn quiet'; b.textContent = 'Select the display'; b.setAttribute('data-rread-select', '');
     b.addEventListener('click', function () { b.remove(); boxRead(box, photo, R, done); });
     host.appendChild(b);
   }
-  /** A "Choose photo" button and its hidden picker. onPicked({photo, read}) or onPicked({error}). */
-  function chooser(R, onPicked) {
+  /** A "Choose photo" button and its hidden picker. onStart(photo) before the read, then onPicked({photo, read}) or onPicked({error}). */
+  function chooser(R, onPicked, onStart) {
     var input = document.createElement('input');
     input.type = 'file'; input.accept = 'image/*'; input.hidden = true;   // the phone offers its gallery, not its camera app
     var btn = document.createElement('button');
@@ -233,12 +268,12 @@
     btn.addEventListener('click', function () { input.click(); });
     input.addEventListener('change', function () {
       var f = input.files && input.files[0]; input.value = '';
-      if (f) readFile(f, R, onPicked);
+      if (f) readFile(f, R, onPicked, onStart);
     });
     return { button: btn, input: input };
   }
-  /** One picked picture: onPicked({photo, read}) (read = {max, min} or null), or onPicked({error}). */
-  function readFile(f, R, onPicked) {
+  /** One picked picture: onStart(photo) once it is ready, then onPicked({photo, read}) (read = {max, min} or null), or onPicked({error}). */
+  function readFile(f, R, onPicked, onStart) {
     var rd = new FileReader(), img = new Image();
     rd.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
     rd.onload = function () {
@@ -246,6 +281,7 @@
         img.onload = img.onerror = null;
         var out = {}, iw = img.naturalWidth, ih = img.naturalHeight, photo = helper().toJpeg(img, iw, ih);
         function answer(read) { img.src = ''; onPicked({ photo: photo, read: read, why: read ? '' : 'photo ' + iw + 'x' + ih + ' || ' + (out.why || []).join(' || ') }); }
+        if (R && onStart) onStart(photo);
         if (R) readStillSteps(img, R, out, answer); else answer(null);
       };
       img.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
