@@ -1,0 +1,1 @@
+| 22 Dec 2026 | After a read photo and then an unreadable one, the typed reading was saved with the first photo's read_method | "a later photo that cannot be read leaves no earlier read_method" (tests/mocked/cdhub-round-photo.spec.js) |
