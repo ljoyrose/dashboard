@@ -157,7 +157,7 @@ test.describe('Money Hub: empty files say so in plain words', () => {
   test('MON-DATES with no rows: Dates says nothing is waiting, Now draws no empty Dates card, Dates tab has no count', async ({ page, guard }) => {
     emptyCsv(guard.world, 'MON-DATES.csv');
     await HUBS.money.open(page, guard);
-    // the owner, 2 Nov: an empty section is not drawn on Now (one "Nothing needs you" line only when everything is empty).
+    // an empty section is not drawn on Now (one "Nothing needs you" line only when everything is empty).
     await expect(page.locator('#view .cardhead h3', { hasText: /^Dates$/ })).toHaveCount(0);
     await expect(page.locator('#view')).not.toContainText('Nothing due in the next 14 days.');
     await expect(page.locator('#nDates')).toHaveText('');
@@ -266,7 +266,7 @@ test.describe('Money Hub phone: the problem screens fit at 390px', () => {
     await page.goto('money/');
     await signInHeader(page);
     await expect(page.locator('#view')).toContainText('This page is for the owner only');
-    expect(await sideScroll(page), 'Lisa-only card').toBe(false);
+    expect(await sideScroll(page), 'owner-only card').toBe(false);
   });
 
   // J34b-F20 (fixed): a long address on the the owner-only card wraps instead of pushing the page sideways.
@@ -275,7 +275,7 @@ test.describe('Money Hub phone: the problem screens fit at 390px', () => {
     await page.goto('money/');
     await signInHeader(page);
     await expect(page.locator('#view')).toContainText('This page is for the owner only');
-    expect(await sideScroll(page), 'Lisa-only card').toBe(false);
+    expect(await sideScroll(page), 'owner-only card').toBe(false);
   });
 
   test('the "Sign in again" banner: no sideways scroll', async ({ page, guard, allowedConsole }) => {
