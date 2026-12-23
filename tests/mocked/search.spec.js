@@ -31,10 +31,10 @@ test.describe('Search', () => {
     await page.goto('./');
     await signIn(page);
     await page.locator('[data-search-open]').click();
-    await page.locator('#dashSearchBox').fill("lisa's");
-    await expect(page.locator('#dashSearchStatus')).toContainText(/for "lisa's"/);
+    await page.locator('#dashSearchBox').fill("owner's");
+    await expect(page.locator('#dashSearchStatus')).toContainText(/for "owner's"/);
     const c = guard.world.calls.find((x) => /name contains/.test(x.query));
-    expect(c.query).toContain("name contains 'lisa\\'s'");
+    expect(c.query).toContain("name contains 'owner\\'s'");
   });
 
   test('Money Hub: finds to-dos and dates already read, without asking Drive again', async ({ page, guard }) => {
