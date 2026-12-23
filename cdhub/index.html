@@ -1020,10 +1020,11 @@ var LAZY={
  dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  walk:{src:['area-walk.js'],ready:function(){ if(typeof BLDAreaWalk==='undefined') return false; BLDAreaWalk.style(); return true; },files:[]},   /* Areas: dog rows with size and chip (area walk, 20 Dec 2026) */
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
+ rota:{src:['rota-rules.js','rota-view.js'],ready:function(){return typeof BLDRotaView!=='undefined';},files:['BLD-duty_assignment.csv','BLD-leave.csv']},   /* People > Rota */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif','pr'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
+var LAZY_FOR={rota:['rota'],areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['items','jobcal','dl','socif','pr'],sops:['socif'],soc:['soc'],yearly:['jobcal'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
 addEventListener('load',function(){ setTimeout(function(){ BLDLazy.load(LAZY.walk.src).then(function(){ LAZY.walk.ready(); },function(){}); },3000); },{once:true});   /* rooms are walked on a poor signal: Areas' rows are ready before Areas opens */
 var LAZY_ERR='';
 function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }
@@ -1058,7 +1059,7 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={}; v.built=CD._built;
  v.types=v.types.filter(function(t){ var off=bbOnlyType(t)||!!keys[String(t.type_key||'').trim()]; if(off) ids[t.id]=1; return !off; });
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
  return v; }
-var LATER_PAGES={imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
+var LATER_PAGES={rota:1,imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
 /* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
 var LIVE_PAGES={compliance:1,yearly:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
@@ -9423,6 +9424,8 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
 function impV(){ return {T:T,read:tableRead,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,gapsDraw:gapsDraw,gapsV:gapsV,gapsLoad:gapsLoad,GAPS:GAPS,status:gapsStatus,
  sink:{send:sinkSend,rid:sinkRid,bulk:SINK_BULK,fail:importFailText,many:SINK_MANY_MAX}}; }
 PAGES.imports=function(){ return CDImports.page(impV()); };
+function rotV(){ return {T:T,today:todayISO(),esc:esc,has:hasTable,dogs:function(){ return counts().here.length; },many:function(){ return spMany().toLowerCase(); },save:function(t,f){ return sinkPost(t,f).then(bbSaved); },redraw:function(){ go('rota',false); }}; }
+PAGES.rota=function(){ return BLDRotaView.page(rotV()); };   /* rota-view.js loads on first open of People > Rota (LAZY.rota) */
 PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
 /* Money and Ideas: sections the owner named (14 Nov 2026) with nothing in them yet; shown only once the owner switches them on. */
 PAGES.money=function(){ return '<section class="card" style="margin-top:24px"><h2 class="hx4">Money</h2><p class="mut">Nothing here yet.</p></section>'; };
@@ -9680,6 +9683,7 @@ function goBody(id,push){
  /* #/admin/owner-url (4 Dec 2026, the owner could not find where to add the owner page address): open its fold, scroll to it, focus the box */
  if(id==='admin'&&sub==='owner-url') ownerUrlFocus(20);
  if(id==='work'&&typeof CDWork!=='undefined') CDWork.bind(main,workV());
+ if(id==='rota'&&typeof BLDRotaView!=='undefined'&&!main.dataset.rotaBound){ main.dataset.rotaBound='1'; BLDRotaView.bind(main, rotV); }
  if(id==='items'&&typeof CDItems!=='undefined'&&!main.dataset.itmBound){ main.dataset.itmBound='1'; CDItems.bind(main, itmV); }
  if(id==='items') recThumbsLoad(main);
  if(id==='compliance'&&sub==='compJobs') setTimeout(function(){ var r=document.getElementById('compJobs'), d=r&&r.querySelector('details.compfold'); if(d&&!d.open) d.open=true; if(r){ r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'start'}); } },0);
