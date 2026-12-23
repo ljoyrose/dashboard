@@ -8292,7 +8292,7 @@ function photosToApprove(){
  if(!LAZY.pr.ready()){ if(!PR_LOADING&&LOAD.state==='ok'&&LOAD.later==='ok'){ PR_LOADING=1; BLDLazy.load(LAZY.pr.src).then(needsRefresh,function(){}); }
   return 0; }
  try{ return tpCtx().items.filter(function(x){ return x.state==='unchecked'; }).length; }catch(e){ return 0; } }
-function needsRefresh(){ CD._needs=null; navPatch();
+function needsRefresh(){ if(LOAD.state!=='ok') return; CD._needs=null; navPatch();   /* a read that failed meanwhile: nothing to work out */
  var el=SHOWN==='map'&&HOME_CARDS.needs&&HOME_CARDS.needs.draw&&document.querySelector('#main [data-home="needs"]');
  if(el){ el.innerHTML=HOME_CARDS.needs.draw(); return; }
  var d=SHOWN==='decide'&&document.getElementById('decideCard');
