@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');
 
+test.use({ ownerStore: false });
 const ROOT = path.join(__dirname, '..', '..');
 const SKIP = ['node_modules', 'tests', 'docs', 'tools', 'cdhub-write', '_site', 'test-results', 'playwright-report'];
 const MARK = '\n// ---- Private settings loader';

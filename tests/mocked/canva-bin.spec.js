@@ -2,6 +2,7 @@
 // The page never calls Canva. It reads CANVA-BIN-STATE.json, writes ledger slips and CANVA-BIN-REQUEST_ files, and only
 // with dryRun off and after a confirm.
 const { test, expect } = require('../support/test');
+const OWNER = require('../support/owner');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -19,7 +20,7 @@ const state = (main, book) => JSON.stringify({ v: 1, accounts: {
   main: { generated: '2026-10-30T13:15:00.000Z', zz_bin_folder: null, items: main },
   book: { generated: '2026-10-30T13:15:00.000Z', zz_bin_folder: 'FAEXAMPLEBIN1', items: book || [] }
 } });
-const slipRow = (id, label, modified, pages) => `2026-10-30,"ZZ_DELETE_Example","${id}","Canva ZZ_BIN (bot move), then Canva trash by Lisa (30 days); check: modified=${modified}; pages=${pages}",dashboard Canva card,canva-${label}`;
+const slipRow = (id, label, modified, pages) => `2026-10-30,"ZZ_DELETE_Example","${id}","Canva ZZ_BIN (bot move), then Canva trash by ${OWNER.OWNC} (30 days); check: modified=${modified}; pages=${pages}",dashboard Canva card,canva-${label}`;
 const slip = (rows) => 'date,old_name,file_id,merged_into,agent,surface\n' + rows.join('\n') + '\n';
 
 const setup = async (page, guard, { main, book, rows = [], dry = true } = {}) => {
