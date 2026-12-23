@@ -33,7 +33,7 @@ async function setup(page, refuse) {
   return sent;
 }
 
-test('My shifts lists this phone\'s week: Day, Off for a day-off row, and its asked holiday', async ({ page }) => {
+test('My shifts lists this phone\'s week: Day, Off for a day-off row, and its holiday request', async ({ page }) => {
   await setup(page);
   await page.goto('cdhub/staff/#m/rota');
   const week = page.locator('[data-rota-mine] li');
