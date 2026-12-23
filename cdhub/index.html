@@ -8272,7 +8272,9 @@ function tpCtx(){ var P=window.BLDPhotoReview, V=window.BLDTempPhotos, d=todayIS
   places:function(day){ return roundOrder(day).map(function(a){ return {area:a.id,areaName:a.code||a.name||a.id,thermos:roundThermos(a.id,day)}; }); },
   band:function(aid,day){ var b=bandFor(inCabin(aid,day),day); return b&&b.b.min!==null?{min:b.b.min,max:b.b.max}:null; },
   esc:esc,dmy:dmy,hhmm:hhmm,addDay:V.addDay,temp1dp:temp1dp,swapped:window.BLDTempPair&&BLDTempPair.swapped,swappedMsg:window.BLDTempPair&&BLDTempPair.message,
-  photoFull:photoFull,sinkSend:sinkSend,sinkRid:sinkRid,sinkMsg:sinkMsg,redraw:prRedraw,turnOn:prTurnOn}; }
+  photoFull:photoFull,sinkSend:sinkSend,sinkRid:sinkRid,sinkMsg:sinkMsg,redraw:prRedraw,turnOn:prTurnOn,why:prWhy(),signIn:signIn}; }
+/* why this device cannot approve photos: '' = an owner sign-in can (temp-photos.js WHY) */
+function prWhy(){ return sinkGoogle()?'':offHere()?'off':SINK_GOOGLE_NO?'notowner':'signin'; }
 async function prTurnOn(){ var d=todayISO(), su=BLDPhotoReview.setUp(T['BLD-breeding_rule.csv'],d), want=['evidence_checked','inspector_view'].filter(function(k){ return !su[k==='evidence_checked'?'checked':'shown']; });
  for(var i=0;i<want.length;i++){ var f={rule_key:'link_kind.'+want[i],value:PR_ON[want[i]],effective_from:d,source:'Turned on in Temperature photos'}, r=await sinkPost('breeding_rule',f);
   if(!(r&&r.ok&&r.result&&r.result.status==='saved')) return {ok:false,msg:sinkMsg(r||{})};
