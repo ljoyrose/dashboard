@@ -1,1 +1,1 @@
-| 22 Dec 2026 | A PDF over the file cap was refused without its size or the way round, and chosen photos were not kept as one PDF | "choosing several photos keeps one PDF file; a PDF over the cap is refused with its size and the way round" (tests/mocked/pages-to-pdf.spec.js) |
+| ref 1614 | ref 1614 | "choosing several photos keeps one PDF file; a PDF over the cap is refused with its size and the way round" (tests/mocked/pages-to-pdf.spec.js) |
