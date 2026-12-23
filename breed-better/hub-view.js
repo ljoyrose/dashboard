@@ -1145,7 +1145,7 @@
       var key = 'cal-' + x[0];
       return '<details class="bb-calsec bb-showdone' + (x[0] === 'missing' ? ' bb-calnone' : '') + '" data-bb-band="' + key + '"' + (state.open[key] === false ? '' : ' open') + '><summary>' + x[1] + ' <span class="cnt">' + x[2].length + '</span>' + chev() + '</summary>' + (x[0] === 'missing' ? byCheck(x[2]) : byDog(x[2])) + '</details>';
     }).join('');
-    var nothing = mode !== 'done' && !overdue.length && !soonList.length ? '<p class="bb-pts bb-calnil">Nothing overdue. Nothing due in the next 30 days.</p>' : '';
+    var nothing = mode !== 'done' && !overdue.length && !soonList.length ? '<p class="bb-pts bb-calnil">Nothing due or overdue.</p>' : '';
     var none = '<p class="mut">' + (state.calDay ? day(state.calDay) : MONTH[m - 1] + ' ' + y) + ': none</p>';
     var grid = '<div class="card bb-month"><div class="bb-mhead"><button type="button" class="bb-f bb-ico" data-bb-month="' + prev + '" aria-label="Previous month">' + ic(ICON.left, 18) + '</button>'
       + '<span class="bb-strong">' + MONTH[m - 1] + ' ' + y + '</span><button type="button" class="bb-f bb-ico" data-bb-month="' + next + '" aria-label="Next month">' + ic(ICON.right, 18) + '</button></div>'
