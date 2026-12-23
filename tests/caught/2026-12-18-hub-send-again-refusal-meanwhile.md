@@ -1,1 +1,0 @@
-| 18 Dec 2026 | A refusal that arrives while Send again stores its photos must stay on the Not saved list | "a refusal that arrives while Send again stores its photo stays on the Not saved list" (tests/mocked/cdhub-send-again-photo.spec.js) |

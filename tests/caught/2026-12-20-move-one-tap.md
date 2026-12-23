@@ -1,1 +1,0 @@
-| 20 Dec 2026 | Rooms: tapping a dog's name opened the move list, and one more tap moved the dog with no Undo | "a tap on the dog name in a room opens its card and moves nothing" (tests/mocked/cdhub-move-safety.spec.js) |

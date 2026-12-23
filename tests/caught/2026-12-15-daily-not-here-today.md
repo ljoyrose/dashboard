@@ -1,1 +1,0 @@
-| 15 Dec 2026 | A dog off site, collected or deceased today showed every daily job as not yet today (LIVECHECK: dogs not on the day lists) | "dog card: a dog off site today shows its daily jobs as not here today" (tests/mocked/cdhub-dog-card-counts-name-items.spec.js) |

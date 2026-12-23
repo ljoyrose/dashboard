@@ -1,1 +1,0 @@
-| 19 Dec 2026 | A new proof photo whose own write failed read as "kept on this phone" because an earlier photo for the same record had been stored (Bugbot, PR 1530) | tests/mocked/cdhub-photo-kept-after-store.spec.js: a second proof photo the device could not store says so even when an earlier one was stored @regression |
