@@ -88,16 +88,13 @@ test('Add prescription saves one row with every field and then offers Take photo
   await expect(meds.locator('[data-k="med-course"] [data-k="med-rx-chip"]')).toHaveText('Prescription on file ✓');
 });
 
-test('Take off file needs a reason and saves a new row; the prescription leaves the list @regression', async ({ page, guard }) => {
+test('Take off file saves a new row, No reason given when none is picked; the prescription leaves the list @regression', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard, RXS.slice(0, 1));
   const rx = meds.locator('[data-k="med-rx"][data-rx="rx-1"]');
   await rx.getByRole('button', { name: 'Take off file' }).click();
   const f = rx.locator('form.med-rxoff');
-  await f.locator('button[type=submit]').click();
-  expect(st.bodies.length).toBe(0);
-  await f.locator('select[name=why]').selectOption('Vet withdrew it');
-  await f.locator('button[type=submit]').click();
+  await f.locator('button[type=submit]').click();   // no reason picked: sent with the marker
   await expect.poll(() => st.bodies.length).toBe(1);
-  expect(st.bodies[0].fields).toMatchObject({ corrects_id: 'rx-1', end_reason: 'Vet withdrew it', vet: 'Vet practice 1' });
+  expect(st.bodies[0].fields).toMatchObject({ corrects_id: 'rx-1', end_reason: 'No reason given', vet: 'Vet practice 1' });
   await expect(meds.locator('[data-k="med-rx"]')).toHaveCount(0);
 });
