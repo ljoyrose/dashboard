@@ -1001,6 +1001,7 @@ var LATER={};
  'deviation','finding','governed_by','inspection','microchip_registration','outcome','reminder','verification','visit','fit_to_breed'
 ].forEach(function(t){ LATER['BLD-'+t+'.csv']=1; });
 function wantLater(f){ if(WANT.indexOf(f)<0){ WANT.push(f); LATER[f]=1; } OPTIONAL_FILES[f]=1; }
+wantLater('BLD-_pending.csv');   /* the save script's approvals queue (event log); Decide lists what waits in it */
 /* LAZY: heavier parts load the first time a page that uses them opens, not on first open (OV11, 15 Nov 2026).
    files = the tables each part reads; they must match the part's own FILES (tests/mocked/cdhub-lazy-load.spec.js checks). */
 var LAZY={
@@ -2558,6 +2559,8 @@ function needsToday(){
  tempBreaches().forEach(function(b){ out.push({title:b.code+' '+(b.dir==='below'?'below band':'above band')+' '+b.val+' \u00b0C \u2013 act or correct',
   sub:(b.slot==='am'?'AM':'PM')+' reading, '+dmy(b.day),date:b.day,tone:'late',kind:'record',go:'round',focus:{area:b.area,slot:b.slot,day:b.day}}); });
  if(LAZY.soc.ready()){ try{ BLDSocPlan.homeLines(socView()).forEach(function(x){ out.push(x); }); }catch(e){ console.warn('Socialisation lines:',e); } }
+ /* a save waiting in the approvals queue: approved or rejected on the owner page */
+ approvalsWaiting().forEach(function(x){ out.push(x); });
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
  (CD.work||[]).filter(function(r){return r.status==='BLOCKED' && CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).forEach(function(r){
@@ -2575,6 +2578,24 @@ function needsToday(){
  out=out.map(function(x,i){x.i=i;return x;}).sort(function(a,b){ return rank(a)-rank(b) || (a.date||'').localeCompare(b.date||'') || a.i-b.i; });
  CD._needs={date:date,built:CD._built,list:out};
  return out;
+}
+/* APPROVALS QUEUE: BLD-_pending.csv is an append-only event log, one pending_id per queued save. An item waits while its
+   latest event is queued, approved or apply_failed (the save script's pendingState_). Room moves with a room are left out:
+   the save script applies them on the next save without an approval. */
+function approvalsWaiting(){
+ var by={}, out=[];
+ (T['BLD-_pending.csv']||[]).forEach(function(r){ var id=r.pending_id; if(!id) return;
+  var s=by[id]||(by[id]={}); if(r.event==='queued') s.q=r; s.last=r; });
+ Object.keys(by).forEach(function(id){ var s=by[id], q=s.q, ev=s.last&&s.last.event;
+  if(!q||['queued','approved','apply_failed'].indexOf(ev)<0) return;
+  var key=String(q.target_file||'').replace(/^BLD-|\.csv$/g,''), row={};
+  try{ row=JSON.parse(q.payload_json||'{}')||{}; }catch(e){ row={}; }
+  if(key==='occupancy'&&q.kind!=='correction'&&!q.corrects_id&&String(row.area_id||'')&&!String(row.off_site_kind||'')) return;
+  var what=q.kind==='correction'||q.corrects_id?'correction':'new entry', day=String(q.at||'').slice(0,10);
+  out.push({title:tableWord(key)+': '+what+(ev==='apply_failed'?' approved, not saved yet':' waiting for approval'),
+   sub:[q.by?'From '+q.by:'',q.note||''].filter(Boolean).join(' \u00b7 '),date:/^\d{4}-\d\d-\d\d$/.test(day)?day:'',tone:ev==='apply_failed'?'late':'',kind:'record',
+   owner:ownerPageUrl()?ownerPageUrl()+'?page=approve':'',go:'admin/owner-url'}); });
+ return out.sort(function(a,b){ return (a.date||'').localeCompare(b.date||''); });
 }
 /* OPEN TEMPERATURE BREACHES: a reading saved in the last BREACH_DAYS days outside its room's band (the band
    in force for the dogs there that day). It closes when the reading carries what was done (mitigation_note), or when it was
@@ -2616,6 +2637,8 @@ function goBtn(x,text){
  var t=text||(x.med?'Show the record':'Open'), lab=t+': '+x.title;
  if(x.med) return '<button type="button" class="btn house-open" data-go="dogs/'+esc(x.med)+'" aria-label="'+esc(lab)+'">Show the record</button>';
  if(x.list) return '<button type="button" class="btn ci house-open" data-list="'+esc(x.list)+'" aria-label="'+esc(lab)+'">'+esc(t)+'</button>';
+ if(x.owner) return '<a class="btn house-open" href="'+esc(x.owner)+'" target="_blank" rel="noopener" aria-label="'+esc('Open owner page: '+x.title)+'">Open owner page</a>';
+ if(x.go==='admin/owner-url'&&x.kind==='record') return '<button type="button" class="btn house-open" data-go="admin/owner-url" aria-label="'+esc('Set up the owner page: '+x.title)+'">Set up the owner page</button>';
  if(x.focus) return roundFocusLink(x.focus,lab,t);   /* a temperature breach: the round at that room and slot */
  if(x.anchor) return '<button type="button" class="btn house-open" data-jump="'+esc(x.anchor)+'" aria-label="'+esc('Show: '+x.title)+'">Show</button>';
  return '<button type="button" class="btn house-open" data-go="'+esc(x.go)+'" aria-label="'+esc(lab)+'">'+esc(t)+'</button>';

@@ -35,4 +35,37 @@ test.describe('CD Hub Decide', () => {
     await page.evaluate(() => go('decide'));
     await expect(page.locator('#decideCard')).toContainText('Nothing is waiting on you.');
   });
+  test('Decide lists saves waiting in the approvals queue; room moves and rejected items are left out', async ({ page, guard }) => {
+    const hd = 'event_id,pending_id,event,at,by,role,target_file,kind,row_id,corrects_id,note,payload_json,result\n';
+    const q = (e, p, ev, file, kind, cor, note, pay) => [e, p, ev, '2026-12-20T09:15:00', 'Sample Staff', 'STAFF', file, kind, 'r-' + p, cor, note, '"' + pay.replace(/"/g, '""') + '"', ''].join(',');
+    setFile(guard.world, 'BLD-_pending.csv', hd
+      + q('e1', 'p1', 'queued', 'BLD-area_reading.csv', 'correction', 'ar-1', 'typed wrong', '{}') + '\n'
+      + q('e2', 'p2', 'queued', 'BLD-occupancy.csv', 'new', '', '', '{"area_id":"A1"}') + '\n'
+      + q('e3', 'p3', 'queued', 'BLD-check_log.csv', 'new', '', '', '{}') + '\n'
+      + q('e4', 'p3', 'rejected', 'BLD-check_log.csv', 'new', '', '', '{}') + '\n'
+      + q('e5', 'p4', 'queued', 'BLD-occupancy.csv', 'new', '', '', '{"off_site_kind":"sold"}') + '\n');
+    await page.goto('cdhub/');
+    await page.evaluate(() => localStorage.setItem('cdhub.owner.url', 'https://script.google.com/macros/s/OWNERPAGE/exec'));
+    await signIn(page);
+    await page.evaluate(() => go('decide'));
+    const rows = page.locator('#decideCard .mrow');
+    await expect(rows).toHaveCount(3);
+    await expect(page.locator('#decideCard')).toContainText('Temperatures: correction waiting for approval');
+    await expect(page.locator('#decideCard')).toContainText('From Sample Staff \u00b7 typed wrong');
+    await expect(page.locator('#decideCard')).toContainText('Room moves: new entry waiting for approval');
+    await expect(page.locator('#decideCard')).not.toContainText('Daily checks');
+    const open = rows.filter({ hasText: 'Temperatures' }).getByRole('link', { name: /^Open owner page:/ });
+    await expect(open).toHaveAttribute('href', 'https://script.google.com/macros/s/OWNERPAGE/exec?page=approve');
+    await expect(open).toHaveAttribute('target', '_blank');
+  });
+
+  test('a waiting save with no owner page address offers Set up the owner page', async ({ page, guard }) => {
+    setFile(guard.world, 'BLD-_pending.csv', 'event_id,pending_id,event,at,by,role,target_file,kind,row_id,corrects_id,note,payload_json,result\n'
+      + 'e1,p1,queued,2026-12-20T09:15:00,Sample Staff,STAFF,BLD-check_log.csv,new,r1,,,{},\n');
+    await page.goto('cdhub/');
+    await signIn(page);
+    await page.evaluate(() => go('decide'));
+    await expect(page.locator('#decideCard')).toContainText('Daily checks: new entry waiting for approval');
+    await expect(page.locator('#decideCard').getByRole('button', { name: /^Set up the owner page:/ })).toBeVisible();
+  });
 });
