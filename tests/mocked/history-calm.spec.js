@@ -627,8 +627,8 @@ test('the outside calendar with its indoor marks keeps the house colours - no re
   const key = await page.locator('#legend-wrap').innerText();
   for (const re of RULES.words.never) expect(key).not.toMatch(re);
   expect(key).toContain('Outside limit');
-  expect(key).toContain('cannot be read');
-  expect(key).toContain('Indoors, on the Outside calendar: \u2713 in limit \u00b7 ! outside limit');
+  expect(key).toContain('Indoors: \u2713 in limit \u00b7 ! outside \u00b7');
+  expect(key).toContain('unreadable');
 });
 
 test('the outdoor calendar marks each day indoors: ! outside the limit rows, a ring on an unreadable reading, a tick when in limit', async ({ page, guard }) => {
