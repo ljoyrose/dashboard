@@ -21,7 +21,7 @@ async function open(page, guard) {
   return Object.assign(s, { sent });
 }
 
-test('a photo dated today is never offered another day\'s reading while its own slot has none @regression', async ({ page, guard }) => {
+test('a photo dated today is never offered the reading of another day while its own slot has none @regression', async ({ page, guard }) => {
   const { room, today, sent } = await open(page, guard);
   const prev = dayBefore(today);
   await page.evaluate(([id, d]) => { T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat([{ id: 'ar-prev', area_id: id, period_start: d + 'T00:00:00+00:00', taken_at: d + 'T08:00:00Z', min_c: '15.0', max_c: '17.0' }]); }, [room.id, prev]);
