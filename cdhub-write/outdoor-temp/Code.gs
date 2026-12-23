@@ -18,7 +18,9 @@
  *  - Only one run writes at a time (LockService). A second run that cannot get the lock in 30 s writes nothing.
  *  - The archive back-fill takes ids the same way and skips days already in the sheet.
  *
- * OPEN-METEO BUSY (429): the run writes nothing, logs one line and ends normally; the next 3-hourly run tries again.
+ * OPEN-METEO BUSY (429): the fetch is tried again after RETRY_WAIT_MS (20 s, then 60 s). If every try is refused the
+ *  run writes nothing and throws, so the run shows as Failed in Executions; the next 3-hourly run tries again.
+ *  Each written row's captured_at is the time of the last successful fetch.
  *
  * SETTINGS (Script Properties; Project Settings > Script Properties. Not in this file: the repo is public.)
  *  LAT, LON        the point to read, e.g. 51.42, -3.21          (needed)
@@ -44,7 +46,8 @@ var CFG = {
   FORECAST_DAYS: 7,                        // today + 6 days ahead; each becomes 'actual' once the day has passed
   TAB: 'readings',
   ARCHIVE_TAB: 'archive_accuweather',
-  LOCK_WAIT_MS: 30000
+  LOCK_WAIT_MS: 30000,
+  RETRY_WAIT_MS: [20000, 60000]
 };
 
 var HEAD = ['id','tenant_id','location','location_key','on_date','reading_kind','min_temp','temp_unit_id',
@@ -94,11 +97,11 @@ function record_(pastDays) {
     + '&daily=temperature_2m_min,temperature_2m_max,apparent_temperature_max,cloud_cover_mean,'
     + 'wind_speed_10m_max,precipitation_sum,weather_code'
     + '&timezone=' + encodeURIComponent(CFG.TZ) + '&past_days=' + (pastDays - 1) + '&forecast_days=' + CFG.FORECAST_DAYS;
-  var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-  // 429 (STAFF 17 Nov 2026: about 3 runs in 4 since 12 Nov): Open-Meteo's free daily limit counts by address, and
-  // Apps Script shares Google's addresses with other users, so the limit is often used up by others. Nothing was
-  // fetched, so nothing is written; the next 3-hourly run tries again. Not an error: the run is not marked failed.
-  if (resp.getResponseCode() === 429) { Logger.log('Open-Meteo busy (429, daily limit on a shared address); nothing written, next run tries again.'); return 0; }
+  var resp = fetchRetry_(url);
+  if (resp.getResponseCode() === 429) {
+    Logger.log('Open-Meteo busy (429) after ' + (CFG.RETRY_WAIT_MS.length + 1) + ' tries; nothing written, next run tries again.');
+    throw new Error('Open-Meteo 429: busy after ' + (CFG.RETRY_WAIT_MS.length + 1) + ' tries; nothing written.');
+  }
   if (resp.getResponseCode() !== 200) throw new Error('Open-Meteo ' + resp.getResponseCode() + ': ' + resp.getContentText());
   var d = JSON.parse(resp.getContentText()), dl = d.daily, cur = d.current || {};
   var today = today_(), now = Utilities.formatDate(new Date(), CFG.TZ, "yyyy-MM-dd'T'HH:mmXXX");
@@ -175,6 +178,17 @@ function idMaker_(data) {
 }
 
 /** One run at a time. Another run already writing = this one writes nothing (the next 3-hourly run catches up). */
+/** Fetch, trying again after each CFG.RETRY_WAIT_MS wait while the answer is 429. Returns the last response. */
+function fetchRetry_(url) {
+  var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  for (var i = 0; i < CFG.RETRY_WAIT_MS.length && resp.getResponseCode() === 429; i++) {
+    Logger.log('Open-Meteo busy (429); trying again in ' + CFG.RETRY_WAIT_MS[i] / 1000 + ' s.');
+    Utilities.sleep(CFG.RETRY_WAIT_MS[i]);
+    resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  }
+  return resp;
+}
+
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(CFG.LOCK_WAIT_MS)) { Logger.log('Another run is writing; skipped.'); return null; }

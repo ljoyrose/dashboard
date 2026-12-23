@@ -18,7 +18,7 @@ function makeEnv(rows, opts = {}) {
   const props = Object.assign({ LAT: '50.1', LON: '-3.1', LOCATION: 'Test point', LOCATION_KEY: 'TEST', TENANT: 'ten-test' }, opts.props || {});
   const sheet = rows.map((r) => r.slice());
   const triggers = (opts.triggers || []).map((h) => ({ h }));
-  const log = [];
+  const log = [], fetches = [], sleeps = [];
   let locked = !!opts.lockHeld;
   const width = (r) => r.length;
   const range = (r, c, nr, nc) => ({
@@ -42,8 +42,8 @@ function makeEnv(rows, opts = {}) {
   const ctx = {
     Logger: { log: (s) => log.push(String(s)) },
     SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => sh, getSheets: () => [sh], setActiveSheet() {}, moveActiveSheet() {}, insertSheet: () => sh }) },
-    UrlFetchApp: { fetch: () => opts.status ? ({ getResponseCode: () => opts.status, getContentText: () => '{"reason":"Daily API request limit exceeded. Please try again tomorrow.","error":true}' }) : ({ getResponseCode: () => 200, getContentText: () => JSON.stringify({ daily, current: { temperature_2m: 7, time: TODAY + 'T12:00' } }) }) },
-    Utilities: { formatDate: (d, tz, f) => (f === 'yyyy-MM-dd' ? TODAY : TODAY + 'T12:00Z'), parseCsv: () => [] },
+    UrlFetchApp: { fetch: () => { fetches.push(1); const st = opts.statuses ? opts.statuses[Math.min(fetches.length - 1, opts.statuses.length - 1)] : opts.status; return st && st !== 200 ? ({ getResponseCode: () => st, getContentText: () => '{"reason":"Daily API request limit exceeded. Please try again tomorrow.","error":true}' }) : ({ getResponseCode: () => 200, getContentText: () => JSON.stringify({ daily, current: { temperature_2m: 7, time: TODAY + 'T12:00' } }) }); } },
+    Utilities: { sleep: (ms) => sleeps.push(ms), formatDate: (d, tz, f) => (f === 'yyyy-MM-dd' ? TODAY : TODAY + 'T12:00Z'), parseCsv: () => [] },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => { if (locked) return false; locked = true; return true; }, releaseLock: () => { locked = false; } }) },
     ScriptApp: {
@@ -55,7 +55,7 @@ function makeEnv(rows, opts = {}) {
   };
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);
-  return { ctx, sheet, props, triggers, log };
+  return { ctx, sheet, props, triggers, log, fetches, sleeps };
 }
 
 const H = ['id','tenant_id','location','location_key','on_date','reading_kind','min_temp','temp_unit_id','max_temp','realfeel_max_temp',
@@ -111,13 +111,24 @@ test('outdoor temp: the archive back-fill skips days already there and numbers a
   assert.equal(env.sheet.filter((r) => r[4] === '2026-11-15').length, 1);
 });
 
-test('outdoor temp: Open-Meteo busy (429) is not a failure: nothing written, one line logged, the next run tries again', () => {
+test('outdoor temp: Open-Meteo busy (429) on every try: tried 3 times (waits 20 s, 60 s), nothing written, the run fails', () => {
   const env = makeEnv([H, row('wx-0001', '2026-11-10')], { status: 429 });
-  assert.equal(env.ctx.run(), undefined);
+  assert.throws(() => env.ctx.run(), /Open-Meteo 429/);
+  assert.equal(env.fetches.length, 3);
+  assert.deepEqual(env.sleeps, [20000, 60000]);
   assert.equal(env.sheet.length, 2);
   assert.match(env.log.join('\n'), /Open-Meteo busy \(429/);
   const bad = makeEnv([H], { status: 500 });
-  assert.throws(() => bad.ctx.run(), /Open-Meteo 500/);   // any other refusal still shows as a failed run
+  assert.throws(() => bad.ctx.run(), /Open-Meteo 500/);
+  assert.equal(bad.fetches.length, 1);
+});
+
+test('outdoor temp: a 429 then a good answer writes the day after one wait', () => {
+  const env = makeEnv([H], { statuses: [429, 200] });
+  env.ctx.run();
+  assert.equal(env.fetches.length, 2);
+  assert.deepEqual(env.sleeps, [20000]);
+  assert.equal(env.sheet.length, 2);
 });
 
 test('outdoor temp: missing location settings stop the run plainly and nothing is written', () => {
