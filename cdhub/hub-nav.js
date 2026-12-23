@@ -35,6 +35,7 @@ var BB_NAME = 'Breed 7';   /* the scores product's name on screen, one place (hu
     sops: { label: 'SOPs', icon: 't-line' },
     temps: { label: 'Temps', icon: 't-temp', href: './history.html' },
     staff: { label: 'Staff', icon: 't-user' },
+    rota: { label: 'Rota', icon: 't-cal' },
     enquiries: { label: 'Enquiries', icon: 't-world' },
     admin: { label: 'Settings', icon: 't-box' },
     imports: { label: 'Import & export', icon: 't-box' },   /* the owner's: templates and imports (import-ui.js) */
@@ -46,7 +47,7 @@ var BB_NAME = 'Breed 7';   /* the scores product's name on screen, one place (hu
     { id: 'compliance', label: 'Compliance', slot: '2', icon: 's-check', go: 'compliance', views: ['compliance', 'soc', 'items', 'breed', 'yearly'] },   /* BB: a welfare and standards scheme, its own brick. Yearly print: one A4 page per month for every record. Socialisation: the programme log. */
     { id: 'money', label: 'Money', slot: '3', icon: 't-money', go: 'money', views: [] },
     { id: 'ops', label: 'Records', slot: '4', icon: 't-box', go: 'dogs', views: ['dogs', 'litters', 'areas', 'round', 'sops', 'temps'] },
-    { id: 'people', label: 'People', slot: '5', icon: 't-user', go: 'staff', views: ['staff'] },
+    { id: 'people', label: 'People', slot: '5', icon: 't-user', go: 'staff', views: ['staff', 'rota'] },
     { id: 'sales', label: 'Sales', slot: '6', icon: 't-bag', go: 'enquiries', views: ['enquiries'] },
     { id: 'ideas', label: 'Ideas', slot: '7', icon: 't-line', go: 'ideas', views: [] },
     { id: 'settings', label: 'Settings', slot: '8', icon: 't-box', go: 'admin', views: ['admin', 'imports', 'qrprint'] }
