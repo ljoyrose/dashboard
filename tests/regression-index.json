@@ -1576,6 +1576,18 @@
   "ref": 1520
  },
  {
+  "title": "Hub Areas Scan with one room open: a dog listed in another room says it is not listed here, with Move to this room, Open card and Close @regression",
+  "ref": 1624
+ },
+ {
+  "title": "Hub Areas Scan, other known codes: a thermometer opens its room on The round, the site opens Today, a litter its card; never not recognised @regression",
+  "ref": 1624
+ },
+ {
+  "title": "Hub Areas Scan: a dog code opens its card, a room code opens the room, an unknown or retired code changes nothing @regression",
+  "ref": 1624
+ },
+ {
   "title": "hub pages on a phone: every tap target is at least 44px tall @regression @live",
   "ref": 991
  },
@@ -2076,6 +2088,74 @@
   "ref": 1004
  },
  {
+  "title": "photo turn: a kept turn answered as a repeat a later turn replaced goes back to the turn in force @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn answered waiting for approval says so, never that a later turn stands @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn answered when its settle code cannot load says to reload @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn refused later is put back by code from the kept copy, with no network for it @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn refused when its settle code cannot load hides Save @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn saved later is the one a later refusal puts back @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn saved when its settle code cannot load says Saved and stays turned @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a later saved turn keeps its Saved message when an earlier kept turn is refused @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a refused Save puts the picture back to the turn in force and says Not saved @regression @live",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a repeat of a row this page has not read never says Saved @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a repeat of a turn a later turn today replaced is not shown as saved @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a save answered already in the records counts as saved and stays turned after a redraw @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a turn kept on this device and refused later goes back to the turn in force @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a turn saved while the cards redraw shows turned on the redrawn card @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: already turned today puts the picture back and says Not turned @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: an arrow press after a kept turn still shows that turn\\'s refusal @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: the turn arrows wait while a save is on its way @regression",
+  "ref": 1577
+ },
+ {
   "title": "Photos: Choose photo adds a shrunk 800 x 800 copy to the gallery; the card photo stays; times measured @regression @live",
   "ref": 893
  },
@@ -2450,6 +2530,22 @@
  {
   "title": "Species words come from the species row, an owner dated row wins, and no row gives neutral words @regression",
   "ref": 1268
+ },
+ {
+  "title": "Staff app scan: a dog listed in another room says it is not listed here, with Move to this room, Open card and Close; nothing moves until Move to @regression",
+  "ref": 1624
+ },
+ {
+  "title": "Staff app scan: a dog scan after a room sign opens its card and moves nothing while Filling this room is off @regression",
+  "ref": 1624
+ },
+ {
+  "title": "Staff app scan: Filling this room on: each dog scan moves the dog here with Undo, and Undo moves it back @regression",
+  "ref": 1624
+ },
+ {
+  "title": "Staff app scan: Filling this room stays on for the next scan of the same room, and the Undo goes after 10 s @regression",
+  "ref": 1624
  },
  {
   "title": "staff code River saves a room and a photo from empty storage @regression",
