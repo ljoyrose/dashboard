@@ -307,9 +307,9 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await page.getByRole('button', { name: 'Previous month' }).click();
       await expect(root(page)).toContainText('October 2026');
       await page.getByRole('button', { name: 'Next month' }).click();
-      // the undated: never recorded at all, listed above the month and open
+      // the undated: never recorded at all, listed below the month grid, one line per check, open
       await expect(page.locator('#bbRoot details.bb-calnone > summary')).toContainText('No record');
-      await expect(page.locator('#bbRoot details.bb-calnone .bb-calrow').first()).toBeVisible();
+      await expect(page.locator('#bbRoot details.bb-calnone .bb-calchk').first()).toBeVisible();
       await page.locator('#bbRoot .bb-calrow', { hasText: 'Test Dog Two, Eyes' }).click();
       await expect(page).toHaveURL(/#\/breed\/score\.sub-test-dog-2$/);
       await expect(page.locator('#bbRoot details.bb-band[data-bb-band="b-h"]')).toHaveAttribute('open', '');
@@ -478,7 +478,7 @@ photoTest('Breed Better dog page with no photo offers Add photo, which opens the
    month had no dots). Each Calendar count is a button to its list, the lists sit above the month, and every count, filter
    and row in Score, Evidence, Dogs, Calendar and More opens something or says none: the usability guard's dead rule. */
 const { usabilityInPage } = require('../support/usability-guard');
-test('Breed Better Calendar counts jump to their lists above the month, and no tab has a dead count @regression', async ({ page }) => {
+test('Breed Better Calendar counts jump to their lists below the month grid, and no tab has a dead count @regression', async ({ page }) => {
   await openBB(page, '#/breed/calendar');
   const jumps = page.locator('#bbRoot [data-bb-caljump]');
   await expect(jumps).toHaveText([/^Overdue \d+$/, /^No record \d+$/, /^Due in 30 days \d+$/]);
@@ -491,11 +491,11 @@ test('Breed Better Calendar counts jump to their lists above the month, and no t
     await b.click();
     const sec = page.locator('#bbRoot details[data-bb-band="cal-' + k + '"]');
     await expect(sec).toHaveAttribute('open', '');
-    await expect(sec.locator('.bb-calrow')).toHaveCount(n);
-    await expect(sec.locator('.bb-calrow').first()).toBeInViewport();
-    await expect(sec.locator('h4.bb-caldog').first()).toBeVisible();
+    await expect(sec.locator('.bb-calrow, .bb-calchip')).toHaveCount(n);
+    await expect(sec.locator('.bb-calrow, .bb-calchk').first()).toBeInViewport();
+    await expect(sec.locator(k === 'missing' ? '.bb-calchk > summary' : 'h4.bb-caldog').first()).toBeVisible();
   }
-  const listAbove = await page.evaluate(() => document.querySelector('#bbRoot .bb-calsec').compareDocumentPosition(document.querySelector('#bbRoot .bb-month')) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const listAbove = await page.evaluate(() => document.querySelector('#bbRoot .bb-month').compareDocumentPosition(document.querySelector('#bbRoot .bb-calsec')) & Node.DOCUMENT_POSITION_FOLLOWING);
   expect(listAbove).toBeTruthy();
   await page.getByRole('button', { name: 'Next month' }).click();
   await page.getByRole('button', { name: 'Next month' }).click();
@@ -578,4 +578,23 @@ test.describe('Breed 7 row spacing and type at phone, tablet and desktop', () =>
       if (ROW_SHOTS) await sec.screenshot({ path: path.join(ROW_SHOTS, 'dog-section-' + w + '.png') });
     });
   }
+});
+
+test.describe('Breed Better calendar order', () => {
+  test.use({ viewport: { width: 390, height: 900 } });
+  test('the month grid comes first and a check with no record for several animals is one line with the animals as chips', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-13T10:00:00Z'));
+    await page.goto('cdhub/#/breed/calendar');
+    await signIn(page);
+    await expect(root(page).locator('h3')).toHaveText('Calendar');
+    const order = await page.evaluate(() => { const q = (s) => document.querySelector('#bbRoot ' + s); const pos = (a, b) => !!(q(a).compareDocumentPosition(q(b)) & Node.DOCUMENT_POSITION_FOLLOWING); return { gridBeforeLists: pos('.bb-month', '.bb-calsec'), chipsAfterGrid: pos('.bb-month', '.bb-calchk') }; });
+    expect(order.gridBeforeLists).toBe(true);
+    expect(order.chipsAfterGrid).toBe(true);
+    const groups = page.locator('#bbRoot details.bb-calnone .bb-calchk');
+    await expect(groups.first()).toBeVisible();
+    const names = await groups.locator('> summary .bb-strong').allTextContents();
+    expect(new Set(names).size).toBe(names.length);
+    await groups.first().locator('summary').click();
+    await expect(groups.first().locator('.bb-calchip').first()).toBeVisible();
+  });
 });

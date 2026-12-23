@@ -1131,20 +1131,32 @@
         }).join('') + '</div>';
       }).join('');
     };
+    /* a check with no record for many animals is one line, not one row each: the check's name, how many, and the animals as chips */
+    var byCheck = function (xs) {
+      var groups = [], at = {}, w = spWords(v);
+      xs.forEach(function (x) { if (!at[x.check]) { at[x.check] = { check: x.check, xs: [] }; groups.push(at[x.check]); } at[x.check].xs.push(x); });
+      groups.sort(function (a, b) { return b.xs.length - a.xs.length || a.check.localeCompare(b.check); });
+      return groups.map(function (g) {
+        return '<details class="bb-calgrp bb-calchk" data-bb-band="cal-chk-' + esc(g.check) + '"' + (state.open['cal-chk-' + g.check] ? ' open' : '') + '><summary><span class="bb-strong">' + esc(g.check) + '</span><span class="bb-pts">' + g.xs.length + ' ' + esc((g.xs.length === 1 ? w.one : w.many).toLowerCase()) + '</span>' + chev() + '</summary><div class="bb-chips">'
+          + g.xs.map(function (x) { return '<button type="button" class="bb-chip bb-calchip"' + secAttrs(esc, x.id, x.band) + '>' + esc(x.dog) + '</button>'; }).join('') + '</div></details>';
+      }).join('');
+    };
     var lists = mode === 'done' ? '' : LISTS.filter(function (x) { return x[2].length; }).map(function (x) {
       var key = 'cal-' + x[0];
-      return '<details class="bb-calsec bb-showdone' + (x[0] === 'missing' ? ' bb-calnone' : '') + '" data-bb-band="' + key + '"' + (state.open[key] === false ? '' : ' open') + '><summary>' + x[1] + ' <span class="cnt">' + x[2].length + '</span>' + chev() + '</summary>' + byDog(x[2]) + '</details>';
+      return '<details class="bb-calsec bb-showdone' + (x[0] === 'missing' ? ' bb-calnone' : '') + '" data-bb-band="' + key + '"' + (state.open[key] === false ? '' : ' open') + '><summary>' + x[1] + ' <span class="cnt">' + x[2].length + '</span>' + chev() + '</summary>' + (x[0] === 'missing' ? byCheck(x[2]) : byDog(x[2])) + '</details>';
     }).join('');
+    var nothing = mode !== 'done' && !overdue.length && !soonList.length ? '<p class="bb-pts bb-calnil">Nothing overdue. Nothing due in the next 30 days.</p>' : '';
     var none = '<p class="mut">' + (state.calDay ? day(state.calDay) : MONTH[m - 1] + ' ' + y) + ': none</p>';
+    var grid = '<div class="card bb-month"><div class="bb-mhead"><button type="button" class="bb-f bb-ico" data-bb-month="' + prev + '" aria-label="Previous month">' + ic(ICON.left, 18) + '</button>'
+      + '<span class="bb-strong">' + MONTH[m - 1] + ' ' + y + '</span><button type="button" class="bb-f bb-ico" data-bb-month="' + next + '" aria-label="Next month">' + ic(ICON.right, 18) + '</button></div>'
+      + '<div class="bb-grid bb-wd" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="bb-grid">' + cells + '</div></div>';
     return '<h3 class="bb-h">Calendar</h3>' + summary
       + '<div class="bb-filt" role="group" aria-label="Show">' + CAL_MODES.map(function (x) {
         return '<button type="button" class="bb-f" data-bb-cal="' + x[0] + '" aria-pressed="' + (mode === x[0]) + '">' + x[1] + ' <span class="cnt">' + n[x[0]] + '</span></button>';
-      }).join('') + '</div>' + lists
-      + '<div class="card bb-month"><div class="bb-mhead"><button type="button" class="bb-f bb-ico" data-bb-month="' + prev + '" aria-label="Previous month">' + ic(ICON.left, 18) + '</button>'
-      + '<span class="bb-strong">' + MONTH[m - 1] + ' ' + y + '</span><button type="button" class="bb-f bb-ico" data-bb-month="' + next + '" aria-label="Next month">' + ic(ICON.right, 18) + '</button></div>'
-      + '<div class="bb-grid bb-wd" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="bb-grid">' + cells + '</div></div>'
+      }).join('') + '</div>' + grid
       + (state.calDay ? '<div class="bb-dayon"><span class="bb-pts">Showing ' + day(state.calDay) + '</span><button type="button" class="bb-f" data-bb-day="">Show the whole month</button></div>' : '')
-      + '<div class="bb-callist">' + (rows.length ? rows.map(row).join('') : none) + '</div>';
+      + '<div class="bb-callist">' + (rows.length ? rows.map(row).join('') : none) + '</div>'
+      + nothing + lists;
   }
 
   /* ---- Evidence: every dated record and judged answer the calculator reads for one animal. Read only, newest first. ---- */
@@ -2030,7 +2042,11 @@
       + '.bb-dscore{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:500;margin-top:4px}'
       + '.bb-nav .bb-pn{gap:4px}}',
     /* 4 Dec 2026, Calendar: the due lists by dog, the dog's name at the heading size. Screen only. */
-    '@media screen{.bb-calsec{margin:0 0 12px}.bb-calgrp{margin:8px 0 0}.bb-caldog{margin:8px 0;font-size:var(--fs-head);font-weight:600}.bb-calsum{margin:0 0 8px}}',
+    '@media screen{.bb-calsec{margin:0 0 12px}.bb-calgrp{margin:8px 0 0}.bb-caldog{margin:8px 0;font-size:var(--fs-head);font-weight:600}.bb-calsum{margin:0 0 8px}'
+      + '.bb-calchk>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;cursor:pointer;list-style:none;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}.bb-calchk>summary::-webkit-details-marker{display:none}.bb-calchk>summary .bb-pts{margin-left:auto}'
+      + '.bb-calchk>summary:hover,.bb-calchk>summary:focus-visible{background:color-mix(in srgb,var(--ljr-6) 8%,var(--card));border-color:var(--ljr-6);outline:none}'
+      + '.bb-calchk>.bb-chips{margin:8px 0 4px;display:flex;flex-wrap:wrap;gap:8px}.bb-calchip{min-height:44px;padding:0 14px}.bb-calchip:hover{background:color-mix(in srgb,var(--ljr-6) 10%,var(--card));border-color:var(--ljr-6)}'
+      + '.bb-calnil{margin:12px 0}.bb-month{margin:0 0 12px}}',
     /* the five tabs, fixed at the bottom of Breed Better, directly above the house bar; the page pads so nothing hides under them */
     '#bbRoot{padding-bottom:calc(var(--bb-tabs-h) + 16px)}',
     '.bb-tabs{margin:0;position:fixed;left:0;right:0;bottom:calc(var(--house-tabs-h,70px) + env(safe-area-inset-bottom,0px));z-index:19;display:flex;justify-content:center;gap:4px;height:var(--bb-tabs-h);padding:4px 8px;box-sizing:border-box;background:var(--card);border-top:1px solid var(--line)}',
