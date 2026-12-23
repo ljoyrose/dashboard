@@ -82,8 +82,8 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await tabClick(page, '#nav button[data-go="today"]');
     const card = page.locator('#todayChecklist');
     const flap = card.locator('.mrow', { hasText: 'Every cabin has its flap mode' });
-    const morning = card.locator('.mrow', { hasText: 'Morning temperature in every cabin' });
-    const evening = card.locator('.mrow', { hasText: 'Evening temperature in every cabin' });
+    const morning = card.locator('.mrow', { hasText: 'AM temperature in every cabin' });
+    const evening = card.locator('.mrow', { hasText: 'PM temperature in every cabin' });
     await expect(flap.locator('.mk')).toHaveText('✓');
     await expect(flap).toContainText('2 of 2 chosen');
     await expect(morning.locator('.mk')).toHaveText('✗');

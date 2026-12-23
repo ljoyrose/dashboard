@@ -65,7 +65,7 @@ test('a thermometer ended 11 Nov is not in the 12 Nov round; its 10 Nov reading 
   await page.getByLabel('Day').dispatchEvent('change');
   await expect(cards).toHaveText(['3A.2/3 (retired 11 Nov 2026)']);
   await cards.first().click();
-  await expect(page.getByText('Earlier reading · 10 Nov 2026 Morning')).toBeVisible();
+  await expect(page.getByText('Earlier reading · 10 Nov 2026 AM')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Read with camera' })).toHaveCount(0);
   await page.getByLabel('MAX').fill('18.5');
   await page.getByLabel('MIN').fill('12.0');
