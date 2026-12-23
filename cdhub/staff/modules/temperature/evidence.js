@@ -87,32 +87,82 @@
     var P = helper();
     return video && video.videoWidth ? P.toJpeg(video, video.videoWidth, video.videoHeight) : '';
   }
-  /* The places tried on a still picture, in order: the whole picture and centred crops, then (2 Dec 2026, a room photo that
-     could not be read) windows 60% of the picture away from the centre, for a display held off to one side. Measured on
-     drawn screens in a 4000x3000 picture: a display 45% of the width or more, anywhere in the picture, is read; none of
-     the new windows ever gave a wrong number. A larger working size than 480 px did not help. A display much smaller in the
-     picture still needs the photo taken closer (the screen's tip says so). */
-  var CROPS = [[0, 0, 1, 1], [0.1, 0.1, 0.8, 0.8], [0.2, 0.2, 0.6, 0.6], [0.1, 0.25, 0.8, 0.5],
-    [0, 0, 0.6, 0.6], [0.4, 0, 0.6, 0.6], [0, 0.4, 0.6, 0.6], [0.4, 0.4, 0.6, 0.6], [0.2, 0, 0.6, 0.6], [0, 0.2, 0.6, 0.6], [0.4, 0.2, 0.6, 0.6], [0.2, 0.4, 0.6, 0.6]];
-  /** Read MAX and MIN off a still picture: the whole picture, then centred crops, then off-centre windows (CROPS). */
+  /* The places tried on a still picture, in order and at most 12: the whole picture; up to four boxes round the parts of
+     the picture densest in edges, for a display small in the frame (findDisplays); a centred crop; then windows of 60% of
+     the picture at the centre and the four corners, for a display held off to one side. Each place is read at 480 px
+     wide; the reader returns numbers only when both read cleanly at several small tilts. */
+  var CROPS = [[0, 0, 1, 1], [0.1, 0.1, 0.8, 0.8], [0.2, 0.2, 0.6, 0.6], [0, 0, 0.6, 0.6], [0.4, 0, 0.6, 0.6],
+    [0, 0.4, 0.6, 0.6], [0.4, 0.4, 0.6, 0.6]];
+  var FIND_W = 200, MAX_TRIES = 12;
+  /** Boxes [x, y, w, h] (fractions of the picture) round the densest edge areas of a grey picture, best first. */
+  function findDisplays(g, W, H, max) {
+    max = max || 4;
+    var e = new Uint32Array((W + 1) * (H + 1)), x, y;
+    for (y = 0; y < H; y++) {
+      var row = 0;
+      for (x = 0; x < W; x++) {
+        var i = y * W + x, gx = x + 1 < W ? Math.abs(g[i + 1] - g[i]) : 0, gy = y + 1 < H ? Math.abs(g[i + W] - g[i]) : 0;
+        row += gx + gy > 40 ? 1 : 0;
+        e[(y + 1) * (W + 1) + x + 1] = e[y * (W + 1) + x + 1] + row;
+      }
+    }
+    function sum(x0, y0, w, h) { return e[(y0 + h) * (W + 1) + x0 + w] - e[y0 * (W + 1) + x0 + w] - e[(y0 + h) * (W + 1) + x0] + e[y0 * (W + 1) + x0]; }
+    var c = [];
+    [0.12, 0.16, 0.2, 0.25, 0.3, 0.38, 0.46].forEach(function (s) {
+      var w = Math.max(8, Math.round(W * s)), h = Math.round(w * 0.75), st = Math.max(1, Math.round(w / 8));
+      if (h > H) return;
+      for (var yy = 0; yy + h <= H; yy += st) for (var xx = 0; xx + w <= W; xx += st) {
+        var inner = sum(xx, yy, w, h) / (w * h), rx = Math.round(xx - w / 4), ry = Math.round(yy - h / 4), rw = Math.round(w * 1.5), rh = Math.round(h * 1.5);
+        var ring = rx >= 0 && ry >= 0 && rx + rw <= W && ry + rh <= H ? (sum(rx, ry, rw, rh) - sum(xx, yy, w, h)) / (rw * rh - w * h) : inner;
+        c.push({ x: xx, y: yy, w: w, h: h, score: inner - 0.7 * ring });
+      }
+    });
+    c.sort(function (a, b) { return b.score - a.score; });
+    function iou(a, b) {
+      var ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)), iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)), n = ix * iy;
+      return n / (a.w * a.h + b.w * b.h - n);
+    }
+    var out = [];
+    for (var k = 0; k < c.length && out.length < max && c[k].score > 0; k++) if (!out.some(function (o) { return iou(o, c[k]) > 0.25; })) out.push(c[k]);
+    return out.map(function (b) {
+      var m = 0.15, x0 = Math.max(0, b.x - b.w * m), y0 = Math.max(0, b.y - b.h * m), x1 = Math.min(W, b.x + b.w * (1 + m)), y1 = Math.min(H, b.y + b.h * (1 + m));
+      return [x0 / W, y0 / H, (x1 - x0) / W, (y1 - y0) / H];
+    });
+  }
+  /** One place [x, y, w, h] of a picture read at 480 px wide: the reader's answer (or null). */
+  function readPlace(img, R, b, c, g) {
+    var W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height, sw = W0 * b[2], sh = H0 * b[3], W = 480, H = Math.max(40, Math.round(W * sh / sw));
+    c.width = W; c.height = H;
+    g.drawImage(img, W0 * b[0], H0 * b[1], sw, sh, 0, 0, W, H);
+    var gray = R.toGray(g.getImageData(0, 0, W, H).data, W, H);
+    g.clearRect(0, 0, W, H);
+    return R.readThermoGray ? R.readThermoGray(gray, W, H) : null;
+  }
+  /** Read MAX and MIN off a still picture, trying the places above in order. */
   function readStill(img, R, out) {
     var W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
     out = out || {}; out.why = [];
-    var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), got = null;
-    CROPS.some(function (b) {
-      var sw = W0 * b[2], sh = H0 * b[3], W = 480, H = Math.max(40, Math.round(W * sh / sw));
-      c.width = W; c.height = H;
-      g.drawImage(img, W0 * b[0], H0 * b[1], sw, sh, 0, 0, W, H);
-      var gray = R.toGray(g.getImageData(0, 0, W, H).data, W, H);
-      g.clearRect(0, 0, W, H);
-      // a still has no live frames to agree: readThermoGray needs the same pair at several small tilts (never a guess)
-      var r = R.readThermoGray ? R.readThermoGray(gray, W, H) : null;
+    var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), got = null, found = [];
+    try {
+      var fh = Math.max(20, Math.round(FIND_W * H0 / W0));
+      c.width = FIND_W; c.height = fh; g.drawImage(img, 0, 0, FIND_W, fh);
+      found = findDisplays(R.toGray(g.getImageData(0, 0, FIND_W, fh).data, FIND_W, fh), FIND_W, fh, 4);
+    } catch (e) { found = []; }
+    [CROPS[0]].concat(found, CROPS.slice(1)).slice(0, MAX_TRIES).some(function (b) {
+      var r = readPlace(img, R, b, c, g);
       if (r && r.max !== null) got = { max: r.max, min: r.min };
-      else if (r) out.why.push('crop ' + b.join(',') + ': ' + (r.debug || r.reason));   // which step failed, for support
+      else if (r) out.why.push('crop ' + b.map(function (v) { return +v.toFixed(3); }).join(',') + ': ' + (r.debug || r.reason));   // which step failed, for support
       return !!got;
     });
     c.width = 0; c.height = 0;
     return got;
+  }
+  /** Read MAX and MIN inside one box [x, y, w, h] (fractions) of a picture: {max, min} or null. */
+  function readBox(img, R, b) {
+    var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    var r = readPlace(img, R, b, c, g);
+    c.width = 0; c.height = 0;
+    return r && r.max !== null ? { max: r.max, min: r.min } : null;
   }
   /** A "Choose photo" button and its hidden picker. onPicked({photo, read}) or onPicked({error}). */
   function chooser(R, onPicked) {
@@ -144,5 +194,5 @@
     rd.readAsDataURL(f);
   }
 
-  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, CROPS: CROPS };
+  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, readBox: readBox, findDisplays: findDisplays, CROPS: CROPS };
 }));
