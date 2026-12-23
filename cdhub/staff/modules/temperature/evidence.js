@@ -144,5 +144,12 @@
     rd.readAsDataURL(f);
   }
 
-  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, CROPS: CROPS };
+  /* The line when a photo is not read: says what to do and where the photo is.
+     Names the half day (both rows sit above the line). Where the photo is: kept by this page, and if this browser could
+     not store it, the photo's own line by the reading says so at once (keep this page open), so this line points there. */
+  function notRead(slot) {
+    return 'Couldn\u2019t read this photo. Type the ' + (slot === 'pm' ? 'evening' : 'morning') + ' min and max above to send it with the photo' + (slot === 'pm' ? ' (from 12:00)' : '') + '. '
+      + 'The photo is kept by this page on this device, not in your gallery, until it sends; clearing this browser\u2019s data before then loses it. If the line by the reading says to keep this page open, closing it loses the photo too.';
+  }
+  return { notRead: notRead, KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, CROPS: CROPS };
 }));

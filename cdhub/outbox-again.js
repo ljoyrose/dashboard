@@ -5,6 +5,10 @@
  * Only an entry refused for its date alone (over a week back) is sent again, as meant (confirm_unusual = yes). The same
  * round day in another row goes too. One round day is one row: same-day entries go as one send with every dog, the
  * newest mark winning, and the newest request id. No names in here.
+ *   BLDOutboxAgain.list(kind, items) -> <li> lines for the outbox bar's folds: a count names its items. kind 'aside': each
+ *   kept-aside entry by place, thermometer, half day and day, then what Undo does. Waiting photos have their own rows
+ *   (outbox-photos.js).
+ *   Reads the page's own helpers (hubRoomCode, hubWhatOf, dmyShort, esc) and its thermometer rows (T).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -36,6 +40,35 @@
     var rf = refused || [], keys = rf.filter(function (x) { return ids.indexOf(x.id) >= 0; }).map(dayKey);
     var go = rf.filter(function (x) { return keys.indexOf(dayKey(x)) >= 0 && dateOnly(x); });
     return { send: merge(go), keep: rf.filter(function (x) { return go.indexOf(x) < 0; }) };
+  }
+  var G = typeof self !== 'undefined' ? self : {};
+  function half(ps) { var h = /T(\d\d)/.exec(String(ps || '')); return h ? (+h[1] < 12 ? 'morning' : 'evening') : ''; }
+  function thName(id) { var t = ((G.T || {})['BLD-thermometer.csv'] || []).filter(function (r) { return r.id === id; })[0]; return t ? t.name || id : id; }
+  function place(area, th, hf, day) { return [G.hubRoomCode(area) + (th ? ' \u00b7 ' + thName(th) : ''), hf, day ? G.dmyShort(day) : ''].filter(Boolean).join(', '); }
+  /** One entry in words: a reading by its place, thermometer, half day and day; anything else by its kind and day. */
+  function name(b) {
+    var f = (b && b.fields) || {}, at = String(f.period_start || f.happened_at || '');
+    // a correction says so, so it never reads as the reading it corrects
+    var fix = b.action === 'correct' || f.corrects_id || b.corrects_id ? 'Correction: ' : '';
+    if (b.table === 'area_reading' && f.area_id) return fix + place(f.area_id, f.thermometer_id, half(f.period_start), at.slice(0, 10));
+    return G.hubWhatOf(b) + (at ? ', ' + G.dmyShort(at.slice(0, 10)) : '');
+  }
+  /* The fold lists what its count counts: only what Close has not hidden, and the kept-aside photos by
+     name too. The Undo line says the records are checked first only for what Send really checks (a new temperature or
+     daily check), never for a correction, which is sent as it is. */
+  var WHY = { replaced: 'replaced by a newer photo', 'no row': 'not joined to a record', 'not sent': 'waiting for a record that was not saved' };
+  function list(kind, items) {
+    var e = G.esc, saves = items || G.hubAsideShown(), photos = items ? [] : G.hubAsideShown(1);
+    var bodies = saves.map(function (x) { return x.body || x; });
+    var refused = saves.some(function (x) { return x.asideFrom === 'refused'; });
+    var checked = bodies.some(function (b) { return G.hubOldCheckable(b); });
+    var fixes = bodies.some(function (b) { return (b.table === 'area_reading' || b.table === 'check_log') && !G.hubOldCheckable(b); });
+    return bodies.map(function (b) { return '<li>' + e(name(b)) + '</li>'; }).join('')
+      + photos.map(function (j) { return '<li>' + e('Photo: ' + place(j.area, j.th, j.slot === 'pm' ? 'evening' : j.slot === 'am' ? 'morning' : '', j.date) + (WHY[j.why] ? ' (' + WHY[j.why] + ')' : '')) + '</li>'; }).join('')
+      + '<li class="mut" data-ob-undo-says>Undo puts these back. Not sent ones go to send: any over 5 hours old wait for Send.'
+      + (checked ? ' New temperatures and daily checks are checked against the records first, so they are not saved twice.' : '')
+      + (fixes ? ' A correction is sent as it is.' : '')
+      + (refused ? ' Not saved ones go back to Not saved.' : '') + '</li>';
   }
   /* PHOTOS GO WITH THE SAVE (18 Dec 2026; the owner 17 Dec: nothing lost silently). photos(refused, picked, jobs) ->
      [[job, its new copy]]: each request id sent again is carried over to the id of its day's send (a same-day entry goes
@@ -100,5 +133,5 @@
       });
     }, function () { say(t, k, 'Photos not read: try again'); }).then(done, function (e) { done(); throw e; });
   }
-  return { pick: pick, merge: merge, photos: photos, again: again };
+  return { pick: pick, merge: merge, photos: photos, again: again, list: list, name: name };
 }));
