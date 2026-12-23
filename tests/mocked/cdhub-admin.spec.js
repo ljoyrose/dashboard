@@ -384,9 +384,8 @@ asChecks('Check settings: Young dogs "Adults only" saves a new version of the jo
   await page.evaluate(() => { go('admin', false); });
 });
 
-// Check settings: Save is off while saving (a double press
-// sent twice); a refused part says which parts were saved, in the warning colour; a save waiting for approval says so and
-// is not added to the lists in force.
+// Check settings: Save is off while saving (one press sends once); a refused part names the parts saved, in the warning
+// colour; a save waiting for approval says so and is not added to the lists in force.
 asChecks('Check settings: one press sends once; a refused times rule names it and what was saved, in the warning colour @regression', async ({ page }) => {
   const url = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
   const sent = [];
@@ -443,8 +442,8 @@ asChecks('Check settings: a save waiting for approval says so and is not added t
   expect(after).toEqual(before);   // nothing waiting is shown as in force
 });
 
-// a redraw while saving (the future list loading) gave back an enabled Save and lost the line, and a save
-// the page keeps to send later was called "Not saved".
+// a redraw while saving (the future list loading) keeps Save off and the line; a save the page keeps to send later
+// is not called "Not saved".
 asChecks('Check settings: a redraw while saving keeps Save off and the line; a save kept to send later says not sent yet and the parts after it wait @regression', async ({ page, allowedConsole }) => {
   allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the browser logs the request that could not go; that is the point
   const url = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
