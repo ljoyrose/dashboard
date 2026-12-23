@@ -554,7 +554,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
 .stf{gap:8px}
 .fgrp .key{margin:0}
 .tmp{display:grid;grid-template-columns:auto repeat(2,minmax(0,160px)) minmax(0,1fr);gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
-.tmp .sl{font-size:var(--fs-small);color:var(--muted);font-weight:600}
+.tmp .sl{font-size:var(--fs-small);color:var(--muted);font-weight:600}.tmp .tline{grid-column:1/-1}
 .tmp input{width:100%;text-align:right;padding:0 10px;font-variant-numeric:tabular-nums}
 .tmp input.bad{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
 .tmp .msg.swapalert{font-weight:600;border:1px solid var(--ljr-2);background:var(--ljr-2-tint);border-radius:6px;padding:2px 6px}
@@ -568,6 +568,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
  .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) minmax(0,1fr) minmax(0,8.5em);column-gap:8px;row-gap:8px}
  .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
  .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
+ .tphoto .rphoto{max-width:100%;overflow-wrap:anywhere}
 }
 /* narrow (a phone, a folding phone closed, or its inner screen up to 719px): the label on its own line, min and max side by
    side, then status and photo. 2 Dec 2026: at 600px the one-line row left the status about 24px and Empty stood 43px wide. */
@@ -6336,8 +6337,7 @@ function tempDue(date,slot){ var today=todayISO(); return date<today||(date===to
 function roundTempHtml(aid,label,sel,date,k){
  var ths=roundThermos(aid,date), multi=ths.length>1, lines=multi?ths:[ths[0]||null];
  return lines.map(function(tm){ var th=tm?tm.id:'', nm=multi?(tm.name||tm.id):'', thA=th?' data-th="'+esc(th)+'"':'', lab=label+(nm?' '+nm:'');
-  return (nm?'<div class="mut tline" data-th="'+esc(th)+'">'+esc(nm)+'</div>':'')
-   +'<div class="tmp"'+thA+'>'
+  return '<div class="tmp"'+thA+'>'+(nm?'<b class="tline" data-th="'+esc(th)+'">'+esc(nm)+'</b>':'')
    +['am','pm'].map(function(slot){ var t=(ROUND[k]&&ROUND[k][tSlotKey(slot,th,multi)])||{};
       /* not saved yet, so a redraw must not empty the boxes or say "No reading yet": a reading kept on this device
          for sending (the outbox), or one typed here and waiting (Keep / Change) */
@@ -6356,7 +6356,7 @@ function roundTempHtml(aid,label,sel,date,k){
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
        +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+(hold?' data-rid="'+esc(hold.rid)+'"':'')+'>'+(t.at?(t.empty?'empty, saved':'saved'):hold?esc(HUB_KEPT_MSG):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>'+(wait&&wait.asked?tReask(aid,slot,th):'')+(!wait&&tempDue(date,slot)?' <span class="tnone" data-tnone>'+SV_CLOCK+'No reading yet</span>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
-       +roundPhotoCtl(aid,slot,th,date,t); }).join('')
+       +roundPhotoCtl(aid,slot,th,date,t,nm); }).join('')
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
    their own temperature-only cards at the end of the round, so every needed thermometer can be read here. */
@@ -7609,16 +7609,17 @@ function roundQueuedSender(area,slot,th,date,fromId){
 function roundProofKept(id,date){ if(!id) return false; var day=date||todayISO(), ids=[id], rs=T['BLD-area_reading.csv']||[];
  for(var k=0;k<20;k++){ var r=rs.filter(function(x){ return x.id===ids[ids.length-1]; })[0]; if(!r||!r.corrects_id||ids.indexOf(r.corrects_id)>=0) break; ids.push(r.corrects_id); }
  return (T['BLD-links.csv']||[]).some(function(l){ return l.from_table==='area_reading'&&ids.indexOf(l.from_id)>=0&&l.role==='evidence'&&(!l.to_date||String(l.to_date).slice(0,10)>day); }); }
-function roundPhotoCtl(aid,slot,th,date,t){
+function roundPhotoCtl(aid,slot,th,date,t,nm){
  if(!roundKeepOn(date)) return '';
  var thA=th?' data-th="'+esc(th)+'"':'', at=' data-area="'+aid+'" data-slot="'+slot+'"'+thA;
- var job=pqFor(aid,slot,th,date);
+ nm=nm||th&&(document.querySelector('.tline[data-th="'+th+'"]')||{}).textContent;
+ var job=pqFor(aid,slot,th,date), g=nm?' \u00b7 '+esc(nm)+' '+slot:'';   /* names the thermometer when a room has more than one */
  /* the owner 17 Dec 2026: the photo has its own words; Photo saved only once link_add answered */
  /* kept only once stored: until its write has finished it says Photo saving (19 Dec 2026) */
- var inner=job?((PQ_SENDING[job.id]||job.mem==null)&&!job.err?'<span class="mut" data-photo-saving>Photo saving\u2026</span>':'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):'')+(job.mem?' (keep this page open: the phone could not store it)':job.err?'':' (kept on this device)')+'</span>')
-  :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
+ var inner=job?((PQ_SENDING[job.id]||job.mem==null)&&!job.err?'<span class="mut" data-photo-saving>Photo saving'+g+'\u2026</span>':'<span class="mut" data-photo-waiting>Photo waiting to send'+g+(job.err?': '+esc(job.err):'')+(job.mem?' (keep this page open: the phone could not store it)':job.err?'':' (kept on this device)')+'</span>')
+  :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo'+g+'</button>'
   :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="28" height="28" src="'+PQ_PIC[t.id]+'"> ':'')+'\u2713 Photo saved</button>'
-  :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
+  :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo'+g+'</button>';
  return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
 function roundPhotoCtlRedraw(area,slot,th,date){
  var thSel=th?'[data-th="'+th+'"]':'', el=document.querySelector('.tphoto[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); if(!el) return;
