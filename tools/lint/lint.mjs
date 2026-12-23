@@ -276,7 +276,75 @@ export function ruleWfConcurrency(text, file) {
   return topLevel(lines).some((x) => x.key === 'concurrency') ? [] : [finding('WF-CONCURRENCY', file, 1, 'no top-level concurrency: block')];
 }
 
-export const RULES = [ruleDupId, ruleImgAlt, ruleUnclosed, ruleColour, ruleConsoleLog, ruleTrailingWs, ruleWfPin, ruleWfPerms, ruleWfTimeout, ruleWfConcurrency];
+// ---------- 11. COMMENT-NOTE ----------
+// Comments say what the code does. A dated note, an owner date or an owner decision in a comment is a finding.
+const MON = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
+const NOTE_RES = [
+  new RegExp(`\\bowner(?:'s)?,? \\d{1,2} ${MON}\\b`, 'i'),
+  /\bowner(?:'s)? (?:said|asked|ruled|chose|picked|typed|decided|wanted|agreed|approved)\b/i,
+  new RegExp(`\\b\\d{1,2} ${MON} 20\\d\\d\\b`),
+];
+// Comment spans [offset, text] of JS source: a small scanner that steps over strings, template literals and
+// regex literals, so "/*" or "//" inside them is not a comment.
+function jsComments(src, base = 0) {
+  const out = [];
+  let i = 0, prev = '';   // prev: last significant character in code, to tell a regex "/" from a division
+  while (i < src.length) {
+    const c = src[i], d = src[i + 1];
+    if (c === '/' && d === '/') { const j = src.indexOf('\n', i); const e = j < 0 ? src.length : j; out.push([base + i, src.slice(i, e)]); i = e; continue; }
+    if (c === '/' && d === '*') { const j = src.indexOf('*/', i + 2); const e = j < 0 ? src.length : j + 2; out.push([base + i, src.slice(i, e)]); i = e; continue; }
+    if (c === '"' || c === "'" || c === '`') {
+      i++;
+      while (i < src.length && src[i] !== c) { if (src[i] === '\\') i++; else if (c !== '`' && src[i] === '\n') break; i++; }
+      i++; prev = c; continue;
+    }
+    if (c === '/' && (!prev || /[(,=:[!&|?{};+\-*%<>~^]/.test(prev))) {
+      i++;
+      let cls = false;
+      while (i < src.length && src[i] !== '\n') { const x = src[i]; if (x === '\\') i++; else if (x === '[') cls = true; else if (x === ']') cls = false; else if (x === '/' && !cls) break; i++; }
+      i++; prev = '/'; continue;
+    }
+    if (!/\s/.test(c)) prev = c;
+    i++;
+  }
+  return out;
+}
+const cssComments = (src, base = 0) => [...src.matchAll(/\/\*[\s\S]*?\*\//g)].map((m) => [base + m.index, m[0]]);
+function htmlComments(src) {
+  const out = [...src.matchAll(/<!--[\s\S]*?-->/g)].map((m) => [m.index, m[0]]);
+  for (const m of src.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script\s*>/gi)) out.push(...jsComments(m[2], m.index + m[1].length));
+  for (const m of src.matchAll(/(<style\b[^>]*>)([\s\S]*?)<\/style\s*>/gi)) out.push(...cssComments(m[2], m.index + m[1].length));
+  return out;
+}
+function ymlComments(src) {
+  const out = [];
+  let off = 0;
+  for (const l of src.split('\n')) {
+    let q = '';
+    for (let k = 0; k < l.length; k++) {
+      const ch = l[k];
+      if (q) { if (ch === q) q = ''; continue; }
+      if (ch === '"' || ch === "'") { q = ch; continue; }
+      if (ch === '#' && (k === 0 || /\s/.test(l[k - 1]))) { out.push([off + k, l.slice(k)]); break; }
+    }
+    off += l.length + 1;
+  }
+  return out;
+}
+const COMMENTS = { js: jsComments, mjs: jsComments, html: htmlComments, css: cssComments, yml: ymlComments };
+export function ruleCommentNote(text, file) {
+  const scan = COMMENTS[ext(file)];
+  if (!scan) return [];
+  const at = lineIndex(text), out = [];
+  for (const [off, body] of scan(text)) {
+    body.split('\n').forEach((l, j) => {
+      if (NOTE_RES.some((r) => r.test(l))) out.push(finding('COMMENT-NOTE', file, at(off) + j, 'dated or owner note in a comment: say what the code does'));
+    });
+  }
+  return out;
+}
+
+export const RULES = [ruleDupId, ruleImgAlt, ruleUnclosed, ruleColour, ruleConsoleLog, ruleTrailingWs, ruleWfPin, ruleWfPerms, ruleWfTimeout, ruleWfConcurrency, ruleCommentNote];
 export const lintText = (text, file, ctx) => RULES.flatMap((r) => r(text, file, ctx));
 
 // ---------- repo run ----------
@@ -345,6 +413,16 @@ export function selftest() {
     { name: 'permissions read-all', rule: 'WF-PERMS', file: '.github/workflows/bad.yml', text: 'permissions: read-all\njobs: {}\n', want: 1 },
     { name: 'missing timeout', rule: 'WF-TIMEOUT', file: '.github/workflows/bad.yml', text: badWf, want: 1 },
     { name: 'missing concurrency', rule: 'WF-CONCURRENCY', file: '.github/workflows/bad.yml', text: badWf, want: 1 },
+    { name: 'owner date in a js comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: 'x = 1;   // the owner 12 Nov: show it\n', want: 1 },
+    { name: 'dated note in a block comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: '/* one\n   changed on 3 Dec 2026 */\nx();\n', want: 1 },
+    { name: 'owner decision in an html comment', rule: 'COMMENT-NOTE', file: 'p/index.html', text: '<!-- the owner chose blue -->\n<p>x</p>\n', want: 1 },
+    { name: 'dated note in a workflow comment', rule: 'COMMENT-NOTE', file: '.github/workflows/a.yml', text: 'on: push # since 1 Oct 2026\n', want: 1 },
+    { name: 'date in code, not a comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: 'expect(t).toBe("2 Mar 2026");\n', want: 0 },
+    { name: 'comment opener inside a string', rule: 'COMMENT-NOTE', file: 'p/a.js', text: "g('src/*.js');\nd('3 Dec 2026');\ng('a*/');\n", want: 0 },
+    { name: 'regex literal with //', rule: 'COMMENT-NOTE', file: 'p/a.js', text: "const u = /^https?:\\/\\//; d('3 Dec 2026');\n", want: 0 },
+    { name: 'hash inside a quoted yml value', rule: 'COMMENT-NOTE', file: '.github/workflows/a.yml', text: 'b: "a # 4 Dec 2026"\n', want: 0 },
+    { name: 'script block comment in html', rule: 'COMMENT-NOTE', file: 'p/index.html', text: '<script>\nx(); // the owner 2 Nov: blue\n</script>\n', want: 1 },
+    { name: 'technical comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: '// the owner page reads the sheet; dates are ISO\n', want: 0 },
     { name: 'clean html', rule: '*', file: 'p/index.html', text: cleanHtml, want: 0 },
     { name: 'clean js', rule: '*', file: 'p/a.js', text: cleanJs, want: 0 },
     { name: 'clean workflow', rule: '*', file: '.github/workflows/ok.yml', text: cleanWf, want: 0 },
