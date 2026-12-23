@@ -444,7 +444,7 @@ test('every set-up list shows where Add and Amend will be, disabled with the rea
   View.setTab('system');
   const html = View.page({ T: pointsTables(), today: '2026-08-14', esc });
   View.setTab('dogs');
-  for (const want of ['scheme:s1', 'section:g', 'check:c', 'answer:p']) assert.match(html, new RegExp('data-bb-sys-amend="' + want + '" disabled'));
+  for (const want of ['scheme:s1', 'section:g', 'check:c', 'answer:p']) assert.match(html, new RegExp('data-bb-sys-amend="' + want + '"[^>]* disabled'));
   for (const want of ['section:s1', 'check:g', 'answer:c']) assert.match(html, new RegExp('data-bb-sys-add="' + want + '" disabled[^>]*>Add [a-z]+</button> <span class="bb-pts">Saving set-up is not switched on yet\\.'));
   assert.doesNotMatch(html, /Rules are read only here/);
   View.setTab('system');
@@ -809,12 +809,12 @@ test('My system: with the switches on and a save address, every list has Add, an
   View.setTab('system');
   let html = View.page(v);
   assert.match(html, /data-bb-sys-add="section:s1">Add group</);
-  assert.match(html, /data-bb-sys-amend="scheme:s1">Amend</);
+  assert.match(html, /data-bb-sys-amend="scheme:s1"[^>]*aria-label="Amend"/);
   assert.match(html, /data-bb-sys-add="check:g">Add check</);
   assert.match(html, /data-bb-sys-add="answer:c">Add answer</);
-  assert.match(html, /data-bb-sys-end="check:c">End</);
-  assert.match(html, /data-bb-sys-end="answer:p">End</);
-  assert.match(html, /data-bb-sys-end="section:g">End</);
+  assert.match(html, /data-bb-sys-end="check:c"[^>]*aria-label="End"/);
+  assert.match(html, /data-bb-sys-end="answer:p"[^>]*aria-label="End"/);
+  assert.match(html, /data-bb-sys-end="section:g"[^>]*aria-label="End"/);
   assert.doesNotMatch(html, /data-bb-sys-end="scheme:/);
   const off = View.page(Object.assign({}, v, { setupOn: () => false }));
   assert.match(off, /data-bb-sys-add="section:s1" disabled title="Saving set-up is not switched on yet\.">/);
