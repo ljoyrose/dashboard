@@ -1,1 +1,1 @@
-| 19 Dec 2026 | See PR ledger. | "a number typed over a saved reading: the box shows the saved number again, and the line never says Not saved and Saved at once" and "Amend after a number typed over a saved reading opens with that number…" (tests/mocked/cdhub-temp-typed-over-saved.spec.js) |
+| ref 1622 | "a number typed over a saved reading: the box shows the saved number again, and the line never says Not saved and Saved at once" and "Amend after a number typed over a saved reading opens with that number…" (tests/mocked/cdhub-temp-typed-over-saved.spec.js) |
