@@ -3220,6 +3220,18 @@
   "ref": 1630
  },
  {
+  "title": "a thermometer a fifth as wide as the photo is found and read with no box drawn @regression",
+  "ref": 1631
+ },
+ {
+  "title": "a photo not read: Select the display, a box drawn by finger round the display, Read fills min and max @regression",
+  "ref": 1631
+ },
+ {
+  "title": "a box round no display is not read and changes nothing; another box can be drawn @regression",
+  "ref": 1631
+ },
+ {
   "title": "report: Save as PDF pressed while another year is still being read waits for it, then prints that year once, with its readings @regression",
   "ref": 1632
  }
