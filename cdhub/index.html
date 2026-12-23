@@ -7742,65 +7742,34 @@ document.addEventListener('change',function(ev){
  roundReadTools().then(function(t){
   if(!t){ msg.textContent=proof?'The photo could not be opened.':'The photo reader could not load. Type min and max.'; return; }
   if(proof){ t.E.readFile(f,null,function(res){ if(old()) return; if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
-  t.E.readFile(f,t.R,function(res){
+  t.E.readFile(f,t.R,function got(res){
    if(old()) return;
    if(res.error){ msg.textContent=res.error+' Type min and max.'; return; }
-   roundProof(area,slot,th,date,res.photo,1);   /* kept at once, sent once the reading saves; an offer from a save meanwhile goes */
+   if(res.photo) roundProof(area,slot,th,date,res.photo,1);   /* kept at once, sent once the reading saves; an offer from a save meanwhile goes */
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
-   /* NOT READ, STILL KEPT (the owner 2 Dec 2026, room H6: the reader failed, the screen filled with its log, and the photo
-      was lost when she typed the numbers). The photo goes into the photo outbox at once, kept on this phone: it waits for
-      this slot's reading and is sent and linked as proof the moment that reading saves (pqRun), with no extra tap. One plain
-      line, at most two tips; what the reader tried is in a closed "Details for support" fold and the console. */
+   /* not read: the photo waits in the photo outbox and goes with this slot's reading once it saves; the reader's notes in a closed fold */
    if(!res.read){
     msg.textContent='Couldn\u2019t read the numbers. Type min and max below; your photo is kept.';
     var tips=roundReadTips(res.why||'');
     if(tips.length){ var tl=document.createElement('span'); tl.className='mut rread-tips'; tl.setAttribute('data-rread-tips',''); tl.textContent=' '+tips.join(' '); msg.appendChild(tl); }
     if(res.why){ var wd=document.createElement('details'); wd.setAttribute('data-rread-why',''); wd.innerHTML='<summary>Details for support</summary>'; var wp=document.createElement('p'); wp.className='mut'; wp.textContent=res.why; wd.appendChild(wp); msg.appendChild(wd); if(window.console) console.info('Round photo not read: '+res.why); }
-    if(res.photo){ var sb=document.createElement('button'); sb.type='button'; sb.className='btn quiet'; sb.textContent='Select the display'; sb.setAttribute('data-rread-select','');
-     sb.addEventListener('click',function(){ sb.remove(); roundBoxRead(box,res.photo,t,function(read){ if(!old()) readOk(read); }); }); msg.appendChild(sb); }
+    if(res.photo) t.E.offerBox(msg,box,res.photo,t.R,function(r){ old()||got({read:r}); });
     if(mn) mn.focus(); return; }
-   readOk(res.read);
-  });
-  function readOk(read){
-   var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
-   var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
-   if(mn) mn.value=read.min; if(mx) mx.value=read.max;
-   msg.textContent='Photo read min '+read.min+', max '+read.max+'. Check them against the photo. ';
+   if(mn) mn.value=res.read.min; if(mx) mx.value=res.read.max;
+   msg.textContent='Photo read min '+res.read.min+', max '+res.read.max+'. Check them against the photo. ';
    var save=document.createElement('button'); save.type='button'; save.className='btn'; save.textContent='Save'; save.setAttribute('data-rread-save','');
    msg.appendChild(save);
    save.addEventListener('click',async function(){
     save.disabled=true;
-    await tempSave(area,slot,'min',mn?mn.value:read.min,mn,tmsg,th);
-    await tempSave(area,slot,'max',mx?mx.value:read.max,mx,tmsg,th);
+    await tempSave(area,slot,'min',mn?mn.value:res.read.min,mn,tmsg,th);
+    await tempSave(area,slot,'max',mx?mx.value:res.read.max,mx,tmsg,th);
     var k=roundKey(date,area), sk=tSlotKey(slot,th,multi);
     if(ROUND[k]&&ROUND[k][sk]&&ROUND[k][sk].at) box.remove(); else save.disabled=false;
    });
-  }
+  });
  });
 });
-/* A photo not read: the person draws a box round the display on the photo, then Read reads that box only. Pointer
-   events, so a finger, a pen or a mouse draws it. done(read) with {max, min}; a box not read says so and changes nothing. */
-function roundBoxRead(box,photo,t,done){
- var wrap=document.createElement('div'); wrap.className='rread-box'; wrap.setAttribute('data-rread-box','');
- wrap.innerHTML='<p class="mut">Draw a box round the display.</p><div class="rread-pic" style="position:relative;display:inline-block;max-width:100%;touch-action:none;user-select:none">'
-  +'<img alt="" draggable="false" style="display:block;max-width:100%;height:auto"><div class="rread-sel" hidden style="position:absolute;border:2px solid currentColor;pointer-events:none"></div></div>'
-  +'<div><button type="button" class="btn" data-rread-boxread disabled>Read</button> <span class="msg" role="status" data-rread-boxmsg></span></div>';
- box.appendChild(wrap);
- var pic=wrap.querySelector('.rread-pic'), img=pic.querySelector('img'), sel=pic.querySelector('.rread-sel'), go=wrap.querySelector('[data-rread-boxread]'), bm=wrap.querySelector('[data-rread-boxmsg]'), a=null, r=null;
- img.src='data:image/jpeg;base64,'+photo;
- function at(ev){ var b=img.getBoundingClientRect(); return {x:Math.max(0,Math.min(b.width,ev.clientX-b.left)),y:Math.max(0,Math.min(b.height,ev.clientY-b.top)),w:b.width,h:b.height}; }
- function draw(p){ var x=Math.min(a.x,p.x), y=Math.min(a.y,p.y), w=Math.abs(p.x-a.x), h=Math.abs(p.y-a.y); r={x:x/p.w,y:y/p.h,w:w/p.w,h:h/p.h};
-  sel.hidden=false; sel.style.left=x+'px'; sel.style.top=y+'px'; sel.style.width=w+'px'; sel.style.height=h+'px'; go.disabled=!(w>=12&&h>=8); }
- pic.addEventListener('pointerdown',function(ev){ ev.preventDefault(); a=at(ev); try{ pic.setPointerCapture(ev.pointerId); }catch(e){} draw(a); });
- pic.addEventListener('pointermove',function(ev){ if(a) draw(at(ev)); });
- pic.addEventListener('pointerup',function(ev){ if(a) draw(at(ev)); a=null; });
- pic.addEventListener('pointercancel',function(){ a=null; });
- go.addEventListener('click',function(){ if(!r) return; go.disabled=true;
-  var im=new Image(); im.onload=function(){ var got=null; try{ got=t.E.readBox(im,t.R,[r.x,r.y,r.w,r.h]); }catch(e){ got=null; } im.src='';
-   if(got){ wrap.remove(); done(got); } else { bm.textContent='Not read. Type min and max.'; go.disabled=false; } };
-  im.onerror=function(){ bm.textContent='Not read. Type min and max.'; go.disabled=false; }; im.src=img.src; });
-}
 /* SAVED, COUNTED (the owner 30 Nov 2026: "show a line like 18 of 23 saved"). Rooms whose reading (or Empty mark) the
    records have confirmed, for the morning and the afternoon slot. A reading still waiting on the phone is not counted. */
 function roundSavedText(date){ var rows=liveCabins(), n=rows.length, c=function(slot){ return rows.filter(function(a){ var x=ROUND[roundKey(date,a.id)]||{}; return !!x['t_'+slot]; }).length; };

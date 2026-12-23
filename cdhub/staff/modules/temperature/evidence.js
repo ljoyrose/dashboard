@@ -179,6 +179,51 @@
     c.width = 0; c.height = 0;
     return r && r.max !== null ? { max: r.max, min: r.min } : null;
   }
+  /* A picture not read: the person draws a box round the display on it, then Read reads that box only. Pointer events,
+     so a finger, a pen or a mouse draws it. done({max, min}) once a box is read; a box not read says so and changes nothing. */
+  function boxRead(host, photo, R, done) {
+    var wrap = document.createElement('div');
+    wrap.className = 'rread-box'; wrap.setAttribute('data-rread-box', '');
+    wrap.innerHTML = '<p class="mut">Draw a box round the display.</p><div class="rread-pic" style="position:relative;display:inline-block;max-width:100%;touch-action:none;user-select:none">'
+      + '<img alt="" draggable="false" style="display:block;max-width:100%;height:auto"><div class="rread-sel" hidden style="position:absolute;border:2px solid currentColor;pointer-events:none"></div></div>'
+      + '<div><button type="button" class="btn" data-rread-boxread disabled>Read</button> <span class="msg" role="status" data-rread-boxmsg></span></div>';
+    host.appendChild(wrap);
+    var pic = wrap.querySelector('.rread-pic'), img = pic.querySelector('img'), sel = pic.querySelector('.rread-sel'), go = wrap.querySelector('[data-rread-boxread]'),
+      bm = wrap.querySelector('[data-rread-boxmsg]'), a = null, r = null;
+    img.src = 'data:image/jpeg;base64,' + photo;
+    function at(ev) { var b = img.getBoundingClientRect(); return { x: Math.max(0, Math.min(b.width, ev.clientX - b.left)), y: Math.max(0, Math.min(b.height, ev.clientY - b.top)), w: b.width, h: b.height }; }
+    function draw(p) {
+      var x = Math.min(a.x, p.x), y = Math.min(a.y, p.y), w = Math.abs(p.x - a.x), h = Math.abs(p.y - a.y);
+      r = { x: x / p.w, y: y / p.h, w: w / p.w, h: h / p.h };
+      sel.hidden = false; sel.style.left = x + 'px'; sel.style.top = y + 'px'; sel.style.width = w + 'px'; sel.style.height = h + 'px';
+      go.disabled = !(w >= 12 && h >= 8);
+    }
+    pic.addEventListener('pointerdown', function (ev) { ev.preventDefault(); a = at(ev); try { pic.setPointerCapture(ev.pointerId); } catch (e) {} draw(a); });
+    pic.addEventListener('pointermove', function (ev) { if (a) draw(at(ev)); });
+    pic.addEventListener('pointerup', function (ev) { if (a) draw(at(ev)); a = null; });
+    pic.addEventListener('pointercancel', function () { a = null; });
+    function notRead() { bm.textContent = 'Not read. Type min and max.'; go.disabled = false; }
+    go.addEventListener('click', function () {
+      if (!r) return;
+      go.disabled = true;
+      var im = new Image();
+      im.onload = function () {
+        var got = null;
+        try { got = readBox(im, R, [r.x, r.y, r.w, r.h]); } catch (e) { got = null; }
+        im.src = '';
+        if (got) { wrap.remove(); done(got); } else notRead();
+      };
+      im.onerror = notRead;
+      im.src = img.src;
+    });
+  }
+  /** A "Select the display" button in host: it opens boxRead under box; done({max, min}) once a box is read. */
+  function offerBox(host, box, photo, R, done) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn quiet'; b.textContent = 'Select the display'; b.setAttribute('data-rread-select', '');
+    b.addEventListener('click', function () { b.remove(); boxRead(box, photo, R, done); });
+    host.appendChild(b);
+  }
   /** A "Choose photo" button and its hidden picker. onPicked({photo, read}) or onPicked({error}). */
   function chooser(R, onPicked) {
     var input = document.createElement('input');
@@ -209,5 +254,5 @@
     rd.readAsDataURL(f);
   }
 
-  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, readBox: readBox, findDisplays: findDisplays, CROPS: CROPS };
+  return { KEY: KEY, on: on, mentioned: mentioned, offer: offer, grab: grab, chooser: chooser, readFile: readFile, readStill: readStill, readBox: readBox, boxRead: boxRead, offerBox: offerBox, findDisplays: findDisplays, CROPS: CROPS };
 }));
