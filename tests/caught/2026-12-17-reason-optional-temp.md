@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A temperature correction with no reason was refused (the owner believed it saved); the owner's rule is that a save never needs a reason | node test in cdhub-write/tests/sink.test.js: 1.5.87: a temperature correction with no reason saves for the owner at once; staff still may not correct @regression |

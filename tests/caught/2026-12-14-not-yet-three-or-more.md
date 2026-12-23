@@ -1,1 +1,0 @@
-| 14 Dec 2026 | With 3 or more daily jobs not done, the group must list them by name at its top, not only a count | "dog card: 3 or more not yet today shows the count and a" (tests/mocked/cdhub-dog-card-counts-name-items.spec.js) |

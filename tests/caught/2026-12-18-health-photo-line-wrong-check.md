@@ -1,1 +1,0 @@
-| 18 Dec 2026 | The late photo line of a queued health check was written onto the next check opened, which could hide a could-not-be-kept warning (Bugbot, PR 1444) | tests/mocked/owner-health-photos.spec.js: health check: the late photo line of a queued check is never written onto the next check opened @regression |

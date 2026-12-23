@@ -200,7 +200,7 @@ test.describe('The Round: recording a reading', () => {
 
   // One temperature rule (Temps A, 16 Nov 2026; staff/lib/temp-judge.js): below the room limit is outside the limit; above it
   // is a cooling action. Both ask what was done; only the cold one is marked Outside on the card.
-  test('below the limit: it asks what was done, saves without it (17 Dec 2026), and the card says Outside @regression', async ({ page }) => {
+  test('below the limit: it asks what was done, saves without it, and the card says Outside @regression', async ({ page }) => {
     const { script } = await round(page);
     await openRoom(page, 'Room 5');
     await typeReading(page, '15.0', '8.0');

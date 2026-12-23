@@ -83,7 +83,7 @@ test('Daily records: when All done today cannot be sent, nothing shows as done a
   expect(kept.sort()).toEqual(sent[0].items.map((x) => x.request_id).sort());
 });
 
-test('All done today leaves out a dog already wormed today on the dog card: a parasite dose counts for the parasites job (3 Dec 2026) @regression', async ({ page, guard }) => {
+test('All done today leaves out a dog already wormed today on the dog card: a parasite dose counts for the parasites job @regression', async ({ page, guard }) => {
   await open(page, guard);
   const r = await page.evaluate(() => {
     const v = jobsV();
