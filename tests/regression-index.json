@@ -3182,5 +3182,17 @@
  {
   "title": "a waiting photo is sent and linked as soon as its reading is typed on the Round, with no select and no wait @regression",
   "ref": 1629
+ },
+ {
+  "title": "a thermometer a fifth as wide as the photo is found and read with no box drawn @regression",
+  "ref": 1631
+ },
+ {
+  "title": "a photo not read: Select the display, a box drawn by finger round the display, Read fills min and max @regression",
+  "ref": 1631
+ },
+ {
+  "title": "a box round no display is not read and changes nothing; another box can be drawn @regression",
+  "ref": 1631
  }
 ]

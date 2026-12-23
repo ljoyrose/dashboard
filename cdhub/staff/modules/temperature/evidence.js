@@ -138,24 +138,39 @@
     g.clearRect(0, 0, W, H);
     return R.readThermoGray ? R.readThermoGray(gray, W, H) : null;
   }
-  /** Read MAX and MIN off a still picture, trying the places above in order. */
-  function readStill(img, R, out) {
-    var W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
-    out = out || {}; out.why = [];
-    var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), got = null, found = [];
+  /** The places to try on a still picture, in order: the whole picture, the boxes findDisplays gives, then CROPS. */
+  function places(img, R, c, g) {
+    var W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height, found = [];
     try {
       var fh = Math.max(20, Math.round(FIND_W * H0 / W0));
       c.width = FIND_W; c.height = fh; g.drawImage(img, 0, 0, FIND_W, fh);
       found = findDisplays(R.toGray(g.getImageData(0, 0, FIND_W, fh).data, FIND_W, fh), FIND_W, fh, 4);
     } catch (e) { found = []; }
-    [CROPS[0]].concat(found, CROPS.slice(1)).slice(0, MAX_TRIES).some(function (b) {
-      var r = readPlace(img, R, b, c, g);
-      if (r && r.max !== null) got = { max: r.max, min: r.min };
-      else if (r) out.why.push('crop ' + b.map(function (v) { return +v.toFixed(3); }).join(',') + ': ' + (r.debug || r.reason));   // which step failed, for support
-      return !!got;
-    });
+    return [CROPS[0]].concat(found, CROPS.slice(1)).slice(0, MAX_TRIES);
+  }
+  function tried(r, b, out) {
+    if (r && r.max !== null) return { max: r.max, min: r.min };
+    if (r) out.why.push('crop ' + b.map(function (v) { return +v.toFixed(3); }).join(',') + ': ' + (r.debug || r.reason));   // which step failed, for support
+    return null;
+  }
+  /** Read MAX and MIN off a still picture, trying the places above in order. */
+  function readStill(img, R, out) {
+    out = out || {}; out.why = [];
+    var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), got = null;
+    places(img, R, c, g).some(function (b) { got = tried(readPlace(img, R, b, c, g), b, out); return !!got; });
     c.width = 0; c.height = 0;
     return got;
+  }
+  /** readStill one place per task, so the page draws and answers between them; done(read or null). */
+  function readStillSteps(img, R, out, done) {
+    out.why = [];
+    var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), list = places(img, R, c, g), i = 0;
+    (function next() {
+      if (i >= list.length) { c.width = 0; c.height = 0; done(null); return; }
+      var b = list[i++], got = tried(readPlace(img, R, b, c, g), b, out);
+      if (got) { c.width = 0; c.height = 0; done(got); return; }
+      setTimeout(next, 0);
+    }());
   }
   /** Read MAX and MIN inside one box [x, y, w, h] (fractions) of a picture: {max, min} or null. */
   function readBox(img, R, b) {
@@ -184,9 +199,9 @@
     rd.onload = function () {
       img.onload = function () {
         img.onload = img.onerror = null;
-        var out = {}, iw = img.naturalWidth, ih = img.naturalHeight, photo = helper().toJpeg(img, iw, ih), read = R ? readStill(img, R, out) : null;
-        img.src = '';
-        onPicked({ photo: photo, read: read, why: read ? '' : 'photo ' + iw + 'x' + ih + ' || ' + (out.why || []).join(' || ') });
+        var out = {}, iw = img.naturalWidth, ih = img.naturalHeight, photo = helper().toJpeg(img, iw, ih);
+        function answer(read) { img.src = ''; onPicked({ photo: photo, read: read, why: read ? '' : 'photo ' + iw + 'x' + ih + ' || ' + (out.why || []).join(' || ') }); }
+        if (R) readStillSteps(img, R, out, answer); else answer(null);
       };
       img.onerror = function () { onPicked({ error: 'That picture could not be read.' }); };
       img.src = rd.result;
