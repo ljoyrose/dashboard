@@ -2729,6 +2729,8 @@ function outdoorStaleLine(hasDays,now){ var t=outdoorNewest(); now=now||new Date
  if(!t||now-t<6*3600000) return '';
  var w=t.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/London'});
  return '<p class="mut wkold" data-outdoor-stale>'+esc(hasDays?'Forecast updated: '+w:'No forecast since '+w)+'</p>'; }
+/* The source credit under the strip when a shown forecast day came from MET Norway (CC BY 4.0 asks for it). */
+function outdoorCredit(days){ return (days||[]).some(function(d){ return /^MET Norway/.test(String(d.row.src||'')); })?'<p class="mut wkold" data-outdoor-credit>Weather data: MET Norway</p>':''; }
 function outdoorStrip(date){
  var days=outdoorWeek(date);
  if(!days.length) return outdoorStaleLine(false);
@@ -2756,7 +2758,7 @@ function outdoorStrip(date){
      +'</span>'
      +(windy?'<span class="ww"><svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d="M0 1h7M0 3.5h9M0 6h5" stroke-width="1.5" stroke-linecap="round"/></svg>Windy'+(windKph?'<span class="wdet sr-only"> '+windKph+' km/h</span>':'')+'</span>':'')
      +'</div>';
-  }).join('')+'</div>'+outdoorStaleLine(true);
+  }).join('')+'</div>'+outdoorStaleLine(true)+outdoorCredit(days);
 }
 /* foundation: readings against a rule band (temperature per place, per round slot) */
 function tempsCard(){
