@@ -176,16 +176,23 @@ test('without an owner sign-in the photos are listed with their state but no but
 test('saving switched off on this device: each photo says why it cannot be approved, and the top line points to Settings', async ({ page, guard }) => {
   const { box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
   await page.evaluate(() => { localStorage.setItem(SINK_OFF_KEY, '1'); prRedraw(); });
-  await expect(box.locator('[data-tp-why]')).toContainText('Saving is switched off on this device, so photos cannot be approved here.');
+  await expect(box.locator('[data-tp-why]')).toContainText('Saving is off on this device.');
   await expect(box.locator('[data-tp-why] a[href="#/admin"]')).toHaveText('Settings');
   await expect(card(box, 'rdg-1|fil-1').locator('[data-tp-blocked]')).toHaveText('Saving is off on this device');
   await expect(card(box, 'rdg-1|fil-1').getByRole('button', { name: 'Approve' })).toHaveCount(0);
 });
 
-test('Reject puts the cursor in Min and says what to do; typing over the numbers turns Approve into Save correction and back', async ({ page, guard }) => {
+test('a Google account that is not an owner: the top line says only the owner can approve', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
+  await page.evaluate(() => { SINK_GOOGLE_NO = true; prRedraw(); });
+  await expect(box.locator('[data-tp-why]')).toHaveText('Only the owner\u2019s account can approve.');
+  await expect(card(box, 'rdg-1|fil-1').locator('[data-tp-blocked]')).toHaveText('Only the owner can approve');
+});
+
+test('Correct puts the cursor in Min and says what to do; typing over the numbers turns Approve into Save correction and back', async ({ page, guard }) => {
   const { sent, box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
   const one = card(box, 'rdg-1|fil-1');
-  await one.getByRole('button', { name: 'Reject' }).click();
+  await one.getByRole('button', { name: 'Correct' }).click();
   await expect(one.getByLabel('Min · bottom right')).toBeFocused();
   await expect(one.locator('[data-pr-msg]')).toHaveText('Type what the photo shows, then Save correction.');
   await one.getByLabel('Min · bottom right').fill('17.0');
