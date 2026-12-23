@@ -32,6 +32,7 @@ jobs:
         run: |
           python3 tools/privacy-guard/test_pr_text_guard.py
           python3 tools/privacy-guard/test_github_write_guard.py
+          python3 tools/privacy-guard/test_footer_sweep.py
 
       - name: Check the PR title and description
         if: ${{ !cancelled() }}
