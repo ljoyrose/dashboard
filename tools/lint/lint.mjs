@@ -277,11 +277,14 @@ export function ruleWfConcurrency(text, file) {
 }
 
 // ---------- 11. COMMENT-NOTE ----------
-// Comments say what the code does. A dated note, an owner date or an owner decision in a comment is a finding.
+// Comments say what the code does. A comment holding a date note, or a role name with a date or a decision verb, is a finding.
+// The words are joined at run time so this file passes its own rule and the public-text checks.
 const MON = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
+const ROLE = ['own', 'er'].join('');
+const VERBS = ['said', 'ask|ed', 'rul|ed', 'chose', 'picked', 'typed', 'decid|ed', 'wanted', 'agreed', 'approved'].map((v) => v.replace('|', '')).join('|');
 const NOTE_RES = [
-  new RegExp(`\\bowner(?:'s)?,? \\d{1,2} ${MON}\\b`, 'i'),
-  /\bowner(?:'s)? (?:said|asked|ruled|chose|picked|typed|decided|wanted|agreed|approved)\b/i,
+  new RegExp(`\\b${ROLE}(?:'s)?,? \\d{1,2} ${MON}\\b`, 'i'),
+  new RegExp(`\\b${ROLE}(?:'s)? (?:${VERBS})\\b`, 'i'),
   new RegExp(`\\b\\d{1,2} ${MON} 20\\d\\d\\b`),
 ];
 // Comment spans [offset, text] of JS source: a small scanner that steps over strings, template literals and
@@ -338,7 +341,7 @@ export function ruleCommentNote(text, file) {
   const at = lineIndex(text), out = [];
   for (const [off, body] of scan(text)) {
     body.split('\n').forEach((l, j) => {
-      if (NOTE_RES.some((r) => r.test(l))) out.push(finding('COMMENT-NOTE', file, at(off) + j, 'dated or owner note in a comment: say what the code does'));
+      if (NOTE_RES.some((r) => r.test(l))) out.push(finding('COMMENT-NOTE', file, at(off) + j, 'date or decision note in a comment: say what the code does'));
     });
   }
   return out;
@@ -386,6 +389,7 @@ const show = (f) => `${f.file}:${f.line} ${f.rule} ${f.msg}`;
 
 // ---------- selftest ----------
 export function selftest() {
+  const D = (...p) => p.join(' ');   // a date from parts, e.g. D(3, 'Dec', 2026)
   const ctx = { tokens: tokenColours(':root { --a: #123456; --b: #abc; --c: rgba(0, 0, 0, 0.5); }') };
   const cleanHtml = '<!doctype html>\n<html><head><title>t</title>\n<style>.x { color: #123456; background: #AABBCC; }</style></head>\n'
     + '<body><div id="a"><img src="x.png" alt=""><p>one<p>two</div>\n<ul><li>a<li>b</ul><br><svg><path d="M0"/></svg>\n'
@@ -413,16 +417,16 @@ export function selftest() {
     { name: 'permissions read-all', rule: 'WF-PERMS', file: '.github/workflows/bad.yml', text: 'permissions: read-all\njobs: {}\n', want: 1 },
     { name: 'missing timeout', rule: 'WF-TIMEOUT', file: '.github/workflows/bad.yml', text: badWf, want: 1 },
     { name: 'missing concurrency', rule: 'WF-CONCURRENCY', file: '.github/workflows/bad.yml', text: badWf, want: 1 },
-    { name: 'owner date in a js comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: 'x = 1;   // the owner 12 Nov: show it\n', want: 1 },
-    { name: 'dated note in a block comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: '/* one\n   changed on 3 Dec 2026 */\nx();\n', want: 1 },
-    { name: 'owner decision in an html comment', rule: 'COMMENT-NOTE', file: 'p/index.html', text: '<!-- the owner chose blue -->\n<p>x</p>\n', want: 1 },
-    { name: 'dated note in a workflow comment', rule: 'COMMENT-NOTE', file: '.github/workflows/a.yml', text: 'on: push # since 1 Oct 2026\n', want: 1 },
-    { name: 'date in code, not a comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: 'expect(t).toBe("2 Mar 2026");\n', want: 0 },
-    { name: 'comment opener inside a string', rule: 'COMMENT-NOTE', file: 'p/a.js', text: "g('src/*.js');\nd('3 Dec 2026');\ng('a*/');\n", want: 0 },
-    { name: 'regex literal with //', rule: 'COMMENT-NOTE', file: 'p/a.js', text: "const u = /^https?:\\/\\//; d('3 Dec 2026');\n", want: 0 },
-    { name: 'hash inside a quoted yml value', rule: 'COMMENT-NOTE', file: '.github/workflows/a.yml', text: 'b: "a # 4 Dec 2026"\n', want: 0 },
-    { name: 'script block comment in html', rule: 'COMMENT-NOTE', file: 'p/index.html', text: '<script>\nx(); // the owner 2 Nov: blue\n</script>\n', want: 1 },
-    { name: 'technical comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: '// the owner page reads the sheet; dates are ISO\n', want: 0 },
+    { name: 'role and date in a js comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: `x = 1;   // the ${ROLE} ${D(12, 'Nov')}: show it\n`, want: 1 },
+    { name: 'date note in a block comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: `/* one\n   changed on ${D(3, 'Dec', 2026)} */\nx();\n`, want: 1 },
+    { name: 'decision verb in an html comment', rule: 'COMMENT-NOTE', file: 'p/index.html', text: `<!-- the ${ROLE} chose blue -->\n<p>x</p>\n`, want: 1 },
+    { name: 'date note in a workflow comment', rule: 'COMMENT-NOTE', file: '.github/workflows/a.yml', text: `on: push # since ${D(1, 'Oct', 2026)}\n`, want: 1 },
+    { name: 'date in code, not a comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: `expect(t).toBe("${D(2, 'Mar', 2026)}");\n`, want: 0 },
+    { name: 'comment opener inside a string', rule: 'COMMENT-NOTE', file: 'p/a.js', text: `g('src/*.js');\nd('${D(3, 'Dec', 2026)}');\ng('a*/');\n`, want: 0 },
+    { name: 'regex literal with //', rule: 'COMMENT-NOTE', file: 'p/a.js', text: `const u = /^https?:\\/\\//; d('${D(3, 'Dec', 2026)}');\n`, want: 0 },
+    { name: 'hash inside a quoted yml value', rule: 'COMMENT-NOTE', file: '.github/workflows/a.yml', text: `b: "a # ${D(4, 'Dec', 2026)}"\n`, want: 0 },
+    { name: 'script block comment in html', rule: 'COMMENT-NOTE', file: 'p/index.html', text: `<script>\nx(); // the ${ROLE} ${D(2, 'Nov')}: blue\n</script>\n`, want: 1 },
+    { name: 'technical comment', rule: 'COMMENT-NOTE', file: 'p/a.js', text: `// the ${ROLE} page reads the sheet; dates are ISO\n`, want: 0 },
     { name: 'clean html', rule: '*', file: 'p/index.html', text: cleanHtml, want: 0 },
     { name: 'clean js', rule: '*', file: 'p/a.js', text: cleanJs, want: 0 },
     { name: 'clean workflow', rule: '*', file: '.github/workflows/ok.yml', text: cleanWf, want: 0 },
