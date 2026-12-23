@@ -1,1 +1,1 @@
-| 20 Dec 2026 | Dog documents, temperature proof photos and item photos opened Drive in a new tab, so a phone left the hub | "a Drive file link inside the hub page opens the viewer over the page" (tests/mocked/file-view.spec.js) |
+| ref 1575 | ref 1575 | "a Drive file link inside the hub page opens the viewer over the page" (tests/mocked/file-view.spec.js) |
