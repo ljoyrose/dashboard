@@ -177,7 +177,7 @@ test('Job evidence: a Done kept with no signal that comes back waiting for appro
   const c = card(page, 'food_bowls');
   await c.locator('[data-ev-file]').setInputFiles([pic(1)]);
   await c.locator('[data-jcal-done]').click();
-  await expect(c.locator('[data-jcal-msg]')).toContainText('kept on this phone');
+  await expect(c.locator('[data-jcal-msg]')).toContainText('kept on this device');
   net.down = false; net.queued = true;   // the signal comes back, and the save waits for approval
   await page.evaluate(() => hubFlush());
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').length)).toBe(0);
