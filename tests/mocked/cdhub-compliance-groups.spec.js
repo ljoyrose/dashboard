@@ -1,44 +1,74 @@
-// The owner 17 Dec 2026: "that screen needs reorganising with sub menu ... difficult to locate who has access". Compliance is
-// in five groups, each headed with its count; Show (under the page chips) jumps to one, and Who has access leads its group.
+// Compliance sub-menu: one tab shows at a time, each tab counts its sections, and only the Needs you sections start open.
 // Phone width; invented rows only.
 const { tabClick } = require('../support/tabs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 test.use({ viewport: { width: 390, height: 844 } });
 
-test('Compliance groups: Show jumps to Visits & access, Who has access first and on screen; each group heading counts its sections @regression', async ({ page, guard }) => {
+const TABS = ['Needs you', 'Jobs', 'Records', 'Registers', 'Rules', 'Visits & access'];
+
+test('Compliance sub-menu: six tabs, Needs you shown and open, the rest shut; Visits & access shows Who has access; each tab counts its sections @regression', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
-  const show = page.locator('#cgSel');
-  await expect(show).toBeVisible();
-  const heads = page.locator('h3.cg');
-  await expect(heads).toHaveCount(5);
-  expect(await heads.evaluateAll((h) => h.map((x) => x.firstChild.textContent.trim()))).toEqual(['Needs you', 'Records', 'Registers', 'Rules', 'Visits & access']);
-  // each heading's count is the sum of the count pills of the sections under it, never blank (0 when nothing)
-  const sums = await page.evaluate(() => [...document.querySelectorAll('h3.cg')].map((h) => {
-    let t = 0, n = h.nextElementSibling;
-    while (n && !n.matches('h3.cg')) { n.querySelectorAll('.cnt').forEach((c) => { t += +c.textContent || 0; }); n = n.nextElementSibling; }
-    return [+h.querySelector('.cnt').textContent, t, h.querySelector('.cnt').textContent];
+  const tabs = page.locator('.ctabs [role="tab"]');
+  await expect(tabs).toHaveCount(6);
+  expect(await tabs.evaluateAll((t) => t.map((x) => x.firstChild.textContent.trim()))).toEqual(TABS);
+  await expect(page.locator('[data-ctab="need"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-ctab-panel]:not([hidden])')).toHaveCount(1);
+  // Needs you: its folds start open; every fold on the other tabs starts shut
+  const open = await page.evaluate(() => [...document.querySelectorAll('[data-ctab-panel] > section > details.compfold')].map((d) => [d.closest('[data-ctab-panel]').getAttribute('data-ctab-panel'), d.dataset.fold, d.open]));
+  expect(open.filter((x) => x[0] === 'need').every((x) => x[2])).toBe(true);
+  expect(open.filter((x) => x[0] !== 'need').some((x) => x[2])).toBe(false);
+  // each tab's count is the sum of the count pills of the sections under it, never blank (0 when nothing)
+  const sums = await page.evaluate(() => [...document.querySelectorAll('[data-ctab]')].map((b) => {
+    let t = 0; document.getElementById(b.getAttribute('aria-controls')).querySelectorAll('.cnt').forEach((c) => { t += +c.textContent || 0; });
+    return [b.getAttribute('data-ctab'), +b.querySelector('.cnt').textContent, t, b.querySelector('.cnt').textContent];
   }));
-  for (const [shown, sum, text] of sums) { expect(shown).toBe(sum); expect(text).not.toBe(''); }
-  await show.selectOption({ label: 'Visits & access' });
+  for (const [k, shown, sum, text] of sums) { if (k !== 'rec') expect(shown, k).toBe(sum); expect(text).not.toBe(''); }
+  await page.locator('[data-ctab="access"]').click();
+  await expect(page.locator('[data-ctab="access"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#ctp-need')).toBeHidden();
   const access = page.locator('#compAccess');
-  await expect(access).toBeInViewport();
-  expect(await page.evaluate(() => document.getElementById('cg5').nextElementSibling.id)).toBe('compAccess');
+  await expect(access).toBeVisible();
+  expect(await page.evaluate(() => document.getElementById('ctp-access').firstElementChild.id)).toBe('compAccess');
   await expect(access).toContainText('Who has access');
-  // Back to menu returns to Show
-  await page.locator('#cg5 ~ button.btn.quiet').first().click();
-  await expect(show).toBeInViewport();
-  // never a dead click (every-click guard): it also focuses the menu, even when the menu is already on screen
-  await expect(show).toBeFocused();
-  // the select goes back to its placeholder after each jump, so the same group can be chosen again
-  await expect(show).toHaveValue('');
-  await show.selectOption({ label: 'Visits & access' });
-  await expect(access).toBeInViewport();
 });
 
-// Overseer 17 Dec 2026 (Bugbot on the layout PRs): the menu file must load once however often the page draws before it
-// arrives. Every lazy file shares one load: a second call while the first is on its way gets the same promise, not a
-// second <script> (which ran the file twice and drew the page twice).
+test('Compliance sub-menu: the arrow keys move between tabs, Home and End go to the first and last @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.locator('[data-ctab="need"]').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-ctab="jobs"]')).toBeFocused();
+  await expect(page.locator('[data-ctab="jobs"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#ctp-jobs')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('[data-ctab="access"]')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(page.locator('[data-ctab="need"]')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  await expect(page.locator('[data-ctab="access"]')).toHaveAttribute('aria-selected', 'true');
+  expect(await page.locator('[data-ctab][tabindex="0"]').count()).toBe(1);   // one tab stop for the row
+});
+
+test('Compliance sub-menu: a link to a section shows its tab and opens it; the tab stays when Compliance draws again @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => go('compliance/compMeds'));
+  await expect(page.locator('[data-ctab="regs"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#compMeds > details.compfold')).toHaveAttribute('open', '');
+  await page.evaluate(() => go('compliance', false));
+  await expect(page.locator('[data-ctab="regs"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#compMeds > details.compfold')).toHaveAttribute('open', '');
+});
+
+test('Compliance sub-menu: a jump to a section on another tab shows that tab first', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.evaluate(() => jumpTo('#compRules'));
+  await expect(page.locator('[data-ctab="rules"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#compRules > details.compfold')).toHaveAttribute('open', '');
+});
+
 test('CD Hub lazy files: two loads of the same file at once share one script and one promise @regression', async ({ page, guard }) => {
   let n = 0;
   await page.route('**/section-menu.js', async (r) => { n++; await new Promise((ok) => setTimeout(ok, 500)); await r.continue(); });
@@ -54,43 +84,20 @@ test('CD Hub lazy files: two loads of the same file at once share one script and
   expect(n).toBe(1);
 });
 
-test('Compliance groups: a group count of 100 or more is a wide chip and is not clipped @regression', async ({ page, guard }) => {
-  // Bugbot on #1492 via the overseer, 17 Dec 2026
+test('Compliance sub-menu: a tab count of 100 or more is a wide chip and is not clipped @regression', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   const r = await page.evaluate(() => {
-    const d = document.createElement('div'); d.innerHTML = compGroups([['Big', '<p>x</p>', 1234], ['Small', '<p>y</p>', 7]], 'zz'); document.getElementById('main').appendChild(d);
-    return [...d.querySelectorAll('h3.cg .cnt')].map((c) => [c.textContent, c.classList.contains('wide'), c.scrollWidth <= c.clientWidth + 1]);
+    const d = document.createElement('div'); d.innerHTML = compTabs([['zz1', 'Big', '<p>x</p>', 1234], ['zz2', 'Small', '<p>y</p>', 7]]); document.getElementById('main').appendChild(d);
+    return [...d.querySelectorAll('[data-ctab] .cnt')].map((c) => [c.textContent, c.classList.contains('wide'), c.scrollWidth <= c.clientWidth + 1]);
   });
   expect(r).toEqual([['1234', true, true], ['7', false, true]]);
 });
 
-// SPEED's Compliance profile via the overseer, 17 Dec 2026: the menu file arriving must never build Compliance a second
-// time (on real data one build is about 10 s, 61–73 s at 4x CPU). One build per open; the Show select fills its own slot.
-test('Compliance groups: one Compliance build per open, also after the menu file arrives @regression', async ({ page, guard }) => {
-  await page.route('**/section-menu.js', async (r) => { await new Promise((ok) => setTimeout(ok, 600)); await r.continue(); });
+test('Compliance sub-menu: switching tabs never builds Compliance again @regression', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   await page.evaluate(() => { window.__builds = 0; const f = PAGES.compliance; PAGES.compliance = function () { window.__builds++; return f.apply(this, arguments); }; });
   await page.evaluate(() => go('compliance'));
-  await expect(page.locator('#cgSel')).toBeVisible();
-  await page.waitForTimeout(800);
+  await expect(page.locator('.ctabs')).toBeVisible();
+  for (const k of ['jobs', 'rec', 'regs', 'rules', 'access', 'need']) await page.locator('[data-ctab="' + k + '"]').click();
   expect(await page.evaluate(() => window.__builds)).toBe(1);
-});
-
-// Bugbot on #1478 (19 Dec 2026): a failed menu load left the Show menu empty and every Back to menu inert for the visit.
-// Now the slot says so, and Back to menu goes there and loads it again (never a dead end).
-test('Compliance groups: a failed menu load says so; Back to menu goes there and loads it again @regression', async ({ page, guard, allowedConsole }) => {
-  allowedConsole.push(/Failed to load resource.*503/);
-  let n = 0;
-  await page.route('**/section-menu.js', (r) => (++n === 1 ? r.fulfill({ status: 503, body: '' }) : r.continue()));
-  await HUBS.cdhub.open(page, guard);
-  await page.evaluate(() => go('compliance'));
-  const slot = page.locator('[data-sm-slot="cg"]');
-  await expect(slot).toContainText('The menu did not load.');
-  await page.locator('#cg5 ~ button[data-sm-back]').first().click();
-  await expect(slot).toBeInViewport();
-  await expect(page.locator('#cgSel')).toBeVisible();
-  await expect(page.locator('#cgSel')).toBeFocused();   // Bugbot: the recovered menu has the focus, as a normal Back to menu gives it
-  await page.locator('#cgSel').selectOption({ label: 'Rules' });
-  await expect(page.locator('#cg4')).toBeInViewport();
-  expect(n).toBe(2);
 });

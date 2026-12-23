@@ -1,7 +1,7 @@
 // Compliance > Jobs, a job that asks an amount (a weight), several dogs ticked (1 Dec 2026). One shared Amount box was
 // copied onto every ticked dog, so each dog was saved with the same weight. Now each dog row has its own amount box; a
 // ticked dog with a blank amount is not sent and the message names it. Invented rows only.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 
 const addTable = (world, name, content) => {
@@ -23,6 +23,7 @@ test('two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a bla
   });
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const row = page.locator('#compJobs tr[data-job="weight_condition"]');
   await row.getByRole('button', { name: 'Done: Pretend weight' }).click();
   const pick = row.locator('[data-job-pick="weight_condition"]');
@@ -77,6 +78,7 @@ test('two ticked dogs, the first already in the records: the second is still sen
   });
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const row = page.locator('#compJobs tr[data-job="weight_condition"]');
   await row.getByRole('button', { name: 'Done: Pretend weight' }).click();
   const pick = row.locator('[data-job-pick="weight_condition"]');

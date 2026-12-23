@@ -1,7 +1,7 @@
 // Compliance rule defaults (the owner 12 Nov 2026: every limit is a dated row; no row = "not set", never a quiet default).
 // Look-back and due-soon have no fallback, the adult age is in the rule list, and the rule box is not capped at 48.
 // Invented rows only.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { londonDay: londonDayFromToday } = require('../support/london-day');
 
@@ -23,6 +23,7 @@ test.describe('CD Hub: Compliance rules with no row are not set', () => {
   test('no look-back row: temperatures are not checked and say not set', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compTemps']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await expect(page.locator('#tempsUnset')).toContainText('not set');
     await expect(page.locator('#compTemps [data-window]')).toHaveAttribute('data-window', 'unset');
     expect(await page.evaluate(() => compTemps().win.n)).toBe(0);
@@ -33,6 +34,7 @@ test.describe('CD Hub: Compliance rules with no row are not set', () => {
     put(guard.world, 'BLD-credential_version.csv', csv('id,tenant_id,credential_id,from_date,to_date,source,set_by,set_on', [`v1,t,c-1,2020-01-01,${day(5)},,,`]));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compState']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await expect(page.locator('#compState li[data-cred="c-1"]')).toHaveAttribute('data-state', 'ok');
     await expect(page.locator('#stateSum li[data-k="soon"]')).toContainText('not set');
     await expect(page.locator('#compState')).not.toContainText('so 30');
@@ -42,6 +44,7 @@ test.describe('CD Hub: Compliance rules with no row are not set', () => {
     put(guard.world, 'BLD-breeding_rule.csv', csv(RULE_H, ['b1,t,dog.adult_from_months,6,2010-01-01,Pretend law,,,']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compRules']) await compOpen(page, id);   // its sections sit on Compliance tabs
     const row = page.locator('#compRules tr[data-rule="dog.adult_from_months"]');
     await expect(row).toContainText('6');
     await expect(row).toContainText('Pretend law');
@@ -82,8 +85,10 @@ test.describe('CD Hub: Compliance links and findings', () => {
   test('"set it" opens the rule box with that rule chosen and the cursor in the number', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
-    await page.evaluate(() => { const d = document.querySelector('#compAdd details'); if (d) d.open = false; });
+    await compOpen(page, 'compTemps');                                              // Records tab; the rule box is shut on Rules
+    await expect(page.locator('#compAdd details')).not.toHaveAttribute('open', '');
     await page.locator('#tempsUnset [data-change-window]').click();
+    await expect(page.locator('[data-ctab="rules"]')).toHaveAttribute('aria-selected', 'true');   // it moves to the Rules tab
     await expect(page.locator('#compAdd details')).toHaveAttribute('open', '');
     await expect(page.locator('#brKey')).toHaveValue('compliance.look_back_days');
     await expect(page.locator('#brVal')).toBeFocused();

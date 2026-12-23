@@ -3,7 +3,7 @@
 // photos, each removable. Required: Done waits for one. After the save each photo is kept (file_add) and joined to the saved
 // row (link_add, role evidence). A save with no answer keeps its photos on the phone; they join the row once it is sent.
 // Driven only by the evidence column: invented jobs and rows, pretend save script.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 const { londonToday } = require('../support/london-day');
 const { SINK } = require('../support/dog-photo-world');
@@ -39,6 +39,7 @@ async function open(page, guard, net) {
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compJobs', 'jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   await expect(page.locator('#jobCals')).toBeVisible();
   return sent;
 }
@@ -158,6 +159,7 @@ test('Job evidence: photos picked before Done are kept on the phone: after a rel
   await page.reload();
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await compOpen(page, 'compJobs');
   c = card(page, 'food_bowls');
   await expect(c.locator('.ev-th img')).toHaveCount(2);                                 // back on its job
   await expect(c.locator('[data-ev-say]')).toHaveText('2 photos');

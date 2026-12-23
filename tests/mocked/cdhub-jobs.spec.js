@@ -1,5 +1,5 @@
 // Jobs on Compliance, SOP cards, dog cards and room cards. Invented rows only.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 
 const tab = async (page, id) => {
@@ -56,6 +56,7 @@ test.describe('CD Hub: jobs', () => {
   test('no job files yet: the page still loads and says so', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await expect(page.locator('#compJobs')).toContainText('No job rows yet');
   });
 
@@ -66,18 +67,22 @@ test.describe('CD Hub: jobs', () => {
     ]));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compJobs', 'compRules']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await expect(page.locator('#compJobs table').first().locator('thead th')).toHaveText(['SOP', 'job', 'done', 'due', 'late', 'last']);
     const late = await page.locator('#compJobs tr[data-job]').evaluateAll((rs) => rs.map((r) => +(r.querySelector('td[data-n="late"]').textContent) || 0));
     expect(late).toEqual(late.slice().sort((a, b) => a - b));
     const link = page.locator('#compJobs tr[data-job="nails"] td[data-n="late"] a');
     await expect(link).toHaveAttribute('href', '#/sops/Care%20Check');
-    for (const id of ['compProblems', 'compRooms', 'compJobs', 'compRules', 'compAdd']) await expect(page.locator('#' + id + ' details.compfold')).toHaveAttribute('open', '');
+    for (const id of ['compProblems', 'compRooms', 'compJobs', 'compRules']) await expect(page.locator('#' + id + ' > details.compfold')).toHaveAttribute('open', '');
+    await expect(page.locator('#compAdd > details.compfold')).not.toHaveAttribute('open', '');   // off the Needs you tab, shut until opened
     await page.locator('#compRules details.compfold > summary').click();
     await expect(page.locator('#compRules details.compfold')).not.toHaveAttribute('open', '');
     await tab(page, 'dogs');
     await tab(page, 'compliance');
+    await expect(page.locator('[data-ctab="rules"]')).toHaveAttribute('aria-selected', 'true');   // the tab it was left on
     await expect(page.locator('#compRules details.compfold')).not.toHaveAttribute('open', '');
     await expect(page.locator('#compJobs details.compfold')).toHaveAttribute('open', '');
+    await page.locator('[data-ctab="jobs"]').click();
     await link.click();
     await expect(page).toHaveURL(/#\/sops\/Care%20Check$/);
     await expect(page.locator('#nav button[data-go="sops"]')).toHaveAttribute('aria-current', 'page');
@@ -95,6 +100,7 @@ test.describe('CD Hub: jobs', () => {
     addTable(guard.world, 'BLD-breeding_rule.csv', csv('id,rule_key,value,effective_from,to_date,source', ['r1,job.day_part.morning.label,Pretend morning,2026-01-01,,test']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
     const row = page.locator('#compJobs tr[data-job="nails"]');
     await expect(row).toContainText('Care Check');
     await expect(row).toContainText('Pretend nails');
@@ -203,6 +209,7 @@ test.describe('CD Hub: record an SOP check', () => {
     });
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
     const bowls = page.locator('#compJobs tr[data-job="bowls"]');
     const day = bowls.locator('[data-job-day="bowls"]');
     await expect(day).toHaveAttribute('max', /\d{4}-\d{2}-\d{2}/);
@@ -255,6 +262,7 @@ test.describe('CD Hub: record an SOP check', () => {
     });
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
     const nails = page.locator('#compJobs tr[data-job="nails"]');
     await nails.getByRole('button', { name: 'Done: Pretend nails' }).click();
     const ticks = nails.locator('[data-job-tick="nails"]');

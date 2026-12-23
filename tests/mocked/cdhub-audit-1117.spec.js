@@ -2,7 +2,7 @@
 // One test per fault found in the audit. Pretend Google and Drive only; every row here is invented.
 const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 
 const signIn = async (page) => {
   await expect(page.locator('#signinbtn')).toBeEnabled();
@@ -77,6 +77,7 @@ test.describe('CD Hub audit 17 Nov 2026', () => {
   test('a rule check with no rule set is not run and not shown: never a green tick, never a not-set nag', async ({ page }) => {
     await open(page, 860);
     await tabClick(page, '#nav [data-go="compliance"]');
+    await page.locator('[data-ctab="rec"]').click();
     await expect(page.locator('#checksCard .ckrow').first()).toBeVisible();
     await expect(page.locator('#checksCard .ckrow').filter({ has: page.locator('.t', { hasText: /^(Time between|Age at mating|Most )/ }) })).toHaveCount(0);
     await expect(page.locator('#checksCard')).not.toContainText('not checked');
@@ -126,7 +127,8 @@ test.describe('CD Hub audit 17 Nov 2026', () => {
   test('Compliance controls are house controls: the date and Add a rule boxes are 44px on a phone; "Not set only" is a normal tick box', async ({ page }) => {
     await open(page, 390);
     await view(page, 'compliance');
-    await expect(page.locator('#cgSel')).toBeVisible();   // the groups menu has loaded (one redraw)
+    await compOpen(page, 'compAdd');
+    await compOpen(page, 'compRules');
     for (const s of ['#compAsAt', '#brKey', '#brVal', '#brFrom', '#brSrc']) {
       const b = await box(page.locator(s));
       expect(b.height, s).toBeGreaterThanOrEqual(44);
@@ -200,11 +202,12 @@ test.describe('CD Hub audit 17 Nov 2026', () => {
     test(`at ${width}px the Compliance folds wear the same chevron box as the card beside them, and still fold`, async ({ page }) => {
       await open(page, width);
       await tabClick(page, '#nav [data-go="compliance"]');
-      await expect(page.locator('#cgSel')).toBeVisible();   // the groups menu has loaded (one redraw)
+      await page.locator('[data-ctab="rec"]').click();
       const sum = page.locator('#compUrgent details.compfold > summary');
       const look = (s) => s.evaluate((e) => { const a = getComputedStyle(e, '::after'), b = getComputedStyle(e, '::before');
         return { content: a.content, w: a.width, h: a.height, line: a.borderTopWidth, chevron: b.borderRightWidth, turn: b.transform }; });
       const house = await page.locator('#checksCard button.house-fold').evaluate((e) => { const s = getComputedStyle(e); return { w: s.width, h: s.height, line: s.borderTopWidth }; });
+      await page.locator('[data-ctab="need"]').click();
       const open1 = await look(sum);
       expect(open1.content).toBe('""');   // no ▾ / ▸ characters
       expect({ w: open1.w, h: open1.h, line: open1.line }).toEqual(house);
