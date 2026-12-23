@@ -3170,5 +3170,17 @@
  {
   "title": "yearly print opened cold prints the same as with the calendar already loaded: same text, ticks, chosen jobs and pages @regression",
   "ref": 1232
+ },
+ {
+  "title": "a photo dated today is never offered the reading of another day while its own slot has none @regression",
+  "ref": 1629
+ },
+ {
+  "title": "a waiting photo in a room with one thermometer names the room once @regression",
+  "ref": 1629
+ },
+ {
+  "title": "a waiting photo is sent and linked as soon as its reading is typed on the Round, with no select and no wait @regression",
+  "ref": 1629
  }
 ]
