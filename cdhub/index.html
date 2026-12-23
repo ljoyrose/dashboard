@@ -2525,6 +2525,7 @@ function needsToday(){
  /* foundation: repeating job (every_days over 1) with a late dog, room or litter: one line per job, most late first, at most 6 (2 Dec 2026). Opens Compliance > Jobs. */
  lateJobRows().forEach(function(x){ out.push(x); });
  if(LAZY.soc.ready()){ try{ BLDSocPlan.homeLines(socView()).forEach(function(x){ out.push(x); }); }catch(e){ console.warn('Socialisation lines:',e); } }
+ var pw=photosToApprove(); if(pw) out.push({title:plural(pw,'temperature photo')+' to approve',sub:'Compliance \u203a Temperature photos',go:'compliance/compPhotos',tone:'',kind:'record'});
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
  (CD.work||[]).filter(function(r){return r.status==='BLOCKED' && CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).forEach(function(r){
@@ -8280,6 +8281,21 @@ async function prTurnOn(){ var d=todayISO(), su=BLDPhotoReview.setUp(T['BLD-bree
   if(!(r&&r.ok&&r.result&&r.result.status==='saved')) return {ok:false,msg:sinkMsg(r||{})};
   (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push(Object.assign({id:r.result.id||''},f)); }
  return {ok:true}; }
+/* Temperature photos waiting for approval (To check), for Main, Today and Decide. The gate rules load once the later
+   tables have landed (never on the first open); then the lists and counts are worked out again and only Main's Needs you
+   card or Decide's list is drawn again in place, so nothing else on the page moves. */
+var PR_LOADING=0;
+function photosToApprove(){
+ if(!LAZY.pr.ready()){ if(!PR_LOADING&&LOAD.state==='ok'&&LOAD.later==='ok'){ PR_LOADING=1; BLDLazy.load(LAZY.pr.src).then(needsRefresh,function(){}); }
+  return 0; }
+ try{ return tpCtx().items.filter(function(x){ return x.state==='unchecked'; }).length; }catch(e){ return 0; } }
+function needsRefresh(){ CD._needs=null; navPatch();
+ var el=SHOWN==='map'&&HOME_CARDS.needs&&HOME_CARDS.needs.draw&&document.querySelector('#main [data-home="needs"]');
+ if(el){ el.innerHTML=HOME_CARDS.needs.draw(); return; }
+ var d=SHOWN==='decide'&&document.getElementById('decideCard');
+ if(d){ var w=document.createElement('div'); w.innerHTML=pageDecide(); var nu=w.querySelector('#decideCard'); if(nu) d.replaceWith(nu); } }
+function compPhotoWaitHtml(){ var n=photosToApprove(); if(!n) return '';
+ return '<section class="card" id="compPhotoWait"><p><b>'+esc(plural(n,'temperature photo'))+' to approve</b> <button type="button" class="btn house-open" data-goto="#compPhotos">Show</button></p></section>'; }
 function compPhotosHtml(){ if(!window.BLDPhotoReview||!window.BLDTempPhotos) return ''; var c=tpCtx(), n=c.items.filter(function(x){ return x.state==='unchecked'; }).length;
  return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),BLDTempPhotos.html(c)); }
 function prRedraw(){ var old=document.getElementById('compPhotos'); if(!old) return; var w=document.createElement('div'); w.innerHTML=compPhotosHtml(); var nu=w.firstChild; if(!nu) return; old.parentNode.replaceChild(nu,old); bindPhotoReview(); }
@@ -8723,7 +8739,7 @@ function pageCompliance(){
   +(rl.unknown.length?'<p><span class="pill w">'+rl.unknown.length+' cannot be checked</span></p><ul class="notes" data-calm="off">'+rl.unknown.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'</li>'; }).join('')+'</ul>':'')
   +(cl.length?'<ul class="ctl" data-k="closed">'+cl.map(function(x){ return '<li data-room="'+esc(x.areaId)+'" data-state="'+(x.dogs?'bad':(x.shut?'shut':'open'))+'">'+(x.dogs?'<span class="pill no">in use</span> ':'')+'<b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'<br><span class="mut">Rule: closed while '+esc(x.whenLabel)+' is in use, from '+esc(dmy(x.from))+(x.src&&hideSource(x.src)?' ('+esc(hideSource(x.src))+')':'')+'</span></li>'; }).join('')+'</ul>':'')
   +'<p><a href="#/areas">Open Areas</a></p>');
- need+=BLDJobsView.complianceHtml(compJobsV(),cntPill)+rooms+jobCalHtml();
+ need=compPhotoWaitHtml()+need+BLDJobsView.complianceHtml(compJobsV(),cntPill)+rooms+jobCalHtml();
  rec+=compTempsHtml()+compPhotosHtml();
  var regs=compMedsHtml()+compChecksRegHtml();
  var itm=typeof CDItems!=='undefined'?CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO()):''; rec+=itm;   /* Items: in date / due soon / overdue per kind (14 Nov 2026) */

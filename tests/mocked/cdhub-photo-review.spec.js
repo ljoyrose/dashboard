@@ -273,3 +273,28 @@ test('@regression photo-review.js is not fetched until Compliance opens, and Tem
   await expect(page.locator('#compPhotos')).toBeVisible();
   expect(got.length).toBe(2);
 });
+
+test('photos to approve: Compliance Needs you, Main and Decide each list them, and each opens Temperature photos', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard);
+  await expect(page.locator('#compPhotoWait')).toContainText('1 temperature photo to approve');
+  await page.locator('#compPhotoWait').getByRole('button', { name: 'Show' }).click();
+  await expect(box).toBeInViewport();
+  await page.evaluate(() => go('decide'));
+  const row = page.locator('#decideCard .mrow', { hasText: '1 temperature photo to approve' });
+  await expect(row).toContainText('Compliance › Temperature photos');
+  await page.evaluate(() => go('map'));
+  await expect(page.locator('[data-hub-main="cdhub"] .hm-needs')).toBeVisible();
+  const main = await page.evaluate(() => mainRows().filter((r) => /temperature photo/.test(r.text)));   // Main draws the first rows, then +N more
+  expect(main).toEqual([expect.objectContaining({ text: '1 temperature photo to approve', href: '#/compliance/compPhotos' })]);
+});
+
+test('photos to approve: Main lists them on a fresh load, before Compliance is opened', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard);
+  await expect(box).toBeVisible();
+  await page.evaluate(() => go('map'));
+  await expect(page).toHaveURL(/#\/map$/);
+  await page.reload();                                                               // opens on Main: Compliance is never drawn
+  await expect(page.locator('[data-hub-main="cdhub"]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => mainRows().map((r) => r.text)), { timeout: 15000 }).toContain('1 temperature photo to approve');
+  await expect(page.locator('#compPhotos')).toHaveCount(0);
+});
