@@ -1045,7 +1045,7 @@
   }
 
   /* ---- the five tabs at the bottom (owner's design): Score, Evidence, Dogs, Calendar, More ---- */
-  var TABS = [['score', 'Score', ICON.award], ['evidence', 'Evidence', ICON.folder], ['dogs', 'Animals', ICON.list], ['cal', 'Calendar', ICON.cal], ['more', 'More', ICON.more]];
+  var TABS = [['score', 'Score', ICON.award, 7], ['evidence', 'Evidence', ICON.folder, 3], ['dogs', 'Animals', ICON.list, 5], ['cal', 'Calendar', ICON.cal, 6], ['more', 'More', ICON.more, 0]];
   /** The animal an animal tab opens: the one chosen (or last viewed), else the first in the list as it is now. */
   function dogFor(c) { return state.dog || (c && (shownRows(c)[0] || c.results[0] || {}).subject_id) || ''; }
   function tabsHtml(v, c) {
@@ -1053,7 +1053,7 @@
     var many = spWords(v).many;   /* the Dogs tab takes the species word (Style, 12 Nov 2026) */
     return '<nav class="bb-tabs" aria-label="' + nm() + '">' + TABS.map(function (x) {
       var to = DOG_TABS[x[0]] && id ? href(x[0], id) : href(x[0]);
-      return '<button type="button" class="bb-tab" data-bb-tab="' + x[0] + '" data-go="' + esc(to) + '"' + (on === x[0] ? ' aria-current="page"' : '') + '><span class="bb-tabic">' + ic(x[2], 20) + '</span><span class="bb-tabw">' + esc(x[0] === 'dogs' ? many : x[1]) + '</span></button>';
+      return '<button type="button" class="bb-tab" data-slot="' + x[3] + '" data-bb-tab="' + x[0] + '" data-go="' + esc(to) + '"' + (on === x[0] ? ' aria-current="page"' : '') + '><span class="bar"></span><span class="bb-tabic">' + ic(x[2], 20) + '</span><span class="bb-tabw">' + esc(x[0] === 'dogs' ? many : x[1]) + '</span></button>';
     }).join('') + '</nav>';
   }
   function addDays(iso, n) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -2039,6 +2039,21 @@
     '.bb-tabw{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.bb-tab[aria-current=page]{background:var(--hov);font-weight:600}.bb-tab[aria-current=page] .bb-tabic{border-color:transparent}',
     '.bb-tab:focus-visible{border-color:var(--ink)}',
+    /* the tab bar uses the house tab look: a light card on the frame, a round icon place, a short line that widens and takes the colour on hover and when selected */
+    '#bbRoot{--bb-tabs-h:var(--house-tabs-h,70px)}',
+    '#main #bbRoot nav.bb-tabs{background:var(--frame-foot);border-top:0;gap:var(--house-tabs-gap,5px);padding:var(--house-tabs-gap,5px)}',
+    '#main #bbRoot nav.bb-tabs .bb-tab{--c:var(--ljr-0-icon);--f:var(--ljr-0);position:relative;max-width:var(--house-tab-max,128px);height:100%;padding:6px 0 8px;border:0;border-radius:var(--radius);outline:none;box-shadow:none;background:var(--card);color:var(--ink);font-weight:600;line-height:16px;gap:1px;overflow:hidden}',
+    '#main #bbRoot nav.bb-tabs .bb-tab[data-slot="3"]{--c:var(--ljr-3-icon);--f:var(--ljr-3)}#main #bbRoot nav.bb-tabs .bb-tab[data-slot="5"]{--c:var(--ljr-5-icon);--f:var(--ljr-5)}#main #bbRoot nav.bb-tabs .bb-tab[data-slot="6"]{--c:var(--ljr-6-icon);--f:var(--ljr-6)}#main #bbRoot nav.bb-tabs .bb-tab[data-slot="7"]{--c:var(--ljr-7-icon);--f:var(--ljr-7)}',
+    '#main #bbRoot nav.bb-tabs .bb-tabic{width:var(--house-tab-disc,28px);height:var(--house-tab-disc,28px);border:var(--house-line,1px) solid transparent;background:transparent;color:var(--ljr-0-icon)}',
+    '#main #bbRoot nav.bb-tabs .bb-tab .bar{position:absolute;left:50%;bottom:2px;width:var(--house-tab-bar,18px);height:var(--house-tab-bar-h,4px);border-radius:2px;background:var(--ljr-0);opacity:.6;transform:translateX(-50%);transition:width .15s ease-out,opacity .15s ease-out;min-width:0;max-width:none;margin:0;overflow:visible;box-shadow:none}',
+    '#main #bbRoot nav.bb-tabs .bb-tab:hover,#main #bbRoot nav.bb-tabs .bb-tab:active,#main #bbRoot nav.bb-tabs .bb-tab[aria-current=page]{background:var(--card);outline:none;box-shadow:none}',
+    '#main #bbRoot nav.bb-tabs .bb-tab[aria-current=page] .bb-tabic{color:var(--c);border-color:transparent}',
+    '#main #bbRoot nav.bb-tabs .bb-tab[aria-current=page] .bar,#main #bbRoot nav.bb-tabs .bb-tab:focus-visible .bar{width:var(--house-tab-bar-on,40px);opacity:1;background:var(--f)}',
+    '#main #bbRoot nav.bb-tabs .bb-tab:active .bb-tabic,#main #bbRoot nav.bb-tabs .bb-tab:focus-visible .bb-tabic{color:var(--c);border-color:var(--c)}',
+    '@media (hover:hover){#main #bbRoot nav.bb-tabs .bb-tab:hover .bb-tabic{color:var(--c);border-color:var(--c)}#main #bbRoot nav.bb-tabs .bb-tab:hover .bar{width:var(--house-tab-bar-on,40px);opacity:1;background:var(--f)}}',
+    '#main #bbRoot nav.bb-tabs .bb-tab[aria-current=page]>span::after{content:none}',
+    '#main #bbRoot nav.bb-tabs .bb-tab:focus-visible{outline:var(--house-focus,2px) solid var(--frame-ink);outline-offset:-1px}',
+    '@media (prefers-reduced-motion:reduce){#main #bbRoot nav.bb-tabs .bb-tab .bar{transition:none}}',
     /* 18 Dec 2026 (owner: Breed 7 icons sat on the row's bottom edge, and sex and age were heavier than the name).
        CD Hub's "#main button" rule (padding 0 14px, weight 600, cdhub/index.html) outranks a single class, so the row's
        own 12px pad never applied and sex and age inherited 600 while the name was 500. Two ids sit above that rule.

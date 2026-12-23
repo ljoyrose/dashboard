@@ -70,7 +70,8 @@ test('@regression Breed Better: the open tab keeps its line, and a dog row hover
   await open(page, 'breed/dogs');
   const root = page.locator('#bbRoot');
   await expect(root.locator('.bb-tabs')).toBeVisible();
-  expect(await page.evaluate(lineOf, '#bbRoot .bb-tab[aria-current="page"]')).toBe('line');
+  const barW = (sel) => page.evaluate((q) => parseFloat(getComputedStyle(document.querySelector(q)).width), sel);   // the selected tab's line is its short bar, widened
+  await expect.poll(async () => (await barW('#bbRoot .bb-tab[aria-current="page"] .bar')) > (await barW('#bbRoot .bb-tab:not([aria-current="page"]) .bar'))).toBe(true);
   const dog = root.locator('.bb-dog[style*="--v"]').first();
   await expect(dog).toBeVisible();
   await dog.hover();
