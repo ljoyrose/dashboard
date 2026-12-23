@@ -57,9 +57,8 @@ test('SOP job photos: the gallery shows the job\'s photos, newest first; + Photo
   expect(sent.filter((b) => b.table === 'check_log').length).toBeGreaterThan(0);
 });
 
-// an SOP card Record that waits for the owner's approval left its photos picked on the card
-// while the line said it was sent and waiting. The waiting record's id now goes to the photos, as Compliance Jobs already
-// did: they are kept and join the record once it is approved, and the picker empties.
+// an SOP card Record that waits for approval passes the waiting record's id to its photos: they are kept and join
+// the record once it is approved, and the picker empties.
 test('SOP job photos: a Record that waits for approval keeps its photos for the approved record and empties the picker @regression', async ({ page, guard }) => {
   addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['t-chip,t,microchip_check,Microchip checked,dog,true,2020-01-01,,365,,,Microchip Audit']));
   await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', 'test-code-1'); } catch (e) { /* private */ } }, URL_);
@@ -80,7 +79,7 @@ test('SOP job photos: a Record that waits for approval keeps its photos for the 
   const again = page.locator('[data-sop-record="microchip_check"]');
   await expect(again.locator('[data-sop-msg] [data-ev-done]')).toContainText('2 photos kept on this phone');
   await expect(again.locator('[data-sop-msg] [data-ev-done]')).toContainText('once the owner approves it');
-  await expect(again.locator('[data-ev-pick="microchip_check"] [data-ev-rm]')).toHaveCount(0);   // no longer left picked
+  await expect(again.locator('[data-ev-pick="microchip_check"] [data-ev-rm]')).toHaveCount(0);   // the picker is empty
   const rows = sent.flatMap((b) => (b.action === 'add_many' ? b.items : [b])).filter((x) => x.table === 'check_log').length;
   const waits = await page.evaluate(() => PQ.map((j) => (j.awaits || []).length));
   expect(waits).toEqual([rows, rows]);                                                       // both photos wait for the waiting records
