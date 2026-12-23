@@ -38,7 +38,7 @@ const EARLIER = /^(Earlier|Add earlier reading)$/, REPORT = /^(Report|Year repor
 test.describe('The Round: the room list', () => {
   test('starts on this morning, lists every thermometer needed today, and says what each one still needs', async ({ page }) => {
     const { errors } = await round(page);
-    await expect(page.locator('#screen .sub').first()).toContainText('Morning');
+    await expect(page.locator('#screen .sub').first()).toContainText('AM');
     const names = (await page.locator('.cards .card .nm').allTextContents()).map((t) => t.replace(/^✓ /, ''));
     expect(names).toEqual(['Room 1 · Room 1 door', 'Room 1 · Room 1 window', 'Room 2', 'Room 3', 'Room 4', 'Room 5', 'Room 6']);
     const lines = await page.locator('.cards .card').allTextContents();   // the whole card: its name and its state line
@@ -60,7 +60,7 @@ test.describe('The Round: the room list', () => {
     for (let i = 0; i < names.length; i++) {
       await page.locator('.cards .card').nth(i).click();
       await expect(page.locator('#screen h2')).toHaveText(names[i].replace(/^✓ /, ''));
-      await expect(page.locator('#screen .sub').first()).toContainText('Morning reading');
+      await expect(page.locator('#screen .sub').first()).toContainText('AM reading');
       await page.getByRole('button', { name: '← Rooms' }).click();
       await expect(page.getByRole('heading', { name: 'Room temperatures' })).toBeVisible();
     }
@@ -258,7 +258,7 @@ test.describe('The Round: the buttons under the list', () => {
     await page.getByLabel('Day').dispatchEvent('change');
     await expect(page.locator('.cards .card .nm').first()).toBeVisible();
     await card(page, 'Room 5').click();
-    await expect(page.locator('#screen .sub').filter({ hasText: /Earlier reading/ })).toContainText('Morning');
+    await expect(page.locator('#screen .sub').filter({ hasText: /Earlier reading/ })).toContainText('AM');
     await expect(page.getByRole('button', { name: 'Read with camera' })).toHaveCount(0);   // an earlier day is typed, never read by camera
     await page.getByLabel('MAX').fill('18.0');
     await page.getByLabel('MIN').fill('11.5');
@@ -272,7 +272,7 @@ test.describe('The Round: the buttons under the list', () => {
     expect(script.sent[script.sent.length - 1].fields).toMatchObject({ area_id: 'ar-5', period_start: '2026-03-08T00:00:00+00:00', read_method: 'photo' });
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(card(page, 'Room 5')).toHaveClass(DONE);
-    await page.getByLabel('Morning or afternoon').selectOption('pm');                     // the other half of the day is its own list
+    await page.getByLabel('AM or PM').selectOption('pm');                     // the other half of the day is its own list
     await expect(card(page, 'Room 5')).not.toHaveClass(DONE);
     await page.getByRole('button', { name: '← Rooms' }).click();
     await expect(page.getByRole('heading', { name: 'Room temperatures' })).toBeVisible();
@@ -343,7 +343,7 @@ test.describe('The Round: scan and move', () => {
     await scan(page, 'ROOMAAAF');
     await page.getByRole('button', { name: 'Temperature' }).click();
     await expect(page.locator('#screen h2')).toHaveText('Room 6');
-    await expect(page.locator('#screen .sub').first()).toContainText('Morning reading');
+    await expect(page.locator('#screen .sub').first()).toContainText('AM reading');
     expect(errors).toEqual([]);
   });
 
@@ -373,6 +373,7 @@ test.describe('The Round: scan and move', () => {
     await scan(page, 'ROOMAAAB');
     await expect(page.getByRole('heading', { name: 'Room 2', exact: true })).toBeVisible();
     await expect(page.locator('#screen .sub').first()).toContainText('2 of 3 now.');
+    await page.getByRole('switch', { name: 'Filling this room' }).click();   // each scan moves the dog here
     script.mode.save = 'fail';
     await scan(page, 'DOGAAAAD');                                          // Dog A04, from Room 1
     await expect(page.getByRole('heading', { name: 'Dog A04' })).toBeVisible();
@@ -381,7 +382,7 @@ test.describe('The Round: scan and move', () => {
     script.mode.save = 'ok';
     await scan(page, 'ROOMAAAB');
     await scan(page, 'DOGAAAAD');
-    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved.');
+    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved to ');
     expect(script.sent[script.sent.length - 1]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-a04', area_id: 'ar-2' } });
     await scan(page, 'ROOMAAAB');                                          // the room again, then the same card: it is not moved twice
     await expect(page.locator('.cards .card .nm')).toHaveText(['Dog A04', 'Dog A05', 'Dog A06']);   // the moved dog is in the room's list at once, in name order
@@ -412,6 +413,7 @@ test.describe('The Round: scan and move', () => {
     const { script } = await round(page);
     await scan(page, 'ROOMAAAA');                                          // Room 1: 3 of 3
     await expect(page.locator('#screen .sub').first()).toContainText('3 of 3 now.');
+    await page.getByRole('switch', { name: 'Filling this room' }).click();   // each scan moves the dog here
     await scan(page, 'DOGAAAAK');                                          // Dog A10
     await expect(page.getByText('⚠ Over the licence limit')).toBeVisible();
     expect(script.sent).toHaveLength(0);                                   // nothing is saved by the scan alone
@@ -419,7 +421,7 @@ test.describe('The Round: scan and move', () => {
     expect(script.sent).toHaveLength(0);                                   // and nothing without a reason
     await page.locator('#screen input[type="text"], #screen textarea').first().fill('Sample reason: short stay while a room is cleaned');
     await page.getByRole('button', { name: 'Save with this reason' }).click();
-    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A10: moved.');
+    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A10: moved to ');
     expect(script.sent[0]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-a10', area_id: 'ar-1', classification_note: 'Sample reason: short stay while a room is cleaned' } });
   });
 
@@ -441,9 +443,10 @@ test.describe('Scan and move: the move shows at once, with no read again', () =>
     const { script } = await round(page, { tables: (t) => { t.occupancy = t.occupancy.filter((r) => r.subject_id !== 'sub-a12'); } });
     await scan(page, 'ROOMAAAB');
     await expect(page.getByRole('heading', { name: 'Room 2', exact: true })).toBeVisible();
+    await page.getByRole('switch', { name: 'Filling this room' }).click();   // each scan moves the dog here
     const seen = reads(page), occBefore = script.tables.occupancy.length;
     await scan(page, 'DOGAAAAD');                                          // Dog A04, from Room 1
-    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved.');
+    await expect(page.locator('#screen .msg.good').first()).toContainText('Dog A04: moved to ');
     await expect(page.locator('[data-last-room]')).toHaveText('Last recorded in Room 2');
     script.tables.occupancy.length = occBefore;                            // a later read would not have it: the screen must not need one
     await scan(page, 'ROOMAAAA');                                          // Room 1: the dog has gone from it
@@ -457,6 +460,7 @@ test.describe('Scan and move: the move shows at once, with no read again', () =>
   test('a refused move puts the dog back and says Not saved with the reason', async ({ page }) => {
     const { script } = await round(page, { tables: (t) => { t.occupancy = t.occupancy.filter((r) => r.subject_id !== 'sub-a12'); } });
     await scan(page, 'ROOMAAAB');
+    await page.getByRole('switch', { name: 'Filling this room' }).click();   // each scan moves the dog here
     script.mode.save = 'refused';
     await scan(page, 'DOGAAAAD');
     await expect(page.locator('#screen .msg.bad').first()).toHaveText('Dog A04: Not saved: Check the entry.');

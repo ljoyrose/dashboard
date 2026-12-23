@@ -51,7 +51,7 @@
     var r = rows('area_reading').filter(function (x) { return x.id === id; })[0] || {};
     var room = ((window.CD && (CD.allAreas || CD.areas)) || []).filter(function (x) { return x.id === (area || r.area_id); })[0];
     var drive = String(f.drive_file_id || ''), view = drive ? 'https://drive.google.com/file/d/' + encodeURIComponent(drive) + '/view' : '';
-    var what = [room ? room.cabin || room.code : '', slot === 'pm' ? 'Afternoon' : slot === 'am' ? 'Morning' : '', window.dmy ? window.dmy(day) : day,
+    var what = [room ? room.cabin || room.code : '', slot === 'pm' ? 'PM' : slot === 'am' ? 'AM' : '', window.dmy ? window.dmy(day) : day,
       r.min_c !== undefined && r.min_c !== '' ? r.min_c + '–' + r.max_c + ' °C' : ''].filter(Boolean).join(' · ');
     var o = document.createElement('div');
     o.id = 'pe-ov'; o.className = 'pe-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Photo kept with the reading');
