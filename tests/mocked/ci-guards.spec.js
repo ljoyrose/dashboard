@@ -421,11 +421,12 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
   });
 
   // Cloudflare Pages runs tools/build-site/build.sh. It must publish exactly the pages.yml list: no tests, docs or tools.
-  test('the Cloudflare build publishes the same files as pages.yml and nothing else', () => {
+  test('the Cloudflare build publishes the same files as pages.yml plus build.json, and nothing else', () => {
     const out = path.join(REPO, '_site');
     execFileSync('sh', [path.join(REPO, 'tools/build-site/build.sh')], { stdio: 'pipe' });
     const copied = /cp -r ([^\n]+) _site\//.exec(pages())[1].trim().split(/\s+/);
-    expect(fs.readdirSync(out).sort()).toEqual([...copied].sort());
+    expect(fs.readdirSync(out).sort()).toEqual([...copied, 'build.json'].sort());
+    expect(JSON.parse(fs.readFileSync(path.join(out, 'build.json'), 'utf8'))).toMatchObject({ sha: expect.stringMatching(/^[0-9a-f]{7}$/), at: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/) });
     LIVE_FILES.forEach((f) => expect(fs.existsSync(path.join(out, f)), f + ' must be built').toBe(true));
     fs.rmSync(out, { recursive: true, force: true });
   });

@@ -1526,6 +1526,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     if (r.view === 'bin' && S.check.status === 'idle' && CHECK_FOLDER_ID) loadCheck();
     if (r.view === 'map' && S.mins.status === 'idle') loadMins();
     if (r.view === 'tech' && S.tech.status === 'idle') loadTech();
+    if (r.view === 'tech' && !BUILD.read) loadBuild();
     if (r.view === 'personal' || r.view === 'bin') loadPcpCandidates();
   }
   function folderKey(r) { return r.driveId + '/' + (r.folderId || ''); }
@@ -2951,6 +2952,19 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     run('tech', techCode().then(function () { return apiGet('https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(TECH_TAB.sheetId) + '/values/' +
       encodeURIComponent(TECH_TAB.tab || 'OWNED_TOOLS') + '?majorDimension=ROWS'); }).then(function (r) { return TC.read((r && r.values) || [], techOpts()); }));
   }
+  // build.json is written by tools/build-site/stamp.sh at publish time; not cached by sw.js, so it is the build being served.
+  var BUILD = { read: false, text: 'Build: reading\u2026' };
+  function buildText(b) {
+    if (!b || !/^[0-9a-f]{7}$/.test(b.sha || '')) return 'Build: not recorded on this host';
+    var d = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(b.at || ''), M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return 'Build ' + b.sha + (d ? ' \u00b7 ' + (+d[3]) + ' ' + M[d[2] - 1] + ' ' + d[4] + ':' + d[5] + ' UTC' : '');
+  }
+  function loadBuild() {
+    BUILD.read = true;
+    fetch('build.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (b) { BUILD.text = buildText(b); }, function () { BUILD.text = navigator.onLine === false ? 'Build: not available offline' : 'Build: not recorded on this host'; })
+      .then(function () { var el = document.querySelector('[data-build]'); if (el) el.textContent = BUILD.text; });
+  }
   function techMode() {
     var p = S.tech, d = p.data;
     return p.status === 'failed' ? 'err' : !d ? 'loading' : d.off ? 'off' : d.mode;
@@ -2996,7 +3010,8 @@ html.dash-locked header .btn:hover {background:var(--hov)}
   function viewTech() {
     var p = S.tech, d = p.data, mode = techMode(), I = KIT.icon, live = mode === 'live' || mode === 'example';
     var h = '<section class="techsec" id="techSec" data-tech="' + mode + '" aria-labelledby="techTitle"><div class="cardhead"><h3 id="techTitle">Tech</h3>' +
-      (mode === 'example' ? '<span class="mtag" data-example>Example</span>' : '') + stateBadge(p, live ? d.tiles.length : null) + '</div>';
+      (mode === 'example' ? '<span class="mtag" data-example>Example</span>' : '') + stateBadge(p, live ? d.tiles.length : null) + '</div>' +
+      '<p class="note" data-build>' + esc(BUILD.text) + '</p>';
     if (live) {
       var n = techOn(), open = TQ.fopen === null ? window.matchMedia('(min-width: 900px)').matches : TQ.fopen;
       h += '<div class="tbar" data-bar="tech"><div class="srow"><label class="sbox">' + I('search') + '<input type="search" id="techQ" data-tq value="' + esc(TQ.q) + '" aria-label="Search tech" placeholder="Search" autocomplete="off"></label>' +

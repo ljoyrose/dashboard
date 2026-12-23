@@ -129,6 +129,7 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html auth.js config.js toolkit.js section-menu.js tokens.css house.css manifest.webmanifest sw.js icons cdhub money factory marketplace food studio estate enquiries breed-better _site/
+          sh tools/build-site/stamp.sh _site
           ls -R _site
           test -f _site/index.html && test -f _site/section-menu.js && test -f _site/cdhub/index.html && test -f _site/money/index.html && test -f _site/money/core.js && test -f _site/factory/index.html && test -f _site/marketplace/index.html && test -f _site/food/index.html && test -f _site/studio/index.html && test -f _site/estate/index.html && test -f _site/estate/core.js && test -f _site/enquiries/index.html && test -f _site/enquiries/core.js && test -f _site/auth.js && test -f _site/tokens.css && test -f _site/house.css && test -f _site/breed-better/score.js && test -f _site/breed-better/hub-view.js
       # 1 Dec 2026: two publishes failed after a green gate. deploy-pages looked for the package 0.3 s after the upload,

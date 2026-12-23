@@ -344,4 +344,17 @@ test.describe('Dashboard: Tech section', () => {
     for (const id of ids) expect(id).toMatch(/^EXAMPLE-ID-\d+$/);
     for (const m of fx.matchAll(/logo_url: '([^']*)'/g)) expect(m[1]).toMatch(/^https:\/\/example\.com\//);
   });
+
+  test('@regression the build being served shows at the top of Tech, from build.json', async ({ page }) => {
+    await tab(page, FX.values());
+    await page.route(/\/build\.json$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"sha":"a1b2c3d","at":"2026-12-23T00:56:12Z"}' }));
+    const sec = await open(page);
+    await expect(sec.locator('[data-build]')).toHaveText('Build a1b2c3d \u00b7 23 Dec 00:56 UTC');
+  });
+
+  test('@regression a host that did not stamp the build: Tech says so and never shows a made-up build', async ({ page }) => {
+    await tab(page, FX.values());
+    const sec = await open(page);   // the repo's own build.json has no commit id
+    await expect(sec.locator('[data-build]')).toHaveText('Build: not recorded on this host');
+  });
 });
