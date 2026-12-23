@@ -56,6 +56,7 @@ var CFG = {
   ARCHIVE_TAB: 'archive_accuweather',
   LOCK_WAIT_MS: 30000,
   RETRY_WAIT_MS: [20000, 60000],
+  MAX_PAST_DAYS: 92,                       // Open-Meteo past_days limit
   MET_URL: 'https://api.met.no/weatherapi/locationforecast/2.0/complete',
   MET_AGENT: 'bld-outdoor-temp/2.0'
 };
@@ -113,7 +114,15 @@ function record_(pastDays) {
   try { metDays_(c, today).forEach(function (d) { writeDay_(w, d); }); }
   catch (e) { failed.push(String(e.message || e)); Logger.log(String(e.message || e)); }
 
-  try { openMeteoDays_(c, pastDays).forEach(function (d) { writeDay_(w, d); }); }
+  var back = Math.min(Math.max(pastDays, staleSpan_(data, today)), CFG.MAX_PAST_DAYS);
+  var yesterday = addDays_(today, -1);
+  try {
+    openMeteoDays_(c, back).forEach(function (d) {
+      var at = byDate[d.date], k = at ? String(data[at - 1][COL.reading_kind]) : '';
+      if (d.date < yesterday && at && k !== 'forecast' && k !== 'today') return;   // an older finished day is kept as it is
+      writeDay_(w, d);
+    });
+  }
   catch (e) { failed.push(String(e.message || e)); Logger.log(String(e.message || e)); }
 
   w.ids.save();
@@ -122,7 +131,20 @@ function record_(pastDays) {
   return w.added;
 }
 
-/** Yesterday (pastDays - 1 days back) and today from Open-Meteo, as day objects for writeDay_. */
+/** A past day still marked forecast or today (never finalised) is stale. Returns the days back to the oldest stale,
+ *  unlocked day (counting today as 1), or 0 when there is none; a run fetches that far back so the actual is written over it. */
+function staleSpan_(data, today) {
+  var oldest = '';
+  for (var r = 1; r < data.length; r++) {
+    var d = String(data[r][COL.on_date]), k = String(data[r][COL.reading_kind]);
+    if (d >= today || d < CFG.BACKFILL_FROM || (k !== 'forecast' && k !== 'today')) continue;
+    if (String(data[r][COL.locked]).toUpperCase() === 'Y') continue;
+    if (!oldest || d < oldest) oldest = d;
+  }
+  return oldest ? daysBetween_(oldest, today) + 1 : 0;
+}
+
+/** Past days from pastDays - 1 days back, and today, from Open-Meteo, as day objects for writeDay_. */
 function openMeteoDays_(c, pastDays) {
   var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + c.LAT + '&longitude=' + c.LON
     + '&current=temperature_2m'
@@ -361,9 +383,9 @@ function wmo_(c) {
 }
 
 /**
- * One-off: actual days from the Open-Meteo archive between two dates. Days already in the sheet are skipped (never a
- * second row for a day) and new rows take ids after the highest ever used. Before 17 Nov 2026 this numbered from
- * wx-0001 and inserted at row 2, which is how ids came to be used twice.
+ * One-off: actual days from the Open-Meteo archive between two dates. A day already in the sheet is skipped (never a
+ * second row for a day) unless it is a stale past forecast or today row, which is replaced in place (keeping its
+ * id) when the archive has its figures. New rows take ids after the highest ever used.
  */
 function backfillArchive_(start, end) {
   var c = cfg_();
@@ -373,18 +395,24 @@ function backfillArchive_(start, end) {
     + '&start_date=' + start + '&end_date=' + end
     + '&daily=temperature_2m_max,temperature_2m_min,apparent_temperature_max,cloud_cover_mean,wind_speed_10m_max,precipitation_sum'
     + '&timezone=Europe%2FLondon';
-  var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  var resp = fetchRetry_(url, {});
   if (resp.getResponseCode() !== 200) throw new Error('Open-Meteo archive ' + resp.getResponseCode() + ': ' + resp.getContentText());
   var daily = JSON.parse(resp.getContentText()).daily;
   var sh = sheet_(), data = sh.getDataRange().getValues(), have = {};
-  for (var r = 1; r < data.length; r++) have[String(data[r][COL.on_date])] = true;
+  var stale = {}, today = today_();
+  for (var r = 1; r < data.length; r++) {
+    var d0 = String(data[r][COL.on_date]), k0 = String(data[r][COL.reading_kind]);
+    if (d0 < today && (k0 === 'forecast' || k0 === 'today') && String(data[r][COL.locked]).toUpperCase() !== 'Y') stale[d0] = r + 1;
+    else have[d0] = true;
+  }
   var ids = idMaker_(data), now = Utilities.formatDate(new Date(), CFG.TZ, "yyyy-MM-dd'T'HH:mmXXX");
   function n_(v, f) { return v === null || v === undefined ? '' : String(Math.round(v * f) / f); }
-  var rows = [];
+  var rows = [], replaced = 0;
   daily.time.forEach(function (date, i) {
     if (have[date]) return;
+    if (stale[date] && (daily.temperature_2m_min[i] == null || daily.temperature_2m_max[i] == null)) return;   // archive not ready yet
     var row = new Array(HEAD.length).fill('');
-    row[COL.id] = ids.next(); row[COL.tenant_id] = c.TENANT; row[COL.location] = c.LOCATION;
+    row[COL.id] = stale[date] ? String(data[stale[date] - 1][COL.id]) : ids.next(); row[COL.tenant_id] = c.TENANT; row[COL.location] = c.LOCATION;
     row[COL.location_key] = c.LOCATION_KEY; row[COL.on_date] = date; row[COL.reading_kind] = 'actual';
     row[COL.min_temp] = n_(daily.temperature_2m_min[i], 10); row[COL.temp_unit_id] = 'u-c';
     row[COL.max_temp] = n_(daily.temperature_2m_max[i], 10); row[COL.realfeel_max_temp] = n_(daily.apparent_temperature_max[i], 10);
@@ -392,6 +420,7 @@ function backfillArchive_(start, end) {
     row[COL.rain_value] = n_(daily.precipitation_sum[i], 10); row[COL.rain_unit_id] = 'u-mm';
     row[COL.captured_at] = now; row[COL.unit_as_returned] = 'metric'; row[COL.source] = 'Open-Meteo archive (free, no key)';
     row[COL.note] = NOTE;
+    if (stale[date]) { sh.getRange(stale[date], 1, 1, HEAD.length).setValues([row]); replaced++; return; }
     rows.push(row);
   });
   if (rows.length) {
@@ -401,8 +430,9 @@ function backfillArchive_(start, end) {
     ids.save();
     sh.sort(COL.on_date + 1, true);
   }
-  Logger.log('Backfill done: ' + rows.length + ' days added (' + start + ' to ' + end + ')');
-  return rows.length;
+  if (replaced && !rows.length) ids.save();
+  Logger.log('Backfill done: ' + rows.length + ' days added, ' + replaced + ' stale days replaced (' + start + ' to ' + end + ')');
+  return rows.length + replaced;
 }
 
 function runBackfill() {

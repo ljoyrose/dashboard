@@ -209,6 +209,37 @@ test('outdoor temp: MET Norway symbols map to the weather words', () => {
   assert.equal(env.ctx.symbolWmo_('unknownthing'), null);
 });
 
+test('outdoor temp: a past day still marked forecast or today gets the actual on the first good run; older finished days are kept', () => {
+  const kept = row('wx-0010', '2026-11-12'); kept[6] = '42';
+  const stale = row('wx-0011', '2026-11-13', 'forecast'); stale[6] = '1';
+  const staleToday = row('wx-0012', '2026-11-15', 'today');
+  const locked = row('wx-0013', '2026-11-14', 'forecast'); locked[21] = 'Y';
+  const days = ['2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', TODAY];
+  const env = makeEnv([H, kept, stale, locked, staleToday], { days });
+  env.ctx.run();
+  assert.match(om(env)[0].url, /past_days=4&/);          // back to the oldest unlocked stale day (13th), today counted as 1
+  assert.equal(byDay(env, '2026-11-12')[6], '42');        // an older finished day is not rewritten
+  assert.equal(byDay(env, '2026-11-13')[5], 'actual');
+  assert.equal(byDay(env, '2026-11-13')[0], 'wx-0011');   // replaced in place, same id
+  assert.equal(byDay(env, '2026-11-13')[6], '5');
+  assert.equal(byDay(env, '2026-11-14')[5], 'forecast');  // locked: left alone
+  assert.equal(byDay(env, '2026-11-15')[5], 'actual');
+  assert.equal(byDay(env, '2026-11-16')[5], 'actual');
+  assert.equal(env.sheet.filter((r) => r[4] === '2026-11-13').length, 1);
+});
+
+test('outdoor temp: the archive back-fill writes over a stale past forecast row in place and skips finished days', () => {
+  const stale = row('wx-0020', '2026-11-15', 'forecast');
+  const done = row('wx-0021', '2026-11-16'); done[6] = '42';
+  const env = makeEnv([H, stale, done], { days: ['2026-11-15', '2026-11-16'] });
+  assert.equal(env.ctx.runBackfill(), 1);
+  assert.equal(byDay(env, '2026-11-15')[5], 'actual');
+  assert.equal(byDay(env, '2026-11-15')[0], 'wx-0020');
+  assert.match(byDay(env, '2026-11-15')[17], /archive/);
+  assert.equal(byDay(env, '2026-11-16')[6], '42');
+  assert.equal(env.sheet.length, 3);
+});
+
 test('outdoor temp: missing location settings stop the run plainly and nothing is written', () => {
   const env = makeEnv([H], { props: { LAT: '' } });
   assert.throws(() => env.ctx.run(), /Script Properties missing: LAT/);
