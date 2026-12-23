@@ -1458,6 +1458,13 @@ function sinkOwnerEdit_(tableKey, rowId, fields, adminEmail) {
     }
     if (spec.checkRow) spec.checkRow(next, errors, editLookups);
     if (Object.keys(errors).length) throw err_('INVALID', 'Some details need fixing before this can be saved.', { fields: errors });
+    // an edit in place judges the reading again, as the record edit does (Edit.gs), so no stale verdict stays
+    if (spec.judgeRow && changed.length) {
+      var was = {};
+      (spec.computedColumns || []).forEach(function (k) { was[k] = String(next[k] || ''); });
+      spec.judgeRow(next, { tenant: tenant });
+      (spec.computedColumns || []).forEach(function (k) { if (String(next[k] || '') !== was[k]) changed.push(k); });
+    }
     if (!changed.length) throw err_('NOTHING_CHANGED', 'Nothing was different from what is already there, so nothing was changed.');
     try {
       store_replaceRow_(spec.file, spec.columns, idx, rowValues_(spec.columns, next), t);
