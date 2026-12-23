@@ -200,9 +200,11 @@ span.miss{display:inline-block;border:1px solid var(--ljr-3);border-radius:var(-
 .rep-tab th,.rep-tab td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
 .rep-tab th{color:var(--muted);font-weight:600;white-space:nowrap}
 .rep-tab .rep-d{white-space:nowrap}
+[data-ampm]::after{content:'AM = PM';display:block;font-size:var(--fs-small);color:var(--muted);font-weight:400}
 .rep-bad td{color:var(--ljr-3-text);font-weight:600}
 @media print{
   @page{size:A4;margin:12mm}
+  [data-ampm]::after{display:none!important}
   body.print-report>*:not(.wrap){display:none!important}
   body.print-report #main>*:not(#view-r){display:none!important}
   body.print-report #view-r{display:block!important}
@@ -912,13 +914,16 @@ function repData(y,m,only){
   }
   return units.map(function(u){ return by[u]; }).filter(function(R){ return R.rows.length; });
 }
+/* both slots read with min and max exactly equal: marks the date cell for a screen-only note */
+function repSame(a,p){ var ok=function(s){ return isRead(s.k)&&!s.unread&&!s.empty&&!isNaN(+s.lo)&&!isNaN(+s.hi)&&s.lo!==''&&s.hi!==''; };
+  return ok(a)&&ok(p)&&+a.lo===+p.lo&&+a.hi===+p.hi; }
 function repRoom(R,y,m){
   var rows=R.rows.map(function(r){
     var a=repWord(r.am), p=repWord(r.pm), res=a&&p&&a!==p?'AM '+a+' · PM '+p:(a||p);
     var spot=[r.am.spot,r.pm.spot].filter(Boolean).join(' / ');
     var note=[r.am.note?(r.pm.note?'AM: ':'')+r.am.note:'',r.pm.note?(r.am.note?'PM: ':'')+r.pm.note:''].filter(Boolean).join(' · ');
     var bad=repBad(r.am)||repBad(r.pm);
-    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d">'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+(r.am.photo?evThumb('AM',r.am.photo):'')+(r.pm.photo?evThumb('PM',r.pm.photo):'')+'</td><td>'+esc(note)+'</td></tr>';
+    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d"'+(repSame(r.am,r.pm)?' data-ampm':'')+'>'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+(r.am.photo?evThumb('AM',r.am.photo):'')+(r.pm.photo?evThumb('PM',r.pm.photo):'')+'</td><td>'+esc(note)+'</td></tr>';
   }).join('');
   return '<section class="rep-room" data-unit="'+esc(R.u)+'"><h3>'+esc(R.name)+'</h3>'
     +'<p class="rep-sum">'+R.read+' readings · lowest '+(R.lo===null?'–':dpIndoor(R.lo))+' °C · highest '+(R.hi===null?'–':dpIndoor(R.hi))+' °C · '
