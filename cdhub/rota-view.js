@@ -57,7 +57,7 @@
   function setupGaps(v) {
     var gaps = [];
     if (v.has && (!v.has(DUTY) || !v.has(LEAVE))) gaps.push('Owner page > Features on/off > Set up: Staff rota, and Holiday and sickness.');
-    if (!Object.keys(managers(v)).length) gaps.push('Name the rota managers: a settings row rota.managers = person:<code id>, one per manager, joined by |.');
+    if (!Object.keys(managers(v)).length) gaps.push('Set the rota managers.');
     if (R.rule(rows(v, RULES), 'rota.repeat', v.today) === 'fortnightly' && !R.rule(rows(v, RULES), 'rota.week_a_starts', v.today)) gaps.push('Set which Monday is week A.');
     if (!people(v).length) gaps.push('Give each person a staff code.');
     return gaps;
@@ -99,10 +99,10 @@
     // one line per day (at most 7), not a list: the house folds a long phone list behind "+N more", and these must stay in view
     var byDay = {}, days = [];
     warn.forEach(function (w) {
-      var t = w.kind === 'no_key_holder' ? 'No one on Overnight (key holder)' : w.kind === 'day_short' ? 'Day: ' + w.have + ' of ' + w.need + ' on'
+      var t = w.kind === 'no_key_holder' ? 'No overnight key holder' : w.kind === 'day_short' ? 'Day: ' + w.have + ' of ' + w.need + ' on'
         : 'Day: ' + w.dogs + ' ' + (v.many ? v.many() : 'animals') + ', needs ' + w.need + ' on';
       if (!byDay[w.date]) { byDay[w.date] = []; days.push(w.date); }
-      byDay[w.date].push(esc(t) + (w.cause === 'leave' ? ' (someone is away)' : ''));
+      byDay[w.date].push(esc(t) + (w.cause === 'leave' ? ' (' + (w.away || 1) + ' away)' : ''));
     });
     if (days.length) h.push('<div class="rota-warn" data-rota-warn role="note">' + days.map(function (d) {
       return '<p style="margin:0 0 4px">' + esc(short(d)) + ': ' + byDay[d].join('; ') + '</p>';

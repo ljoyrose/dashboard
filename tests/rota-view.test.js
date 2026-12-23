@@ -45,7 +45,7 @@ test('set-up gaps are listed in plain words', () => {
   // a weekly rota (the default) needs no week A
   assert.equal(gaps.length, 2);
   assert.match(gaps[0], /Features on\/off > Set up/);
-  assert.match(gaps[1], /rota\.managers/);
+  assert.match(gaps[1], /rota managers/);
   assert.match(V.page(v), /data-rota-setup/);
 });
 
@@ -65,8 +65,8 @@ test('the week shows who is on, who is away, and warns when Day or Overnight is 
   const leave = [{ id: 'l1', person_id: 'sc-stf001', leave_type: 'holiday', from_date: '2026-12-22', to_date: '2026-12-22', hours: '9', status: 'approved' }];
   const html = V.page(view({ 'BLD-duty_assignment.csv': duties, 'BLD-leave.csv': leave }));
   assert.match(html, /<th scope="row">Tue 22 Dec<\/th><td>Manager B \u00b7 <span class="mut">Staff C away<\/span><\/td><td>Owner A<\/td>/);
-  assert.match(html, /Tue 22 Dec: Day: 1 of 2 on \(someone is away\)/);
-  assert.match(html, /Wed 23 Dec: No one on Overnight \(key holder\)/);
+  assert.match(html, /Tue 22 Dec: Day: 1 of 2 on \(1 away\)/);
+  assert.match(html, /Wed 23 Dec: No overnight key holder/);
   assert.match(html, /87 h left this leave year/);
 });
 
