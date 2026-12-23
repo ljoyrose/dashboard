@@ -13,9 +13,15 @@ const vm = require('vm');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'outdoor-temp', 'Code.gs'), 'utf8');
 const TODAY = '2026-11-17';
+// A real date (not "now") is formatted in London time; "now" stays fixed at TODAY.
+function londonFmt(d, f) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
+  return f === 'H' ? String(Number(p.hour)) : p.year + '-' + p.month + '-' + p.day;
+}
+function nowFmt(d, tz, f) { return f === 'yyyy-MM-dd' ? TODAY : TODAY + 'T12:00Z'; }
 
 function makeEnv(rows, opts = {}) {
-  const props = Object.assign({ LAT: '50.1', LON: '-3.1', LOCATION: 'Test point', LOCATION_KEY: 'TEST', TENANT: 'ten-test' }, opts.props || {});
+  const props = Object.assign({ LAT: '50.12345', LON: '-3.12345', LOCATION: 'Test point', LOCATION_KEY: 'TEST', TENANT: 'ten-test', MET_CONTACT: 'example.test' }, opts.props || {});
   const sheet = rows.map((r) => r.slice());
   const triggers = (opts.triggers || []).map((h) => ({ h }));
   const log = [], fetches = [], sleeps = [];
@@ -42,8 +48,19 @@ function makeEnv(rows, opts = {}) {
   const ctx = {
     Logger: { log: (s) => log.push(String(s)) },
     SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => sh, getSheets: () => [sh], setActiveSheet() {}, moveActiveSheet() {}, insertSheet: () => sh }) },
-    UrlFetchApp: { fetch: () => { fetches.push(1); const st = opts.statuses ? opts.statuses[Math.min(fetches.length - 1, opts.statuses.length - 1)] : opts.status; return st && st !== 200 ? ({ getResponseCode: () => st, getContentText: () => '{"reason":"Daily API request limit exceeded. Please try again tomorrow.","error":true}' }) : ({ getResponseCode: () => 200, getContentText: () => JSON.stringify({ daily, current: { temperature_2m: 7, time: TODAY + 'T12:00' } }) }); } },
-    Utilities: { sleep: (ms) => sleeps.push(ms), formatDate: (d, tz, f) => (f === 'yyyy-MM-dd' ? TODAY : TODAY + 'T12:00Z'), parseCsv: () => [] },
+    UrlFetchApp: { fetch: (url, o) => {
+      const met = /api\.met\.no/.test(url);
+      fetches.push({ url, met, headers: (o && o.headers) || {} });
+      const mine = fetches.filter((f) => f.met === met).length;
+      const list = met ? (opts.met && opts.met.statuses) : opts.statuses;
+      const one = met ? (opts.met && opts.met.status) : opts.status;
+      const st = list ? list[Math.min(mine - 1, list.length - 1)] : one;
+      if (st && st !== 200) return { getResponseCode: () => st, getContentText: () => '{"error":true}' };
+      const body = met ? JSON.stringify((opts.met && opts.met.json) || { properties: { timeseries: [] } })
+        : JSON.stringify({ daily, current: { temperature_2m: 7, time: TODAY + 'T12:00' } });
+      return { getResponseCode: () => 200, getContentText: () => body };
+    } },
+    Utilities: { sleep: (ms) => sleeps.push(ms), formatDate: (d, tz, f) => (Math.abs(d - Date.now()) > 86400000 ? londonFmt(d, f) : nowFmt(d, tz, f)), parseCsv: () => [] },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => { if (locked) return false; locked = true; return true; }, releaseLock: () => { locked = false; } }) },
     ScriptApp: {
@@ -111,24 +128,85 @@ test('outdoor temp: the archive back-fill skips days already there and numbers a
   assert.equal(env.sheet.filter((r) => r[4] === '2026-11-15').length, 1);
 });
 
-test('outdoor temp: Open-Meteo busy (429) on every try: tried 3 times (waits 20 s, 60 s), nothing written, the run fails', () => {
-  const env = makeEnv([H, row('wx-0001', '2026-11-10')], { status: 429 });
+const om = (env) => env.fetches.filter((f) => !f.met);
+const metCalls = (env) => env.fetches.filter((f) => f.met);
+// MET Norway timeseries: the day after TODAY hourly to 12:00, then 6-hourly; the day after that 6-hourly only (London = UTC then).
+const metJson = () => {
+  const ts = [];
+  const hour = (iso, temp, extra = {}) => ts.push({ time: iso, data: Object.assign({ instant: { details: { air_temperature: temp, cloud_area_fraction: 50, wind_speed: 5 } } }, extra) });
+  hour('2026-11-17T23:00:00Z', 99, { next_1_hours: { summary: { symbol_code: 'rain' }, details: { precipitation_amount: 9 } } });   // today: ignored
+  for (let h = 0; h <= 12; h++) hour('2026-11-18T' + String(h).padStart(2, '0') + ':00:00Z', 3 + h * 0.5,
+    { next_1_hours: { summary: { symbol_code: h === 12 ? 'lightrainshowers_day' : 'cloudy' }, details: { precipitation_amount: 0.5 } },
+      next_6_hours: { summary: { symbol_code: 'heavyrain' }, details: { precipitation_amount: 50, air_temperature_min: -20, air_temperature_max: 40 } } });
+  hour('2026-11-18T18:00:00Z', 6, { next_6_hours: { summary: { symbol_code: 'cloudy' }, details: { precipitation_amount: 2, air_temperature_min: 4, air_temperature_max: 7 } } });
+  hour('2026-11-19T00:00:00Z', 2, { next_6_hours: { summary: { symbol_code: 'fair_night' }, details: { precipitation_amount: 0, air_temperature_min: 1, air_temperature_max: 3 } } });
+  hour('2026-11-19T12:00:00Z', 8, { next_6_hours: { summary: { symbol_code: 'clearsky_day' }, details: { precipitation_amount: 0, air_temperature_min: 7, air_temperature_max: 10 } } });
+  hour('2026-11-30T12:00:00Z', 5, {});   // past FORECAST_DAYS: ignored
+  return { properties: { timeseries: ts } };
+};
+const byDay = (env, d) => env.sheet.find((r) => r[4] === d);
+
+test('outdoor temp: forecast days come from MET Norway, reduced to a daily min/max; yesterday and today from Open-Meteo', () => {
+  const env = makeEnv([H], { met: { json: metJson() } });
+  env.ctx.run();
+  const m = metCalls(env);
+  assert.equal(m.length, 1);
+  assert.match(m[0].url, /locationforecast\/2\.0\/complete\?lat=50\.1234&lon=-3\.1234$/);   // four decimal places, cut
+  assert.match(m[0].headers['User-Agent'], /^bld-outdoor-temp\/2\.0 example\.test$/);
+  assert.match(om(env)[0].url, /forecast_days=1/);
+  const d18 = byDay(env, '2026-11-18'), d19 = byDay(env, '2026-11-19');
+  assert.equal(d18[5], 'forecast');
+  assert.equal(d18[6], '3'); assert.equal(d18[8], '9');   // hourly instants 3..9 and the 18:00 6-hour 4..7; overlapping 6-hour values left out
+  assert.equal(d18[12], '8.5');                            // 13 hours x 0.5 + 2 (6-hourly)
+  assert.equal(d18[11], '18');                             // 5 m/s = 18 km/h
+  assert.match(d18[14], /Showers/);                        // symbol nearest midday
+  assert.equal(d18[17], 'MET Norway Locationforecast (CC BY 4.0)');
+  assert.equal(d19[6], '1'); assert.equal(d19[8], '10');
+  assert.match(d19[14], /Clear/);
+  assert.equal(byDay(env, TODAY)[17], 'Open-Meteo (free, no key)');
+  assert.equal(byDay(env, '2026-11-30'), undefined);
+});
+
+test('outdoor temp: Open-Meteo busy (429) on every try: 3 tries (waits 20 s, 60 s); MET days still written; the run fails', () => {
+  const env = makeEnv([H, row('wx-0001', '2026-11-10')], { status: 429, met: { json: metJson() } });
   assert.throws(() => env.ctx.run(), /Open-Meteo 429/);
-  assert.equal(env.fetches.length, 3);
+  assert.equal(om(env).length, 3);
   assert.deepEqual(env.sleeps, [20000, 60000]);
-  assert.equal(env.sheet.length, 2);
-  assert.match(env.log.join('\n'), /Open-Meteo busy \(429/);
+  assert.equal(byDay(env, TODAY), undefined);
+  assert.equal(byDay(env, '2026-11-18')[5], 'forecast');
+  assert.match(env.log.join('\n'), /Busy \(429\) from api\.open-meteo\.com/);
   const bad = makeEnv([H], { status: 500 });
   assert.throws(() => bad.ctx.run(), /Open-Meteo 500/);
-  assert.equal(bad.fetches.length, 1);
+  assert.equal(om(bad).length, 1);
+});
+
+test('outdoor temp: MET Norway refused or MET_CONTACT missing: Open-Meteo days still written; the run fails', () => {
+  const env = makeEnv([H], { met: { status: 403 } });
+  assert.throws(() => env.ctx.run(), /MET Norway 403/);
+  assert.equal(byDay(env, TODAY)[5], 'today');
+  const none = makeEnv([H], { props: { MET_CONTACT: '' } });
+  assert.throws(() => none.ctx.run(), /MET_CONTACT missing/);
+  assert.equal(metCalls(none).length, 0);
+  assert.equal(byDay(none, TODAY)[5], 'today');
+  const busy = makeEnv([H], { met: { statuses: [429, 429, 429] } });
+  assert.throws(() => busy.ctx.run(), /MET Norway 429/);
+  assert.equal(metCalls(busy).length, 3);
 });
 
 test('outdoor temp: a 429 then a good answer writes the day after one wait', () => {
   const env = makeEnv([H], { statuses: [429, 200] });
   env.ctx.run();
-  assert.equal(env.fetches.length, 2);
+  assert.equal(om(env).length, 2);
   assert.deepEqual(env.sleeps, [20000]);
   assert.equal(env.sheet.length, 2);
+});
+
+test('outdoor temp: MET Norway symbols map to the weather words', () => {
+  const env = makeEnv([H]);
+  assert.equal(env.ctx.symbolWmo_('heavyrainandthunder_day'), 95);
+  assert.equal(env.ctx.symbolWmo_('partlycloudy_night'), 2);
+  assert.equal(env.ctx.symbolWmo_('lightsnowshowers_polartwilight'), 85);
+  assert.equal(env.ctx.symbolWmo_('unknownthing'), null);
 });
 
 test('outdoor temp: missing location settings stop the run plainly and nothing is written', () => {
