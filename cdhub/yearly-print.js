@@ -818,7 +818,7 @@
   }
 
   function gridHtml(source, g, ctx) {
-    var counts = { tick: 0, part: 0, concern: 0, miss: 0 };
+    var counts = { tick: 0, part: 0, concern: 0, miss: 0, nn: 0 };
     var colW = (PAGE_W - nameCol(g.rows.map(function (r) { return r.name; }), 0).mm) / Math.max(1, g.days.length);
     var rowH = (BODY_H - 4) / Math.max(1, g.rows.length + 1);
     var fs = Math.max(4.5, Math.min(8, colW * 3.78 / 1.4, rowH * 3.78 / 1.3));
@@ -840,7 +840,7 @@
       h += '</tr>';
     });
     h += '</tbody></table>';
-    h += '<p class="yp-tot" data-yp-totals>Done <b>' + counts.tick + '</b> \u00b7 part <b>' + counts.part + '</b> \u00b7 concern <b>' + counts.concern + '</b> \u00b7 missed <b>' + counts.miss + '</b></p>';
+    h += '<p class="yp-tot" data-yp-totals>Done <b>' + counts.tick + '</b> \u00b7 part <b>' + counts.part + '</b> \u00b7 concern <b>' + counts.concern + '</b> \u00b7 missed <b>' + counts.miss + '</b>' + (counts.nn ? ' \u00b7 NN = not needed <b>' + counts.nn + '</b>' : '') + '</p>';   // the key line appears only when an NN is shown
     if (g.entries && g.entries.length) {
       h += '<ul class="yp-log">';
       g.entries.forEach(function (en) {

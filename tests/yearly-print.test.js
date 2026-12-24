@@ -482,3 +482,10 @@ test('@regression not needed after a check starts is NN, never missed; nothing b
   assert.equal(m['2026-05-13'], 'miss');  // the daily count runs on from the not needed day, as from a done
   assert.equal(m['2026-05-14'], 'tick');
 });
+
+test('the totals line explains NN only when a not needed day is shown', () => {
+  const nn = [log('l1', 'ct-h', '2026-03-01', 'd-a', 'ok'), log('l5', 'ct-h', '2026-03-03', 'd-a', 'not_needed')];
+  const choice = { period: 'month', year: 2026, month: 2, ids: ['check:health_check_all'], today: TODAY };
+  assert.ok(Y.build(choice, ctx({ logs: nn })).html.includes('NN = not needed <b>1</b>'));
+  assert.ok(!Y.build(choice, ctx({ logs: [nn[0]] })).html.includes('NN = not needed'));
+});
