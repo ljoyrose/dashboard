@@ -67,8 +67,8 @@ test('a photo whose send got no answer shows no reason and offers Send now @regr
   await expect(why(page)).toHaveCount(0);
 });
 
-test('a photo whose reading is typed but its save still waits on the device says Waiting for its reading @regression', async ({ page, guard }) => {
+test('a photo whose reading is typed but its save still waits on the device says Waiting for the reading to send @regression', async ({ page, guard }) => {
   await open(page, guard, {});
   await page.evaluate((f) => { hubPut(HUB_BOX, [{ id: 'rq-wait', body: { table: 'area_reading', action: 'add', fields: {}, request_id: 'rq-wait' }, at: new Date().toISOString() }]); return pqAdd({ area: 'ar-x', slot: 'am', th: '', date: '2026-11-11', rids: ['rq-wait'], file: f }); }, FILE);
-  await expect(why(page)).toHaveText('Waiting for its reading');
+  await expect(why(page)).toHaveText('Waiting for the reading to send.');
 });
