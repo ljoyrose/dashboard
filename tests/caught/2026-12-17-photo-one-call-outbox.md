@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A one-call photo that could not be sent was also kept in the save outbox (its request id ends -fl), so two outboxes owned one photo | "a one-call photo that cannot be sent stays in the photo outbox only" (tests/mocked/cdhub-photo-one-call.spec.js) |

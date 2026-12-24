@@ -287,7 +287,7 @@
        that: it stays kept and waits until someone signs in again or enters a code, then goes by itself. It is not sent
        again with the same sign-in. A wrong staff code is still refused and said plainly ("not recognised"). */
     var SIGN_IN = { GOOGLE_NOT_OWNER: 1, GOOGLE_SIGNIN_EXPIRED: 1, NO_CODE: 1 };   // GOOGLE_SIGNIN_EXPIRED: the script's "sign in again"
-    var SIGNIN_MSG = 'Not sent yet: sign in again (or enter your code). It is kept on this phone and goes by itself once you do, so do not type it again.';
+    var SIGNIN_MSG = 'Not sent yet: sign in again (or enter your code). It is kept on this device and goes by itself once you do, so do not type it again.';
     var authWait = null;   // the sign-in that was turned down; nothing is sent with it again
     function authNow() { return getCode() + '|' + googleFn(); }
     function refused(j) { return !!(j && !j.ok && j.code && !RETRY_ON[j.code] && !SIGN_IN[j.code]); }
@@ -548,7 +548,7 @@
     outbox.sendOnHide = sendOnHide;
     if (wakeDoc && wakeDoc.addEventListener) wakeDoc.addEventListener('visibilitychange', function () { if (wakeDoc.hidden) sendOnHide(); });
     if (wakeWin && wakeWin.addEventListener) wakeWin.addEventListener('pagehide', function () { sendOnHide(); });
-    var KEPT_MSG = 'No answer yet. It is kept on this phone and sent again by itself, so do not type it again.';
+    var KEPT_MSG = 'No answer yet. It is kept on this device and sent again by itself, so do not type it again.';
 
     /** Banner state, also for disabling buttons. */
     function word(k, d) { var v = lastWords[k]; return typeof v === 'string' && v ? v : d; }
@@ -662,7 +662,7 @@
        only a proposal, and a phone with no save address set up ("Nothing you type here is kept" stays true there). */
     var QUEUED_MSG = 'Sent. It is in the approvals queue until the owner approves it; then it joins the records.';
     function invalid(v) { return { ok: false, code: 'INVALID', message: 'Some details need fixing before this can be sent.', fields: v.errors }; }
-    var OFF_KEPT_MSG = 'Not sent yet: saving is not on right now. Kept on this phone and sent by itself when it is, so do not type it again.';
+    var OFF_KEPT_MSG = 'Not sent yet: saving is off. Kept on this device and sent by itself when it is on, so do not type it again.';
     function keepWhileOff(tableKey) {
       if (!scriptUrl) return false;
       if (status.proposed && status.proposed.indexOf(tableKey) >= 0 && !status.tables[tableKey]) return false;

@@ -129,19 +129,42 @@
     if (typeof MedRows.doseKey !== 'function') return sid + '|' + day + '|' + str(product).toLowerCase();
     return MedRows.doseKey.length >= 4 ? MedRows.doseKey(sid, day, product, plannedAt) : MedRows.doseKey(sid, day, product);
   }
-  /** How many current doses are on file per key: a row another row replaces, a Remove row and a dose not given do not count. */
+  /** The current doses on file per dog, day and medicine (keyOf without a time), each as its planned time or '': a row
+      another row replaces, a Remove row and a dose not given do not count. */
   function onFile(T) {
     var disp = rowsOf(T, 'BLD-dispense.csv').filter(function (r) { return r && str(r.id); }), replaced = {}, counts = {};
     var skip = typeof MedRows.notDoses === 'function' ? MedRows.notDoses(disp) : null;
     if (typeof skip !== 'function') skip = null;
-    disp.forEach(function (r) { if (str(r.corrects_id)) replaced[str(r.corrects_id)] = 1; });
+    var byId = {};
+    disp.forEach(function (r) { byId[str(r.id)] = r; if (str(r.corrects_id)) replaced[str(r.corrects_id)] = 1; });
+    /* an import keeps its time in its note; Amend saves the note as shown (without it), so look back along the chain */
+    function noteTime(r) {
+      for (var n = 0; r && n < 50; n++, r = byId[str(r.corrects_id)]) { var t = /^Imported from .*?, row \d+\. Time (\d\d:\d\d)/.exec(str(r.note)); if (t) return t[1]; }
+      return '';
+    }
     disp.forEach(function (r) {
       if (skip ? skip(r) : (replaced[str(r.id)] || str(r.outcome) === 'not_given')) return;
       if (str(r.corrects_id) && str(r.end_reason)) return;   // a Remove row is not a dose
-      var k = keyOf(str(r.subject_id), str(r.given_on).slice(0, 10), r.product, str(r.planned_at));
-      if (k) counts[k] = (counts[k] || 0) + 1;
+      var k = keyOf(str(r.subject_id), str(r.given_on).slice(0, 10), r.product, ''), t = str(r.planned_at) ? '' : noteTime(r);
+      if (k) (counts[k] || (counts[k] = [])).push({ at: str(r.planned_at) || (t ? str(r.given_on).slice(0, 10) + 'T' + t : ''), used: false });
     });
     return counts;
+  }
+  /* a dose saved by hand has no planned time (an earlier import's time is read back from its note), so a file
+     row with a time matched nothing and was imported twice. Each dose on file is used once, best match first across all
+     rows: a row takes a dose with its own time (or no time for a row with none); then a row with a time takes one with no
+     time; then a row with no time takes any. With the old 3-argument doseKey the time is not compared at all. */
+  function takeOnFile(cands) {
+    var timed = typeof MedRows.doseKey === 'function' && MedRows.doseKey.length >= 4;
+    var tiers = !timed ? [function () { return true; }]
+      : [function (d, at) { return d.at === at; }, function (d, at) { return at && !d.at; }, function (d, at) { return !at; }];
+    tiers.forEach(function (t) {
+      cands.forEach(function (c) {
+        if (c.hit || !c.list) return;
+        var pick = c.list.filter(function (d) { return !d.used && t(d, c.at); })[0];
+        if (pick) { pick.used = true; c.hit = true; }
+      });
+    });
   }
 
   /* ---- preview --------------------------------------------------------------------------------------------------- */
@@ -154,7 +177,7 @@
    */
   function preview(rows, mapping, T, opts) {
     opts = opts || {};
-    var map = (mapping && mapping.map) || mapping || {}, dogs = dogIndex(T), have = onFile(T), seen = {}, items = [];
+    var map = (mapping && mapping.map) || mapping || {}, dogs = dogIndex(T), have = onFile(T), seen = {}, items = [], cands = [];
     var today = str(opts.today), from = str(opts.from), to = str(opts.to);
     var parsed = (rows || []).map(function (r) {
       var cells = r.cells || r, v = {};
@@ -163,7 +186,6 @@
     });
     // a file that has any date only real month first: its day-first dates with both parts 12 or under cannot be trusted
     var monthFirst = parsed.some(function (p) { return /reads month first/.test(p.d.why || ''); });
-    var used = {};
     parsed.forEach(function (p) {
       var v = p.v, reasons = [], warnings = [], sid = '', dog = '';
       // the dog: microchip first, then the exact stored name; never a near match
@@ -202,12 +224,12 @@
       var status = 'new';
       if (reasons.length) status = 'problem';
       else if ((from && day < from) || (to && day > to)) { status = 'out_of_range'; reasons.push('Date ' + day + ' is outside ' + (from || '…') + ' to ' + (to || '…')); }
-      else {
-        var k = keyOf(sid, day, v.product, fields.planned_at);
-        if (k && have[k] && (used[k] || 0) < have[k]) { used[k] = (used[k] || 0) + 1; status = 'on_file'; reasons.push('Already on file for ' + dog + ' on ' + day); }
-      }
-      items.push({ n: p.n, status: status, ticked: status === 'new', reasons: reasons, warnings: warnings, subject_id: sid, dog: dog, fields: fields });
+      var it = { n: p.n, status: status, ticked: status === 'new', reasons: reasons, warnings: warnings, subject_id: sid, dog: dog, fields: fields };
+      if (status === 'new') cands.push({ it: it, list: have[keyOf(sid, day, v.product, '')], at: fields.planned_at });
+      items.push(it);
     });
+    takeOnFile(cands);
+    cands.forEach(function (c) { if (c.hit) { c.it.status = 'on_file'; c.it.ticked = false; c.it.reasons.push('Already on file for ' + c.it.dog + ' on ' + c.it.fields.given_on); } });
     return items;
   }
 

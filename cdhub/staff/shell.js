@@ -492,7 +492,7 @@
     }).catch(function () { loadFail(function () { openTag(tag); }, 'scan'); });
   }
 
-  /** While a room is being filled (moves.js remembers it for 30 minutes), every scan carries on moving dogs. */
+  /** While a room is open (moves.js remembers it for 30 minutes), every scan goes to it: Filling this room on moves the dog, off asks first. */
   function fillingRoom() {
     try { var r = JSON.parse(storeGet('bld.move.room') || 'null'); return !!r && Date.now() - r.at < 30 * 60000; } catch (e) { return false; }
   }

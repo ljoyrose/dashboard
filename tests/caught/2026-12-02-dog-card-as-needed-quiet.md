@@ -1,1 +1,0 @@
-| 2 Dec 2026 | An as-needed job could read as due every day on the dog card | "an as-needed job never says not yet today; medicine has no Done on the card (its own form)" (tests/mocked/cdhub-dog-card-job-groups.spec.js) |
