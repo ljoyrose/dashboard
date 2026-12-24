@@ -27,7 +27,7 @@ test('a photo whose reading is not typed yet counts in the outbox line and says 
   await page.evaluate((f) => pqAdd({ area: 'ar-none', slot: 'am', th: '', date: '2026-11-11', fromId: '', file: f }), FILE);
   const row = page.locator('#hub-outbox [data-outbox-photos]');
   await expect(row).toHaveAttribute('data-outbox-photos', '1');
-  await expect(row).toHaveText('1 photo waiting: type its reading on the Round to send it. Kept on this phone.');
+  await expect(row).toHaveText('1 photo waiting: type its reading on the Round to send it. Kept on this device.');
   await expect(page.locator('#hub-outbox [data-outbox-photos-send]')).toHaveCount(0);   // nothing it could send yet
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(0);
   await page.reload();
@@ -40,7 +40,7 @@ test('a photo that could not be sent counts in the outbox line; Send now sends i
   const sent = await open(page, guard, state);
   await page.evaluate((f) => pqAdd({ area: 'ar-x', slot: 'am', th: '', date: '2026-11-11', fromId: 'ar-1', file: f }), FILE);
   const row = page.locator('#hub-outbox [data-outbox-photos]');
-  await expect(row).toHaveText('1 photo waiting to send. Kept on this phone.');
+  await expect(row).toHaveText('1 photo waiting to send. Kept on this device.');
   state.down = false;
   await page.locator('#hub-outbox [data-outbox-photos-send]').click();
   await expect(row).toHaveCount(0);
@@ -54,7 +54,7 @@ test('each waiting photo is named by room, morning or evening and day; Open goes
   await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'pm', th: '', date: '2026-11-11', fromId: '', file: f }), [room, FILE]);
   const one = page.locator('#hub-outbox [data-outbox-photo]');
   await expect(one).toHaveCount(1);
-  await expect(one.locator('span')).toHaveText(room.code + ' \u00b7 evening \u00b7 ' + await page.evaluate(() => dmyShort('2026-11-11')));
+  await expect(one.locator('span')).toHaveText(room.code + ' \u00b7 PM \u00b7 ' + await page.evaluate(() => dmyShort('2026-11-11')));
   await page.evaluate(() => go('areas'));
   await one.getByRole('button', { name: 'Open' }).click();
   await expect.poll(() => page.evaluate(() => [SHOWN, CD._roundDate])).toEqual(['round', '2026-11-11']);
@@ -108,7 +108,7 @@ test('a room with two thermometers: each photo goes with its own thermometer\'s 
   await page.evaluate((id) => { T['BLD-area_reading.csv'] = (T['BLD-area_reading.csv'] || []).concat([{ id: 'ar-c', area_id: id, period_start: '2026-11-12T00:00:00+00:00', taken_at: '2026-11-12T08:05:00Z', min_c: '18.5', max_c: '21.5' }]); }, room.id);   // saved with no thermometer
   await page.evaluate(([r, f]) => pqAdd({ area: r.id, slot: 'am', th: 'th-b', date: '2026-11-12', fromId: '', file: f }), [room, FILE]);
   const one = page.locator('#hub-outbox [data-outbox-photo]');
-  await expect(one.locator('span')).toContainText(room.code + ' Right \u00b7 morning');
+  await expect(one.locator('span')).toContainText(room.code + ' Right \u00b7 AM');
   await one.locator('[data-outbox-photo-join]').click();
   await expect(one).toHaveCount(0);
   expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toContain('ar-c');

@@ -1,1 +1,0 @@
-| 16 Dec 2026 | The socialisation page's script (about 93 KB) loaded with every CD Hub open and every staff page open, used or not | "CD Hub opens without soc-plan.js when no litter is current; the Socialisation page fetches it @regression" (tests/mocked/cdhub-soc-lazy.spec.js) |

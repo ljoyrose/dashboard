@@ -15,7 +15,7 @@ const FILE = [
   '03/11/2026,,Dog B,Pretend drops,,ear,Staff 1,',                    // row 5: no dose
   '03/11/2026,900000000000999,,Pretend tab,1,oral,Staff 1,'].join('\r\n') + '\r\n';   // row 6: unknown microchip
 
-async function open(page, guard, { owner = true, queued = false } = {}) {
+async function open(page, guard, { owner = true, queued = false, net = {} } = {}) {
   const w = guard.world;
   put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-a,t,Dog A,Female,2021-01-01,Breeding Female,entire', 'sub-b,t,Dog B,Male,2021-01-01,Stud,entire']));
   put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-a,Active', 's2,t,sub-b,Active']));
@@ -27,9 +27,23 @@ async function open(page, guard, { owner = true, queued = false } = {}) {
   }, [SINK, owner]);
   const sent = [];
   await page.route(SINK, async (route) => {
-    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
-    const id = b.action === 'file_add' ? 'fil-src' + (sent.filter((x) => x.action === 'file_add').length > 1 ? '-' + sent.length : '') : b.table === 'dispense' ? 'dsp-new-' + sent.length : 'lnk-' + sent.length;
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: queued && b.table === 'dispense' ? 'queued' : 'saved', id } }) });
+    if (net.down) return route.abort('internetdisconnected');   // no signal: nothing reaches the save script
+    const b = JSON.parse(route.request().postData() || '{}');
+    if (net.lose && (b.items || [b]).some((x) => x.table === 'dispense')) {   // the doses save, but the answer never arrives
+      (b.items || [b]).filter((x) => x.table === 'dispense').forEach((x) => { net.saved = net.saved || []; if (!net.saved.includes(x.request_id)) net.saved.push(x.request_id); });
+      return route.abort('failed');
+    }
+    if (net.saved && (b.items || [b]).some((x) => net.saved.includes(x.request_id))) {   // the resend: already saved, no row id given
+      const dup = (x) => { sent.push(x); return { request_id: x.request_id, ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.' }; };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b.action === 'add_many' ? { ok: true, result: { items: b.items.map(dup) } } : dup(b)) });
+    }
+    const one = (x) => {   // a list save (add_many, from the outbox) answers each item; each item counts as one save here
+      sent.push(x);
+      const id = x.action === 'file_add' ? 'fil-src' + (sent.filter((y) => y.action === 'file_add').length > 1 ? '-' + sent.length : '') : x.table === 'dispense' ? 'dsp-new-' + sent.length : 'lnk-' + sent.length;
+      return { request_id: x.request_id, ok: true, result: { status: queued && x.table === 'dispense' ? 'queued' : 'saved', id } };
+    };
+    const body = b.action === 'add_many' ? { ok: true, result: { items: b.items.map(one) } } : one(b);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
@@ -133,5 +147,68 @@ test('an imported dose waiting for approval is counted as waiting for approval, 
   await open(page, guard, { queued: true });
   const p = await choose(page, 'meds.csv', FILE);
   await p.locator('[data-mip-go]').click();
-  await expect(p.locator('[data-mip-msg]')).toHaveText('0 saved, 0 waiting, 2 sent, waiting for approval.');
+  await expect(p.locator('[data-mip-msg]')).toHaveText('0 saved, 0 waiting, 2 sent, waiting for approval. The proof joins doses waiting for approval once approved.');
+});
+
+test('proof for imported doses waiting for approval is linked only once their rows are on file, never to a row not yet written @regression', async ({ page, guard }) => {
+  const sent = await open(page, guard, { queued: true });
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('[data-mip-go]').click();
+  await expect(p.locator('[data-mip-msg]')).toContainText('2 sent, waiting for approval');
+  const ids = doses(sent).map((b) => 'dsp-new-' + (sent.indexOf(b) + 1));
+  await page.evaluate(() => pqRun());
+  expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(0);   // no link to a row that is not written yet
+  // approved: the rows are on file at the next read
+  await page.evaluate((x) => { x.forEach((id) => T['BLD-dispense.csv'].push({ id, subject_id: 'sub-a', given_on: '2026-11-02', product: 'Pretend tab' })); return pqRun(); }, ids);
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort()).toEqual(ids.slice().sort());
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);   // the file is kept once
+});
+
+test('with no signal, the proof file waits on this phone and joins the imported doses once they send @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the no-signal part cuts the sends off on purpose
+  const net = { down: true };
+  const sent = await open(page, guard, { net });
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('[data-mip-go]').click();
+  await expect(p.locator('[data-mip-msg]')).toContainText('0 saved, 2 waiting');
+  await expect(p.locator('[data-mip-msg]')).toContainText('Proof not kept yet: meds.csv; it waits on this device and sends with the doses.');
+  net.down = false;   // the signal is back: the doses send, then the proof is kept once and joins each of them
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => doses(sent).length, { timeout: 15000 }).toBe(2);
+  await page.evaluate(() => pqRun());
+  const ids = doses(sent).map((b) => 'dsp-new-' + (sent.indexOf(b) + 1));
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort()).toEqual(ids.slice().sort());
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
+});
+
+test('with no signal and a device that cannot store the proof, the import says keep this page open, never waits on this device @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // no signal on purpose
+  const net = { down: true };
+  await open(page, guard, { net });
+  await page.evaluate(() => { window.pqPut = (j) => { j.mem = true; return Promise.resolve(); }; });   // the device's storage refused the write
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('[data-mip-go]').click();
+  const msg = p.locator('[data-mip-msg]');
+  await expect(msg).toContainText('0 saved, 2 waiting');
+  await expect(msg).toContainText('Keep this page open: this device could not store the proof.');
+  await expect(msg).not.toContainText('waits on this device');
+});
+
+test('a dose saved on a try whose answer was lost, then answered already saved with no row id: the proof is kept aside, then after Undo joins the row found by its request id, never dropped @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED|net::/);   // the lost answer is cut off on purpose
+  const net = { lose: true };
+  const sent = await open(page, guard, { net });
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('[data-mip-go]').click();
+  await expect.poll(() => (net.saved || []).length).toBe(2);
+  net.lose = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));   // the outbox sends again: answered already saved
+  await expect.poll(() => sent.filter((b) => b.table === 'dispense').length, { timeout: 15000 }).toBe(2);
+  await page.evaluate(() => pqRun());
+  expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(0);                       // no row id yet: nothing to link
+  await expect.poll(() => page.evaluate(() => PQ.filter((j) => j.fromTable === 'dispense').map((j) => j.why))).toEqual(['no row']);   // kept aside, not deleted
+  // the next read brings the saved rows, each with the request id it was sent under; Undo sends the proof on
+  await page.evaluate((rids) => { rids.forEach((rid, i) => T['BLD-dispense.csv'].push({ id: 'dsp-r' + i, request_id: rid, subject_id: 'sub-a', given_on: '2026-11-02', product: 'Pretend tab' })); return hubUndoAside(); }, net.saved);
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort()).toEqual(['dsp-r0', 'dsp-r1']);
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
 });

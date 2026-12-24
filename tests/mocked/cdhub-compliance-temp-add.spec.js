@@ -64,6 +64,6 @@ test('compliance temperatures: a missed evening reading is listed even when the 
   const miss = page.locator('#compTemps [data-k="miss"] li[data-day]');
   await expect(miss).toHaveCount(1);   // yesterday evening only: yesterday morning and today morning have readings; today's evening is not due before 12:00
   await expect(miss.first()).toHaveAttribute('data-day', day);
-  await expect(miss.first()).toContainText('evening');
+  await expect(miss.first()).toContainText('PM');
   await expect(miss.first().locator('a', { hasText: 'Add reading' })).toHaveAttribute('data-round-slot', 'pm');
 });

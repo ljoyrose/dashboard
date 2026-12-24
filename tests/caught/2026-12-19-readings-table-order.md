@@ -1,1 +1,0 @@
-| 19 Dec 2026 | The Round Readings table listed rooms in sheet order, not the order they are typed on the Round, and left out a room with no reading | "the Readings table follows the Round's entry order, not the sheet's" (tests/mocked/cdhub-round-readings-order.spec.js) |

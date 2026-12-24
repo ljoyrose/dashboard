@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A photo could join a reading that a later correction had replaced | tests/mocked/cdhub-outbox-photos.spec.js: a corrected reading: the photo goes with the correction, never the replaced row @regression |

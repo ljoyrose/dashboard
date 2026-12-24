@@ -98,12 +98,12 @@
   function slotNow() {
     var p = londonParts();
     var am = p.hour < 12;
-    return { key: am ? 'am' : 'pm', label: am ? 'Morning' : 'Afternoon', date: p.date, periodStart: londonIso(p.date, am ? '00' : '12') };
+    return { key: am ? 'am' : 'pm', label: am ? 'AM' : 'PM', date: p.date, periodStart: londonIso(p.date, am ? '00' : '12') };
   }
   /** A given day's morning or afternoon slot, for an earlier reading entered later. */
   function slotFor(dateIso, key) {
     var am = key === 'am';
-    return { key: am ? 'am' : 'pm', label: am ? 'Morning' : 'Afternoon', date: dateIso, periodStart: londonIso(dateIso, am ? '00' : '12'), past: true };
+    return { key: am ? 'am' : 'pm', label: am ? 'AM' : 'PM', date: dateIso, periodStart: londonIso(dateIso, am ? '00' : '12'), past: true };
   }
   /* Button icons (the owner C, 14 Nov 2026): icon plus word, Tabler outline, grey at rest (.ic). */
   var SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -354,6 +354,7 @@
           var pick = E.chooser(R, function (res) {
             if (res.error) { setMsg(camMsg, res.error + ' Type the numbers.', 'warn'); form.hidden = false; return; }
             stopNow(); held = res.photo; fromPhoto = true; form.hidden = false;
+            if (res.read && (maxIn.value || minIn.value)) { check(); return; }   // numbers typed while it was read stay as typed
             if (res.read) {
               cam = res.read; maxIn.value = res.read.max; minIn.value = res.read.min;
               setMsg(camMsg, 'Photo read MAX ' + res.read.max + ', MIN ' + res.read.min + '. Check them against the photo. The photo is kept with the reading.', 'good');
@@ -362,7 +363,7 @@
               setMsg(camMsg, 'The photo could not be read. Type the numbers. The photo is kept with the reading.', 'warn'); minIn.focus();
             }
             check();
-          });
+          }, function (photo) { stopNow(); held = photo; fromPhoto = true; form.hidden = false; });   // kept before the read, so a Save meanwhile keeps it
           camRow.appendChild(pick.button); camRow.appendChild(pick.input);
         });
       });
@@ -531,7 +532,7 @@
           msg.parentNode.insertBefore(anyway, msg.nextSibling);
           return;
         }
-        if (!r.ok && r.code === 'DUPLICATE') { if (o.onSaved) o.onSaved(f); setMsg(msg, 'Already saved for this ' + slot.label.toLowerCase() + ', so not saved twice.', 'good'); return; }
+        if (!r.ok && r.code === 'DUPLICATE') { if (o.onSaved) o.onSaved(f); setMsg(msg, 'Already saved for this ' + slot.label + ' reading, so not saved twice.', 'good'); return; }
         if (!r.ok) {
           var extra = r.fields ? ' ' + Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' ') : '';
           setMsg(msg, r.message + extra, r.kept ? 'warn' : 'bad');
@@ -577,7 +578,7 @@
   function backfill(host, o) {
     var today = slotNow();
     var day = h('input', { class: 'inp', type: 'date', max: today.date, 'aria-label': 'Day' });
-    var half = h('select', { class: 'inp', 'aria-label': 'Morning or afternoon' }, [h('option', { value: 'am', text: 'Morning' }), h('option', { value: 'pm', text: 'Afternoon' })]);
+    var half = h('select', { class: 'inp', 'aria-label': 'AM or PM' }, [h('option', { value: 'am', text: 'AM' }), h('option', { value: 'pm', text: 'PM' })]);
     var list = h('div'), msg = say('');
     host.textContent = '';
     host.appendChild(h('h2', { text: 'Earlier reading' }));

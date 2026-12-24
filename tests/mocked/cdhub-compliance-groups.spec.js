@@ -1,6 +1,7 @@
 // Compliance sub-menu: one tab shows at a time, each tab counts its sections, and only the Needs you sections start open.
 // Phone width; invented rows only.
 const { tabClick } = require('../support/tabs');
+const { partsFor } = require('../support/lazy');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -86,6 +87,7 @@ test('CD Hub lazy files: two loads of the same file at once share one script and
 
 test('Compliance sub-menu: a tab count of 100 or more is a wide chip and is not clipped @regression', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
+  await partsFor(page, 'compliance');
   const r = await page.evaluate(() => {
     const d = document.createElement('div'); d.innerHTML = compTabs([['zz1', 'Big', '<p>x</p>', 1234], ['zz2', 'Small', '<p>y</p>', 7]]); document.getElementById('main').appendChild(d);
     return [...d.querySelectorAll('[data-ctab] .cnt')].map((c) => [c.textContent, c.classList.contains('wide'), c.scrollWidth <= c.clientWidth + 1]);

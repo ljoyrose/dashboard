@@ -23,11 +23,13 @@ const open = async (page, width) => {
 };
 
 test.describe('CD Hub audit 17 Nov 2026', () => {
-  test('a section with one view draws no empty chip strip (Staff, Enquiries, Settings)', async ({ page }) => {
+  test('a section with one view draws no empty chip strip (Enquiries); People shows Staff and Rota as chips', async ({ page }) => {
     await open(page, 390);
-    await view(page, 'staff');
-    await expect(page.locator('#main h2', { hasText: 'Staff' })).toBeVisible();
+    await view(page, 'enquiries');
     await expect(page.locator('#chips')).toBeHidden();
+    await view(page, 'staff');   // People has Staff and Rota, so it has a chip row
+    await expect(page.locator('#main h2', { hasText: 'Staff' })).toBeVisible();
+    await expect(page.locator('#chips')).toContainText('Rota');
     await view(page, 'litters');
     await expect(page.locator('#chips')).toBeVisible();
   });

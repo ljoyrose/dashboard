@@ -181,7 +181,7 @@
   /* ---------- warnings (Needs you) ---------- */
   /**
    * Cover warnings from `today` for `days` days (default 14), worst first.
-   * ctx: {rules, duties, leave, dogsOn(date) -> number of dogs here}. Each: {kind, date, level, have, need, dogs, cause}.
+   * ctx: {rules, duties, leave, dogsOn(date) -> number of dogs here}. Each: {kind, date, level, have, need, dogs, cause, away}.
    *   no_key_holder: OVERNIGHT below staffing.min.OVERNIGHT   day_short: DAY below staffing.min.DAY
    *   ratio: dogs / people on DAY above staffing.dogs_per_staff   requests: holiday requests waiting (one line)
    * level: 'late' for today, else 'soon'. cause 'leave' when approved leave made the gap.
@@ -191,13 +191,13 @@
     for (var i = 0; i < n; i++) {
       var d = addDays(today, i), level = i === 0 ? 'late' : 'soon', rules = ctx.rules;
       var night = onShift(d, 'OVERNIGHT', ctx), minNight = num(rules, 'staffing.min.OVERNIGHT', d);
-      if (night.people.length < minNight) out.push({ kind: 'no_key_holder', date: d, level: level, have: night.people.length, need: minNight, cause: night.away.length ? 'leave' : '' });
+      if (night.people.length < minNight) out.push({ kind: 'no_key_holder', date: d, level: level, have: night.people.length, need: minNight, cause: night.away.length ? 'leave' : '', away: night.away.length });
       var day = onShift(d, 'DAY', ctx), minDay = num(rules, 'staffing.min.DAY', d);
-      if (day.people.length < minDay) out.push({ kind: 'day_short', date: d, level: level, have: day.people.length, need: minDay, cause: day.away.length ? 'leave' : '' });
+      if (day.people.length < minDay) out.push({ kind: 'day_short', date: d, level: level, have: day.people.length, need: minDay, cause: day.away.length ? 'leave' : '', away: day.away.length });
       var dogs = typeof ctx.dogsOn === 'function' ? +ctx.dogsOn(d) || 0 : 0, per = num(rules, 'staffing.dogs_per_staff', d);
       if (dogs && per) {
         var needed = Math.ceil(dogs / per);
-        if (day.people.length < needed && needed > minDay) out.push({ kind: 'ratio', date: d, level: level, have: day.people.length, need: needed, dogs: dogs, cause: day.away.length ? 'leave' : '' });
+        if (day.people.length < needed && needed > minDay) out.push({ kind: 'ratio', date: d, level: level, have: day.people.length, need: needed, dogs: dogs, cause: day.away.length ? 'leave' : '', away: day.away.length });
       }
     }
     var waiting = current(ctx.leave).filter(function (l) { return l.leave_type === 'holiday' && l.status === 'requested'; }).length;

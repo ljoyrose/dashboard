@@ -1,1 +1,0 @@
-| 21 Dec 2026 | See PR ledger. | node test in tests/photo-review/temp-photos.test.js: @regression a second photo of one reading, or a photo of a reading that is not the card's, gets a card of its own |
