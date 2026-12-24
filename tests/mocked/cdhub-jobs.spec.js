@@ -67,12 +67,13 @@ test.describe('CD Hub: jobs', () => {
     ]));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
-    for (const id of ['compJobs', 'compRules']) await compOpen(page, id);   // its sections sit on Compliance tabs
+    await compOpen(page, 'compJobs');   // its sections sit on Compliance tabs
     await expect(page.locator('#compJobs .jcards')).toBeVisible();   //  one card per job, no table
     const late = await page.locator('#compJobs .jcard[data-job]').evaluateAll((rs) => rs.map((r) => +(r.querySelector('[data-n="late"]').textContent) || 0));
     expect(late).toEqual(late.slice().sort((a, b) => a - b));
     const link = page.locator('#compJobs .jcard[data-job="nails"] a.jc-sop');
     await expect(link).toHaveAttribute('href', '#/sops/Care%20Check');
+    await compOpen(page, 'compRules');
     for (const id of ['compProblems', 'compRooms', 'compJobs', 'compRules']) await expect(page.locator('#' + id + ' > details.compfold')).toHaveAttribute('open', '');
     await expect(page.locator('#compAdd > details.compfold')).not.toHaveAttribute('open', '');   // off the Needs you tab, shut until opened
     await page.locator('#compRules details.compfold > summary').click();
