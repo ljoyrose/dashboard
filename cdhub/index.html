@@ -7198,7 +7198,7 @@ async function tempSave(areaId,slot,which,raw,el,msgEl,th){
   if(df){ el.value=hv; el._typed=0; el.classList.remove('bad'); el._ns=1; setTimeout(function(){ el._ns=0; }); }
   if(msgEl){ Promise.resolve().then(function(){ tempCorrectOffer(msgEl,areaId,slot,th,have,date); });   /* owner Correct, added after the line below sets its text */
    /* one meaning: the typed number was not used, the saved reading stands */
-   if((df||!(el&&el._ns))&&!msgEl.querySelector('.tcorr-form')) tLine(msgEl,sinkGoogle()&&have.id?(df?(rv||'blank')+' not used. ':'')+'Saved: '+(have.min||'?')+'\u2013'+(have.max||'?')+'.':'Already saved. Wrong? Tell '+ownerName()+'.'); } return; }   /* the owner 20 Dec 2026: shortest words */
+   if((df||!(el&&el._ns))&&!msgEl.querySelector('.tcorr-form')) tLine(msgEl,sinkGoogle()&&have.id?(df?(rv||'blank')+' not used. ':'')+'Saved: '+(have.min||'?')+'\u2013'+(have.max||'?')+'.':'Already saved. Wrong? Tell '+ownerName()+'.'); } return; }
  if(!c.ok){ if(TYPED[tk]) TYPED[tk][which]='';   /* refused: an earlier number in this box is not saved by the other box */
   if(el) el.classList.add('bad'); tSay(msgEl,(which=='min'?'Min':'Max')+': '+(c.nan?'not a number. Type e.g. 18.5':'1 decimal place only, e.g. 18.5')); return; }
  if(el) el.classList.remove('bad');
