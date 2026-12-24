@@ -3338,5 +3338,29 @@
  {
   "title": "Remove selected of every photo: a dog card redraw before the answer keeps the Photos box for it @regression",
   "ref": 1593
+ },
+ {
+  "title": "sort mode: a refused Remove puts the photo back and the note names it @regression @live",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Make main puts the old main back @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a Remove undone before its refusal arrives does not come back twice @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Make main never overwrites a later Make main @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Remove reopens the photo in link rows a read replaced meanwhile @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refusal that lands after Sort photos was closed and opened again shows in the open one @regression",
+  "ref": 1592
  }
 ]
