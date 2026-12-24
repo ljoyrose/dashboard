@@ -5,7 +5,7 @@
 const fs = require('fs');
 const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const R = require('../../cdhub/checks-register.js');
 const Rules = require('../../cdhub/check-rules.js');
 const Y = require('../../cdhub/yearly-print.js');
@@ -73,6 +73,7 @@ test('Compliance checks register: a whole-site paper row by part of day prints a
   await page.goto('cdhub/');
   await signIn(page);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await compOpen(page, 'compChecksReg');
   const card = page.locator('#compChecksReg');
   await card.locator('#ckrMonth').selectOption('2026-02');
   await card.locator('#ckrShow').click();
@@ -115,6 +116,7 @@ test('Compliance checks register: a daily check with days not recorded lists the
   await page.goto('cdhub/');
   await signIn(page);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await compOpen(page, 'compChecksReg');
   const card = page.locator('#compChecksReg');
   await card.locator('#ckrMonth').selectOption('2026-02');
   await card.locator('#ckrShow').click();
