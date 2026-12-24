@@ -18,7 +18,7 @@ test.describe('Private settings: what a Drive file may and may not change', () =
   test('without a browser the loader does nothing and config.js reads exactly as written', () => {
     const { cfg, L } = fresh();
     expect(L.status().state).toBe('off');
-    expect(cfg.privateConfig).toEqual({ enabled: true, dryRun: true, fileName: 'DASH_CONFIG.json' });
+    expect(cfg.privateConfig).toEqual({ enabled: true, dryRun: false, fileName: 'DASH_CONFIG.json' });
     // The settings block is plain data, so a copy through JSON is the same thing (the loader relies on this).
     expect(JSON.parse(JSON.stringify(cfg))).toEqual(cfg);
   });

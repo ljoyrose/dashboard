@@ -21,17 +21,21 @@ const settled = async (page, want) => { await expect.poll(async () => (await sta
 const settings = (page) => page.evaluate(() => JSON.stringify(window.DASH_CONFIG));
 const lookups = (world) => world.calls.filter((c) => c.path === '/files' && c.query.includes(NAME)).length;
 const reads = (world, id) => world.calls.filter((c) => c.path === '/files/' + id && /alt=media/.test(c.url)).length;
-// Changes the privateConfig block the page is served (the real config.js ships enabled, in dry run).
+// Changes the privateConfig block the page is served (the real config.js ships enabled, dry run off).
 const serve = (page, change) => page.route('**/config.js', async (route) => {
   const res = await route.fetch();
   const body = change(await res.text());
   await route.fulfill({ status: 200, contentType: 'text/javascript', body });
 });
 const swap = (text, from, to) => { if (!text.includes(from)) throw new Error('config.js no longer has: ' + from); return text.replace(from, to); };
-const live = (page) => serve(page, (t) => swap(t, 'dryRun: true,\n      fileName', 'dryRun: false,\n      fileName'));
+const live = (page) => serve(page, (t) => swap(t, 'dryRun: false,\n      fileName', 'dryRun: false,\n      fileName'));
+const dry = (page) => serve(page, (t) => swap(t, 'dryRun: false,\n      fileName', 'dryRun: true,\n      fileName'));
+
+test.use({ ownerStore: false });
 const countLoads = (page) => { const n = { loads: 0 }; page.on('load', () => { n.loads++; }); return n; };
 
 test.describe('Private settings file: found or not, the page stays safe', () => {
+  test.beforeEach(async ({ page }) => { await dry(page); });
   test('signed out: nothing is looked for and nothing changes', async ({ page, guard }) => {
     guard.world.file('cfg-1', NAME, JSON.stringify(GOOD), MINE);
     await page.goto('./');
@@ -63,7 +67,7 @@ test.describe('Private settings file: found or not, the page stays safe', () => 
     expect(lookups(guard.world)).toBe(2);
   });
 
-  test('file found, dry run (as shipped): it is checked and counted, and nothing changes', async ({ page, guard }) => {
+  test('file found, dry run: it is checked and counted, and nothing changes', async ({ page, guard }) => {
     guard.world.file('cfg-1', NAME, JSON.stringify(Object.assign({ clientId: 'made-up', food: { live: true } }, GOOD)), MINE);
     const n = countLoads(page);
     await page.goto('./');

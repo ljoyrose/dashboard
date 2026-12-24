@@ -1,5 +1,6 @@
 // Money Hub: https://dashboard-eyo.pages.dev/money/
 const { test, expect, buildWorld } = require('../support/test');
+const OWNER = require('../support/owner');
 const { tabClick } = require('../support/tabs');
 const { at } = require('../support/site');
 const { IDS } = require('../support/world');
@@ -71,6 +72,31 @@ test.describe('Money Hub: sign-in (mocked) and the the owner gate', () => {
     });
   });
 
+  test.describe('a browser with no owner address kept yet', () => {
+    test.use({ ownerStore: false });
+    test('the settings file gives the owner address after sign-in; the page reloads once and opens the hub', async ({ page, guard }) => {
+      guard.world.file('cfg-owner', 'DASH_CONFIG.json', JSON.stringify({ money: { owner: OWNER.EMAIL } }), { parents: [], driveId: null, mimeType: 'application/json' });
+      let loads = 0;
+      page.on('load', () => { loads++; });
+      await page.goto('money/');
+      expect(await page.evaluate(() => window.DASH_CONFIG.money.owner)).toBe('');
+      await expect(page.locator('#signInBtn')).toBeEnabled();
+      await page.locator('#signInBtn').click();
+      await expect.poll(() => loads).toBe(2);
+      await expect(page.locator('#readStamp')).toContainText(/^Read \d/);
+      await expect(page.locator('#hereTitle')).toHaveText('Now');
+      expect(await page.evaluate(() => window.DASH_CONFIG.money.owner)).toBe(OWNER.EMAIL);
+      await expect(page.locator('#view')).not.toContainText('This page is for the owner only');
+    });
+    test('with no settings file the gate stays shut and names no one', async ({ page }) => {
+      await page.goto('money/');
+      await signIn(page);
+      await expect(page.locator('#view')).toContainText('This page is for the owner only');
+      await expect(page.locator('#view')).toContainText('sign in with the owner account');
+      await expect(page.locator('#view')).not.toContainText('£');
+    });
+  });
+
   test('sign out clears everything', async ({ page }) => {
     await page.goto('money/');
     await signIn(page);
@@ -85,8 +111,9 @@ test.describe('Money Hub: sign-in (mocked) and the the owner gate', () => {
   test('keeps only the shared sign-in, one key in this browser', async ({ page, context }) => {
     await page.goto('money/');
     await signIn(page);
-    const stores = await page.evaluate(() => ({ local: Object.keys(localStorage), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)) }));
-    expect(stores.local).toEqual([stores.key]);
+    const stores = await page.evaluate((k) => ({ local: Object.keys(localStorage).sort(), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)), kept: JSON.parse(localStorage.getItem(k)) }), OWNER.STORE_KEY);
+    expect(stores.local).toEqual([stores.key, OWNER.STORE_KEY].sort());
+    expect(stores.kept.values).toEqual({ money: { owner: OWNER.EMAIL } }); // the settings loader keeps only checked values
     expect(stores.session).toBe(0);
     expect(Object.keys(stores.saved).sort()).toEqual(['access_token', 'expires_at', 'scope']); // no refresh token, no secret
     expect(await context.cookies()).toEqual([]);

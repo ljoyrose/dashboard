@@ -8,7 +8,7 @@ GUARD = os.path.join(HERE, "privacy_guard.py")
 T1, T2 = "ZEBRA" + "QUILL", "Moon" + "kettle"
 FAKE = T1 + "\n" + T2
 AT = "@"
-BIZ = [l.split()[1] for l in open(os.path.join(HERE, "allow.txt"), encoding="utf8") if l.startswith("email ")][0]
+BIZ = "owner" + AT + "biz.example.org"           # a made-up address: allow.txt lists no address
 FAKE_ID = "1" + "FAKE" * 8                       # 33 chars, Drive file id shape, marked made-up (not flagged)
 ID_SHAPE = "1" + "aB3dE5" * 5 + "xy"              # 33 chars, unmarked: the guard must treat it as real
 MOBILE = "0" + "7000 000000"
@@ -85,8 +85,8 @@ class T(unittest.TestCase):
     def test_plus_address_blocked(self):
         self.r.write("a.md", "send to box+links-zip" + AT + "mail.example.org\n"); self.assertIn("EMAIL", fails(self.r.run("--staged")))
 
-    def test_allow_listed_email_only_in_its_file(self):
-        self.r.write("config.js", f"owner: '{BIZ}'\n"); self.assertEqual(self.r.run("--staged").returncode, 0)
+    def test_no_email_is_allowed_even_in_config(self):
+        self.r.write("config.js", f"owner: '{BIZ}'\n"); self.assertIn("EMAIL", fails(self.r.run("--staged")))
         r2 = Repo(); r2.write("docs/x.md", BIZ + "\n"); self.assertEqual(r2.run("--staged").returncode, 1)
 
     def test_drive_ids_blocked_outside_allow_list(self):
@@ -216,14 +216,14 @@ class T(unittest.TestCase):
         with open(os.path.join(HERE, "allow.txt"), encoding="utf8") as fh: lines = fh.read().splitlines()
         self.assertLessEqual(len(lines), 10, "allow.txt must stay at 10 lines or fewer")
         emails = {l.split()[1].lower() for l in lines if l.startswith("email ")}
-        self.assertLessEqual(len(emails), 1, "only the one business address may be allow-listed")
+        self.assertEqual(emails, set(), "no address is allow-listed: the owner address lives in the private settings file")
         consumer = r"@(gmail|googlemail|me|icloud|mac|hotmail|outlook|live|yahoo|aol|proton|protonmail)\."
         self.assertFalse([e for e in emails if re.search(consumer, e)], "no personal mail domains in allow.txt")
         self.assertEqual([l.split()[1] for l in lines if l.startswith("drive ")], ["config.js"])
 
-    def test_allow_file_may_name_its_own_address_only(self):
+    def test_allow_file_naming_an_address_is_blocked(self):
         self.r.write("tools/privacy-guard/allow.txt", f"email {BIZ} config.js\n")
-        self.assertEqual(self.r.run("--staged").returncode, 0)
+        self.assertIn("EMAIL", fails(self.r.run("--staged")))
         r2 = Repo(); r2.write("tools/privacy-guard/allow.txt", "email other" + AT + "mail.example.org config.js\n")
         self.assertIn("EMAIL", fails(r2.run("--staged")))
 

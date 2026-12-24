@@ -1,6 +1,7 @@
 // Money: forecast chart per entity (F5) and deadlines worked out from UK rules (F6), each marked
 // "check with accountant". Today is pinned to 10 Mar 2026 by the test setup.
 const { test, expect } = require('../support/test');
+const OWNER = require('../support/owner');
 
 const signIn = async (page) => {
   await expect(page.locator('#signInBtn')).toBeEnabled();
@@ -70,7 +71,7 @@ test.describe('Money: deadlines worked out from rules', () => {
 
   test('a date already in MON-DATES for the same entity is not repeated', async ({ page, guard }) => {
     const dates = guard.world.files.find((f) => f.name === 'MON-DATES.csv');
-    dates.content = dates.content.trimEnd() + '\nD099,SA payment on account,TESTPERS,2026-07-31,open,Lisa\n';
+    dates.content = dates.content.trimEnd() + '\nD099,SA payment on account,TESTPERS,2026-07-31,open,' + OWNER.OWNC + '\n';
     await page.goto('money/#/dates');
     await signIn(page);
     await expect(page.locator('[data-rules="all"]')).not.toContainText('Self Assessment: 2nd payment on account');
