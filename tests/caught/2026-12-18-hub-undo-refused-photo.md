@@ -1,1 +1,0 @@
-| 18 Dec 2026 | Undo after OK ran the photo outbox before the refusal was back, so a not-sent photo could be relabelled not joined and missed by Send again | "Undo after OK brings back the refusal with its photo named on it" (tests/mocked/cdhub-send-again-photo.spec.js) |

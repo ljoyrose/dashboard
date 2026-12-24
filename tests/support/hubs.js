@@ -159,6 +159,9 @@ async function go(page, view) {
   await page.evaluate((v) => { location.hash = '#/' + v; }, view);
   await page.waitForTimeout(50);
   await page.waitForFunction(() => document.querySelector('main, #view') && !document.querySelector('.loading:not(.hidden)'), null, { timeout: 5000 }).catch(() => {});
+  // CD Hub draws a waiting card while a page's lazy parts load, then the page itself, and redraws once its second batch of
+  // records lands: checks wait for both
+  await page.waitForFunction(() => !document.querySelector('#cdWait[data-wait="loading"]') && !(window.LOAD && window.LOAD.later === 'wait'), null, { timeout: 30000 }).catch(() => {});   // and its second batch of records, which redraws the page
   await settle(page.locator('body'));
 }
 

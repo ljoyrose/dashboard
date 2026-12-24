@@ -1,1 +1,0 @@
-| 19 Dec 2026 | A standing not needed day was taken as the last date of a job, and counted as done on the hub Jobs view (Bugbot on #1470) | node test in tests/not-needed/readers.test.js: @regression a standing not needed day is never the last date of a job, and never counted as done on the hub Jobs view |
