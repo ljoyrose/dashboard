@@ -91,14 +91,58 @@
   }
   function setMsg(el, text, kind) { el.className = 'msg ' + (kind || ''); el.textContent = text || ''; }
 
-  /** Draw a video frame or image onto a canvas no bigger than MAX_SIDE, return base64 JPEG (no data: prefix). */
-  function toJpeg(src, w, hgt) {
-    var s = Math.min(1, MAX_SIDE / Math.max(w, hgt)), c = document.createElement('canvas');
+  /** Draw a video frame or image onto a canvas no bigger than `side`, return {b64, w, h} (JPEG, no data: prefix). */
+  function jpegAt(src, w, hgt, side, quality) {
+    var s = Math.min(1, side / Math.max(w, hgt)), c = document.createElement('canvas');
     c.width = Math.round(w * s); c.height = Math.round(hgt * s);
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-    var url = c.toDataURL('image/jpeg', QUALITY);
+    var url = c.toDataURL('image/jpeg', quality), out = { b64: url.slice(url.indexOf(',') + 1), w: c.width, h: c.height };
     c.width = 0; c.height = 0;
-    return url.slice(url.indexOf(',') + 1);
+    return out;
+  }
+  /** Draw a video frame or image onto a canvas no bigger than MAX_SIDE, return base64 JPEG (no data: prefix). */
+  function toJpeg(src, w, hgt) { return jpegAt(src, w, hgt, MAX_SIDE, QUALITY).b64; }
+
+  /* Several pictures as ONE PDF (one page each), built here with no library: each page is a JPEG kept as it is. */
+  function ascii(str) { var u = new Uint8Array(str.length), i; for (i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 255; return u; }
+  function fromB64(b64) { var bin = atob(b64), u = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function toB64(u) { var out = '', i, CH = 0x8000; for (i = 0; i < u.length; i += CH) out += String.fromCharCode.apply(null, u.subarray(i, i + CH)); return btoa(out); }
+  /** pages: [{b64, w, h}] (JPEG pictures) -> Uint8Array of a PDF with one page per picture. */
+  function jpegsToPdf(pages) {
+    var parts = [], len = 0, offs = [];
+    function add(x) { var u = typeof x === 'string' ? ascii(x) : x; parts.push(u); len += u.length; }
+    function obj(n, fn) { offs[n] = len; add(n + ' 0 obj\n'); fn(); add('\nendobj\n'); }
+    var kids = pages.map(function (_, i) { return (3 + 3 * i) + ' 0 R'; }).join(' ');
+    add('%PDF-1.4\n');
+    obj(1, function () { add('<< /Type /Catalog /Pages 2 0 R >>'); });
+    obj(2, function () { add('<< /Type /Pages /Kids [' + kids + '] /Count ' + pages.length + ' >>'); });
+    pages.forEach(function (pg, i) {
+      var W = Math.round(pg.w * 0.5), H = Math.round(pg.h * 0.5), jpg = fromB64(pg.b64), n = 3 + 3 * i, body = 'q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q';
+      obj(n, function () { add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 ' + (n + 2) + ' 0 R >> >> /Contents ' + (n + 1) + ' 0 R >>'); });
+      obj(n + 1, function () { add('<< /Length ' + body.length + ' >>\nstream\n' + body + '\nendstream'); });
+      obj(n + 2, function () {
+        add('<< /Type /XObject /Subtype /Image /Width ' + pg.w + ' /Height ' + pg.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n');
+        add(jpg); add('\nendstream');
+      });
+    });
+    var count = 3 + 3 * pages.length, xref = len, line = 'xref\n0 ' + count + '\n0000000000 65535 f \n', k;
+    for (k = 1; k < count; k++) line += ('0000000000' + offs[k]).slice(-10) + ' 00000 n \n';
+    add(line + 'trailer\n<< /Size ' + count + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    var out = new Uint8Array(len), at = 0;
+    parts.forEach(function (u) { out.set(u, at); at += u.length; });
+    return out;
+  }
+  /* From larger pictures to smaller ones until the whole PDF fits `limit` bytes. */
+  var PAGE_STEPS = [[1600, 0.75], [1400, 0.65], [1200, 0.55], [1000, 0.5], [800, 0.45]];
+  /** imgs: [{src, w, h}] -> {b64, bytes, pages} for the first step that fits, or {tooBig: true}. */
+  function pagesToPdf(imgs, limit) {
+    var i, pages, u;
+    for (i = 0; i < PAGE_STEPS.length; i++) {
+      pages = imgs.map(function (m) { return jpegAt(m.src, m.w, m.h, PAGE_STEPS[i][0], PAGE_STEPS[i][1]); });
+      u = jpegsToPdf(pages);
+      if (!limit || u.length <= limit) return { b64: toB64(u), bytes: u.length, pages: pages.length };
+    }
+    return { tooBig: true };
   }
 
   var CSS = '.ev-row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}' +
@@ -207,7 +251,9 @@
     var types = o.types && o.types.length ? o.types.map(function (x) { return String(x).toLowerCase(); }) : null;
     // the allowed types plus their file endings (some phones only match HEIC or Office files by ending)
     var accept = types ? types.concat(types.map(function (x) { return MIME_EXT[x] ? '.' + MIME_EXT[x] : ''; }).filter(Boolean)).join(',') : 'image/*,application/pdf';
+    var pdfOk = !types || types.indexOf('application/pdf') >= 0;
     var file = h('input', { type: 'file', accept: accept, hidden: true });   // no capture: the phone offers its gallery and files
+    if (pdfOk) file.multiple = true;   // several pictures are joined into one PDF
     var chooseBtn = h('button', { class: 'btn quiet', type: 'button', text: types && types.some(function (x) { return !/^image\/|^application\/pdf$/.test(x); }) ? 'Choose photo or file' : 'Choose photo or PDF', onclick: function () { file.click(); } });
     var skipBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Skip', onclick: function () { stop(); box.remove(); } });
     var box = h('div', { class: 'card ev-photo ' + (o.cls || ''), 'data-ev-photo': '1', 'data-evidence': o.fromTable || '' }, [
@@ -243,20 +289,44 @@
        a PDF, or an iPhone HEIC this browser cannot draw, is kept as it is (Drive shows HEIC). */
     function allowed(mime) { return !types || types.indexOf(String(mime || '').toLowerCase()) >= 0; }
     function tooBig(f, b64) { return o.maxBytes ? f.size > o.maxBytes : b64.length > PDF_MAX_B64; }
+    function fitBytes() { return Math.min(o.maxBytes || Infinity, Math.floor(PDF_MAX_B64 * 3 / 4)); }   // the save script's own request cap applies as well
+    function mb(n) { return (Math.round(n / 1e5) / 10).toString(); }
+    function pictureOf(f) {
+      return new Promise(function (ok, no) {
+        var rd = new FileReader(), im = new Image();
+        rd.onload = function () { im.onload = function () { im.onload = im.onerror = null; ok({ src: im, w: im.naturalWidth, h: im.naturalHeight }); }; im.onerror = function () { im.onload = im.onerror = null; no(new Error('unreadable')); }; im.src = rd.result; };
+        rd.onerror = function () { no(new Error('unreadable')); };
+        rd.readAsDataURL(f);
+      });
+    }
+    /* several chosen at once: pictures only, joined in the order chosen into one PDF that fits the size limit */
+    function joinPages(list) {
+      var okType = list.every(function (f) { return /^image\/(jpeg|png|webp|gif)$/i.test(f.type || ''); });
+      if (!okType) { setMsg(msg, 'Choose one file, or several photos to join into one PDF.', 'bad'); return; }
+      if (list.length > 12) { setMsg(msg, 'Up to 12 pages in one PDF. Choose fewer.', 'bad'); return; }
+      busy = true; setMsg(msg, 'Joining ' + list.length + ' photos into one PDF...');
+      Promise.all(list.map(pictureOf)).then(function (imgs) {
+        var r = pagesToPdf(imgs, fitBytes());
+        busy = false;
+        if (r.tooBig) { setMsg(msg, 'Those ' + list.length + ' photos are too big for one file even when shrunk. Choose fewer pages.', 'bad'); return; }
+        send(r.b64, 'application/pdf');
+      }, function () { busy = false; setMsg(msg, 'One of those pictures could not be read.', 'bad'); });
+    }
     function asIs(f, mime, what) {
       if (!allowed(mime)) { setMsg(msg, 'That kind of file is not allowed (Settings: file types).', 'bad'); return; }
       var rd = new FileReader();
       rd.onload = function () {
         var b64 = String(rd.result).split(',')[1] || '';
-        if (tooBig(f, b64)) { setMsg(msg, 'That ' + what + ' is too large. Use a smaller one, or take a photo of it.', 'bad'); return; }
+        if (tooBig(f, b64)) { setMsg(msg, 'That ' + what + ' is too large (' + mb(f.size) + ' MB, up to ' + mb(fitBytes()) + ' MB).' + (pdfOk ? ' Choose its pages as photos instead (several at once are joined into one PDF), or take photos.' : ' Use a smaller one, or take a photo of it.'), 'bad'); return; }
         send(b64, mime);
       };
       rd.onerror = function () { setMsg(msg, 'That ' + what + ' could not be read.', 'bad'); };
       rd.readAsDataURL(f);
     }
     file.addEventListener('change', function () {
-      var f = file.files && file.files[0]; file.value = '';
+      var list = Array.prototype.slice.call(file.files || []), f = list[0]; file.value = '';
       if (!f || busy) return;
+      if (list.length > 1) { joinPages(list); return; }
       var heic = /^image\/hei[cf]$/i.test(f.type) || /\.hei[cf]$/i.test(f.name || '');
       var mime = String(f.type || EXT_MIME[String((f.name || '').split('.').pop()).toLowerCase()] || '').toLowerCase();
       if (mime === 'application/pdf') { asIs(f, mime, 'PDF'); return; }   // a certificate, a scanned sheet
@@ -336,6 +406,6 @@
     return stop;
   }
 
-  return { DONE_KEY: DONE_KEY, ruleOn: ruleOn, doneOn: doneOn, staffSender: staffSender, offer: offer, useRules: useRules, useRows: useRows, fileRules: fileRules, toJpeg: toJpeg,
+  return { DONE_KEY: DONE_KEY, ruleOn: ruleOn, doneOn: doneOn, staffSender: staffSender, offer: offer, useRules: useRules, useRows: useRows, fileRules: fileRules, toJpeg: toJpeg, pagesToPdf: pagesToPdf, jpegsToPdf: jpegsToPdf,
     evidenceMode: evidenceMode, readPhoto: readPhoto, readPhotos: readPhotos, pickHtml: pickHtml };
 }));
