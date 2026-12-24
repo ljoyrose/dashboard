@@ -2,11 +2,11 @@
 // when offline. It never stores Google Drive data, the sign-in token, or anything from another address:
 // Google requests are not touched (no respondWith), so they go straight to the network as before.
 var CACHE = 'ljr-shell-v18'; // v18: Jobs and SOP done tick with a day. v17: yearly print grids, temperatures, medicines and SOP print view. v16: SOP Checked today and Print records, and CD Hub check settings. v15 was used on both. v14: CD Hub demo mode (?demo=1). v13: CD Hub and the staff page share one kept code and address; switch-off kept as cdhub.save.off. v12: CD Hub dog size from the one helper shared with the print cards. v11: CD Hub panel reads the kept code; manifest sent with the sign-in cookie. v10: Dashboard Tech (More > Tech). v9: CD Hub tab list. v8: SOP category and role on the public index. Bump this when the page files change.
-var CACHE = 'ljr-shell-v35';
+var CACHE = 'ljr-shell-v36';
 var SHELL = [
   './', 'index.html', 'auth.js', 'config.js', 'toolkit.js', 'tokens.css', 'house.css', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png',
-  'money/', 'money/index.html', 'money/core.js', 'cdhub/', 'cdhub/index.html', 'cdhub/hub-nav.js', 'cdhub/outbox-photos.js', 'cdhub/keep-rest.js', 'cdhub/move-list.js', 'cdhub/area-walk.js', 'cdhub/staff/lib/photo-rows.js', 'cdhub/staff/lib/photo-outbox.js', 'cdhub/staff/modules/jobs/photos.js', 'cdhub/sop-index.json', 'cdhub/asset-types.json', 'cdhub/asset-type-icons.svg', 'studio/', 'studio/index.html',
+  'money/', 'money/index.html', 'money/core.js', 'cdhub/', 'cdhub/index.html', 'cdhub/hub-nav.js', 'cdhub/outbox-photos.js', 'cdhub/keep-rest.js', 'cdhub/photo-evidence.js', 'cdhub/move-list.js', 'cdhub/area-walk.js', 'cdhub/staff/lib/photo-rows.js', 'cdhub/staff/lib/photo-outbox.js', 'cdhub/staff/modules/jobs/photos.js', 'cdhub/sop-index.json', 'cdhub/asset-types.json', 'cdhub/asset-type-icons.svg', 'studio/', 'studio/index.html',
   'factory/', 'factory/index.html', 'food/', 'food/index.html', 'marketplace/', 'marketplace/index.html',
   // CD Hub files that save or queue, and what they load, kept at install so a save works offline
   'breed-better/hub-view.js', 'cdhub/admin-future.json', 'cdhub/admin.js', 'cdhub/bb-host.js', 'cdhub/collected.js',
@@ -24,7 +24,7 @@ var LATER = [
   'breed-better/add-dog.js', 'breed-better/dna-panel.js', 'breed-better/score.js', 'cdhub/check-rules.js',
   'cdhub/checks-register.js', 'cdhub/docs-view.js', 'cdhub/dog-jobs.js', 'cdhub/file-view.js',
   'cdhub/import-engine.js', 'cdhub/job-calendar.js', 'cdhub/jobs-view.js', 'cdhub/med-course.js',
-  'cdhub/meds-export-ui.js', 'cdhub/meds-export.js', 'cdhub/meds-register.js', 'cdhub/meds-rows.js', 'cdhub/photo-evidence.js', 'cdhub/soc-plan.js',
+  'cdhub/meds-export-ui.js', 'cdhub/meds-export.js', 'cdhub/meds-register.js', 'cdhub/meds-rows.js', 'cdhub/soc-plan.js',
   'cdhub/sop-records.js', 'cdhub/staff/lib/area-link.js', 'cdhub/staff/lib/area-temp-line.js',
   'cdhub/staff/lib/capacity.js', 'cdhub/staff/lib/date-words.js', 'cdhub/staff/lib/detail-head.js',
   'cdhub/staff/lib/diet.js', 'cdhub/staff/lib/display.js', 'cdhub/staff/lib/due.js', 'cdhub/staff/lib/file-name.js',

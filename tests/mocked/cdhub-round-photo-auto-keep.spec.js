@@ -33,6 +33,10 @@ async function open(page, guard, opts = {}) {
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
     if (b.action === 'link_add' && opts.hold) { await gate; if (opts.failHeld && sent.filter((x) => x.action === 'link_add').length === 1) { await route.abort('failed'); return; } }
     if (b.action === 'link_add' && opts.failLink && sent.filter((x) => x.action === 'link_add').length <= opts.failLink) { await route.abort('failed'); return; }
+    if (b.action === 'link_add' && opts.dupUndo && sent.filter((x) => x.action === 'link_add').length > 1) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'DUPLICATE', message: 'That link is already there.' }) });
+      return;
+    }
     if (b.action === 'file_add' && opts.holdFile && !sent.some((x, i) => x.action === 'file_add' && i < sent.length - 1)) await gate;
     const id = b.action === 'file_add' ? 'fil-' + sent.filter((x) => x.action === 'file_add').length : b.action === 'link_add' ? 'lnk-' + sent.length : b.action === 'link_end' ? 'lnk-1' : 'ar-1';
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id, at: '2026-11-11T09:00:00Z' } }) });
@@ -105,6 +109,36 @@ test('@regression a read photo is in the photo outbox before Save, so a save kep
   await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 11.3, max 13.2.');
   expect(await page.evaluate((a) => PQ.filter((j) => j.area === a && j.slot === 'am' && !j.fromId).length, area)).toBe(1);
   await expect(page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`)).toContainText('Photo waiting to send (kept on this device)');
+});
+
+// A link may end the day before it starts (never in force), so a photo removed on the day it was kept
+// shows on no day; Undo adds it again, and a DUPLICATE answer is a failure, never a success.
+test('@regression Remove photo ends the link the day before it was kept, and Undo puts it back; a DUPLICATE Undo is not put back', async ({ page, guard }) => {
+  const { sent } = await open(page, guard);
+  const area = await readAndSave(page);
+  const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+  await ctl.getByRole('button', { name: /Photo saved/ }).click();
+  const ov = page.getByRole('dialog', { name: 'Photo kept with the reading' });
+  await ov.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(ov.locator('[data-pe-msg]')).toContainText('Photo removed from the reading.');
+  expect(sent.find((b) => b.action === 'link_end').fields).toMatchObject({ to_date: '2026-11-10', reason: 'Photo removed from the reading' });
+  await expect(ctl).toContainText('Add photo');
+  await ov.getByRole('button', { name: 'Undo' }).click();
+  await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Photo put back.');
+  expect(sent.filter((b) => b.action === 'link_add').pop().fields).toMatchObject({ from_id: 'ar-1', role: 'evidence', to_id: 'fil-1', from_date: '2026-11-11' });
+  await expect(ctl).toContainText('\u2713 Photo saved');
+});
+
+test('@regression an Undo answered DUPLICATE says Not put back, never saved', async ({ page, guard }) => {
+  await open(page, guard, { dupUndo: true });
+  const area = await readAndSave(page);
+  const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
+  await ctl.getByRole('button', { name: /Photo saved/ }).click();
+  const ov = page.getByRole('dialog', { name: 'Photo kept with the reading' });
+  await ov.getByRole('button', { name: 'Remove photo' }).click();
+  await ov.getByRole('button', { name: 'Undo' }).click();
+  await expect(ov.locator('[data-pe-msg]')).toContainText('Not put back: That link is already there.');
+  await expect(ctl).toContainText('Add photo');
 });
 
 // Bugbot on #1501: a second picture chosen before the reading saved joined the reading too (two evidence photos for one

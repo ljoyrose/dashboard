@@ -184,6 +184,7 @@ span.miss{display:inline-block;border:1px solid var(--ljr-3);border-radius:var(-
 .rl .note,.irow .note{display:block;margin-top:2px}
 .evph{display:inline-block;vertical-align:middle;line-height:0}
 .evph img{width:40px;height:40px;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
+.evchg{width:40px;height:40px;box-sizing:border-box;border:1px dashed var(--line);border-radius:4px;font-size:9px;line-height:1.15;text-align:center;overflow:hidden;padding-top:8px}
 .oline{font-size:var(--fs-small);font-variant-numeric:tabular-nums;margin:0}
 .rep-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px}
 .rep-ctl label{font-size:var(--fs-small);color:var(--muted)}
@@ -496,7 +497,7 @@ async function loadAreaData(){
     REQ=await optionalCsv('BLD-requirement.csv');
     THERMOS=await optionalCsv('BLD-thermometer.csv');
     LINKS=await optionalCsv('BLD-area_link.csv');
-    EVID=evidenceMap(await optionalCsv('BLD-links.csv'),await optionalCsv('BLD-files.csv'));
+    EVID=evidenceMap(await optionalCsv('BLD-links.csv'),await optionalCsv('BLD-files.csv')); evChgLoad(EVID);
     await loadDogs();   /* the youngest dog picks an age row (puppies under 4 weeks are judged by their own row) */
     var rf=await findDriveFile('BLD-area_reading.csv');
     if(rf){
@@ -803,10 +804,39 @@ function evidenceMap(links,files){
   });
   return out;
 }
-function evThumb(label,id){
+/* Back from a Remove or Move in the viewer (pe.changed, this tab): that photo shows what happened, never the old photo as
+   current, until the records read here agree; read again every 20 s; after 1 minute it says Updating… */
+var EV_CHG={};
+function evChgLoad(map){ try{ EV_CHG=JSON.parse(sessionStorage.getItem('pe.changed')||'{}')||{}; }catch(x){ EV_CHG={}; }
+  Object.keys(EV_CHG).forEach(function(rid){ if(map[rid]!==EV_CHG[rid].f) delete EV_CHG[rid]; });
+  try{ sessionStorage.setItem('pe.changed',JSON.stringify(EV_CHG)); }catch(x){} }
+function evChgText(c){ return Date.now()-c.at>60000?'Updating\u2026':c.w==='moved'?'Photo moved':'Photo removed'; }
+window.evChangedAny=function(){ return Object.keys(EV_CHG).length>0; };
+window.evChanged=function(rid,id){ var c=rid&&EV_CHG[rid]; return c&&c.f===id?evChgText(c):''; };
+var EV_PAUSE=null;   /* hidden page: no reads; they go on when it is shown again */
+document.addEventListener('visibilitychange',function(){ if(!document.hidden&&EV_PAUSE!=null){ var n=EV_PAUSE; EV_PAUSE=null; evChgTick(n); } });
+function evChgTick(n){ if(!Object.keys(EV_CHG).length||n>30) return; setTimeout(async function(){
+  if(document.hidden){ EV_PAUSE=n; return; }
+  evChgLoad(evidenceMap(await optionalCsv('BLD-links.csv'),await optionalCsv('BLD-files.csv')));
+  document.querySelectorAll('[data-ev-chg]').forEach(function(b){ var c=EV_CHG[b.getAttribute('data-ev-chg')]; if(!c) b.remove(); else b.textContent=evChgText(c); });
+  evChgTick(n+1); },20000); }
+function evThumb(label,id,rid){
   if(!/^[A-Za-z0-9_\-]{10,}$/.test(String(id||''))) return '';
-  return ' <a class="evph" href="https://drive.google.com/file/d/'+esc(id)+'/view" target="_blank" rel="noopener" data-ev-photo="'+esc(id)+'" aria-label="'+esc(label)+' photo kept with the reading, opens the full photo"><img alt="'+esc(label)+' photo" width="40" height="40"></a>';
+  var cg=window.evChanged(rid,id); if(cg) return ' <span class="evph evchg" data-ev-chg="'+esc(rid)+'">'+cg+'</span>';
+  return ' <a class="evph" href="https://drive.google.com/file/d/'+esc(id)+'/view" target="_blank" rel="noopener" data-ev-photo="'+esc(id)+'"'+(rid?' data-rid="'+esc(rid)+'"':'')+' aria-label="'+esc(label)+' photo kept with the reading, opens the photo"><img alt="'+esc(label)+' photo" width="40" height="40"></a>';
 }
+/* A kept photo opens the hub's photo viewer (Remove, Move), in this tab; Close there comes back here.
+   The link itself stays the Drive copy, so print and the month report are unchanged; with a key held it opens Drive. */
+document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-rid]'); if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button) return;
+  e.preventDefault();
+  try{ sessionStorage.setItem('hist.back',JSON.stringify({v:CUR_VIEW,d:ROUND_DATE,ry:REP.y,rm:REP.m,y:window.scrollY,at:Date.now()})); }catch(x){}
+  location.href='./index.html#/round?photo='+encodeURIComponent(a.getAttribute('data-rid'))+'&from=history'; });
+/* Back from the viewer: the same tab, day, month and place on the page (it is drawn again, so the browser cannot) */
+function histBack(){ var b=null; try{ b=JSON.parse(sessionStorage.getItem('hist.back')||'null'); sessionStorage.removeItem('hist.back'); }catch(x){} if(!b||!(Date.now()-b.at<1800000)) return;   /* left some other way: not hours later */
+  if(b.d&&b.d!==ROUND_DATE) setRoundDate(b.d);
+  if(b.ry!=null&&(b.ry!==REP.y||b.rm!==REP.m)){ REP.y=b.ry; REP.m=b.rm; el('view-r').innerHTML=buildReport(); evLoad(el('view-r')); }
+  var t=document.querySelector('.tab[onclick*="\''+b.v+'\'"]'); if(t) setView(b.v,t);
+  requestAnimationFrame(function(){ window.scrollTo(0,b.y||0); }); }
 /* The thumbnails' bytes come through Drive with the signed-in token (the Shared Drive is private), once per photo. */
 var EV_URL={};
 function evLoad(root){
@@ -817,7 +847,7 @@ function evLoad(root){
     p.then(function(u){ img.src=u; }).catch(function(){ delete EV_URL[id]; img.replaceWith(document.createTextNode('Photo')); });
   });
 }
-function slotHtml(label,s){ var h=slotText(label,s); return h&&s.photo?h+evThumb(label,s.photo):h; }
+function slotHtml(label,s){ var h=slotText(label,s); return h&&s.photo?h+evThumb(label,s.photo,s.rid):h; }
 function slotText(label,s){
   if(s.k==='none') return '';
   if(s.k==='miss') return '<span class="warn miss">'+label+' missed</span>';
@@ -941,7 +971,7 @@ function repRoom(R,y,m){
     var spot=[r.am.spot,r.pm.spot].filter(Boolean).join(' / ');
     var note=[r.am.note?(r.pm.note?'AM: ':'')+r.am.note:'',r.pm.note?(r.am.note?'PM: ':'')+r.pm.note:''].filter(Boolean).join(' · ');
     var bad=repBad(r.am)||repBad(r.pm);
-    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d">'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+(r.am.photo?evThumb('AM',r.am.photo):'')+(r.pm.photo?evThumb('PM',r.pm.photo):'')+'</td><td>'+esc(note)+'</td></tr>';
+    return '<tr'+(bad?' class="warn rep-bad"':'')+'><td class="rep-d">'+esc(+r.day.slice(8,10)+' '+MONTHS[+r.day.slice(5,7)-1])+'</td><td>'+esc(repSlot(r.am))+'</td><td>'+esc(repSlot(r.pm))+'</td><td>'+esc(spot)+'</td><td>'+esc(r.limit)+'</td><td>'+esc(res)+(r.am.photo?evThumb('AM',r.am.photo,r.am.rid):'')+(r.pm.photo?evThumb('PM',r.pm.photo,r.pm.rid):'')+'</td><td>'+esc(note)+'</td></tr>';
   }).join('');
   return '<section class="rep-room" data-unit="'+esc(R.u)+'"><h3>'+esc(R.name)+'</h3>'
     +'<p class="rep-sum">'+R.read+' readings · lowest '+(R.lo===null?'–':dpIndoor(R.lo))+' °C · highest '+(R.hi===null?'–':dpIndoor(R.hi))+' °C · '
@@ -1260,6 +1290,7 @@ function renderPage(){
   /* #report (CD Hub's Temps report links, and the staff Temps address) opens the report straight away */
   evLoad(el('main'));
   if(/^#report\b/.test(location.hash||'')){ var t=el('tabReport'); if(t) setView('r',t); }
+  histBack(); evChgTick(0);
 }
 </script>
 <script src="temps-report.js"></script>
