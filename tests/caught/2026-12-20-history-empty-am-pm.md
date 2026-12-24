@@ -1,1 +1,0 @@
-| 20 Dec 2026 | Temperatures, The round table: a room empty all day showed one Empty cell stretched across AM and PM, so it read as AM empty with PM blank | playwright test in tests/mocked/history-day-words.spec.js: the table says empty under AM and PM for an empty room @regression |

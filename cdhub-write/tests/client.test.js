@@ -128,7 +128,7 @@ test('a network failure is honest and a retry reuses the same request id', async
   const a = await s.submit('area_reading', { area_id: 'area-t1', min_c: '21', max_c: '22' }, { requestId: 'r-fixed-0001' });
   assert.equal(a.code, 'NETWORK');
   assert.equal(a.kept, true);
-  assert.match(a.message, /kept on this phone/);
+  assert.match(a.message, /kept on this device/);
   assert.equal(a.requestId, 'r-fixed-0001');
   srv.state.fail = false;
   await s.submit('area_reading', { area_id: 'area-t1', min_c: '21', max_c: '22' }, { requestId: 'r-fixed-0001' });
@@ -726,7 +726,7 @@ domTest('location check: if the daily log is switched off the button says so and
   srv2.st.fail = true;
   restBtn(host).click();
   await new Promise((r) => setTimeout(r, 30));
-  assert.match(host.querySelector('.bs-sticky .bs-result').textContent, /kept on this phone/);
+  assert.match(host.querySelector('.bs-sticky .bs-result').textContent, /kept on this device/);
   assert.equal(restBtn(host).disabled, false);
   srv2.st.fail = false;
   restBtn(host).click();
@@ -1085,7 +1085,7 @@ test('outbox: no answer, busy or saving off keeps it; a refusal is listed as not
   const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null, busyPauseMs: 0 });
   s.setScriptUrl(GOOD_URL); s.setCode('ABC');
   const rs = await Promise.all(['r1', 'r2', 'r3', 'r4'].map((id) => s.act('link_end', { id })));
-  assert.equal(rs[0].kept, true); assert.match(rs[0].message, /kept on this phone/);
+  assert.equal(rs[0].kept, true); assert.match(rs[0].message, /kept on this device/);
   assert.equal(rs[1].kept, true);
   assert.equal(rs[2].kept, false); assert.equal(rs[2].message, 'Say which room.');
   assert.equal(s.outbox.count(), 2);

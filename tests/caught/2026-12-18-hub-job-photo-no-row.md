@@ -1,1 +1,0 @@
-| 18 Dec 2026 | A hub job photo whose save left the outbox with no row id and no recorded refusal was deleted | "@regression a job photo whose save is gone with no row and no recorded refusal is kept aside, never deleted" (tests/mocked/cdhub-job-photo-no-row.spec.js) |
