@@ -56,3 +56,34 @@ test('SOP job photos: the gallery shows the job\'s photos, newest first; + Photo
   await expect(again.locator('[data-done-photo]')).toHaveCount(0);   // no second photo offer
   expect(sent.filter((b) => b.table === 'check_log').length).toBeGreaterThan(0);
 });
+
+// an SOP card Record that waits for the owner's approval left its photos picked on the card
+// while the line said it was sent and waiting. The waiting record's id now goes to the photos, as Compliance Jobs already
+// did: they are kept and join the record once it is approved, and the picker empties.
+test('SOP job photos: a Record that waits for approval keeps its photos for the approved record and empties the picker @regression', async ({ page, guard }) => {
+  addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['t-chip,t,microchip_check,Microchip checked,dog,true,2020-01-01,,365,,,Microchip Audit']));
+  await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); localStorage.setItem('cdhub.sink.code', 'test-code-1'); } catch (e) { /* private */ } }, URL_);
+  const sent = [];
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
+    const one = (x, i) => ({ request_id: x.request_id, ok: true, result: { status: 'queued', id: 'clg-wait-' + sent.length + '-' + i, pending_id: 'pnd-' + sent.length, at: new Date().toISOString(), who: 'Test Staff' } });
+    const body = b.action === 'add_many' ? { ok: true, result: { items: b.items.map(one) } } : one(b, 0);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await HUBS.cdhub.open(page, guard);
+  await tabClick(page, '#nav button[data-go="sops"]');
+  await page.locator('[data-sop-open="Microchip Audit"]').click();
+  const box = page.locator('[data-sop-record="microchip_check"]');
+  await box.locator('input[data-ev-file="microchip_check"]').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: PNG }, { name: 'b.png', mimeType: 'image/png', buffer: PNG }]);
+  await expect(box.locator('[data-ev-pick="microchip_check"] [data-ev-rm]')).toHaveCount(2);
+  await box.locator('[data-sop-save="microchip_check"]').click();
+  const again = page.locator('[data-sop-record="microchip_check"]');
+  await expect(again.locator('[data-sop-msg] [data-ev-done]')).toContainText('2 photos kept on this phone');
+  await expect(again.locator('[data-sop-msg] [data-ev-done]')).toContainText('once the owner approves it');
+  await expect(again.locator('[data-ev-pick="microchip_check"] [data-ev-rm]')).toHaveCount(0);   // no longer left picked
+  const rows = sent.flatMap((b) => (b.action === 'add_many' ? b.items : [b])).filter((x) => x.table === 'check_log').length;
+  const waits = await page.evaluate(() => PQ.map((j) => (j.awaits || []).length));
+  expect(waits).toEqual([rows, rows]);                                                       // both photos wait for the waiting records
+  expect(rows).toBeGreaterThan(0);
+  expect(sent.filter((b) => b.action === 'file_add' || (b.items || []).some((x) => x.action === 'file_add'))).toHaveLength(0);
+});
