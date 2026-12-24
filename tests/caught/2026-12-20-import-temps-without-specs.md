@@ -1,1 +1,0 @@
-| 20 Dec 2026 | Choosing a temperatures file waited for the record-type rules, so a failed rules load stopped an import that only needs the local import scripts | "Import & export, one Choose a CSV file: a temperatures file is still checked when the record-type rules cannot load" (tests/mocked/cdhub-gaps-import.spec.js) |

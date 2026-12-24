@@ -304,6 +304,29 @@ function parseCSV(text){
   return rows.slice(1).map(function(r){var o={};hdr.forEach(function(h,i){o[h]=(r[i]||'').trim();});return o;});
 }
 
+/* ONE YEAR AT A TIME: the room temperatures file is parsed into rows only for the year on screen (and the day either side
+   of it); RD_YEARS notes every year that has a reading, for the year buttons. A year button for another year reads the
+   file again for that year. */
+var RD_YEAR=0, RD_YEARS={}, RD_FIRST='';
+function readingsYear(text,y){
+  text=String(text||'').replace(/\r/g,'');
+  var out=[],row=[],f='',q=false,head=null,ip=-1,it=-1,from=(y-1)+'-12-31',to=(y+1)+'-01-01',c,i;
+  RD_YEARS={}; RD_FIRST='';
+  function done(r){ if(!r.some(function(v){ return v.trim(); })) return;
+    if(!head){ head=r.map(function(h){ return h.trim(); }); ip=head.indexOf('period_start'); it=head.indexOf('taken_at'); return; }
+    var day=String((ip<0?'':(r[ip]||'').trim())||(it<0?'':(r[it]||'').trim())).slice(0,10), dated=/^\d{4}-\d\d-\d\d$/.test(day);
+    if(dated){ RD_YEARS[day.slice(0,4)]=1; if(!RD_FIRST||day<RD_FIRST) RD_FIRST=day; }
+    if(dated&&(day<from||day>to)) return;
+    var o={}; head.forEach(function(h,k){ o[h]=(r[k]||'').trim(); }); out.push(o); }
+  for(i=0;i<text.length;i++){c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+    else if(c==='"')q=true;
+    else if(c===','){row.push(f);f='';}
+    else if(c==='\n'){row.push(f.trimEnd());done(row);row=[];f='';}
+    else f+=c;}
+  if(f||row.length){row.push(f.trimEnd());done(row);}
+  return out;
+}
 function gget(url){
   return fetch(url,{headers:{'Authorization':'Bearer '+TOKEN}})
     .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();});
@@ -471,7 +494,7 @@ async function loadAreaData(){
     var rf=await findDriveFile('BLD-area_reading.csv');
     if(rf){
       var txt=await readDriveFile(rf);
-      var rows=parseCSV(txt);
+      var rows=readingsYear(txt,YEAR); RD_YEAR=YEAR; txt=null;
       AREA_HDR_BAD=(rows.length&&(!('area_id' in rows[0])||!('min_c' in rows[0])||!('max_c' in rows[0])))?'row 1 is not the heading row'
         :rows.some(function(r){ return r.id==='id'||r.area_id==='area_id'; })?'a heading row is also lower down':'';
       rows=rows.filter(function(r){ return r.id!=='id'&&r.area_id!=='area_id'; });
@@ -943,7 +966,7 @@ function buildReport(){
     +'</div>';
 }
 function repSet(month,unit){
-  if(month){ var p=month.split('-'); REP.y=+p[0]; REP.m=+p[1]; }
+  if(month){ var p=month.split('-'); REP.y=+p[0]; REP.m=+p[1]; if(REP.y!==RD_YEAR&&TOKEN){ if(unit) REP.u=unit; YEAR=REP.y; yearRead(REP.y); return; } }
   if(unit) REP.u=unit;
   el('view-r').innerHTML=buildReport(); evLoad(el('view-r'));
 }
@@ -992,6 +1015,7 @@ function missDownload(){
 }
 /* Save as PDF: the browser's print, with only the report on the page and its name as the file name. */
 function repPrint(){
+  if(YEAR_P){ var w=el('repSay'); if(w) w.textContent='Getting older readings\u2026'; YEAR_P.then(function(ok){ if(ok!==false) repPrint(); }); return; }
   var old=document.title;
   document.title='Room temperatures '+MONTHS[REP.m]+' '+REP.y+' '+(REP.u==='all'?'all rooms':unitName(REP.u));
   var say=el('repSay'); if(say) say.textContent='The print window is open: choose Save as PDF as the printer.';
@@ -1114,6 +1138,7 @@ function openMonth(m){
   var mc=document.querySelector('#view-a .mc[data-m="'+m+'"]'); if(mc&&mc.scrollIntoView) mc.scrollIntoView({block:'start'});
 }
 function setRoundDate(dateStr){
+  if(RD_YEAR&&+String(dateStr).slice(0,4)!==RD_YEAR&&TOKEN){ ROUND_DATE=dateStr; YEAR=+String(dateStr).slice(0,4); yearRead(YEAR); return; }   /* a day in another year: that year's readings first */
   ROUND_DATE=dateStr;
   var v=el('view-d');
   if(v){ v.innerHTML=buildRound(dateStr); evLoad(v); }
@@ -1131,7 +1156,7 @@ function setView(id,btn){
 }
 /* Year buttons: this year back to the first year with a reading (the owner 20 Nov 2026: past years must load), and always
    at least this year and the two before (as the page always offered). */
-function firstYear(){ var now=+TODAY_STR.slice(0,4), f=FIRST_DAY?+FIRST_DAY.slice(0,4):now; return Math.min(f,now-2); }
+function firstYear(){ var now=+TODAY_STR.slice(0,4), d=RD_FIRST||FIRST_DAY, f=d?+d.slice(0,4):now; return Math.min(f,now-2); }
 function yearButtons(){
   var now=+TODAY_STR.slice(0,4), first=firstYear(), h='';
   for(var y=now;y>=first;y--) h+='<button class="btn yr-btn'+(y===YEAR?' on':'')+'" data-yr="'+y+'" onclick="setYear('+y+')">'+y+'</button>';
@@ -1143,6 +1168,7 @@ function sameDayIn(y,iso){
   return out>TODAY_STR?TODAY_STR:out;
 }
 function setYear(y){
+  if(y!==RD_YEAR&&TOKEN){ YEAR=y; yearRead(y); return; }
   YEAR=y;
   document.querySelectorAll('.yr-btn').forEach(function(b){ b.classList.toggle('on',+b.dataset.yr===y); });
   el('view-a').innerHTML=buildHeatMap(y);
@@ -1154,6 +1180,22 @@ function setYear(y){
   if(REP.y!==null&&REP.y!==y){ var mm=ds(y,REP.m,1)>TODAY_STR?+TODAY_STR.slice(5,7)-1:REP.m; REP.y=y; REP.m=mm; var r=el('view-r'); if(r){ r.innerHTML=buildReport(); evLoad(r); } }
   closeDrill();
 }
+/* YEAR_P: the year read in progress; Save as PDF waits for it, so it never prints the year before */
+var YEAR_P=null;
+function yearRead(y){ var p=yearReadRun(y); YEAR_P=p; p.then(function(){ if(YEAR_P===p) YEAR_P=null; }); return p; }
+async function yearReadRun(y){
+  var v=el('main'); if(v){ var w=document.createElement('p'); w.className='mut'; w.setAttribute('role','status'); w.setAttribute('data-old-wait',''); w.textContent='Getting older readings\u2026'; v.insertBefore(w,v.firstChild); }
+  try{ await loadAreaData(); RD_YEAR=y; }
+  catch(e){ if(v){ var p=v.querySelector('[data-old-wait]'); if(p){ p.removeAttribute('data-old-wait'); p.setAttribute('data-old-fail',''); p.className=''; p.innerHTML='Older readings could not be read. <button class="btn" type="button" onclick="yearRead('+y+')">Try again</button>'; } } return false; }
+  if(YEAR!==y) return true;
+  if(ROUND_DATE&&+ROUND_DATE.slice(0,4)!==y) ROUND_DATE=sameDayIn(y,ROUND_DATE);
+  if(REP.y!==null&&REP.y!==y){ REP.m=ds(y,REP.m,1)>TODAY_STR?+TODAY_STR.slice(5,7)-1:REP.m; REP.y=y; }
+  var on=document.querySelector('.tab.on'), k=on&&(/setView\('(\w)'/.exec(on.getAttribute('onclick')||'')||[])[1];
+  renderPage(); if(k&&k!=='d'){ var t=[].filter.call(document.querySelectorAll('.tab'),function(b){ return (b.getAttribute('onclick')||'').indexOf("'"+k+"'")>=0; })[0]; if(t) setView(k,t); }
+  return true;
+}
+/* Print / PDF and the month report: that year's readings first (temps-report.js asks before it builds) */
+function historyYear(y){ if(y===RD_YEAR||!TOKEN) return Promise.resolve(true); YEAR=y; return yearRead(y); }
 function legend(){
   var sq=function(st){ return '<div class="leg-sq" style="'+st+'"></div>'; };
   return '<div class="legend">'

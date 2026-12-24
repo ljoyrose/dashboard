@@ -83,10 +83,10 @@ test('report: Save as PDF prints only the report, named for the month; the page 
   await open(page, guard);
   await pickMonth(page, '2025-10');
   await page.evaluate(() => { window.__printed = []; window.print = () => window.__printed.push({ title: document.title, cls: document.body.className }); });
-  await page.getByRole('button', { name: 'Save as PDF' }).click();
+  await page.getByRole('button', { name: 'Save as PDF' }).click();   // pressed at once: it waits for the year read
+  await expect(page.locator('#repSay')).toHaveText('The print window is open: choose Save as PDF as the printer.');
   const printed = await page.evaluate(() => window.__printed);
   expect(printed).toEqual([{ title: 'Room temperatures Nov 2025 all rooms', cls: expect.stringContaining('print-report') }]);
-  await expect(page.locator('#repSay')).toHaveText('The print window is open: choose Save as PDF as the printer.');
   // In print, only the report shows: no header, tabs, year buttons, month picker or bottom tabs.
   await page.evaluate(() => document.body.classList.add('print-report'));
   await page.emulateMedia({ media: 'print' });
@@ -96,6 +96,22 @@ test('report: Save as PDF prints only the report, named for the month; the page 
   if (process.env.REPORT_PDF) require('fs').writeFileSync(process.env.REPORT_PDF, pdf);
   expect(pdf.slice(0, 4).toString()).toBe('%PDF');
   expect(pdf.length).toBeGreaterThan(5000);
+});
+
+test('report: Save as PDF pressed while another year is still being read waits for it, then prints that year once, with its readings @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  const f = guard.world.files.find((x) => x.name === 'BLD-area_reading.csv');
+  let release; const held = new Promise((r) => { release = r; });
+  await page.route(new RegExp('/drive/v3/files/' + f.id + '\\?'), async (route) => { await held; await route.fallback(); });
+  await page.evaluate(() => { window.__printed = []; window.print = () => window.__printed.push({ title: document.title, rooms: document.querySelectorAll('#repOut .rep-room').length }); });
+  await pickMonth(page, '2025-10');
+  await page.getByRole('button', { name: 'Save as PDF' }).click();
+  await expect(page.locator('#repSay')).toHaveText('Getting older readings\u2026');
+  expect(await page.evaluate(() => window.__printed.length)).toBe(0);   // nothing printed before the year is read
+  release();
+  await expect(page.locator('#repSay')).toHaveText('The print window is open: choose Save as PDF as the printer.');
+  const printed = await page.evaluate(() => window.__printed);
+  expect(printed).toEqual([{ title: 'Room temperatures Nov 2025 all rooms', rooms: 2 }]);
 });
 
 test('report: #report opens it; the year buttons reach back to the first reading and move The round into that year', async ({ page, guard }) => {

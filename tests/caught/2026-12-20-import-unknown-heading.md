@@ -1,1 +1,0 @@
-| 20 Dec 2026 | A file whose heading matched no record type did not say which headings were expected, and asked for a record type before the file was chosen | "Import & export, one Choose a CSV file: a heading that matches no record type says what was expected" (tests/mocked/cdhub-gaps-import.spec.js) |

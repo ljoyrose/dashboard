@@ -1,1 +1,0 @@
-| 18 Dec 2026 | Undo looked at a hub photo before putting its refusal back, so it read as not joined (Bugbot on #1505) | "@regression Undo puts a refusal back before the photo is looked at again: it stays not sent" (tests/mocked/cdhub-job-photo-no-row.spec.js) |

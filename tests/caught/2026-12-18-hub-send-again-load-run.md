@@ -1,1 +1,0 @@
-| 18 Dec 2026 | Send again read the photo outbox before the photo run started by loading had finished, so a photo just loaded could be set aside meanwhile (Bugbot, PR 1507; guard, did not fail before) | "Send again waits for the photo run that loading starts" (tests/mocked/cdhub-send-again-photo.spec.js) |

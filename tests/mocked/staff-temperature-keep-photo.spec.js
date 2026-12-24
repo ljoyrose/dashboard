@@ -122,6 +122,25 @@ test('setting on: Choose photo reads MAX and MIN off the picture and keeps that 
   expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'rdg-1', role: 'evidence', to_id: 'fil-1' });
 });
 
+test('setting on: Save pressed while the chosen photo is still being read keeps the photo and the numbers as typed @regression', async ({ page }) => {
+  const sent = await setup(page, ON);
+  // a slow reader: each answer comes after 3 s, so Save is pressed before the photo has been read
+  await page.route('**/read-worker.js', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body:
+    "self.importScripts('reader.js'); self.onmessage = function (e) { var m = e.data; setTimeout(function () { self.postMessage({ id: m.id, r: self.BLDTempReader.readThermoGray(m.gray, m.W, m.H) }); }, 3000); };" }));
+  await page.goto('cdhub/staff/#m/temperature');
+  await page.locator('.cards .card').first().click();
+  await page.locator('.tg-row input[type=file]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+  await page.getByLabel('MAX').fill('18.5');
+  await page.getByLabel('MIN').fill('12.0');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('[data-photo-status]')).toHaveText('\u2713 Photo saved', { timeout: 15000 });
+  expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);
+  expect(sent[0].fields).toMatchObject({ max_c: '18.5', min_c: '12.0' });
+  expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'rdg-1', role: 'evidence', to_id: 'fil-1' });
+  await page.waitForTimeout(4000);   // the read answers after the save
+  expect(sent.map((b) => b.action)).toEqual(['add', 'file_add', 'link_add']);   // nothing sent again
+});
+
 test('setting on: a photo that cannot be read opens the boxes and is still kept with the typed reading', async ({ page }) => {
   const sent = await setup(page, ON);
   await page.goto('cdhub/staff/#m/temperature');

@@ -1,1 +1,0 @@
-| 19 Dec 2026 | Removing a write mark that could not be put made it read as never written, so a copy kept while the mark had lapsed could be taken as current (PR review of 1.5.103) | node test in cdhub-write/tests/first-save-fast.test.js: @regression a write mark that cannot be put is never removed, so a copy kept while the mark had lapsed is not taken as current |
