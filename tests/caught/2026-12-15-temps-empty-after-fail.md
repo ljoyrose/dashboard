@@ -1,1 +1,0 @@
-| 15 Dec 2026 | A refused temps or Empty save on The round replaced the slot's line with the error and the Empty button was gone until a redraw | "a refused temps or Empty save shows the error and keeps the Empty button, which then saves" (tests/mocked/job34-cdhub-views.spec.js) |

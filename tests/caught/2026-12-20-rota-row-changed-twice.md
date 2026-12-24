@@ -1,1 +1,0 @@
-| 20 Dec 2026 | Rota (review of #1548): two changes of the same rota or leave row were both kept, so one approval and one decline could stand together | a row can be changed once: a second change of the same row is refused, on both lists @regression (cdhub-write/tests/rota-tables.test.js) |

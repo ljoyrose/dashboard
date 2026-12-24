@@ -1,1 +1,0 @@
-| 17 Dec 2026 | Matches photo on a photo kept with a removed reading must first link it to the reading in force, or the inspector gates could never open | "@regression a photo kept with a reading a correction removed shows under the reading in force; Matches photo links it there first" (tests/mocked/cdhub-photo-review.spec.js) |

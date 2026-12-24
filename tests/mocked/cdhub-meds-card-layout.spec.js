@@ -21,6 +21,8 @@ function doses() {
   rows.push('d-fix,t,sub-x1,2026-07-01,Pretend wormer,2 tab,Oral,,,Staff A,,,d-old,wrong dose typed');   // amended
   rows.push('d-gone,t,sub-x1,2026-07-02,Pretend chew,1,Oral,,,Staff A,,,,');
   rows.push('d-rm,t,sub-x1,2026-07-02,Pretend chew,1,Oral,,,Staff A,,Entered twice,d-gone,');           // removed
+  rows.push('d-gone2,t,sub-x1,2026-07-03,Pretend paste,1,Oral,,,Staff A,,,,');
+  rows.push('d-rm2,t,sub-x1,2026-07-03,Pretend paste,1,Oral,,,Staff A,,No reason given,d-gone2,');     // removed with no reason picked
   return csv(HEAD, rows);
 }
 
@@ -82,7 +84,7 @@ test('medicines: search and the medicine filter cut the history down and open th
   await expect(meds.locator('[data-k="med-nomatch"]')).toBeVisible();
 });
 
-test('medicines: Amend saves a new row with corrects_id and why; Remove needs a reason and sends end_reason @regression @live', async ({ page, guard }) => {
+test('medicines: Amend saves a new row with corrects_id and why; Remove sends end_reason, No reason given when none is picked @regression @live', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard);
   const first = meds.locator('[data-k="med-month"]').nth(0).locator('.med-dose').first();
   await expect(first).toContainText('10 Nov 2026');
@@ -105,15 +107,19 @@ test('medicines: Amend saves a new row with corrects_id and why; Remove needs a 
   const second = meds.locator('[data-k="med-month"]').nth(0).locator('.med-dose').nth(1);
   await second.getByRole('button', { name: 'Remove' }).click();
   const rm = second.locator('form.med-change');
-  await rm.locator('button[type=submit]').click();   // no reason picked: not sent
-  expect(st.bodies.filter((b) => b.table === 'dispense').length).toBe(1);
-  await rm.locator('select[name=why]').selectOption('Entered twice');
-  await rm.locator('button[type=submit]').click();
+  await rm.locator('button[type=submit]').click();   // no reason picked: sent with the marker (reasons optional)
   await expect.poll(() => st.bodies.filter((b) => b.table === 'dispense').length).toBe(2);
   const r = st.bodies.filter((b) => b.table === 'dispense')[1];
   expect(r.fields.corrects_id).toBe('d11-9');
-  expect(r.fields.end_reason).toBe('Entered twice');
-  await expect(second.locator('[data-k="med-removed-now"]')).toContainText('Entered twice');
+  expect(r.fields.end_reason).toBe('No reason given');
+  await expect(second.locator('[data-k="med-removed-now"]')).toContainText('No reason given');
+
+  const third = meds.locator('[data-k="med-month"]').nth(0).locator('.med-dose').nth(2);
+  await third.getByRole('button', { name: 'Remove' }).click();
+  await third.locator('form.med-change select[name=why]').selectOption('Entered twice');
+  await third.locator('form.med-change button[type=submit]').click();
+  await expect.poll(() => st.bodies.filter((b) => b.table === 'dispense').length).toBe(3);
+  expect(st.bodies.filter((b) => b.table === 'dispense')[2].fields.end_reason).toBe('Entered twice');
 });
 
 test('medicines: the Add dose bar stays in view while scrolling a long history, and moves to the add form @regression', async ({ page, guard }) => {
@@ -126,4 +132,23 @@ test('medicines: the Add dose bar stays in view while scrolling a long history, 
   await bar.getByRole('button', { name: '+ Add dose' }).click();
   await expect(meds.locator('form.med-form input[name=product]')).toBeFocused();
   await expect(meds.locator('form.med-form')).toBeInViewport();
+});
+
+test('a Remove saved with no reason picked takes the dose off the card and lists it under Removed @regression', async ({ page, guard }) => {
+  const { st, meds } = await open(page, guard);
+  const dose = meds.locator('[data-k="med-month"]').nth(0).locator('.med-dose').first();
+  await expect(dose).toContainText('10 Nov 2026');
+  await dose.getByRole('button', { name: 'Remove' }).click();
+  await dose.locator('form.med-change button[type=submit]').click();   // nothing picked
+  await expect.poll(() => st.bodies.filter((b) => b.table === 'dispense').length).toBe(1);
+  // drawn again from the hub's copy: the marker keeps the Remove row a Remove
+  await page.evaluate(() => { build(); go('dogs/sub-x1', false); });
+  const card = page.locator('#rows article.dc details.meds');
+  if (!(await card.getAttribute('open'))) await card.locator('> summary').click();
+  await expect(card.locator('[data-k="med-month"]').nth(0).locator('.med-dose').first()).not.toContainText('10 Nov 2026');
+  const removed = card.locator('[data-k="med-removed"]');
+  await removed.locator('summary').click();
+  await expect(removed).toContainText('Removed: No reason given');
+  // a row saved by an older page with the marker reads the same
+  await expect(removed).toContainText('Pretend paste');
 });

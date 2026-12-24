@@ -1,1 +1,0 @@
-| 20 Dec 2026 | The temperature day panel listed every room twice (Rooms tiles, then the Indoors table); the owner chose the table, which must keep the tiles' photos | "day panel, one Indoors table" (tests/mocked/history-kept-photo.spec.js) |

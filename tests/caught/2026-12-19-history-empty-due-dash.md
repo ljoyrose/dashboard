@@ -1,1 +1,0 @@
-| 19 Dec 2026 | Temperature history day table showed the same dash for a reading not due yet and an empty room, so they looked alike | "the table says empty under AM and PM for an empty room and due for a reading not yet due" (tests/mocked/history-day-words.spec.js) |
