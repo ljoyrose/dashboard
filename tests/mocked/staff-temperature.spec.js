@@ -1,5 +1,5 @@
 // Temperature round on the staff page. Pretend rooms and thermometers; fake code and fake save address only.
-// the owner, 11 Nov 2026: a thermometer that ended on 11 Nov is not in the 12 Nov round, but an earlier reading for a
+// a thermometer that ended on 11 Nov is not in the 12 Nov round, but an earlier reading for a
 // day it was needed (10 Nov) can still be typed on 12 Nov, and is saved for that day.
 const { test, expect } = require('../support/test');
 
@@ -9,15 +9,15 @@ const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
 const ROLE = { v: 'OWNER' };   // the role a read reply reports (STAFF PR 443)
 const TABLES = {
-  area: [{ id: 'area-old', code: '3A.2/3', group_sort: '2' }, { id: 'area-new', code: '3A.1/2', group_sort: '2' }],
+  area: [{ id: 'area-old', code: 'Area 0', group_sort: '2' }, { id: 'area-new', code: 'Area 1', group_sort: '2' }],
   subject: [], occupancy: [], subject_status: [], check_type: [], check_log: [], area_capacity: [], area_access: [], litter: [], capacity_setting: [], qr_tag: [],
   temperature_band: [{ id: 'tb-1', band: 'Rest', age_from_days: '0', age_to_days: '', min_temp: '10', max_temp: '20' }],
   area_reading: [],
   thermometer: [
-    { id: 'thm-old', name: '3A.2/3', area_id: 'area-old' },
-    { id: 'thm-new', name: '3A.1/2', area_id: 'area-new' }
+    { id: 'thm-old', name: 'Area 0', area_id: 'area-old' },
+    { id: 'thm-new', name: 'Area 1', area_id: 'area-new' }
   ],
-  // the owner 11 Nov 2026, "A standard": when things are needed is need rows, never dates on the thing.
+  // when things are needed is need rows, never dates on the thing.
   requirement: [
     { id: 'req-1', need_type: 'reading.temperature', target_table: 'thermometer', target_id: 'thm-old', from_date: '2025-01-01', to_date: '2026-11-11' },
     { id: 'req-2', need_type: 'reading.temperature', target_table: 'thermometer', target_id: 'thm-new', from_date: '2026-11-12', to_date: '' },
@@ -58,12 +58,12 @@ test('a thermometer ended 11 Nov is not in the 12 Nov round; its 10 Nov reading 
   const sent = await setup(page);
   await page.goto('cdhub/staff/#m/temperature');
   const cards = page.locator('.cards .card .nm');
-  await expect(cards).toHaveText(['3A.1/2']);
+  await expect(cards).toHaveText(['Area 1']);
 
   await page.locator('.tg-row').getByRole('button', { name: 'Earlier', exact: true }).click();
   await page.getByLabel('Day').fill('2026-11-10');
   await page.getByLabel('Day').dispatchEvent('change');
-  await expect(cards).toHaveText(['3A.2/3 (retired 11 Nov 2026)']);
+  await expect(cards).toHaveText(['Area 0 (retired 11 Nov 2026)']);
   await cards.first().click();
   await expect(page.getByText('Earlier reading · 10 Nov 2026 AM')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Read with camera' })).toHaveCount(0);
@@ -71,11 +71,11 @@ test('a thermometer ended 11 Nov is not in the 12 Nov round; its 10 Nov reading 
   await page.getByLabel('MIN').fill('12.0');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ table: 'area_reading', fields: { area_id: 'area-old', max_c: '18.5', min_c: '12.0', period_start: '2026-11-10T00:00:00+00:00', read_method: 'photo' } });   // the owner 11 Nov: earlier readings are from photos
+  expect(sent[0]).toMatchObject({ table: 'area_reading', fields: { area_id: 'area-old', max_c: '18.5', min_c: '12.0', period_start: '2026-11-10T00:00:00+00:00', read_method: 'photo' } });   // earlier readings are from photos
   await expect(page.getByText('Now press CLR')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.locator('.cards .card .nm')).toHaveText(['✓ 3A.2/3 (retired 11 Nov 2026)']);
+  await expect(page.locator('.cards .card .nm')).toHaveText(['✓ Area 0 (retired 11 Nov 2026)']);
 });
 
 test('an earlier reading cannot be for now or later: that is the round', async ({ page }) => {
@@ -123,7 +123,7 @@ test('the owner 11 Nov: an earlier reading outside the limit asks "What was done
   expect(sent[0].fields).toMatchObject({ area_id: 'area-new', min_c: '8.5', period_start: '2026-11-12T00:00:00+00:00', mitigation_note: 'Heater on, rechecked at 12:00' });
 });
 
-// the owner 17 Nov 2026 ("says all temps are due but I definitely put them in"): the save script reads a reading's
+// the save script reads a reading's
 // period_start back as the cell shows it ("2026-11-12 00:00"), not as the page sent it; it must still count as done.
 test('a saved reading read back as "2026-11-12 00:00" shows as done, not Due', async ({ page }) => {
   const keep = TABLES.area_reading;
@@ -137,7 +137,7 @@ test('a saved reading read back as "2026-11-12 00:00" shows as done, not Due', a
   } finally { TABLES.area_reading = keep; }
 });
 
-// Room empty (the owner 11 Nov 2026): no dog present. A flag on the slot's reading; a reading is optional with it, and an
+// Room empty: no dog present. A flag on the slot's reading; a reading is optional with it, and an
 // outside reading in an empty room is never a non-compliance, so "What was done" is not asked.
 test('Room empty with no reading saves room_empty yes and no temperatures; no CLR step', async ({ page }) => {
   const sent = await setup(page);
@@ -226,7 +226,7 @@ test('year report: a breach saved with no note (a puppy bed spot outside its row
   } finally { TABLES.area_reading = []; }
 });
 
-// Links (the owner 12 Nov 2026): the year report for a new room includes the old room linked into it, each such row
+// Links: the year report for a new room includes the old room linked into it, each such row
 // marked "From <old room>"; the old room's own report is unchanged.
 test('year report: a new room includes readings from the old room linked into it, marked "From"', async ({ page }) => {
   TABLES.area_reading = [
@@ -243,7 +243,7 @@ test('year report: a new room includes readings from the old room linked into it
     await page.getByRole('button', { name: 'Open report' }).click();
     const rows = page.locator('.tg-tab').nth(1).locator('tbody tr');
     await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText('From 3A.2/3');
+    await expect(rows.first()).toContainText('From Area 0');
     await expect(rows.first()).toContainText('11.0');
     await expect(rows.nth(1)).not.toContainText('From');
   } finally { TABLES.area_reading = []; delete TABLES.area_link; }
@@ -305,7 +305,7 @@ test('Sensor CSV opens for an owner: room picker and file box; a sensor file is 
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sensor back-up import' })).toBeVisible();
   const room = page.getByLabel('Room');
-  await expect(room.locator('option')).toHaveText(['Choose the room', '3A.1/2']);   // rooms in use today, one choice each
+  await expect(room.locator('option')).toHaveText(['Choose the room', 'Area 1']);   // rooms in use today, one choice each
   await expect(room.locator('option').nth(1)).toHaveAttribute('value', 'area-new');   // a room id, so the save names a room
   await expect(page.getByLabel('Sensor name')).toBeVisible();
   await page.getByLabel('File to import').setInputFiles({ name: 'sample-sensor.csv', mimeType: 'text/csv',
@@ -419,7 +419,7 @@ test('a comma decimal is a point: 18,5 and 12,0 save as 18.5 and 12.0 (OV11 15 N
   expect(sent[0]).toMatchObject({ table: 'area_reading', fields: { max_c: '18.5', min_c: '12.0' } });
 });
 
-// The owner 2 Dec 2026: min is always on the left and max on the right, as on The round's room cards; the two boxes are
+// min is always on the left and max on the right, as on The round's room cards; the two boxes are
 // the same width side by side on a narrow phone and a wide screen.
 for (const width of [360, 860]) {
   test(`the typed reading puts MIN on the left and MAX on the right, the same width, at ${width}px @regression`, async ({ page }) => {

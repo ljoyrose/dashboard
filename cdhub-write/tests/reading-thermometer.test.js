@@ -1,6 +1,5 @@
 'use strict';
 /**
- * 11 Nov 2026, the owner: "each reading needs to be shown in the room but by name ... room H5/6 has 2 named thermometers".
  * area_reading.thermometer_id (optional, last column): a room with 2 thermometers takes 2 readings a slot; the
  * thermometer must be in the reading's room; blank keeps the old rule (one reading per room per slot).
  */
@@ -13,7 +12,7 @@ const NOW = Date.UTC(2026, 10, 12, 10, 0, 0);   // 12 Nov 2026
 const THM = ['id', 'tenant_id', 'name', 'area_id', 'made_at', 'made_by'];
 const env1 = () => {
   const env = standardEnv({ nowMs: NOW, props: { OWNER_EDIT_ENABLED: 'true' } });
-  env.addFile('BLD-thermometer.csv', [THM.join(','), `thm-a,${fx.TENANT},H5 left,area-t1,2026-11-01T09:00:00Z,o`, `thm-b,${fx.TENANT},H5 right,area-t1,2026-11-01T09:00:00Z,o`, `thm-c,${fx.TENANT},Other,area-t2,2026-11-01T09:00:00Z,o`].join('\r\n') + '\r\n');
+  env.addFile('BLD-thermometer.csv', [THM.join(','), `thm-a,${fx.TENANT},P1 left,area-t1,2026-11-01T09:00:00Z,o`, `thm-b,${fx.TENANT},P1 right,area-t1,2026-11-01T09:00:00Z,o`, `thm-c,${fx.TENANT},Other,area-t2,2026-11-01T09:00:00Z,o`].join('\r\n') + '\r\n');
   return env;
 };
 const send = (env, f, code) => save(env, req(env, { code: code || env.codes.staff, fields: Object.assign({ area_id: 'area-t1', min_c: '18.0', max_c: '22.0', period_start: '2026-11-12T08:00:00Z' }, f) }));
@@ -86,7 +85,7 @@ test('the page check (bld-save.js, both copies): thermometer_id optional, checke
 
 test('missingOn: a reading covers the thermometer it names; an unnamed one covers its room only when the room has one thermometer', () => {
   const T = require('../../cdhub/staff/lib/thermometer.js');
-  const rows = [{ id: 'thm-a', name: 'H5 left', area_id: 'h5' }, { id: 'thm-b', name: 'H5 right', area_id: 'h5' }, { id: 'thm-c', name: 'Hall', area_id: 'hall' }];
+  const rows = [{ id: 'thm-a', name: 'P1 left', area_id: 'h5' }, { id: 'thm-b', name: 'P1 right', area_id: 'h5' }, { id: 'thm-c', name: 'Hall', area_id: 'hall' }];
   const d = '2026-11-12', at = '2026-11-12T08:00:00Z';
   const miss = (readings) => T.missingOn(rows, readings, d, []).map((t) => t.id).sort();
   assert.deepEqual(miss([]), ['thm-a', 'thm-b', 'thm-c']);
