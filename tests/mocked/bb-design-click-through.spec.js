@@ -579,3 +579,16 @@ test.describe('Breed 7 row spacing and type at phone, tablet and desktop', () =>
     });
   }
 });
+
+test.describe('Breed Better hover outline follows the corner radius', () => {
+  test.use({ viewport: { width: 390, height: 900 } });
+  test('every fold heading on a dog score page has the house corner radius, so its hover outline is rounded', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-13T10:00:00Z'));
+    await page.goto('cdhub/#/breed/score.sub-test-dog-1');
+    await signIn(page);
+    await expect(root(page)).toContainText('Section A');
+    const radii = await page.evaluate(() => Array.from(document.querySelectorAll('#bbRoot summary')).filter((e) => e.getClientRects().length).map((e) => getComputedStyle(e).borderTopLeftRadius));
+    expect(radii.length).toBeGreaterThan(3);
+    expect(radii.filter((r) => parseFloat(r) === 0)).toEqual([]);
+  });
+});
