@@ -3470,5 +3470,33 @@
  {
   "title": "moving from one reading box to the next keeps the Sign in again box waiting @regression",
   "ref": 1644
+ },
+ {
+  "title": "a photo with no saved reading says Waiting for its reading, with no Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a photo waiting for a record to be approved says Waiting for approval, with no Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a photo being sent says Sending… on its row @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a refused photo says Not sent with the reason, and offers no Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a photo whose send got no answer shows no reason and offers Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "while the Sign in again box waits for typing to end, the outbox line says Sign in again to send, and it goes once the box shows @regression",
+  "ref": 1647
+ },
+ {
+  "title": "the Sign in again box sits in the visible part of the page and shows the last failed quiet renewal under Details for support @regression",
+  "ref": 1647
  }
 ]
