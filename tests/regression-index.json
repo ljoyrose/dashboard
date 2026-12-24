@@ -3380,6 +3380,46 @@
   "ref": 1636
  },
  {
+  "title": "a photo whose reading is not typed yet says which reading it waits for @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a saved amend closes the form: the numbers show once, then Saved, what changed and the reason, then Amend (${width}px) @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a number typed over a saved reading: the box shows the saved number again, and the line never says Not saved and Saved at once (${width}px) @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend after a number typed over a saved reading opens with that number, the saved reading beside it; max under min is refused at the Max box and nothing is sent @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend shows on every saved slot: one saved just now on this page, and while another slot's Amend form is open @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend tapped straight after typing over a saved box (no leaving the box first) opens the form @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a typed-over number put back to the saved one is withdrawn: Amend opens with the saved reading @regression",
+  "ref": 1622
+ },
+ {
+  "title": "an amendment kept on the device can still be closed, and the line keeps saying it is not sent yet @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a typed-over number put back while still in the box is not offered by Amend, and Amend opens only one form @regression",
+  "ref": 1622
+ },
+ {
+  "title": "going back into a box that only shows the saved number again does not withdraw the typed-over number @regression",
+  "ref": 1622
+ },
+ {
   "title": "a waiting photo whose thermometer is named like its room shows the room code once @regression",
   "ref": 1578
  },
