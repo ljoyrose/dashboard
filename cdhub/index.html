@@ -2565,6 +2565,7 @@ function needsToday(){
  tempBreaches().forEach(function(b){ out.push({title:b.code+' '+(b.dir==='below'?'below band':'above band')+' '+b.val+' \u00b0C \u2013 act or correct',
   sub:(b.slot==='am'?'AM':'PM')+' reading, '+dmy(b.day),date:b.day,tone:'late',kind:'record',go:'round',focus:{area:b.area,slot:b.slot,day:b.day}}); });
  if(LAZY.soc.ready()){ try{ BLDSocPlan.homeLines(socView()).forEach(function(x){ out.push(x); }); }catch(e){ console.warn('Socialisation lines:',e); } }
+ var pw=photosToApprove(); if(pw) out.push({title:plural(pw,'temperature photo')+' to approve',sub:'Compliance \u203a Temperature photos',go:'compliance/compPhotos',tone:'',kind:'record'});
  /* foundation: work record (an open item waiting on the owner). A medicine ask opens the dispense rows. */
  CD._medPref={};
  (CD.work||[]).filter(function(r){return r.status==='BLOCKED' && CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).forEach(function(r){
@@ -8034,6 +8035,22 @@ async function prTurnOn(){ var d=todayISO(), su=BLDPhotoReview.setUp(T['BLD-bree
   if(!(r&&r.ok&&r.result&&r.result.status==='saved')) return {ok:false,msg:sinkMsg(r||{})};
   (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push(Object.assign({id:r.result.id||''},f)); }
  return {ok:true}; }
+/* Temperature photos waiting for approval (To check), for Main, Today and Decide. The gate rules load once the later
+   tables have landed (never on the first open); then the lists and counts are worked out again and only Main's Needs you
+   card or Decide's list is drawn again in place, so nothing else on the page moves. */
+var PR_LOADING=0;
+function photosToApprove(){
+ if(!LAZY.pr.ready()){ if(!PR_LOADING&&LOAD.state==='ok'&&LOAD.later==='ok'){ PR_LOADING=1; var go1=function(){ BLDLazy.load(LAZY.pr.src).then(needsRefresh,function(){}); };
+   if(document.readyState==='complete') go1(); else addEventListener('load',go1,{once:true}); }   /* never part of the first load */
+  return 0; }
+ try{ return tpCtx().items.filter(function(x){ return x.state==='unchecked'; }).length; }catch(e){ return 0; } }
+function needsRefresh(){ if(LOAD.state!=='ok') return; CD._needs=null; navPatch();   /* a read that failed meanwhile: nothing to work out */
+ var el=SHOWN==='map'&&HOME_CARDS.needs&&HOME_CARDS.needs.draw&&document.querySelector('#main [data-home="needs"]');
+ if(el){ el.innerHTML=HOME_CARDS.needs.draw(); return; }
+ var d=SHOWN==='decide'&&document.getElementById('decideCard');
+ if(d){ var w=document.createElement('div'); w.innerHTML=pageDecide(); var nu=w.querySelector('#decideCard'); if(nu) d.replaceWith(nu); } }
+function compPhotoWaitHtml(){ var n=photosToApprove(); if(!n) return '';
+ return '<section class="card" id="compPhotoWait"><p><b>'+esc(plural(n,'temperature photo'))+' to approve</b> <button type="button" class="btn house-open" data-goto="#compPhotos">Show</button></p></section>'; }
 function prRedraw(){ var old=document.getElementById('compPhotos'); if(!old||!window.compPhotosHtml) return; var w=document.createElement('div'); w.innerHTML=compPhotosHtml(); var nu=w.firstChild; if(!nu) return; old.parentNode.replaceChild(nu,old); bindPhotoReview(); }
 function bindPhotoReview(){ if(window.BLDTempPhotos) BLDTempPhotos.bind(document.getElementById('compPhotos'),tpCtx); }
 function medsLib(){ return window.BLDMedsRegister?Promise.resolve(window.BLDMedsRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='meds-register.js'; s.onload=function(){ ok(window.BLDMedsRegister); }; s.onerror=no; document.head.appendChild(s); }); }

@@ -270,13 +270,37 @@ test('@regression #/compliance/compPhotos opens Temperature photos and brings it
 });
 
 // 17 Dec 2026 (OV13): photo-review.js loads with Compliance, not on the hub's first open (the first load may not grow).
-test('@regression photo-review.js is not fetched until Compliance opens, and Temperature photos still shows', async ({ page, guard }) => {
-  const got = [];
-  page.on('request', (r) => { if (/\/(photo-review|temp-photos)\.js(\?|$)/.test(r.url())) got.push(r.url()); });
+test('@regression photo-review.js is never part of the first load (it may follow it, for Main), and Temperature photos still shows', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   await page.waitForLoadState('load');
-  expect(got, 'not on first open').toEqual([]);
+  const t = await page.evaluate(() => { const nav = performance.getEntriesByType('navigation')[0];
+    return { load: nav.loadEventStart, got: performance.getEntriesByType('resource').filter((r) => /\/(photo-review|temp-photos)\.js(\?|$)/.test(r.name)).map((r) => r.startTime) }; });
+  for (const st of t.got) expect(st, 'fetched after the first load').toBeGreaterThanOrEqual(t.load);
   await page.evaluate(() => go('compliance'));
   await expect(page.locator('#compPhotos')).toBeVisible();
-  expect(got.length).toBe(2);
+});
+
+test('photos to approve: Compliance Needs you, Main and Decide each list them, and each opens Temperature photos', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard);
+  await expect(page.locator('#compPhotoWait')).toContainText('1 temperature photo to approve');
+  await page.locator('#compPhotoWait').getByRole('button', { name: 'Show' }).click();
+  await expect(box).toBeInViewport();
+  await page.evaluate(() => go('decide'));
+  const row = page.locator('#decideCard .mrow', { hasText: '1 temperature photo to approve' });
+  await expect(row).toContainText('Compliance › Temperature photos');
+  await page.evaluate(() => go('map'));
+  await expect(page.locator('[data-hub-main="cdhub"] .hm-needs')).toBeVisible();
+  const main = await page.evaluate(() => mainRows().filter((r) => /temperature photo/.test(r.text)));   // Main draws the first rows, then +N more
+  expect(main).toEqual([expect.objectContaining({ text: '1 temperature photo to approve', href: '#/compliance/compPhotos' })]);
+});
+
+test('photos to approve: Main lists them on a fresh load, before Compliance is opened', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard);
+  await expect(box).toBeVisible();
+  await page.evaluate(() => go('map'));
+  await expect(page).toHaveURL(/#\/map$/);
+  await page.reload();                                                               // opens on Main: Compliance is never drawn
+  await expect(page.locator('[data-hub-main="cdhub"]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => mainRows().map((r) => r.text)), { timeout: 15000 }).toContain('1 temperature photo to approve');
+  await expect(page.locator('#compPhotos')).toHaveCount(0);
 });
