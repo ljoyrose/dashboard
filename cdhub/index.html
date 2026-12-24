@@ -1400,7 +1400,13 @@ function onCdError(e){ var t=(e&&e.type)||'';
   LOAD.err=t==='popup_failed_to_open'?'The browser blocked the sign-in window. Allow pop-ups for this page and try again.':t==='popup_closed'?'The sign-in window was closed before it finished.':'Sign-in did not complete.';
   if(LOAD.state!=='ok') LOAD.state='signin'; render();
 }
-function onCdSilentFail(hadExpired){
+/* the last quiet renewal that failed, for Details for support: when, why, and installed app or browser tab */
+var RENEW_FAIL_KEY='cdhub.renew.fail';
+function renewFailNote(why){ try{ localStorage.setItem(RENEW_FAIL_KEY,JSON.stringify({at:new Date().toISOString(),why:String(why||''),app:!!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)})); }catch(e){} }
+function renewFailText(){ var r; try{ r=JSON.parse(localStorage.getItem(RENEW_FAIL_KEY)||'null'); }catch(e){ r=null; } if(!r||!r.at) return '';
+ return 'Quiet sign-in renewal failed at '+hhmmOf(r.at)+': '+(r.why||'no reason given')+' ('+(r.app?'installed app':'browser tab')+').'; }
+function onCdSilentFail(hadExpired,why){
+ renewFailNote(why);
   if(hubRenewing){ hubRenewing=false; hubBoxDraw(); if(TOKEN&&Date.now()>=TOKEN_EXP) hubLockSignedOut(); return; }   /* before the hour is up the screen stays; once it is up, nothing shows (2 Dec 2026) */
   if(TOKEN&&Date.now()<TOKEN_EXP) return;
   if(!hadExpired) return;
@@ -6911,7 +6917,7 @@ function hubBoxDraw(){
  /* R4: why it waits, from the last answer for each entry (plain words, each once) */
  var whys=[]; fresh.forEach(function(x){ var w=x.why==='busy'&&stopWhy==='busy'?'Busy '+HUB_BUSY_STOP+' times: stopped trying':HUB_WHY_WORDS[x.why]; if(w&&whys.indexOf(w)<0) whys.push(w); });
  /* Hide (4 Dec 2026): the box as its chip for this visit, still sending; it opens when there is something to do */
- var pqN=pqLive().length, act=signIn||rf.length>0||!!hubAsk;
+ var pqN=pqLive().length, act=signIn||rf.length>0||!!hubAsk||!!hubOwnerSignInAsk.later;
  var hid=!hubStop&&!act&&hubHidden(), chip=(hubStop&&!hubChipOpen||hid)&&(items.length>0||rf.length>0);
  if(chip){ box.innerHTML='<div class="hob-row"><button type="button" class="hob-chip" data-outbox-chip aria-expanded="false" title="Show what is kept">'+esc(hid?items.length+' waiting \u00b7 '+(fresh.length?'sending':'not confirmed'):hubChipText(items,rf.length,pqN)+' \u00b7 paused')+'</button></div>';
   box.hidden=false; box.classList.add('hob-small'); hubBoxSpace(box); return; }
@@ -6922,6 +6928,7 @@ function hubBoxDraw(){
   +(whys.length?'<span class="mut" data-outbox-why-waits>'+esc(whys.join(' \u00b7 '))+'</span>':'')
   +(fresh.length?'<button type="button" class="btn" data-outbox-send>'+(hubFlushing&&!hubStop?'Sending…':'Send now')+'</button>':'')
   +(hubStop?'<button type="button" class="btn quiet" data-outbox-chip-close>Hide</button>':'<button type="button" class="btn quiet" data-outbox-stop>Stop sending</button>')+'</div>';
+ if(hubOwnerSignInAsk.later) h+='<div class="hob-row"><span data-outbox-signin-later>Sign in again to send.</span></div>';
  if(SINK_URL_STALE) h+='<div class="hob-row"><span data-outbox-url-fixed>This device had an old save address. Saves now go to the address in Drive; anything waiting goes there too.</span></div>';
  if(hubCodeWho&&hubCodeWhy==='refused') h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in was not accepted as the owner. Sign out and in again, or tell the owner.</span></div>';
  else if(hubCodeWho&&hubSignInEnded()) h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in has ended. Sign in again to save as yourself.</span></div>';
@@ -7022,15 +7029,19 @@ var HUB_OWNER_ASK=null;
 function hubOwnerAskClose(){ if(HUB_OWNER_ASK){ HUB_OWNER_ASK.remove(); HUB_OWNER_ASK=null; } }   /* signed in again (by the button or quietly): the box goes */
 function hubOwnerSignInAsk(){
  if(HUB_OWNER_ASK||sinkGoogle()||!document.body) return;
- if(typing()){ if(!hubOwnerSignInAsk.later){ hubOwnerSignInAsk.later=1; document.addEventListener('focusout',function(){ setTimeout(function(){ hubOwnerSignInAsk.later=0; hubOwnerSignInAsk(); },300); },{once:true}); } return; }   /* never over a box being typed in */
+ if(typing()){ if(!hubOwnerSignInAsk.later){ hubOwnerSignInAsk.later=1; hubBoxDraw(); document.addEventListener('focusout',function(){ setTimeout(function(){ hubOwnerSignInAsk.later=0; hubOwnerSignInAsk(); hubBoxDraw(); },300); },{once:true}); } return; }   /* never over a box being typed in */
  var box=document.createElement('div'); HUB_OWNER_ASK=box;
  box.className='pcrop'; box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true'); box.setAttribute('aria-labelledby','ownerSignInT'); box.setAttribute('data-owner-signin','1');
  box.innerHTML='<div class="pcrop-in"><h3 id="ownerSignInT">Sign in again</h3>'
   +'<p class="mut">Your Google sign-in has ended. What you saved is kept on this device and goes as you once you sign in. Do not type it again.</p>'
   +'<div class="pcrop-btns"><button type="button" class="btn" data-owner-code>Use a staff code</button><span class="pcrop-gap"></span>'
-  +'<button type="button" class="btn yes" data-owner-signin-go>Sign in again</button></div></div>';
+  +'<button type="button" class="btn yes" data-owner-signin-go>Sign in again</button></div>'
+  +(renewFailText()?'<details data-owner-signin-why><summary>Details for support</summary><p class="mut">'+esc(renewFailText())+'</p></details>':'')+'</div>';
  document.body.appendChild(box);
- function close(){ if(HUB_OWNER_ASK===box) HUB_OWNER_ASK=null; box.remove(); }
+ var vv=window.visualViewport;
+ function fit(){ if(!vv) return; box.style.top=vv.offsetTop+'px'; box.style.height=vv.height+'px'; box.style.bottom='auto'; }   /* the card stays in the part of the page not under the keyboard */
+ fit(); if(vv){ vv.addEventListener('resize',fit); vv.addEventListener('scroll',fit); }
+ function close(){ if(HUB_OWNER_ASK===box) HUB_OWNER_ASK=null; if(vv){ vv.removeEventListener('resize',fit); vv.removeEventListener('scroll',fit); } box.remove(); }
  box.querySelector('[data-owner-signin-go]').addEventListener('click',function(){ close(); signIn(); });
  box.querySelector('[data-owner-code]').addEventListener('click',function(){ close(); askStaffCode(true).then(function(c){ if(c){ hubStop=false; hubFlush({ask:true}); } }); });
  var b=box.querySelector('[data-owner-signin-go]'); if(b) b.focus();
