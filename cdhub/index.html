@@ -6870,11 +6870,16 @@ function hubSpan(items){
 }
 /* PHOTOS WAITING SHOW IN THE OUTBOX LINE (2 Dec 2026): a photo kept on this phone (the photo outbox) counts there too, so
    nobody clears the phone or leaves thinking all is sent. A photo whose reading is not typed yet says so. */
+/* why a waiting photo is not sending now; '' when a send can be tried */
+function pqWhy(j){ if(PQ_SENDING[j.id]) return 'Sending\u2026'; if((j.awaits||[]).length) return 'Waiting for approval';
+ if((j.rids||[]).length) return 'Waiting for its reading';
+ if((j.fromTable||'area_reading')==='area_reading'&&!j.fromId){ try{ if(!pqSaved(j)) return 'Waiting for its reading'; }catch(e){ return 'Waiting for its reading'; } }
+ return j.err?'Not sent: '+j.err:''; }
 function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !pqSaved(j); }catch(e){ return true; } }).length, n=q.length;
  return '<div class="hob-row"><span data-outbox-photos="'+n+'"'+(need?' data-outbox-photos-need="'+need+'"':'')+'>'+n+' photo'+(n>1?'s':'')+' waiting'
   +(need===n?': type '+(n>1?'their readings':'its reading')+' on the Round to send '+(n>1?'them':'it')+'.':need?' to send ('+need+' need'+(need>1?'':'s')+' '+(need>1?'their readings':'its reading')+' typed on the Round).':' to send.')
-  +(q.every(function(j){ return j.mem===false; })?' Kept on this device.':'')+'</span>'+(n>need?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'
+  +(q.every(function(j){ return j.mem===false; })?' Kept on this device.':'')+'</span>'+(q.some(function(j){ return !pqWhy(j); })?'<button type="button" class="btn" data-outbox-photos-send>'+(PQ_BUSY?'Sending…':'Send now')+'</button>':'')+'</div>'
   +(window.BLDOutboxPhotos?BLDOutboxPhotos.rows(q):(BLDLazy.load(['outbox-photos.js']).then(hubBoxDraw,function(){}),'')); }   /* 17 Dec: one row each, with a way to it and out of it */
 /* A photo read before its reading was typed joins its own day, room, slot and thermometer's saved reading, never another's. */
 function pqRows(){ var rows=T['BLD-area_reading.csv']||[]; return window.BLDAreaTempLine&&BLDAreaTempLine.inForce?BLDAreaTempLine.inForce(rows):rows; }   /* a corrected reading is replaced */
