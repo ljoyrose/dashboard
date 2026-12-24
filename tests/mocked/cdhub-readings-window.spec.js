@@ -2,6 +2,7 @@
 // Invented rows only; pretend Drive.
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
+const { compOpen } = require('../support/tabs');
 
 const H = 'id,tenant_id,area_id,reading_type,min_c,max_c,spot_c,precision_dp,period_start,taken_at,taken_by,device_id,reset_after_reading,applied_limit_id,in_range,compliant,mitigation_required,corrects_id,mitigation_note';
 const dayAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
@@ -71,6 +72,7 @@ test('the data checks cover the window; Check all years reads older rows and che
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   expect(await page.evaluate(() => CD.tempSwaps.map((x) => x.id))).toEqual([]);   // the swapped reading is 500 days old
   await page.evaluate(() => go('compliance'));
+  await compOpen(page, 'checksCard');   // its sections sit on Compliance tabs
   const b = page.locator('[data-old-all]').first();
   await expect(b).toHaveText('Check all years');
   await b.click();

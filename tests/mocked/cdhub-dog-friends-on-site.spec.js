@@ -29,8 +29,8 @@ test('BFFs / Frienemies: Choose a dog offers only dogs on site today, never the 
   await page.evaluate(() => go('dogs/sub-h1'));
   const sec = page.locator('details[data-k="friends"][data-dog="sub-h1"]');
   await sec.locator('> summary').click();
-  const offered = await sec.locator('[data-friend-pick] option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean));
-  expect(offered).toEqual(['sub-h2']);                                       // on site; not itself, not gone, sold or collected
+  await expect.poll(() => sec.locator('[data-friend-pick] option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean)))   // the list fills once friends.js is in
+    .toEqual(['sub-h2']);                                                   // on site; not itself, not gone, sold or collected
   await expect(sec.locator('[data-friend-pick] option[value="sub-h2"]')).toHaveText(LONG);
   await expect(sec.locator('[data-friend-kind="bff"]')).toContainText('Dog Gone');   // recorded before: still shown
 });

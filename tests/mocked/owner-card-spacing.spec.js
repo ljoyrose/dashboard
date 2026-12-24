@@ -11,6 +11,7 @@ test('owner page: .mcard pads 12px and the Compliance card gap is 12px, at 1280p
     await page.setViewportSize({ width, height: 900 });
     await go(page, 'today');
     await go(page, 'compliance');
+    await page.locator('[data-ctab="rec"]').click();                                // Data checks and Room temperatures: Records
     const a = page.locator('#checksCard'), b = page.locator('#compTemps');
     await expect(a).toBeVisible();
     await expect(b).toBeVisible();

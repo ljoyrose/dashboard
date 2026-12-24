@@ -1,6 +1,6 @@
 // Daily records calendars on Compliance (the owner 17 Nov 2026: "make a calendar view which will help the user, simple to use
 // and log all done so staff or user say done then it shows as green"). Invented rows only.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 const { londonDay, londonToday } = require('../support/london-day');
 
@@ -30,6 +30,7 @@ test('Compliance opens with a calendar per daily job; yesterday done is green; D
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const cal = page.locator('#jobCals');
   await expect(cal).toBeVisible();
   await expect(cal.locator('.jcal')).toHaveCount(2);
@@ -65,6 +66,7 @@ test('one done entry marks a multi-per-day day done, including a past day', asyn
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const cal = page.locator('#jobCals');
   const bowls = cal.locator('[data-jcal="food_bowls"]');
   const water = cal.locator('[data-jcal="water_bowls"]');
@@ -104,6 +106,7 @@ test('tapping a day on a calendar opens who and when, and its diary photo; tappi
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   if (yest.slice(0, 7) !== london(new Date()).slice(0, 7)) await page.locator('#jobCals [data-jcal-month]').first().click();
   const day = page.locator(`[data-jcal="food_bowls"] [data-jcal-day="${yest}"]`);
   await expect(day).toHaveClass(/\bph\b/);
@@ -126,6 +129,7 @@ test('Import: a chosen file is checked row by row; Import saves only the ready r
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.locator('[data-ctab="jobs"]').click();   // the Jobs tab
   await page.locator('[data-jcal-import]').click();
   await expect(page.locator('[data-jcal-template]')).toHaveAttribute('href', /^data:text\/csv/);
   const file = `date,job,outcome,note\n${d1},Pretend bowls washed,done,\n${d2},food_bowls,,from paper\n${d2},Nothing here,done,\n2999-01-01,food_bowls,done,\n`;
@@ -152,6 +156,7 @@ test('Import: Cancel clears the file with nothing saved; Stop during an import l
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.locator('[data-ctab="jobs"]').click();   // the Jobs tab
   await page.locator('[data-jcal-import]').click();
   const file = `Csv,,,\ndate,job,outcome,note\n${day(2)},food_bowls,done,\n${day(3)},food_bowls,done,\n${day(4)},food_bowls,done,\n`;
   await page.locator('[data-jcal-file]').setInputFiles({ name: 'records.csv', mimeType: 'text/csv', buffer: Buffer.from(file) });
@@ -181,6 +186,7 @@ test('daily records: done, part done and missed look different (not by colour al
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const key = page.locator('#jobCals .jcal-key');
   await expect(key.locator('[data-jcal-legend]')).toHaveCount(3);
   await expect(key).toContainText('done');
@@ -226,6 +232,7 @@ test('copied water bowls ticks show on the calendar and new saves use the origin
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const cal = page.locator('#jobCals');
   await expect(cal.locator('[data-jcal="bedding"]')).toBeVisible();
   await expect(cal.locator('[data-jcal="toys"]')).toBeVisible();
@@ -298,6 +305,7 @@ test('Done today on Compliance offers a photo; a chosen one is kept and linked t
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.locator('[data-ctab="jobs"]').click();   // the Jobs tab
   await page.evaluate(() => { window.__sent = []; window.sinkSend = async (b) => { window.__sent.push(b);
     const id = b.action === 'file_add' ? 'fil-1' : b.action === 'link_add' ? 'lnk-1' : 'chk-1';
     return { ok: true, result: { status: 'saved', id, ids: b.action === 'add_site' ? ['chk-1'] : undefined, at: new Date().toISOString(), who: 'Pretend Owner' } }; }; });
@@ -326,6 +334,7 @@ test('Import: a large daily records file shows a short preview and says how many
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.locator('[data-ctab="jobs"]').click();   // the Jobs tab
   await page.locator('[data-jcal-import]').click();
   const lines = ['date,job,outcome,note'];
   for (let n = 2; n < 302; n++) { lines.push(`${day(n)},food_bowls,done,`); lines.push(`${day(n)},bedding,done,`); }
@@ -354,6 +363,7 @@ test('Import never holds today up: a tap goes while an imported day is still sav
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await page.locator('[data-ctab="jobs"]').click();   // the Jobs tab
   await page.locator('[data-jcal-import]').click();
   const file = `Csv,,,\ndate,job,outcome,note\n${day(2)},food_bowls,done,\n${day(3)},food_bowls,done,\n`;
   await page.locator('[data-jcal-file]').setInputFiles({ name: 'records.csv', mimeType: 'text/csv', buffer: Buffer.from(file) });
@@ -389,6 +399,7 @@ test('Done today: an already-in-the-records answer ticks today like a save, not 
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const bowls = page.locator('#jobCals [data-jcal="food_bowls"]');
   await expect(bowls.locator(`[data-day="${today}"]`)).toHaveClass(/\bdue\b/);
   await page.evaluate(() => { window.sinkSend = async () => ({ ok: false, code: 'DUPLICATE', message: 'Already in the records.' }); });

@@ -1,6 +1,6 @@
 // Select all under a job's dog list (owner 4 Dec 2026: on a 6-weekly job "Select all" ticked nothing, because no dog was
 // due). It ticks every dog shown, due or not, and says how many were not due yet. Invented dogs and job only.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, IDS, HUBS } = require('../fixtures/job34/load');
 
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
@@ -26,6 +26,7 @@ test('Select all on a 6-weekly dog job ticks every dog, due or not, and says how
   ]));
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const job = page.locator('#compJobs [data-job="mini_groom"]');
   await job.getByRole('button', { name: 'Done: Pretend mini groom' }).click();
   const pick = job.locator('[data-job-pick="mini_groom"]');
