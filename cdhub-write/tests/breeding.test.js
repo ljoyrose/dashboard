@@ -82,9 +82,7 @@ test('breeding rules: a same-day change is a new row that wins; the same value a
   assert.equal(D.ruleValue(recs(env), 'link_kind.enrolled_in.inherit_at_birth', '2026-12-04'), 'none', 'the later row wins on the tie');
 });
 
-// A CHANGE BACK THE SAME DAY: 90, then 180, then 90 again on one day. The third save
-// was answered as a repeat of the first (saved, nothing written), so 180 stayed in force while the page said Saved at 90.
-// Now it is a new row and wins; a fourth 90 is a repeat of the newest row.
+// A change back to an earlier value the same day is a new row and wins; the same value again is a repeat of the newest row.
 test('breeding rules: a change back to an earlier value the same day is a new row that wins @regression', () => {
   const env = env0();
   const D = require('../records/due.js');
