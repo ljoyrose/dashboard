@@ -66,5 +66,5 @@ test('the Sign in again box sits in the visible part of the page and shows the l
   expect(fit.top).toBe(fit.vt);
   expect(fit.h).toBe(fit.vh);
   await box.locator('summary').click();
-  await expect(box.locator('[data-owner-signin-why] p')).toHaveText(/^Quiet sign-in renewal failed at \d{1,2}:\d{2} (AM|PM): popup_failed_to_open \(browser tab\)\.$/);
+  await expect(box.locator('[data-owner-signin-why] p')).toHaveText(/^Quiet sign-in renewal failed at \d{1,2}:\d{2} (AM|PM): popup_failed_to_open \(browser tab\)$/);
 });
