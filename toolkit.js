@@ -374,7 +374,7 @@
   if (root.navigator && 'serviceWorker' in root.navigator && root.isSecureContext) {
     // CD Hub: once installed and online, the service worker also keeps its first-use files, so every page opens offline
     var swWarm = function (reg) { var c = root.navigator.connection;
-      if (/\/cdhub\//.test(root.location.pathname) && root.navigator.onLine && !(c && c.saveData) && reg && reg.active) reg.active.postMessage('warm'); };
+      if (/\/cdhub\//.test(root.location.pathname) && root.navigator.onLine && !(c && (c.saveData || /^(slow-)?2g$/.test(c.effectiveType))) && reg && reg.active) reg.active.postMessage('warm'); };
     var swGo = function () { root.navigator.serviceWorker.register(SITE + 'sw.js').then(function () { return root.navigator.serviceWorker.ready; }).then(swWarm).catch(function () { /* install is optional */ }); };
     root.addEventListener('load', function () { if (root.requestIdleCallback) root.requestIdleCallback(swGo, { timeout: 15000 }); else root.setTimeout(swGo, 3000); });
   }

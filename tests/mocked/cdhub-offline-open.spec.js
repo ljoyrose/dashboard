@@ -36,16 +36,18 @@ test('after one visit online, every CD Hub page opens with no signal @regression
   expect(bad).toEqual([]);
 });
 
-test('with Data Saver on, the first-use files are not fetched ahead @regression', async ({ page, guard }) => {
-  await page.addInitScript(() => { Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }); });
-  await HUBS.cdhub.open(page, guard);
-  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.waitForTimeout(3000);
-  const k = await kept(page);
-  expect(k).toContain('cdhub/index.html');
-  expect(k).not.toContain('enquiries/core.js');
-});
+for (const [name, conn] of [['Data Saver on', { saveData: true }], ['a 2g signal', { effectiveType: '2g' }], ['a slow-2g signal', { effectiveType: 'slow-2g' }]]) {
+  test('with ' + name + ', the first-use files are not fetched ahead @regression', async ({ page, guard }) => {
+    await page.addInitScript((v) => { Object.defineProperty(navigator, 'connection', { value: v, configurable: true }); }, conn);
+    await HUBS.cdhub.open(page, guard);
+    await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForTimeout(3000);
+    const k = await kept(page);
+    expect(k).toContain('cdhub/index.html');
+    expect(k).not.toContain('enquiries/core.js');
+  });
+}
 
 test('another hub never asks for CD Hub\'s first-use files @regression', async ({ page }) => {
   await page.goto('money/');
