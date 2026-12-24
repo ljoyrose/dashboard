@@ -159,7 +159,7 @@
           if (kind === 'silent') {
             var ok = resp && !resp.error && google.accounts.oauth2.hasGrantedAllScopes(resp, opts.scope);
             if (!ok) {
-              if (opts.onSilentFail) opts.onSilentFail(hadExpired);
+              if (opts.onSilentFail) opts.onSilentFail(hadExpired, (resp && resp.error) || 'no token');
               return;
             }
           }
@@ -168,7 +168,7 @@
         error_callback: function (e) {
           var kind = queue.shift() || 'interactive';
           if (kind === 'silent') {
-            if (opts.onSilentFail) opts.onSilentFail(hadExpired);
+            if (opts.onSilentFail) opts.onSilentFail(hadExpired, (e && e.type) || 'error');
             return;
           }
           if (opts.onError) opts.onError(e || {});

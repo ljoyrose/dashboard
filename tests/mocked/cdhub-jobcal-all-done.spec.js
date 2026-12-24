@@ -2,7 +2,7 @@
 // One button above the calendars marks every job not yet done today in ONE list save: a whole-site job as one item, a
 // per-dog job as one item per dog. A job that needs a note stays a single tick and is named in the confirm line. On a
 // failed save nothing shows as done and the outbox keeps every item. Invented rows only; pretend save script.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 const { londonToday } = require('../support/london-day');
 const { SINK } = require('../support/dog-photo-world');
@@ -34,6 +34,7 @@ async function open(page, guard, answer) {
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   await expect(page.locator('#jobCals')).toBeVisible();
   return sent;
 }
@@ -83,7 +84,7 @@ test('Daily records: when All done today cannot be sent, nothing shows as done a
   expect(kept.sort()).toEqual(sent[0].items.map((x) => x.request_id).sort());
 });
 
-test('All done today leaves out a dog already wormed today on the dog card: a parasite dose counts for the parasites job (3 Dec 2026) @regression', async ({ page, guard }) => {
+test('All done today leaves out a dog already wormed today on the dog card: a parasite dose counts for the parasites job @regression', async ({ page, guard }) => {
   await open(page, guard);
   const r = await page.evaluate(() => {
     const v = jobsV();
@@ -125,7 +126,7 @@ test('All done today pressed again while the first is still kept on this phone s
   const before = sent.length;
   await page.locator('[data-jcal-all]').click();
   await page.locator('[data-jcal-all-yes]').click();
-  await expect(page.locator('[data-jcal-all-msg]')).toContainText('Already kept on this phone');
+  await expect(page.locator('[data-jcal-all-msg]')).toContainText('Already kept on this device: nothing new to send.');
   expect(sent.length).toBe(before);                                                  // nothing new sent
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.id).sort());
   expect(after).toEqual(first);                                                      // one of each, same ids

@@ -165,6 +165,26 @@ function appendPendingEvent_(ev) {
   }
 }
 
+/** WHO ENDED IT, AND WHEN. An end that only fills to_date records neither, and
+ *  a new column would block saves until the sheet is edited, so each end is one line in the approvals log (append only):
+ *  event ended, kind, row_id, by, role, at (London), note = the reason given (one line, at most 200 characters).
+ *  Many ends in one save are written in one append. The end itself never fails because this log did: the reply says
+ *  logged:false instead. End events live in the _pending log. */
+function endEventsLog_(kind, ids, who, now, reason) {
+  if (!ids || !ids.length) return true;
+  try {
+    var p = loadPending_(), at = londonIso_(now), note = String(reason || '').replace(/[\r\n]+/g, ' ').slice(0, 200);
+    var rows = ids.map(function (id) {
+      var full = {}, ev = { event_id: newId_('evt', now), pending_id: 'end-' + id, event: 'ended', at: at, by: who.who, role: who.role || 'OWNER',
+        kind: kind, row_id: id, note: note, result: 'ended' };
+      BLD.PENDING_COLUMNS.forEach(function (c) { full[c] = ev[c] === undefined ? '' : ev[c]; });
+      return rowValues_(BLD.PENDING_COLUMNS, full);
+    });
+    store_appendMany_(BLD.PENDING_FILE, BLD.PENDING_COLUMNS, rows, p);
+    return true;
+  } catch (e) { Logger.log('Ended ' + ids.join(',') + ' but could not log it: ' + (e && e.message)); return false; }
+}
+
 /** If the read-back check failed, record it in the approvals queue (append-only) so the owner can see it. */
 function logWriteFailure_(e, spec, rowId, by, now, pendingId) {
   if (!e || e.code !== 'VERIFY_FAILED') return;
@@ -1049,7 +1069,16 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   if (req.action === 'add') {
     var dup = findDuplicate_(spec, v.clean, all.concat(waiting, extra), nowMs, today) || (late ? sameSlot_(late, v.clean, all.concat(waiting, extra), nowMs) : null);
     // a repeat of a setting already in force (dupRepeat): answered as saved, nothing written (4 Dec 2026)
-    if (dup && spec.dupRepeat) return { status: 'saved', table: spec.key, file: spec.file, id: dup.id || '', at: '', who: who.who, repeat: true };
+    if (dup && spec.dupRepeat) {
+      // in force means the setting's newest row (dupRepeatSame: same rule and day) already says this. Set 90, then 180, then
+      // 90 again the same day: the newest says 180, so 90 is a change back and gets its own row
+      var last = spec.dupRepeatSame ? all.concat(extra || []).filter(function (r) {   // extra: rows taken earlier in the same list save, newer than the file's
+        return r && spec.dupRepeatSame.every(function (k) { return dupSame_(spec, k, r, v.clean); }); }).pop() : null;
+      if (!last || spec.dupKey.every(function (k) { return dupSame_(spec, k, last, v.clean); })) {
+        return { status: 'saved', table: spec.key, file: spec.file, id: (last || dup).id || '', at: '', who: who.who, repeat: true };
+      }
+      dup = null;
+    }
     if (dup) {
       throw err_('DUPLICATE', 'This looks like the same entry as one already saved' + (dup.id ? ' (' + dup.id + ')' : '') +
         '. If that one is wrong, tell the owner.', { duplicate_of: dup.id || '' });

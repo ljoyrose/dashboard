@@ -1,1 +1,0 @@
-| 20 Dec 2026 | Import missing records, Temperatures: the preview showed no lowest/highest or Empty, so the values could not be checked before Import, and a one-thermometer room showed its code twice | tests/gaps-import/temps-preview.test.js |

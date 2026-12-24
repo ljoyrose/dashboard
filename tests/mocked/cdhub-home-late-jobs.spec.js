@@ -57,7 +57,7 @@ test('a late deep clean (2 rooms) and a late nails job (3 dogs) show as two Home
   await expect(page).toHaveURL(/#\/compliance\/compJobs$/);
   const jobs = page.locator('#compJobs');
   await expect(jobs).toBeVisible();
-  await expect(jobs.locator('details.compfold')).toHaveAttribute('open', '');
+  await expect(jobs.locator('> details.compfold')).toHaveAttribute('open', '');
   await expect(jobs.locator('.jcard[data-job="deep_clean"] [data-n="late"]')).toHaveText('2');
   // Do lists the same lines in the Needs you today card
   await page.evaluate(() => go('work'));

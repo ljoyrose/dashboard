@@ -1,1 +1,0 @@
-| 16 Dec 2026 | Goals or "What we did" in the optional box replaced a note already typed for the job | node test: the optional box adds to a note already typed for the job, never replaces it (tests/soc-plan.test.js) |

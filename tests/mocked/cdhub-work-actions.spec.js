@@ -85,6 +85,7 @@ plain('Reassign offers the starting list, moves the row and says who it waits on
   await page.locator('#work-W902 [data-wk-open^="re:"]').click();
   const opts = page.locator('#work-W902 [data-wk-to]');
   await expect(opts).toHaveText(['Staff']);   // not the current owner, never a helper (4 Dec 2026)
+  await expect(page.locator('#work-W902 [data-wk-open=""]')).toHaveText('Close');
   await page.locator('#work-W902 [data-wk-to="Staff"]').click();
   expect(sent[0].fields).toMatchObject({ need_type: 'work.owner.Staff', target_table: 'work', target_id: 'W902', from_date: todayLondon() });
   const row = page.locator('#work-W902');
@@ -93,10 +94,11 @@ plain('Reassign offers the starting list, moves the row and says who it waits on
   await expect(row.locator('xpath=ancestor::div[@data-find-group]//h4')).toContainText('Waiting on me');
 });
 
-plain('Snooze hides the row until its date; Cancel closes the choice without saving', async ({ page }) => {
+plain('Snooze hides the row until its date; Close shuts the choice without saving', async ({ page }) => {
   const sent = await openWork(page);
   await page.locator('#work-W904 [data-wk-open^="sn:"]').click();
   await expect(page.locator('#work-W904 [data-wk-days]')).toHaveText(['1 day', '7 days', '30 days']);
+  await expect(page.locator('#work-W904 [data-wk-open=""]')).toHaveText('Close');   // nothing unsaved to cancel: it only shuts the choice
   await page.locator('#work-W904 [data-wk-open=""]').click();
   await expect(page.locator('#work-W904 [data-wk-days]')).toHaveCount(0);
   expect(sent).toHaveLength(0);

@@ -1,1 +1,0 @@
-| 18 Dec 2026 | Undo on a hub job photo with no row could let it be deleted on the next send | "@regression Undo on a job photo with no row sets it aside again on the next send, never deletes it" (tests/mocked/cdhub-job-photo-no-row.spec.js) |
