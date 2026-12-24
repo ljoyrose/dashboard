@@ -3218,5 +3218,45 @@
  {
   "title": "Temperature history with ${n} readings: open under ${open / 1000} s and memory under ${heap} MB @regression",
   "ref": 1630
+ },
+ {
+  "title": "a thermometer a fifth as wide as the photo is found and read with no box drawn @regression",
+  "ref": 1631
+ },
+ {
+  "title": "a photo not read: Select the display, a box drawn by finger round the display, Read fills min and max @regression",
+  "ref": 1631
+ },
+ {
+  "title": "a box round no display is not read and changes nothing; another box can be drawn @regression",
+  "ref": 1631
+ },
+ {
+  "title": "report: Save as PDF pressed while another year is still being read waits for it, then prints that year once, with its readings @regression",
+  "ref": 1632
+ },
+ {
+  "title": "the photo reader runs in a worker, so the page is not held while a photo is read @regression",
+  "ref": 1633
+ },
+ {
+  "title": "Select the display is offered at once, and a box read during the search fills min and max; the search then changes nothing @regression",
+  "ref": 1633
+ },
+ {
+  "title": "setting on: Save pressed while the chosen photo is still being read keeps the photo and the numbers as typed @regression",
+  "ref": 1633
+ },
+ {
+  "title": "every file the CD Hub page reaches is kept: saving ones and what they load at install, the rest on first use; every listed file exists @regression",
+  "ref": 1590
+ },
+ {
+  "title": "offline, a script not kept yet fails instead of coming back as the home page @regression",
+  "ref": 1590
+ },
+ {
+  "title": "a new version reuses an unchanged kept file (ETag 304) and keeps a changed one @regression",
+  "ref": 1590
  }
 ]

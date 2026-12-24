@@ -1,6 +1,6 @@
 // Compliance, Table map and Associations draw from their own files (compliance-page.js, shape-page.js, buyers-page.js),
-// loaded when the page opens, not on the first open. The files are in the service worker's install list, so with no
-// signal they come from the copy on the device. Invented rows only; pretend Google and Drive.
+// loaded when the page opens, not on the first open. Compliance's file saves, so it is kept at install (SHELL); the two
+// that only draw are kept the first time they are used (LATER). Invented rows only; pretend Google and Drive.
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
 const FILES = ['compliance-page.js', 'shape-page.js', 'buyers-page.js'];
@@ -22,15 +22,17 @@ test('Compliance, Table map and Associations load their own file when they open,
 
 test.describe('with the service worker running', () => {
   test.use({ serviceWorkers: 'allow' });
-  test('after install the three page files are kept on the device and served from it with no signal @regression', async ({ page, guard, context, allowedConsole }) => {
+  test('with no signal, Compliance\'s file comes from the copy kept at install; Table map\'s and Associations\' once they have been opened @regression', async ({ page, guard, context, allowedConsole }) => {
     allowedConsole.push(/ERR_INTERNET_DISCONNECTED|Failed to load resource|net::ERR/);
     await HUBS.cdhub.open(page, guard);
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.reload();   // the service worker now answers this page's requests
     await page.evaluate(() => navigator.serviceWorker.ready);
+    const kept = (files) => page.evaluate(async (fs) => Promise.all(fs.map(async (f) => { try { const x = await fetch(f); return x.ok && /function page(Compliance|Shape|Buyers)\(/.test(await x.text()); } catch (e) { return false; } })), files);
     await context.setOffline(true);
-    const r = await page.evaluate(async (files) => Promise.all(files.map(async (f) => { try { const x = await fetch(f); return x.ok && /function page(Compliance|Shape|Buyers)\(/.test(await x.text()); } catch (e) { return false; } })), FILES);
+    expect(await kept(FILES)).toEqual([true, false, false]);   // shape and buyers are kept on first use, not at install
     await context.setOffline(false);
-    expect(r).toEqual([true, true, true]);
+    for (const id of ['shape', 'buyers']) { await page.evaluate((v) => go(v), id); await expect(page.locator('#cdWait')).toHaveCount(0, { timeout: 20000 }); }
+    await expect.poll(async () => { await context.setOffline(true); const r = await kept(FILES); await context.setOffline(false); return r; }, { timeout: 10000 }).toEqual([true, true, true]);
   });
 });
