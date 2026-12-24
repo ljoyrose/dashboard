@@ -52,7 +52,10 @@ test.describe('Install on your phone', () => {
         return out.sort();
       });
       expect(kept.length).toBeGreaterThan(5);
-      for (const p of kept) expect(p, 'kept: ' + p).toMatch(new RegExp('^' + esc(BASE) + /(|index\.html|auth\.js|config\.js|toolkit\.js|tokens\.css|house\.css|manifest\.webmanifest|sw\.js|icons\/icon[-\w]*\.(svg|png)|money\/|money\/index\.html|money\/core\.js|cdhub\/|cdhub\/index\.html|cdhub\/hub-nav\.js|cdhub\/outbox-photos\.js|cdhub\/outbox-again\.js|cdhub\/keep-rest\.js|cdhub\/photo-turn-settle\.js|cdhub\/move-list\.js|cdhub\/area-walk\.js|cdhub\/rota-rules\.js|cdhub\/rota-view\.js|cdhub\/staff\/lib\/photo-rows\.js|cdhub\/staff\/lib\/photo-outbox\.js|cdhub\/health-check-ui\.js|cdhub\/health-check\.js|cdhub\/staff\/modules\/jobs\/photos\.js|cdhub\/sop-index\.json|cdhub\/asset-types\.json|cdhub\/asset-type-icons\.svg|studio\/|studio\/index\.html|factory\/|factory\/index\.html|food\/|food\/index\.html|marketplace\/|marketplace\/index\.html)$/.source));
+      // only files on the service worker's own list (it names every CD Hub script; read it, not a copy)
+      const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+      const list = swList(sw, 'SHELL').concat(swList(sw, 'LATER')).map((x) => x.replace(/^\.\//, '')).concat(['sw.js']);
+      for (const p of kept) expect(p.startsWith(BASE) && list.includes(p.slice(BASE.length)), 'kept: ' + p).toBe(true);
     });
   });
 });
@@ -106,4 +109,79 @@ test('@regression every published hub page is on the service worker list', () =>
   for (const hub of ['money', 'cdhub', 'studio', 'factory', 'food', 'marketplace']) {
     expect(sw, hub).toContain(`'${hub}/', '${hub}/index.html'`);
   }
+});
+
+// @regression: offline, the CD Hub page loaded but its scripts (and the ones it loads on first use, which save
+// and queue) were not in the kept copy, so it stopped at "Could not load". The rule: every file the page reaches (its own
+// script tags and every quoted .js / .json name, followed through the files they name in turn) is kept; a file that saves or
+// queues, and every file it reaches, at install (SHELL); the rest on first use (LATER); every listed file exists (one missing
+// file fails the whole install). A file loaded by a lazy file (health-check.js, meds-import.js, visits.js,
+// import-specs.json ...) was missed when only the page itself was read.
+const swList = (sw, name) => { const a = sw.indexOf('var ' + name + ' = ['), b = sw.indexOf('];', a); return a < 0 ? [] : (sw.slice(a, b).match(/'[^']+'/g) || []).map((x) => x.slice(1, -1)); };
+function cdhubReach() {
+  const named = (p) => { if (/^(https?:|\/)/.test(p)) return null; const r = path.posix.normalize(path.posix.join('cdhub', p));
+    return r.startsWith('..') || r.startsWith('cdhub-write/') || r === 'sw.js' || !fs.existsSync(path.join(ROOT, r)) || !fs.statSync(path.join(ROOT, r)).isFile() ? null : r; };
+  const refs = {}, todo = ['cdhub/index.html'];
+  while (todo.length) {
+    const f = todo.pop(); if (refs[f]) continue; refs[f] = new Set();
+    for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/(require\(\s*)?['"]([A-Za-z0-9_./-]+\.(?:js|json))['"]/g)) {
+      const r = !m[1] && named(m[2]); if (!r) continue; refs[f].add(r); if (r.endsWith('.js') && !refs[r]) todo.push(r);
+    }
+  }
+  return refs;
+}
+test('every file the CD Hub page reaches is kept: saving ones and what they load at install, the rest on first use; every listed file exists @regression', () => {
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), shell = swList(sw, 'SHELL'), later = swList(sw, 'LATER');
+  const refs = cdhubReach(), want = new Set([].concat(...Object.values(refs).map((x) => [...x])));
+  expect(want.size).toBeGreaterThan(60);
+  const saves = (p) => p.endsWith('.js') && /sinkSend|sinkAct|sinkPost|pqAdd|hubKeep|\.send\(|saveCheck|link_add|file_add|link_end|medSend/.test(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+  const atInstall = new Set([...want].filter(saves)), stack = [...atInstall];
+  while (stack.length) for (const r of refs[stack.pop()] || []) if (!atInstall.has(r)) { atInstall.add(r); stack.push(r); }
+  expect([...want].filter((p) => !shell.includes(p) && !later.includes(p)), 'reached by the page but not kept').toEqual([]);
+  expect([...atInstall].filter((p) => !shell.includes(p)), 'saves or queues (or is loaded by one that does) but not kept at install').toEqual([]);
+  // LATER is never fetched at install, so a file not yet in the repository may be listed early: name it here
+  const coming = [];
+  expect(shell.filter((p) => !p.endsWith('/') && !fs.existsSync(path.join(ROOT, p))), 'kept at install but not in the repository').toEqual([]);
+  expect(later.filter((p) => !fs.existsSync(path.join(ROOT, p)) && !coming.includes(p)), 'listed but not in the repository').toEqual([]);
+  expect(later).toContain('section-menu.js');
+});
+
+// @regression: offline, a script not kept yet was answered with the home page (status 200), so its loader
+// took it as loaded and the view stayed broken. Only a page falls back to the home page; a script or data file fails.
+test('offline, a script not kept yet fails instead of coming back as the home page @regression', async () => {
+  const vm = require('vm');
+  const src = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  let onFetch = null;
+  const home = { home: true };
+  const box = {
+    self: { location: new URL('https://example.test/dashboard/sw.js'), addEventListener: (k, f) => { if (k === 'fetch') onFetch = f; } },
+    URL, Promise,
+    Response: { error: () => ({ error: true }) },
+    caches: { match: async (p) => (String(p).endsWith('/dashboard/index.html') ? home : undefined), open: async () => ({ put: async () => {} }) },
+    fetch: async () => { throw new TypeError('offline'); }
+  };
+  vm.createContext(box); vm.runInContext(src, box);
+  const ask = async (p, mode) => { let out; onFetch({ request: { method: 'GET', url: 'https://example.test/dashboard/' + p, mode, headers: { get: () => null } }, respondWith: (pr) => { out = pr; } }); return out; };
+  expect(await ask('cdhub/meds-export.js', 'no-cors')).toEqual({ error: true });
+  expect(await ask('cdhub/', 'navigate')).toBe(home);
+});
+
+// A new kept-copy version: a file the old copy already holds is asked for
+// with its ETag; unchanged (304), the old copy is reused and nothing is downloaded again; changed, the new one is kept.
+test('a new version reuses an unchanged kept file (ETag 304) and keeps a changed one @regression', async () => {
+  const vm = require('vm');
+  const src = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const oldRes = { tag: 'old', headers: { get: (h) => (h === 'ETag' ? '"v1"' : null) } };
+  const put = [], asked = [];
+  const box = {
+    self: { location: 'https://example.test/dashboard/sw.js', addEventListener() {} },
+    URL, Promise,
+    caches: { match: async (u) => (u.endsWith('/same.js') || u.endsWith('/changed.js') ? oldRes : undefined) },
+    fetch: async (u, o) => { asked.push([u, o && o.headers && o.headers['If-None-Match']]); return u.endsWith('/same.js') ? { status: 304 } : { status: 200, ok: true, tag: 'new' }; }
+  };
+  vm.createContext(box); vm.runInContext(src, box);
+  const c = { put: async (u, r) => { put.push([u.replace('https://example.test/dashboard/', ''), r.tag]); } };
+  await box.keep(c, 'same.js'); await box.keep(c, 'changed.js'); await box.keep(c, 'fresh.js');
+  expect(put).toEqual([['same.js', 'old'], ['changed.js', 'new'], ['fresh.js', 'new']]);
+  expect(asked.map((a) => a[1])).toEqual(['"v1"', '"v1"', undefined]);   // only files already kept are asked with their ETag
 });

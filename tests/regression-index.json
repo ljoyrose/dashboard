@@ -3246,5 +3246,17 @@
  {
   "title": "setting on: Save pressed while the chosen photo is still being read keeps the photo and the numbers as typed @regression",
   "ref": 1633
+ },
+ {
+  "title": "every file the CD Hub page reaches is kept: saving ones and what they load at install, the rest on first use; every listed file exists @regression",
+  "ref": 1590
+ },
+ {
+  "title": "offline, a script not kept yet fails instead of coming back as the home page @regression",
+  "ref": 1590
+ },
+ {
+  "title": "a new version reuses an unchanged kept file (ETag 304) and keeps a changed one @regression",
+  "ref": 1590
  }
 ]
