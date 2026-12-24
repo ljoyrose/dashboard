@@ -3362,5 +3362,13 @@
  {
   "title": "sort mode: a refusal that lands after Sort photos was closed and opened again shows in the open one @regression",
   "ref": 1592
+ },
+ {
+  "title": "Compliance, Table map and Associations load their own file when they open, never on the first open @regression",
+  "ref": 1634
+ },
+ {
+  "title": "with no signal, Compliance's file comes from the copy kept at install; Table map's and Associations' once they have been opened @regression",
+  "ref": 1634
  }
 ]
