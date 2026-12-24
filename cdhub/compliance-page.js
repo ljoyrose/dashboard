@@ -137,7 +137,7 @@ function compTabs(G){ var n=function(x){ var t=0; String(x).replace(/class="cnt[
  if(COMP.want){ G.forEach(function(g){ if(g[2].indexOf('id="'+COMP.want+'"')>=0) COMP.tab=g[0]; }); COMP.want=''; }
  if(!G.some(function(g){ return g[0]===COMP.tab; })) COMP.tab=G[0][0];
  return '<div class="ctabs" role="tablist" aria-label="Compliance">'+G.map(function(g){ var on=g[0]===COMP.tab;
-   return '<button type="button" class="btn quiet" role="tab" id="ctab-'+g[0]+'" data-ctab="'+g[0]+'" aria-controls="ctp-'+g[0]+'" aria-selected="'+on+'" tabindex="'+(on?0:-1)+'">'+esc(g[1])+' '+cntPill0(g[3]!=null?g[3]:n(g[2]))+'</button>'; }).join('')+'</div>'
+   return '<button type="button" class="btn quiet'+(on?' on':'')+'" role="tab" id="ctab-'+g[0]+'" data-ctab="'+g[0]+'" aria-controls="ctp-'+g[0]+'" aria-selected="'+on+'" tabindex="'+(on?0:-1)+'">'+esc(g[1])+' '+cntPill0(g[3]!=null?g[3]:n(g[2]))+'</button>'; }).join('')+'</div>'
   +G.map(function(g){ return '<div role="tabpanel" id="ctp-'+g[0]+'" data-ctab-panel="'+g[0]+'" aria-labelledby="ctab-'+g[0]+'"'+(g[0]===COMP.tab?'':' hidden')+'>'+g[2]+'</div>'; }).join(''); }
 function compUrgent(iso){ var out=[];
  closedAudit(iso).forEach(function(x){ if(x.dogs) out.push({k:'closed',icon:'i-building-cottage',title:x.label+' is closed but in use',sub:x.message,area:x.areaId,sop:''}); });

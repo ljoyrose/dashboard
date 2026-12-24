@@ -600,7 +600,7 @@ html{scroll-padding-top:calc(var(--house-head,56px) + 64px)}
 @media (max-width:700px){.hchips{position:static}html{scroll-padding-top:calc(var(--house-head,56px) + 12px)}}
 .hchips[hidden]{display:none}
 #main>.hhome{margin-top:var(--house-gap)}
-.ctabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--house-gap)}.ctabs .btn[aria-selected=true]{background:var(--sel-fill,var(--house-soft));box-shadow:inset 0 0 0 1px var(--house-soft-line)}
+.ctabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--house-gap)}
 .ck-all{margin:var(--house-gap) 0 0}
 #itmPage>h2{margin-top:0}   /* the Items card's title sat a page heading's space inside its card (17 Nov 2026) */   /* 17 Nov 2026: Main's first card sat on the chip row's line */   /* 17 Nov 2026: a one-view section drew an empty sticky strip */
 .hchips [data-slot="1"]{--sc:var(--ljr-1-edge)} .hchips [data-slot="2"]{--sc:var(--ljr-2)} .hchips [data-slot="3"]{--sc:var(--ljr-3)}
@@ -8479,7 +8479,7 @@ function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.
 window.addEventListener('afterprint',function(){ document.body.classList.remove('ckr-printing'); document.body.classList.remove('yp-printing'); });
 function cntPill0(c){ return '<span class="cnt'+(String(c).length>2?' wide':'')+'">'+c+'</span>'; }
 function compTabShow(k,focus){ var b=document.getElementById('ctab-'+k); if(!b) return; COMP.tab=k;
- Array.prototype.forEach.call(document.querySelectorAll('[data-ctab]'),function(x){ var on=x===b; x.setAttribute('aria-selected',String(on)); x.tabIndex=on?0:-1; });
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ctab]'),function(x){ var on=x===b; x.setAttribute('aria-selected',String(on)); x.classList.toggle('on',on); x.tabIndex=on?0:-1; });
  Array.prototype.forEach.call(document.querySelectorAll('[data-ctab-panel]'),function(p){ p.hidden=p.getAttribute('data-ctab-panel')!==k; });
  if(focus) b.focus(); }
 document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-ctab]'); if(b) compTabShow(b.getAttribute('data-ctab')); });
