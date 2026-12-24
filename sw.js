@@ -2,7 +2,7 @@
 // when offline. It never stores Google Drive data, the sign-in token, or anything from another address:
 // Google requests are not touched (no respondWith), so they go straight to the network as before.
 var CACHE = 'ljr-shell-v18'; // v18: Jobs and SOP done tick with a day. v17: yearly print grids, temperatures, medicines and SOP print view. v16: SOP Checked today and Print records, and CD Hub check settings. v15 was used on both. v14: CD Hub demo mode (?demo=1). v13: CD Hub and the staff page share one kept code and address; switch-off kept as cdhub.save.off. v12: CD Hub dog size from the one helper shared with the print cards. v11: CD Hub panel reads the kept code; manifest sent with the sign-in cookie. v10: Dashboard Tech (More > Tech). v9: CD Hub tab list. v8: SOP category and role on the public index. Bump this when the page files change.
-var CACHE = 'ljr-shell-v32';
+var CACHE = 'ljr-shell-v33';
 var SHELL = [
   './', 'index.html', 'auth.js', 'config.js', 'toolkit.js', 'tokens.css', 'house.css', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png',
@@ -15,7 +15,7 @@ var SHELL = [
   'cdhub/meds-import-ui.js', 'cdhub/meds-import.js', 'cdhub/meds-pdf.js', 'cdhub/outbox-again.js',
   'cdhub/photo-review.js', 'cdhub/soc-page.js', 'cdhub/gaps-import.js', 'cdhub/staff/lib/evidence-photo.js', 'cdhub/staff/lib/photos.js', 'cdhub/staff/lib/qr.js',
   'cdhub/staff/modules/temperature/evidence.js', 'cdhub/staff/modules/temperature/reader.js', 'cdhub/staff/modules/temperature/read-worker.js', 'cdhub/staff/modules/temperature/readings-import.js', 'cdhub/temp-amend.js', 'cdhub/visits.js', 'cdhub/work-actions.js',
-  'cdhub/photo-turn-settle.js', 'cdhub/rota-view.js', 'cdhub/rota-rules.js'
+  'cdhub/photo-turn-settle.js', 'cdhub/rota-view.js', 'cdhub/rota-rules.js', 'cdhub/friends.js'
 ];
 // CD Hub files that only read or draw: kept the first time the page uses them, never fetched at install
 // (tests/mocked/pwa-and-keys.spec.js checks both lists cover every script cdhub/index.html loads)
