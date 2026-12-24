@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A staff temperature reading waiting for the owner's approval dropped its photo | tests/mocked/staff-temperature-keep-photo.spec.js: a reading waiting for the owner's approval: its photo is kept and sent once that row is in the records @regression |

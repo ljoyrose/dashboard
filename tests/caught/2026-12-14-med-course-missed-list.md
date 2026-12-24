@@ -1,1 +1,0 @@
-| 14 Dec 2026 | A medicine course said "N missed" without saying which doses, and its dose squares only explained themselves on hover (nothing on touch screens, nothing for a screen reader) | "medicine course: the missed count opens exactly those doses, with their date and time" (tests/mocked/owner-med-missed.spec.js) |

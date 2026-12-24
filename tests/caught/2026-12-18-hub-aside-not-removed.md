@@ -1,1 +1,0 @@
-| 18 Dec 2026 | A hub photo kept aside with no row read "removed" in the outbox | "@regression a photo kept aside with no row never reads as removed in the outbox" (tests/mocked/cdhub-job-photo-no-row.spec.js) |

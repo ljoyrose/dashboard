@@ -1,11 +1,11 @@
-// the owner 19 Nov 2026: "Site loops a lot including eventually ending in a dead-end". Every path from Needs you / Outstanding
+// Every path from Needs you / Outstanding
 // ends where the action is: a list opens on screen at phone width, a check opens at its own row, a note shows once.
 const { test: base, expect } = require('../support/test');
 const { buildWorld, IDS } = require('../support/world');
 
 const WORK = [
   'id,raised_on,raised_by,area,item,status,blocked_on,owner,evidence,note',
-  'W905,2026-11-01,Lisa,rules,Pretend rule groups,OPEN,,Claude,,Pretend note shown once',
+  'W905,2026-11-01,Staff A,rules,Pretend rule groups,OPEN,,Claude,,Pretend note shown once',
 ].join('\n') + '\n';
 const test = base.extend({ world: async ({}, use) => {
   const d = buildWorld();
@@ -55,11 +55,11 @@ test('a Today checklist line not done has its own button to where it is done', a
   for (let i = 0; i < n; i++) {
     const r = rows.nth(i);
     const bad = await r.locator('.mk.bad').count();
-    await expect(r.locator('button[data-go]')).toHaveCount(bad ? 1 : 0);
+    await expect(r.locator('button[data-go], a[data-round-focus]')).toHaveCount(bad ? 1 : 0);   // a temperature gap opens the round at its room
   }
-  const am = rows.filter({ hasText: 'Morning temperature' });
+  const am = rows.filter({ hasText: 'AM temperature' });
   if (await am.locator('.mk.bad').count()) {
-    await am.locator('button[data-go]').click();
+    await am.locator('button[data-go], a[data-round-focus]').click();
     await expect(page).toHaveURL(/#\/round$/);
   }
 });

@@ -1,1 +1,0 @@
-| 17 Dec 2026 | An amended reading lost its photo on the Round card: the link was from the reading it corrected, which the correction removed | "@regression an amended reading still shows the photo kept with the reading it corrects (the original removed)" (tests/mocked/cdhub-round-evidence-correction.spec.js) |

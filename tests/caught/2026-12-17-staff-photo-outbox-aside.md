@@ -1,1 +1,0 @@
-| 17 Dec 2026 | The staff photo outbox had no Remove or Undo | node test in cdhub/staff/lib/test/photo-outbox.test.mjs: a photo set aside is kept and never sent; Undo puts it back and it is sent @regression |

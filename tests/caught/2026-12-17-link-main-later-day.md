@@ -1,1 +1,0 @@
-| 17 Dec 2026 | Guard for 1.5.101: a main photo replaced on a later day must end the day before the new one, never be back-dated to the day before it started | node test in cdhub-write/tests/links.test.js: @regression a main photo replaced on a later day ends the day before the new one, never back to the day before it started |

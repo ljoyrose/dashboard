@@ -1,1 +1,0 @@
-| 17 Dec 2026 | After a Not needed was undone, the staff job card would still have said done and refused a new save | "@regression a Not needed undone today leaves the job card not done, and Done saves again" (tests/mocked/staff-jobs.spec.js) |
