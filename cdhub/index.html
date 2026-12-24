@@ -7369,12 +7369,10 @@ var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
    (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
-/* PHOTO OUTBOX (the owner 1 Dec 2026: "Saving is more important with photo"). A proof photo for a Round reading is put in
-   this phone's IndexedDB first, then sent: file_add, then link_add evidence to the reading. It is never held in memory
-   only, so an app close or a reload does not lose it; it is retried every minute and when the signal returns, and the
-   line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
-   photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
-   the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
+/* PHOTO OUTBOX: a Round proof photo goes to this phone's IndexedDB first (too big for the localStorage
+   outbox; never in memory only, so closing or reloading cannot lose it), then file_add + link_add evidence to the reading;
+   retried each minute and when the signal returns ("Photo waiting to send" until linked). The reading saves first and never
+   waits for the photo. Same request ids each time, so a repeat is answered from the script's cache (6 h). */
 var PQ_NOT_STORED='Photo waiting to send (keep this page open: this device could not store it).';   /* never "kept" when the store failed (19 Dec 2026) */
 var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0, PQ_SENDING={}, PQ_PIC={};   /* PQ_PIC: reading id -> photo, for the thumbnail */
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
