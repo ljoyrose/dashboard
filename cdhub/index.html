@@ -939,10 +939,9 @@ body:not(:has(#nav:not([hidden]):not(.hidden):not(:empty))) #hub-outbox{bottom:c
 }());
 
 var FOLDER=window.DASH_CONFIG.cdhub.folderId;
-/* DEMO (the owner 22 Nov 2026: "a demo copy ... for video"). ?demo=1 on this owner page reads ONLY the demo folder (pretend
-   records), never the live folder or the save script; nothing is sent anywhere (every non-GET request and every save-script
-   or Sheets request is refused here); no device copy; a DEMO banner on screen and in print; exports carry DEMO. Only this page
-   reads ?demo: the inspector, guest and staff pages never do, so an inspector link cannot open a demo. */
+/* DEMO: ?demo=1 on this owner page reads ONLY the demo folder, never the live folder or the save script;
+   every non-GET, save-script or Sheets request is refused; no device copy; a DEMO banner on screen and in print; exports
+   carry DEMO. Only this page reads ?demo (never the inspector, guest or staff pages). */
 var DEMO=/(?:^|&)demo=1(?:&|$)/.test(String(location.search||'').replace(/^\?/,'')) && !!window.DASH_CONFIG.cdhub.demoFolderId;
 var DEMO_WORDS='DEMO: pretend data, not real records';
 if(DEMO){
@@ -1368,10 +1367,8 @@ async function listFolder(){
   }while(pt);
   return files;
 }
-/* TOO BIG TO EXPORT (the owner 29 Nov 2026: "if I import more than a month, BLD-check_log gets bigger and Chrome can't
-   load"). Google Drive exports a Google Sheet as CSV only up to 10 MB (about 50,000 rows of the job log); past that the
-   export is refused and, the log being needed for the first screen, the whole hub stopped. A Sheet that is too big to
-   export is now read through the Sheets API in blocks of SHEET_BLOCK rows, straight into rows, with no CSV text kept. */
+/* TOO BIG TO EXPORT: Drive exports a Sheet as CSV only up to 10 MB (about 50,000 job log rows); past
+   that the hub stopped. A Sheet too big to export is read through the Sheets API in blocks of SHEET_BLOCK rows, no CSV kept. */
 var SHEET_BLOCK=10000;
 function exportTooBig(e){ return !!(e&&e.status===403&&(/exportSizeLimitExceeded/i.test(e.reason||'')||/too large to be exported/i.test(e.message||''))); }
 async function readSheetRows(f){
@@ -4153,9 +4150,11 @@ function videoHtml(d){
   +'<button type="submit">Add video</button><p class="mut" data-video-msg role="status"></p></form>'
   +'</div></details>';
 }
-/* BFFs and frienemies (the owner: "who they like to run with"). Always on the card, even with none: Add BFF / Add frienemy
-   (pick a dog) and End on each. One BLD-subject_link row per pair, read both ways (owner-only saves subject_link /
-   subject_link_end, behind TABLE_ON_subject_link). The words come from the owner's link_kind.bff / link_kind.not_with rows. */
+/* BFFs and frienemies: which dogs run well together, and which not. Always on the card, even with none: choose BFF or
+   frienemy first, then the dog, then one button naming it ("Add Dog A as BFF"; a pair is never both kinds), and End on
+   each. One BLD-subject_link row per pair, read both ways (owner-only saves subject_link / subject_link_end, behind
+   TABLE_ON_subject_link). The words come from the link_kind.bff / link_kind.not_with rows.
+   Choosing and saving (friends.js) load when the section opens. */
 var FRIEND_KINDS=[['bff','BFFs','Add BFF'],['not_with','Frienemies','Add frienemy']], FRIEND_OPEN={};
 function friendWord(kind,dflt){ var w=dflt; (typeof BLDLinks!=='undefined'?BLDLinks.kinds(T['BLD-breeding_rule.csv']||[],todayISO()):[]).forEach(function(k){ if(k.kind===kind&&k.label) w=k.label; }); return w; }
 function friendRows(id){ var day=todayISO();
@@ -4168,18 +4167,17 @@ function friendsHtml(d){
    return '<span data-friend="'+esc(r.id)+'"><a href="#/dogs/'+esc(oid)+'">'+esc(o&&o.name||oid)+'</a> <button type="button" class="cb" data-friend-end="'+esc(r.id)+'" data-dog="'+esc(d.id)+'">End</button></span>'; }).join(' '):'<span class="mut">none</span>')+'</div>'; }).join('');
  return '<details class="dcs friends" data-k="friends" data-dog="'+esc(d.id)+'"'+(FRIEND_OPEN[d.id]?' open':'')+'><summary><span class="dcs-label" data-k="friends-n">BFFs / Frienemies'+(n?' ('+n+')':'')+'</span></summary><div class="dcs-bd">'
   +lists
-  +'<div class="dcs-row frow"><label>Dog <select data-friend-pick="'+esc(d.id)+'"><option value="">Choose a dog</option></select></label></div>'
-  +'<div class="dcs-row">'+FRIEND_KINDS.map(function(k){ return '<button type="button" class="btn" data-friend-add="'+k[0]+'" data-dog="'+esc(d.id)+'">'+esc(k[2])+'</button>'; }).join(' ')+'</div>'
+  +'<div class="dcs-row frow"><label>Kind <select data-friend-type><option value="">Choose BFF or frienemy</option>'+FRIEND_KINDS.map(function(k){ return '<option value="'+k[0]+'">'+k[2].slice(4)+'</option>'; }).join('')+'</select></label>'
+  +'<label>Dog <select data-friend-pick="'+esc(d.id)+'"><option value="">Choose a dog</option></select></label></div>'
+  +'<div class="dcs-row"><button type="button" class="btn" data-friend-add data-dog="'+esc(d.id)+'">Add</button></div>'
   +'<p class="mut" data-friend-msg role="status"></p></div></details>';
 }
-/* The dog list is built only when the section opens: every card holding every dog's name made the page heavy and put one dog's name on all cards. */
-function friendFill(box){ var sel=box&&box.querySelector('[data-friend-pick]'); if(!sel||sel.options.length>1) return; var id=sel.getAttribute('data-friend-pick');
- /* the owner 4 Dec 2026: only dogs on site today (the round's rule: status and dated stays), never the dog itself. A friend
-    already recorded who has left stays shown on the card; they are just not offered again. */
- var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], rules=T['BLD-breeding_rule.csv']||[];
- (CD.dogs||[]).filter(function(o){ return o.id!==id&&(typeof BLDDue==='undefined'||!BLDDue.onSite||BLDDue.onSite(o,occ,st,day,rules)); }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); }).forEach(function(o){ var op=document.createElement('option'); op.value=o.id; op.textContent=o.name||o.id; sel.appendChild(op); }); }
-document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendFill(t); },true);
-function friendReopen(id,text){ FRIEND_OPEN[id]=1; drawDogs(); var box=document.querySelector('details.friends[data-dog="'+CSS.escape(id)+'"]'), b=box&&box.querySelector('[data-friend-msg]'); friendFill(box); if(b&&text) b.innerHTML=saveHtml(text); }
+document.addEventListener('toggle',function(ev){ var t=ev.target; if(t&&t.matches&&t.matches('details.friends')&&t.open) friendsLazy(t,function(F,x){ F.fill(x); }); },true);
+/* the box, button and message are found again once friends.js is in: a redraw while it loads replaces them */
+function friendBox(dog){ return document.querySelector('details.friends[data-dog="'+CSS.escape(dog)+'"]'); }
+function friendsLazy(el,fn){ var box=el.closest('details.friends'), dog=box.getAttribute('data-dog'), end=el.getAttribute('data-friend-end');
+ BLDLazy.load(['friends.js']).then(function(){ var b=friendBox(dog); el.disabled=false; if(!el.isConnected&&b) el=el===box?b:b.querySelector(end?'[data-friend-end="'+CSS.escape(end)+'"]':'[data-friend-add]')||el; fn(BLDFriends,el); },
+  function(){ el.disabled=false; var b=friendBox(dog), m=b&&b.querySelector('[data-friend-msg]'); if(m) m.textContent='Could not load: try again'; }); }
 /* Play groups (the owner 29 Nov 2026, from her whiteboard: who plays together). A group is a BLD-group row; a dog is in it
    through an open BLD-links row, role member_of, subject -> group (the same rows dog jobs read for only_groups). A dog can be
    in several groups. The card says "Play groups: 2, 6"; the Dogs page lists each group, and the owner's Set members ticks
@@ -4237,7 +4235,8 @@ function galWithMain(ph){ return BLDGallery.withMain(ph); }
 /* keep: the gallery stays with no photos, so Take and Choose are there (BB's animal view) */
 function galleryHtml(d,ph,table,open,keep){
  var tb=galTable(table), dates=photoDatesOn(todayISO());
- return BLDGallery.html({id:d.id,table:tb},ph,galA(dates),{dog:galIsDog(tb),open:open,keep:keep,msg:GAL_MSG[galKey(d.id,tb)]||''});
+ var h=BLDGallery.html({id:d.id,table:tb},ph,galA(dates),{dog:galIsDog(tb),open:open,keep:keep||GAL_KEEP[galKey(d.id,tb)],msg:GAL_MSG[galKey(d.id,tb)]||''});
+ return keep?h:h.replace(' data-gal-keep','');   /* GAL_KEEP alone decides how long a kept box stays, never a stamped attribute */
 }
 /* Take photo / Choose photo inside Photos (the owner 29 Nov 2026: Take and Upload sit behind a tap on the card picture, out of
    sight when Photos is open lower down). The picture is cropped and shrunk as for the card photo (800 x 800 JPEG, at most
@@ -4338,64 +4337,45 @@ document.addEventListener('click',function(ev){
    with the gallery still open. A photo added today can only end today (an end date cannot be before its start), so the
    end reason marks it removed and photos.js treats it as ended straight away. */
 var GAL_REMOVED='Removed from gallery', GAL_EDIT='Removed in gallery edit', GAL_PICK={};
-function galleryBulkRemove(dog){
- var g=galBox(dog); if(!g) return;
- var picks=g.querySelectorAll('.gpick[aria-pressed="true"]'), n=picks.length; if(!n) return;
- if(!window.confirm('Remove '+n+' photo'+(n===1?'':'s')+' from the gallery? The files are kept.')) return;
- var links=T['BLD-links.csv']||[], ends=[], files=[];
- Array.prototype.forEach.call(picks, function(btn){
-  var li=btn.closest('.gi'), id=li&&li.getAttribute('data-link');
-  var row=links.filter(function(l){ return l.id===id; })[0];
-  if(!row||String(row.to_date||'').trim()) return;
-  var to=galEndDate(row);
-  row.to_date=to; row.end_reason=GAL_EDIT; row._local=1; linkEndKeep(id,to,GAL_EDIT);
-  ends.push({id:id, to_date:to}); if(li) files.push(li.getAttribute('data-file'));
- });
- delete GAL_PICK[dog];
- var sel=g.querySelector('[data-gal-select]'); if(sel) sel.textContent='Select';
- g.removeAttribute('data-select');
- gallerySync(dog);
- files.forEach(function(fid){ clearCardPhoto(dog, fid); });
- var msg=g.querySelector('[data-gal-msg]'); if(msg) msg.textContent=ends.length+' saving';
- sinkSend({action:'link_end', fields:{reason:GAL_EDIT, ends:ends}, request_id:sinkRid()}).then(function(j){
-  var ok=j&&j.ok&&j.result&&j.result.status==='saved';
-  function say(t){ var box=galBox(dog), m=box&&box.querySelector('[data-gal-msg]'); if(m) m.textContent=t; }
-  if(ok){ say('\u2713 Removed '+ends.length); return; }
-  ends.reduce(function(p,e){ return p.then(function(){ return sinkSend({action:'link_end', fields:{id:e.id, to_date:e.to_date, reason:GAL_EDIT}, request_id:sinkRid()}); }); }, Promise.resolve())
-   .then(function(){ say('\u2713 Removed '+ends.length); });
- });
-}
 /* Take a removed photo off the dog card: end any other open link to the same file, and clear the old photo cell when it is that file. */
+/* A card photo change waiting for its kept link ends: sent once every one of them is saved, never if one is refused.
+   Kept on this device (CARD_AFTER) so a reload does not lose it. */
+var CARD_AFTER='cdhub.card.after';
+function cardAfter(dog,o){ var m; try{ m=JSON.parse(localStorage.getItem(CARD_AFTER)||'{}'); if(dog) m[dog]=o; localStorage.setItem(CARD_AFTER,JSON.stringify(m)); }catch(e){ m={}; } return m; }
+function cardAfterDelivered(rid,j){ var m=cardAfter(), hit=false;
+ Object.keys(m).forEach(function(dog){ var o=m[dog], i=(o.rids||[]).indexOf(rid); if(i<0) return; hit=true;
+  if(saveState(j)!=='saved'){ delete m[dog]; return; }
+  o.rids.splice(i,1); if(o.rids.length) return; delete m[dog];
+  var d=CD._byId&&CD._byId[dog];
+  if(d&&dogPhotoId(d.photo)===o.drive) sinkAct('dog_photo',{subject_id:dog,remove:'yes'}).then(function(k){ if(saveState(k)==='saved'){ d.photo=''; drawDogs(); } }); });
+ if(hit) try{ localStorage.setItem(CARD_AFTER,JSON.stringify(m)); }catch(e){} }
 async function clearCardPhoto(dog, fileRowId, table){
- var files=T['BLD-files.csv']||[], links=T['BLD-links.csv']||[], d=(galIsDog(table)&&CD._byId[dog])||{}, day=todayLondon();
+ var out={ok:true}, wait=[], files=T['BLD-files.csv']||[], links=T['BLD-links.csv']||[], d=(galIsDog(table)&&CD._byId[dog])||{}, day=todayLondon();
  var file=fileRowId?files.filter(function(f){ return f.id===fileRowId; })[0]:null;
  var drive=file?dogPhotoId(file.drive_file_id):dogPhotoId(d.photo);
  var more=links.filter(function(l){
   return l&&BLDPhotos.sameTable(l.from_table,galTable(table))&&l.from_id===dog&&l.to_table==='files'&&l.to_id===fileRowId&&fileRowId&&!String(l.to_date||'').trim()&&(l.role==='main'||l.role==='gallery');
  });
  for(var i=0;i<more.length;i++){
-  var l=more[i], y=dayMinus(day,1), to=String(l.from_date||'').slice(0,10)<=y?y:day;
-  var j=await sinkAct('link_end',{id:l.id,to_date:to,reason:GAL_REMOVED});
-  if(j&&j.ok&&j.result&&j.result.status==='saved'){ l.to_date=to; l.end_reason=GAL_REMOVED; l._local=1; linkEndKeep(l.id,to,GAL_REMOVED); }
+  var l=more[i], to=galEndDate(l), j=await sinkAct('link_end',{id:l.id,to_date:to,reason:GAL_REMOVED}), st=saveState(j);
+  if(st==='saved'){ l.to_date=to; l.end_reason=GAL_REMOVED; l._local=1; linkEndKeep(l.id,to,GAL_REMOVED); }
+  else if(st==='kept'){ out=out.ok?j:out; if(j.requestId) wait.push(j.requestId); } else { linkEndsApply(); return j||{}; }   /* refused: stop, the card photo stays */
  }
  linkEndsApply();
+ if(wait.length&&galIsDog(table)&&drive&&dogPhotoId(d.photo)===drive){ cardAfter(dog,{rids:wait,drive:drive}); return out; }   /* the card change goes only once those ends are saved */
  if(galIsDog(table)&&drive&&dogPhotoId(d.photo)===drive){
-  d.photo='';
-  var sub=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===dog; })[0];
-  if(sub) sub.photo='';
-  var g=await sinkGate();
-  if(g.ok){
-   var body={v:1,request_id:sinkRid(),code:g.code||'',action:'dog_photo',fields:{subject_id:dog,remove:'yes'}};
-   if(g.google) body.google_token=g.google;
-   try{ await fetch(g.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}); }catch(e){}
-  }
+  var k=await sinkAct('dog_photo',{subject_id:dog,remove:'yes'});   /* through the outbox; the cell clears only when saved */
+  var ks=saveState(k); if(ks==='saved'){ d.photo=''; var sub=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===dog; })[0]; if(sub) sub.photo=''; } else out=ks==='refused'||out.ok?k||{}:out;   /* the worst step wins */
  }
+ return out;
 }
-var GAL_MSG={};   /* each dog's last gallery message, drawn back in on a redraw so a read landing late cannot wipe it */
-/* the owner 22 Nov 2026 ("pressing cross on image doesn't remove it; closes Photos and then photo still there"): the page shows
-   this phone's copy first and reads the live tables behind it, so a read that started before the save could land after it
-   and put the old link row back (and redraw the list with Photos shut). A saved removal is now kept on this phone and laid
-   over every read until a live read shows the row ended, then forgotten (two days at most). Only this page's copy changes. */
+var GAL_MSG={}, GAL_KEEP={};   /* each dog's last gallery message, drawn back in on a redraw so a read landing late cannot wipe it;
+   GAL_KEEP: a Photos box kept, even empty, from a Remove until closed, unless all was done, so its answer is seen */
+/* one save answer: saved (or already in the records, or that link already ended), kept on this device, or refused */
+function saveState(j){ return j&&((j.ok&&j.result&&j.result.status==='saved')||j.code==='DUPLICATE'||hubAlreadyEnded(j))?'saved':j&&j.kept?'kept':'refused'; }
+/* A removed photo must not come back: a read that started before a save could land after it and put the old
+   link row back. A saved removal is kept on this phone and laid over every read until a live read shows the row ended (two
+   days at most). Only this page's copy changes; a refused removal is not kept. */
 var LINK_ENDS_KEY='cdhub.link.ends';
 function linkEndsGet(){ try{ var o=JSON.parse(localStorage.getItem(LINK_ENDS_KEY)||'{}'); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
 function linkEndsSet(o){ try{ if(Object.keys(o).length) localStorage.setItem(LINK_ENDS_KEY,JSON.stringify(o)); else localStorage.removeItem(LINK_ENDS_KEY); }catch(e){ /* private window: this visit still shows it */ } }
@@ -4608,7 +4588,7 @@ function gallerySay(dog,text,table){
  GAL_MSG[galKey(dog,table)]=text; var g=galBox(dog,table); if(g){ g.open=true; var m=g.querySelector('[data-gal-msg]'); if(m) m.innerHTML=saveHtml(text); }
 }
 async function galleryEnd(dog, id, table){
- var tb=galTable(table);
+ var tb=galTable(table); GAL_KEEP[galKey(dog,tb)]=1;
  var links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), day=todayLondon(), j;
  var row=links.filter(function(l){ return l.id===id; })[0]||{};
  var ph=recPhotos(tb,dog);
@@ -4628,8 +4608,7 @@ async function galleryEnd(dog, id, table){
  }
  gallerySync(dog,tb);
  j=await sinkAct('link_end',{id:id,to_date:to,reason:GAL_REMOVED});
- if(j&&!j.ok&&j.code==='NOT_ALLOWED'&&/already ended/i.test(j.message||'')) j={ok:true,result:{status:'saved',id:id,already:true}};
- if(!(j&&j.ok&&j.result&&j.result.status==='saved')){
+ if(saveState(j)!=='saved'){
   linkEndDrop(id);
   var back=(T['BLD-links.csv']||[]).filter(function(l){ return l.id===id; })[0];
   if(back){ back.to_date=wasTo; back.end_reason=wasWhy; delete back._local; }
@@ -4643,8 +4622,10 @@ async function galleryEnd(dog, id, table){
   if(!(a&&a.ok&&a.result&&a.result.status==='saved')){ mainBack(); gallerySync(dog,tb); gallerySay(dog,notSavedMsg(a||{}),tb); return false; }
   var made=links.filter(function(l){ return l.id===local; })[0]; if(made&&a.result.id) made.id=a.result.id;
  }
- await clearCardPhoto(dog, row.to_id, tb);
+ var cr=await clearCardPhoto(dog, row.to_id, tb);
+ if(cr.ok) delete GAL_KEEP[galKey(dog,tb)];   /* all done: an emptied box may go */
  gallerySync(dog,tb);
+ if(!cr.ok){ gallerySay(dog,cr.kept?'Removed from Photos. Waiting to send: taking it off the card.':'Removed from Photos. Not taken off the card: '+notSavedMsg(cr).replace(/^Not saved: /,''),tb); return false; }
  return true;
 }
 function gallerySync(dog,table){
@@ -4652,7 +4633,7 @@ function gallerySync(dog,table){
  if(isDog) cardPhotoSync(dog,ph); else recThumbSync(tb,dog,ph);
  if(isDog) ph=galWithMain(ph);
  var g=galBox(dog,tb); if(!g) return;
- if(!ph.gallery.length&&isDog&&!g.hasAttribute('data-gal-keep')){ g.remove(); return; }
+ if(!ph.gallery.length&&isDog&&!g.hasAttribute('data-gal-keep')&&!GAL_KEEP[galKey(dog,tb)]){ g.remove(); return; }
  var label=g.querySelector(':scope > summary .dcs-label'); if(label) label.textContent=word+' ('+ph.gallery.length+')';
  var bd=g.querySelector(':scope > .dcs-bd'); if(!bd) return;
  var open=bd.querySelector(':scope > ul.glist');
@@ -4732,25 +4713,9 @@ document.addEventListener('click',async function(ev){
   var nb=tg.querySelectorAll('.gpick[aria-pressed="true"]').length, bb=tg.querySelector('[data-gal-bulk]');
   if(bb) bb.textContent='Remove selected'+(nb?' ('+nb+')':''); return; }
  var bulk=ev.target&&ev.target.closest?ev.target.closest('[data-gal-bulk]'):null;
- if(bulk){ ev.preventDefault(); galleryBulkRemove(bulk.getAttribute('data-gal-bulk')); return; }
- var fb=ev.target&&ev.target.closest?ev.target.closest('[data-friend-add],[data-friend-end]'):null;
- if(fb){ ev.preventDefault();
-  var fdog=fb.getAttribute('data-dog'), fbox=fb.closest('details.friends'), fmsg=fbox&&fbox.querySelector('[data-friend-msg]'), flist=T['BLD-subject_link.csv']=T['BLD-subject_link.csv']||[], fj;
-  if(fb.hasAttribute('data-friend-add')){
-   var fkind=fb.getAttribute('data-friend-add'), fsel=fbox&&fbox.querySelector('[data-friend-pick]'), fother=fsel?fsel.value:'';
-   if(!fother){ if(fmsg) fmsg.textContent='Choose a dog first.'; return; }
-   fb.disabled=true; if(fmsg) fmsg.textContent='Saving…';
-   fj=await sinkAct('subject_link',{subject_id:fdog,other_subject_id:fother,kind:fkind});
-   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; showSave(fmsg,notSavedMsg(fj||{})); return; }
-   flist.push({id:fj.result.id||'',subject_id:fdog,other_subject_id:fother,kind:fkind,from_date:todayISO(),to_date:''});
-  } else {
-   var fid=fb.getAttribute('data-friend-end');
-   fb.disabled=true; if(fmsg) fmsg.textContent='Saving…';
-   fj=await sinkAct('subject_link_end',{id:fid});
-   if(!(fj.ok&&fj.result&&fj.result.status==='saved')){ fb.disabled=false; showSave(fmsg,notSavedMsg(fj||{})); return; }
-   flist.forEach(function(r){ if(r.id===fid){ r.to_date=fj.result.ended||todayISO(); r._ended=1; } });   /* ends today: gone from the card at once */
-  }
-  friendReopen(fdog,'✓ Saved'); return; }
+ if(bulk){ ev.preventDefault(); var bd=bulk.getAttribute('data-gal-bulk'); BLDLazy.load(['photo-saves.js']).then(function(){ galleryBulkRemove(bd); },function(){ gallerySay(bd,'Could not load: select again'); }); return; }   /* loaded on first use */
+ var fb=ev.target.closest&&ev.target.closest('[data-friend-add],[data-friend-end]');
+ if(fb){ ev.preventDefault(); if(fb.disabled) return; fb.disabled=true; friendsLazy(fb,function(F,x){ F.click(x); }); return; }   /* one press, one save */
  var pgb=ev.target&&ev.target.closest?ev.target.closest('[data-pg-open],[data-pg-save]'):null;
  if(pgb){ ev.preventDefault();
   if(pgb.hasAttribute('data-pg-open')){ PG.open=pgb.getAttribute('data-pg-open'); PG.msg=''; go(SHOWN,false); return; }
@@ -4820,7 +4785,9 @@ async function photoEdit(dog,fileId,msg,table){
  if(pic.galleryRemove&&pic.linkId){
   if(await galleryEnd(dog, pic.linkId, tb)) gallerySay(dog,'\u2713 Removed',tb);
   return; }
- if(pic.remove){ say('Removing the photo\u2026'); await clearCardPhoto(dog,f&&f.id,tb); gallerySync(dog,tb); if(!isDog){ say('Photo removed'); return; }
+ if(pic.remove){ say('Removing the photo\u2026'); var cr=await clearCardPhoto(dog,f&&f.id,tb); gallerySync(dog,tb);
+  if(!cr.ok){ say(cr.kept?'Waiting to send: the photo goes once this is sent.':'Not removed: '+notSavedMsg(cr).replace(/^Not saved: /,'')); return; }
+  if(!isDog){ say('Photo removed'); return; }
   var gone=document.querySelector('.dc[data-dog="'+dog+'"]'), gm=gone&&gone.querySelector('[data-photo-msg]');
   if(gm) gm.textContent='Photo removed'; return; }
  if(pic.error){ say(pic.error); return; }
@@ -4930,7 +4897,7 @@ function turnKeep(key,val,day,r,src){ var rs=(T['BLD-breeding_rule.csv']=T['BLD-
 /* which dogs' Photos are open, so a redraw (a save, or a read landing behind the copy) does not shut them (22 Nov 2026) */
 var GAL_OPEN={};
 document.addEventListener('toggle',function(e){ var el=e.target;
- if(el&&el.matches&&el.matches('details.gal')&&el.isConnected){ var k=galKey(el.getAttribute('data-dog'),el.getAttribute('data-gal-table')); if(el.open) GAL_OPEN[k]=1; else delete GAL_OPEN[k]; } },true);
+ if(el&&el.matches&&el.matches('details.gal')&&el.isConnected){ var k=galKey(el.getAttribute('data-dog'),el.getAttribute('data-gal-table')); if(el.open) GAL_OPEN[k]=1; else if(GAL_KEEP[k]){ delete GAL_OPEN[k]; delete GAL_KEEP[k]; gallerySync(el.getAttribute('data-dog'),el.getAttribute('data-gal-table')); } else delete GAL_OPEN[k]; } },true);
 /* gallery pictures load only when that gallery is opened (one Drive call each) */
 document.addEventListener('toggle',function(e){
  var el=e.target; if(!el||!el.open||!el.querySelectorAll||!el.matches('details.gal,details.gal-ended')) return;
@@ -6652,10 +6619,9 @@ var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
 var SINK_WAIT_PER_KB=40;
 function sinkWaitMs(body){ var d=body&&body.fields&&body.fields.data_base64;
  return SINK_WAIT_BASE+(body&&Array.isArray(body.items)?body.items.length*SINK_WAIT_PER_ROW:0)+(typeof d==='string'?Math.ceil(d.length/1024)*SINK_WAIT_PER_KB:0); }
-/* TWO LANES (the owner 30 Nov 2026: "presence and temperatures are different jobs and must not share one save").
-   Temperature readings go in one lane, everything else (a Present row, a job, a move) in the other. Each lane sends one
-   request at a time and waits only for its own, so a slow round of temperatures never holds up a presence tap, nor the
-   reverse. A save that meets the other lane's write is answered BUSY and is sent again by itself (sinkFetchBusy). */
+/* TWO LANES: temperature readings go in one lane, everything else (Present, a job, a move) in the
+   other; each sends one request at a time and waits only for its own. A save that meets the other lane's write is answered
+   BUSY and sent again by itself (sinkFetchBusy). */
 var SINK_LANES={hot:{q:[],line:[],sending:[],pumping:false},cold:{q:[],line:[],sending:[],pumping:false},bulk:{q:[],line:[],sending:[],pumping:false}};
 /* IMPORT NEVER HOLDS TODAY UP (1 Dec 2026: a Daily records import of past days, about 20-70 s a day, kept the owner's taps
    waiting). Saves the Import marks (SINK_BULK, by request id; nothing extra is sent) go in their own lane, and that lane
@@ -6865,7 +6831,7 @@ function hubDelivered(item,j){
  var f=item.body.fields||{};
  if(item.body.table==='area_reading') hubAsideCover(f,j);
  if(j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id],j.result.status==='queued');   /* photos waiting for it */
- medsImportDelivered(item,j);
+ medsImportDelivered(item,j); cardAfterDelivered(item.id,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
  turnSettled(item,j);
  if(item.body.table==='area_reading'&&j&&j.ok&&j.result&&f.area_id&&f.period_start){
@@ -6898,10 +6864,9 @@ setInterval(hubQuietRenew,60000);
 /* one read for the check before a resend: {ok, rows, truncated}; never waits for saves */
 function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
  return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
-/* OLD ENTRIES CHECKED, NOT SENT (the owner 30 Nov 2026: "11 not confirmed" although every reading was on the sheet). An
-   entry kept over 5 hours is never sent by itself; now, on the automatic sends (at most every 10 minutes), each one that
-   can be looked up (a temperature, a daily check) is looked for in the records. Found = it was saved: it leaves the box
-   as saved. Not found, or could not check = it stays, and only Send (which checks again first) can send it. */
+/* OLD ENTRIES CHECKED, NOT SENT: an entry kept over 5 hours is never sent by itself; on the automatic
+   sends (at most every 10 minutes) one that can be looked up (a temperature, a daily check) is looked for in the records.
+   Found = saved, it leaves the box. Not found or not checked = it stays; only Send (checking again first) sends it. */
 var HUB_OLD_EVERY=10*60000, hubOldAt=0;
 /* SEND ON OLD ENTRIES SAYS WHAT HAPPENED (the owner 4 Dec 2026, 04:08: a correction kept from the day before, "1 not
    confirmed", Send pressed and nothing visible happened; it had never reached the records). Each press now ends in words:
@@ -7491,12 +7456,10 @@ var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
    (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
-/* PHOTO OUTBOX (the owner 1 Dec 2026: "Saving is more important with photo"). A proof photo for a Round reading is put in
-   this phone's IndexedDB first, then sent: file_add, then link_add evidence to the reading. It is never held in memory
-   only, so an app close or a reload does not lose it; it is retried every minute and when the signal returns, and the
-   line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
-   photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
-   the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
+/* PHOTO OUTBOX: a Round proof photo goes to this phone's IndexedDB first (too big for the localStorage
+   outbox; never in memory only, so closing or reloading cannot lose it), then file_add + link_add evidence to the reading;
+   retried each minute and when the signal returns ("Photo waiting to send" until linked). The reading saves first and never
+   waits for the photo. Same request ids each time, so a repeat is answered from the script's cache (6 h). */
 var PQ_NOT_STORED='Photo waiting to send (keep this page open: this device could not store it).';   /* never "kept" when the store failed (19 Dec 2026) */
 var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0, PQ_SENDING={}, PQ_PIC={};   /* PQ_PIC: reading id -> photo, for the thumbnail */
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
@@ -8689,10 +8652,9 @@ function secSlot(id,L,o){ SMW[id]=[L,o]; if(window.SectionMenu) return SectionMe
 function secFill(f){ gapsLoad('../section-menu.js','SectionMenu').then(function(M){ for(var k in SMW){ var s=document.querySelector('[data-sm-slot="'+k+'"]'); if(s&&!s.querySelector(M?'select':'select,p')) s.innerHTML=M?M.jump(SMW[k][0],Object.assign({id:k+'Sel'},SMW[k][1])):'<p class="mut" tabindex="-1">The menu did not load.</p>'; } if(f&&f.isConnected) (f.querySelector('select')||f.firstChild).focus(); }); }
 document.addEventListener('click',function(e){ var b=!window.SectionMenu&&e.target.closest&&e.target.closest('[data-sm-back]'); if(b&&(b=document.querySelector('[data-sm-slot="'+b.getAttribute('data-sm-back')+'"]'))){ b.scrollIntoView(); secFill(b); } });
 function cntPill0(c){ return '<span class="cnt'+(String(c).length>2?' wide':'')+'">'+c+'</span>'; }
-/* URGENT WARNINGS (mock-up 7 Nov, H-06): four signals each - the SOP's colour inside a red ring, an icon and the word
-   "Urgent" - so colour is never the only signal. A warning NEVER stops anyone working. Today's sources: a closed room
-   with a dog in it, a room over its limit, a temperature out of range today. Overdue crucial requirements join when
-   BLD-credential exists. The SOP colour comes from sop-index.json by the SOP name a row carries; none = grey. */
+/* URGENT WARNINGS: the SOP colour in a red ring, an icon and the word "Urgent" (never colour alone);
+   a warning NEVER stops work. Sources: a closed room with a dog in it, a room over its limit, a temperature out of range
+   today; overdue crucial requirements once BLD-credential exists. SOP colour from sop-index.json by SOP name, else grey. */
 function sopSlot(name){ var r=(SOP.rows||[]).filter(function(x){ return x.short_name===name; })[0]; var i=r?SOP_COLOURS.indexOf(r.colour):-1; return i<0?0:i+1; }
 /* EXTERNAL REQUIREMENTS STATE (mock-up 7 Nov, H-07): BLD-credential is the thing (label, area_id, sop, crucial, issuer,
    source); BLD-credential_version a dated link row (credential_id, from_date, to_date, source); in force at a date = latest
