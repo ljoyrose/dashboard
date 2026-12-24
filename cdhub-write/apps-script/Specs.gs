@@ -284,7 +284,7 @@ var TABLES = {
         if (!row.note_for_id) errors.note_for_id = 'Say which Not needed to undo.';
         else if (lookups && lookups.requirement_need && String(was || '').toLowerCase() !== undo[1].toLowerCase() + '.not_needed') errors.note_for_id = 'Only a Not needed of the same kind can be undone.';
         else if (lookups && lookups.requirement_table && lookups.requirement_target &&
-          (lkVal_(lookups.requirement_table[row.note_for_id]) !== String(row.target_table || '') || lkVal_(lookups.requirement_target[row.note_for_id]) !== String(row.target_id || ''))) errors.note_for_id = 'That Not needed is for another item.';   // Bugbot on #1458
+          (lkVal_(lookups.requirement_table[row.note_for_id]) !== String(row.target_table || '') || lkVal_(lookups.requirement_target[row.note_for_id]) !== String(row.target_id || ''))) errors.note_for_id = 'That Not needed is for another item.';
       } else if (row.note_for_id && !errors.note_for_id) errors.note_for_id = 'Only an Undo can point at another record.';
     }
   },
@@ -555,7 +555,7 @@ var TABLES = {
       subject_id:    { type: 'ref', lookup: 'subject' },
       item:          { type: 'text' },
       amount:        { type: 'text' },
-      outcome:       { type: 'enum', values: ['ok', 'concern', 'not_done', 'recorded', 'note', 'part_done', 'not_needed', 'needed'], required: true },   // needed = Undo of a not_needed row: a new row whose note_for_id is that row (1.5.89); not_needed = not needed, so not done (the owner 17 Dec 2026, 1.5.89): owner and staff, note optional; never missing, late or non-compliant, never done; recorded = a report, such as an incident, with no pass or fail; note = a note added to a record already saved (13 Nov 2026), never counted as done; part_done = started, not finished (note required), not counted as done
+      outcome:       { type: 'enum', values: ['ok', 'concern', 'not_done', 'recorded', 'note', 'part_done', 'not_needed', 'needed'], required: true },   // needed = Undo of a not_needed row: a new row whose note_for_id is that row; not_needed = not needed, so not done: owner and staff, note optional; never missing, late or non-compliant, never done; recorded = a report, such as an incident, with no pass or fail; note = a note added to a record already saved, never counted as done; part_done = started, not finished (note required), not counted as done
       happened_at:   { type: 'datetime' },
       note:          { type: 'text' },
       photo:         { type: 'text' },                                              // where the photo is kept; a saved photo is evidence, a scan is not
