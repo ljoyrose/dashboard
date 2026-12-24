@@ -456,7 +456,7 @@
   "ref": 1378
  },
  {
-  "title": "a reading answered already saved, where the record holds other numbers, says Not saved: already recorded as x\u2013y @regression",
+  "title": "a reading answered already saved, where the record holds other numbers, says Not saved: already recorded as x–y @regression",
   "ref": 1449
  },
  {
@@ -536,7 +536,7 @@
   "ref": 1530
  },
  {
-  "title": "a round list save that takes longer than 2\u00bd minutes is still confirmed: lists of 6 at most, and the phone waits for the answer @regression @live",
+  "title": "a round list save that takes longer than 2½ minutes is still confirmed: lists of 6 at most, and the phone waits for the answer @regression @live",
   "ref": 962
  },
  {
@@ -636,7 +636,7 @@
   "ref": 1507
  },
  {
-  "title": "a send named Links \u00b7 P5 sits under its app Sample Links, two clicks from Do @regression",
+  "title": "a send named Links · P5 sits under its app Sample Links, two clicks from Do @regression",
   "ref": 1600
  },
  {
@@ -676,7 +676,7 @@
   "ref": 1551
  },
  {
-  "title": "a tap on the dog name in a room opens its card and moves nothing; the room list opens only from Move\u2026 @regression @live",
+  "title": "a tap on the dog name in a room opens its card and moves nothing; the room list opens only from Move… @regression @live",
   "ref": 1533
  },
  {
@@ -1440,7 +1440,7 @@
   "ref": 796
  },
  {
-  "title": "February medicine for two dogs: tapping a row opens that dog\u2019s medicines, it does not leave the view as it was @regression",
+  "title": "February medicine for two dogs: tapping a row opens that dog’s medicines, it does not leave the view as it was @regression",
   "ref": 812
  },
  {
@@ -1452,7 +1452,7 @@
   "ref": 1232
  },
  {
-  "title": "Food tile: an order waiting for its Send tap shows \"1 to send\" (to Do), never \u2713 XML; a Send card for an order already at GA does not count @regression",
+  "title": "Food tile: an order waiting for its Send tap shows \"1 to send\" (to Do), never ✓ XML; a Send card for an order already at GA does not count @regression",
   "ref": 812
  },
  {
@@ -1580,7 +1580,7 @@
   "ref": 1236
  },
  {
-  "title": "Identify the medicine given in February opens that dog\u2019s February record, and a second click does not return to Outstanding @regression",
+  "title": "Identify the medicine given in February opens that dog’s February record, and a second click does not return to Outstanding @regression",
   "ref": 459
  },
  {
@@ -1688,7 +1688,7 @@
   "ref": 1312
  },
  {
-  "title": "into a record and back: the phone Back and \"\u2190 Back to\" both return to the same place and scroll @regression",
+  "title": "into a record and back: the phone Back and \"← Back to\" both return to the same place and scroll @regression",
   "ref": 610
  },
  {
@@ -1996,7 +1996,7 @@
   "ref": 104
  },
  {
-  "title": "one site exercise tap: a present dog shows Exercise \u2713 today and Enrichment up to date; a dog not here stays not here @regression @live",
+  "title": "one site exercise tap: a present dog shows Exercise ✓ today and Enrichment up to date; a dog not here stays not here @regression @live",
   "ref": 1163
  },
  {
@@ -2492,7 +2492,7 @@
   "ref": 1292
  },
  {
-  "title": "SOP dog list: Select all and Clear, a count, Find on a long list, done dogs stay shown as done, \u2713 Saved beside the button @regression @live",
+  "title": "SOP dog list: Select all and Clear, a count, Find on a long list, done dogs stay shown as done, ✓ Saved beside the button @regression @live",
   "ref": 1174
  },
  {
@@ -3480,7 +3480,7 @@
   "ref": 1647
  },
  {
-  "title": "a photo being sent says Sending\u2026 on its row @regression",
+  "title": "a photo being sent says Sending… on its row @regression",
   "ref": 1647
  },
  {
@@ -3502,5 +3502,17 @@
  {
   "title": "a photo whose reading is typed but its save still waits on the device says Waiting for the reading to send @regression",
   "ref": 1647
+ },
+ {
+  "title": "browser tab: a tap in the last 10 minutes renews the sign-in quietly @regression",
+  "ref": 1650
+ },
+ {
+  "title": "installed app: a tap in the last 10 minutes renews the sign-in; a refused try is tried once only and noted as installed app @regression",
+  "ref": 1650
+ },
+ {
+  "title": "a tap into a reading box, or one long before the end, never starts a renewal @regression",
+  "ref": 1650
  }
 ]
