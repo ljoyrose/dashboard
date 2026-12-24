@@ -47,7 +47,7 @@ function runSave(page, which) {
   return page.evaluate(async (which) => {
     const btn = document.createElement('button');
     document.body.appendChild(btn);
-    if (which === 'chip') await saveChip('sub-test-dog-1', 'sub-test-dog-1', '123456789012345', btn);
+    if (which === 'chip') await saveChip('sub-test-dog-1', 'sub-test-dog-1', '900000000000345', btn);
     else await saveArea('sub-test-dog-1', 'sub-test-dog-1', 'area-1', btn);
     return { text: btn.textContent, disabled: btn.disabled };
   }, which);
@@ -77,7 +77,7 @@ test('saveChip and saveArea write the folder file and refuse when it is missing 
   expect(writes[0].kind).toBe('sheet');
   expect(writes[0].url).toContain('/spreadsheets/bld-chip-live/values/A1:append');
   expect(writes[0].url).not.toContain('SENTINEL');
-  expect(JSON.parse(writes[0].body).values).toEqual([['mc-test-dog-1', 'sub-test-dog-1', '123456789012345', 'App, Microchips']]);
+  expect(JSON.parse(writes[0].body).values).toEqual([['mc-test-dog-1', 'sub-test-dog-1', '900000000000345', 'App, Microchips']]);
   const chipReads = guard.world.calls.slice(chipMark).filter((c) => c.path.indexOf('/files/bld-chip-live') === 0);
   expect(chipReads.some((c) => c.path === '/files/bld-chip-live/export')).toBe(true);
   expect(chipReads.some((c) => /alt=media/.test(c.url))).toBe(false);
@@ -99,7 +99,7 @@ test('saveChip and saveArea write the folder file and refuse when it is missing 
     window._driveFiles = window._driveFiles.filter((f) => f.name !== 'BLD-microchip.csv' && f.name !== 'BLD-occupancy.csv');
     const chipBtn = document.createElement('button');
     const areaBtn = document.createElement('button');
-    await saveChip('sub-test-dog-1', 'sub-test-dog-1', '123456789012345', chipBtn);
+    await saveChip('sub-test-dog-1', 'sub-test-dog-1', '900000000000345', chipBtn);
     await saveArea('sub-test-dog-1', 'sub-test-dog-1', 'area-9', areaBtn);
     return {
       chip: chipBtn.textContent,

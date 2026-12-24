@@ -30,9 +30,9 @@ function setup(opts = {}) {
   if (rf.length) { rf[0].content = rules; rf[0].sheet = undefined; } else env.addFile('BLD-breeding_rule.csv', rules);
   const s = env.file('BLD-subject.csv')[0];
   s.content = crlf(['id,tenant_id,name,dob,sex,chip_number,species',
-    `sub-test-a,${T},Test A,2020-01-01,Female,999000000000001,sp-x`, `sub-test-b,${T},Test B,2023-05-05,Male,999000000000002,SP-X`,
-    `sub-test-c,${T},Test C,2022-02-02,Female,999000000000003,sp-y`, `sub-test-d,${T},Test D,2021-03-03,Male,999000000000004,`,
-    `sub-test-e,${T},Test E,2019-04-04,Female,999000000000005,sp-z`]);
+    `sub-test-a,${T},Test A,2020-01-01,Female,900000000000991,sp-x`, `sub-test-b,${T},Test B,2023-05-05,Male,900000000000992,SP-X`,
+    `sub-test-c,${T},Test C,2022-02-02,Female,900000000000993,sp-y`, `sub-test-d,${T},Test D,2021-03-03,Male,900000000000994,`,
+    `sub-test-e,${T},Test E,2019-04-04,Female,900000000000995,sp-z`]);
   if (opts.species !== false) env.addFile('BLD-species.csv', SPECIES);
   return env;
 }

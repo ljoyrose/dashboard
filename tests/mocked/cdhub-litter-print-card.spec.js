@@ -32,7 +32,7 @@ test('print: litter cards look like kennel cards and list only litters still on 
     ],
     qr_tag: [tag('lit-new', 'LLLLLLLL'), tag('lit-old', 'MMMMMMMM'), tag('dam1', 'DDDDDDDD', 'subject'), tag('ar-a', 'RRRRRRRR', 'area')],
     coat_colour: [{ id: 'cc-1', name: 'Pretend Gold' }], coat_pattern: [{ id: 'cp-1', name: 'Parti' }], nose_pigment: [],
-    microchip: [{ id: 'm1', subject_id: 'dam1', chip_number: '123456789012345' }],
+    microchip: [{ id: 'm1', subject_id: 'dam1', chip_number: '900000000000345' }],
     check_type: [
       { type_key: 'nails', label: 'Nails', target: 'dog', group: 'Grooming', every_days: '28', effective_from: '2026-01-01', active: 'true' },
       { type_key: 'ears', label: 'Ears', target: 'dog', group: 'Grooming', every_days: '28', effective_from: '2026-01-01', active: 'true' },
@@ -45,7 +45,7 @@ test('print: litter cards look like kennel cards and list only litters still on 
   };
   tables.subject[0].coat_colour_id = 'cc-1'; tables.subject[0].coat_pattern_id = 'cp-1';
   tables.subject[0].photo = 'FAKEphotoFileId123';
-  // the main photo is the 'main' link row in force; the old photo cell is only the fallback (the owner 13 Nov 2026)
+  // the main photo is the 'main' link row in force; the old photo cell is only the fallback
   tables.files = [{ id: 'fil-1', kind: 'photo', drive_file_id: 'FAKEmainFromLink9' }];
   tables.links = [{ id: 'lnk-1', from_table: 'subjects', from_id: 'dam1', to_table: 'files', to_id: 'fil-1', role: 'main', from_date: '2026-01-01', to_date: '' }];
   await page.route(/^https:\/\/drive\.google\.com\/thumbnail/, (route) => route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }));
@@ -85,15 +85,15 @@ test('print: litter cards look like kennel cards and list only litters still on 
   await page.getByRole('button', { name: 'Dog cards' }).click();
   const dam = page.locator('.dcard[data-dog="dam1"]');
   await expect(dam.locator('.name')).toHaveText('Pretend Dam');
-  await expect(dam.locator('[data-k="chip"] b')).toHaveText('123 456 789 012 345');
-  await expect(dam.locator('[data-k="dob"] dd')).toHaveText('2 Mar 2021');   // one date format everywhere (the owner 13 Nov 2026): never DD/MM/YY
+  await expect(dam.locator('[data-k="chip"] b')).toHaveText('900 000 000 000 345');
+  await expect(dam.locator('[data-k="dob"] dd')).toHaveText('2 Mar 2021');   // one date format everywhere: never DD/MM/YY
   await expect(dam.locator('[data-k="photo"] img')).toHaveAttribute('src', /thumbnail\?id=FAKEmainFromLink9/);
   await expect(dam.locator('.code svg')).toHaveCount(1);
   await expect(page.locator('.dcard[data-dog="sire1"] [data-k="chip"]')).toHaveCount(0);
   // room card: the owner's design, the footer line
   await page.getByRole('button', { name: 'Room cards' }).click();
   await expect(page.locator('.rcard .foot').first()).toHaveText('Unsure? Don\u2019t Move. Ask.');
-  // no address on any print-out (the owner 13 Nov 2026): no printed text holds the site address, and the page margin is 0 so the
+  // no address on any print-out: no printed text holds the site address, and the page margin is 0 so the
   // browser has no room for its own header and footer (which print the page address)
   const origin = new URL(page.url()).origin;
   for (const b of ['Room cards', 'Dog cards', 'Litter cards']) {

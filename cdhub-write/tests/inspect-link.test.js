@@ -58,7 +58,7 @@ test('a link shows only the ticked dogs and fields; chip as its last 4; other te
   const s = read(env, code, 'subject');
   assert.equal(s.ok, true, JSON.stringify(s));
   assert.deepEqual(Array.from(s.result.fields), ['id', 'name', 'sex', 'chip_number']);   // the dog's id always comes, to join the lists
-  assert.deepEqual(JSON.parse(JSON.stringify(s.result.rows)), [{ id: 'sub-test-a', name: 'Test A', sex: 'Female', chip_number: '0001' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.result.rows)), [{ id: 'sub-test-a', name: 'Test A', sex: 'Female', chip_number: '0991' }]);
   assert.equal(s.result.ends, '2026-10-20T23:59:59+01:00');
   assert.equal(s.result.redacted.chip_number, 'last4');
 
