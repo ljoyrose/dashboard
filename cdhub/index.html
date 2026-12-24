@@ -603,6 +603,7 @@ html{scroll-padding-top:calc(var(--house-head,56px) + 64px)}
 @media (max-width:700px){.hchips{position:static}html{scroll-padding-top:calc(var(--house-head,56px) + 12px)}}
 .hchips[hidden]{display:none}
 #main>.hhome{margin-top:var(--house-gap)}
+.ck-all{margin:var(--house-gap) 0 0}
 #itmPage>h2{margin-top:0}   /* the Items card's title sat a page heading's space inside its card (17 Nov 2026) */   /* 17 Nov 2026: Main's first card sat on the chip row's line */   /* 17 Nov 2026: a one-view section drew an empty sticky strip */
 .hchips [data-slot="1"]{--sc:var(--ljr-1-edge)} .hchips [data-slot="2"]{--sc:var(--ljr-2)} .hchips [data-slot="3"]{--sc:var(--ljr-3)}
 .hchips [data-slot="4"]{--sc:var(--ljr-4-icon)} .hchips [data-slot="5"]{--sc:var(--ljr-5)} .hchips [data-slot="6"]{--sc:var(--ljr-6)}
@@ -1275,23 +1276,56 @@ function sopStart(){
 }
 sopStart();
 function unesc(s){ return String(s||''); }
-function parseCSV(text){
+/* keep(cells,head): a line filter */
+function parseCSV(text,keep){
   text=unesc(text).replace(/[ \t]+\n/g,'\n').replace(/\r/g,'');
-  var rows=[],row=[],f='',q=false;
+  var out=[],row=[],f='',q=false,head=null;
+  function done(r){ if(!(r.length>1||(r[0]||'').trim()!=='')) return;
+   if(!head){ head=r.map(function(h){return h.trim();}); if(keep) keep(null,head); return; }
+   if(keep&&!keep(r,head)) return;
+   var o={}; head.forEach(function(h,i){o[h]=(r[i]==null?'':r[i]).trim();}); out.push(o); }
   for(var i=0;i<text.length;i++){
     var c=text[i];
     if(q){ if(c==='"'){ if(text[i+1]==='"'){f+='"';i++;} else q=false; } else f+=c; }
     else if(c==='"') q=true;
     else if(c===','){ row.push(f); f=''; }
-    else if(c==='\n'){ row.push(f.replace(/\s+$/,'')); rows.push(row); row=[]; f=''; }
+    else if(c==='\n'){ row.push(f.replace(/\s+$/,'')); done(row); row=[]; f=''; }
     else f+=c;
   }
-  if(f!==''||row.length){ row.push(f.replace(/\s+$/,'')); rows.push(row); }
-  rows=rows.filter(function(r){ return r.length>1 || (r[0]||'').trim()!==''; });
-  if(!rows.length) return [];
-  var head=rows[0].map(function(h){return h.trim();});
-  return rows.slice(1).map(function(r){ var o={}; head.forEach(function(h,i){o[h]=(r[i]==null?'':r[i]).trim();}); return o; });
+  if(f!==''||row.length){ row.push(f.replace(/\s+$/,'')); done(row); }
+  return out;
 }
+/* room temperatures: last RD_DAYS days; older on demand */
+var RD_DAYS=400, RD={from:'',all:false,p:null,err:'',total:null}, AR='BLD-area_reading.csv';
+function rdFrom(){ return dayMinus(todayISO(),RD_DAYS); }
+function rdKeep(d,from){ d=String(d||'').slice(0,10); return !/^\d{4}-\d\d-\d\d$/.test(d)||d>=from; }
+function parseReadingsFrom(text,from){ var ip,it,n=0;
+  var out=parseCSV(text,function(r,h){ if(!r){ ip=h.indexOf('period_start'); it=h.indexOf('taken_at'); return; } n++;
+   return rdKeep((r[ip]||'').trim()||(r[it]||'').trim(),from); });
+  RD.total=n; return out; }
+function rdStart(){ RD.all=false; return RD.from=rdFrom(); }
+function rdRows(rows,from){ if(!from){ from=rdStart(); RD.total=rows.length; } return (rows||[]).filter(function(r){ return rdKeep(r.period_start||r.taken_at,from); }); }
+function readingsAll(){
+  if(RD.all) return Promise.resolve(true);
+  var f=(window._driveFiles||[]).filter(function(x){ return x.name===AR; })[0];
+  if(!f||!TOKEN){ RD.err=1; return Promise.resolve(false); }
+  RD.err='';
+  return RD.p=RD.p||readOnceMore(function(){ return readDriveFile(f); }).then(function(txt){
+    var rows=txt&&Array.isArray(txt.rows)?txt.rows:parseCSV(String(txt||'').replace(/^\uFEFF/,'')), have={};
+    rows.forEach(function(r){ have[r.id]=1; });
+    (T[AR]||[]).forEach(function(r){ if(!have[r.id]) rows.push(r); });
+    T[AR]=rows; RD.all=true; RD.p=null; RD.total=rows.length; showTables(); return true;
+  },function(e){ RD.p=null; RD.err=1; return false; }); }
+function rdWait(id){ var from=RD.from||rdFrom();
+  if(RD.all||LOAD.state!=='ok'||!(id==='yearly'||id==='imports'||id==='round'&&(CD._roundDate||todayISO())<from||id==='compliance'&&COMP.asAt&&COMP.asAt<from)) return '';
+  if(RD.err) return 'olderr';
+  readingsAll().then(function(){ if(document.getElementById('cdWait')) go(SHOWN,false); });
+  return 'old'; }
+document.addEventListener('click',function(e){ var c=e.target.closest, b=c&&c.call(e.target,'[data-old-all]'), m=b&&b.nextElementSibling;
+ if(c&&c.call(e.target,'[data-old-retry]')){ RD.err=''; go(SHOWN||'map',false); return; } if(!b||b.disabled) return;
+ b.disabled=true; m.textContent='Getting older readings\u2026';
+ readingsAll().then(function(ok){ if(ok) return go(SHOWN||'map',false); b.disabled=false; m.textContent='Older readings could not be read. Try again.'; }); });
+function tablesForCopy(){ if(!RD.all) return T; var o=Object.assign({},T); o[AR]=rdRows(T[AR],RD.from||rdFrom()); return o; }
 /* Friendly boot only. Never list file names, folder names or where the pages are kept. */
 function bootHtml(){
   return '<div class="boot" id="boot" role="status" aria-live="polite" aria-busy="true">'
@@ -1555,12 +1589,12 @@ function readSet(titles,byTitle,live,slot,prev,softLater){
     soft.forEach(function(title){ out[title]=prev&&Array.isArray(prev[title])?prev[title]:[]; delete READ_TXT[title]; delete READ_MOD[title]; });
     titles.forEach(function(title){
       var g=got[title]; if(!g||!g.ok) return;
-      if(g.rows){ out[title]=g.rows; if(g.kept) kept++; else { delete READ_TXT[title]; if(g.st) READ_MOD[title]=g.st; else delete READ_MOD[title]; } return; }
+      if(g.rows){ out[title]=title===AR&&!g.kept?rdRows(g.rows):g.rows; if(g.kept) kept++; else { delete READ_TXT[title]; if(g.st) READ_MOD[title]=g.st; else delete READ_MOD[title]; } return; }
       if(BIG_LOG[title]){ delete READ_TXT[title]; if(g.st) READ_MOD[title]=g.st; else delete READ_MOD[title]; }
       else if(g.kept) kept++; else { READ_TXT[title]=String(g.txt||''); if(g.st) READ_MOD[title]=g.st; else delete READ_MOD[title]; }
       var txt=String(g.txt||'').replace(/^﻿/,'');
       if(title==='BLD-_MANIFEST.csv' && !/^"?file,/i.test(txt)){ var nl=txt.indexOf('\n'); LOAD.manifestLine=txt.slice(0,nl<0?txt.length:nl).replace(/^"|"\s*$/g,'').trim(); txt=nl<0?'':txt.slice(nl+1); }
-      out[title]=parseCSV(txt);
+      out[title]=title===AR?parseReadingsFrom(txt,rdStart()):parseCSV(txt);
     });
     return {tables:out,kept:kept,soft:soft,why:why};
   });
@@ -1592,6 +1626,8 @@ async function load(){
     if(c&&c.tables&&TOKEN){
       T=c.tables; LOAD={state:'ok',err:null,errKind:'',storedAt:c.at,notes:c.notes||[],copy:true,later:'ok',files:c.files||0,manifestLine:c.manifestLine};
       READ_MOD=c.mod||{}; READ_TXT=c.txt||{};   /* an older copy has neither: every file is read */
+      var cr=c.rd||{}; RD.from=cr.from||''; RD.total=cr.total==null?null:cr.total;
+      if(!RD.from) READ_MOD[AR]='';
       window._driveFiles=[]; window._driveIds={};
       showTables(); render(); showing=true;
     }
@@ -1660,11 +1696,11 @@ async function load(){
   later.forEach(function(t){ T[t]=r2.tables[t]; });
   if(r2.soft&&r2.soft.length){ var why2=Object.assign({},why1,r2.why||{}); LOAD.softList=softItems(soft1.concat(r2.soft),why2); LOAD.soft=softNote(LOAD.softList); LOAD.notes=(LOAD.notes||[]).concat([softNote(softItems(r2.soft,r2.why))]); }
   /* rows per table as this read found them, the same read as the manifest: the manifest check uses these only */
-  var rc={}; first.concat(later).forEach(function(t){ var rows=(r1.tables[t]||r2.tables[t]); rc[t.replace('BLD-','').replace('.csv','')]=rows?rows.length:0; });
+  var rc={}; first.concat(later).forEach(function(t){ var rows=(r1.tables[t]||r2.tables[t]); rc[t.replace('BLD-','').replace('.csv','')]=t===AR&&RD.total!=null&&!RD.all?RD.total:rows?rows.length:0; });
   LOAD.rowCounts=rc;
   LOAD.later='ok'; LOAD.laterCopy=false; LOAD.laterErr=''; LOAD.files=first.length+later.length;
   showTables(); redrawAfterRead();
-  copyPut({at:storedAt,tables:T,notes:notes,files:LOAD.files,manifestLine:LOAD.manifestLine,mod:READ_MOD,txt:READ_TXT});
+  copyPut({at:storedAt,tables:tablesForCopy(),notes:notes,files:LOAD.files,manifestLine:LOAD.manifestLine,mod:READ_MOD,txt:READ_TXT,rd:{from:RD.from,total:RD.total}});
 }
 var CD={};
 function idx(rows,k){ var m={}; (rows||[]).forEach(function(r){ m[r[k]]=r; }); return m; }
@@ -2788,6 +2824,7 @@ function checksCard(){
  return '<section class="mcard" id="checksCard" style="--hc:var(--ljr-6-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-check"/></svg>Data checks'+cntPill(bad,bad?DashKit.count.cls(bad,'failed').trim():'ok')+(bad?'<span class="sr"> failed</span>':'')+'</h3>'
   +all.map(ckRow).join('')
   +okFold(good.map(ckRow).join(''),good.length,all.length>0)
+  +(RD.all?'':'<p class="ck-all"><button type="button" class="btn" data-old-all>Check all years</button> <span class="mut" role="status"></span></p>')
   +'</section>';
 }
 
@@ -7705,21 +7742,18 @@ document.addEventListener('change',function(ev){
  roundReadTools().then(function(t){
   if(!t){ msg.textContent=proof?'The photo could not be opened.':'The photo reader could not load. Type min and max.'; return; }
   if(proof){ t.E.readFile(f,null,function(res){ if(old()) return; if(res.error){ msg.textContent='That picture could not be opened. Try another.'; return; } roundProof(area,slot,th,date,res.photo); }); return; }
-  t.E.readFile(f,t.R,function(res){
+  var got; t.E.readFile(f,t.R,got=function(res){
    if(old()) return;
    if(res.error){ msg.textContent=res.error+' Type min and max.'; return; }
-   roundProof(area,slot,th,date,res.photo,1);   /* kept at once, sent once the reading saves; an offer from a save meanwhile goes */
    var mn=document.querySelector('.tmin[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel), mx=document.querySelector('.tmax[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
    var tmsg=document.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel);
-   /* NOT READ, STILL KEPT (the owner 2 Dec 2026, room H6: the reader failed, the screen filled with its log, and the photo
-      was lost when she typed the numbers). The photo goes into the photo outbox at once, kept on this phone: it waits for
-      this slot's reading and is sent and linked as proof the moment that reading saves (pqRun), with no extra tap. One plain
-      line, at most two tips; what the reader tried is in a closed "Details for support" fold and the console. */
+   /* not read: the photo waits in the photo outbox and goes with this slot's reading once it saves; the reader's notes in a closed fold */
    if(!res.read){
     msg.textContent='Couldn\u2019t read the numbers. Type min and max below; your photo is kept.';
     var tips=roundReadTips(res.why||'');
     if(tips.length){ var tl=document.createElement('span'); tl.className='mut rread-tips'; tl.setAttribute('data-rread-tips',''); tl.textContent=' '+tips.join(' '); msg.appendChild(tl); }
     if(res.why){ var wd=document.createElement('details'); wd.setAttribute('data-rread-why',''); wd.innerHTML='<summary>Details for support</summary>'; var wp=document.createElement('p'); wp.className='mut'; wp.textContent=res.why; wd.appendChild(wp); msg.appendChild(wd); if(window.console) console.info('Round photo not read: '+res.why); }
+    if(res.photo) t.E.offerBox(msg,box,res.photo,t.R,function(r){ if(!old()){ got({read:r}); ROUND_HELD[sk]++; } });
     if(mn) mn.focus(); return; }
    if(mn) mn.value=res.read.min; if(mx) mx.value=res.read.max;
    msg.textContent='Photo read min '+res.read.min+', max '+res.read.max+'. Check them against the photo. ';
@@ -7732,7 +7766,7 @@ document.addEventListener('change',function(ev){
     var k=roundKey(date,area), sk=tSlotKey(slot,th,multi);
     if(ROUND[k]&&ROUND[k][sk]&&ROUND[k][sk].at) box.remove(); else save.disabled=false;
    });
-  });
+  },function(p){ if(old()) return; roundProof(area,slot,th,date,p,1); t.E.offerBox(msg,box,p,t.R,function(r){ if(!old()){ got({read:r}); ROUND_HELD[sk]++; } }); });
  });
 });
 /* SAVED, COUNTED (the owner 30 Nov 2026: "show a line like 18 of 23 saved"). Rooms whose reading (or Empty mark) the
@@ -9660,10 +9694,11 @@ function goBody(id,push){
  var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'?LOAD.later:'');
  var lzErr='';
  if(!wait){ var lz=lazyWait(id); if(lz&&lz.err){ wait='err'; lzErr='This page could not load: '+lz.err; } else if(lz) wait='loading'; }
+ if(!wait) wait=rdWait(id);
  /* the waiting card has no fold: it is replaced as soon as the page is ready, and a fold pressed then would be gone */
  if(wait){
   main.innerHTML='<div class="card" id="cdWait" data-no-fold data-wait="'+wait+'" style="margin-top:24px"><h2 class="hx4">'+esc(label(id))+'</h2>'
-   +(wait==='err'?'<p>'+(lzErr?esc(lzErr):'These records could not be read. '+esc(LOAD.laterErr||''))+'.</p><p class="cd-retry"><button data-reload="1">Try again</button></p>'
+   +(wait==='old'?'<p class="mut" data-old-wait>Getting older readings\u2026</p>':wait==='olderr'?'<p data-old-fail>Older readings could not be read. <button data-old-retry>Try again</button></p>':wait==='err'?'<p>'+(lzErr?esc(lzErr):'These records could not be read. '+esc(LOAD.laterErr||''))+'.</p><p class="cd-retry"><button data-reload="1">Try again</button></p>'
     :'<p class="mut">'+(wait==='live'?'Reading the live records. This page shows the copy on this device only when it is under 5 minutes old.':'Getting these records ready…')+'</p>')+'</div>';
   navPatch(); navCurrent(id);
   chipsDraw(id); if(window.BLDMoveList) moveNote(id); goPush(id,sub,full,push,prevShown,leaveY); return;   /* the wait card is a stop on Back too */
