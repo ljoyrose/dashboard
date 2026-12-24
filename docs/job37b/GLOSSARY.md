@@ -36,8 +36,8 @@
 | Fixture | Invented sample data in `tests/fixtures/`. Never real names or ids. |
 | Header contract | The list of column names each hub expects in its Drive files (`tests/contract/`). |
 | Teeth check | Breaks one thing on purpose in a temp copy and expects the tests to go red (`tests/teeth/`). |
-| Gate (tool) | `tools/gate/gate.mjs`: checks an App Factory card against the unified gate list; prints PASS, FAIL or WAITS-LISA. |
-| WAITS-LISA | Gate result for a gate with an open conflict; never auto-passed. |
+| Gate (tool) | `tools/gate/gate.mjs`: checks an App Factory card against the unified gate list; prints PASS, FAIL or WAITS-OWNER. |
+| WAITS-OWNER | Gate result for a gate with an open conflict; never auto-passed. |
 | Privacy guard | `tools/privacy-guard/privacy_guard.py` and its required CI job: blocks denylist terms, emails, Drive ids outside `config.js`, phone numbers, data paths and non-noreply authors. |
 | Denylist | Private list of terms the guard blocks. Never in this repo; CI reads it from a repository secret. |
 | Required check | A CI job that must be green before `main` accepts a merge: "Browser tests (pretend Google and Drive)" and "Privacy guard (public repo)". |
