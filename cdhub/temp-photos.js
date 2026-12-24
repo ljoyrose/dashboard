@@ -138,7 +138,7 @@
 
   function cardHtml(c, ctx, can) {
     var e = ctx.esc, x = c.item, pill = {
-      unchecked: '<span class="pill w">To check</span>', checked: '<span class="pill">Matches photo</span>',
+      unchecked: '<span class="pill w">To check</span>', checked: '<span class="pill">Approved</span>',
       shown: '<span class="pill ok">On records</span>', none: ''
     }[c.state] || '';
     var notes = [];
@@ -158,13 +158,30 @@
         + '<label>Max \u00b7 top right<input class="tp-max" inputmode="decimal" value="' + e(c.max) + '"></label>'
       : '<label>Min \u00b7 bottom right<b class="tp-min">' + (e(c.min) || '\u2013') + '</b></label><label>Max \u00b7 top right<b class="tp-max">' + (e(c.max) || '\u2013') + '</b></label>') + '</div>';
     var b = '';
-    if (can && x && c.state === 'unchecked') b = '<button type="button" class="btn" data-pr-check>' + (c.noReading ? 'Save' : 'Matches') + '</button>';
+    if (can && x && c.state === 'unchecked') b = '<button type="button" class="btn" data-pr-check>' + (c.noReading ? 'Save' : 'Approve') + '</button>'
+      + (c.noReading ? '' : ' <button type="button" class="btn quiet" data-pr-reject>Correct</button>');
     if (can && x && c.state === 'checked') b = '<button type="button" class="btn quiet" data-pr-show>Show on records</button>';
     if (can && x && c.state === 'shown') b = '<button type="button" class="btn quiet" data-pr-withdraw>Withdraw</button>';
+    if (!can && x && c.state !== 'none') b = '<span class="mut" data-tp-blocked>' + e(blockedWord(ctx)) + '</span>';
     return '<article class="tpc" data-tp-key="' + e(c.key) + '"' + (x ? ' data-pr-item="' + e(x.reading + '|' + x.file) + '" data-pr-state="' + e(c.state) + '"' : '') + '>'
       + '<div class="tph"><b>' + e(c.areaName) + '</b>' + (c.thName ? ' \u2013 ' + e(c.thName) : '') + ' ' + pill + '</div>'
       + ph + val + '<p class="tpn">' + notes.join(' ') + '</p>'
       + '<div class="tpdo">' + b + ' <span class="msg" role="status" data-pr-msg>' + e(FAIL[c.key] || '') + '</span></div></article>';
+  }
+
+  /* Why nothing can be approved on this device. ctx.why: '' (owner sign-in), 'off' (saving switched off here),
+     'notowner' (this Google account is not an owner) or 'signin' (no Google sign-in, or it ended). */
+  var WHY = {
+    off: 'Saving is off on this device.',
+    notowner: 'Only the owner\u2019s account can approve.',
+    signin: 'Sign in with Google to approve photos.'
+  };
+  var WHY_SHORT = { off: 'Saving is off on this device', notowner: 'Only the owner can approve', signin: 'Sign in to approve', setup: 'Photo checks are off' };
+  function blockedWord(ctx) { return ctx.owner ? WHY_SHORT.setup : WHY_SHORT[ctx.why] || WHY_SHORT.signin; }
+  function whyHtml(ctx) {
+    if (ctx.owner) return '';
+    var w = ctx.why && WHY[ctx.why] ? ctx.why : 'signin';
+    return '<p data-tp-why>' + WHY[w] + (w === 'signin' ? ' <button type="button" class="btn" data-tp-signin>Sign in</button>' : w === 'off' ? ' <a href="#/admin">Settings</a>' : '') + '</p>';
   }
 
   /** The body of the Temperature photos fold. ctx: see the page's tpCtx(). */
@@ -174,7 +191,7 @@
     if (!S.day) { var s0 = start(ctx.items, ctx.today, ctx.hour); S.day = s0.day; S.half = s0.half; }
     var v = build({ items: ctx.items, readings: ctx.readings, places: ctx.places(S.day), day: S.day, half: S.half, band: function (aid) { return ctx.band(aid, S.day); }, areaName: ctx.areaName });
     var n = v.counts, list = v.cards.filter(function (c) { return shows(c, S.filter); }), left = rest(v).length;
-    var top = '<p class="mut help">A photo shows on your records only after you approve it.</p>'
+    var top = '<p class="mut help">A photo shows on your records only after you approve it.</p>' + whyHtml(ctx)
       + (su.ready ? '' : ctx.owner ? '<p data-tp-setup><button type="button" class="btn" data-tp-on>Turn photo checks on</button> <span class="msg" role="status" data-tp-onmsg></span></p>' : '<p class="mut" data-tp-setup>Photo checks are off.</p>');
     var bar = '<div class="tpbar"><button type="button" class="btn quiet" data-tp-day="-1" aria-label="Day before">\u2039</button> <b data-tp-when>' + e(ctx.dmy(S.day)) + '</b> '
       + '<button type="button" class="btn quiet" data-tp-day="1" aria-label="Day after"' + (S.day >= ctx.today ? ' disabled' : '') + '>\u203a</button>'
@@ -230,14 +247,28 @@
       var id = img.getAttribute('data-pr-thumb');
       ctx0.photoFull(id).then(function (u) { if (u) { img.src = u; SEEN[id] = 1; } else img.replaceWith(document.createTextNode('Photo')); });
     });
+    box.addEventListener('input', function (ev) {   /* numbers typed over the saved ones: Approve becomes Save correction */
+      var card = ev.target.closest && ev.target.closest('[data-tp-key]'); if (!card) return;
+      var b = card.querySelector('[data-pr-check]'), mn = card.querySelector('input.tp-min'), mx = card.querySelector('input.tp-max');
+      if (!b || !mn || !mx || b.textContent === 'Save') return;
+      var c = current(getCtx()).cards.filter(function (y) { return y.key === card.getAttribute('data-tp-key'); })[0]; if (!c) return;
+      b.textContent = num(mn.value) === num(c.min) && num(mx.value) === num(c.max) ? 'Approve' : 'Save correction';
+    });
     box.addEventListener('click', async function (ev) {
       var b = ev.target.closest && ev.target.closest('button'); if (!b || !box.contains(b)) return;
       var ctx = getCtx(), card = b.closest('[data-tp-key]');
       if (BUSY && !b.hasAttribute('data-tp-big')) return;   /* one save at a time: no second save of the same photo */
-      if (b.hasAttribute('data-tp-big')) { var big = card.classList.toggle('big'); b.setAttribute('aria-expanded', String(big)); b.setAttribute('aria-label', big ? 'Make photo small' : 'Enlarge photo'); return; }
+      if (b.hasAttribute('data-tp-big')) { var big = card.classList.toggle('big'); b.setAttribute('aria-expanded', String(big)); b.setAttribute('aria-label', big ? 'Smaller photo' : 'Enlarge photo'); return; }
       if (b.hasAttribute('data-tp-day')) { S.day = ctx.addDay(S.day, +b.getAttribute('data-tp-day')); FAIL = {}; ctx.redraw(); return; }
       if (b.hasAttribute('data-tp-half')) { S.half = b.getAttribute('data-tp-half'); FAIL = {}; ctx.redraw(); return; }
       if (b.hasAttribute('data-tp-filter')) { S.filter = b.getAttribute('data-tp-filter'); ctx.redraw(); return; }
+      if (b.hasAttribute('data-tp-signin')) { if (ctx.signIn) ctx.signIn(); return; }
+      if (b.hasAttribute('data-pr-reject')) {   /* Correct: the numbers are wrong; type what the photo shows, then Save correction */
+        var rmin = card && card.querySelector('input.tp-min'), rmsg = card && card.querySelector('[data-pr-msg]');
+        if (rmin) { rmin.focus(); rmin.select(); }
+        if (rmsg) rmsg.textContent = 'Type what the photo shows, then Save correction.';
+        return;
+      }
       if (b.hasAttribute('data-tp-on')) {
         var om = box.querySelector('[data-tp-onmsg]'); b.disabled = true; om.textContent = 'Saving\u2026';
         var res = await ctx.turnOn(); if (res.ok) { ctx.redraw(); return; } om.textContent = res.msg; b.disabled = false; return;
@@ -253,7 +284,7 @@
           var d = drawn[c.key];
           return d && SEEN[c.item.drive] && (d.min === null || num(d.min) === num(c.min)) && (d.max === null || num(d.max) === num(c.max));
         }), rm = box.querySelector('[data-tp-restmsg]'), bad = 0, why = '';
-        if (!todo.length) { rm.textContent = 'Nothing to check: check each card by itself.'; return; }
+        if (!todo.length) { rm.textContent = 'Check each card.'; return; }
         BUSY = 1; b.disabled = true; rm.textContent = 'Saving\u2026'; FAIL = {};
         try { for (var i = 0; i < todo.length; i++) { var k = await check(ctx, todo[i].item); if (!k.ok) { bad++; why = k.msg; FAIL[todo[i].key] = k.msg; } } } finally { BUSY = 0; }
         FAIL._rest = bad ? bad + ' of ' + todo.length + ' not saved: ' + why : '';

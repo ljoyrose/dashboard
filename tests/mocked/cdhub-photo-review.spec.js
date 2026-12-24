@@ -47,7 +47,7 @@ async function setUp(page, guard, o) {
   // the photos load as real images, so the screen knows each was seen (All the rest look right needs that)
   await page.route(/\/drive\/v3\/files\/DRIVEthermoPhoto\d\?[^#]*alt=media/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
   await HUBS.cdhub.open(page, guard);
-  await page.evaluate(() => go('compliance'));
+  await page.evaluate(() => go('compliance/compPhotos'));                          // its tab (Records), its fold open
   const box = page.locator('#compPhotos');
   await expect(box).toBeVisible();
   // signed out after Compliance has read its tables (a read with no sign-in fails), then drawn again without it
@@ -63,7 +63,7 @@ test('photo approval @regression @live: Matches photo, then Show to inspector, t
   const one = card(box, 'rdg-1|fil-1');
   await expect(one).toHaveAttribute('data-pr-state', 'unchecked');
   await expect(one.getByRole('button', { name: 'Show on records' })).toHaveCount(0);   // never before the check
-  await one.getByRole('button', { name: 'Matches' }).click();
+  await one.getByRole('button', { name: 'Approve' }).click();
   await expect(card(box, 'rdg-1|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent[0]).toMatchObject({ action: 'link_add', fields: { from_table: 'area_reading', from_id: 'rdg-1', role: 'evidence_checked', to_table: 'files', to_id: 'fil-1' } });
   await card(box, 'rdg-1|fil-1').getByRole('button', { name: 'Show on records' }).click();
@@ -78,7 +78,7 @@ test('Matches with a different number saves a correction; the first reading is k
   const { sent, box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
   const one = card(box, 'rdg-1|fil-1');
   await one.getByLabel('Max · top right').fill('23.8');
-  await one.getByRole('button', { name: 'Matches' }).click();
+  await one.getByRole('button', { name: 'Save correction' }).click();
   await expect(card(box, 'rdg-new|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent.map((b) => b.action + ':' + ((b.fields && b.fields.role) || ''))).toEqual(['correct:', 'link_add:evidence', 'link_add:evidence_checked']);
   expect(sent[0]).toMatchObject({ table: 'area_reading', corrects_id: 'rdg-1', fields: { min_c: '17.5', max_c: '23.8' } });
@@ -153,7 +153,7 @@ test('@regression not set up: the owner gets Turn photo checks on, which saves t
   await box.getByRole('button', { name: 'Turn photo checks on' }).click();
   await expect(box.locator('[data-tp-setup]')).toHaveCount(0);
   expect(sent.map((b) => b.table + ':' + b.fields.rule_key)).toEqual(['breeding_rule:link_kind.evidence_checked', 'breeding_rule:link_kind.inspector_view']);
-  await expect(box.getByRole('button', { name: 'Matches' }).first()).toBeVisible();
+  await expect(box.getByRole('button', { name: 'Approve' }).first()).toBeVisible();
 });
 
 test('not set up: no gate rule rows, so no buttons and a set-up note; nothing is sent', async ({ page, guard }) => {
@@ -168,6 +168,37 @@ test('without an owner sign-in the photos are listed with their state but no but
   const { sent, box } = await setUp(page, guard, { shown: true, signedOut: true, round: ['2026-11-29', 'pm'] });
   await expect(card(box, 'rdg-2|fil-2')).toHaveAttribute('data-pr-state', 'shown');
   await expect(box.locator('[data-pr-item] button:not([data-tp-big])')).toHaveCount(0);
+  await expect(box.locator('[data-tp-why]')).toHaveText('Sign in with Google to approve photos. Sign in');
+  await expect(card(box, 'rdg-2|fil-2').locator('[data-tp-blocked]')).toHaveText('Sign in to approve');
+  expect(sent).toHaveLength(0);
+});
+
+test('saving switched off on this device: each photo says why it cannot be approved, and the top line points to Settings', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
+  await page.evaluate(() => { localStorage.setItem(SINK_OFF_KEY, '1'); prRedraw(); });
+  await expect(box.locator('[data-tp-why]')).toContainText('Saving is off on this device.');
+  await expect(box.locator('[data-tp-why] a[href="#/admin"]')).toHaveText('Settings');
+  await expect(card(box, 'rdg-1|fil-1').locator('[data-tp-blocked]')).toHaveText('Saving is off on this device');
+  await expect(card(box, 'rdg-1|fil-1').getByRole('button', { name: 'Approve' })).toHaveCount(0);
+});
+
+test('a Google account that is not an owner: the top line says only the owner can approve', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
+  await page.evaluate(() => { SINK_GOOGLE_NO = true; prRedraw(); });
+  await expect(box.locator('[data-tp-why]')).toHaveText('Only the owner\u2019s account can approve.');
+  await expect(card(box, 'rdg-1|fil-1').locator('[data-tp-blocked]')).toHaveText('Only the owner can approve');
+});
+
+test('Correct puts the cursor in Min and says what to do; typing over the numbers turns Approve into Save correction and back', async ({ page, guard }) => {
+  const { sent, box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
+  const one = card(box, 'rdg-1|fil-1');
+  await one.getByRole('button', { name: 'Correct' }).click();
+  await expect(one.getByLabel('Min · bottom right')).toBeFocused();
+  await expect(one.locator('[data-pr-msg]')).toHaveText('Type what the photo shows, then Save correction.');
+  await one.getByLabel('Min · bottom right').fill('17.0');
+  await expect(one.locator('[data-pr-check]')).toHaveText('Save correction');
+  await one.getByLabel('Min · bottom right').fill('17.5');
+  await expect(one.locator('[data-pr-check]')).toHaveText('Approve');
   expect(sent).toHaveLength(0);
 });
 
@@ -189,7 +220,7 @@ test('@regression a photo whose reading was amended in The round shows on the re
   await expect(one).toHaveAttribute('data-pr-state', 'unchecked');
   await expect(one.getByLabel('Min · bottom right')).toHaveValue('17.6');
   await expect(box.locator('[data-pr-item$="|fil-1"]')).toHaveCount(1);
-  await one.getByRole('button', { name: 'Matches' }).click();
+  await one.getByRole('button', { name: 'Approve' }).click();
   await expect(card(box, 'rdg-1c|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent.map((b) => [b.action, b.fields.from_id, b.fields.role])).toEqual([['link_add', 'rdg-1c', 'evidence'], ['link_add', 'rdg-1c', 'evidence_checked']]);
 });
@@ -224,7 +255,7 @@ test('@regression a photo kept with a reading a correction removed shows under t
   await expect(one).toHaveAttribute('data-pr-state', 'unchecked');
   await expect(one.getByLabel('Min · bottom right')).toHaveValue('16.8');
   await expect(one.getByLabel('Max · top right')).toHaveValue('19.3');
-  await one.getByRole('button', { name: 'Matches' }).click();
+  await one.getByRole('button', { name: 'Approve' }).click();
   await expect(card(box, 'rdg-1b|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent.map((b) => [b.action, b.fields.from_id, b.fields.role, b.fields.to_id])).toEqual([['link_add', 'rdg-1b', 'evidence', 'fil-1'], ['link_add', 'rdg-1b', 'evidence_checked', 'fil-1']]);
   await expect(box.locator('[data-pr-item$="|fil-1"]')).toHaveCount(1);   // listed once, under the reading in force
@@ -239,13 +270,39 @@ test('@regression #/compliance/compPhotos opens Temperature photos and brings it
 });
 
 // 17 Dec 2026 (OV13): photo-review.js loads with Compliance, not on the hub's first open (the first load may not grow).
-test('@regression photo-review.js is not fetched until Compliance opens, and Temperature photos still shows', async ({ page, guard }) => {
-  const got = [];
-  page.on('request', (r) => { if (/\/(photo-review|temp-photos)\.js(\?|$)/.test(r.url())) got.push(r.url()); });
+test('@regression photo-review.js is never part of the first load (it may follow it, for Main), and Temperature photos still shows', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   await page.waitForLoadState('load');
-  expect(got, 'not on first open').toEqual([]);
+  const t = await page.evaluate(() => { const nav = performance.getEntriesByType('navigation')[0];
+    return { load: nav.loadEventStart, got: performance.getEntriesByType('resource').filter((r) => /\/(photo-review|temp-photos)\.js(\?|$)/.test(r.name)).map((r) => r.startTime) }; });
+  for (const st of t.got) expect(st, 'fetched after the first load').toBeGreaterThanOrEqual(t.load);
   await page.evaluate(() => go('compliance'));
+  await page.locator('[data-ctab="rec"]').click();
   await expect(page.locator('#compPhotos')).toBeVisible();
-  expect(got.length).toBe(2);
+});
+
+test('photos to approve: Compliance Needs you, Main and Decide each list them, and each opens Temperature photos', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard);
+  await page.locator('[data-ctab="need"]').click();
+  await expect(page.locator('#compPhotoWait')).toContainText('1 temperature photo to approve');
+  await page.locator('#compPhotoWait').getByRole('button', { name: 'Show' }).click();
+  await expect(box).toBeInViewport();
+  await page.evaluate(() => go('decide'));
+  const row = page.locator('#decideCard .mrow', { hasText: '1 temperature photo to approve' });
+  await expect(row).toContainText('Compliance › Temperature photos');
+  await page.evaluate(() => go('map'));
+  await expect(page.locator('[data-hub-main="cdhub"] .hm-needs')).toBeVisible();
+  const main = await page.evaluate(() => mainRows().filter((r) => /temperature photo/.test(r.text)));   // Main draws the first rows, then +N more
+  expect(main).toEqual([expect.objectContaining({ text: '1 temperature photo to approve', href: '#/compliance/compPhotos' })]);
+});
+
+test('photos to approve: Main lists them on a fresh load, before Compliance is opened', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard);
+  await expect(box).toBeVisible();
+  await page.evaluate(() => go('map'));
+  await expect(page).toHaveURL(/#\/map$/);
+  await page.reload();                                                               // opens on Main: Compliance is never drawn
+  await expect(page.locator('[data-hub-main="cdhub"]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => mainRows().map((r) => r.text)), { timeout: 15000 }).toContain('1 temperature photo to approve');
+  await expect(page.locator('#compPhotos')).toHaveCount(0);
 });

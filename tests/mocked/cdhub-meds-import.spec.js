@@ -4,7 +4,7 @@
 // script and Drive.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });   // 19 Dec 2026: the photo outbox asks ?status
 
 const FILE = [
@@ -47,6 +47,7 @@ async function open(page, guard, { owner = true, queued = false, net = {} } = {}
   });
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compMeds']) await compOpen(page, id);   // its sections sit on Compliance tabs
   return sent;
 }
 async function choose(page, name, text, mime) {
