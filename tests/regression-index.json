@@ -3514,5 +3514,9 @@
  {
   "title": "a tap into a reading box, or one long before the end, never starts a renewal @regression",
   "ref": 1650
+ },
+ {
+  "title": "health check: a kept copy offered again after its photo was stored never makes a second outbox job or a second send @regression",
+  "ref": 1652
  }
 ]
