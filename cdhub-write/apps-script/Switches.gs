@@ -338,3 +338,141 @@ function probeAddFields_(key) {
     return { ok: true, key: key, message: r.message, header: own ? own.header : '', columns: cols ? cols.slice() : [] };
   } catch (ex) { return errorBody_(ex); }
 }
+
+/**
+ * ROTA READ RULES (owner page, Staff rota row). Adds the read rows the rota needs to BLD-field_visibility.csv:
+ *   - staff (aud-staff): their own duty_assignment rows; their own holiday rows, no note column;
+ *   - each person named in rota.managers: every duty_assignment and leave row and column (tenant_id excepted);
+ *   - staff settings rows: the staff key_prefix rule on breeding_rule also gets rota. (the old rule ends yesterday,
+ *     the new one starts today; a staff rule that cannot be read is left as it is).
+ * Owner only. Under the save lock; a copy in BLD-backups before the write; read back after it, and the old text is put
+ * back on a mismatch. A row already in force is not added again, so a second run adds nothing. Logged in BLD-audit_log.
+ */
+var ROTA_READ_ = {
+  STAFF: 'aud-staff',
+  STAFF_COLS: {
+    duty_assignment: ['id', 'shift_code', 'person_id', 'on_date', 'repeat_week', 'dow', 'status', 'from_date', 'to_date', 'corrects_id'],
+    leave: ['id', 'person_id', 'leave_type', 'from_date', 'to_date', 'hours', 'status', 'corrects_id']
+  },
+  STAFF_SCOPE: { duty_assignment: 'self_rows', leave: 'self_rows&key_in=holiday' },
+  SETTINGS: 'breeding_rule', PREFIX: 'rota.',
+  NEED: ['id', 'tenant_id', 'table_name', 'field_name', 'audience_id', 'visible', 'condition', 'redaction', 'set_by', 'set_on']
+};
+/** Every column of a list but tenant_id: what a rota manager reads. */
+function rotaManagerCols_(table) {
+  return TABLES[table].columns.filter(function (c) { return c && c !== 'tenant_id'; });
+}
+/** The read rows the rota wants, as {table_name, field_name, audience_id, condition}. */
+function rotaReadWanted_(managers) {
+  var out = [];
+  ['duty_assignment', 'leave'].forEach(function (t) {
+    out.push({ table_name: t, field_name: '*', audience_id: ROTA_READ_.STAFF, condition: ROTA_READ_.STAFF_SCOPE[t] });
+    ROTA_READ_.STAFF_COLS[t].forEach(function (c) { out.push({ table_name: t, field_name: c, audience_id: ROTA_READ_.STAFF, condition: '' }); });
+    managers.forEach(function (id) {
+      var aud = 'person:' + id;
+      out.push({ table_name: t, field_name: '*', audience_id: aud, condition: '' });
+      rotaManagerCols_(t).forEach(function (c) { out.push({ table_name: t, field_name: c, audience_id: aud, condition: '' }); });
+    });
+  });
+  return out;
+}
+/** Is a wanted row already there and in force on `day` (same list, field, audience and condition, shown)? */
+function rotaReadHas_(records, w, day) {
+  return records.some(function (r) {
+    return r.table_name === w.table_name && r.field_name === w.field_name && visAudience_(r) === w.audience_id &&
+      String(r.visible || '').toLowerCase() === 'yes' && String(r.condition || '').trim() === w.condition &&
+      !String(r.redaction || '').trim() && !String(r.row_id || '').trim() && visInForce_(r, day);
+  });
+}
+/** The staff row-rule on the settings list in force on `day`, or null. */
+function rotaStaffSettingsRule_(records, day) {
+  var hit = null;
+  records.forEach(function (r, i) {
+    if (hit || r.table_name !== ROTA_READ_.SETTINGS || r.field_name !== '*' || visAudience_(r) !== ROTA_READ_.STAFF) return;
+    if (String(r.visible || '').toLowerCase() !== 'yes' || String(r.row_id || '').trim() || !visInForce_(r, day)) return;
+    hit = { index: i, record: r };
+  });
+  return hit;
+}
+function rotaReadRules_(now) {
+  return withLock_(function () {
+    var a = editAuditEnsure_();
+    var title = BLD.VISIBILITY_FILE, day = todayLondon_(now), tenant = prop_(BLD.PROP.TENANT_ID);
+    var file = store_findOne_(title);
+    if (!file) throw err_('NOT_READY', 'Who sees what is not set up yet, so no read rules were added.');
+    if (store_isSheet_(file)) throw err_('NOT_SAVED', 'Who sees what is not in the expected form, so nothing was changed.');
+    var text = file.getBlob().getDataAsString('UTF-8');
+    var parsed = csvRecords_(text), spans = csvSpans_(text), head = parsed.header;
+    if (!head.length || spans.length !== parsed.records.length + 1 || ROTA_READ_.NEED.some(function (c) { return head.indexOf(c) < 0; })) {
+      throw err_('NOT_SAVED', 'Who sees what is not in the expected form, so nothing was changed.');
+    }
+    var managers = Object.keys(rotaManagers_(day)).filter(function (id) { return ROTA_PERSON_RE_.test(id); }).sort();
+    var add = rotaReadWanted_(managers).filter(function (w) { return !rotaReadHas_(parsed.records, w, day); });
+
+    var ends = null, settings = 'none';
+    var rule = rotaStaffSettingsRule_(parsed.records, day);
+    var kp = rule ? /^key_prefix=(.+)$/.exec(String(rule.record.condition || '').trim()) : null;
+    if (rule && !kp) settings = 'left';
+    else if (kp && kp[1].split('|').indexOf(ROTA_READ_.PREFIX) >= 0) settings = 'had';
+    else if (kp && kp[1].split('|').length >= 10) settings = 'left';
+    else if (kp && (head.indexOf('from_date') < 0 || head.indexOf('to_date') < 0)) settings = 'left';
+    else if (kp) {
+      var yday = todayLondon_(new Date(now.getTime() - 86400000));
+      ends = { index: rule.index, yday: yday };
+      add.push({ table_name: ROTA_READ_.SETTINGS, field_name: '*', audience_id: ROTA_READ_.STAFF,
+        condition: 'key_prefix=' + kp[1] + '|' + ROTA_READ_.PREFIX, from_date: day });
+      settings = 'added';
+    }
+    var message = rotaReadMessage_(add.length - (ends ? 1 : 0), managers.length, settings);
+    if (!add.length) return { added: 0, managers: managers.length, settings: settings, message: message };
+
+    var eol = csvEol_(text), ids = {}, rows = [];
+    parsed.records.forEach(function (r) { ids[r.id] = 1; });
+    add.forEach(function (w) {
+      var id = newId_('fv'); while (ids[id]) id = newId_('fv'); ids[id] = 1;
+      var o = { id: id, tenant_id: tenant, table_name: w.table_name, field_name: w.field_name, audience_id: w.audience_id,
+        visible: 'yes', condition: w.condition, redaction: '', set_by: 'owner', set_on: day, from_date: w.from_date || '', source: 'rota read rules' };
+      rows.push(csvLine_(head.map(function (c) { return c && Object.prototype.hasOwnProperty.call(o, c) ? o[c] : ''; })));
+    });
+    var next = text;
+    if (ends) {
+      var s = spans[ends.index + 1], cells = csvParse_(text.slice(s.start, s.end))[0];
+      while (cells.length < head.length) cells.push('');
+      cells[head.indexOf('to_date')] = ends.yday;
+      next = text.slice(0, s.start) + csvLine_(cells) + text.slice(s.end);
+    }
+    next = next + (/\r?\n$/.test(next) ? '' : eol) + rows.join(eol) + (/\r?\n$/.test(text) ? eol : '');
+
+    var folder = store_folder_(), it = folder.getFoldersByName(BACKUP_FOLDER_NAME);
+    var dest = it.hasNext() ? it.next() : folder.createFolder(BACKUP_FOLDER_NAME);
+    var bak = 'BAK_RR_BLD-field_visibility_' + Utilities.formatDate(now, BLD.TZ, 'yyyyMMdd-HHmmss') + '_pre-rota';
+    file.makeCopy(bak, dest);
+    if (!dest.getFilesByName(bak).hasNext()) throw err_('NOT_SAVED', 'The backup copy could not be made, so nothing was changed.');
+    if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== textHash_(text)) throw err_('BUSY', 'Who sees what changed while it was read. Try again.');
+    store_lookupForget_(title);
+    file.setContent(next);
+    if (textHash_(file.getBlob().getDataAsString('UTF-8')) !== textHash_(next)) {
+      file.setContent(text);
+      throw err_('NOT_SAVED', 'The change did not read back the same, so the old rules were put back.');
+    }
+    try {
+      switchAudit_(a, 'field_visibility', 'rota_read_rules', parsed.records.length + ' rows', '+' + rows.length + ' rows' + (ends ? ', 1 ended' : ''), 'copy ' + bak, now);
+    } catch (e) {
+      file.setContent(text);
+      throw err_('NOT_SAVED', 'The change could not be written to the change log, so the old rules were put back.');
+    }
+    return { added: rows.length, managers: managers.length, settings: settings, message: message };
+  }, 'rota_read_rules');
+}
+/** The owner page words for one run. */
+function rotaReadMessage_(n, managers, settings) {
+  var parts = [n ? n + (n === 1 ? ' read rule added.' : ' read rules added.') : 'Read rules already in place.'];
+  if (!managers) parts.push('No rota managers set.');
+  if (settings === 'added') parts.push('Staff settings now include the rota.');
+  else if (settings === 'left') parts.push('Staff settings rule not changed.');
+  return parts.join(' ');
+}
+function ui_rotaReadRules() {
+  try { requireAdmin_(); return { ok: true, result: rotaReadRules_(new Date()) }; }
+  catch (ex) { return errorBody_(ex); }
+}

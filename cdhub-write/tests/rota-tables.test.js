@@ -268,3 +268,100 @@ test('self_rows is refused on a list with no person column, so nothing is shown'
   assert.equal(r.ok, false);
   assert.equal(r.code, 'NOT_ALLOWED');
 });
+
+/* ---------- owner page: Add read rules ---------- */
+const VIS18 = 'id,tenant_id,table_name,field_name,audience_id,visible,condition,redaction,set_by,set_on,reason,,,row_id,role_code,from_date,to_date,source';
+const AUDIT_H = 'id,tenant_id,at,person_id,sign_in_id,device_id,action,table_name,record_id,before,after,reason';
+/** A rota world whose permissions file has the full live header and a staff settings rule (key_prefix). */
+function rulesWorld(opts) {
+  const o = opts || {};
+  const env = staffLeaveWorld();
+  const lines = [VIS18,
+    `fv-s1,${fx.TENANT},breeding_rule,*,aud-staff,yes,${o.cond || 'key_prefix=job.|size_label.'},,t,2026-12-01,t,,,,,,,`,
+    ...['id', 'rule_key', 'value', 'effective_from', 'to_date'].map((c, i) => `fv-s${i + 2},${fx.TENANT},breeding_rule,${c},aud-staff,yes,,,t,2026-12-01,t,,,,,,,`)];
+  env.file('BLD-field_visibility.csv')[0].content = lines.join('\r\n') + '\r\n';
+  env.addFile('BLD-audit_log.csv', AUDIT_H + '\r\n');
+  env.email = 'owner@example.test';
+  return env;
+}
+const visText = (env) => env.file('BLD-field_visibility.csv')[0].content;
+
+test('Add read rules: a copy first, then staff read their own shifts and holiday and managers read all @regression', () => {
+  const env = rulesWorld();
+  const before = visText(env);
+  const r = env.ctx.ui_rotaReadRules();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.result.managers, 2);
+  assert.equal(r.result.settings, 'added');
+  assert.match(r.result.message, /^\d+ read rules added\. Staff settings now include the rota\.$/);
+  assert.equal(env.copies.length, 1);
+  assert.match(env.copies[0].name, /^BAK_RR_BLD-field_visibility_\d{8}-\d{6}_pre-rota$/);
+  assert.equal(env.subfolders['BLD-backups'].files[0].content, before);
+  const d = read(env, 'staff', 'duty_assignment');
+  assert.equal(d.ok, true, JSON.stringify(d));
+  assert.deepEqual(Array.from(d.result.rows, (x) => x.person_id), [env.ids.staff]);
+  const l = read(env, 'staff', 'leave');
+  assert.deepEqual(Array.from(l.result.rows, (x) => x.leave_type), ['holiday']);
+  assert.equal(l.result.rows[0].note, undefined);
+  const m = read(env, 'mgr', 'leave');
+  assert.equal(m.ok, true, JSON.stringify(m));
+  assert.deepEqual(Array.from(m.result.rows, (x) => x.leave_type).sort(), ['holiday', 'holiday', 'sick']);
+  assert.ok(m.result.rows.some((x) => x.note === 'private'));
+  const md = read(env, 'mg2', 'duty_assignment');
+  assert.equal(md.result.rows.length, 2);
+  const audit = env.ctx.csvRecords_(env.file('BLD-audit_log.csv')[0].content).records;
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].action, 'rota_read_rules');
+});
+
+test('Add read rules: the staff settings rule ends yesterday and a new one with rota. starts today, so staff read rota rows', () => {
+  const env = rulesWorld();
+  const pre = read(env, 'staff', 'breeding_rule');
+  assert.equal(pre.ok && pre.result.rows.some((x) => x.rule_key === 'rota.managers'), false);
+  assert.equal(read(env, 'staff', 'duty_assignment').ok, false);
+  env.ctx.ui_rotaReadRules();
+  const recs = env.ctx.csvRecords_(visText(env)).records.filter((x) => x.table_name === 'breeding_rule' && x.field_name === '*');
+  assert.equal(recs.length, 2);
+  assert.equal(recs[0].id, 'fv-s1');
+  assert.equal(recs[0].to_date, '2026-12-20');
+  assert.equal(recs[1].condition, 'key_prefix=job.|size_label.|rota.');
+  assert.equal(recs[1].from_date, '2026-12-21');
+  const s = read(env, 'staff', 'breeding_rule');
+  assert.equal(s.ok, true, JSON.stringify(s));
+  assert.ok(s.result.rows.some((x) => x.rule_key === 'rota.managers'));
+  // every row that was there is byte-identical except the one ended
+  const was = rulesWorld();
+  const old = visText(was).split('\r\n'), now = visText(env).split('\r\n');
+  old.forEach((line, i) => { if (line && !line.startsWith('fv-s1,')) assert.equal(now[i], line); });
+});
+
+test('Add read rules twice: the second run adds nothing, writes nothing and makes no copy @regression', () => {
+  const env = rulesWorld();
+  env.ctx.ui_rotaReadRules();
+  const once = visText(env), copies = env.copies.length;
+  const r = env.ctx.ui_rotaReadRules();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.result.added, 0);
+  assert.equal(r.result.message, 'Read rules already in place.');
+  assert.equal(visText(env), once);
+  assert.equal(env.copies.length, copies);
+});
+
+test('Add read rules: owner only; no managers set says so; an unexpected file changes nothing', () => {
+  const anon = rulesWorld(); anon.email = '';
+  const before = visText(anon);
+  assert.equal(anon.ctx.ui_rotaReadRules().ok, false);
+  assert.equal(visText(anon), before);
+  const none = rulesWorld();
+  none.file('BLD-breeding_rule.csv')[0].content = RULE_H + '\r\n';
+  const n = none.ctx.ui_rotaReadRules();
+  assert.equal(n.ok, true, JSON.stringify(n));
+  assert.equal(n.result.managers, 0);
+  assert.match(n.result.message, /No rota managers set\./);
+  const odd = rulesWorld();
+  odd.file('BLD-field_visibility.csv')[0].content = 'id,table_name\r\nx,y\r\n';
+  const o = odd.ctx.ui_rotaReadRules();
+  assert.equal(o.ok, false);
+  assert.equal(odd.file('BLD-field_visibility.csv')[0].content, 'id,table_name\r\nx,y\r\n');
+  assert.equal(odd.copies.length, 0);
+});

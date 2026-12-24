@@ -470,6 +470,16 @@
       });
     }).ui_tableFields();
   }
+  /* Add read rules: on the Staff rota row, adds the read rules the rota needs to Who sees what. */
+  function swRotaRules(){
+    swAction('TABLE_ON_duty_assignment', 'Add read rules', function(btn, m, done){
+      m.textContent='Adding\u2026';
+      google.script.run.withSuccessHandler(function(x){
+        if(!x || !x.ok){ m.textContent=(x&&x.message)||'Not added. Try again.'; done(); return; }
+        m.textContent=x.result.message; done();
+      }).withFailureHandler(function(e){ m.textContent='Not added: '+whyFailed(e); done(); }).ui_rotaReadRules();
+    });
+  }
   function swCount(){
     var all=document.querySelectorAll('#sw-list [role=switch]'), on=document.querySelectorAll('#sw-list [role=switch][aria-checked=true]');
     swMsg(on.length+' of '+all.length+' on.');
@@ -490,6 +500,7 @@
       jobs.forEach(function(s){ jb.appendChild(swRow(s, true)); }); jb.hidden=!jobs.length;
       box.hidden=!list.length; document.getElementById('sw-tools').hidden=!list.length; swFilter();
       if(list.length) swFields();
+      if(list.length) swRotaRules();
     }).withFailureHandler(function(e){ swMsg('Could not load: '+whyFailed(e)); }).ui_switchList();
   }
   document.getElementById('sw-show').onclick=showSwitches;
