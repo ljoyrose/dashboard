@@ -1,1 +1,0 @@
-| 19 Dec 2026 | The Round Readings table said due for a room marked empty for the day by a room.empty requirement (a false status; that room needs no reading) | "the Readings table shows a room marked empty for today as Room empty, not due" (tests/mocked/cdhub-round-readings-order.spec.js) |

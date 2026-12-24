@@ -354,6 +354,7 @@
           var pick = E.chooser(R, function (res) {
             if (res.error) { setMsg(camMsg, res.error + ' Type the numbers.', 'warn'); form.hidden = false; return; }
             stopNow(); held = res.photo; fromPhoto = true; form.hidden = false;
+            if (res.read && (maxIn.value || minIn.value)) { check(); return; }   // numbers typed while it was read stay as typed
             if (res.read) {
               cam = res.read; maxIn.value = res.read.max; minIn.value = res.read.min;
               setMsg(camMsg, 'Photo read MAX ' + res.read.max + ', MIN ' + res.read.min + '. Check them against the photo. The photo is kept with the reading.', 'good');
@@ -362,7 +363,7 @@
               setMsg(camMsg, 'The photo could not be read. Type the numbers. The photo is kept with the reading.', 'warn'); minIn.focus();
             }
             check();
-          });
+          }, function (photo) { stopNow(); held = photo; fromPhoto = true; form.hidden = false; });   // kept before the read, so a Save meanwhile keeps it
           camRow.appendChild(pick.button); camRow.appendChild(pick.input);
         });
       });

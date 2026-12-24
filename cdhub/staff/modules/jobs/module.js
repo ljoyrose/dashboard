@@ -858,7 +858,7 @@
               logs = logs.concat([Object.assign({}, it.fields, { id: res.id || 'due-' + it.requestId, taken_at: res.at || new Date().toISOString(), taken_by: res.who || '' })]);
               return;
             }
-            if (res.kept) { kept++; settled(s, 'Kept on this phone', 'wait'); return; }   // the outbox sends it again by itself
+            if (res.kept) { kept++; settled(s, 'Kept on this device', 'wait'); return; }   // the outbox sends it again by itself
             var fe = res.fields && Object.keys(res.fields)[0];
             fails.push(s.label + ' (' + (fe ? res.fields[fe] : (res.message || 'try again')) + ')');
             rowSays(s, 'Not saved', 'bad');

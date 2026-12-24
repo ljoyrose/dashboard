@@ -26,6 +26,7 @@ const MORE = [
   ['The round', './index.html#/round'],
   ['SOPs', './index.html#/sops'],
   ['Temps', './history.html'],
+  ['Rota', './index.html#/rota'],
   ['Enquiries', './index.html#/enquiries'],
 ];
 

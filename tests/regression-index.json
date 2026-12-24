@@ -1,0 +1,3382 @@
+[
+ {
+  "title": "${hub}: warm light on a touch screen at ${width}px: every button is 44px @regression",
+  "ref": 1112
+ },
+ {
+  "title": "${scheme}: Close is a house button: 1px line, 12px corners, Lexend 14px/600, no fill; hover and keyboard focus a 1px line inside @regression",
+  "ref": 510
+ },
+ {
+  "title": "${width}px ${slot}: after Amend, min and max are full width and editable, the reading boxes stay put, and the correction carries corrects_id @regression",
+  "ref": 1106
+ },
+ {
+  "title": "${width}px, ${name}: with a save waiting, the outbox line covers nothing at the end of the page @regression",
+  "ref": 1099
+ },
+ {
+  "title": "19.0 and -1.5 are one decimal place and save @regression",
+  "ref": 1433
+ },
+ {
+  "title": "a 1.5.93 script: the photo is kept and linked with one file_add_link @regression @live",
+  "ref": 1509
+ },
+ {
+  "title": "a 12-month sensor file at one sample a minute reads on a phone-sized screen; time and memory measured @regression",
+  "ref": 874
+ },
+ {
+  "title": "a BFF save with no answer says Not sent yet with a clock, not Not saved @regression @live",
+  "ref": 969
+ },
+ {
+  "title": "a blank min or max box keeps the Empty button beside any hint, and Empty still saves the slot @regression",
+  "ref": 1415
+ },
+ {
+  "title": "a box retyped as a whole number drops its earlier number: blurring the other box does not save the old one @regression",
+  "ref": 1433
+ },
+ {
+  "title": "a check whose SOP name was left blank still shows its record control @regression",
+  "ref": 812
+ },
+ {
+  "title": "a Cloudflare host is never the address in a printed QR @regression",
+  "ref": 1420
+ },
+ {
+  "title": "a concern day counts as done, a not here day is not a miss, a real miss still shows, a dog note is not a daily line @regression @live",
+  "ref": 1057
+ },
+ {
+  "title": "a corrected reading: the photo goes with the correction, never the replaced row @regression",
+  "ref": 1484
+ },
+ {
+  "title": "a corrected temperature replaces the original on the page and the print; the original is not shown @regression @live",
+  "ref": 851
+ },
+ {
+  "title": "a corridor shows under Other places on the Areas page with its temperature line, also in print @regression @live",
+  "ref": 1005
+ },
+ {
+  "title": "a course start waiting for approval still lets Amend course send its own change with a new request @regression",
+  "ref": 1436
+ },
+ {
+  "title": "a daily line with a miss wraps, every word shown, its 14-day strip inside the card, at 390px @regression @live",
+  "ref": 1058
+ },
+ {
+  "title": "a diet change waiting for approval holds Remove diet too, so the removal is not sent under the waiting request @regression",
+  "ref": 1436
+ },
+ {
+  "title": "a diet change waiting for approval leaves the card line as it was @regression",
+  "ref": 1436
+ },
+ {
+  "title": "a display held off to one side of the photo is still read (off-centre windows) @regression",
+  "ref": 1104
+ },
+ {
+  "title": "a DNA test not in the marker list says Not read, never Clear @regression @live",
+  "ref": 1186
+ },
+ {
+  "title": "a document can be added on the dog card: choose the type, then Take photo or Choose photo or PDF; it joins the dog with the type as its role @regression @live",
+  "ref": 906
+ },
+ {
+  "title": "a dog card: the room name opens the room; Move is its own button; a pup links to its dam and sire @regression @live",
+  "ref": 968
+ },
+ {
+  "title": "a dog not in the breeding group shows no microchip check under Jobs due @regression @live",
+  "ref": 1044
+ },
+ {
+  "title": "a dog note and a litter note save from their cards; a refused save keeps the words @regression @live",
+  "ref": 994
+ },
+ {
+  "title": "a dog note waiting for approval is listed as waiting, not as a saved note @regression",
+  "ref": 1436
+ },
+ {
+  "title": "a dog scan shows its course doses due today; Given after the missed time saves as late, on its slot @regression @live",
+  "ref": 1038
+ },
+ {
+  "title": "a dog taken out for good (sold) is offered proof: Take photo or Choose photo or PDF, joined to the dog as evidence; Off-site is not @regression @live",
+  "ref": 908
+ },
+ {
+  "title": "a dog that arrived 3 days ago is not counted late for a 30-day job on hub Compliance Jobs @regression @live",
+  "ref": 1049
+ },
+ {
+  "title": "a dog weighed on the weights table is not due for weight and condition on the Board list @regression @live",
+  "ref": 1045
+ },
+ {
+  "title": "a dog with a 50-character name sits on the same row as its tick box at 390px, and Note is on its own line @regression",
+  "ref": 1253
+ },
+ {
+  "title": "a dog with a main photo and no gallery photos has a Photos section with the main photo and Take / Choose photo @regression @live",
+  "ref": 1019
+ },
+ {
+  "title": "a dog with no grooming record shows Full groom as due with Done; the daily line no longer lists the microchip check @regression @live",
+  "ref": 1044
+ },
+ {
+  "title": "a Done saves the record first, then a chosen photo is kept and linked to it as evidence @regression",
+  "ref": 841
+ },
+ {
+  "title": "a dose added on the dog card saves its route in lowercase, as imported rows do, and the card shows it capitalised @regression @live",
+  "ref": 1160
+ },
+ {
+  "title": "a dose added on the dog card shows on the card at once and is in the export, with the proof offer kept under the form @regression @live",
+  "ref": 1092
+ },
+ {
+  "title": "a dose added while it waits for approval is not shown as saved on the card @regression",
+  "ref": 1436
+ },
+ {
+  "title": "a dose Amend or Remove waiting for approval is not shown as Amended or Removed, and is not sent twice @regression",
+  "ref": 1436
+ },
+ {
+  "title": "a dose copied from a staff job prints once whether the job id is in its note or in its source; staff due skips the copy too @regression",
+  "ref": 1326
+ },
+ {
+  "title": "a dose from a batch past its use-by is refused; Batch received saves one row; Close batch saves No reason given when none is picked @regression @live",
+  "ref": 1047
+ },
+ {
+  "title": "a dose kept with no signal that is answered switched off later is written the old way once, then leaves the outbox @regression",
+  "ref": 1015
+ },
+ {
+  "title": "a dose saved on a try whose answer was lost, then answered already saved with no row id: the proof is kept aside, then after Undo joins the row found by its request id, never dropped @regression",
+  "ref": 1586
+ },
+ {
+  "title": "a dose waiting for approval is worded as waiting for approval, never as waiting for signal @regression",
+  "ref": 1436
+ },
+ {
+  "title": "a failed Drive read shows the message @regression",
+  "ref": 502
+ },
+ {
+  "title": "a feature that is not ready gets a Set up button; Set up makes its lists, then the feature turns on @regression",
+  "ref": 1356
+ },
+ {
+  "title": "a first-screen table that fails behind the copy: the pill tooltip and the yellow card name the table and the reason @regression",
+  "ref": 1146
+ },
+ {
+  "title": "a Fit to Breed result with no certificate of its own shows the same dog certificate dated the same day or earlier, never a later one or one from another dog @regression",
+  "ref": 1238
+ },
+ {
+  "title": "a forecast that goes below zero marks the runs-dry date in red @regression",
+  "ref": 104
+ },
+ {
+  "title": "a job for three dogs with no signal keeps all three parts on this device, not just the first @regression",
+  "ref": 1441
+ },
+ {
+  "title": "a job log too big for Drive's CSV export (50,000 rows) is read in blocks through the Sheets API and the hub opens @regression @live",
+  "ref": 876
+ },
+ {
+  "title": "a job photo already waiting on this device is sent while the staff page shows Temps, not only Jobs @regression",
+  "ref": 1499
+ },
+ {
+  "title": "a Jobs row tick for dogs offers a photo; a chosen one is linked to each saved dog row @regression",
+  "ref": 850
+ },
+ {
+  "title": "a Jobs row tick saves like a Board tap, and a dog job opens the chooser @regression @live",
+  "ref": 800
+ },
+ {
+  "title": "a kept Present tap is sent before old entries are looked up in the records @regression @live",
+  "ref": 1096
+ },
+ {
+  "title": "a kept reading answered later with other recorded numbers says Not saved on its line, not will retry @regression",
+  "ref": 1449
+ },
+ {
+  "title": "a kept save answered switched off is held, names its table in the outbox and says switched off, not Other or waiting for update @regression",
+  "ref": 1214
+ },
+ {
+  "title": "a kept settings save says Setting in the outbox, never Breeding rule @regression @live",
+  "ref": 1322
+ },
+ {
+  "title": "a large readings file: a short preview, an old filled slot is found, rows go 25 at a time with progress @regression @live",
+  "ref": 874
+ },
+ {
+  "title": "a large sensor file (50,000 lines): one row per day, a short preview, saved 25 days at a time @regression",
+  "ref": 874
+ },
+ {
+  "title": "a late deep clean (2 rooms) and a late nails job (3 dogs) show as two Home lines that open Compliance Jobs @regression @live",
+  "ref": 1049
+ },
+ {
+  "title": "a late job line names exactly the N dogs or rooms its count says, and a job with an SOP opens it in one select @regression @live",
+  "ref": 1401
+ },
+ {
+  "title": "a late read that redraws the Bin keeps keyboard focus on the button and on the fold heading @regression",
+  "ref": 1030
+ },
+ {
+  "title": "a later table that still fails behind the copy keeps the copy, says so softly with the table and the reason, and the read is not flagged failed @regression",
+  "ref": 1146
+ },
+ {
+  "title": "a ledger that starts with a COUNT note line above the header is still read @regression",
+  "ref": 104
+ },
+ {
+  "title": "a link already in the records (written by hand) is not sent again: the waiting photo clears with no second link @regression",
+  "ref": 1107
+ },
+ {
+  "title": "a link the script says has already ended is not kept and is not listed as Not saved @regression",
+  "ref": 795
+ },
+ {
+  "title": "a list item answered TIMEOUT (the list held the lock too long) stays kept, is not Not saved, and goes again once with the same id @regression @live",
+  "ref": 1395
+ },
+ {
+  "title": "a list made before newer fields gets one Add new fields button; it adds them through Set up and then reads up to date @regression",
+  "ref": 1361
+ },
+ {
+  "title": "a list switched on that this code may not read is said in plain words, not shown as nothing due @regression",
+  "ref": 1366
+ },
+ {
+  "title": "a litter puppy is left off the exercise grid @regression",
+  "ref": 842
+ },
+ {
+  "title": "a litter row opens its card: dam, sire and pups link to dog cards, and a pup links back to its litter @regression @live",
+  "ref": 958
+ },
+ {
+  "title": "a litter, a dog in whelp, the youngest dog and an over-limit room each open their record @regression @live",
+  "ref": 989
+ },
+ {
+  "title": "a live check that will skip cannot cancel a real one in progress @regression",
+  "ref": 936
+ },
+ {
+  "title": "a medicine dose is saved through the save script, not by rewriting the Drive file @regression @live",
+  "ref": 1015
+ },
+ {
+  "title": "a medicine that cannot be saved says Not saved on its own line and keeps what was typed @regression",
+  "ref": 983
+ },
+ {
+  "title": "a microchip check for breeding dogs shows only for a breeding dog, on the site list and on a dog scan @regression @live",
+  "ref": 1040
+ },
+ {
+  "title": "a month with exercise records paints marks in the yearly grid @regression",
+  "ref": 794
+ },
+ {
+  "title": "a new photo still saves when the cards are redrawn while the picker is open (${where}) @regression @live",
+  "ref": 964
+ },
+ {
+  "title": "a paper or imported dose adds no how-recorded note, and a late save is never marked late @regression",
+  "ref": 1420
+ },
+ {
+  "title": "a parasite dose is on the dog card medications, once, newest first @regression",
+  "ref": 794
+ },
+ {
+  "title": "a parasite dose joins the medicines register once, and a vet procedure drug does not @regression",
+  "ref": 794
+ },
+ {
+  "title": "a parasite treatment marked not needed on the jobs, or its Undo, is never on the dog card as a dose given @regression",
+  "ref": 1470
+ },
+ {
+  "title": "a PDF is shown in the page where the browser can, else as Open PDF from the page copy; too big or unreadable offers Drive only as a fallback @regression",
+  "ref": 1550
+ },
+ {
+  "title": "a photo kept aside as not sent is named on its Not saved entry and not again on the aside line @regression",
+  "ref": 1507
+ },
+ {
+  "title": "a photo link the script cannot find is listed once and is not sent again @regression",
+  "ref": 795
+ },
+ {
+  "title": "a photo queued on one day with its reading saved the next day is offered to keep with that reading; one select sends it there; a reading that already has a photo is not offered @regression",
+  "ref": 1484
+ },
+ {
+  "title": "a photo read only from this device by Send again goes back on its held job, as when the page opens @regression",
+  "ref": 1507
+ },
+ {
+  "title": "a photo that cannot be read is kept and linked automatically when the typed reading saves; one plain line, the log closed @regression @live",
+  "ref": 1103
+ },
+ {
+  "title": "a photo that cannot be read survives a reload before the numbers are typed, then goes with the reading @regression @live",
+  "ref": 1103
+ },
+ {
+  "title": "a photo that cannot be stored on Send again leaves the refusal and the photo as they were, and says so @regression",
+  "ref": 1507
+ },
+ {
+  "title": "a photo that could not be sent counts in the outbox line; Send now sends it and the line goes @regression",
+  "ref": 1105
+ },
+ {
+  "title": "a photo that does not load is counted on screen @regression",
+  "ref": 818
+ },
+ {
+  "title": "a photo the numbers were read from is kept and linked with no tap, and says saved only once its link is saved @regression @live",
+  "ref": 939
+ },
+ {
+  "title": "a photo too big to keep on the phone, with no answer, says it was not saved and is not put in the outbox; the record stays done @regression @live",
+  "ref": 905
+ },
+ {
+  "title": "a photo whose reading is not typed yet counts in the outbox line and says to type the reading; it stays after a reload @regression",
+  "ref": 1105
+ },
+ {
+  "title": "a photo whose refused save is sent again inside a newer same-day send joins under that send request id @regression",
+  "ref": 1507
+ },
+ {
+  "title": "a photo with no answer says Not saved and too big to keep; nothing is left in the phone box @regression @live",
+  "ref": 912
+ },
+ {
+  "title": "a picture opens over the page, Close and Escape remove it and give focus back @regression",
+  "ref": 1550
+ },
+ {
+  "title": "a plan activity saved today does not show the socialisation card as done @regression",
+  "ref": 1428
+ },
+ {
+  "title": "a presence save is answered while a slow round of temperatures is still saving: two lanes, neither waits for the other @regression @live",
+  "ref": 971
+ },
+ {
+  "title": "a printed dog card shows the latest note on one line, and not the notes box @regression @live",
+  "ref": 1002
+ },
+ {
+  "title": "a proof photo for a dose with no signal waits on the phone and is linked to the dose later @regression",
+  "ref": 1015
+ },
+ {
+  "title": "a proof photo keeps its own status when another photo is queued before its message @regression",
+  "ref": 1530
+ },
+ {
+  "title": "a proof photo set aside while sending, whose store failed, never says kept @regression",
+  "ref": 1530
+ },
+ {
+  "title": "a proof photo the device could not store never says kept on this phone @regression",
+  "ref": 1530
+ },
+ {
+  "title": "a proof photo with no signal survives a reload: the line says Photo waiting to send, and it is sent and linked later @regression @live",
+  "ref": 1010
+ },
+ {
+  "title": "a pull request test run holds at most 4 runners, while the publish gate on main runs all 8 shards at once @regression",
+  "ref": 1222
+ },
+ {
+  "title": "a queued move answered while another page is open keeps its waiting line on return to Areas @regression",
+  "ref": 1533
+ },
+ {
+  "title": "a queued move never says Moved: the dog stays, the list closes, the line says it is waiting for approval @regression @live",
+  "ref": 1533
+ },
+ {
+  "title": "a queued Off-site closes the list, and the waiting line stays when Areas redraws @regression",
+  "ref": 1533
+ },
+ {
+  "title": "a re-sent save that is refused again puts its photo back aside as not sent, never deleted @regression",
+  "ref": 1507
+ },
+ {
+  "title": "a read that times out is tried once more and the hub opens live @regression",
+  "ref": 1146
+ },
+ {
+  "title": "a reading already in the records says so in the saved style and ticks the item, never red @regression",
+  "ref": 1378
+ },
+ {
+  "title": "a reading answered already saved, where the record holds other numbers, says Not saved: already recorded as x–y @regression",
+  "ref": 1449
+ },
+ {
+  "title": "a reading kept on this phone (no signal): its photo waits with it, named in the outbox line, and joins the reading once it is saved @regression",
+  "ref": 1499
+ },
+ {
+  "title": "a reading saved earlier keeps a Photo button: the picture is kept as proof with that reading, never read @regression",
+  "ref": 1004
+ },
+ {
+  "title": "a reading shown as Room empty by a rule is never taken as the same numbers or other numbers @regression",
+  "ref": 1449
+ },
+ {
+  "title": "a reading that could not be kept on this device and is answered already saved with other numbers still says Not saved @regression",
+  "ref": 1449
+ },
+ {
+  "title": "a reading that waits in the outbox keeps its Photo button; the photo is kept with it when the save is confirmed later @regression @live",
+  "ref": 1007
+ },
+ {
+  "title": "a reading waiting for the owner\\'s approval: its photo is kept and sent once that row is in the records @regression",
+  "ref": 1499
+ },
+ {
+  "title": "a refusal that arrives while Send again stores its photo stays on the Not saved list @regression",
+  "ref": 1507
+ },
+ {
+  "title": "a refused past-day Present set aside with OK and brought back with Undo can still be sent again @regression @live",
+  "ref": 1405
+ },
+ {
+  "title": "a refused temps or Empty save shows the error and keeps the Empty button, which then saves @regression",
+  "ref": 1416
+ },
+ {
+  "title": "a Remove saved with no reason picked takes the dose off the card and lists it under Removed @regression",
+  "ref": 1585
+ },
+ {
+  "title": "a removed reading leaves the Hub line and Undo once the same reading is saved again, and stays kept @regression",
+  "ref": 1481
+ },
+ {
+  "title": "a room empty mark written in other letters or with spaces counts as the same room empty mark @regression",
+  "ref": 1449
+ },
+ {
+  "title": "a room reading outside the band saves with the note box left empty @regression",
+  "ref": 1455
+ },
+ {
+  "title": "a room with 52 job records names both counts, and Show 30 more reaches the oldest without redrawing @regression",
+  "ref": 1545
+ },
+ {
+  "title": "a room with one thermometer: a reading that names none is that thermometer\\'s, and the photo sends with it on its own @regression",
+  "ref": 1484
+ },
+ {
+  "title": "a room with two thermometers: each photo goes with its own thermometer\\'s reading, both sent and linked; one saved without its thermometer is offered by name @regression",
+  "ref": 1484
+ },
+ {
+  "title": "a room: a dog in it opens the move list with a link to its card; the round links each room @regression @live",
+  "ref": 980
+ },
+ {
+  "title": "a room: Temperature history opens that room only and comes back to it; the round links each room\\'s history @regression",
+  "ref": 1538
+ },
+ {
+  "title": "a Round keep offer photo that was stored says kept, whatever an older removed photo did @regression",
+  "ref": 1530
+ },
+ {
+  "title": "a round list save that takes longer than 2½ minutes is still confirmed: lists of 6 at most, and the phone waits for the answer @regression @live",
+  "ref": 962
+ },
+ {
+  "title": "a round photo says kept on this device only once it is stored, and is there after a reload @regression",
+  "ref": 1530
+ },
+ {
+  "title": "a save answered BUSY while another save from this phone is on its way waits for it, then goes, without wearing out its tries @regression @live",
+  "ref": 1191
+ },
+ {
+  "title": "a save answered UNEXPECTED is kept as not confirmed, not refused; the records are checked before it goes again @regression @live",
+  "ref": 975
+ },
+ {
+  "title": "a save kept aside longer than 8 days is never dropped: a new removal and Undo leave it kept, out of sight @regression",
+  "ref": 1241
+ },
+ {
+  "title": "a save of several parts with its table switched off says the parts are held until switched on, not sent when they can @regression",
+  "ref": 1441
+ },
+ {
+  "title": "a save script that answers too late says the script is slow, and one that answers with an error page says so, not \"No signal\" @regression @live",
+  "ref": 1191
+ },
+ {
+  "title": "a save that cannot be stored on this device on Send again keeps its Not saved entry and its photo as they were, and says so @regression",
+  "ref": 1507
+ },
+ {
+  "title": "a save that cannot be stored on this device says Not stored on this device: try again on the button still shown @regression",
+  "ref": 1507
+ },
+ {
+  "title": "a save that never answers frees Take and Upload after the time limit and says so @regression",
+  "ref": 913
+ },
+ {
+  "title": "a save that went under a staff code after the Google sign-in ended says whose code on the top line @regression @live",
+  "ref": 966
+ },
+ {
+  "title": "a save the script accepted is still saved when keeping its time fails @regression",
+  "ref": 1518
+ },
+ {
+  "title": "a save the script put under the staff code although the owner is signed in says so on the top line @regression @live",
+  "ref": 999
+ },
+ {
+  "title": "a save to a table switched off on the save script is sent once, every tap is kept and held with the buttons live, and Send now sends them: many dogs and one @regression",
+  "ref": 1214
+ },
+ {
+  "title": "a saved box blurred unchanged stays quiet, a cleared box gets its number back, and 0.0 over a blank side is not kept @regression",
+  "ref": 1433
+ },
+ {
+  "title": "a saved line says Add photo, and Photo kept once an evidence photo is linked to the reading @regression @live",
+  "ref": 1007
+ },
+ {
+  "title": "a saved move says Moved to the room with Undo; Undo moves the dog back once the save script saves it; Undo lasts 10 s @regression @live",
+  "ref": 1533
+ },
+ {
+  "title": "a saved move shows the dog in its new room and out of the old one, with no read of the lists @regression @live",
+  "ref": 763
+ },
+ {
+  "title": "a saved reading below the room band is an open item on Main, Do and Decide, and the Today checklist shows it with a way to the room @regression @live",
+  "ref": 1580
+ },
+ {
+  "title": "a saved reading offers a photo; a chosen photo is kept and linked to the reading @regression @live",
+  "ref": 853
+ },
+ {
+  "title": "a score save answered switched off is kept and held, not sent again by itself, and the next one is held without sending @regression",
+  "ref": 1243
+ },
+ {
+  "title": "a second press on Send again while the first is storing does nothing, and never writes a sent photo back to this device @regression",
+  "ref": 1507
+ },
+ {
+  "title": "a second proof photo the device could not store says so even when an earlier one was stored @regression",
+  "ref": 1530
+ },
+ {
+  "title": "a second upload on the same card works without a refresh @regression @live",
+  "ref": 913
+ },
+ {
+  "title": "a Send again that ends with try again still sends the photos it read from this device @regression",
+  "ref": 1507
+ },
+ {
+  "title": "a send named Links · P5 sits under its app Sample Links, two clicks from Do @regression",
+  "ref": 1600
+ },
+ {
+  "title": "a send that never answers is let go when the page is shown again, and the entry goes again with the same request id @regression",
+  "ref": 1096
+ },
+ {
+  "title": "a setting can be changed again the same day; a date before a later change is refused before sending @regression @live",
+  "ref": 1201
+ },
+ {
+  "title": "a six-year-old dog card shows one line per daily job, not one per day @regression @live",
+  "ref": 1020
+ },
+ {
+  "title": "a slot written in London time and in UTC for the same moment finds the one record @regression",
+  "ref": 1449
+ },
+ {
+  "title": "a slow apt mirror cannot hang the browser library step, and a really missing library still fails it @regression",
+  "ref": 1348
+ },
+ {
+  "title": "a slow apt mirror cannot use up the live check after deploy before its tests run @regression",
+  "ref": 1347
+ },
+ {
+  "title": "a slow save says it is saving and can take up to a minute, never Not saved; an already-saved answer shows as saved @regression @live",
+  "ref": 879
+ },
+ {
+  "title": "a staff proof spot follows the Settings file rows: a Word file is offered and kept, a file over file.max_bytes is refused @regression @live",
+  "ref": 934
+ },
+ {
+  "title": "a table switched off in the tables list still says set-up saving is not on @regression",
+  "ref": 1551
+ },
+ {
+  "title": "a tap on the dog name in a room opens its card and moves nothing; the room list opens only from Move… @regression @live",
+  "ref": 1533
+ },
+ {
+  "title": "a typed private set-up code follows the QR: a good code is kept, a refused code is not @regression",
+  "ref": 502
+ },
+ {
+  "title": "a typed reading far off asks \"Check this reading\"; Change goes back to the box; Keep saves it as typed, with an optional What was done? when outside the band @regression @live",
+  "ref": 1580
+ },
+ {
+  "title": "a typed set-up code follows the QR: a good one opens the staff code, a bad one is refused @regression",
+  "ref": 502
+ },
+ {
+  "title": "a vaccination and a medicine given each offer proof after the save: Take photo and Choose photo or PDF, joined to the row @regression @live",
+  "ref": 899
+ },
+ {
+  "title": "a validation failure with no code is not retried; one job is one notice, with Clear all and Show what is wrong @regression",
+  "ref": 785
+ },
+ {
+  "title": "a waiting line keeps on a redraw when the address has a query @regression",
+  "ref": 1533
+ },
+ {
+  "title": "a waiting photo: Remove keeps it aside and sends nothing; Undo puts it back and it is sent @regression",
+  "ref": 1499
+ },
+ {
+  "title": "a weight job needs its amount before Done; the amount is sent @regression",
+  "ref": 1044
+ },
+ {
+  "title": "a whole-site dog job: a dog marked not needed today shows its Not needed marker, never a done tick @regression",
+  "ref": 1470
+ },
+ {
+  "title": "a whole-site dog job: the Done N dogs button by the ticks saves the ticked dogs and the card says N of M dogs @regression @live",
+  "ref": 812
+ },
+ {
+  "title": "a whole-site tap on the staff Jobs page sends the real time as happened_at, one line or per dog @regression @live",
+  "ref": 1318
+ },
+ {
+  "title": "a wormer fills the reason \"routine parasite control\", and the weight used comes from the latest weighing; both editable @regression @live",
+  "ref": 1160
+ },
+ {
+  "title": "a wormer given on the dog card ticks the parasites job for that dog and day: not late any more @regression @live",
+  "ref": 1166
+ },
+ {
+  "title": "a ZZ_DELETE_ item anywhere below an RR_ folder is left alone, even with a ledger row @regression",
+  "ref": 104
+ },
+ {
+  "title": "acting as: the owner sees the Owner line on every page, confirmed after signing in @regression",
+  "ref": 1097
+ },
+ {
+  "title": "Add check picks the record and its fields from lists, and saves one row with the match as field is value @regression @live",
+  "ref": 1217
+ },
+ {
+  "title": "Add group saves one row from empty boxes once the switch is on @regression @live",
+  "ref": 1217
+ },
+ {
+  "title": "Add in Breed Better: a new animal is created and enrolled from the date she picks @regression @live",
+  "ref": 1217
+ },
+ {
+  "title": "Add prescription saves one row with every field and then offers Take photo and Choose photo or PDF @regression @live",
+  "ref": 1042
+ },
+ {
+  "title": "Add pup on a litter card: a refused save keeps what was typed; a saved pup is listed and opens its card @regression @live",
+  "ref": 961
+ },
+ {
+  "title": "adding an item photo sends file_add, then link_add gallery and link_add main when the item has none @regression @live",
+  "ref": 1012
+ },
+ {
+  "title": "adding documents follows the Settings rows: file types and size, who may add; a HEIC is kept as it is; two of the same type both save @regression",
+  "ref": 906
+ },
+ {
+  "title": "after a code is accepted, The round panel says on and masks the code @regression",
+  "ref": 648
+ },
+ {
+  "title": "after a save, a box typed over shows the saved number again and says Not saved; nothing is sent @regression",
+  "ref": 1433
+ },
+ {
+  "title": "after clicking a tab and a chip: selected chips wear the 1px inside line, the tab only its wider bar; focus is 2px @regression",
+  "ref": 104
+ },
+ {
+  "title": "after Close, one new removal says 1 removed and names it; Undo puts back only that one @regression",
+  "ref": 1484
+ },
+ {
+  "title": "after Not saved, leaving the box unchanged later goes back to the saved line @regression",
+  "ref": 1433
+ },
+ {
+  "title": "after signing in and reading, the kept copy holds only the page files @regression",
+  "ref": 104
+ },
+ {
+  "title": "All done today for many items goes as lists of at most 6, one after another, and every item gets its own answer @regression @live",
+  "ref": 1191
+ },
+ {
+  "title": "All done today leaves out a dog already wormed today on the dog card: a parasite dose counts for the parasites job @regression",
+  "ref": 1166
+ },
+ {
+  "title": "All done today pressed again while the first is still kept on this phone sends nothing new and keeps one of each @regression @live",
+  "ref": 1191
+ },
+ {
+  "title": "All present, no moves: one tap marks every dog in every room and saves one presence row at once @regression @live",
+  "ref": 972
+ },
+ {
+  "title": "Amend a dose with no reason typed saves, with a blank change_reason (the save script takes it from 1.5.87) @regression",
+  "ref": 1473
+ },
+ {
+  "title": "Amend course sends a new row with corrects_id and why; Stop early sends end_reason and takes the doses off Due today @regression @live",
+  "ref": 1036
+ },
+ {
+  "title": "Amend course with no reason typed saves, with a blank change_reason (the save script takes it from 1.5.87) @regression",
+  "ref": 1473
+ },
+ {
+  "title": "Amend on an older reading stored as whole numbers shows them with 1 decimal place, so changing one side sends @regression",
+  "ref": 1433
+ },
+ {
+  "title": "Amend with an empty Why sends a correcting row with corrects_id and says what changed @regression @live",
+  "ref": 1433
+ },
+ {
+  "title": "Amend: a quick reason fills Why, and a refusal for the reason is shown at the button with the Why box marked @regression",
+  "ref": 1433
+ },
+ {
+  "title": "an accepted staff code is kept on this device and not asked again in a new tab @regression",
+  "ref": 522
+ },
+ {
+  "title": "an approved correction replaces its original in the Round day view @regression",
+  "ref": 881
+ },
+ {
+  "title": "an as needed job (blank every_days) shows one quiet line with its last date, never today or a count of 30; Present and an every 1 job are unchanged @regression @live",
+  "ref": 1067
+ },
+ {
+  "title": "an as-needed job done today stays on the site list with its tick when the screen opens again @regression",
+  "ref": 812
+ },
+ {
+  "title": "an as-needed job never says not yet today; medicine has no Done on the card (its own form) @regression @live",
+  "ref": 1084
+ },
+ {
+  "title": "an as-needed job refused as a repeat shows the tick, not only a red line @regression",
+  "ref": 812
+ },
+ {
+  "title": "an Earlier entry already in the records ticks with plain words, never red or \"try again\" @regression",
+  "ref": 1378
+ },
+ {
+  "title": "an empty item list warns, and item rows print a card @regression",
+  "ref": 811
+ },
+ {
+  "title": "an empty medicines month says no records and optional fields stay blank @regression",
+  "ref": 796
+ },
+ {
+  "title": "an empty room offers Add a dog, which opens the round at that room ready to pick @regression @live",
+  "ref": 981
+ },
+ {
+  "title": "an import never sends corrects_id or end_reason, so it can't change an existing dose @regression",
+  "ref": 1062
+ },
+ {
+  "title": "an import row still in the import lane is not sent again on hide @regression",
+  "ref": 1418
+ },
+ {
+  "title": "an imported dose waiting for approval is counted as waiting for approval, not as saved @regression",
+  "ref": 1436
+ },
+ {
+  "title": "an invalid staff code is refused and nothing is saved @regression",
+  "ref": 519
+ },
+ {
+  "title": "an isolation job with no room list shows only on a dog in the isolation room, and only that room counts it @regression @live",
+  "ref": 1410
+ },
+ {
+  "title": "an item photo whose link is already there (DUPLICATE from the save script) still says Saved, never \"not linked yet\" @regression",
+  "ref": 1107
+ },
+ {
+  "title": "an old product-name check type and an old \"not CD Hub\" work row still match, and so do the new words @regression",
+  "ref": 1357
+ },
+ {
+  "title": "an old refund card with no platform, url or options does not break: it still shows six reason buttons and no raw date @regression",
+  "ref": 498
+ },
+ {
+  "title": "an old-host SOP address stays on this site and opens that SOP @regression",
+  "ref": 801
+ },
+ {
+  "title": "an older set-aside proof photo never changes what a new stored one says @regression",
+  "ref": 1530
+ },
+ {
+  "title": "an open hub whose Google sign-in runs out shows only the sign-in, and keeps what waits to send @regression @live",
+  "ref": 1064
+ },
+ {
+  "title": "an RR_ item deep inside a ZZ_DELETE_ folder keeps the whole folder out of the bin, even with Select all @regression",
+  "ref": 104
+ },
+ {
+  "title": "an SOP with no linked check still records Checked today and prints @regression @live",
+  "ref": 812
+ },
+ {
+  "title": "an Undo the save script refuses keeps the dog where it is and brings Undo back @regression",
+  "ref": 1533
+ },
+ {
+  "title": "another screen can add a button under a daily line through window.BLDDogJobsExtra @regression",
+  "ref": 1084
+ },
+ {
+  "title": "Apps tile header opens Factory Main, and Food tick opens Not at GA yet @regression",
+  "ref": 307
+ },
+ {
+  "title": "Archive ends the enrolment from her date with a reason; in the Archive, Active enrols it again and Edit is there @regression @live",
+  "ref": 1217
+ },
+ {
+  "title": "archiving an item takes optional proof (Take photo or Choose photo or PDF), joined to the archive row as evidence @regression @live",
+  "ref": 907
+ },
+ {
+  "title": "Areas and dogs print lists the dogs in each room with chip and size, and the space check @regression @live",
+  "ref": 892
+ },
+ {
+  "title": "Areas and dogs print shows today: temperatures, room checks, checks and notes per dog, and a corridor @regression @live",
+  "ref": 1001
+ },
+ {
+  "title": "Areas and dogs print: a failed read of the checks says the records are not loaded @regression @live",
+  "ref": 1001
+ },
+ {
+  "title": "Areas at 390 px: a 15-digit chip number shows all its digits, never cut, the last 3 bold @regression",
+  "ref": 1545
+ },
+ {
+  "title": "Areas rows: the name, Move and chip number keep their place when a move status appears, and line up with or without a chip @regression",
+  "ref": 1545
+ },
+ {
+  "title": "Areas works with no signal: area-walk.js is kept at install, loads before Areas opens, and a later open never waits @regression",
+  "ref": 1545
+ },
+ {
+  "title": "Areas: a cabin card shows the code, then its dogs with sex and age, one status strip, and the rest folded @regression @live",
+  "ref": 1158
+ },
+ {
+  "title": "Areas: a Details closed after Back stays closed when Areas draws again @regression",
+  "ref": 1545
+ },
+ {
+  "title": "Areas: a dog row shows its size and its chip number in full in groups of three, the last 3 bold, or No chip on file @regression @live",
+  "ref": 1545
+ },
+ {
+  "title": "Areas: Back from Add reading returns to Areas at the same scroll position @regression",
+  "ref": 1545
+ },
+ {
+  "title": "Areas: device Back from a cabin Temperature history returns to Areas at the same scroll @regression",
+  "ref": 1545
+ },
+ {
+  "title": "Areas: Find a dog jumps to the dog and rings its cabin; the group headers stick @regression",
+  "ref": 1158
+ },
+ {
+  "title": "Areas: other places are one table row each (place, AM, PM, Add reading) and say no Limit by age where no dogs go @regression",
+  "ref": 1158
+ },
+ {
+  "title": "Areas: the cabin strip has one count, n here and the max; what it takes by size is under Details @regression",
+  "ref": 1545
+ },
+ {
+  "title": "Areas: the size and chip line and the new count are not printed (the old count is), and nothing scrolls sideways at 390 px @regression",
+  "ref": 1545
+ },
+ {
+  "title": "at ${width}px, scrolled down with \"Acting as\" showing, the chip row sits under the header, covering none of it @regression",
+  "ref": 1113
+ },
+ {
+  "title": "Back from a dog card opened from its name returns to Areas at the same scroll position @regression",
+  "ref": 1533
+ },
+ {
+  "title": "below the limit: it asks what was done, saves without it, and the card says Outside @regression",
+  "ref": 1455
+ },
+ {
+  "title": "BFFs / Frienemies: Choose a dog offers only dogs on site today, never the dog itself; a recorded friend who has left still shows @regression @live",
+  "ref": 1178
+ },
+ {
+  "title": "Board jobs due list shows Late since the day it became late for a job 120 days late, and the count for 60 days or fewer @regression @live",
+  "ref": 1054
+ },
+ {
+  "title": "Board jobs site screen lists a dog job done every few days with its due dogs ticked, and Done sends one add per dog @regression @live",
+  "ref": 1040
+ },
+ {
+  "title": "Board jobs weight job sends each dog its own amount, and a ticked dog with no amount is not sent and is named @regression @live",
+  "ref": 1040
+ },
+ {
+  "title": "boot hangs about 15s then shows Retry @regression",
+  "ref": 502
+ },
+ {
+  "title": "boot stays friendly and present files are read together @regression",
+  "ref": 312
+ },
+ {
+  "title": "both settings names in the folder: the hub refuses to guess and says keep one @regression",
+  "ref": 1334
+ },
+ {
+  "title": "Breed 7 colour ring: red starts at the top and the rainbow ends in purple @regression",
+  "ref": 1503
+ },
+ {
+  "title": "Breed Better Calendar counts jump to their lists above the month, and no tab has a dead count @regression",
+  "ref": 1206
+ },
+ {
+  "title": "Breed Better certificate with no answer in time: sent again with the same request, kept once, never not kept @regression",
+  "ref": 1199
+ },
+ {
+  "title": "Breed Better certificate: a PDF is kept with the record the line reads and is listed with View @regression @live",
+  "ref": 914
+ },
+ {
+  "title": "Breed Better edit result: the dog heads the screen with Back in the row, labels in sentence case, dates in words, form above the fold @regression",
+  "ref": 1215
+ },
+ {
+  "title": "Breed Better same result for many dogs: one date and result, one check_log row per ticked dog @regression @live",
+  "ref": 911
+ },
+ {
+  "title": "Breed Better Save result: a job-log check saves one check_log row and shows no internal code @regression @live",
+  "ref": 897
+ },
+ {
+  "title": "browser test shards on CI run 2 tests at a time, the known-good setting @regression",
+  "ref": 1555
+ },
+ {
+  "title": "CD Hub cleans quote marks and refuses javascript: links from the tables @regression",
+  "ref": 104
+ },
+ {
+  "title": "CD Hub Find: a view name goes there; an area opens that area; an SOP opens that SOP @regression",
+  "ref": 812
+ },
+ {
+  "title": "CD Hub lazy files: two loads of the same file at once share one script and one promise @regression",
+  "ref": 1478
+ },
+ {
+  "title": "CD Hub opens without soc-plan.js when no litter is current; the Socialisation page fetches it @regression",
+  "ref": 1428
+ },
+ {
+  "title": "CD Hub Today: the temperature tile opens The round, where temperatures are entered @regression",
+  "ref": 104
+ },
+ {
+  "title": "Check one dog on the staff page: a check waiting for approval keeps its photo waiting and joins the row once approved @regression",
+  "ref": 1444
+ },
+ {
+  "title": "checks register: Show lists the month on screen, a dog opens its card, an empty month points to the calendars @regression @live",
+  "ref": 988
+ },
+ {
+  "title": "chips at the top of a section reach each of its views in one tap; no \"Next:\" buttons at the foot @regression",
+  "ref": 602
+ },
+ {
+  "title": "Close hides the removed line on the Hub and deletes nothing; it stays closed after a refresh @regression",
+  "ref": 1461
+ },
+ {
+  "title": "closing and reopening the browser keeps saving on: the panel says on and a save asks for no code @regression",
+  "ref": 648
+ },
+ {
+  "title": "Collected: an adult or a young one still here gets the control under Amend, and saving one dog drops it from the active lists @regression @live",
+  "ref": 1417
+ },
+ {
+  "title": "Collected: saving one young one does not hand the rest of the litter over @regression @live",
+  "ref": 1417
+ },
+ {
+  "title": "Compliance add inspection, then finding: one row each, and the report is kept with the inspection @regression @live",
+  "ref": 927
+ },
+ {
+  "title": "Compliance add requirement, then renewal: one row each, and the certificate is kept with the renewal @regression @live",
+  "ref": 927
+ },
+ {
+  "title": "Compliance checks register: a daily check with days not recorded lists them after the records as not done @regression @live",
+  "ref": 1055
+ },
+ {
+  "title": "Compliance checks register: a whole-site paper row by part of day prints a line per dog with the part and the day entered @regression @live",
+  "ref": 1051
+ },
+ {
+  "title": "Compliance close finding: a correction row with the closed date and note, the open one gone from the list, then proof @regression @live",
+  "ref": 929
+ },
+ {
+  "title": "Compliance folds: every help line is short, plain and names no internals @regression",
+  "ref": 1228
+ },
+ {
+  "title": "Compliance groups: a failed menu load says so; Back to menu goes there and loads it again @regression",
+  "ref": 1478
+ },
+ {
+  "title": "Compliance groups: a group count of 100 or more is a wide chip and is not clipped @regression",
+  "ref": 1478
+ },
+ {
+  "title": "Compliance groups: one Compliance build per open, also after the menu file arrives @regression",
+  "ref": 1478
+ },
+ {
+  "title": "Compliance groups: Show jumps to Visits & access, Who has access first and on screen; each group heading counts its sections @regression",
+  "ref": 1478
+ },
+ {
+  "title": "Compliance medicines register CSV: amended, removed, late and not-given course doses print right @regression @live",
+  "ref": 1050
+ },
+ {
+  "title": "Compliance says only what to know or do; the as-of line and passing record checks sit last @regression",
+  "ref": 1221
+ },
+ {
+  "title": "compliance temperatures: a missed evening reading is listed even when the morning was entered @regression",
+  "ref": 1426
+ },
+ {
+  "title": "compliance temperatures: a missing reading offers Add reading on The round for that day and room @regression @live",
+  "ref": 985
+ },
+ {
+  "title": "copied water bowls ticks show on the calendar and new saves use the original @regression",
+  "ref": 794
+ },
+ {
+  "title": "Daily records: All done today sends every job not done today as ONE list save, a per-dog job as one row per dog, and ticks the calendars together @regression @live",
+  "ref": 1150
+ },
+ {
+  "title": "daily records: done, part done and missed look different (not by colour alone), the key matches, and the cross reads in light and dark @regression",
+  "ref": 785
+ },
+ {
+  "title": "Daily records: when All done today cannot be sent, nothing shows as done and the outbox keeps every item @regression",
+  "ref": 1150
+ },
+ {
+  "title": "Data checks show only the problems: all pass is one line with the right count, one fail shows in full beside All N-1 others OK, and Details opens @regression",
+  "ref": 1255
+ },
+ {
+  "title": "date, saving, flap, move, temperatures and history each finish or explain @regression @live",
+  "ref": 459
+ },
+ {
+  "title": "default fields, each under its label; the name has no label; one card per item; the existing tag is reused @regression",
+  "ref": 1224
+ },
+ {
+  "title": "diet saving switched off: the Food line stays, Amend shows it read-only with no Save diet or Remove diet @regression",
+  "ref": 1248
+ },
+ {
+  "title": "dog card daily checks: N not yet today marks exactly N jobs first, N missed opens exactly N dates, no tick beside a missed count, a readable key, the dog named @regression @live",
+  "ref": 1399
+ },
+ {
+  "title": "dog card lists every clip: main first, then newest, with Show all past five @regression",
+  "ref": 871
+ },
+ {
+  "title": "dog card medications list the newest first, and the same date keeps its order @regression",
+  "ref": 1224
+ },
+ {
+  "title": "dog card Medications: every inner box pads 12px, rows 4px apart, boxes 8px apart, button rows even, at 412px and 1280px @regression @live",
+  "ref": 1335
+ },
+ {
+  "title": "dog card name stays wide, the chip stays inside the card, and the birth date stays one line @regression",
+  "ref": 818
+ },
+ {
+  "title": "dog card photo is a loaded square in every layout and in print @regression",
+  "ref": 818
+ },
+ {
+  "title": "dog card v4, 2 per A4: photo, Size tile and 62 mm QR line up as approved; labels; no tag text @regression @live",
+  "ref": 1224
+ },
+ {
+  "title": "dog card, Breed Better, Open on Fit to Breed lands on add/edit, and Back returns to that dog @regression",
+  "ref": 519
+ },
+ {
+  "title": "dog card: 3 or more not yet today shows the count and a \"Not yet today:\" line naming each job @regression @live",
+  "ref": 1409
+ },
+ {
+  "title": "dog card: a dog off site today shows its daily jobs as not here today, with no not-yet count @regression @live",
+  "ref": 1414
+ },
+ {
+  "title": "dog card: a dog on site with no room says so beside the not-yet count, and Choose a room opens the room list @regression",
+  "ref": 1414
+ },
+ {
+  "title": "Dog card: a required job line will not save Done without a photo and says so at the button; each dog keeps its own photos @regression",
+  "ref": 1179
+ },
+ {
+  "title": "Dog card: Amend on the name row, the colour on the age line, the room and Move on one line, on a phone and a tablet @regression @live",
+  "ref": 1159
+ },
+ {
+  "title": "Dog card: an optional job line takes several photos beside Done, each joined to the saved row; a job with no setting shows none @regression @live",
+  "ref": 1179
+ },
+ {
+  "title": "Dog card: Grouped / One by one are 8px apart, centred and the chosen one is marked; a weight with no change says so @regression @live",
+  "ref": 1181
+ },
+ {
+  "title": "dog card: header, body and sections pad 12px and every gap is on the house steps, at 412px and 1280px @regression @live",
+  "ref": 1339
+ },
+ {
+  "title": "Dog card: no box runs past the card, button rows share one gap, section rows one inset, at 360 to 1024px @regression @live",
+  "ref": 1162
+ },
+ {
+  "title": "dog card: not yet today names its 1-2 jobs, and selecting it opens a folded group at the first one @regression @live",
+  "ref": 1409
+ },
+ {
+  "title": "dog cards keep a whole word, a square photo and a size badge at every layout @regression",
+  "ref": 811
+ },
+ {
+  "title": "dog cards read only the lists they print, many at once, and show within the time budget @regression @live",
+  "ref": 917
+ },
+ {
+  "title": "dog names on a computer at 3, 4 and 5 cards a row never break inside a word, show whole or end in an ellipsis with a title @regression",
+  "ref": 1070
+ },
+ {
+  "title": "Dogs, Items, SOPs and Outstanding say what to know or do in short plain lines @regression",
+  "ref": 1226
+ },
+ {
+  "title": "Done in a group sends one check_log add; the group stays as the person left it @regression @live",
+  "ref": 1084
+ },
+ {
+  "title": "Done on a room job from the dog card uses the dog\\'s room and shows Saved at the button @regression @live",
+  "ref": 1163
+ },
+ {
+  "title": "Done on the dog card sends one check_log add with the exact fields, and the job leaves the list @regression @live",
+  "ref": 1044
+ },
+ {
+  "title": "Done today: an already-in-the-records answer ticks today like a save, not a failure @regression",
+  "ref": 1016
+ },
+ {
+  "title": "Download a Temperatures template from the hub: NAMES rows list each room with its thermometer, and reading the file back imports none of them @regression",
+  "ref": 1596
+ },
+ {
+  "title": "Drive busy (429) past the quick retries, then OK: the read tries once more and the hub opens live @regression @live",
+  "ref": 1146
+ },
+ {
+  "title": "due list sheet is records only: no legend line and no app name in the footer @regression",
+  "ref": 1420
+ },
+ {
+  "title": "due list sheet: title, Name column (no signatures, no notes), Coming up only when there is something, print date and page count in the footer @regression",
+  "ref": 1080
+ },
+ {
+  "title": "due list This week takes in jobs due in the next 7 days, still late first in each job @regression",
+  "ref": 1080
+ },
+ {
+  "title": "due list Today: late and due repeating jobs grouped by job, late first; daily and as-needed jobs left out @regression",
+  "ref": 1080
+ },
+ {
+  "title": "due list units use the species words: for dogs the sheet still says Dog, dogs and Dog or room; with none it uses plain words @regression",
+  "ref": 1080
+ },
+ {
+  "title": "Due today: Given late asks the time it was given, then saves the dose as late on its slot with that time @regression @live",
+  "ref": 1276
+ },
+ {
+  "title": "Due today: Given saves a dose on its slot; Not given saves its reason; progress and missed in orange @regression @live",
+  "ref": 1036
+ },
+ {
+  "title": "each course says whether its prescription is on file, expired, used up, or missing @regression @live",
+  "ref": 1042
+ },
+ {
+  "title": "each layout prints that many cards a page, and the fields are on the page @regression",
+  "ref": 811
+ },
+ {
+  "title": "each lazy part carries the page build id (its own Last-Modified) as ?v=, so a publish never pairs a new page with an old part @regression",
+  "ref": 1409
+ },
+ {
+  "title": "each result line with a certificate has View beside Open, and Open shows Certificate with its date @regression",
+  "ref": 1238
+ },
+ {
+  "title": "each waiting photo is named by room, morning or evening and day; Open goes to that room on the Round; Remove keeps it aside and Undo brings it back @regression @live",
+  "ref": 1484
+ },
+ {
+  "title": "Earlier, several days stays open when another tab renews its sign-in; a real sign-out still redraws @regression",
+  "ref": 1320
+ },
+ {
+  "title": "Earlier, several days: a day whose not needed was undone is open again, and Done all saves it @regression",
+  "ref": 1470
+ },
+ {
+  "title": "Earlier, several days: an isolation job with no room list lists only the isolation room @regression",
+  "ref": 1412
+ },
+ {
+  "title": "Earlier, several days: Done all counts only confirmed saves as Saved; a refused row stays red with its Done button @regression",
+  "ref": 1516
+ },
+ {
+  "title": "Earlier, several days: Done all for a per-dog whole-site job sends each row as add_site in the list, each with its own dog in dog_ids @regression",
+  "ref": 1330
+ },
+ {
+  "title": "Earlier, several days: Done all sends the rows 25 to a request (124 rows: 5 requests, not 124) and every row ticks @regression",
+  "ref": 1330
+ },
+ {
+  "title": "Earlier, several days: earlier.js is not fetched until pressed; a failed load says so and Try again opens it @regression",
+  "ref": 1320
+ },
+ {
+  "title": "Earlier, several days: rows already in the records tick, never red @regression",
+  "ref": 1378
+ },
+ {
+  "title": "Earlier, several days: the row for today, with the owner default time still to come, saves now and never a future time @regression",
+  "ref": 1516
+ },
+ {
+  "title": "Edit an enrolled animal: name, sex and date of birth go through dog_details @regression @live",
+  "ref": 1217
+ },
+ {
+  "title": "Edit details at 375px: one field per line, every input at least 200px wide and 44px tall, no labels overlapping @regression @live",
+  "ref": 1391
+ },
+ {
+  "title": "empty rules, kept photos and videos each offer the way to add one @regression @live",
+  "ref": 990
+ },
+ {
+  "title": "entries not confirmed say what kinds they are, and which are not looked up before Send @regression @live",
+  "ref": 1022
+ },
+ {
+  "title": "every forTarget call in the page code passes its options, so isolation rooms are known @regression",
+  "ref": 1412
+ },
+ {
+  "title": "every print QR uses the staff rule or the staff page @regression @live",
+  "ref": 818
+ },
+ {
+  "title": "every proof spot on Items offers Take photo and Choose file (photo or PDF); a chosen PDF saves as an upload @regression @live",
+  "ref": 896
+ },
+ {
+  "title": "every root-level file a page loads as ../name is copied by pages.yml @regression",
+  "ref": 1512
+ },
+ {
+  "title": "every staff proof spot offers Take photo and Choose photo or PDF: a Done, a problem found, a Report and an Earlier diary page; a chosen PDF is kept as an upload @regression @live",
+  "ref": 899
+ },
+ {
+  "title": "Exercise all dogs: one tap = one line for every dog on site; the tick shows Done @regression @live",
+  "ref": 886
+ },
+ {
+  "title": "exercise counts the adult dogs only and hides a backfill note @regression",
+  "ref": 794
+ },
+ {
+  "title": "exercise rows on another type and round rows still fill the year grid @regression",
+  "ref": 796
+ },
+ {
+  "title": "February medicine for two dogs: tapping a row opens that dog’s medicines, it does not leave the view as it was @regression",
+  "ref": 812
+ },
+ {
+  "title": "first open fetches no Items code; Items and Compliance load it once and still show, and its tables match its own list @regression",
+  "ref": 1231
+ },
+ {
+  "title": "first open fetches no job calendar code; Compliance and Dogs load it once, with its look @regression",
+  "ref": 1232
+ },
+ {
+  "title": "Food tile: an order waiting for its Send tap shows \"1 to send\" (to Do), never ✓ XML; a Send card for an order already at GA does not count @regression",
+  "ref": 812
+ },
+ {
+  "title": "gallery thumbnails: an old saved link is not used, and a dead link falls back to the picture, never a broken icon @regression @live",
+  "ref": 1350
+ },
+ {
+  "title": "gallery thumbnails: the picture fallback downloads at most 2 at a time @regression",
+  "ref": 1350
+ },
+ {
+  "title": "gallery thumbnails: when every thumbnail link fails, the pictures download and show @regression @live",
+  "ref": 1350
+ },
+ {
+  "title": "grouped is the default: every day groups with a 14-day strip, repeating groups by job group with late and due in the folded line @regression @live",
+  "ref": 1084
+ },
+ {
+  "title": "grouped with every group open, a year open, and one by one: no sideways scroll and 44px taps on a phone @regression @live",
+  "ref": 1084
+ },
+ {
+  "title": "growth tiles: a 0 never shows the red ring, even when down on the 30 days before or under the aim @regression",
+  "ref": 746
+ },
+ {
+  "title": "Health check all dogs: one tap = one line for every dog on site; the tick shows Done @regression @live",
+  "ref": 886
+ },
+ {
+  "title": "health check and report: with no words they read exactly as today @regression @live",
+  "ref": 1295
+ },
+ {
+  "title": "health check and report: with stored words they use them @regression",
+  "ref": 1295
+ },
+ {
+  "title": "health check: a kept copy the device store could not hold is tried again when the panel opens on a later visit @regression",
+  "ref": 1444
+ },
+ {
+  "title": "health check: a photo taken then every point ticked back to normal is still sent with the all fine save @regression @live",
+  "ref": 1444
+ },
+ {
+  "title": "health check: a save kept on the device and delivered as queued keeps its photo waiting, and the kept copy goes only once it is stored @regression",
+  "ref": 1444
+ },
+ {
+  "title": "health check: a save queued for approval keeps its photo waiting and joins the row once approved @regression",
+  "ref": 1444
+ },
+ {
+  "title": "health check: already in the records but that record is waiting for approval keeps the photo waiting for it @regression",
+  "ref": 1444
+ },
+ {
+  "title": "health check: already in the records links the photo only to the record the script names @regression",
+  "ref": 1444
+ },
+ {
+  "title": "health check: already in the records with no record named never guesses one for the photo @regression",
+  "ref": 1444
+ },
+ {
+  "title": "health check: the late photo line of a queued check is never written onto the next check opened @regression",
+  "ref": 1444
+ },
+ {
+  "title": "health check: when the device store fails the photo is not said to be kept, and the kept copy of a delivered save stays @regression",
+  "ref": 1444
+ },
+ {
+  "title": "Hide on a stopped bar leaves one small chip saying what is held and why, even with older entries and refusals, and removes nothing @regression @live",
+  "ref": 1207
+ },
+ {
+  "title": "Hide while sending keeps sending, chip shows count, reopens on sign-in expiry @regression",
+  "ref": 1242
+ },
+ {
+  "title": "Home and Compliance work out each dog, room and litter once for the same rows @regression",
+  "ref": 1497
+ },
+ {
+  "title": "home: / opens search; it finds Drive file names per shared drive and Money to-dos, each a link @regression",
+  "ref": 104
+ },
+ {
+  "title": "home: clicking a menu item puts focus on the screen title @regression",
+  "ref": 104
+ },
+ {
+  "title": "home: two 429 answers in a row are retried and the page still reads normally @regression",
+  "ref": 104
+ },
+ {
+  "title": "hover check: a control re-made just after its hover is read again, inside the time budget, never waited on for ever @regression",
+  "ref": 1496
+ },
+ {
+  "title": "hover check: a read from a control removed mid-read is not used; a fresh one of its kind is read @regression",
+  "ref": 1520
+ },
+ {
+  "title": "Hub Areas Scan with one room open: a dog listed in another room says it is not listed here, with Move to this room, Open card and Close @regression",
+  "ref": 1624
+ },
+ {
+  "title": "Hub Areas Scan, other known codes: a thermometer opens its room on The round, the site opens Today, a litter its card; never not recognised @regression",
+  "ref": 1624
+ },
+ {
+  "title": "Hub Areas Scan: a dog code opens its card, a room code opens the room, an unknown or retired code changes nothing @regression",
+  "ref": 1624
+ },
+ {
+  "title": "hub pages on a phone: every tap target is at least 44px tall @regression @live",
+  "ref": 991
+ },
+ {
+  "title": "hub views keep one short help line with no internal words, and side notes after the main content @regression",
+  "ref": 1236
+ },
+ {
+  "title": "Identify the medicine given in February opens that dog’s February record, and a second click does not return to Outstanding @regression",
+  "ref": 459
+ },
+ {
+  "title": "Import & export, Import a file: a column the template does not have is named as not imported, not dropped silently @regression",
+  "ref": 1438
+ },
+ {
+  "title": "Import & export, one Choose a CSV file: a heading that matches no record type says what was expected, then offers a record-type choice @regression",
+  "ref": 1534
+ },
+ {
+  "title": "Import & export, one Choose a CSV file: a temperatures file is still checked when the record-type rules cannot load @regression",
+  "ref": 1534
+ },
+ {
+  "title": "Import & export, one Choose a CSV file: a temperatures sheet with a title line and extra outdoor columns is Temperatures, preview shows its own columns, nothing saved before Import @regression @live",
+  "ref": 1534
+ },
+ {
+  "title": "Import & export: a file that is too big does not let the previous check put its Import button back @regression",
+  "ref": 1534
+ },
+ {
+  "title": "Import a downloaded template with its EXAMPLE row kept: the example is named as not imported and only the real row is saved @regression",
+  "ref": 1596
+ },
+ {
+  "title": "Import a file holding two sections (two heading rows): nothing is checked or saved, and the rows of each heading are named @regression",
+  "ref": 1595
+ },
+ {
+  "title": "Import a file: medicines given, matched on every column but the one the script stamps, read back from their export as already on file, a same row twice is flagged, and diet and feeding plans are read when needed @regression",
+  "ref": 1451
+ },
+ {
+  "title": "Import a file: once rows are saved the button reads Close, and Close keeps the saved line @regression",
+  "ref": 1595
+ },
+ {
+  "title": "Import a file: rows queued for approval, already on file and refused are each counted, none as Saved, and the refused row is named @regression",
+  "ref": 1438
+ },
+ {
+  "title": "Import a missing-records file: once rows are saved the button reads Close, and Close keeps the saved line @regression",
+  "ref": 1595
+ },
+ {
+  "title": "Import and export Record type pickers are 44px tall on a device, the same as the buttons beside them @regression",
+  "ref": 1544
+ },
+ {
+  "title": "Import missing records (owner only): a Daily jobs row and a Present row dated before the job started are taken on its earliest row; the Round keeps refusing that day @regression",
+  "ref": 1459
+ },
+ {
+  "title": "Import missing records, Daily jobs and Presence: a row dated today before noon is sent at now, never a time still to come @regression",
+  "ref": 1517
+ },
+ {
+  "title": "Import missing records, Daily jobs: room jobs and whole-site jobs are counted, one already on file is skipped, and each save is marked import @regression @live",
+  "ref": 1032
+ },
+ {
+  "title": "Import missing records, Location: past days are saved as closed past stays, a later day as a move, days already covered are skipped @regression @live",
+  "ref": 1034
+ },
+ {
+  "title": "Import missing records, Non-daily jobs: done_on is the record date, target_kind and target_id name the dog, a blank done_on is not filled in @regression @live",
+  "ref": 1032
+ },
+ {
+  "title": "Import missing records, Presence: present and not here with a note are saved as Present rows, one already recorded is skipped @regression @live",
+  "ref": 1032
+ },
+ {
+  "title": "Import missing records, Temperatures: readings go through the readings import, a slot already read is skipped, ids win over names @regression @live",
+  "ref": 1032
+ },
+ {
+  "title": "Import missing records: a row the script calls a duplicate is \"already on file\" and a refused row is \"not saved\", not Saved @regression",
+  "ref": 1438
+ },
+ {
+  "title": "Import never holds today up: a tap goes while an imported day is still saving, and the next imported day waits for it @regression @live",
+  "ref": 976
+ },
+ {
+  "title": "Import several files at once: a file passed over with Next file is listed as not imported, nothing saved, never as saved @regression",
+  "ref": 1595
+ },
+ {
+  "title": "Import several files at once: Cancel pressed after a file was imported keeps its saved count in the file log @regression",
+  "ref": 1595
+ },
+ {
+  "title": "Import several files at once: each file is checked and imported on its own, Next file moves on, and the earlier file keeps its saved count @regression",
+  "ref": 1595
+ },
+ {
+  "title": "Import: a large daily records file shows a short preview and says how many rows it adds (one per dog for a per-dog job) @regression @live",
+  "ref": 875
+ },
+ {
+  "title": "inspector page: with no words it reads exactly as today @regression @live",
+  "ref": 1312
+ },
+ {
+  "title": "into a record and back: the phone Back and \"← Back to\" both return to the same place and scroll @regression",
+  "ref": 610
+ },
+ {
+  "title": "is in config, never queried and never shown on Map, Drive, Bin, Changes, PC-Personal or search @regression",
+  "ref": 104
+ },
+ {
+  "title": "Items proof follows the Settings file rows: a Word file allowed there is offered and saved as an upload; one over file.max_bytes is refused @regression @live",
+  "ref": 935
+ },
+ {
+  "title": "Items: each test shows its due soon with Change; a change saves a new test row from today and the status follows @regression @live",
+  "ref": 1187
+ },
+ {
+  "title": "job card bottom-row buttons at ${width}px: outlined, 8px or more apart, never overlapping, level on each row @regression @live",
+  "ref": 1317
+ },
+ {
+  "title": "job cards at ${width}px: no sideways scroll, Done and + Photo on one row, one facts line, no Photo optional words @regression",
+  "ref": 1580
+ },
+ {
+  "title": "Job evidence: a Done kept with no signal that comes back waiting for approval holds its photos for the approved record @regression",
+  "ref": 1586
+ },
+ {
+  "title": "Job evidence: a required job will not save Done without a photo, then saves with one @regression",
+  "ref": 1175
+ },
+ {
+  "title": "Job evidence: an optional job takes several photos at Done, each kept and joined to the saved row; a job with no evidence setting shows none @regression @live",
+  "ref": 1175
+ },
+ {
+  "title": "Job evidence: photos for a Done that waits for approval stay on the phone and join the record once it is approved @regression",
+  "ref": 1209
+ },
+ {
+  "title": "Job evidence: photos picked before Done are kept on the phone: after a reload they are back on the job and go with the Done; a removed one stays removed @regression",
+  "ref": 1328
+ },
+ {
+  "title": "Job evidence: the Jobs table Done takes the same photos and joins them to the rows it saves @regression",
+  "ref": 1175
+ },
+ {
+  "title": "Job evidence: with no signal the Done and its photos stay on the phone, and the photos join the row once it is sent @regression",
+  "ref": 1175
+ },
+ {
+  "title": "job photos: photos.js is not fetched on a screen with no photo job until the first Done, then only once @regression",
+  "ref": 1323
+ },
+ {
+  "title": "job records that cannot be read at all do not stop the hub: it opens and says so plainly @regression",
+  "ref": 876
+ },
+ {
+  "title": "job screens: a save object without words still draws the current text, never a blank screen @regression",
+  "ref": 1294
+ },
+ {
+  "title": "job screens: with no words they read exactly as today @regression @live",
+  "ref": 1294
+ },
+ {
+  "title": "job screens: with stored words only the animal words change @regression",
+  "ref": 1294
+ },
+ {
+  "title": "joined tables work: cabins show their dogs, litters show dam and sire, weighings are counted @regression",
+  "ref": 104
+ },
+ {
+  "title": "kennel cards: size word only, colour from size_colour rows, no kg anywhere; no weight and no size prints none @regression",
+  "ref": 1224
+ },
+ {
+  "title": "layout guard at ${width}px: every other hub start screen fits @regression",
+  "ref": 1102
+ },
+ {
+  "title": "layout guard at ${width}px: nothing on the main screens ends past the screen or its card @regression",
+  "ref": 1102
+ },
+ {
+  "title": "layout guard at ${width}px: the staff page fits @regression",
+  "ref": 1102
+ },
+ {
+  "title": "layout guard at ${width}px: with every fold open, nothing ends past the screen or its card @regression",
+  "ref": 1102
+ },
+ {
+  "title": "main photo: a picture kept on this device still shows after the card redraws (its address is not thrown away) @regression",
+  "ref": 1391
+ },
+ {
+  "title": "main photo: a refused thumbnail link never comes back as a broken picture after the card redraws @regression @live",
+  "ref": 1391
+ },
+ {
+  "title": "main photo: a remembered link that later fails falls back to the picture itself @regression",
+  "ref": 1391
+ },
+ {
+  "title": "many later tables failing behind the copy: one short line with grouped reasons, Try again, and the list behind Show which @regression",
+  "ref": 1154
+ },
+ {
+  "title": "Mark all saves each ticked dog, and a litter check saves litter_id @regression",
+  "ref": 812
+ },
+ {
+  "title": "medicine course: the dose squares open a key that says what each colour is, reachable by a screen reader @regression",
+  "ref": 1399
+ },
+ {
+  "title": "medicine course: the missed count opens exactly those doses, with their date and time @regression @live",
+  "ref": 1399
+ },
+ {
+  "title": "Medicine given: batch, expiry and supplied-by stay hidden while their rows are off, and nothing extra is sent @regression @live",
+  "ref": 951
+ },
+ {
+  "title": "Medicine given: switched on by later dated rows, batch, expiry and supplied-by are optional and only what is typed is sent @regression @live",
+  "ref": 951
+ },
+ {
+  "title": "medicines and checks registers on paper show only what is recorded: a gap is a blank cell, while the screen list still says not recorded @regression",
+  "ref": 1420
+ },
+ {
+  "title": "medicines register: Show lists the month on screen, a dog opens its card, an empty month says where to add one @regression @live",
+  "ref": 987
+ },
+ {
+  "title": "medicines: add form first, months newest first with only the newest open, amended shown once, removed kept apart @regression @live",
+  "ref": 1025
+ },
+ {
+  "title": "medicines: Amend saves a new row with corrects_id and why; Remove sends end_reason, No reason given when none is picked @regression @live",
+  "ref": 1025
+ },
+ {
+  "title": "medicines: search and the medicine filter cut the history down and open the months with a match @regression",
+  "ref": 1025
+ },
+ {
+  "title": "medicines: the Add dose bar stays in view while scrolling a long history, and moves to the add form @regression",
+  "ref": 1025
+ },
+ {
+  "title": "min and max typed, then a picture chosen in the Photo box: kept as proof, the reader never runs @regression",
+  "ref": 1004
+ },
+ {
+  "title": "more than 6 late jobs: 6 lines, then one line for the rest, most late first @regression @live",
+  "ref": 1049
+ },
+ {
+  "title": "Move a check from a points group to a must-pass group: it keeps its key and settings, its answers travel and give pass or fail @regression @live",
+  "ref": 1217
+ },
+ {
+  "title": "moving a litter again after a kept move goes past the dogs already moved, not stopping at the first @regression",
+  "ref": 1441
+ },
+ {
+  "title": "My system shows answers in plain words and a disabled Add and Amend on every list, with the reason @regression @live",
+  "ref": 1203
+ },
+ {
+  "title": "My system shows the running totals, and they update as she types a group\\'s value @regression @live",
+  "ref": 1217
+ },
+ {
+  "title": "My system Words: Amend saves each changed word as her own dated setting row, with why; a refusal keeps what she typed @regression @live",
+  "ref": 1220
+ },
+ {
+  "title": "no code in the app names a file with a machine tag @regression",
+  "ref": 1193
+ },
+ {
+  "title": "no save waiting: the page keeps no extra room at its foot @regression",
+  "ref": 1099
+ },
+ {
+  "title": "no screen shows a machine tag in a file name; the stored names are left as they are @regression @live",
+  "ref": 1193
+ },
+ {
+  "title": "no signal at Done: N dogs: each dog\\'s row is kept on the phone and sent by itself once the signal is back, with the same request ids and no second row @regression @live",
+  "ref": 1282
+ },
+ {
+  "title": "no signal at Done: the job is kept on the phone and sent by itself once the signal is back, with the same request id and no second row @regression @live",
+  "ref": 1274
+ },
+ {
+  "title": "no signal at Given: the dose is kept on the phone and sent by itself once the signal is back, with the same request id and no second row @regression @live",
+  "ref": 1274
+ },
+ {
+  "title": "no signal at Save: the reading is kept on the phone and sent by itself once the signal is back, with the same request id and no second row @regression @live",
+  "ref": 1274
+ },
+ {
+  "title": "no signal: the dose is kept on the phone, sent again with the same request id, and then says Saved with its proof offer @regression @live",
+  "ref": 1015
+ },
+ {
+  "title": "no signal: the photo the reading came from is never shown saved until it is; it waits on this device and is sent later @regression",
+  "ref": 1499
+ },
+ {
+  "title": "no spec both sets allowedConsole to a shared array and pushes to it @regression",
+  "ref": 944
+ },
+ {
+  "title": "no workflow installs the browser libraries without the apt-403 guard (third-party source removed, two tries) @regression",
+  "ref": 858
+ },
+ {
+  "title": "Not given saves its reason on the slot @regression @live",
+  "ref": 1038
+ },
+ {
+  "title": "Not given with no reason picked saves in the staff app, with no reason sent @regression",
+  "ref": 1585
+ },
+ {
+  "title": "Not given with no reason picked saves with a blank reason, and the slot leaves Due today @regression",
+  "ref": 1585
+ },
+ {
+  "title": "Not given with species words stored: the reason shows in the words but saves the same value as before @regression",
+  "ref": 1295
+ },
+ {
+  "title": "Not saved names the entry and its day; a refused past-day Present saves once on Send again @regression @live",
+  "ref": 1405
+ },
+ {
+  "title": "Not saved: a Present refused for something other than its date has no Send again, only what needs fixing @regression",
+  "ref": 1405
+ },
+ {
+  "title": "nothing late: no late-jobs line on Home @regression @live",
+  "ref": 1049
+ },
+ {
+  "title": "nothing waiting on this device: the page never loads the photo outbox @regression",
+  "ref": 1499
+ },
+ {
+  "title": "Off-site from a room: the dog leaves the room at once with Undo, and Undo puts it back @regression",
+  "ref": 1533
+ },
+ {
+  "title": "old source tags show in the current words on the hub, and the saved row keeps its value @regression",
+  "ref": 1357
+ },
+ {
+  "title": "on a page with no hub the shared Photos list sends Make main, remove and a new photo to the page adapter, once per tap @regression",
+  "ref": 1233
+ },
+ {
+  "title": "on a phone the section chip row scrolls away: only the top bar stays over the card @regression",
+  "ref": 1004
+ },
+ {
+  "title": "on a slow link the small files are read first, the two big logs last, and no more than 3 at once @regression @live",
+  "ref": 1148
+ },
+ {
+  "title": "on the staff page Close hides the removed line and deletes nothing; a later removal shows it again @regression",
+  "ref": 1461
+ },
+ {
+  "title": "on the staff page OK on a refused save keeps it aside with Undo, and Undo lists it again @regression",
+  "ref": 1240
+ },
+ {
+  "title": "once the page files are kept, Send again works offline: its code comes from the kept copy and the save waits with its photo @regression",
+  "ref": 1507
+ },
+ {
+  "title": "One by one lists every job: needs doing late first, then up to date, then as needed; the choice is kept on this device for this person @regression @live",
+  "ref": 1084
+ },
+ {
+  "title": "one card per ticked item for every kind and layout @regression",
+  "ref": 808
+ },
+ {
+  "title": "one line for all dogs, Done first, then + Photo: the photos join the session row saved today at once; the card says saved @regression @live",
+  "ref": 1323
+ },
+ {
+  "title": "one sign-in is shared, and an expired token does ask again @regression",
+  "ref": 104
+ },
+ {
+  "title": "one site exercise tap: a present dog shows Exercise ✓ today and Enrichment up to date; a dog not here stays not here @regression @live",
+  "ref": 1163
+ },
+ {
+  "title": "Open lands on the photo\\'s own slot: an evening photo focuses the evening box @regression",
+  "ref": 1484
+ },
+ {
+  "title": "opened after the Google sign-in ended: a save under a staff code still says whose code on the top line @regression @live",
+  "ref": 1003
+ },
+ {
+  "title": "opening Compliance puts the wait card on the page before the tabs and chips are drawn @regression",
+  "ref": 1497
+ },
+ {
+  "title": "Outside today does not show the reading kind when the phrase is empty @regression",
+  "ref": 316
+ },
+ {
+  "title": "owner Correct on a saved reading sends corrects_id and shows it waiting for approval (script before the publish) @regression @live",
+  "ref": 881
+ },
+ {
+  "title": "owner Correct saved direct shows Corrected and replaces the reading in place (script after the publish) @regression @live",
+  "ref": 881
+ },
+ {
+  "title": "owner device with a remembered staff code: when the sign-in ends the save is kept, not sent under the code, and goes as the owner after signing in @regression @live",
+  "ref": 1065
+ },
+ {
+  "title": "owner device: the saving card shows no staff code box, says why, keeps no code from Use these, and can forget a kept one @regression",
+  "ref": 1094
+ },
+ {
+  "title": "owner page: .mcard pads 12px and the Compliance card gap is 12px, at 1280px and 390px @regression @live",
+  "ref": 1321
+ },
+ {
+  "title": "owner page: every colour is a house token and no button has a bright solid fill, every tab at 412px @regression @live",
+  "ref": 1331
+ },
+ {
+  "title": "owner page: SOP rows and links, the Acting as strip, due rows and the daily calendar sit on the house steps @regression @live",
+  "ref": 1340
+ },
+ {
+  "title": "owner print rules on the yearly print: no key, no note line, no sign-off, names on one line, register spacing, no blank row @regression",
+  "ref": 1420
+ },
+ {
+  "title": "owner sign-in runs out mid-visit: thermometer cards say the sign-in ran out, send nothing, and work after a renewal @regression",
+  "ref": 827
+ },
+ {
+  "title": "panels that open, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px: medicine add, health check, move and import are usable @regression",
+  "ref": 1119
+ },
+ {
+  "title": "phone: every Records chip is on screen at the top, no sideways scroll @regression",
+  "ref": 663
+ },
+ {
+  "title": "photo grid at ${vw}: the same free space left and right, gaps on the house steps @regression @live",
+  "ref": 1350
+ },
+ {
+  "title": "Photo on a reading line: Choose photo reads min and max, Save sends the reading, the same photo is kept with it @regression @live",
+  "ref": 933
+ },
+ {
+  "title": "Photo open, then the reading typed and saved: one photo block, the keep offer; nothing says could not be read @regression @live",
+  "ref": 1004
+ },
+ {
+  "title": "photo turn: a kept turn answered as a repeat a later turn replaced goes back to the turn in force @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn answered waiting for approval says so, never that a later turn stands @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn answered when its settle code cannot load says to reload @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn refused later is put back by code from the kept copy, with no network for it @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn refused when its settle code cannot load hides Save @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn saved later is the one a later refusal puts back @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a kept turn saved when its settle code cannot load says Saved and stays turned @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a later saved turn keeps its Saved message when an earlier kept turn is refused @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a refused Save puts the picture back to the turn in force and says Not saved @regression @live",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a repeat of a row this page has not read never says Saved @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a repeat of a turn a later turn today replaced is not shown as saved @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a save answered already in the records counts as saved and stays turned after a redraw @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a turn kept on this device and refused later goes back to the turn in force @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: a turn saved while the cards redraw shows turned on the redrawn card @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: already turned today puts the picture back and says Not turned @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: an arrow press after a kept turn still shows that turn\\'s refusal @regression",
+  "ref": 1577
+ },
+ {
+  "title": "photo turn: the turn arrows wait while a save is on its way @regression",
+  "ref": 1577
+ },
+ {
+  "title": "Photos: Choose photo adds a shrunk 800 x 800 copy to the gallery; the card photo stays; times measured @regression @live",
+  "ref": 893
+ },
+ {
+  "title": "play groups: the dog card names its groups, the Dogs page lists each one, and Set members saves only the changes @regression @live",
+  "ref": 938
+ },
+ {
+  "title": "Present already saved today is not written again on a later round @regression",
+  "ref": 794
+ },
+ {
+  "title": "Present not here with reasons: each dog its own reason or one for all, in the same one row; All present marks a room in one tap @regression @live",
+  "ref": 870
+ },
+ {
+  "title": "Present on a script that does not know the one-row save yet is kept, never refused, and the line says it saves after the next script update @regression",
+  "ref": 868
+ },
+ {
+  "title": "Present once a day: eight taps in a round make ONE row for the whole site, sent when the round is left; a later round writes nothing @regression @live",
+  "ref": 868
+ },
+ {
+  "title": "Present row time is the first tap of the round, not when the row is sent @regression @live",
+  "ref": 919
+ },
+ {
+  "title": "Present with no signal: the day\\'s one row is kept on this phone and sent by itself once the signal is back, with the same request id and no second row @regression @live",
+  "ref": 1277
+ },
+ {
+  "title": "Print / PDF: outside-limit lines say who took the reading; a save that arrives days later is never marked late @regression @live",
+  "ref": 853
+ },
+ {
+  "title": "Print / PDF: P marks a kept photo, E a reading while empty, an all-empty day is E not a tick, a correction keeps its photo @regression @live",
+  "ref": 1052
+ },
+ {
+  "title": "print page and medicines print page: no product name or device word in what the screen shows, the stored tag says App, the sign-in message is screen only @regression",
+  "ref": 1420
+ },
+ {
+  "title": "print page: controls and preview on the house gap and pad; in print each sheet is a block with no margin, cards as before @regression @live",
+  "ref": 1329
+ },
+ {
+  "title": "print page: kennel, month, printed date, every column; records only, no gaps commentary, note or sign-off @regression",
+  "ref": 1420
+ },
+ {
+  "title": "Print records on an SOP whose name has a space opens the yearly print, not Main @regression",
+  "ref": 901
+ },
+ {
+  "title": "printed dog card: one QR for the main clip, none when there is no video @regression",
+  "ref": 871
+ },
+ {
+  "title": "proof for imported doses waiting for approval is linked only once their rows are on file, never to a row not yet written @regression",
+  "ref": 1586
+ },
+ {
+  "title": "public pages hold no email address: no \"@\" address, no login_hint, no authuser (Stage 0A, D1 = B) @regression",
+  "ref": 207
+ },
+ {
+  "title": "Read with camera on the common min/max unit fills MAX 23.9 and MIN 17.5 to check, and saves only on Save @regression @live",
+  "ref": 930
+ },
+ {
+  "title": "readings not confirmed are looked up in the records by themselves: one already saved leaves the list, the missing one stays and is not sent @regression @live",
+  "ref": 963
+ },
+ {
+  "title": "refund card says the site, order (linked), UK sale date, amount, refund date, status, case, quote and next step; reasons include Item not received; a tap writes G:J @regression",
+  "ref": 498
+ },
+ {
+  "title": "register: a part of the day prints as the part, and a paper record says the day it was entered @regression",
+  "ref": 1051
+ },
+ {
+  "title": "register: a whole-site row is one line per dog with its own id; a concern dog needs action @regression",
+  "ref": 1051
+ },
+ {
+  "title": "register: course doses print their time, a late dose says so with the time given, an Amend keeps who gave it and says why @regression",
+  "ref": 1050
+ },
+ {
+  "title": "register: days a daily check was owed with no record are one line per check and dog, the days as runs @regression",
+  "ref": 1055
+ },
+ {
+  "title": "register: removed and replaced doses never print; a not-given course dose does not print as given @regression",
+  "ref": 1050
+ },
+ {
+  "title": "Remove frees the photo\\'s Round slot at once, and Undo shows it waiting there again @regression",
+  "ref": 1484
+ },
+ {
+  "title": "Remove on saves not confirmed asks first with the count and kinds, and Keep keeps every one @regression",
+  "ref": 1239
+ },
+ {
+  "title": "Remove on the photo menu empties the card photo; nothing is deleted @regression @live",
+  "ref": 913
+ },
+ {
+  "title": "Remove pressed while the photo is already being linked: the line says it was saved, not removed @regression",
+  "ref": 1508
+ },
+ {
+  "title": "Remove while a photo is sending: no link goes, it stays kept aside and its Round slot is free; Undo sends it on @regression",
+  "ref": 1484
+ },
+ {
+  "title": "removed saves are kept aside on this phone, never sent from there, and Undo puts them back as not confirmed @regression",
+  "ref": 1239
+ },
+ {
+  "title": "reorder due with engine v1.15.3 keys: a customer who ordered again for the same species drops out; another species, a cancelled reorder and unkeyed orders do not change it @regression",
+  "ref": 812
+ },
+ {
+  "title": "Report: Download missing slots gives every needed slot with no reading, in the Import readings format, which imports once filled in @regression @live",
+  "ref": 882
+ },
+ {
+  "title": "Reread with nothing changed downloads no file at all, and stays inside the Drive call budget @regression",
+  "ref": 104
+ },
+ {
+  "title": "room card at 14:00: an occupied room with no reading shows AM due and PM due in amber, never missed; an empty room shows no due @regression",
+  "ref": 1529
+ },
+ {
+  "title": "room card dog icons stay coloured and the room size prints from the device copy @regression @live",
+  "ref": 811
+ },
+ {
+  "title": "room card prints the area size @regression",
+  "ref": 807
+ },
+ {
+  "title": "room card temperature rows at ${width}px: am and pm in the same columns, nothing past the card @regression",
+  "ref": 1098
+ },
+ {
+  "title": "room cards print two a sheet, each whole, QR at least 50 mm @regression",
+  "ref": 812
+ },
+ {
+  "title": "room space check: with no words it reads exactly as today @regression @live",
+  "ref": 1290
+ },
+ {
+  "title": "room space check: with stored words the count word follows them @regression",
+  "ref": 1290
+ },
+ {
+  "title": "room temperature print is records only: no key, no sign-off line, and a year prints only months with readings @regression",
+  "ref": 1420
+ },
+ {
+  "title": "Room temperatures drop a corrected reading from its slot and the swap list, and the later of two same-time rows wins @regression",
+  "ref": 1260
+ },
+ {
+  "title": "room temperatures print as one daily min and max sheet a month @regression",
+  "ref": 796
+ },
+ {
+  "title": "Room temperatures still fold when an old cached area-temp-line.js has no inForce @regression",
+  "ref": 1260
+ },
+ {
+  "title": "room, thermometer and tag lists are kept on the phone: a reopened page shows at once, and a fresh read replaces the copy @regression @live",
+  "ref": 979
+ },
+ {
+  "title": "rows read from a PDF start unticked and never import without a tick @regression",
+  "ref": 1063
+ },
+ {
+  "title": "save address: an empty first read is tried again, and the found address is kept for the next visit @regression",
+  "ref": 604
+ },
+ {
+  "title": "Save score can be pressed once saving scores is switched on @regression @live",
+  "ref": 1197
+ },
+ {
+  "title": "Save score is greyed out with a plain reason while saving scores is switched off @regression @live",
+  "ref": 1197
+ },
+ {
+  "title": "saveChip and saveArea write the folder file and refuse when it is missing @regression",
+  "ref": 503
+ },
+ {
+  "title": "saves the records refused are kept aside by OK and by Clear all, which asks first, and Undo brings them back @regression",
+  "ref": 1239
+ },
+ {
+  "title": "scan and move: with no words every message reads exactly as today @regression @live",
+  "ref": 1289
+ },
+ {
+  "title": "scan and move: with stored words the messages use them @regression",
+  "ref": 1289
+ },
+ {
+  "title": "SectionMenu: a jump keeps the heading below a ${h}px sticky top bar${more ? ' and a sticky row under it' : ''} @regression",
+  "ref": 1478
+ },
+ {
+  "title": "Select all on a 6-weekly dog job ticks every dog, due or not, and says how many were not due yet @regression",
+  "ref": 1254
+ },
+ {
+  "title": "Select all on a list of 52 with 50 shown moves only those 50 @regression",
+  "ref": 104
+ },
+ {
+  "title": "Send again code is fetched only when first selected; a failed load says so and selecting again sends it @regression",
+  "ref": 1411
+ },
+ {
+  "title": "Send again for one of two refused saves lets the photo go with that save, and it stays aside for the other @regression",
+  "ref": 1507
+ },
+ {
+  "title": "Send again never takes a photo the person removed or one replaced by a newer photo @regression",
+  "ref": 1507
+ },
+ {
+  "title": "Send again on four refused Presents for one past day saves one row: every dog, the newest mark wins @regression @live",
+  "ref": 1405
+ },
+ {
+  "title": "Send again takes the photo kept aside as not sent with the save, under the same request id, and joins it to the saved row @regression",
+  "ref": 1507
+ },
+ {
+  "title": "Send again that cannot read the photos on this device changes nothing and says Photos not read: try again @regression",
+  "ref": 1507
+ },
+ {
+  "title": "Send again under a newer same-day id keeps a photo the person removed aside as removed, and only moves its ids @regression",
+  "ref": 1507
+ },
+ {
+  "title": "Send again waits for the photo run that loading starts, so a photo just loaded is not set aside and joins under the send id @regression",
+  "ref": 1507
+ },
+ {
+  "title": "Send again waits for the photos still loading from this device, so one not yet in memory still joins under the send id @regression",
+  "ref": 1507
+ },
+ {
+  "title": "Send now sends the kept round taps as one list, not one at a time @regression",
+  "ref": 793
+ },
+ {
+  "title": "Send now while an earlier send is still waiting ends the stop at once: the line says sending, not held, and the entry goes @regression @live",
+  "ref": 1207
+ },
+ {
+  "title": "Send on an old kept correction says why it did not go, never claims a records look-up, and sends it once signed in @regression @live",
+  "ref": 1173
+ },
+ {
+  "title": "Send on old readings when the records cannot be looked up says so, and sends nothing @regression",
+  "ref": 1173
+ },
+ {
+  "title": "Send on readings not confirmed: each is looked up in the records first; one already saved is not sent again, the missing one is @regression @live",
+  "ref": 880
+ },
+ {
+  "title": "Sensor CSV opens for an owner: room picker and file box; a sensor file is read and saved one day at a time @regression @live",
+  "ref": 512
+ },
+ {
+  "title": "September before the daily run is not tracked, and a vet dot is only on Health @regression",
+  "ref": 794
+ },
+ {
+  "title": "setting on: Choose photo reads MAX and MIN off the picture and keeps that picture with the reading @regression @live",
+  "ref": 931
+ },
+ {
+  "title": "setting on: the frame the live camera read is kept with the reading @regression",
+  "ref": 931
+ },
+ {
+  "title": "SETUP.md tells the owner every secret the publish needs, where they live, and the 7-day Testing trap @regression",
+  "ref": 1078
+ },
+ {
+  "title": "shows at most 5 rows, overdue (red) first, each row a link, and the tab title carries the count @regression",
+  "ref": 812
+ },
+ {
+  "title": "sign in on home, open Money Hub and CD Hub: each opens in a new tab already signed in, no prompt @regression",
+  "ref": 812
+ },
+ {
+  "title": "sign mode (?sign=<area id>): only that room card, its saved code reused; a missing code is made once (owner only; staff and a second open write nothing); an unknown room says so @regression",
+  "ref": 742
+ },
+ {
+  "title": "Sign out while the hub is still reading: the sign-in card stays and nothing is read back in @regression",
+  "ref": 725
+ },
+ {
+  "title": "signed in as the owner, a saved line says Amend, never Tell; staff keep their wording @regression",
+  "ref": 1106
+ },
+ {
+  "title": "signed in as the owner, every saved reading line shows Amend without typing over it; staff lines do not @regression",
+  "ref": 1110
+ },
+ {
+  "title": "signed in to CD Hub: the photo comes from the Drive thumbnail link, asked for with the sign-in, never the cookie address @regression @live",
+  "ref": 812
+ },
+ {
+  "title": "signed out (${how}): the dog photos leave memory too, and their picture addresses stop working @regression",
+  "ref": 1392
+ },
+ {
+  "title": "signed out, signed in on every tab, and the privacy page: no email address in the shown text or any link @regression",
+  "ref": 207
+ },
+ {
+  "title": "signing out on the Bin and back in draws the Bin with no errors @regression",
+  "ref": 104
+ },
+ {
+  "title": "small places: with no words they read exactly as today @regression @live",
+  "ref": 1292
+ },
+ {
+  "title": "small places: with stored words they use them @regression",
+  "ref": 1292
+ },
+ {
+  "title": "SOP dog list: Select all and Clear, a count, Find on a long list, done dogs stay shown as done, ✓ Saved beside the button @regression @live",
+  "ref": 1174
+ },
+ {
+  "title": "SOP dog list: Select all when every dog is already ticked says so, and Clear twice says none is selected @regression",
+  "ref": 1401
+ },
+ {
+  "title": "SOP file types and formats read as a key, not buttons: labelled Key, a help line, no border @regression @live",
+  "ref": 898
+ },
+ {
+  "title": "SOP job photos: the gallery shows the job\\'s photos, newest first; + Photo takes several and they go with Done @regression @live",
+  "ref": 1190
+ },
+ {
+  "title": "SOP Print records opens the print view and does not print the list @regression",
+  "ref": 796
+ },
+ {
+  "title": "Species words come from the species row, an owner dated row wins, and no row gives neutral words @regression",
+  "ref": 1268
+ },
+ {
+  "title": "Staff app scan: a dog listed in another room says it is not listed here, with Move to this room, Open card and Close; nothing moves until Move to @regression",
+  "ref": 1624
+ },
+ {
+  "title": "Staff app scan: a dog scan after a room sign opens its card and moves nothing while Filling this room is off @regression",
+  "ref": 1624
+ },
+ {
+  "title": "Staff app scan: Filling this room on: each dog scan moves the dog here with Undo, and Undo moves it back @regression",
+  "ref": 1624
+ },
+ {
+  "title": "Staff app scan: Filling this room stays on for the next scan of the same room, and the Undo goes after 10 s @regression",
+  "ref": 1624
+ },
+ {
+  "title": "staff code River saves a room and a photo from empty storage @regression",
+  "ref": 519
+ },
+ {
+  "title": "Staff jobs: a held photo is back on its card even when the Jobs screen opens before the page-start photo check ends @regression",
+  "ref": 1508
+ },
+ {
+  "title": "Staff jobs: a photo kept aside because its record was not saved is named on its card: kept aside on this device @regression",
+  "ref": 1504
+ },
+ {
+  "title": "Staff jobs: a photo picked before Done is kept on the phone: after a reload it is back on its card and goes with the Done @regression",
+  "ref": 1323
+ },
+ {
+  "title": "Staff jobs: a photo whose record came back without an id is kept aside, named on its card, never deleted or joined @regression",
+  "ref": 1504
+ },
+ {
+  "title": "Staff jobs: a required job will not save Done without a photo, then saves with one @regression",
+  "ref": 1177
+ },
+ {
+  "title": "Staff jobs: an optional job takes several photos by its Done, each kept and joined to the saved row; no evidence setting, no photo step @regression @live",
+  "ref": 1177
+ },
+ {
+  "title": "Staff jobs: Done first, then + Photo: the photos join the row saved today at once; with no signal they wait on the phone, and a reload still sends them @regression @live",
+  "ref": 1323
+ },
+ {
+  "title": "Staff jobs: photos for a Done that waits for approval stay on the phone and join the record once it is approved @regression",
+  "ref": 1183
+ },
+ {
+  "title": "Staff jobs: with no signal the Done and its photos wait on the phone, and the photos join the row once it is sent @regression",
+  "ref": 1177
+ },
+ {
+  "title": "staff save: a DUPLICATE answer keeps duplicate_of for the caller @regression",
+  "ref": 1444
+ },
+ {
+  "title": "staff Today at ${width}px: every card list keeps the house gap, and Earlier under More is as wide as More @regression @live",
+  "ref": 1317
+ },
+ {
+  "title": "staff views keep one short help line with no internal words, and side notes after the main content @regression",
+  "ref": 1236
+ },
+ {
+  "title": "staff Where at 412px: house cards 12 apart and 12 inside, Moved 12 above and below, house buttons, no solid after a select, the All the rest bar is solid and clips no card at the end @regression @live",
+  "ref": 1341
+ },
+ {
+  "title": "staff words: kept from the read, a reply without them keeps them, never had any reads as today @regression @live",
+  "ref": 1286
+ },
+ {
+  "title": "Start a course every 3 days: saves the repeat with the plan; the list says so and shows the right due days @regression @live",
+  "ref": 1363
+ },
+ {
+  "title": "Start a course once a month by number of doses: 1st Tuesday, 3 doses, no number of days sent @regression @live",
+  "ref": 1363
+ },
+ {
+  "title": "Start a course: twice a day for 7 days saves one plan row, not doses @regression @live",
+  "ref": 1036
+ },
+ {
+  "title": "status chips with a count open the place to fix it: SOP late/due jump to the list, and the guard finds no dead chip @regression @live",
+  "ref": 1176
+ },
+ {
+  "title": "stock lists the batches of the medicines this dog has with what is left and use-by warnings; other stock is under Show all @regression @live",
+  "ref": 1047
+ },
+ {
+  "title": "Stop early with no reason picked saves No reason given, and the course still stops @regression",
+  "ref": 1585
+ },
+ {
+  "title": "stop sending: the bar says the entry is held on this phone and offers only Send now, which still delivers it @regression",
+  "ref": 1156
+ },
+ {
+  "title": "stopped: a small calm chip that opens on tap, stays stopped after a reload, and is never printed @regression",
+  "ref": 1168
+ },
+ {
+  "title": "switching between Start and Amend course keeps each waiting job held with its own message, so neither is sent twice @regression",
+  "ref": 1436
+ },
+ {
+  "title": "switching card type stops the previous code run @regression",
+  "ref": 808
+ },
+ {
+  "title": "Take off file saves a new row, No reason given when none is picked; the prescription leaves the list @regression",
+  "ref": 1042
+ },
+ {
+  "title": "temperature history for one room: a day with no reading for that room is not shown as in limit because another room was read @regression",
+  "ref": 1538
+ },
+ {
+  "title": "temperature history for one room: another room\\'s flagged reading (min above max) does not colour the calendar @regression",
+  "ref": 1538
+ },
+ {
+  "title": "temperature history for one room: only that room is shown, Back returns to where it was opened, a bad Back is ignored @regression",
+  "ref": 1538
+ },
+ {
+  "title": "temperature history: a room name opens the room in the hub; a date with none offers Add a reading @regression @live",
+  "ref": 982
+ },
+ {
+  "title": "temperature history: every button, list and date box is at least 44px tall on a phone @regression @live",
+  "ref": 984
+ },
+ {
+  "title": "Temperatures today: no saving-off notice, and Temperature history opens history.html @regression",
+  "ref": 308
+ },
+ {
+  "title": "Temps: signal back while a send that will fail is under way sends the kept reading as soon as that send ends, not a minute later @regression",
+  "ref": 1283
+ },
+ {
+  "title": "the 5-minute refresh keeps your ticks and waits while you have any @regression",
+  "ref": 104
+ },
+ {
+  "title": "the band flag and its action line show once a slot, not once for min and again for max @regression @live",
+  "ref": 1580
+ },
+ {
+  "title": "the bar says why an entry waits, and after 3 busy answers in a row stops trying by itself @regression",
+  "ref": 1168
+ },
+ {
+  "title": "the Breed Better animal view shows the dog card Photos below the scores, and Make main changes the header photo in place @regression",
+  "ref": 1230
+ },
+ {
+  "title": "the chosen card type stays pressed, and photo frames stay square @regression",
+  "ref": 811
+ },
+ {
+  "title": "the clock starts when a request is sent: a read answered after a busy back-off still gets its full time @regression",
+  "ref": 1148
+ },
+ {
+  "title": "the Current status result form offers her status words, not a text box, with plain labels; Save stays off while the switch is off @regression @live",
+  "ref": 1217
+ },
+ {
+  "title": "the daily checks, save and status filter texts say select and the staff app, never tap or phone @regression",
+  "ref": 1375
+ },
+ {
+  "title": "the dog card has no job records section @regression @live",
+  "ref": 909
+ },
+ {
+  "title": "the dog card keeper line says Reserved for a reserved home and Owner after collection, never Assigned @regression @live",
+  "ref": 910
+ },
+ {
+  "title": "the dog card lists the per-dog Exercise line once, with via the all-dogs job, and no separate all-dogs line @regression @live",
+  "ref": 1172
+ },
+ {
+  "title": "the dog card shows BFFs and frienemies even when empty; Add saves one link for the pair and End ends it @regression @live",
+  "ref": 937
+ },
+ {
+  "title": "the dog card shows Check this dog under the Health check line; it opens the health check for that dog and saves for it @regression @live",
+  "ref": 1087
+ },
+ {
+  "title": "the Dogs page prints two whole cards a row, photos inside their cards, no buttons @regression",
+  "ref": 812
+ },
+ {
+  "title": "the Dogs page with play groups: the groups list and its Set members stay off the paper @regression @live",
+  "ref": 942
+ },
+ {
+  "title": "the Done line says kept on this phone only for photos that are stored @regression",
+  "ref": 1530
+ },
+ {
+  "title": "the header names the kennel from the Settings row kennel.name, as Medicines does @regression @live",
+  "ref": 853
+ },
+ {
+  "title": "the help and meta rules find a second help line, a long one, an internal word, and a side note above the content @regression",
+  "ref": 1221
+ },
+ {
+  "title": "the hint follows every key: shown under 2 letters, gone from the 2nd letter on, back when the box is cleared @regression",
+  "ref": 510
+ },
+ {
+  "title": "the hourly file check shows as its own row with a plain hint and turns on and off @regression",
+  "ref": 1369
+ },
+ {
+  "title": "the hub start loads neither the diet code nor BLD-diet.csv; opening a dog card loads both once @regression",
+  "ref": 1164
+ },
+ {
+  "title": "the last button on a long page can always be scrolled clear of the bottom tab bar @regression",
+  "ref": 104
+ },
+ {
+  "title": "the live check after deploy tests the deployed commit, reports it, and an apt outage cannot skip the checks @regression",
+  "ref": 848
+ },
+ {
+  "title": "the medicines register does not show where it was recorded, and a blank name is the default name @regression",
+  "ref": 838
+ },
+ {
+  "title": "the month calendar controls sit on one row under the title and nothing scrolls sideways at 390px @regression @live",
+  "ref": 1058
+ },
+ {
+  "title": "the month picker number equals the entries shown: a flea job counts, a replaced dose does not @regression @live",
+  "ref": 1316
+ },
+ {
+  "title": "the nearby offer is never another thermometer\\'s reading, nor one another waiting photo has taken @regression",
+  "ref": 1484
+ },
+ {
+  "title": "the owner case, a folding phone open (600px): pm saved, then Amend, then only max changed; one correction row, min kept @regression @live",
+  "ref": 1106
+ },
+ {
+  "title": "the PDF report prints a removed dose as REMOVED, struck through, never as given @regression",
+  "ref": 1060
+ },
+ {
+  "title": "the photo outbox code cannot load: the picture stays on the screen with Try again, and is kept once it loads @regression",
+  "ref": 1499
+ },
+ {
+  "title": "the publish gate has at least as long as the required check to run the suite @regression",
+  "ref": 773
+ },
+ {
+  "title": "the publish gate stops at the first failed shard, and still publishes only when every shard passed @regression",
+  "ref": 1056
+ },
+ {
+  "title": "the publish tool reads the new version back by SHA-256 and checks who can open each deployment after every move @regression",
+  "ref": 1077
+ },
+ {
+  "title": "the Readings table follows the Round's entry order, not the sheet's, and lists a room with no reading as due (${width}px) @regression",
+  "ref": 1529
+ },
+ {
+  "title": "the Readings table shows a room marked empty for today as Room empty, not due @regression",
+  "ref": 1529
+ },
+ {
+  "title": "the rest lane parts hold every rest spec file exactly once, and the plan is made for the same number of parts @regression",
+  "ref": 1540
+ },
+ {
+  "title": "The round at 360px: a long name in the \"add a dog\" list does not make the page scroll sideways @regression",
+  "ref": 726
+ },
+ {
+  "title": "the round keeps Health check on each dog line and No reading yet on a due slot, Compliance keeps Check one dog, Today keeps the breaches line; none prints @regression",
+  "ref": 1580
+ },
+ {
+  "title": "the Round line and the outbox row name a failed store even with a send error or a second photo @regression",
+  "ref": 1530
+ },
+ {
+  "title": "the round marks a due slot with no reading \"No reading yet\" (a clock and words), not a saved one, and not in print @regression @live",
+  "ref": 1580
+ },
+ {
+  "title": "The round on a phone: a dog chip and present / not here share one line, 44px taps @regression @live",
+  "ref": 1161
+ },
+ {
+  "title": "The round open, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px: Amend open, the photo box open, nothing too small, nothing on top of anything @regression",
+  "ref": 1112
+ },
+ {
+  "title": "the round prints as a two-column round sheet: no bars or buttons, blank min/max boxes, 16 cabins on 3 pages @regression",
+  "ref": 812
+ },
+ {
+  "title": "the round says how many rooms are saved this morning and this afternoon, and only counts what the records confirmed @regression @live",
+  "ref": 973
+ },
+ {
+  "title": "the round sheet and kennel cards print dark text on a white page, and the screen goes back to dark @regression",
+  "ref": 812
+ },
+ {
+  "title": "the Round shows due doses in the dog room; Not given saves its reason @regression",
+  "ref": 1038
+ },
+ {
+  "title": "The round: a temperature-only place (a corridor) also links to its own history @regression",
+  "ref": 1538
+ },
+ {
+  "title": "The round: each dog line has Health check beside present / not here; it opens the health check for that dog @regression @live",
+  "ref": 1580
+ },
+ {
+  "title": "The round: no sign-in note, the device line last and short, the room limit in one short line @regression",
+  "ref": 1225
+ },
+ {
+  "title": "The round: Present for a day picked 9 days ago is saved (sent as meant), today sends no flag @regression @live",
+  "ref": 1404
+ },
+ {
+  "title": "The round: the presence line gives the room count and the round count, not the round count alone @regression @live",
+  "ref": 1145
+ },
+ {
+  "title": "the save address in Drive wins over a different one kept on the device: the save goes to Drive\\'s, and the top line says so @regression @live",
+  "ref": 1066
+ },
+ {
+  "title": "the save script says the link is already there (DUPLICATE): the photo counts as linked, nothing waits @regression",
+  "ref": 1107
+ },
+ {
+  "title": "the second thermometer\\'s reading typed first, then its photo queued: it sends on its own with that reading, never the other thermometer\\'s later one @regression",
+  "ref": 1484
+ },
+ {
+  "title": "the selected view under More has one clean edge and the pale grey selected fill; the \"You are here\" title has no box @regression",
+  "ref": 795
+ },
+ {
+  "title": "the Send again storage message stays on its button when the outbox is drawn again later @regression",
+  "ref": 1507
+ },
+ {
+  "title": "the settings list renamed to BLD-setting.csv is read as the settings, the same as before @regression @live",
+  "ref": 1334
+ },
+ {
+  "title": "the staff line names a refused settings save as setting, never breeding_rule @regression @live",
+  "ref": 1336
+ },
+ {
+  "title": "the staff page says what to know or do in short lines, with the rooms as-of line after the rooms @regression",
+  "ref": 1227
+ },
+ {
+  "title": "the subject rule finds a view with Back whose subject is missing, smaller than another heading, or without its photo @regression",
+  "ref": 1215
+ },
+ {
+  "title": "the sweep catches a long help line, an internal word and a side note above the content on a real view @regression",
+  "ref": 1236
+ },
+ {
+  "title": "the switch is read from the tables list of the script too, as the live script sends it @regression",
+  "ref": 1551
+ },
+ {
+  "title": "the switches section opens from its link and lists each feature by its plain name, key underneath @regression",
+  "ref": 1353
+ },
+ {
+  "title": "the table says empty under AM and PM for an empty room and due for a reading not yet due, never a dash; tiles and table agree (${width}px) @regression",
+  "ref": 1529
+ },
+ {
+  "title": "the two bld-save.js copies are the same file @regression",
+  "ref": 784
+ },
+ {
+  "title": "the typed reading puts MIN on the left and MAX on the right, the same width, at ${width}px @regression",
+  "ref": 1101
+ },
+ {
+  "title": "the vaccination proof offer follows the Settings row file.types: Word allowed there is offered here @regression @live",
+  "ref": 934
+ },
+ {
+  "title": "the waiting card a page shows while its parts load has no fold button, and the page replaces it @regression",
+  "ref": 1588
+ },
+ {
+  "title": "the waiting time on the line keeps counting while a send is under way @regression @live",
+  "ref": 1191
+ },
+ {
+  "title": "the weight and condition section stays inside the dog card and the card does not scroll sideways at 390px @regression @live",
+  "ref": 1061
+ },
+ {
+  "title": "the whole hub tile opens the hub; numbers and the Food tick keep their own pages @regression",
+  "ref": 311
+ },
+ {
+  "title": "the yearly print header uses the kennel name and never says Kennel not recorded @regression",
+  "ref": 796
+ },
+ {
+  "title": "the yearly print page loads with no console errors @regression",
+  "ref": 796
+ },
+ {
+  "title": "today an occupied room with no reading says due for both AM and PM, never missed; an empty room never says due (${at}) @regression",
+  "ref": 1529
+ },
+ {
+  "title": "Today checklist: on a phone every line shows its title and detail whole, on screen and in print @regression",
+  "ref": 1580
+ },
+ {
+  "title": "Today lists the course doses due for dogs on site; Given saves on its slot and the page redraws in place @regression @live",
+  "ref": 1038
+ },
+ {
+  "title": "Today names the rooms still missing a reading, by room code, at most 3 then +N @regression @live",
+  "ref": 1580
+ },
+ {
+  "title": "two dog cards a row (673 and 820px): the name, the daily lines and the card are never cut or scroll sideways @regression",
+  "ref": 1068
+ },
+ {
+  "title": "two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a blank one is not sent @regression @live",
+  "ref": 1044
+ },
+ {
+  "title": "two ticked dogs, the first already in the records: the second is still sent and the job shows done @regression",
+  "ref": 1378
+ },
+ {
+  "title": "types flow onto the next page only when the page is full @regression",
+  "ref": 802
+ },
+ {
+  "title": "typing 19 then .3 saves 19.3, never 19.0: a whole number is not saved, it asks for 1 decimal place @regression @live",
+  "ref": 1433
+ },
+ {
+  "title": "Undo after OK brings back the refusal with its photo named on it, and Send again still takes the photo @regression",
+  "ref": 1507
+ },
+ {
+  "title": "Undo on the dog card moves it back once and offers no second Undo @regression",
+  "ref": 1533
+ },
+ {
+  "title": "usability guard, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px: every hub screen, a dog card and one tap in, every fold open @regression",
+  "ref": 1112
+ },
+ {
+  "title": "usability guard, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px: every staff page @regression",
+  "ref": 1112
+ },
+ {
+  "title": "usability guard: ${hub}, ${run.touch ? 'touch' : 'mouse'} at ${run.width}px, every view, every fold open @regression",
+  "ref": 1142
+ },
+ {
+  "title": "usability guard: a box past its card is found as too wide; a scrolling table and a fixed bar are not @regression",
+  "ref": 1165
+ },
+ {
+  "title": "usability guard: a button covered by a fixed bar is not read as touching the tab beside it @regression",
+  "ref": 1521
+ },
+ {
+  "title": "usability guard: a date picker wrapped in a label is judged as a tap, not a typing box @regression",
+  "ref": 1139
+ },
+ {
+  "title": "usability guard: buttons touching side by side are found; 8px apart or one joined control is fine @regression",
+  "ref": 1181
+ },
+ {
+  "title": "usability guard: rows scrolled out of view in a scroll box are not counted as drawn over the next fold line @regression",
+  "ref": 1121
+ },
+ {
+  "title": "vet day button keeps done, part and missed; counts use that day @regression",
+  "ref": 803
+ },
+ {
+  "title": "View on a certificate shows the picture over the page, with no new tab @regression",
+  "ref": 1550
+ },
+ {
+  "title": "when the photo records cannot be read, the page says so instead of blank photos @regression @live",
+  "ref": 818
+ },
+ {
+  "title": "when the viewer cannot read the file (no token, no connection) View opens the Drive address in a new tab, as before @regression",
+  "ref": 1550
+ },
+ {
+  "title": "Where by area lists the dogs in the room with chip and size, and checks the floor space @regression @live",
+  "ref": 916
+ },
+ {
+  "title": "Where screen: with no words it reads exactly as today; with stored words it uses them, list name included @regression @live",
+  "ref": 1287
+ },
+ {
+  "title": "Where shows each dog once, and a move there is kept when Where opens again @regression @live",
+  "ref": 891
+ },
+ {
+  "title": "Where: a save object without words still draws the current text, never a blank screen @regression",
+  "ref": 1297
+ },
+ {
+  "title": "while the diet code loads the card says Food: loading, and a failed load says so and Try again brings the line @regression",
+  "ref": 1164
+ },
+ {
+  "title": "while the pill says read failed the read is tried again by itself, only while the page is visible, and stops after a good read @regression",
+  "ref": 1148
+ },
+ {
+  "title": "Who tested offers the contractor as GA Fire, and choosing it saves the note \"by GA Fire\" @regression @live",
+  "ref": 1011
+ },
+ {
+  "title": "whole-site code on Full A4 is one card, and a second click stays one card @regression",
+  "ref": 808
+ },
+ {
+  "title": "with no Last-Modified from the host, lazy parts keep their plain address (never a new one per open) @regression",
+  "ref": 1409
+ },
+ {
+  "title": "with no photos the Breed Better animal view still offers Take photo and Choose photo, and with no save route it says photos are not set up yet @regression",
+  "ref": 1230
+ },
+ {
+  "title": "with no record id, an earlier reading in the same hour is never taken for the slot record @regression",
+  "ref": 1449
+ },
+ {
+  "title": "with no rows, Assocs, Table map, Litters, Vet and Enquiries are off every menu and their addresses open Main @regression",
+  "ref": 1224
+ },
+ {
+  "title": "with no signal and a device that cannot store the proof, the import says keep this page open, never waits on this device @regression",
+  "ref": 1586
+ },
+ {
+  "title": "with no signal, once the page files are kept, the Move button opens the room list: move-list.js comes from the kept copy @regression",
+  "ref": 1533
+ },
+ {
+  "title": "with no signal, the proof file waits on this phone and joins the imported doses once they send @regression",
+  "ref": 1586
+ },
+ {
+  "title": "with the status switch on, Save keeps her pick as a new status row from the date she picks @regression @live",
+  "ref": 1217
+ },
+ {
+  "title": "without an owner sign-in the photos are listed with their state but no button can check or show one @regression",
+  "ref": 959
+ },
+ {
+  "title": "without an owner sign-in the saved line has no Correct button @regression",
+  "ref": 881
+ },
+ {
+  "title": "year chips run current first, and a day detail does not show Source or the reading kind @regression",
+  "ref": 316
+ },
+ {
+  "title": "year pack: a corrected reading counts once at its corrected values, and an empty day says empty @regression",
+  "ref": 1052
+ },
+ {
+  "title": "year pack: a room marked empty on the month check day stays on the sheet, its empty days say empty @regression",
+  "ref": 1053
+ },
+ {
+  "title": "year pack: a whole-site row names its dogs in the list and a concern dog shows the concern in the grid @regression",
+  "ref": 1051
+ },
+ {
+  "title": "year report: a breach saved with no note (a puppy bed spot outside its row) is still counted and marked, from the save script verdict @regression",
+  "ref": 1455
+ },
+ {
+  "title": "Year view shows the job a year at a time; a month opens that month; Month opens this month @regression @live",
+  "ref": 1084
+ },
+ {
+  "title": "yearly CSV export keeps the record fact, never the stored source tag naming the app, and no commentary line @regression",
+  "ref": 1420
+ },
+ {
+  "title": "yearly print names staff in full, never by initials, and a record with no date is listed on screen for the owner, not printed @regression",
+  "ref": 1420
+ },
+ {
+  "title": "yearly print opened cold prints the same as with the calendar already loaded: same text, ticks, chosen jobs and pages @regression",
+  "ref": 1232
+ },
+ {
+  "title": "a photo dated today is never offered the reading of another day while its own slot has none @regression",
+  "ref": 1629
+ },
+ {
+  "title": "a waiting photo in a room with one thermometer names the room once @regression",
+  "ref": 1629
+ },
+ {
+  "title": "a waiting photo is sent and linked as soon as its reading is typed on the Round, with no select and no wait @regression",
+  "ref": 1629
+ },
+ {
+  "title": "the hub keeps the last 400 days and undated rows; the manifest count is the whole file @regression",
+  "ref": 1630
+ },
+ {
+  "title": "the window parser gives the same rows as the plain parser for the days it keeps @regression",
+  "ref": 1630
+ },
+ {
+  "title": "Today and The round on today read the file once; Yearly print and an older Round date read the older rows first @regression",
+  "ref": 1630
+ },
+ {
+  "title": "older readings that cannot be read say so, and Try again reads them @regression",
+  "ref": 1630
+ },
+ {
+  "title": "the data checks cover the window; Check all years reads older rows and checks them too @regression",
+  "ref": 1630
+ },
+ {
+  "title": "the copy kept on the device holds the window only, after older rows were read @regression",
+  "ref": 1630
+ },
+ {
+  "title": "Temperature history holds the year on screen; another year button reads that year, with every year offered @regression",
+  "ref": 1630
+ },
+ {
+  "title": "hub with ${n} readings: first screen under ${first / 1000} s and memory under ${heap} MB, also when opened again from the copy @regression",
+  "ref": 1630
+ },
+ {
+  "title": "Temperature history with ${n} readings: open under ${open / 1000} s and memory under ${heap} MB @regression",
+  "ref": 1630
+ },
+ {
+  "title": "a thermometer a fifth as wide as the photo is found and read with no box drawn @regression",
+  "ref": 1631
+ },
+ {
+  "title": "a photo not read: Select the display, a box drawn by finger round the display, Read fills min and max @regression",
+  "ref": 1631
+ },
+ {
+  "title": "a box round no display is not read and changes nothing; another box can be drawn @regression",
+  "ref": 1631
+ },
+ {
+  "title": "report: Save as PDF pressed while another year is still being read waits for it, then prints that year once, with its readings @regression",
+  "ref": 1632
+ },
+ {
+  "title": "the photo reader runs in a worker, so the page is not held while a photo is read @regression",
+  "ref": 1633
+ },
+ {
+  "title": "Select the display is offered at once, and a box read during the search fills min and max; the search then changes nothing @regression",
+  "ref": 1633
+ },
+ {
+  "title": "setting on: Save pressed while the chosen photo is still being read keeps the photo and the numbers as typed @regression",
+  "ref": 1633
+ },
+ {
+  "title": "every file the CD Hub page reaches is kept: saving ones and what they load at install, the rest on first use; every listed file exists @regression",
+  "ref": 1590
+ },
+ {
+  "title": "offline, a script not kept yet fails instead of coming back as the home page @regression",
+  "ref": 1590
+ },
+ {
+  "title": "a new version reuses an unchanged kept file (ETag 304) and keeps a changed one @regression",
+  "ref": 1590
+ },
+ {
+  "title": "BFFs / Frienemies: the dog list leaves out a dog already linked either way @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: choose the kind first, then the dog; one button names it; after the save the form starts again @regression @live",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: a pair already linked the other way is refused on the page, with End for the old link @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: the save script refusing a pair (LINK_CONFLICT) says so with End for the old link @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: End pressed twice while its code loads sends one end @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: a card drawn again while the code loads still shows the answer of End @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: a failed load is said on the dog whose section was opened @regression",
+  "ref": 1589
+ },
+ {
+  "title": "Remove selected: only confirmed removals are counted; a refused photo comes back, named, after a redraw @regression @live",
+  "ref": 1593
+ },
+ {
+  "title": "photo editor Remove: a refused removal never says Photo removed, and the photo stays @regression",
+  "ref": 1593
+ },
+ {
+  "title": "gallery Remove of the card photo: a refused card change is never reported as removed @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected with the card photo: a refused card change stops there and is named in the message @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected with no signal: the card photo change waits in line behind the removal @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected with no signal: a card link end later refused never clears the card photo @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected of every photo: a redraw while it saves does not keep the emptied box once all is done @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected of every photo: an emptied box with an answer not done stays until closed, then goes @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected: a card change only waiting to send is said, never just Removed @regression",
+  "ref": 1593
+ },
+ {
+  "title": "gallery Remove of the last photo: the card answer still shows in Photos @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected: a waiting card step holds the card change, said as waiting and never sent early @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected: a card link already ended counts as done and the card photo is cleared @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected of every photo: a dog card redraw before the answer keeps the Photos box for it @regression",
+  "ref": 1593
+ },
+ {
+  "title": "sort mode: a refused Remove puts the photo back and the note names it @regression @live",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Make main puts the old main back @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a Remove undone before its refusal arrives does not come back twice @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Make main never overwrites a later Make main @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Remove reopens the photo in link rows a read replaced meanwhile @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refusal that lands after Sort photos was closed and opened again shows in the open one @regression",
+  "ref": 1592
+ },
+ {
+  "title": "Compliance, Table map and Associations load their own file when they open, never on the first open @regression",
+  "ref": 1634
+ },
+ {
+  "title": "with no signal, the three page files come from the copy kept on the device: Compliance\\'s from install, the two others from the warm-up @regression",
+  "ref": 1636
+ },
+ {
+  "title": "after one visit online, every CD Hub page opens with no signal @regression",
+  "ref": 1636
+ },
+ {
+  "title": "another hub never asks for CD Hub\\'s first-use files @regression",
+  "ref": 1636
+ }
+]

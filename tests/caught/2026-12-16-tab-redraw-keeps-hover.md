@@ -1,1 +1,0 @@
-| 16 Dec 2026 | Redrawing a page (and the lazy socialisation load 2 s after open) rebuilt every tab, so the tab under the pointer lost its hover line partway | "hover is one movement (colour + long line + a 1px ring), and the ring is never there at rest" (tests/mocked/tab-bar.spec.js) |
