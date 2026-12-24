@@ -71,17 +71,31 @@ test.describe('CD Hub: jobs', () => {
     expect(late).toEqual(late.slice().sort((a, b) => a - b));
     const link = page.locator('#compJobs .jcard[data-job="nails"] a.jc-sop');
     await expect(link).toHaveAttribute('href', '#/sops/Care%20Check');
-    for (const id of ['compProblems', 'compRooms', 'compJobs', 'compRules', 'compAdd']) await expect(page.locator('#' + id + ' details.compfold')).toHaveAttribute('open', '');
+    for (const id of ['compProblems', 'compRooms', 'compJobs', 'compRules', 'compAdd']) await expect(page.locator('#' + id + ' > details.compfold')).toHaveAttribute('open', '');
     await page.locator('#compRules details.compfold > summary').click();
     await expect(page.locator('#compRules details.compfold')).not.toHaveAttribute('open', '');
     await tab(page, 'dogs');
     await tab(page, 'compliance');
     await expect(page.locator('#compRules details.compfold')).not.toHaveAttribute('open', '');
-    await expect(page.locator('#compJobs details.compfold')).toHaveAttribute('open', '');
+    await expect(page.locator('#compJobs > details.compfold')).toHaveAttribute('open', '');
     await link.click();
     await expect(page).toHaveURL(/#\/sops\/Care%20Check$/);
     await expect(page.locator('#nav button[data-go="sops"]')).toHaveAttribute('aria-current', 'page');
     expect(await page.evaluate(() => SOP.open)).toBe('Care Check');
+  });
+
+  test('By licence source shows the source without dated asides, and a source that is only an aside counts as none', async ({ page, guard }) => {
+    addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
+      't1,t,nails,Pretend nails,dog,true,2026-01-01,Condition X (edited 3 Dec 2026),28,Grooming,,Care Check',
+      't2,t,clean,Pretend clean,area,true,2026-01-01,(changed 4 Dec 2026),1,,,Cleaning'
+    ]));
+    await HUBS.cdhub.open(page, guard);
+    await tab(page, 'compliance');
+    await page.locator('#compJobs details[data-fold="bysource"] > summary').click();
+    const tbl = page.locator('#compJobs details[data-fold="bysource"] table');
+    await expect(tbl.locator('tr[data-source="Condition X"]')).toBeVisible();
+    await expect(tbl.locator('tr[data-source=""]')).toContainText('No source entered');
+    await expect(tbl).not.toContainText('Dec 2026');
   });
 
   test('Compliance shows late, due and source; dog card shows its history in plain words', async ({ page, guard }) => {
@@ -98,6 +112,9 @@ test.describe('CD Hub: jobs', () => {
     const row = page.locator('#compJobs .jcard[data-job="nails"]');
     await expect(row).toContainText('Care Check');
     await expect(row).toContainText('Pretend nails');
+    const bySrc = page.locator('#compJobs details[data-fold="bysource"]');
+    await expect(bySrc).not.toHaveAttribute('open', '');                          // folded until opened
+    await bySrc.locator('> summary').click();
     await expect(page.locator('#compJobs tr[data-source="Condition X"]')).toBeVisible();
     await expect(page.locator('#compJobs tr[data-source=""]')).toContainText('No source entered');
     // the dog card has no job records (29 Nov 2026); the history words are checked on the shared renderer rooms use
