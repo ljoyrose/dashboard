@@ -1407,7 +1407,7 @@ function renewFailText(){ var r; try{ r=JSON.parse(localStorage.getItem(RENEW_FA
  var t=''; try{ t=new Intl.DateTimeFormat('en-US',{timeZone:'Europe/London',hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(r.at)); }catch(e){}
  return 'Quiet sign-in renewal failed at '+t+': '+(r.why||'no reason given')+' ('+(r.app?'installed app':'browser tab')+')'; }
 function onCdSilentFail(hadExpired,why){
- renewFailNote(why);
+ if(TOKEN) renewFailNote(why);   /* a renewal of a sign-in this page holds, not the check on opening */
   if(hubRenewing){ hubRenewing=false; hubBoxDraw(); if(TOKEN&&Date.now()>=TOKEN_EXP) hubLockSignedOut(); return; }   /* before the hour is up the screen stays; once it is up, nothing shows (2 Dec 2026) */
   if(TOKEN&&Date.now()<TOKEN_EXP) return;
   if(!hadExpired) return;
@@ -1450,6 +1450,7 @@ function signIn(){ ACTING_LAST='signin'; auth.requestInteractive(); }
 function signOut(){
   var t=TOKEN; TOKEN=null; TOKEN_EXP=0;
   if(window.DashAuth) DashAuth.clear();
+  try{ localStorage.removeItem(RENEW_FAIL_KEY); }catch(e){}
   if(t&&window.google&&google.accounts&&google.accounts.oauth2) google.accounts.oauth2.revoke(t,function(){});
   bootTicket++;   /* a read still under way stops here: it must not put an error card, or the tables, back after Sign out (20 Nov 2026) */
   T={}; CD={}; photoWipe(); copyWipe(); LOAD={state:'signin',err:null,storedAt:null,notes:[]}; render();
