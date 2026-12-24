@@ -1066,7 +1066,16 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   if (req.action === 'add') {
     var dup = findDuplicate_(spec, v.clean, all.concat(waiting, extra), nowMs, today) || (late ? sameSlot_(late, v.clean, all.concat(waiting, extra), nowMs) : null);
     // a repeat of a setting already in force (dupRepeat): answered as saved, nothing written (4 Dec 2026)
-    if (dup && spec.dupRepeat) return { status: 'saved', table: spec.key, file: spec.file, id: dup.id || '', at: '', who: who.who, repeat: true };
+    if (dup && spec.dupRepeat) {
+      // in force means the setting's newest row (dupRepeatSame: same rule and day) already says this. Set 90, then 180, then
+      // 90 again the same day: the newest says 180, so 90 is a change back and gets its own row
+      var last = spec.dupRepeatSame ? all.concat(extra || []).filter(function (r) {   // extra: rows taken earlier in the same list save, newer than the file's
+        return r && spec.dupRepeatSame.every(function (k) { return dupSame_(spec, k, r, v.clean); }); }).pop() : null;
+      if (!last || spec.dupKey.every(function (k) { return dupSame_(spec, k, last, v.clean); })) {
+        return { status: 'saved', table: spec.key, file: spec.file, id: (last || dup).id || '', at: '', who: who.who, repeat: true };
+      }
+      dup = null;
+    }
     if (dup) {
       throw err_('DUPLICATE', 'This looks like the same entry as one already saved' + (dup.id ? ' (' + dup.id + ')' : '') +
         '. If that one is wrong, tell the owner.', { duplicate_of: dup.id || '' });
