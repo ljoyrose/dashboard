@@ -2657,7 +2657,7 @@
     document.addEventListener('click', function (e) {
       /* View on a certificate: over this page, not in Drive (a phone would leave the hub); the link itself stays as the fallback */
       var vf = e.target && e.target.closest && e.target.closest('a[data-bb-viewfile]');
-      if (vf && last && typeof last.viewFile === 'function') {
+      if (vf && last && typeof last.viewFile === 'function' && (typeof last.viewOk !== 'function' || last.viewOk())) {
         e.preventDefault();
         var li = vf.closest('li'), nm = (li && li.textContent || '').replace(/\s*View\s*$/, '').trim() || 'Certificate';
         Promise.resolve(last.viewFile(vf.getAttribute('data-bb-viewfile'), nm, vf.getAttribute('href'))).catch(function () { window.open(vf.getAttribute('href'), '_blank', 'noopener'); });
