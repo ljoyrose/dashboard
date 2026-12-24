@@ -331,7 +331,7 @@
     var slot = o.slot || slotNow(), past = !!slot.past, table = o.table || 'area_reading', lim = o.limit || {};
     host.textContent = '';
     host.appendChild(h('h2', { text: o.area.label }));
-    host.appendChild(h('p', { class: 'sub', text: (past ? 'Earlier reading · ' + dayWords(slot.date) + ' ' + slot.label : slot.label + ' reading') + (lim.min != null ? ' · Limit ' + lim.min.toFixed(1) + ' to ' + lim.max.toFixed(1) + ' C' + (lim.label ? ' (' + lim.label + ')' : '') : '') }));
+    host.appendChild(h('p', { class: 'sub', text: (past ? 'Earlier reading · ' + dayWords(slot.date) + ' ' + slot.label : slot.label + ' reading') + (lim.min != null ? ' · Limit ' + lim.min.toFixed(1) + ' to ' + lim.max.toFixed(1) + ' \u00b0C' + (lim.label ? ' (' + lim.label + ')' : '') : '') }));
     var banner = o.save.banner(table);
     var bannerEl = say(banner.canSave ? '' : banner.text, banner.canSave ? '' : 'warn');
     host.appendChild(bannerEl);
@@ -989,7 +989,7 @@
       }
       var wEnd = widest(endDay), lo = wEnd.lo, hi = wEnd.hi;
       out.appendChild(h('h3', { text: a.label + ' · ' + year.value }));
-      out.appendChild(h('p', { class: 'sub', text: (lim.min != null && !(bands || []).some(function (b) { return num(b.age_from_days) !== null; }) ? 'Limit ' + lim.min.toFixed(1) + ' to ' + lim.max.toFixed(1) + ' C. ' : (lo !== null ? 'Limits by age, ' + lo.toFixed(1) + ' to ' + hi.toFixed(1) + ' C across the rows. ' : 'No limit rows. ')) + rows.length + ' rows.' }));
+      out.appendChild(h('p', { class: 'sub', text: (lim.min != null && !(bands || []).some(function (b) { return num(b.age_from_days) !== null; }) ? 'Limit ' + lim.min.toFixed(1) + ' to ' + lim.max.toFixed(1) + ' \u00b0C. ' : (lo !== null ? 'Limits by age, ' + lo.toFixed(1) + ' to ' + hi.toFixed(1) + ' \u00b0C across the rows. ' : 'No limit rows. ')) + rows.length + ' rows.' }));
       if (!rows.length) { out.appendChild(say('No readings for this room in ' + year.value + '.')); return; }
       rows.forEach(function (r) { var w = widest(r.date); rowBreach(r, w.lo, w.hi); });
       // by month
