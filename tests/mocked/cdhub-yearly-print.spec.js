@@ -2,7 +2,7 @@
 // Read only. Invented rows only.
 const fs = require('fs');
 const { test, expect } = require('../support/test');
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { IDS } = require('../support/world');
 const Y = require('../../cdhub/yearly-print.js');
 
@@ -31,6 +31,7 @@ test('Print / PDF on the daily calendars and the checks register opens Yearly pr
   await signIn(page);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   await expect(page.locator('#jobCals [data-yp="cal"]')).toHaveText('Print / PDF');
   await expect(page.locator('#ckrYear')).toHaveText('Print / PDF');
   await page.locator('#jobCals [data-yp="cal"]').click();

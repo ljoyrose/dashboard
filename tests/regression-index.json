@@ -1148,22 +1148,6 @@
   "ref": 1228
  },
  {
-  "title": "Compliance groups: a failed menu load says so; Back to menu goes there and loads it again @regression",
-  "ref": 1478
- },
- {
-  "title": "Compliance groups: a group count of 100 or more is a wide chip and is not clipped @regression",
-  "ref": 1478
- },
- {
-  "title": "Compliance groups: one Compliance build per open, also after the menu file arrives @regression",
-  "ref": 1478
- },
- {
-  "title": "Compliance groups: Show jumps to Visits & access, Who has access first and on screen; each group heading counts its sections @regression",
-  "ref": 1478
- },
- {
   "title": "Compliance medicines register CSV: amended, removed, late and not-given course doses print right @regression @live",
   "ref": 1050
  },
@@ -3246,5 +3230,245 @@
  {
   "title": "setting on: Save pressed while the chosen photo is still being read keeps the photo and the numbers as typed @regression",
   "ref": 1633
+ },
+ {
+  "title": "every file the CD Hub page reaches is kept: saving ones and what they load at install, the rest on first use; every listed file exists @regression",
+  "ref": 1590
+ },
+ {
+  "title": "offline, a script not kept yet fails instead of coming back as the home page @regression",
+  "ref": 1590
+ },
+ {
+  "title": "a new version reuses an unchanged kept file (ETag 304) and keeps a changed one @regression",
+  "ref": 1590
+ },
+ {
+  "title": "BFFs / Frienemies: the dog list leaves out a dog already linked either way @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: choose the kind first, then the dog; one button names it; after the save the form starts again @regression @live",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: a pair already linked the other way is refused on the page, with End for the old link @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: the save script refusing a pair (LINK_CONFLICT) says so with End for the old link @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: End pressed twice while its code loads sends one end @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: a card drawn again while the code loads still shows the answer of End @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: a failed load is said on the dog whose section was opened @regression",
+  "ref": 1589
+ },
+ {
+  "title": "Remove selected: only confirmed removals are counted; a refused photo comes back, named, after a redraw @regression @live",
+  "ref": 1593
+ },
+ {
+  "title": "photo editor Remove: a refused removal never says Photo removed, and the photo stays @regression",
+  "ref": 1593
+ },
+ {
+  "title": "gallery Remove of the card photo: a refused card change is never reported as removed @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected with the card photo: a refused card change stops there and is named in the message @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected with no signal: the card photo change waits in line behind the removal @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected with no signal: a card link end later refused never clears the card photo @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected of every photo: a redraw while it saves does not keep the emptied box once all is done @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected of every photo: an emptied box with an answer not done stays until closed, then goes @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected: a card change only waiting to send is said, never just Removed @regression",
+  "ref": 1593
+ },
+ {
+  "title": "gallery Remove of the last photo: the card answer still shows in Photos @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected: a waiting card step holds the card change, said as waiting and never sent early @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected: a card link already ended counts as done and the card photo is cleared @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected of every photo: a dog card redraw before the answer keeps the Photos box for it @regression",
+  "ref": 1593
+ },
+ {
+  "title": "sort mode: a refused Remove puts the photo back and the note names it @regression @live",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Make main puts the old main back @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a Remove undone before its refusal arrives does not come back twice @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Make main never overwrites a later Make main @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Remove reopens the photo in link rows a read replaced meanwhile @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refusal that lands after Sort photos was closed and opened again shows in the open one @regression",
+  "ref": 1592
+ },
+ {
+  "title": "Compliance, Table map and Associations load their own file when they open, never on the first open @regression",
+  "ref": 1634
+ },
+ {
+  "title": "with no signal, the three page files come from the copy kept on the device: Compliance\\'s from install, the two others from the warm-up @regression",
+  "ref": 1636
+ },
+ {
+  "title": "after one visit online, every CD Hub page opens with no signal @regression",
+  "ref": 1636
+ },
+ {
+  "title": "another hub never asks for CD Hub\\'s first-use files @regression",
+  "ref": 1636
+ },
+ {
+  "title": "a photo whose reading is not typed yet says which reading it waits for @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a saved amend closes the form: the numbers show once, then Saved, what changed and the reason, then Amend (${width}px) @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a number typed over a saved reading: the box shows the saved number again, and the line never says Not saved and Saved at once (${width}px) @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend after a number typed over a saved reading opens with that number, the saved reading beside it; max under min is refused at the Max box and nothing is sent @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend shows on every saved slot: one saved just now on this page, and while another slot's Amend form is open @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend tapped straight after typing over a saved box (no leaving the box first) opens the form @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a typed-over number put back to the saved one is withdrawn: Amend opens with the saved reading @regression",
+  "ref": 1622
+ },
+ {
+  "title": "an amendment kept on the device can still be closed, and the line keeps saying it is not sent yet @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a typed-over number put back while still in the box is not offered by Amend, and Amend opens only one form @regression",
+  "ref": 1622
+ },
+ {
+  "title": "going back into a box that only shows the saved number again does not withdraw the typed-over number @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a waiting photo whose thermometer is named like its room shows the room code once @regression",
+  "ref": 1578
+ },
+ {
+  "title": "Open on a waiting evening photo brings the evening row into view, marks it and puts the cursor in its min box @regression @live",
+  "ref": 1578
+ },
+ {
+  "title": "two photo boxes opened ${order.join(' then ')}: each names its slot, am is on top, and Choose there keeps the photo under am @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a waiting photo kept with its thermometer named shows as waiting on a Round line drawn without one @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a waiting photo links to the corrected reading, not the one the correction replaced @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a new photo never replaces a waiting photo taken for another thermometer @regression",
+  "ref": 1578
+ },
+ {
+  "title": "the Done line changes to keep this page open when a photo store fails after Done @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a second Done does not start a second recheck, and the recheck stops once the store settles @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a late store failure changes only its own Done line, its kept copy too, and turns it to a warning @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a kept entry answered already in the records says so on its line, not Not sent yet @regression",
+  "ref": 1637
+ },
+ {
+  "title": "Compliance sub-menu: six tabs, Needs you shown and open, the rest shut; Visits & access shows Who has access; each tab counts its sections @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: the arrow keys move between tabs, Home and End go to the first and last @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: a link to a section shows its tab and opens it; the tab stays when Compliance draws again @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: a tab count of 100 or more is a wide chip and is not clipped @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: switching tabs never builds Compliance again @regression",
+  "ref": 1643
+ },
+ {
+  "title": "the Sign in again box waits while a Round reading is being typed, keeps focus and value, and shows once the box is left @regression",
+  "ref": 1644
+ },
+ {
+  "title": "moving from one reading box to the next keeps the Sign in again box waiting @regression",
+  "ref": 1644
  }
 ]

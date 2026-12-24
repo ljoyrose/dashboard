@@ -1,0 +1,18 @@
+// A kept entry answered "already in the records" (DUPLICATE) is dropped from the outbox, and its line shows what a direct
+// save answered DUPLICATE shows. Invented entry; the outbox answer is fed straight in.
+const { test, expect, HUBS } = require('../fixtures/job34/load');
+
+test('a kept entry answered already in the records says so on its line, not Not sent yet @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const text = await page.evaluate(() => {
+    hubPut(HUB_BOX, [{ id: 'rq-dup-1', at: new Date().toISOString(), body: { table: 'presence', action: 'add', fields: { subject_id: 'sub-test-dog-1' } } }]);
+    const line = document.createElement('span');
+    line.setAttribute('data-rid', 'rq-dup-1'); line.textContent = 'Not sent yet';
+    document.body.appendChild(line);
+    hubSettle0('rq-dup-1', { ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved (pr-9).' });
+    return { line: line.textContent, rid: line.hasAttribute('data-rid'), box: hubList(HUB_BOX).length };
+  });
+  expect(text.line).toBe('Saved (already in the records)');   // as a direct save shows it
+  expect(text.rid).toBe(false);
+  expect(text.box).toBe(0);
+});

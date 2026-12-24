@@ -91,12 +91,18 @@ base.test('owner page: one gap under every section heading, and the dog card lin
   await page.setViewportSize({ width: 412, height: 900 });
   await HUBS.cdhub.open(page);
   await base.test.step('live: every section heading sits 4px over its first card', async () => {
-    for (const v of ['today', 'work', 'decide', 'compliance', 'yearly', 'sops', 'areas']) {
+    for (const v of ['today', 'work', 'decide', 'yearly', 'sops', 'areas']) {
       await go(page, v);
       const gaps = await page.evaluate(() => [...document.querySelectorAll('#main h2, #main h3')].filter((h) => h.getBoundingClientRect().height && !h.closest('.card, .mcard')).map((h) => { let n = h.nextElementSibling; while (n && !n.getClientRects().length) n = n.nextElementSibling; const c = n && (n.matches('.card, .mcard') ? n : n.matches('.mecards, .grid') ? n.firstElementChild : null); return c ? Math.round(c.getBoundingClientRect().top - h.getBoundingClientRect().bottom) : null; }).filter((x) => x !== null));
       expect(gaps.length, v).toBeGreaterThan(0);
       for (const g of gaps) expect(g, v).toBe(4);
     }
+  });
+  await base.test.step('live: the Compliance sub-menu sits one house gap over its first card', async () => {
+    await go(page, 'compliance');
+    const gap = await page.evaluate(() => { const t = document.querySelector('.ctabs').getBoundingClientRect(), c = document.querySelector('[data-ctab-panel]:not([hidden]) > .card').getBoundingClientRect();
+      return [Math.round(c.top - t.bottom), parseFloat(getComputedStyle(document.body).getPropertyValue('--house-gap'))]; });
+    expect(gap[0]).toBe(gap[1]);
   });
   await go(page, 'dogs');
   await base.test.step('live: a wrapped dog card line keeps its date whole and spaces its lines evenly', async () => {
