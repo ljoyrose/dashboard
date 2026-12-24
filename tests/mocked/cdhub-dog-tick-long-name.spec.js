@@ -1,6 +1,6 @@
 // A dog checklist under a job (owner 4 Dec 2026, phone screenshot): a dog with a long name must wrap beside its tick box,
 // never drop under it and run into "Note". Invented dog and job only.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, IDS, HUBS } = require('../fixtures/job34/load');
 
 const LONG = 'Pretend Litter One - golden girl number three test'; // 50 characters
@@ -20,6 +20,7 @@ test('a dog with a 50-character name sits on the same row as its tick box at 390
   addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, ['t-ear,t,ear_check,Pretend ear check,dog,true,2020-01-01,,42,,,Care Check,true,Note']));
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const job = page.locator('#compJobs [data-job="ear_check"]');
   await job.getByRole('button', { name: 'Done: Pretend ear check' }).click();
   const pick = job.locator('[data-job-pick="ear_check"]');

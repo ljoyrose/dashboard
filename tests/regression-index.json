@@ -1148,22 +1148,6 @@
   "ref": 1228
  },
  {
-  "title": "Compliance groups: a failed menu load says so; Back to menu goes there and loads it again @regression",
-  "ref": 1478
- },
- {
-  "title": "Compliance groups: a group count of 100 or more is a wide chip and is not clipped @regression",
-  "ref": 1478
- },
- {
-  "title": "Compliance groups: one Compliance build per open, also after the menu file arrives @regression",
-  "ref": 1478
- },
- {
-  "title": "Compliance groups: Show jumps to Visits & access, Who has access first and on screen; each group heading counts its sections @regression",
-  "ref": 1478
- },
- {
   "title": "Compliance medicines register CSV: amended, removed, late and not-given course doses print right @regression @live",
   "ref": 1050
  },
@@ -3458,6 +3442,26 @@
  {
   "title": "a kept entry answered already in the records says so on its line, not Not sent yet @regression",
   "ref": 1637
+ },
+ {
+  "title": "Compliance sub-menu: six tabs, Needs you shown and open, the rest shut; Visits & access shows Who has access; each tab counts its sections @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: the arrow keys move between tabs, Home and End go to the first and last @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: a link to a section shows its tab and opens it; the tab stays when Compliance draws again @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: a tab count of 100 or more is a wide chip and is not clipped @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: switching tabs never builds Compliance again @regression",
+  "ref": 1643
  },
  {
   "title": "the Sign in again box waits while a Round reading is being typed, keeps focus and value, and shows once the box is left @regression",

@@ -600,6 +600,7 @@ html{scroll-padding-top:calc(var(--house-head,56px) + 64px)}
 @media (max-width:700px){.hchips{position:static}html{scroll-padding-top:calc(var(--house-head,56px) + 12px)}}
 .hchips[hidden]{display:none}
 #main>.hhome{margin-top:var(--house-gap)}
+.ctabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--house-gap)}
 .ck-all{margin:var(--house-gap) 0 0}
 #itmPage>h2{margin-top:0}   /* the Items card's title sat a page heading's space inside its card (17 Nov 2026) */   /* 17 Nov 2026: Main's first card sat on the chip row's line */   /* 17 Nov 2026: a one-view section drew an empty sticky strip */
 .hchips [data-slot="1"]{--sc:var(--ljr-1-edge)} .hchips [data-slot="2"]{--sc:var(--ljr-2)} .hchips [data-slot="3"]{--sc:var(--ljr-3)}
@@ -1082,8 +1083,10 @@ function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords
  var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false}; });
  return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
 /* Compliance folds (foldable sections). State lasts while the page is open. */
-var COMP={shut:{bysource:true},asAt:'',doneNote:null,addOpen:''};   /* asAt: the "What was true on" date; blank = today. doneNote: the line after a Jobs tick */
-function compOpen(k){ return COMP.shut[k]?'':' open'; }
+var COMP={shut:{},tab:'need',want:'',asAt:'',doneNote:null,addOpen:''};   /* asAt: the "What was true on" date; blank = today. doneNote: the line after a Jobs tick */
+/* a fold the person has not opened or closed: open only on the Needs you tab (COMP_NEED_OPEN), closed everywhere else */
+var COMP_NEED_OPEN={urgent:1,problems:1,rooms:1};
+function compOpen(k){ return COMP.shut[k]===undefined?(COMP_NEED_OPEN[k]?' open':''):(COMP.shut[k]?'':' open'); }
 function compFold(id,k,title,body){ return '<section class="card" id="'+id+'"><details class="compfold" data-fold="'+k+'"'+compOpen(k)+'><summary><h3>'+title+'</h3></summary>'+body+'</details></section>'; }
 function sopHref(name){ return '#/sops/'+encodeURIComponent(name); }
 /* Only a cabin in use today opens on Areas; a corridor or a retired room is named, not linked (it opened "Room not found", 20 Nov 2026). */
@@ -8475,13 +8478,16 @@ function bindChecksReg(){ var p=document.getElementById('ckrPrint'), c=document.
   .catch(function(){ say('Not downloaded: the register could not load. Try again.'); }); });
 }
 window.addEventListener('afterprint',function(){ document.body.classList.remove('ckr-printing'); document.body.classList.remove('yp-printing'); });
-/* long page in groups (owner 17 Dec 2026): drawn at once; the Show select fills its slot later, no redraw */
-var SMW={};
-function secSlot(id,L,o){ SMW[id]=[L,o]; if(window.SectionMenu) return SectionMenu.jump(L,Object.assign({id:id+'Sel'},o)); secFill(); return ''; }
-/* not loaded (19 Dec 2026): Back to menu goes there and loads it again */
-function secFill(f){ gapsLoad('../section-menu.js','SectionMenu').then(function(M){ for(var k in SMW){ var s=document.querySelector('[data-sm-slot="'+k+'"]'); if(s&&!s.querySelector(M?'select':'select,p')) s.innerHTML=M?M.jump(SMW[k][0],Object.assign({id:k+'Sel'},SMW[k][1])):'<p class="mut" tabindex="-1">The menu did not load.</p>'; } if(f&&f.isConnected) (f.querySelector('select')||f.firstChild).focus(); }); }
-document.addEventListener('click',function(e){ var b=!window.SectionMenu&&e.target.closest&&e.target.closest('[data-sm-back]'); if(b&&(b=document.querySelector('[data-sm-slot="'+b.getAttribute('data-sm-back')+'"]'))){ b.scrollIntoView(); secFill(b); } });
 function cntPill0(c){ return '<span class="cnt'+(String(c).length>2?' wide':'')+'">'+c+'</span>'; }
+function compTabShow(k,focus){ var b=document.getElementById('ctab-'+k); if(!b) return; COMP.tab=k;
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ctab]'),function(x){ var on=x===b; x.setAttribute('aria-selected',String(on)); x.classList.toggle('on',on); x.tabIndex=on?0:-1; });
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ctab-panel]'),function(p){ p.hidden=p.getAttribute('data-ctab-panel')!==k; });
+ if(focus) b.focus(); }
+document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-ctab]'); if(b) compTabShow(b.getAttribute('data-ctab')); });
+document.addEventListener('keydown',function(e){ var b=e.target.closest&&e.target.closest('[data-ctab]'); if(!b||!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) return;
+ var all=Array.prototype.slice.call(document.querySelectorAll('[data-ctab]')), i=all.indexOf(b);
+ i=e.key==='Home'?0:e.key==='End'?all.length-1:(i+(e.key==='ArrowRight'?1:-1)+all.length)%all.length;
+ e.preventDefault(); compTabShow(all[i].getAttribute('data-ctab'),true); });
 /* URGENT WARNINGS: the SOP colour in a red ring, an icon and the word "Urgent" (never colour alone);
    a warning NEVER stops work. Sources: a closed room with a dog in it, a room over its limit, a temperature out of range
    today; overdue crucial requirements once BLD-credential exists. SOP colour from sop-index.json by SOP name, else grey. */
@@ -8515,7 +8521,9 @@ var COMP_ADD={
 function jumpPill(cls,n,sel,what){ if(!n) return '<span class="pill'+(cls?' '+cls:'')+'">'+n+'</span>';
  return '<button type="button" class="pill'+(cls?' '+cls:'')+'" data-goto="'+String(sel).replace(/"/g,'&quot;')+'" aria-label="'+esc(n+' '+what+', go to the list')+'">'+n+'</button>'; }
 function jumpTo(sel){ var el=null; try{ el=document.querySelector(sel); }catch(e){} if(!el) return;
- for(var d=el.closest('details'); d; d=d.parentElement&&d.parentElement.closest('details')) d.open=true;
+ var tp=el.closest('[data-ctab-panel]'); if(tp&&tp.hidden) compTabShow(tp.getAttribute('data-ctab-panel'));
+ for(var d=el.closest('details'); d; d=d.parentElement&&d.parentElement.closest('details')){ d.open=true; if(d.classList.contains('compfold')&&d.dataset.fold) COMP.shut[d.dataset.fold]=false; }
+ var own=el.querySelector(':scope > details.compfold'); if(own){ own.open=true; if(own.dataset.fold) COMP.shut[own.dataset.fold]=false; }   /* a section's own fold opens too */
  el.scrollIntoView({block:'start',behavior:'smooth'});
  var f=el.querySelector('input:not([disabled]):not([type=hidden]), button, a[href], select');
  if(f&&!el.hasAttribute('data-sop-record')) f=null;   /* a list of records: the place, not the first link in it */
@@ -9079,6 +9087,7 @@ function goBody(id,push){
  if(!PAGES[id]||!viewOn(id)){ var wasOff=!viewOn(id); id='map'; SHOWN='map';   /* a switched-off view's address opens Main */
   if(wasOff&&history.replaceState) history.replaceState(history.state,'','#/map'); }
  DOGFOCUS=(id==='dogs'&&sub&&!medGo)?sub:''; AREAFOCUS=(id==='areas'&&sub)?sub:''; MEDDOG='';
+ if(id==='compliance'&&sub) COMP.want=sub;   /* the tab that holds this section shows */
  if(id==='compliance'&&sub==='compJobs') COMP.shut.jobs=false;   /* opened from a Home late-jobs line: the Jobs fold opens */
  if(id==='sops'&&sub) SOP.open=sub;   /* opened from a Compliance number: that SOP, unfolded */
  if(medGo) CD._medGo={month:{jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,med:0}[sub], token:sub};
@@ -9118,7 +9127,7 @@ function goBody(id,push){
  if(id==='rota'&&typeof BLDRotaView!=='undefined'&&!main.dataset.rotaBound){ main.dataset.rotaBound='1'; BLDRotaView.bind(main, rotV); }
  if(id==='items'&&typeof CDItems!=='undefined'&&!main.dataset.itmBound){ main.dataset.itmBound='1'; CDItems.bind(main, itmV); }
  if(id==='items') recThumbsLoad(main);
- if(id==='compliance'&&/^comp(Jobs|Photos)$/.test(sub||'')) setTimeout(function(){ var r=document.getElementById(sub), d=r&&r.querySelector('details.compfold'); if(d&&!d.open) d.open=true; if(r){ r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'start'}); } },0);
+ if(id==='compliance'&&/^comp[A-Z][A-Za-z]*$/.test(sub||'')) setTimeout(function(){ var r=document.getElementById(sub), d=r&&r.querySelector('details.compfold'); if(d&&!d.open){ d.open=true; if(d.dataset.fold) COMP.shut[d.dataset.fold]=false; } if(r){ r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'start'}); } },0);
  if(id==='compliance'&&/^ck-/.test(sub||'')) setTimeout(function(){ var r=document.getElementById(sub); if(r){ var fd=r.closest('details'); if(fd) fd.open=true; r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'center'}); } },0);
  if(id==='sops'&&sub) setTimeout(function(){ var r=document.querySelector('[data-sop="'+CSS.escape(sub)+'"]'); if(r&&r.scrollIntoView) r.scrollIntoView({block:'start'}); },0);
  if(id==='dogs'&&DOGPHOTO) setTimeout(function(){ var dp=DOGPHOTO, c=dp&&document.querySelector('article.dc[data-dog="'+CSS.escape(dp)+'"]'), o=c&&c.querySelector('[data-photo-open]'); if(!o) return; DOGPHOTO=''; if(c.scrollIntoView) c.scrollIntoView({block:'start'}); if(o.getAttribute('aria-expanded')!=='true') o.click(); },0);   /* Dogs still waiting for its parts: kept for its next draw */

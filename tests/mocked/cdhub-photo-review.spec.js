@@ -47,7 +47,7 @@ async function setUp(page, guard, o) {
   // the photos load as real images, so the screen knows each was seen (All the rest look right needs that)
   await page.route(/\/drive\/v3\/files\/DRIVEthermoPhoto\d\?[^#]*alt=media/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
   await HUBS.cdhub.open(page, guard);
-  await page.evaluate(() => go('compliance'));
+  await page.evaluate(() => go('compliance/compPhotos'));                          // its tab (Records), its fold open
   const box = page.locator('#compPhotos');
   await expect(box).toBeVisible();
   // signed out after Compliance has read its tables (a read with no sign-in fails), then drawn again without it
@@ -277,11 +277,13 @@ test('@regression photo-review.js is never part of the first load (it may follow
     return { load: nav.loadEventStart, got: performance.getEntriesByType('resource').filter((r) => /\/(photo-review|temp-photos)\.js(\?|$)/.test(r.name)).map((r) => r.startTime) }; });
   for (const st of t.got) expect(st, 'fetched after the first load').toBeGreaterThanOrEqual(t.load);
   await page.evaluate(() => go('compliance'));
+  await page.locator('[data-ctab="rec"]').click();
   await expect(page.locator('#compPhotos')).toBeVisible();
 });
 
 test('photos to approve: Compliance Needs you, Main and Decide each list them, and each opens Temperature photos', async ({ page, guard }) => {
   const { box } = await setUp(page, guard);
+  await page.locator('[data-ctab="need"]').click();
   await expect(page.locator('#compPhotoWait')).toContainText('1 temperature photo to approve');
   await page.locator('#compPhotoWait').getByRole('button', { name: 'Show' }).click();
   await expect(box).toBeInViewport();

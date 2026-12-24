@@ -1,6 +1,6 @@
 // Compliance add forms (29 Nov 2026): an inspection, a finding, a requirement and a renewal are each saved as one new row,
 // then the proof offer keeps a report or certificate with that row. A switched-off table says so. Invented rows only.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 
 // Every field a form sends must be one the save script's spec takes: it refuses any other (29 Nov 2026: finding has no source).
@@ -35,6 +35,7 @@ async function openWithSave(page, guard, sent, answer) {
   });
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compState', 'compFindings', 'compInspections']) await compOpen(page, id);   // Records: the add forms
 }
 
 test.describe('CD Hub: Compliance add forms', () => {

@@ -112,7 +112,7 @@ for (const width of [360, 1440]) {
     for (const h of targets.keys()) {
       await page.goto('cdhub/' + h);
       await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
-      if (/^#\/compliance/.test(h)) await page.locator('#cgSel').waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});   // its one redraw (group menu)
+      if (/^#\/compliance/.test(h)) await page.locator('.ctabs').waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});   // its one redraw (group menu)
       await page.evaluate(() => document.querySelectorAll('#main details').forEach((d) => { d.open = true; }));
       await page.waitForTimeout(250);
       const over = await page.evaluate(`(${overflowsInPage.toString()})()`);
