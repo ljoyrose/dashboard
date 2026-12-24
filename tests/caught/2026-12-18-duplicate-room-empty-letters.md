@@ -1,1 +1,0 @@
-| 18 Dec 2026 | Save audit H8 review: a room empty mark stored as Yes or with spaces was taken as different from this device's yes, so a matching reading showed Not saved | "a room empty mark written in other letters or with spaces counts as the same room empty mark" (tests/mocked/cdhub-duplicate-shows-record.spec.js) |

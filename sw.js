@@ -2,7 +2,7 @@
 // when offline. It never stores Google Drive data, the sign-in token, or anything from another address:
 // Google requests are not touched (no respondWith), so they go straight to the network as before.
 var CACHE = 'ljr-shell-v18'; // v18: Jobs and SOP done tick with a day. v17: yearly print grids, temperatures, medicines and SOP print view. v16: SOP Checked today and Print records, and CD Hub check settings. v15 was used on both. v14: CD Hub demo mode (?demo=1). v13: CD Hub and the staff page share one kept code and address; switch-off kept as cdhub.save.off. v12: CD Hub dog size from the one helper shared with the print cards. v11: CD Hub panel reads the kept code; manifest sent with the sign-in cookie. v10: Dashboard Tech (More > Tech). v9: CD Hub tab list. v8: SOP category and role on the public index. Bump this when the page files change.
-var CACHE = 'ljr-shell-v31'; // v31: CD Hub files that save or queue kept at install, the rest on first use; unchanged files not fetched again. v29: CD Hub Areas dog rows (cdhub/area-walk.js) kept at install, so Areas opens with no signal. v28: CD Hub move list, Off-site and Undo (cdhub/move-list.js) kept at install, so a move list opens with no signal. v27: CD Hub keeps the rest of a save of several once a part is kept (cdhub/keep-rest.js, kept at install so it works with no signal). v26: CD Hub save script 1.5.90-1.5.100 page side (photo kept and joined in one call when the script is 1.5.93+). v25: the health check panel and its logic kept at install, as it now queues photos (cdhub/health-check-ui.js, health-check.js). v24: CD Hub Send again kept too (cdhub/outbox-again.js), so it works offline and takes its kept-aside photos with the save. v23: staff photos kept aside named for what happened (not sent, not joined), and the Jobs photo lines (cdhub/staff/modules/jobs/photos.js) kept too. v22: staff waiting photos, one row each, and the staff photo outbox loaded when needed (cdhub/staff/lib/photo-rows.js, photo-outbox.js). v21: CD Hub waiting photos, one row each (outbox-photos.js). v20: parasite doses on the medicines list; adult dogs on exercise; system notes hidden. v19: one calendar rule, exercise year marks, medicines register without the recorded-in column. v18: check alias, Bedding and Toys, Present once a day, on top of the yearly print fixes. v17 was used on both. v16: SOP Checked today and Print records, and CD Hub check settings. v15 was used on both. v14: CD Hub demo mode (?demo=1). v13: CD Hub and the staff page share one kept code and address; switch-off kept as cdhub.save.off. v12: CD Hub dog size from the one helper shared with the print cards. v11: CD Hub panel reads the kept code; manifest sent with the sign-in cookie. v10: Dashboard Tech (More > Tech). v9: CD Hub tab list. v8: SOP category and role on the public index. Bump this when the page files change.
+var CACHE = 'ljr-shell-v32';
 var SHELL = [
   './', 'index.html', 'auth.js', 'config.js', 'toolkit.js', 'tokens.css', 'house.css', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png',
@@ -14,7 +14,8 @@ var SHELL = [
   'cdhub/import-specs.json', 'cdhub/import-ui.js', 'cdhub/items-view.js', 'cdhub/med-course-form.js',
   'cdhub/meds-import-ui.js', 'cdhub/meds-import.js', 'cdhub/meds-pdf.js', 'cdhub/outbox-again.js',
   'cdhub/photo-review.js', 'cdhub/soc-page.js', 'cdhub/gaps-import.js', 'cdhub/staff/lib/evidence-photo.js', 'cdhub/staff/lib/photos.js', 'cdhub/staff/lib/qr.js',
-  'cdhub/staff/modules/temperature/evidence.js', 'cdhub/staff/modules/temperature/readings-import.js', 'cdhub/temp-amend.js', 'cdhub/visits.js', 'cdhub/work-actions.js'
+  'cdhub/staff/modules/temperature/evidence.js', 'cdhub/staff/modules/temperature/reader.js', 'cdhub/staff/modules/temperature/read-worker.js', 'cdhub/staff/modules/temperature/readings-import.js', 'cdhub/temp-amend.js', 'cdhub/visits.js', 'cdhub/work-actions.js',
+  'cdhub/photo-turn-settle.js', 'cdhub/rota-view.js', 'cdhub/rota-rules.js'
 ];
 // CD Hub files that only read or draw: kept the first time the page uses them, never fetched at install
 // (tests/mocked/pwa-and-keys.spec.js checks both lists cover every script cdhub/index.html loads)
@@ -31,7 +32,7 @@ var LATER = [
   'cdhub/staff/lib/list-sort.js', 'cdhub/staff/lib/needs.js', 'cdhub/staff/lib/occupancy.js',
   'cdhub/staff/lib/photo-load.js', 'cdhub/staff/lib/plain.js', 'cdhub/staff/lib/show-note.js',
   'cdhub/staff/lib/tables.js', 'cdhub/staff/lib/temp-judge.js', 'cdhub/staff/lib/temp-pair.js',
-  'cdhub/staff/lib/thermometer.js', 'cdhub/staff/lib/viewer-levels.js', 'cdhub/staff/modules/temperature/reader.js',
+  'cdhub/staff/lib/thermometer.js', 'cdhub/staff/lib/viewer-levels.js', 'cdhub/staff/lib/scan.js',
   'cdhub/staff/print/due-list.js', 'cdhub/tap-ms.js', 'cdhub/yearly-print.js',
   'enquiries/core.js', 'enquiries/examples.js', 'enquiries/reader.js', 'enquiries/requests.js'
 ];

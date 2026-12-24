@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A read Round photo was held in memory until the save was confirmed, so a save kept on the device or a reload lost it | "@regression a read photo is in the photo outbox before Save, so a save kept on the device cannot lose it" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |

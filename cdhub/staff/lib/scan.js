@@ -1,5 +1,6 @@
 /*!
  * BLDScan - rear camera, QR only, in-app routes s/<tag> and mv/<tag>.
+ * mount(host, c): c.h builds elements, c.go(route) opens it; c.bad replaces the wrong-code words, c.bare takes a typed tag alone.
  */
 (function (root) {
   'use strict';
@@ -7,9 +8,10 @@
   var QR_SRC = (document.currentScript && document.currentScript.src || '').replace(/[^/]*$/, 'vendor/jsQR.js');
   var qrP = null;
 
-  function fragment(text) {
+  function fragment(text, bare) {
     var raw = String(text || '').trim();
     if (!raw) return '';
+    if (bare && TAG_RE.test(raw.toUpperCase())) return 's/' + raw.toUpperCase();
     var hash = raw.lastIndexOf('#');
     var body = hash >= 0 ? raw.slice(hash + 1) : raw;
     try { body = decodeURIComponent(body); } catch (e) { return ''; }
@@ -36,7 +38,7 @@
   }
 
   function mount(host, c) {
-    var h = c.h, stopped = false, stream = null, video = null, timer = 0, canvas = null;
+    var h = c.h, bad = c.bad || 'That code is not for this page.', stopped = false, stream = null, video = null, timer = 0, canvas = null;
     function stop() {
       stopped = true;
       if (timer) { cancelAnimationFrame(timer); timer = 0; }
@@ -54,9 +56,9 @@
     var msg = h('p', { class: 'msg', role: 'status' });
     var field = h('input', { class: 'inp', type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Type the code', placeholder: 'Type the code' });
     function useTyped() {
-      var f = fragment(field.value);
+      var f = fragment(field.value, c.bare);
       field.value = '';
-      if (!f) { msg.className = 'msg bad'; msg.textContent = 'That code is not for this page.'; return; }
+      if (!f) { msg.className = 'msg bad'; msg.textContent = bad; return; }
       stop();
       c.go(f);
     }
@@ -70,7 +72,7 @@
     function accept(text) {
       if (stopped) return;
       var f = fragment(text);
-      if (!f) { msg.className = 'msg bad'; msg.textContent = 'That code is not for this page.'; return; }
+      if (!f) { msg.className = 'msg bad'; msg.textContent = bad; return; }
       stop();
       c.go(f);
     }
@@ -121,7 +123,7 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       box.hidden = true;
       msg.className = 'msg bad';
-      msg.textContent = 'This phone cannot use the camera here.';
+      msg.textContent = 'This device cannot use the camera here.';
       return stop;
     }
     navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } }).then(function (s) {
@@ -136,7 +138,7 @@
       var n = e && e.name;
       msg.className = 'msg bad';
       if (n === 'NotAllowedError' || n === 'PermissionDeniedError') msg.textContent = 'Camera is blocked for this page.';
-      else if (n === 'NotFoundError' || n === 'DevicesNotFoundError') msg.textContent = 'No camera found on this phone.';
+      else if (n === 'NotFoundError' || n === 'DevicesNotFoundError') msg.textContent = 'No camera found on this device.';
       else msg.textContent = 'The camera did not start. Type the code.';
     });
     return stop;
