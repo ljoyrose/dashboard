@@ -726,7 +726,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).fill('14.0');
     await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).blur();
     await expect.poll(() => bodies.length).toBe(2);
-    await expect(line).toHaveText(/pm.*Saved/);
+    await expect(line).toHaveText(/PM.*Saved/);
     await expect(line).not.toContainText('Not saved');
   });
 

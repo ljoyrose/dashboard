@@ -302,7 +302,7 @@
   function setTabs(cur) {
     showMe();
     tabs.hidden = false; tabs.textContent = '';
-    [['home', 'Home', 'home'], ['scan', 'Scan', 'scan'], ['m/report', 'Problem', 'report'], ['device', 'Phone', 'gear']].forEach(function (t) {
+    [['home', 'Home', 'home'], ['scan', 'Scan', 'scan'], ['m/report', 'Problem', 'report'], ['device', 'Device', 'gear']].forEach(function (t) {
       tabs.appendChild(h('button', { type: 'button', 'aria-current': cur === t[0] ? 'page' : false, onclick: function () { go(t[0]); } }, [h('span', { class: 'ring', html: ICONS[t[2]] }), t[1]]));
     });
   }
