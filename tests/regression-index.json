@@ -3340,6 +3340,38 @@
   "ref": 1593
  },
  {
+  "title": "sort mode: a refused Remove puts the photo back and the note names it @regression @live",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Make main puts the old main back @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a Remove undone before its refusal arrives does not come back twice @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Make main never overwrites a later Make main @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refused Remove reopens the photo in link rows a read replaced meanwhile @regression",
+  "ref": 1592
+ },
+ {
+  "title": "sort mode: a refusal that lands after Sort photos was closed and opened again shows in the open one @regression",
+  "ref": 1592
+ },
+ {
+  "title": "Compliance, Table map and Associations load their own file when they open, never on the first open @regression",
+  "ref": 1634
+ },
+ {
+  "title": "with no signal, Compliance\\'s file comes from the copy kept at install; Table map\\'s and Associations\\' once they have been opened @regression",
+  "ref": 1634
+ },
+ {
   "title": "a waiting photo whose thermometer is named like its room shows the room code once @regression",
   "ref": 1578
  },
