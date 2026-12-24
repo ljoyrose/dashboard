@@ -3258,5 +3258,33 @@
  {
   "title": "a new version reuses an unchanged kept file (ETag 304) and keeps a changed one @regression",
   "ref": 1590
+ },
+ {
+  "title": "BFFs / Frienemies: the dog list leaves out a dog already linked either way @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: choose the kind first, then the dog; one button names it; after the save the form starts again @regression @live",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: a pair already linked the other way is refused on the page, with End for the old link @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: the save script refusing a pair (LINK_CONFLICT) says so with End for the old link @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: End pressed twice while its code loads sends one end @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: a card drawn again while the code loads still shows the answer of End @regression",
+  "ref": 1589
+ },
+ {
+  "title": "BFFs / Frienemies: a failed load is said on the dog whose section was opened @regression",
+  "ref": 1589
  }
 ]
