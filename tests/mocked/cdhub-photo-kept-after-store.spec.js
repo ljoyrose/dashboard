@@ -26,10 +26,10 @@ test('a round photo says kept on this device only once it is stored, and is ther
   const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
   await expect(ctl).toContainText('Photo saving');   // not yet stored: never "kept on this device"
   await expect(ctl).not.toContainText('kept on this device');
-  expect(await page.evaluate(() => hubPhotoRow())).not.toContain('Kept on this phone');   // the outbox row waits for the write too
+  expect(await page.evaluate(() => hubPhotoRow())).not.toContain('Kept on this device');   // the outbox row waits for the write too
   await page.evaluate(() => window.__release());
   await expect(ctl).toContainText('Photo waiting to send (kept on this device)');
-  expect(await page.evaluate(() => hubPhotoRow())).toContain('Kept on this phone');
+  expect(await page.evaluate(() => hubPhotoRow())).toContain('Kept on this device');
   await page.reload();
   await page.waitForFunction(() => LOAD && LOAD.state === 'ok');
   await expect.poll(() => page.evaluate(() => PQ.length)).toBe(1);   // stored, so still there after the reload
@@ -95,11 +95,11 @@ test('the Round line and the outbox row name a failed store even with a send err
     PQ.length = 0;
     return r;
   }, RULE);
-  expect(out.errNotStored).toContain('Photo waiting to send: no signal (keep this page open: the phone could not store it)');
+  expect(out.errNotStored).toContain('Photo waiting to send: no signal (keep this page open: this device could not store it)');
   expect(out.errStored).toContain('Photo waiting to send: no signal');
   expect(out.errStored).not.toContain('could not store');
-  expect(out.mixedRow).not.toContain('Kept on this phone');   // one of the two is not stored
-  expect(out.storedRow).toContain('Kept on this phone');
+  expect(out.mixedRow).not.toContain('Kept on this device');   // one of the two is not stored
+  expect(out.storedRow).toContain('Kept on this device');
   expect(out.stored).toContain('Photo waiting to send (kept on this device)');
 });
 
@@ -115,7 +115,7 @@ test('an older set-aside proof photo never changes what a new stored one says @r
     hubProofOffer(a, 'prescription', 'rx-test-4', 'prescription.jpg', 'Prescription: Pretend', medRxSender('rx-test-4', '2026-11-11'));
   });
   await page.locator('[data-proof-for="prescription"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-  await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send. It is kept on this phone and sent when there is signal.');
+  await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send (kept on this device). It is sent when there is signal.');
 });
 
 // The Round keep offer reads its own slot's current photo: an older removed one whose store failed changes nothing.
@@ -169,6 +169,6 @@ test('the Done line says kept on this phone only for photos that are stored @reg
     return r;
   });
   expect(out.failed).toBe(' 1 photo waiting to send (keep this page open: this device could not store it).');
-  expect(out.stored).toBe(' 1 photo kept on this phone: it goes with the save.');
+  expect(out.stored).toBe(' 1 photo kept on this device: it goes with the save.');
   expect(out.pending).toBe(' 1 photo on its way.');
 });

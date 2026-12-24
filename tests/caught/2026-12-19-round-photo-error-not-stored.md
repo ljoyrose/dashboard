@@ -1,1 +1,0 @@
-| 19 Dec 2026 | A Round photo with a send error whose store had failed showed only the error, not that the page must stay open (own review, PR 1530) | tests/mocked/cdhub-photo-kept-after-store.spec.js: the Round line and the outbox row name a failed store even with a send error or a second photo @regression |

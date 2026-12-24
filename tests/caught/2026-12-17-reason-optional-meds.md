@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A course, prescription or batch amend with no reason was refused; the owner's rule is that a save never needs a reason | node test in cdhub-write/tests/med-course-save.test.js: 1.5.87: a course, a prescription and a batch amended with no reason each save a new row with corrects_id; the first row stays @regression |

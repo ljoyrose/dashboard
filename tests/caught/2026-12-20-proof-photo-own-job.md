@@ -1,1 +1,0 @@
-| 20 Dec 2026 | A proof photo whose store failed kept "✓ Photo kept with the record." when another photo was queued before its message ran (Bugbot, PR 1530) | tests/mocked/cdhub-photo-kept-after-store.spec.js: a proof photo keeps its own status when another photo is queued before its message @regression |
