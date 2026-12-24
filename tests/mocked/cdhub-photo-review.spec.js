@@ -63,7 +63,7 @@ test('photo approval @regression @live: Matches photo, then Show to inspector, t
   const one = card(box, 'rdg-1|fil-1');
   await expect(one).toHaveAttribute('data-pr-state', 'unchecked');
   await expect(one.getByRole('button', { name: 'Show on records' })).toHaveCount(0);   // never before the check
-  await one.getByRole('button', { name: 'Matches' }).click();
+  await one.getByRole('button', { name: 'Approve' }).click();
   await expect(card(box, 'rdg-1|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent[0]).toMatchObject({ action: 'link_add', fields: { from_table: 'area_reading', from_id: 'rdg-1', role: 'evidence_checked', to_table: 'files', to_id: 'fil-1' } });
   await card(box, 'rdg-1|fil-1').getByRole('button', { name: 'Show on records' }).click();
@@ -78,7 +78,7 @@ test('Matches with a different number saves a correction; the first reading is k
   const { sent, box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
   const one = card(box, 'rdg-1|fil-1');
   await one.getByLabel('Max · top right').fill('23.8');
-  await one.getByRole('button', { name: 'Matches' }).click();
+  await one.getByRole('button', { name: 'Save correction' }).click();
   await expect(card(box, 'rdg-new|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent.map((b) => b.action + ':' + ((b.fields && b.fields.role) || ''))).toEqual(['correct:', 'link_add:evidence', 'link_add:evidence_checked']);
   expect(sent[0]).toMatchObject({ table: 'area_reading', corrects_id: 'rdg-1', fields: { min_c: '17.5', max_c: '23.8' } });
@@ -153,7 +153,7 @@ test('@regression not set up: the owner gets Turn photo checks on, which saves t
   await box.getByRole('button', { name: 'Turn photo checks on' }).click();
   await expect(box.locator('[data-tp-setup]')).toHaveCount(0);
   expect(sent.map((b) => b.table + ':' + b.fields.rule_key)).toEqual(['breeding_rule:link_kind.evidence_checked', 'breeding_rule:link_kind.inspector_view']);
-  await expect(box.getByRole('button', { name: 'Matches' }).first()).toBeVisible();
+  await expect(box.getByRole('button', { name: 'Approve' }).first()).toBeVisible();
 });
 
 test('not set up: no gate rule rows, so no buttons and a set-up note; nothing is sent', async ({ page, guard }) => {
@@ -168,6 +168,37 @@ test('without an owner sign-in the photos are listed with their state but no but
   const { sent, box } = await setUp(page, guard, { shown: true, signedOut: true, round: ['2026-11-29', 'pm'] });
   await expect(card(box, 'rdg-2|fil-2')).toHaveAttribute('data-pr-state', 'shown');
   await expect(box.locator('[data-pr-item] button:not([data-tp-big])')).toHaveCount(0);
+  await expect(box.locator('[data-tp-why]')).toHaveText('Sign in with Google to approve photos. Sign in');
+  await expect(card(box, 'rdg-2|fil-2').locator('[data-tp-blocked]')).toHaveText('Sign in to approve');
+  expect(sent).toHaveLength(0);
+});
+
+test('saving switched off on this device: each photo says why it cannot be approved, and the top line points to Settings', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
+  await page.evaluate(() => { localStorage.setItem(SINK_OFF_KEY, '1'); prRedraw(); });
+  await expect(box.locator('[data-tp-why]')).toContainText('Saving is off on this device.');
+  await expect(box.locator('[data-tp-why] a[href="#/admin"]')).toHaveText('Settings');
+  await expect(card(box, 'rdg-1|fil-1').locator('[data-tp-blocked]')).toHaveText('Saving is off on this device');
+  await expect(card(box, 'rdg-1|fil-1').getByRole('button', { name: 'Approve' })).toHaveCount(0);
+});
+
+test('a Google account that is not an owner: the top line says only the owner can approve', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
+  await page.evaluate(() => { SINK_GOOGLE_NO = true; prRedraw(); });
+  await expect(box.locator('[data-tp-why]')).toHaveText('Only the owner\u2019s account can approve.');
+  await expect(card(box, 'rdg-1|fil-1').locator('[data-tp-blocked]')).toHaveText('Only the owner can approve');
+});
+
+test('Correct puts the cursor in Min and says what to do; typing over the numbers turns Approve into Save correction and back', async ({ page, guard }) => {
+  const { sent, box } = await setUp(page, guard, { round: ['2026-11-29', 'am'] });
+  const one = card(box, 'rdg-1|fil-1');
+  await one.getByRole('button', { name: 'Correct' }).click();
+  await expect(one.getByLabel('Min · bottom right')).toBeFocused();
+  await expect(one.locator('[data-pr-msg]')).toHaveText('Type what the photo shows, then Save correction.');
+  await one.getByLabel('Min · bottom right').fill('17.0');
+  await expect(one.locator('[data-pr-check]')).toHaveText('Save correction');
+  await one.getByLabel('Min · bottom right').fill('17.5');
+  await expect(one.locator('[data-pr-check]')).toHaveText('Approve');
   expect(sent).toHaveLength(0);
 });
 
@@ -189,7 +220,7 @@ test('@regression a photo whose reading was amended in The round shows on the re
   await expect(one).toHaveAttribute('data-pr-state', 'unchecked');
   await expect(one.getByLabel('Min · bottom right')).toHaveValue('17.6');
   await expect(box.locator('[data-pr-item$="|fil-1"]')).toHaveCount(1);
-  await one.getByRole('button', { name: 'Matches' }).click();
+  await one.getByRole('button', { name: 'Approve' }).click();
   await expect(card(box, 'rdg-1c|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent.map((b) => [b.action, b.fields.from_id, b.fields.role])).toEqual([['link_add', 'rdg-1c', 'evidence'], ['link_add', 'rdg-1c', 'evidence_checked']]);
 });
@@ -224,7 +255,7 @@ test('@regression a photo kept with a reading a correction removed shows under t
   await expect(one).toHaveAttribute('data-pr-state', 'unchecked');
   await expect(one.getByLabel('Min · bottom right')).toHaveValue('16.8');
   await expect(one.getByLabel('Max · top right')).toHaveValue('19.3');
-  await one.getByRole('button', { name: 'Matches' }).click();
+  await one.getByRole('button', { name: 'Approve' }).click();
   await expect(card(box, 'rdg-1b|fil-1')).toHaveAttribute('data-pr-state', 'checked');
   expect(sent.map((b) => [b.action, b.fields.from_id, b.fields.role, b.fields.to_id])).toEqual([['link_add', 'rdg-1b', 'evidence', 'fil-1'], ['link_add', 'rdg-1b', 'evidence_checked', 'fil-1']]);
   await expect(box.locator('[data-pr-item$="|fil-1"]')).toHaveCount(1);   // listed once, under the reading in force
