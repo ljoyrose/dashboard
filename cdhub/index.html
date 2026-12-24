@@ -6884,7 +6884,7 @@ function hubSpan(items){
 /* why a waiting photo is not sending now; '' when a send can be tried */
 function pqWhy(j){ if(PQ_SENDING[j.id]) return 'Sending\u2026'; if((j.awaits||[]).length) return 'Waiting for approval';
  if((j.rids||[]).length) return 'Waiting for its reading';
- if((j.fromTable||'area_reading')==='area_reading'&&!j.fromId){ try{ if(!pqSaved(j)) return 'Waiting for its reading'; }catch(e){ return 'Waiting for its reading'; } }
+ if((j.fromTable||'area_reading')==='area_reading'&&!j.fromId){ try{ if(!pqSaved(j)) return 'Type the reading to send it.'; }catch(e){ return 'Type the reading to send it.'; } }
  return j.err?'Not sent: '+j.err:''; }
 function hubPhotoRow(){ var q=pqLive(); if(!q.length) return '';
  var need=q.filter(function(j){ if(j.fromId||(j.fromTable||'area_reading')!=='area_reading') return false; try{ return !pqSaved(j); }catch(e){ return true; } }).length, n=q.length;

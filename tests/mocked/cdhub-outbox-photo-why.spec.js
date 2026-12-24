@@ -24,10 +24,10 @@ async function open(page, guard, state) {
 const why = (page) => page.locator('#hub-outbox [data-outbox-photo] [data-outbox-photo-why]');
 const sendNow = (page) => page.locator('#hub-outbox [data-outbox-photos-send]');
 
-test('a photo with no saved reading says Waiting for its reading, with no Send now @regression', async ({ page, guard }) => {
+test('a photo with no saved reading says Type the reading to send it, with no Send now @regression', async ({ page, guard }) => {
   const sent = await open(page, guard, {});
   await page.evaluate((f) => pqAdd({ area: 'ar-none', slot: 'pm', th: '', date: '2026-11-11', fromId: '', file: f }), FILE);
-  await expect(why(page)).toHaveText('Waiting for its reading');
+  await expect(why(page)).toHaveText('Type the reading to send it.');
   await expect(sendNow(page)).toHaveCount(0);
   await expect(page.locator('#hub-outbox [data-outbox-photo-open]')).toHaveCount(1);
   expect(sent.filter((b) => b.action.indexOf('file_add') === 0)).toHaveLength(0);
@@ -65,4 +65,10 @@ test('a photo whose send got no answer shows no reason and offers Send now @regr
   await page.evaluate((f) => pqAdd({ area: 'ar-x', slot: 'am', th: '', date: '2026-11-11', fromId: 'ar-1', file: f }), FILE);
   await expect(sendNow(page)).toHaveCount(1);
   await expect(why(page)).toHaveCount(0);
+});
+
+test('a photo whose reading is typed but its save still waits on the device says Waiting for its reading @regression', async ({ page, guard }) => {
+  await open(page, guard, {});
+  await page.evaluate((f) => { hubPut(HUB_BOX, [{ id: 'rq-wait', body: { table: 'area_reading', action: 'add', fields: {}, request_id: 'rq-wait' }, at: new Date().toISOString() }]); return pqAdd({ area: 'ar-x', slot: 'am', th: '', date: '2026-11-11', rids: ['rq-wait'], file: f }); }, FILE);
+  await expect(why(page)).toHaveText('Waiting for its reading');
 });
