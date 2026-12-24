@@ -1,6 +1,7 @@
 // Rules by topic (the owner 17 Nov 2026, option A): one foldable card per topic, short rows, source behind the (i), search and
 // "Not set only". Invented rows only.
 const { test, expect } = require('../support/test');
+const { compOpen } = require('../support/tabs');
 const { partsFor } = require('../support/lazy');
 
 test('Compliance rules come in topic groups; a group with gaps opens; search and Not set only filter the rows', async ({ page }) => {
@@ -17,6 +18,7 @@ test('Compliance rules come in topic groups; a group with gaps opens; search and
     ];
     go('compliance', false);
   });
+  await compOpen(page, 'compRules');
   const card = page.locator('#compRules');
   await expect(card.locator('[data-rule-group="breeding"] tr[data-rule="max_litters_per_dam"]')).toContainText('6');
   await expect(card.locator('[data-rule-group="space"] tr[data-rule="space.limited.adult.medium.3"]')).toContainText('3 medium adults, limited access');
@@ -54,6 +56,7 @@ test('rules B: the owner\'s BLD-rule_group rows set the groups, their order and 
     ];
     go('compliance', false);
   });
+  await compOpen(page, 'compRules');
   const card = page.locator('#compRules');
   const order = await card.locator('[data-rule-group]').evaluateAll((els) => els.map((e) => e.getAttribute('data-rule-group')));
   expect(order.slice(0, 2)).toEqual(['food', 'people']);
