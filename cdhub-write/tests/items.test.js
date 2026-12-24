@@ -140,3 +140,11 @@ test('list save: a check sent in a list keeps its form answers (22 Nov 2026)', (
   assert.equal(r.result.items[0].ok, true, JSON.stringify(r.result.items[0]));
   assert.deepEqual(recs(env, 'BLD-check_value.csv').map((v) => [v.field_key, v.value]), [['insulation', '19.99']]);
 });
+
+// The Undo of an item test's "not needed" (outcome needed) keeps that test's item; it must save.
+test('@regression an item test marked not needed can be undone with a needed row that keeps its item', () => {
+  const { env, kettle, pat } = setup();
+  const nn = ok(save(env, req(env, { code: env.codes.owner, table: 'check_log', fields: { check_type_id: pat, item_id: kettle, outcome: 'not_needed', happened_at: '2026-11-14T09:00:00Z', how_recorded: 'typed' } })));
+  const undo = save(env, req(env, { code: env.codes.owner, table: 'check_log', fields: { check_type_id: pat, item_id: kettle, outcome: 'needed', note_for_id: nn, happened_at: '2026-11-14T09:05:00Z', how_recorded: 'typed' } }));
+  assert.equal(undo.ok, true, JSON.stringify(undo));
+});
