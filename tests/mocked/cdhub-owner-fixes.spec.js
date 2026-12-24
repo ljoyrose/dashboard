@@ -22,7 +22,8 @@ test('Compliance and Data checks show mating, birth and litter dates as "2 Mar 2
     go('map', false);
     const checks = (document.getElementById('checksCard') || {}).innerText || '';
     go('compliance', false);
-    return checks + '\n' + document.getElementById('main').innerText;
+    const tabs = [...document.querySelectorAll('[data-ctab]')].map((b) => { b.click(); return document.getElementById('main').innerText; });   // every Compliance tab
+    return checks + '\n' + tabs.join('\n');
   });
   expect(text).toContain('15 Jan 2026');
   expect(text).toContain('2 Jan 2025');

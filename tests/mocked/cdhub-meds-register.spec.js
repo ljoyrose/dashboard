@@ -3,7 +3,7 @@
 const fs = require('fs');
 const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const R = require('../../cdhub/meds-register.js');
 const Done = require('../../cdhub/staff/lib/done-state.js');
 
@@ -211,6 +211,7 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await tabClick(page, '#nav button[data-go="compliance"]');
+    for (const id of ['compMeds']) await compOpen(page, id);   // its sections sit on Compliance tabs
     const card = page.locator('#compMeds');
     await expect(card.locator('details')).toHaveAttribute('open', '');   // Compliance folds start open
     const month = card.locator('#medsMonth');
@@ -255,6 +256,7 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await tabClick(page, '#nav button[data-go="compliance"]');
+    for (const id of ['compMeds']) await compOpen(page, id);   // its sections sit on Compliance tabs
     const card = page.locator('#compMeds');
     await card.locator('#medsMonth').selectOption('2026-02');
     const [dl] = await Promise.all([page.waitForEvent('download'), card.locator('#medsCsv').click()]);
@@ -270,6 +272,7 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await tabClick(page, '#nav button[data-go="compliance"]');
+    for (const id of ['compMeds']) await compOpen(page, id);   // its sections sit on Compliance tabs
     const card = page.locator('#compMeds');
     // April 2026 had no medicine: it is offered all the same
     await expect(card.locator('#medsMonth option[value="2026-04"]')).toHaveText('Apr 2026 (none)');
@@ -291,6 +294,7 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await tabClick(page, '#nav button[data-go="compliance"]');
+    await compOpen(page, 'compMeds');
     const now = offered('9999-99')[0];
     await expect(page.locator('#medsMonth option')).toHaveText([label(now, 0)]);
     await page.waitForFunction(() => !!window.BLDMedsRegister);   // fetched when Compliance opens
@@ -430,6 +434,7 @@ test('medicines register: Show lists the month on screen, a dog opens its card, 
   await page.goto('cdhub/');
   await signIn(page);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compMeds']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const card = page.locator('#compMeds');
   await card.locator('#medsMonth').selectOption('2026-02');
   await card.locator('#medsShow').click();
@@ -455,6 +460,7 @@ test('medicines print, CSV and the dog card leave off an authorship suffix', asy
   await page.goto('cdhub/');
   await signIn(page);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compMeds']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const card = page.locator('#compMeds');
   await card.locator('#medsMonth').selectOption('2026-02');
   await card.locator('#medsShow').click();
@@ -498,6 +504,7 @@ test('the month picker number equals the entries shown: a flea job counts, a rep
   await page.goto('cdhub/');
   await signIn(page);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compMeds']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const card = page.locator('#compMeds'), month = card.locator('#medsMonth');
   await expect(month.locator('option[value="2026-02"]')).toHaveText('Feb 2026 (3)');   // two doses and the flea job
   await expect(month.locator('option[value="2026-03"]')).toHaveText('Mar 2026 (2)');   // the Amend replaces dsp-4
