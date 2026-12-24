@@ -3368,8 +3368,16 @@
   "ref": 1634
  },
  {
-  "title": "with no signal, Compliance\\'s file comes from the copy kept at install; Table map\\'s and Associations\\' once they have been opened @regression",
-  "ref": 1634
+  "title": "with no signal, the three page files come from the copy kept on the device: Compliance\\'s from install, the two others from the warm-up @regression",
+  "ref": 1636
+ },
+ {
+  "title": "after one visit online, every CD Hub page opens with no signal @regression",
+  "ref": 1636
+ },
+ {
+  "title": "another hub never asks for CD Hub\\'s first-use files @regression",
+  "ref": 1636
  },
  {
   "title": "a waiting photo whose thermometer is named like its room shows the room code once @regression",
