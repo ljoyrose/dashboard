@@ -1,5 +1,5 @@
 // Compliance mock-up gaps (7 Nov 2026): requirements state, inspections, "What was true on". Invented rows only.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { londonDay: londonDayFromToday } = require('../support/london-day');
 
@@ -23,6 +23,7 @@ test.describe('CD Hub: Compliance requirements, inspections, as at', () => {
   test('no tables yet: each part says it is not set up', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compState', 'compInspections']) await compOpen(page, id);
     await expect(page.locator('#stateOff')).toBeVisible();
     await expect(page.locator('#inspOff')).toBeVisible();
   });
@@ -44,6 +45,7 @@ test.describe('CD Hub: Compliance requirements, inspections, as at', () => {
     put(guard.world, 'BLD-breeding_rule.csv', csv('id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by', ['b1,t,compliance.due_soon_days,30,2020-01-01,Pretend setting,,,']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compState']) await compOpen(page, id);   // its sections sit on Compliance tabs
     const st = (id) => page.locator(`#compState li[data-cred="${id}"]`);
     await expect(st('c-ok')).toHaveAttribute('data-state', 'ok');
     await expect(st('c-soon')).toHaveAttribute('data-state', 'soon');
@@ -68,6 +70,7 @@ test.describe('CD Hub: Compliance requirements, inspections, as at', () => {
     put(guard.world, 'BLD-inspection.csv', csv(INSP_H, ['i1,t,external,Pretend council,2026-03-01,Pretend passed,disclosable,', 'i2,t,internal,,2026-04-01,,private,']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compState']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await expect(page.locator('#inspExt li')).toHaveCount(1);
     await expect(page.locator('#inspExt li')).toContainText('Pretend council');
     await expect(page.locator('#inspInt li .pill')).toHaveText('Private');
@@ -80,6 +83,7 @@ test.describe('CD Hub: Compliance requirements, inspections, as at', () => {
     put(guard.world, 'BLD-breeding_rule.csv', csv('id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by', ['b1,t,compliance.due_soon_days,30,2020-01-01,Pretend setting,,,']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compState']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await expect(page.locator('#compState li[data-cred="c1"]')).toHaveAttribute('data-state', 'ok');
     await page.locator('#compAsAt').fill('2020-06-30');
     await page.locator('#compAsAt').dispatchEvent('change');
