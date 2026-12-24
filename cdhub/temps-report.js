@@ -212,9 +212,16 @@
     var monthSel = p.querySelector('#rpMonth');
     p.addEventListener('change', function () { monthSel.disabled = p.querySelector('input[name="rpPeriod"]:checked').value === 'year'; });
     p.querySelector('#rpClose').onclick = function () { p.hidden = true; };
-    p.querySelector('#rpGo').onclick = function () {
-      var o = choice();
+    p.querySelector('#rpGo').onclick = function (ready) {
+      var o = ready && ready.ready ? ready : choice();
       if (!o.summary && !o.table && !o.photos) { p.querySelector('#rpMsg').textContent = 'Tick at least one: summary calendars, room tables or photo evidence.'; return; }
+      if (window.historyYear && !o.ready) {   /* that year's readings are read first when another year is on screen */
+        var msg = p.querySelector('#rpMsg'), btn = this; btn.disabled = true; msg.textContent = 'Getting older readings\u2026';
+        window.historyYear(o.year).then(function (ok) { btn.disabled = false;
+          if (ok === false) { msg.textContent = 'Older readings could not be read. Try again.'; return; }
+          msg.textContent = 'In the print window choose "Save as PDF" to keep a copy.'; o.ready = true; btn.onclick.call(btn, o); });
+        return;
+      }
       rep.innerHTML = build(o);
       var go = function () { fit(rep); document.body.classList.add('rp-printing'); window.print(); };
       if (!o.photos || !window.evLoad || !rep.querySelector('[data-ev-photo]')) { go(); return; }

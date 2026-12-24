@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A staff photo removed while sending could still be linked and dropped | node test in cdhub/staff/lib/test/photo-outbox.test.mjs: Remove while a photo is sending: its link is not sent and it stays kept aside @regression |

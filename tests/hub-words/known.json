@@ -150,7 +150,6 @@
    "Breeding bitches in law",
    "Check this dog",
    "Choose a dog",
-   "Choose a dog first.",
    "Date Dog Medicine Dose Route",
    "Dog",
    "Dog not found.",
@@ -295,9 +294,6 @@
   "cdhub/staff/modules/moves.js": [
    "Dog",
    "Dog taken out",
-   "Now scan each dog card with your camera.",
-   "Point your phone camera at a room sign, then at each dog card.",
-   "Scan each dog card with your camera. Each scan saves one move.",
    "Where the dogs are"
   ],
   "cdhub/staff/modules/temperature/module.js": [
@@ -339,27 +335,6 @@
   "cdhub/checks/index.html": [
    "Daily checks are now on Jobs: one card per job, tap to tick it done."
   ],
-  "cdhub/health-check-ui.js": [
-   "The photo could not be kept on this phone; add it again once it is saved.",
-   "Waiting on this phone: it is sent when there is signal."
-  ],
-  "cdhub/index.html": [
-   "(keep this page open: the phone could not store it)",
-   ", and it is too big to keep on this phone, so nothing will be sent later. Try again.",
-   ". Kept on this phone.",
-   "Already kept on this phone and sending: nothing new to send.",
-   "Hold the phone a little further back.",
-   "Hold the phone straight on to the display.",
-   "Kept on this phone.",
-   "Kept on this phone: do not type again.",
-   "Not saved: the phone closed this page while the camera or photo picker was open, so the photo did not arrive. Try Upload and pick the photo, or set the camera to a lower resolution.",
-   "Not sent yet: sign in again (or enter your code). Kept on this phone: do not type it again.",
-   "Photo waiting to send. It is kept on this phone and sent when there is signal.",
-   "Tap present or not here to amend today",
-   "The save address is already on this phone: type your staff code and tap Use these.",
-   "held on this phone, not sent. Press Send now when ready.",
-   "kept on this phone:"
-  ],
   "cdhub/jobs-view.js": [
    "whole-site tap"
   ],
@@ -368,36 +343,21 @@
    "on this phone (they send when the signal is back)"
   ],
   "cdhub/staff/lib/bld-save.js": [
-   "No answer yet. It is kept on this phone and sent again by itself, so do not type it again.",
    "No answer, and this is too big to keep on the phone, so it was not saved. Try again when there is signal.",
-   "Not sent yet: saving is not on right now. Kept on this phone and sent by itself when it is, so do not type it again.",
-   "Not sent yet: sign in again (or enter your code). It is kept on this phone and goes by itself once you do, so do not type it again.",
    "Sign in again, then send this again: it is too big to keep on the phone."
   ],
   "cdhub/staff/lib/evidence-photo.js": [
    "This phone cannot use the camera here. Use Choose photo or PDF."
-  ],
-  "cdhub/staff/lib/outbox-line.js": [
-   "Kept on this phone: do not type again.",
-   "removed: kept aside on this phone, not sent."
-  ],
-  "cdhub/staff/lib/scan.js": [
-   "No camera found on this phone.",
-   "This phone cannot use the camera here."
   ],
   "cdhub/staff/lib/screens.js": [
    "Tap Moved for any"
   ],
   "cdhub/staff/modules/jobs/module.js": [
    "Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.",
-   "Kept on this phone",
    "kept on this phone. They send by themselves."
   ],
   "cdhub/staff/modules/jobs/photos.js": [
    "kept on this phone:"
-  ],
-  "cdhub/staff/modules/moves.js": [
-   "Point your phone camera at a room sign, then at each dog card."
   ],
   "cdhub/staff/modules/temperature/module.js": [
    "This phone cannot use the camera here. Type the numbers."

@@ -98,5 +98,5 @@ test('dog card: a second turn saved the same day is refused with a plain message
   await card.locator('[data-photo-open]').click();
   await card.locator('[data-turn="1"]').click();
   await card.locator('[data-turn-save]').click();
-  await expect(card.locator('[data-photo-msg]')).toHaveText('Already turned today. Try again tomorrow.');
+  await expect(card.locator('[data-photo-msg]')).toHaveText('Not turned: already turned today. Try again tomorrow.');
 });

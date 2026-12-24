@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A reading saved while its picture was still being read left an Add photo offer for a second photo | "@regression a reading saved while its picture is still being read leaves no second Add photo offer" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |

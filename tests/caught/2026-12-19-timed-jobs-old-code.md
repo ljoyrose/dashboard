@@ -1,1 +1,0 @@
-| 19 Dec 2026 | Live on 1.5.100 and 1.5.101: the hourly file check kept running the code it was created with after each publish (old 55-minute skip), until the owner switched it off and on | after a publish each timed job that was on has exactly one trigger, and it is a new one (cdhub-write/tests/trigger-refresh.test.js) |
