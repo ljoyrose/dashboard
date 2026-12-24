@@ -3414,5 +3414,9 @@
  {
   "title": "a late store failure changes only its own Done line, its kept copy too, and turns it to a warning @regression",
   "ref": 1578
+ },
+ {
+  "title": "a kept entry answered already in the records says so on its line, not Not sent yet @regression",
+  "ref": 1637
  }
 ]
