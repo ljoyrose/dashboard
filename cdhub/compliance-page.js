@@ -78,16 +78,8 @@ function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
-function compPhotosHtml(){
- var P=window.BLDPhotoReview; if(!P) return '';
- var list=P.items(prOpts()), su=P.setUp(T['BLD-breeding_rule.csv'],todayISO()), owner=!!sinkGoogle()&&su.ready, n=list.filter(function(x){ return x.state==='unchecked'||x.state==='checked'; }).length;
- return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),'<p class="mut help">An inspector sees a photo only after you approve it.</p>'
-  +(su.ready?'':'<p id="prSetup">Photo checks are off. <a href="#/admin">Turn them on in Settings</a>.</p>')
-  +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut" data-pr-empty>No photos yet. <a class="cb" href="#/round">Open The round</a></p>'));
-}
-/* Checks register: print or CSV of one month's check records for an inspector. Read only.
-   checks-register.js is fetched when Compliance opens (not on first load). Every month from the first record to this one
-   is offered, a month with none too, so its nil record can be printed. Printing is inside this page, as Temperatures. */
+function compPhotosHtml(){ if(!window.BLDPhotoReview||!window.BLDTempPhotos) return ''; var c=tpCtx(), n=c.items.filter(function(x){ return x.state==='unchecked'; }).length;
+ return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),BLDTempPhotos.html(c)); }
 function compChecksRegHtml(){
  var jobs=compJobsV();
  var rows=jobs.logs.filter(function(r){ return !(r.outcome==='note'&&r.note_for_id); }), ms={}, now=todayISO().slice(0,7);
