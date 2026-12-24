@@ -42,8 +42,10 @@ async function open(page, guard) {
   await btn.click();
   return { area, box: page.locator(`[data-round-read^="${area}|am"]`) };
 }
-/* the reader reads nothing on the whole photo, so the drawn box is the only way in */
+/* the reader reads nothing on the whole photo, so the drawn box is the only way in; with no worker file the page thread
+   reads, so the stand-in below is the reader used */
 async function noAutoRead(page) {
+  await page.route('**/read-worker.js', (route) => route.fulfill({ status: 404, body: '' }));
   await page.evaluate(async () => {
     const t = await roundReadTools(), real = t.R.readThermoGray;
     window.__autoOff = true;
@@ -107,5 +109,40 @@ test.describe('on a 390 px touch screen', () => {
     await expect(box.locator('[data-rread-boxmsg]')).toHaveText('Not read. Type min and max.', { timeout: 15000 });
     await expect(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`)).toHaveValue('');
     await expect(read).toBeEnabled();
+  });
+});
+
+test('the photo reader runs in a worker, so the page is not held while a photo is read @regression', async ({ page, guard }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => { const P = Worker.prototype.postMessage; window.__posts = 0; Worker.prototype.postMessage = function () { window.__posts++; return P.apply(this, arguments); }; });
+  const { area, box } = await open(page, guard);
+  await page.evaluate(() => roundReadTools().then((t) => { window.__mainReads = 0; const real = t.R.readThermoGray; t.R.readThermoGray = function () { window.__mainReads++; return real.apply(this, arguments); }; }));
+  const pic = await roomPicture(0.62, 0.4, 0.2);
+  await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'room.bmp', mimeType: 'image/bmp', buffer: pic.buf });
+  await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 14.2, max 21.4.', { timeout: 30000 });
+  await expect(page.locator(`.tmax[data-area="${area}"][data-slot="am"]`)).toHaveValue('21.4');
+  expect(await page.evaluate(() => [window.__posts > 0, window.__mainReads])).toEqual([true, 0]);   // read in the worker, never on the page
+});
+
+test.describe('while the photo is still being read', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('Select the display is offered at once, and a box read during the search fills min and max; the search then changes nothing @regression', async ({ page, guard }) => {
+    test.setTimeout(90_000);
+    // a slow worker: each read answers after 1.5 s, so the search is still going when the box is drawn
+    await page.route('**/read-worker.js', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body:
+      "self.importScripts('reader.js'); self.onmessage = function (e) { var m = e.data; setTimeout(function () { self.postMessage({ id: m.id, r: self.BLDTempReader.readThermoGray(m.gray, m.W, m.H) }); }, 1500); };" }));
+    const { area, box } = await open(page, guard);
+    const pic = await roomPicture(0.4, 0.55, 0.3);
+    await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'room.bmp', mimeType: 'image/bmp', buffer: pic.buf });
+    const msg = box.locator('[data-rread-msg]');
+    await expect(msg).toContainText('Reading the photo');
+    await msg.getByRole('button', { name: 'Select the display' }).click();
+    await drawBox(page, box, pic.box);
+    await box.getByRole('button', { name: 'Read', exact: true }).click();
+    await expect(msg).toContainText('Photo read min 14.2, max 21.4. Check them against the photo.', { timeout: 30000 });
+    await expect(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`)).toHaveValue('14.2');
+    await page.waitForTimeout(4000);   // the search's later answers come and go
+    await expect(msg).toContainText('Photo read min 14.2, max 21.4. Check them against the photo.');
+    await expect(msg.getByRole('button', { name: 'Save' })).toHaveCount(1);
   });
 });
