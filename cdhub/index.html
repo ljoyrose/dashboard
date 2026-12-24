@@ -1404,7 +1404,8 @@ function onCdError(e){ var t=(e&&e.type)||'';
 var RENEW_FAIL_KEY='cdhub.renew.fail';
 function renewFailNote(why){ try{ localStorage.setItem(RENEW_FAIL_KEY,JSON.stringify({at:new Date().toISOString(),why:String(why||''),app:!!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)})); }catch(e){} }
 function renewFailText(){ var r; try{ r=JSON.parse(localStorage.getItem(RENEW_FAIL_KEY)||'null'); }catch(e){ r=null; } if(!r||!r.at) return '';
- return 'Quiet sign-in renewal failed at '+hhmmOf(r.at)+': '+(r.why||'no reason given')+' ('+(r.app?'installed app':'browser tab')+').'; }
+ var t=''; try{ t=new Intl.DateTimeFormat('en-US',{timeZone:'Europe/London',hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(r.at)); }catch(e){}
+ return 'Quiet sign-in renewal failed at '+t+': '+(r.why||'no reason given')+' ('+(r.app?'installed app':'browser tab')+').'; }
 function onCdSilentFail(hadExpired,why){
  renewFailNote(why);
   if(hubRenewing){ hubRenewing=false; hubBoxDraw(); if(TOKEN&&Date.now()>=TOKEN_EXP) hubLockSignedOut(); return; }   /* before the hour is up the screen stays; once it is up, nothing shows (2 Dec 2026) */
