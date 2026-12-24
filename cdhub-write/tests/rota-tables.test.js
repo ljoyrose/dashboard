@@ -342,7 +342,7 @@ test('Add read rules twice: the second run adds nothing, writes nothing and make
   const r = env.ctx.ui_rotaReadRules();
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.result.added, 0);
-  assert.equal(r.result.message, 'Read rules already in place.');
+  assert.equal(r.result.message, 'Staff can already see the rota.');
   assert.equal(visText(env), once);
   assert.equal(env.copies.length, copies);
 });

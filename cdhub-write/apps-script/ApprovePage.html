@@ -470,9 +470,9 @@
       });
     }).ui_tableFields();
   }
-  /* Add read rules: on the Staff rota row, adds the read rules the rota needs to Who sees what. */
+  /* Let staff see the rota: on the Staff rota row, adds the read rules the rota needs to Who sees what. */
   function swRotaRules(){
-    swAction('TABLE_ON_duty_assignment', 'Add read rules', function(btn, m, done){
+    swAction('TABLE_ON_duty_assignment', 'Let staff see the rota', function(btn, m, done){
       m.textContent='Adding\u2026';
       google.script.run.withSuccessHandler(function(x){
         if(!x || !x.ok){ m.textContent=(x&&x.message)||'Not added. Try again.'; done(); return; }

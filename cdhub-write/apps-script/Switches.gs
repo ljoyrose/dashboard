@@ -466,7 +466,7 @@ function rotaReadRules_(now) {
 }
 /** The owner page words for one run. */
 function rotaReadMessage_(n, managers, settings) {
-  var parts = [n ? n + (n === 1 ? ' read rule added.' : ' read rules added.') : 'Read rules already in place.'];
+  var parts = [n ? n + (n === 1 ? ' read rule added.' : ' read rules added.') : 'Staff can already see the rota.'];
   if (!managers) parts.push('No rota managers set.');
   if (settings === 'added') parts.push('Staff settings now include the rota.');
   else if (settings === 'left') parts.push('Staff settings rule not changed.');
