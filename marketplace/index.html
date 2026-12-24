@@ -274,11 +274,13 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     cost: { name: 'What did it cost?', what: 'Profit stays unknown until the cost is known. Type what you paid for one. Changes only your list, never eBay or Vinted.' },
     idea: { name: 'Ideas', what: 'Items you might sell. Add one; the investigator fills it in.' },
     switch: { name: 'eBay account type', quiet: true, what: 'Fees and profit as a private and as a business seller.' },
-    suppliers: { name: 'Supplier details', quiet: true, what: 'Contacts, terms and the order list per supplier.' }
+    suppliers: { name: 'Supplier details', quiet: true, what: 'Contacts, terms and the order list per supplier.' },
+    // Engine v11.13: a second seller's eBay account, read only. Cards carry detail.owner (the people chips filter them) and no buttons.
+    seller: { name: 'Other seller eBay', quiet: true, readonly: true, what: 'Read only. Change these in that seller\u2019s own eBay; the hub never changes that account.' }
   };
-  var ORDER = ['remove', 'message', 'post', 'go', 'vinted', 'check', 'cost', 'receipt', 'newprod', 'offer', 'supplier', 'learn', 'job', 'vat', 'restock', 'temu'];
+  var ORDER = ['remove', 'message', 'post', 'go', 'vinted', 'check', 'cost', 'receipt', 'newprod', 'offer', 'supplier', 'learn', 'job', 'vat', 'restock', 'temu', 'seller'];
   // V2 tabs: each groups engine sections. Old links (#/remove, #/check, #/numbers ...) still open and light up their tab.
-  var TABS = { do: ['remove', 'post', 'vinted', 'job'], decide: ['go', 'check', 'cost', 'offer', 'receipt', 'supplier', 'learn', 'vat'], newstock: ['newprod', 'idea'], reply: ['message'], insights: ['restock', 'temu'] };   // engine v11.10: New product? cards have their own tab
+  var TABS = { do: ['remove', 'post', 'vinted', 'job'], decide: ['go', 'check', 'cost', 'offer', 'receipt', 'supplier', 'learn', 'vat'], newstock: ['newprod', 'idea'], reply: ['message'], insights: ['restock', 'temu', 'seller'] };   // engine v11.10: New product? cards have their own tab
   var TAB_OF = { sold: 'insights', numbers: 'insights', round: 'insights', stock: 'insights', suppliers: 'insights', ideas: 'newstock', idea: 'newstock' }; Object.keys(TABS).forEach(function (t) { TABS[t].forEach(function (s) { TAB_OF[s] = t; }); });
   var PEOPLE = ['All', 'Lisa', 'CY', 'G', 'H', 'CN'];   // a card with no owner is Lisa's
   var viewArg = '', token = null, me = '', rows = [], view = 'me', open = {}, round = {}, showAll = false, pack = null, sheet = false, stockFilter = 'all', postOnly = false;
@@ -530,14 +532,17 @@ html.dash-locked header .btn:hover {background:var(--hov)}
   function itemCard(r, opts) {
     var d = detail(r), s = SECTIONS[r.section] || {}, red = r.section === 'remove' || d.red, isPair = r.section === 'check' && /^LINK\|/.test(r.key);
     var isRefund = r.section === 'check' && d.kind === 'refund_reason';
+    var ro = r.section === 'post' && d.readonly === true;   // v11.13: another seller's order: no label, QR or tracking steps here; Posted only clears the card
     var nx = opts && opts.next;
-    var h = '<div class="card ' + (red ? 'acc2 house-lbar' : 'acc4') + (nx ? ' next' : '') + '">' + (nx ? '<p class="nextlab"><i class="ti ti-arrow-right" aria-hidden="true"></i>Next</p>' : '') + (r.section === 'post' ? courierBand(r, d) : '') + (opts && opts.head ? '<h2>' + esc(s.name) + '</h2>' : '') +
+    var h = '<div class="card ' + (red ? 'acc2 house-lbar' : 'acc4') + (nx ? ' next' : '') + '">' + (nx ? '<p class="nextlab"><i class="ti ti-arrow-right" aria-hidden="true"></i>Next</p>' : '') + (r.section === 'post' && !ro ? courierBand(r, d) : '') + (opts && opts.head ? '<h2>' + esc(s.name) + '</h2>' : '') +
       '<div class="item">' + (isPair ? '' : thumb(d.photo, r.category)) + '<div class="t">' + nameLine(r, d) + '<div class="ttl">' + esc(r.title) + '</div><div class="m">' + esc([d.price, d.shelf ? 'shelf ' + d.shelf : '', /^unknown$/i.test(d.courier || '') ? '' : d.courier].filter(Boolean).join(' · ')) + '</div>' + (r.section === 'post' && /^PO\|/.test(r.key) ? orderLine(r, d) : '') +
-      postLine(d) + (d.post_by && r.section !== 'post' ? '<div class="m">' + datePill(d) + '</div>' : '') + (d.label_expiry ? '<div class="m">Label valid until ' + esc(d.label_expiry) + '</div>' : '') + (isRefund ? refundLine(r, d) : d.sold ? '<div class="m red">' + esc(d.sold) + '</div>' : '') + stamp(r, d) + '</div></div>' +
-      (isPair ? pair(r, d) : '') + (r.section === 'post' ? postGuide(r, d) : '') + (d.why && d.kind !== 'which_parcel' ? '<p class="what">' + esc(d.why) + '</p>' : '') + (d.quote ? '<p class="hint">It says: \u201c' + esc(d.quote) + '\u201d</p>' : '') + (Array.isArray(d.steps) && d.steps.length ? '<ol class="steps">' + d.steps.map(function (s) { return '<li>' + esc(String(s).replace(/^\d+\.\s*/, '')) + '</li>'; }).join('') + '</ol>' : '');
+      postLine(d) + (d.post_by && r.section !== 'post' ? '<div class="m">' + datePill(d) + '</div>' : '') + (d.label_expiry && !ro ? '<div class="m">Label valid until ' + esc(d.label_expiry) + '</div>' : '') + (isRefund ? refundLine(r, d) : d.sold ? '<div class="m red">' + esc(d.sold) + '</div>' : '') + stamp(r, d) + '</div></div>' +
+      (isPair ? pair(r, d) : '') + (r.section === 'post' && !ro ? postGuide(r, d) : '') + (ro ? '<p class="hint" data-readonly>Read only: posted from that seller\u2019s own eBay. Posted here only clears this card.</p>' : '') + (d.why && d.kind !== 'which_parcel' ? '<p class="what">' + esc(d.why) + '</p>' : '') + (d.quote ? '<p class="hint">It says: \u201c' + esc(d.quote) + '\u201d</p>' : '') + (Array.isArray(d.steps) && d.steps.length ? '<ol class="steps">' + d.steps.map(function (s) { return '<li>' + esc(String(s).replace(/^\d+\.\s*/, '')) + '</li>'; }).join('') + '</ol>' : '');
     if (r.answer) return h + sentLine(r) + '</div>';
+    if (s.readonly) return h + '</div>';   // a read-only section has no buttons at all
     var acts = [];
-    if (r.section === 'remove') { if (d.url) acts.push('<a class="btn" href="' + esc(d.url) + '" target="_blank" rel="noopener">Open on ' + esc(d.platform || 'the site') + '</a>'); acts.push('<button class="btn main yes" type="button" data-ans="' + esc(r.key) + '" data-v="Done">Done</button>'); }
+    if (ro) acts.push('<button class="btn main yes big" type="button" data-ans="' + esc(r.key) + '" data-v="Posted">Posted</button>');
+    else if (r.section === 'remove') { if (d.url) acts.push('<a class="btn" href="' + esc(d.url) + '" target="_blank" rel="noopener">Open on ' + esc(d.platform || 'the site') + '</a>'); acts.push('<button class="btn main yes" type="button" data-ans="' + esc(r.key) + '" data-v="Done">Done</button>'); }
     else if (r.section === 'message') { if (d.url) acts.push('<a class="btn" href="' + esc(d.url) + '" target="_blank" rel="noopener">Open messages</a>'); acts.push('<button class="btn main yes" type="button" data-ans="' + esc(r.key) + '" data-v="Done">Done</button>'); }
     else if (r.section === 'post' && d.kind === 'which_parcel') acts.push('<button class="btn main yes" type="button" data-ans="' + esc(r.key) + '" data-v="Done">Sorted it</button>');
     else if (r.section === 'post') {
@@ -923,10 +928,12 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     if (!list.length) { return '<p class="needs">Packing</p>' + emptyCard('All packed', '', '<button class="btn main big" type="button" data-action="stoppack">Back to Do now</button>'); }
     var i = Math.min(pack.i, list.length - 1), r = list[i], d = detail(r);
     var h = '<div class="packbar"><span>Packing · ' + (i + 1) + ' of ' + list.length + '</span><button class="btn" type="button" data-action="stoppack">Stop</button></div>';
-    h += '<div class="card acc4">' + courierBand(r, d) + '<div class="item">' + thumb(d.photo, r.category) + '<div class="t"><span class="parcel">#' + esc(r._no) + '</span><div class="ttl">' + esc(r.title) + '</div><div class="m">' + esc([owner(r), d.platform ? 'sold on ' + d.platform : ''].filter(Boolean).join(' · ')) + '</div>' + orderLine(r, d) + '<p class="what"><b>Next: ' + esc(nextStep(d)) + '</b></p></div></div>';
+    var ro = d.readonly === true;   // v11.13: another seller's order: no drop-off code, QR or Found; Posted only clears it
+    h += '<div class="card acc4">' + (ro ? '' : courierBand(r, d)) + '<div class="item">' + thumb(d.photo, r.category) + '<div class="t"><span class="parcel">#' + esc(r._no) + '</span><div class="ttl">' + esc(r.title) + '</div><div class="m">' + esc([owner(r), d.platform ? 'sold on ' + d.platform : ''].filter(Boolean).join(' · ')) + '</div>' + orderLine(r, d) + (ro ? (d.why ? '<p class="what">' + esc(d.why) + '</p>' : '') + '<p class="hint" data-readonly>Read only: posted from that seller\u2019s own eBay. Posted here only clears this card.</p>' : '<p class="what"><b>Next: ' + esc(nextStep(d)) + '</b></p>') + '</div></div>';
     h += '<div class="facts"><div class="fact"><span class="k">Shelf</span><span class="v">' + esc(d.shelf || '?') + '</span></div><div class="fact"><span class="k">Courier</span><span class="v">' + esc(d.courier || '?') + '</span></div><div class="fact"><span class="k">Post by</span><span class="v' + (d.red ? ' red' : '') + '">' + esc(d.post_by || '?') + '</span></div></div>';
-    if (d.found && d.qr) h += '<div class="dropcode"><span class="hint">Write #' + esc(r._no) + ' on the parcel. Drop-off code:</span><span class="code">' + esc(d.qr) + '</span></div>';
+    if (d.found && d.qr && !ro) h += '<div class="dropcode"><span class="hint">Write #' + esc(r._no) + ' on the parcel. Drop-off code:</span><span class="code">' + esc(d.qr) + '</span></div>';
     if (r.answer) h += sentLine(r);
+    else if (ro) h += '<button class="btn main yes big" type="button" data-ans="' + esc(r.key) + '" data-v="Posted">Posted</button>';
     else if (!d.found) h += '<button class="btn main big" type="button" data-ans="' + esc(r.key) + '" data-v="Found">Found it</button>';
     else { if (d.qr) h += '<button class="btn" type="button" data-qr="' + esc(r.key) + '">Show QR</button>'; else if (d.qr_missing) h += '<span class="why red">QR not found</span>';
       h += pidCheck(r, d) + '<button class="btn main yes big" type="button" data-ans="' + esc(r.key) + '" data-v="Posted">Posted</button>'; }
@@ -954,8 +961,8 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     var sp = rows.filter(function (r) { return r.section === 'suppliers' && !r.applied_at; });
     if (sp.length) h += '<div class="acts"><a class="btn main" href="#/suppliers">Suppliers (' + sp.length + ')</a></div>';
     h += pageNumbers();
-    ['restock', 'temu'].forEach(function (s) { var l = byCat(rows.filter(function (r) { return r.section === s && !r.applied_at && shown(r); }));
-      if (l.length) h += '<p class="grp">' + esc(SECTIONS[s].name) + ' · ' + l.length + '</p>' + l.map(function (r) { return itemCard(r); }).join(''); });
+    TABS.insights.forEach(function (s) { var l = byCat(rows.filter(function (r) { return r.section === s && !r.applied_at && shown(r); }));
+      if (l.length) h += '<p class="grp">' + esc(SECTIONS[s].name) + ' · ' + l.length + '</p>' + (SECTIONS[s].readonly ? '<p class="hint" data-readonly>' + esc(SECTIONS[s].what) + '</p>' : '') + l.map(function (r) { return itemCard(r); }).join(''); });
     return h + '<div class="acts"><a class="btn" href="#/round">Stock round</a></div>';
   }
   function pageList(sec) {
