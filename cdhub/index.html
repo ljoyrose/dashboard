@@ -5825,7 +5825,6 @@ document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
  var at=f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')), row=at&&at.closest('.tmp');
  if(f.slot) card.classList.add('rfocus');   /* opened from a temperature gap: that room's card outlined until the next draw */
- /* Open: the slot's row */
  card.scrollIntoView({block:'start'}); if(row){ row.scrollIntoView({block:'nearest'}); row.setAttribute('data-round-here',''); setTimeout(function(){ row.removeAttribute('data-round-here'); },3000); }
  var el=f.what==='add'?card.querySelector('.radd'):at||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
@@ -7546,7 +7545,7 @@ function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(func
 function pqPut(j){ return pqTx('readwrite',function(st){ st.put(j); }).then(function(){ j.mem=false; },function(){ j.mem=true; }); }
 function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catch(function(){}); }
 function pqCurrent(id){ var rows=T['BLD-area_reading.csv']||[], seen={}, n; while(id&&!seen[id]){ seen[id]=1; n=rows.filter(function(r){ return r.corrects_id===id; }).pop(); if(!n) break; id=n.id; } return id; }
-function pqFor(area,slot,th,date){ var one=roundThermos(area,date).length<2;   /* th only tells two apart */
+function pqFor(area,slot,th,date){ var one=roundThermos(area,date).length<2;
  return PQ.filter(function(j){ return !j.aside&&(j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(one||(j.th||'')===(th||''))&&j.date===date; })[0]||null; }
 function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold&&!j.aside; }):[]; }
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
@@ -7574,7 +7573,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; pqDrop(j)&&i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
    else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
    else if(!j.fromId){ var sv=pqSaved(j); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
-   if(!j.ids&&j.fromId){ var cur=pqCurrent(j.fromId); if(cur!==j.fromId){ j.fromId=cur; await pqPut(j); } }   /* the reading in force */
+   if(!j.ids&&j.fromId){ var cur=pqCurrent(j.fromId); if(cur!==j.fromId){ j.fromId=cur; await pqPut(j); } }
    PQ_SENDING[j.id]=1; pqRedraw(j);
    /* ONE CALL when the script is 1.5.93+; else the two calls below */
    if(!SW.ver)await sinkSwitches(),SW.err=!1;var tos0=(j.ids?j.ids:[j.fromId]).filter(function(x){ return (j.linked||[]).indexOf(x)<0; });
@@ -7667,7 +7666,7 @@ function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).le
    to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
 function roundProof(area,slot,th,date,photo,keepBox){
  var saved=roundSlotSaved(area,slot,th,date), old=pqFor(area,slot,th,date);
- if(old&&(old.th||'')!==(th||'')) old=null;   /* another thermometer's photo is never replaced, even once the room needs one */
+ if(old&&(old.th||'')!==(th||'')) old=null;   /* only its own thermometer's */
  if(old&&old.linking){ old.aside=new Date().toISOString(); old.why='replaced'; pqPut(old); old=null; }   /* link on its way: aside, not lost */
  else if(old&&!(old.linked&&old.linked.length)) pqDrop(old); else old=null;   /* 17 Dec 2026: a newer picture replaces the one still waiting, never a second (stored first, then the old one deleted) */
  if(keepBox){ var of=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(of) of.remove(); } else roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
@@ -7700,7 +7699,6 @@ document.addEventListener('click',function(ev){
  var sk=box.querySelector('[data-rread-skip]'); if(sk) sk.addEventListener('click',function(){ box.remove(); });
  row.parentNode.insertBefore(box,roundBoxAt(row,slot));
 });
-/* slot named; am above pm */
 function roundBoxName(area,slot){ var ar=(CD.allAreas||[]).filter(function(x){ return x.id===area; })[0]; return slot.toUpperCase()+(ar?' \u00b7 '+ar.code:''); }
 function roundBoxAt(row,slot){ var at=row.nextSibling; while(slot==='pm'&&at&&at.hasAttribute&&(at.hasAttribute('data-round-read')||at.hasAttribute('data-round-photo'))) at=at.nextSibling; return at; }
 document.addEventListener('change',function(ev){
@@ -8818,8 +8816,7 @@ function evBack(){ var t='|'+todayLondon(); PQ.forEach(function(j){ if(!j.hold||
 function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PICK[id]||[]).length) return false;
  evSay(id,'Add a photo first: this job needs one.'); return true; }
 /* After a Done save: ids = rows saved now, rids = saves kept here. Photos go to the photo outbox; returns words for the line. */
-/* each Done line ends in its own invisible mark, so a late store failure rewrites that line only, on screen and in the
-   copies a redraw uses (dog card, Compliance); the line turns from good to warn */
+/* a late store failure turns its own Done line (marked) to the warning */
 var EV_T={}, EV_N=0;
 function evRe(a,b){ for(var w=document.createTreeWalker(document.body,4),n;(n=w.nextNode());) if(n.nodeValue.indexOf(a)>=0){ n.nodeValue=n.nodeValue.replace(a,b); var m=n.parentNode&&n.parentNode.closest('.msg'); if(m) m.classList.replace('good','warn'); }
  Object.keys(DDUE_MSG).forEach(function(k){ var x=DDUE_MSG[k]; if(x&&x.text) x.text=x.text.replace(a,b); });
@@ -8834,7 +8831,7 @@ function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]
  var bad=w+' waiting to send (keep this page open: this device could not store '+(one?'it':'them')+').';
  if(js.some(function(j){ return j.mem; })) return bad;
  if(js.some(function(j){ return j.mem==null; })){ var t=120; way+=(++EV_N).toString(2).replace(/0/g,'\u200b').replace(/1/g,'\u2060'); clearTimeout(EV_T[id]); EV_T[id]=setTimeout(function k(){ if(js.some(function(j){ return j.mem; })) return evRe(way,bad);
-  if(--t&&js.some(function(j){ return j.mem==null; })) EV_T[id]=setTimeout(k,500); },500); return way; }   /* late fail warns; one loop per line */
+  if(--t&&js.some(function(j){ return j.mem==null; })) EV_T[id]=setTimeout(k,500); },500); return way; }
  if(awaits.length&&!ids.length&&!rids.length) return w+' kept on this device: '+(one?'it joins':'they join')+' the record once the owner approves it.';
  return rids.length?w+' kept on this device: '+(one?'it goes':'they go')+' with the save.':way; }
 document.addEventListener('change',function(e){ var t=e.target; if(!(t&&t.matches&&t.matches('input[data-ev-file]'))) return;
