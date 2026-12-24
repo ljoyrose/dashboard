@@ -3258,5 +3258,57 @@
  {
   "title": "a new version reuses an unchanged kept file (ETag 304) and keeps a changed one @regression",
   "ref": 1590
+ },
+ {
+  "title": "Remove selected: only confirmed removals are counted; a refused photo comes back, named, after a redraw @regression @live",
+  "ref": 1593
+ },
+ {
+  "title": "photo editor Remove: a refused removal never says Photo removed, and the photo stays @regression",
+  "ref": 1593
+ },
+ {
+  "title": "gallery Remove of the card photo: a refused card change is never reported as removed @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected with the card photo: a refused card change stops there and is named in the message @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected with no signal: the card photo change waits in line behind the removal @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected with no signal: a card link end later refused never clears the card photo @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected of every photo: a redraw while it saves does not keep the emptied box once all is done @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected of every photo: an emptied box with an answer not done stays until closed, then goes @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected: a card change only waiting to send is said, never just Removed @regression",
+  "ref": 1593
+ },
+ {
+  "title": "gallery Remove of the last photo: the card answer still shows in Photos @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected: a waiting card step holds the card change, said as waiting and never sent early @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected: a card link already ended counts as done and the card photo is cleared @regression",
+  "ref": 1593
+ },
+ {
+  "title": "Remove selected of every photo: a dog card redraw before the answer keeps the Photos box for it @regression",
+  "ref": 1593
  }
 ]
