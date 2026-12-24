@@ -555,6 +555,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
 .fgrp .key{margin:0}
 .tmp{display:grid;grid-template-columns:auto repeat(2,minmax(0,160px)) minmax(0,1fr);gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
 .tmp .sl{font-size:var(--fs-small);color:var(--muted);font-weight:600}
+.tmp[data-round-here]{outline:2px solid var(--ink);outline-offset:4px}
 /* Reading boxes left-aligned everywhere for consistency. */
 .tmp input{width:100%;text-align:left;padding:0 10px;font-variant-numeric:tabular-nums}
 .tmp input.bad{border-color:var(--ljr-2);background:var(--ljr-2-tint)}
@@ -1015,7 +1016,7 @@ var LAZY={
  soc:{src:['soc-plan.js','soc-page.js'],ready:function(){return typeof BLDSocPlan!=='undefined'&&typeof pageSoc==='function';},files:[]},
  socif:{src:['soc-plan.js','soc-page.js'],ready:function(){return LAZY.soc.ready()||!socWanted();},files:[]},
  fv:{src:['file-view.js'],ready:function(){return typeof BLDFileView!=='undefined';},files:[]},   /* a kept file shown over the page (20 Dec 2026) */
- pr:{src:['photo-review.js'],ready:function(){return typeof BLDPhotoReview!=='undefined';},files:[]},   /* Temperature photos: loads with Compliance (17 Dec 2026) */
+ pr:{src:['photo-review.js','temp-photos.js'],ready:function(){return typeof BLDPhotoReview!=='undefined'&&typeof BLDTempPhotos!=='undefined';},files:[]},   /* Temperature photos: gate rules and its screen, loaded with Compliance */
  dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  walk:{src:['area-walk.js'],ready:function(){ if(typeof BLDAreaWalk==='undefined') return false; BLDAreaWalk.style(); return true; },files:[]},   /* Areas: dog rows with size and chip (area walk, 20 Dec 2026) */
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
@@ -1919,8 +1920,6 @@ function _breeders(){
 }
 function hasSired(id){ _breeders(); return !!(id&&_SIRE[id]); }
 function hasWhelped(id){ _breeders(); return !!(id&&_DAM[id]); }
-function siredCount(id){ _breeders(); return (id&&_SIRE[id])||0; }
-function whelpedCount(id){ _breeders(); return (id&&_DAM[id])||0; }
 function statusOf(d){
  var w=d.classification||'';
 
@@ -2457,7 +2456,6 @@ document.addEventListener('toggle',function(ev){
 },true);
 var DDUE_MSG={};   /* dog id -> {key, label, text}: the last save's line, kept across the redraw */
 function ddueType(key){ var list=BLDDue.jobsInForce(jobsV().types,todayISO()); for(var i=0;i<list.length;i++) if(list[i].type_key===key) return list[i]; return null; }
-function ddueYes(x){ return String(x).toLowerCase()==='true'; }
 function ddueRedraw(dog){ ddayRedraw(dog); }   /* Done redraws the whole jobs section */
 async function ddueDone(btn){
  var key=btn.getAttribute('data-ddue-done'), box=btn.closest('[data-k="due"]'), dog=box&&box.getAttribute('data-dog'), row=btn.closest('[data-ddue]'); if(!dog||!row) return;
@@ -3815,7 +3813,6 @@ var dogShown=300, unplacedShown=40, DOGFOCUS='', AREAFOCUS='', MEDDOG='', DOGQ='
 /* one size band to its colour key (small, medium, large) */
 var SIZE_WORD={small:'Small',medium:'Medium',large:'Large'};   /* only when the owner has no size_label.* rows */
 /* the one place size is worked out: the dog's latest weight against the owner's cut-off rows. Run again after a new weight. */
-function sizeOverrideOf(d){ return BLDCapacity.sizeOverride(T['BLD-breeding_rule.csv']||[], d.id, todayISO()); }
 /* size: the one shared rule (staff/lib/capacity.js sizeForDog), also used by the print cards: override, latest weight, kg-range middle */
 function sizeFromWeight(d){ var lw=d.weights.length?d.weights[d.weights.length-1]:null;
  var by=BLDCapacity.sizeForDog({id:d.id,kg:lw?lw.kg:null,sizeText:d.size,rules:T['BLD-breeding_rule.csv']||[],today:todayISO(),cut:CD.sizeCut});
@@ -5637,9 +5634,10 @@ function tHistHref(aid,back){ return './history.html#room='+encodeURIComponent(a
 var ROUND_FOCUS=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what'),slot:a.getAttribute('data-round-slot')||''}; if(a.getAttribute('data-round-day')){ CD._roundDate=a.getAttribute('data-round-day'); CD._roundDateOnce=true; } } },true);   /* a missing day opens The round on that day, for that visit only (go() puts today back when the round is left) */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
- card.scrollIntoView({block:'start'});
+ var at=f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')), row=at&&at.closest('.tmp');
  if(f.slot) card.classList.add('rfocus');   /* opened from a temperature gap: that room's card outlined until the next draw */
- var el=f.what==='add'?card.querySelector('.radd'):(f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')))||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
+ card.scrollIntoView({block:'start'}); if(row){ row.scrollIntoView({block:'nearest'}); row.setAttribute('data-round-here',''); setTimeout(function(){ row.removeAttribute('data-round-here'); },3000); }
+ var el=f.what==='add'?card.querySelector('.radd'):at||card.querySelector('.tmin'); if(el) try{ el.focus({preventScroll:true}); }catch(x){} }
 function pageAreas(){
  var date=CD._roundDate||todayISO();
  var all=liveCabins(date);
@@ -6141,7 +6139,7 @@ function roundTempHtml(aid,label,sel,date,k){
         if(said[v+'|'+act]) return ''; said[v+'|'+act]=1;   /* min and max both out the same way: the flag and its action once a slot */
         return ' <span class="pill no" title="'+esc(act)+'">'+(v==='low'?'below band':'above band')+'</span>'
           +(act?' <span class="mut">'+esc(act)+'</span>':''); };
-      return '<span class="sl">'+slot+'</span>'
+      return '<span class="sl">'+slot.toUpperCase()+'</span>'
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
        +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+(hold?' data-rid="'+esc(hold.rid)+'"':'')+'>'+(t.at?(t.empty?'empty, saved':'saved'):hold?esc(HUB_KEPT_MSG):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>'+(wait&&wait.asked?tReask(aid,slot,th):'')+(!wait&&tempDue(date,slot)?' <span class="tnone" data-tnone>'+SV_CLOCK+'No reading yet</span>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
@@ -6652,7 +6650,7 @@ function hubSettle(id,j,auth){
   if(hubNote(id,j)>=HUB_BUSY_STOP&&!hubStop) hubStopSending('busy'); else hubBoxDraw(); }
  return done; }
 function hubSettle0(id,j,auth){
- if(j&&(j.ok||j.code==='DUPLICATE'||hubAlreadyEnded(j))){ HUB_AUTH_WAIT=null; hubDrop(id); return true; }
+ if(j&&(j.ok||j.code==='DUPLICATE'||hubAlreadyEnded(j))){ HUB_AUTH_WAIT=null; if(j.code==='DUPLICATE'){ var el=document.querySelector('[data-rid="'+id+'"]'); if(el){ el.removeAttribute('data-rid'); showSave(el,sinkMsg(j)); } } hubDrop(id); return true; }
  if(j&&!j.ok&&j.code==='UNEXPECTED'){ hubCheckFirst(id); hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
  if(hubUnknownAction(id,j)){ var a=hubList(HUB_BOX); a.forEach(function(x){ if(x.id===id) x.later=1; }); try{ localStorage.setItem(HUB_BOX,JSON.stringify(a)); }catch(e){} hubBoxDraw(); if(!hubStop) hubRetry(60000); return false; }
  if(j&&!j.ok&&hubTerminal(j)){ hubRefuse(id,j); return true; }
@@ -7283,10 +7281,10 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  var hk0=roundKey(date,areaId)+'__'+slot+(th?'@'+th:'');
  if(!ROUND_HELD[hk0]&&document.querySelector('[data-round-read="'+pk+'"][data-proof]')) return;   /* a proof box still waiting for its picture is the one photo block */
  roundPhotoClear(areaId,slot,th);   /* one photo block per slot (1 Dec 2026): the reader box and an older offer go */
- var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,row.nextSibling);
+ var host=document.createElement('div'); host.setAttribute('data-round-photo',areaId+'|'+slot+(th?'|'+th:'')); row.parentNode.insertBefore(host,roundBoxAt(row,slot));
  var hk=roundKey(date,areaId)+'__'+slot+(th?'@'+th:''), held=ROUND_HELD[hk]||''; delete ROUND_HELD[hk];
  /* the owner 17 Dec 2026: a photo taken for a reading is always kept (put in the outbox when read), no Keep tap */
- P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo',hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
+ P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo \u00b7 '+roundBoxName(areaId,slot),hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
   onKept:function(){ var j=pqFor(areaId,slot,th||'',date); if(!j){ host.remove(); return; } var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent=j.mem?PQ_NOT_STORED:'Photo waiting to send (kept on this device). It is sent when there is signal.'; } }});
 }
 /* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
@@ -7310,7 +7308,9 @@ function pqTx(mode,fn){ return pqDb().then(function(db){ return new Promise(func
  tx.oncomplete=function(){ db.close(); res(q&&'result' in q?q.result:undefined); }; tx.onerror=tx.onabort=function(){ db.close(); rej(tx.error); }; }); }); }
 function pqPut(j){ return pqTx('readwrite',function(st){ st.put(j); }).then(function(){ j.mem=false; },function(){ j.mem=true; }); }
 function pqDel(id){ return pqTx('readwrite',function(st){ st.delete(id); }).catch(function(){}); }
-function pqFor(area,slot,th,date){ return PQ.filter(function(j){ return !j.aside&&(j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(j.th||'')===(th||'')&&j.date===date; })[0]||null; }
+function pqCurrent(id){ var rows=T['BLD-area_reading.csv']||[], seen={}, n; while(id&&!seen[id]){ seen[id]=1; n=rows.filter(function(r){ return r.corrects_id===id; }).pop(); if(!n) break; id=n.id; } return id; }
+function pqFor(area,slot,th,date){ var one=roundThermos(area,date).length<2;
+ return PQ.filter(function(j){ return !j.aside&&(j.fromTable||'area_reading')==='area_reading'&&j.area===area&&j.slot===slot&&(one||(j.th||'')===(th||''))&&j.date===date; })[0]||null; }
 function pqLive(){ return typeof PQ!=='undefined'&&PQ?PQ.filter(function(j){ return !j.hold&&!j.aside; }):[]; }
 function pqId(){ return 'pq'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
 function pqRedraw(j){ try{ roundPhotoCtlRedraw(j.area,j.slot,j.th||'',j.date); }catch(e){} try{ hubBoxDraw(); }catch(e){} }
@@ -7337,6 +7337,7 @@ function pqRun(){ if(PQ_BUSY) return PQ_BUSY;
    if(j.ids){ if(!j.ids.length){ if((j.rids&&j.rids.length)||(j.awaits&&j.awaits.length)) continue; pqDrop(j)&&i--; await pqDel(j.id); pqRedraw(j); continue; } }   /* no row to join it to: every save was refused */
    else if(!j.fromId&&(j.fromTable||'area_reading')!=='area_reading') continue;
    else if(!j.fromId){ var sv=pqSaved(j); if(!sv) continue; j.fromId=sv.id; await pqPut(j); }   /* the reading is not confirmed yet: wait for it */
+   if(!j.ids&&j.fromId){ var cur=pqCurrent(j.fromId); if(cur!==j.fromId){ j.fromId=cur; await pqPut(j); } }
    PQ_SENDING[j.id]=1; pqRedraw(j);
    /* ONE CALL when the script is 1.5.93+; else the two calls below */
    if(!SW.ver)await sinkSwitches(),SW.err=!1;var tos0=(j.ids?j.ids:[j.fromId]).filter(function(x){ return (j.linked||[]).indexOf(x)<0; });
@@ -7429,6 +7430,7 @@ function roundSlotSaved(area,slot,th,date){ var multi=roundThermos(area,date).le
    to the reading. Still saving: held, and offered when the save lands (roundPhoto picks it up from ROUND_HELD). */
 function roundProof(area,slot,th,date,photo,keepBox){
  var saved=roundSlotSaved(area,slot,th,date), old=pqFor(area,slot,th,date);
+ if(old&&(old.th||'')!==(th||'')) old=null;   /* only its own thermometer's */
  if(old&&old.linking){ old.aside=new Date().toISOString(); old.why='replaced'; pqPut(old); old=null; }   /* link on its way: aside, not lost */
  else if(old&&!(old.linked&&old.linked.length)) pqDrop(old); else old=null;   /* 17 Dec 2026: a newer picture replaces the one still waiting, never a second (stored first, then the old one deleted) */
  if(keepBox){ var of=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(of) of.remove(); } else roundPhotoClear(area,slot,th);   /* the photo box closes: the line itself says what happens to the photo */
@@ -7454,13 +7456,15 @@ document.addEventListener('click',function(ev){
  var offer=document.querySelector('[data-round-photo="'+roundCssKey(area+'|'+slot+(th?'|'+th:''))+'"]'); if(offer){ offer.scrollIntoView({block:'nearest'}); return; }   /* one block per slot */
  var date=(CD._roundDate||todayISO()), proof=!!roundSlotSaved(area,slot,th,date)||roundTyped(area,slot,th);
  var box=document.createElement('div'); box.className='filt rread'; box.setAttribute('data-round-read',key); if(proof) box.setAttribute('data-proof','');
- box.innerHTML='<label class="btn">Take photo<input type="file" accept="image/*" capture="environment" class="sr" data-rread="take"></label>'
+ box.innerHTML='<span class="sl" data-rread-for>Photo \u00b7 '+esc(roundBoxName(area,slot))+'</span> <label class="btn">Take photo<input type="file" accept="image/*" capture="environment" class="sr" data-rread="take"></label>'
   +' <label class="btn">Choose photo<input type="file" accept="image/*" class="sr" data-rread="choose"></label>'
   +(proof?' <button type="button" class="btn quiet" data-rread-skip>Skip</button>':'')
   +' <span class="msg" role="status" data-rread-msg>'+(proof?'The photo is kept as proof of the reading typed.':'')+'</span>';
  var sk=box.querySelector('[data-rread-skip]'); if(sk) sk.addEventListener('click',function(){ box.remove(); });
- row.parentNode.insertBefore(box,row.nextSibling);
+ row.parentNode.insertBefore(box,roundBoxAt(row,slot));
 });
+function roundBoxName(area,slot){ var ar=(CD.allAreas||[]).filter(function(x){ return x.id===area; })[0]; return slot.toUpperCase()+(ar?' \u00b7 '+ar.code:''); }
+function roundBoxAt(row,slot){ var at=row.nextSibling; while(slot==='pm'&&at&&at.hasAttribute&&(at.hasAttribute('data-round-read')||at.hasAttribute('data-round-photo'))) at=at.nextSibling; return at; }
 document.addEventListener('change',function(ev){
  var inp=ev.target; if(!inp||!inp.matches||!inp.matches('[data-rread]')) return;
  var box=inp.closest('[data-round-read]'), parts=box.getAttribute('data-round-read').split('|'), area=parts[0], slot=parts[1], th=parts[2]||'';
@@ -8010,68 +8014,26 @@ function medsSel(R){
  var years=[]; list.forEach(function(k){ var yy=k.slice(0,4); if(years.indexOf(yy)<0) years.push(yy); });
  if(years.length<2) years.push(String(Number(years[0]||todayISO().slice(0,4))-1));
  return {m:list.map(function(k){ return '<option value="'+k+'">'+esc(UKMON[Number(k.slice(5))-1]+' '+k.slice(0,4))+(ms?' ('+(ms[k]||'none')+')':'')+'</option>'; }).join(''),y:years.map(function(yy){ return '<option value="'+yy+'">'+yy+'</option>'; }).join('')}; }
-/* Kept temperature photos for an inspector: shown only once the reading is confirmed as matching it AND
-   the owner approves it as viewable; both are link rows (who, when); Withdraw ends the approval. Rules in photo-review.js;
-   gate kinds are rule rows link_kind.evidence_checked and link_kind.inspector_view; the script refuses either save without them. */
-function prOpts(){ return {links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:T['BLD-area_reading.csv']||[],day:todayISO(),areaName:function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; }}; }
-function prWhen(at){ var d=String(at||'').slice(0,10); return d?dmy(d)+(/T(\d{2}):/.test(at)?(+RegExp.$1<12?' AM':' PM'):''):''; }
-function prItem(x,owner){
- var st={unchecked:'<span class="pill w">Not checked</span>',checked:'<span class="pill">Matches photo</span> <span class="mut">'+esc((x.checked&&x.checked.by)||'')+' '+esc(x.checked?dmy(x.checked.on):'')+'</span>',
-  shown:'<span class="pill ok">Shown to inspector</span> <span class="mut">since '+esc(x.shown?dmy(x.shown.on):'')+(x.shown&&x.shown.by?' · '+esc(x.shown.by):'')+'</span>',
-  amended:'<span class="pill w">Amended</span> <span class="mut">a newer reading replaces this one</span>'}[x.state];
- var b='';
- if(owner&&x.state==='unchecked') b='<button type="button" class="btn" data-pr-check>Matches photo</button> <button type="button" class="btn quiet" data-pr-amend>Amend reading</button>';
- if(owner&&x.state==='checked') b='<button type="button" class="btn" data-pr-show>Show to inspector</button> <button type="button" class="btn quiet" data-pr-amend>Amend reading</button>';
- if(owner&&x.state==='shown') b='<button type="button" class="btn quiet" data-pr-withdraw>Withdraw</button>';
- return '<li data-pr-item="'+esc(x.reading+'|'+x.file)+'" data-pr-state="'+x.state+'"><a class="evph" href="https://drive.google.com/file/d/'+esc(x.drive)+'/view" target="_blank" rel="noopener" aria-label="Open the full photo"><img alt="Kept photo" width="56" height="56" data-pr-thumb="'+esc(x.drive)+'"></a> '
-  +'<b>'+esc(x.areaName)+'</b> · '+esc(prWhen(x.at))+' · '+esc((x.min||'–')+'–'+(x.max||'–'))+' °C'+(x.by?' <span class="mut">by '+esc(x.by)+'</span>':'')
-  +'<br>'+st+(b?'<br>'+b:'')+' <span class="msg" role="status" data-pr-msg></span></li>';
-}
-function prLinkAdd(x,role){ return sinkSend({action:'link_add',fields:{from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),source:'App, Temperature photos'},request_id:sinkRid()}).then(function(k){
- if(!(k&&k.ok&&k.result&&k.result.status==='saved')) return {ok:false,msg:sinkMsg(k||{})};
- (T['BLD-links.csv']||(T['BLD-links.csv']=[])).push({id:k.result.id||'',from_table:'area_reading',from_id:x.reading,role:role,to_table:'files',to_id:x.file,from_date:todayISO(),to_date:'',set_by:'you',set_on:todayISO()});
- return {ok:true}; }); }
+/* Compliance > Temperature photos, one screen per round: a photo shows on the
+   records only after the reading is confirmed as matching it AND an owner sign-in approves it. Both are link rows; Withdraw
+   ends the approval. Gate rules: photo-review.js; the screen: temp-photos.js (both load with Compliance). The gate kinds
+   are the rule rows link_kind.evidence_checked and link_kind.inspector_view; the script refuses either save until
+   they exist, and "Turn photo checks on" saves them (owner only). */
+var PR_ON={evidence_checked:'Reading matches photo',inspector_view:'Shown on records'};
+function tpCtx(){ var P=window.BLDPhotoReview, V=window.BLDTempPhotos, d=todayISO(), R=T['BLD-area_reading.csv']||[], an=function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; };
+ return {T:T,today:d,hour:+hhmm(new Date().toISOString()).slice(0,2),owner:!!sinkGoogle(),setUp:P.setUp(T['BLD-breeding_rule.csv'],d),readings:R,areaName:an,
+  items:P.items({links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:R,day:d,areaName:an}),
+  places:function(day){ return roundOrder(day).map(function(a){ return {area:a.id,areaName:a.code||a.name||a.id,thermos:roundThermos(a.id,day)}; }); },
+  band:function(aid,day){ var b=bandFor(inCabin(aid,day),day); return b&&b.b.min!==null?{min:b.b.min,max:b.b.max}:null; },
+  esc:esc,dmy:dmy,hhmm:hhmm,addDay:V.addDay,temp1dp:temp1dp,swapped:window.BLDTempPair&&BLDTempPair.swapped,swappedMsg:window.BLDTempPair&&BLDTempPair.message,
+  photoFull:photoFull,sinkSend:sinkSend,sinkRid:sinkRid,sinkMsg:sinkMsg,redraw:prRedraw,turnOn:prTurnOn}; }
+async function prTurnOn(){ var d=todayISO(), su=BLDPhotoReview.setUp(T['BLD-breeding_rule.csv'],d), want=['evidence_checked','inspector_view'].filter(function(k){ return !su[k==='evidence_checked'?'checked':'shown']; });
+ for(var i=0;i<want.length;i++){ var f={rule_key:'link_kind.'+want[i],value:PR_ON[want[i]],effective_from:d,source:'Turned on in Temperature photos'}, r=await sinkPost('breeding_rule',f);
+  if(!(r&&r.ok&&r.result&&r.result.status==='saved')) return {ok:false,msg:sinkMsg(r||{})};
+  (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push(Object.assign({id:r.result.id||''},f)); }
+ return {ok:true}; }
 function prRedraw(){ var old=document.getElementById('compPhotos'); if(!old||!window.compPhotosHtml) return; var w=document.createElement('div'); w.innerHTML=compPhotosHtml(); var nu=w.firstChild; if(!nu) return; old.parentNode.replaceChild(nu,old); bindPhotoReview(); }
-function prFind(li){ var k=li.getAttribute('data-pr-item'); return window.BLDPhotoReview.items(prOpts()).filter(function(x){ return x.reading+'|'+x.file===k; })[0]; }
-function bindPhotoReview(){
- var box=document.getElementById('compPhotos'); if(!box||!window.BLDPhotoReview) return;
- Array.prototype.forEach.call(box.querySelectorAll('img[data-pr-thumb]'),function(img){ photoFull(img.getAttribute('data-pr-thumb')).then(function(u){ if(u) img.src=u; else img.replaceWith(document.createTextNode('Photo')); }); });
- box.addEventListener('click',async function(e){
-  var b=e.target.closest&&e.target.closest('[data-pr-check],[data-pr-show],[data-pr-withdraw],[data-pr-amend]'); if(!b) return;
-  var li=b.closest('[data-pr-item]'), x=prFind(li), msg=li.querySelector('[data-pr-msg]'); if(!x) return;
-  if(b.hasAttribute('data-pr-amend')){ prAmend(li,x,msg); return; }
-  b.disabled=true; msg.textContent='Saving…';
-  var r;
-  if(b.hasAttribute('data-pr-check')){ r=x.via?await prLinkAdd(x,'evidence'):{ok:true}; if(r.ok) r=await prLinkAdd(x,'evidence_checked'); }   /* via: its reading was removed, so link it first */
-  else if(b.hasAttribute('data-pr-show')) r=await prLinkAdd(x,'inspector_view');
-  else { var k=await sinkSend({action:'link_end',fields:{id:x.shown.id,to_date:todayISO(),reason:'Withdrawn from inspectors'},request_id:sinkRid()});
-   r=k&&k.ok&&k.result&&k.result.status==='saved'?{ok:true}:{ok:false,msg:sinkMsg(k||{})};
-   if(r.ok) (T['BLD-links.csv']||[]).forEach(function(l){ if(l.id===x.shown.id) l.to_date=todayISO(); }); }
-  if(r.ok) prRedraw(); else { msg.textContent=r.msg; b.disabled=false; }
- });
-}
-/* Amend from the photo: the owner types what the photo shows. A new reading row replaces the old one (corrects_id); the
-   photo is kept with the new reading and marked as matching it, since the amount was typed from the photo itself. */
-function prAmend(li,x,msg){
- if(li.querySelector('.pr-amend')) return;
- var f=document.createElement('span'); f.className='pr-amend';
- f.innerHTML='<input class="pr-min" aria-label="Lowest on the photo" inputmode="decimal" size="5" value="'+esc(d1(x.min))+'"> <input class="pr-max" aria-label="Highest on the photo" inputmode="decimal" size="5" value="'+esc(d1(x.max))+'"> <input class="pr-why" aria-label="Why it is wrong" placeholder="Why it is wrong"> <button type="button" class="btn" data-pr-send>Save amendment</button>';
- msg.parentNode.insertBefore(f,msg);
- f.querySelector('[data-pr-send]').addEventListener('click',async function(){
-  var a=temp1dp(f.querySelector('.pr-min').value), z=temp1dp(f.querySelector('.pr-max').value), why=f.querySelector('.pr-why').value.trim(), go=this;
-  if(!a.ok||!z.ok||a.val===''||z.val===''){ msg.textContent='Type both temperatures, 1 decimal place, e.g. 18.5'; return; }
-  if(window.BLDTempPair&&window.BLDTempPair.swapped(a.val,z.val)){ msg.textContent=window.BLDTempPair.message; return; }
-  go.disabled=true; msg.textContent='Saving…';
-  var old=(T['BLD-area_reading.csv']||[]).filter(function(r){ return r.id===x.reading; })[0]||{};
-  var fl={area_id:x.area,min_c:a.val,max_c:z.val,period_start:old.period_start||x.at}; if(old.thermometer_id) fl.thermometer_id=old.thermometer_id;
-  var r=await sinkSend({table:'area_reading',action:'correct',corrects_id:x.reading,reason:why,fields:fl,request_id:sinkRid()});
-  if(!(r&&r.ok&&r.result&&r.result.status==='saved')){ msg.textContent=sinkMsg(r||{}); go.disabled=false; return; }
-  var nid=r.result.id||''; (T['BLD-area_reading.csv']||(T['BLD-area_reading.csv']=[])).push(Object.assign({id:nid,corrects_id:x.reading,taken_at:r.result.at||new Date().toISOString()},fl));
-  var nx={reading:nid,file:x.file}, k1=await prLinkAdd(nx,'evidence'), k2=k1.ok?await prLinkAdd(nx,'evidence_checked'):k1;
-  if(!k2.ok){ msg.textContent='Amended. The photo could not be joined to the new reading: '+k2.msg; return; }
-  prRedraw();
- });
-}
+function bindPhotoReview(){ if(window.BLDTempPhotos) BLDTempPhotos.bind(document.getElementById('compPhotos'),tpCtx); }
 function medsLib(){ return window.BLDMedsRegister?Promise.resolve(window.BLDMedsRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='meds-register.js'; s.onload=function(){ ok(window.BLDMedsRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* The name a blank Given by shows: the owner's rule row meds.given_by.default (older key register.given_by_default) in force
    today (latest from-date wins). Read at run time so no name is written in the code (public repo rule). No row: a blank name stays blank. */
@@ -8409,6 +8371,11 @@ function evBack(){ var t='|'+todayLondon(); PQ.forEach(function(j){ if(!j.hold||
 function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PICK[id]||[]).length) return false;
  evSay(id,'Add a photo first: this job needs one.'); return true; }
 /* After a Done save: ids = rows saved now, rids = saves kept here. Photos go to the photo outbox; returns words for the line. */
+/* a late store failure turns its own Done line (marked) to the warning */
+var EV_T={}, EV_N=0;
+function evRe(a,b){ for(var w=document.createTreeWalker(document.body,4),n;(n=w.nextNode());) if(n.nodeValue.indexOf(a)>=0){ n.nodeValue=n.nodeValue.replace(a,b); var m=n.parentNode&&n.parentNode.closest('.msg'); if(m) m.classList.replace('good','warn'); }
+ Object.keys(DDUE_MSG).forEach(function(k){ var x=DDUE_MSG[k]; if(x&&x.text) x.text=x.text.replace(a,b); });
+ if(COMP.doneNote&&COMP.doneNote.html) COMP.doneNote.html=COMP.doneNote.html.replace(esc(a),esc(b)); }
 function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean); awaits=(awaits||[]).filter(Boolean);
  if(!ph.length||(!ids.length&&!rids.length&&!awaits.length)) return '';
  delete EV_PICK[id]; evRedraw(id);
@@ -8416,8 +8383,10 @@ function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]
   if(j){ Object.assign(j,o,{hold:false}); pqPut(j).then(pqRun); } else { pqAdd(o); j=PQ[PQ.length-1]; } js.push(j); });
  var n=ph.length, one=n===1, w=' '+n+' photo'+(one?'':'s'), way=w+' on '+(one?'its':'their')+' way.';
  /* kept only once stored (20 Dec 2026) */
- if(js.some(function(j){ return j.mem; })) return w+' waiting to send (keep this page open: this device could not store '+(one?'it':'them')+').';
- if(js.some(function(j){ return j.mem==null; })) return way;
+ var bad=w+' waiting to send (keep this page open: this device could not store '+(one?'it':'them')+').';
+ if(js.some(function(j){ return j.mem; })) return bad;
+ if(js.some(function(j){ return j.mem==null; })){ var t=120; way+=(++EV_N).toString(2).replace(/0/g,'\u200b').replace(/1/g,'\u2060'); clearTimeout(EV_T[id]); EV_T[id]=setTimeout(function k(){ if(js.some(function(j){ return j.mem; })) return evRe(way,bad);
+  if(--t&&js.some(function(j){ return j.mem==null; })) EV_T[id]=setTimeout(k,500); },500); return way; }
  if(awaits.length&&!ids.length&&!rids.length) return w+' kept on this device: '+(one?'it joins':'they join')+' the record once the owner approves it.';
  return rids.length?w+' kept on this device: '+(one?'it goes':'they go')+' with the save.':way; }
 document.addEventListener('change',function(e){ var t=e.target; if(!(t&&t.matches&&t.matches('input[data-ev-file]'))) return;
@@ -9129,7 +9098,7 @@ function goBody(id,push){
  if(id==='rota'&&typeof BLDRotaView!=='undefined'&&!main.dataset.rotaBound){ main.dataset.rotaBound='1'; BLDRotaView.bind(main, rotV); }
  if(id==='items'&&typeof CDItems!=='undefined'&&!main.dataset.itmBound){ main.dataset.itmBound='1'; CDItems.bind(main, itmV); }
  if(id==='items') recThumbsLoad(main);
- if(id==='compliance'&&sub==='compJobs') setTimeout(function(){ var r=document.getElementById('compJobs'), d=r&&r.querySelector('details.compfold'); if(d&&!d.open) d.open=true; if(r){ r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'start'}); } },0);
+ if(id==='compliance'&&/^comp(Jobs|Photos)$/.test(sub||'')) setTimeout(function(){ var r=document.getElementById(sub), d=r&&r.querySelector('details.compfold'); if(d&&!d.open) d.open=true; if(r){ r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'start'}); } },0);
  if(id==='compliance'&&/^ck-/.test(sub||'')) setTimeout(function(){ var r=document.getElementById(sub); if(r){ var fd=r.closest('details'); if(fd) fd.open=true; r.setAttribute('tabindex','-1'); r.focus({preventScroll:true}); if(r.scrollIntoView) r.scrollIntoView({block:'center'}); } },0);
  if(id==='sops'&&sub) setTimeout(function(){ var r=document.querySelector('[data-sop="'+CSS.escape(sub)+'"]'); if(r&&r.scrollIntoView) r.scrollIntoView({block:'start'}); },0);
  if(id==='dogs'&&DOGPHOTO) setTimeout(function(){ var dp=DOGPHOTO, c=dp&&document.querySelector('article.dc[data-dog="'+CSS.escape(dp)+'"]'), o=c&&c.querySelector('[data-photo-open]'); if(!o) return; DOGPHOTO=''; if(c.scrollIntoView) c.scrollIntoView({block:'start'}); if(o.getAttribute('aria-expanded')!=='true') o.click(); },0);   /* Dogs still waiting for its parts: kept for its next draw */
