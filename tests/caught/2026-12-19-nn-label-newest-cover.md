@@ -1,1 +1,0 @@
-| 19 Dec 2026 | The record list label came from rows keyed to the place, so a note turned not needed into done and a later cover through an including job still showed not needed (Bugbot on #1470) | node test in tests/not-needed/readers.test.js: @regression the hub record list label follows the newest cover: a note keeps not needed, a later including job is a real cover |

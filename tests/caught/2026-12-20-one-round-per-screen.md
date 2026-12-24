@@ -1,1 +1,0 @@
-| 20 Dec 2026 | See PR ledger. | "@regression one round per screen: AM | PM switch, Min · bottom right before Max · top right, and the photo enlarges on the page, never in Drive" (tests/mocked/cdhub-photo-review.spec.js) |

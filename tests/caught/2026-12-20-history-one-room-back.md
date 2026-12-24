@@ -1,1 +1,0 @@
-| 20 Dec 2026 | Temperature history for one room: Back did not return to where it was opened, and an unsafe Back value was not refused | tests/mocked/history-room-links.spec.js "temperature history for one room: only that room is shown" |

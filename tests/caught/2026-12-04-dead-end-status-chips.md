@@ -1,1 +1,0 @@
-| 4 Dec 2026 | Counts like 1 due, 7 late and 3 missing were plain chips that opened nothing, so the owner could not get from the count to the list to fix it | "status chips with a count open the place to fix it" (tests/mocked/cdhub-dead-ends.spec.js) |

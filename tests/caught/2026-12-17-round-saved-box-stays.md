@@ -1,1 +1,0 @@
-| 17 Dec 2026 | After a save, a number typed over a saved box stayed in the box under Saved although it was never saved | "after a save, a box typed over shows the saved number again and says Not saved; nothing is sent" (tests/mocked/cdhub-round-saved-stays.spec.js) |

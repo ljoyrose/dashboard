@@ -84,7 +84,8 @@ test('@regression Photo saved opens the photo beside its reading, with Open in D
   const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
   await ctl.getByRole('button', { name: /Photo saved/ }).click();
   const ov = page.getByRole('dialog', { name: 'Photo kept with the reading' });
-  await expect(ov.locator('[data-pe-what]')).toContainText('Morning');
+  await expect(ov.locator('[data-pe-what]')).toContainText(' · AM · ');   // AM / PM, the same words as Today and the round
+  await expect(ov.locator('[data-pe-what]')).not.toContainText(/Morning|Afternoon|Evening/);
   await expect(ov.locator('[data-pe-what]')).toContainText('11.3–13.2 °C');
   await expect(ov.locator('img[data-pe-img]')).toBeVisible();
   await expect(ov.getByRole('button', { name: 'Save copy to device' })).toBeVisible();

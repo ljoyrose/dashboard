@@ -147,6 +147,37 @@ test('inherit at birth: * copies every open scheme; an ended parent link is not 
   assert.equal(inherit(e2).length, 2);
 });
 
+// Who ended it and when: each end is one line in the approvals log. The end never fails
+// because the log did: the reply says logged:false instead.
+const pend = (e) => { const [h, ...r] = e.ctx.csvParse_(e.file('BLD-_pending.csv')[0].content).filter((x) => !(x.length === 1 && x[0] === '')); return r.map((v) => Object.fromEntries(h.map((k, i) => [k, v[i] || '']))); };
+test('@regression link_end: who ended it, when and why are logged (one line per end); a log that fails never stops the end', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-11-01' }), e.codes.owner);
+  const b = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-2'), { from_date: '2026-11-01' }), e.codes.owner);
+  const end = post(e, 'link_end', { id: a.result.id, to_date: '2026-11-12', reason: 'Left the scheme' }, e.codes.owner);
+  assert.equal(end.result.logged, true);
+  const ev = pend(e).filter((x) => x.event === 'ended');
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].row_id, a.result.id); assert.equal(ev[0].kind, 'link'); assert.equal(ev[0].note, 'Left the scheme');
+  assert.ok(ev[0].by && ev[0].at && ev[0].role);
+  // the log cannot be written: the end still saves, and says so
+  e.ctx.store_appendMany_ = () => { throw new Error('pretend log failure'); };
+  const end2 = post(e, 'link_end', { id: b.result.id, to_date: '2026-11-12' }, e.codes.owner);
+  assert.equal(end2.ok, true, JSON.stringify(end2));
+  assert.equal(end2.result.logged, false);
+  assert.equal(rows(e)[1][8], '2026-11-12');
+});
+
+test('@regression link_end many: when a later item is refused, the ends already written are still logged', () => {
+  const e = env();
+  const a = post(e, 'link_add', Object.assign(g('sub-test-a', 'fil-1'), { from_date: '2026-11-01' }), e.codes.owner);
+  const r = post(e, 'link_end', { ends: [{ id: a.result.id, to_date: '2026-11-12' }, { id: 'lnk-nope', to_date: '2026-11-12' }], reason: 'Tidy' }, e.codes.owner);
+  assert.equal(r.code, 'NOT_FOUND');
+  assert.equal(rows(e)[0][8], '2026-11-12');   // the first end was written
+  const ev = pend(e).filter((x) => x.event === 'ended');
+  assert.deepEqual(ev.map((x) => x.row_id), [a.result.id]);   // and it is logged
+});
+
 // 1.5.101 (17 Dec 2026, the owner: a photo removed on the day it was kept must not show that day). A link may end the day
 // before it starts: never in force. Before, link_end refused it, the bulk end moved it to the start day, a same-day main
 // photo replacement left the old one in force for that day, and a re-add after such an end was refused as a duplicate.

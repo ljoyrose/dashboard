@@ -1,1 +1,0 @@
-| 17 Dec 2026 | The printed temperatures report had a P with no way to open the photo, and no page listing kept photos with who checked them | "@regression the printed report: P opens the kept photo, and Photo evidence lists it with its reading and who checked it" (tests/mocked/history-kept-photo.spec.js) |

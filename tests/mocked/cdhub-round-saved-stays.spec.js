@@ -63,9 +63,15 @@ test('a saved box blurred unchanged stays quiet, a cleared box gets its number b
 });
 
 test('19.0 and -1.5 are one decimal place and save @regression', async ({ page, guard }) => {
-  const { sent, min, max } = await open(page, guard);
+  const { sent, min, max, msg } = await open(page, guard);
   await min.fill('-1.5'); await min.blur();
   await max.fill('19.0'); await max.blur();
+  // -1.5 is below 5 °C: the second look asks first (temp-pair.js odd); Keep saves it as typed
+  await expect(msg.locator('.tcheck')).toContainText('Check this reading: -1.5 °C?');
+  expect(sent).toEqual([]);
+  await msg.locator('[data-tcheck="keep"]').click();
+  const note = msg.locator('[data-tnote-save]');   // outside the room's band: an optional What was done?, left empty
+  await expect(note).toBeVisible(); await note.click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].fields).toMatchObject({ min_c: '-1.5', max_c: '19.0' });
 });

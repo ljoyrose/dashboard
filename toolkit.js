@@ -60,14 +60,14 @@
   }
 
   // ---- House look: follow the Look saved in Studio (localStorage 'dash-look', read only here; Studio's Look menu writes it) ----
-  // { bg: warm|cool, sel: line|soft, mode: device|light|dark } -> html.look-cool, html.sel-soft, [data-theme]. tokens.css and
+  // { bg: warm|cool, sel: calm|side|cline, mode: device|light|dark } -> html.look-cool, html.sel-side / html.sel-line, [data-theme]. Calm (grey) is the default. tokens.css and
   // house.css do the rest, so every hub follows one setting. Runs at once (this file loads in <head>) and when another tab changes it.
   function applyLook() {
     var doc = root.document; if (!doc) return;
     var o = {}; try { o = JSON.parse(root.localStorage.getItem('dash-look') || '{}') || {}; } catch (e) { o = {}; }
     var r = doc.documentElement;
     r.classList.toggle('look-cool', o.bg === 'cool');
-    r.classList.toggle('sel-soft', o.sel === 'soft');
+    r.classList.toggle('sel-side', o.sel === 'side'); r.classList.toggle('sel-line', o.sel === 'cline');   // anything else (calm, the old line / soft, nothing saved) is the grey default
     if (o.mode === 'light' || o.mode === 'dark') r.setAttribute('data-theme', o.mode); else r.removeAttribute('data-theme');
     r.classList.toggle('show-help', o.help === 'on');   // Show help (the owner 18 Nov 2026): off unless this person turns it on
   }
@@ -110,7 +110,7 @@
     's-clock': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
     's-repeat': '<path d="M4 12v-3a3 3 0 0 1 3-3h13m-3-3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3h-13m3 3l-3-3l3-3"/>',
     's-send': '<path d="M10 14l11-11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1-1 0l-3.5-7l-7-3.5a.55 .55 0 0 1 0-1l18-6.5"/>',
-    // The fold chevron on every section heading (the owner, 2 Nov): Tabler chevron-down, grey; it turns a quarter when the section is folded.
+    // The fold chevron on every section heading: Tabler chevron-down, grey, a quarter turn when folded.
     chev: '<path d="M6 9l6 6l6-6"/>'
   };
   function addIcons() {
@@ -134,7 +134,7 @@
   // ---- Look button + menu on every page (the owner, 2 Nov): pages place <span class="lookwrap" data-house-look></span> in the top bar.
   // The menu offers what applyLook supports and saves it in 'dash-look', merged, so Studio's own keys (words, text, space) stay.
   // On a phone it also shows the read time and a Sign out item that presses the page's own Sign out (both leave the bar there).
-  var LOOK_ROWS = [['bg', 'Background', [['warm', 'Warm clear'], ['cool', 'Cool clear']]], ['sel', 'Selected', [['line', 'Outline'], ['soft', 'Soft tint']]],
+  var LOOK_ROWS = [['bg', 'Background', [['warm', 'Warm clear'], ['cool', 'Cool clear']]], ['sel', 'Selected', [['calm', 'Calm'], ['side', 'Colour side line'], ['cline', 'Colour line']]],
     ['mode', 'Mode', [['device', 'Device'], ['light', 'Light'], ['dark', 'Dark']]],
     // Show help (the owner 18 Nov 2026): help and explanation lines (class "help") are hidden, not deleted, until this is on.
     ['help', 'Help', [['off', 'Hidden'], ['on', 'Show help']]]];
@@ -145,7 +145,7 @@
     try { root.localStorage.setItem('dash-look', JSON.stringify(o)); } catch (e) { /* private window: this page still changes */ }
     var r = root.document.documentElement;
     if (key === 'bg') r.classList.toggle('look-cool', val === 'cool');
-    else if (key === 'sel') r.classList.toggle('sel-soft', val === 'soft');
+    else if (key === 'sel') { r.classList.toggle('sel-side', val === 'side'); r.classList.toggle('sel-line', val === 'cline'); }
     else if (key === 'mode') { if (val === 'light' || val === 'dark') r.setAttribute('data-theme', val); else r.removeAttribute('data-theme'); }
     else if (key === 'help') r.classList.toggle('show-help', val === 'on');
   }
@@ -204,9 +204,9 @@
   }
 
   // ---- Top bar: the hub's name in the middle (the owner's pick A, 2 Nov). From 768px up, house.css gives the name all the room between
-  // the left and right icons (so it never overlaps them); this pads its shorter side so the words centre on the whole bar, the same
-  // spot on every page. The padding never squeezes the name below 120px (or its own width): past that it moves aside, then cuts with ...
-  // On a phone the name stays left after the Home icon: house.css uses the padding only from 768px up, so a resize never overflows.
+  // the left and right icons (never overlapping them); this pads its shorter side so the words centre on the whole bar, one spot on
+  // every page. The padding never squeezes the name below 120px (or its width): past that it moves aside, then cuts with ...
+  // On a phone the name stays left after the Home icon: house.css pads only from 768px up, so a resize never overflows.
   var NAME_MIN = 120, nameFrame = 0;
   function centreName() {
     nameFrame = 0;
@@ -281,7 +281,7 @@
     if (root.addEventListener) root.addEventListener('hashchange', function () { shutMores(null); });
   }
 
-  // ---- Tab names say the count, visible words first ("Do 3 waiting" / "Do 1 late" / "Do 1 down": the count's data-why, see DashKit.count; a phone shows only a dot), and --house-tab-fit = the longest word's room, so every phone tab is one size (house.css).
+  // ---- Tab names say the count, words first ("Do 3 waiting" / "Do 1 late" / "Do 1 down": the count's data-why, see DashKit.count; a phone shows a dot); --house-tab-fit = the longest word's room: every phone tab one size (house.css).
   function nameTabs(nav) {
     var fit = 0;
     Array.prototype.forEach.call(nav.querySelectorAll(':scope > .ht, :scope > .ht-more > .ht'), function (t) {
@@ -308,7 +308,7 @@
 
   // ---- Phone filters: one calm row. Filter groups (.house-filters, each with an id) fold behind ONE Filter button
   // (.house-fbtn, data-house-filter="<id> [<id>...]") on a phone; on a desktop the button is hidden and the chips show inline (house.css).
-  // The open / shut state survives the page redrawing its chips (pages redraw on every tap).
+  // Open / shut survives the page redrawing its chips (on every tap).
   var openFilters = {};
   function syncFilters() {
     var doc = root.document; if (!doc) return;
@@ -370,9 +370,13 @@
     if (next && next !== a.getAttribute('href')) a.setAttribute('href', next);
   }, true);
 
-  // ---- Phone install (service worker keeps page files only, never Drive data or the token) ----
+  // ---- Phone install (service worker keeps page files only, never Drive data or the token), once idle ----
   if (root.navigator && 'serviceWorker' in root.navigator && root.isSecureContext) {
-    root.addEventListener('load', function () { root.navigator.serviceWorker.register(SITE + 'sw.js').catch(function () { /* install is optional */ }); });
+    // CD Hub: once installed and online, the service worker also keeps its first-use files, so every page opens offline
+    var swWarm = function (reg) { var c = root.navigator.connection;
+      if (/\/cdhub\//.test(root.location.pathname) && root.navigator.onLine && !(c && (c.saveData || /^(slow-)?2g$/.test(c.effectiveType))) && reg && reg.active) reg.active.postMessage('warm'); };
+    var swGo = function () { root.navigator.serviceWorker.register(SITE + 'sw.js').then(function () { return root.navigator.serviceWorker.ready; }).then(swWarm).catch(function () { /* install is optional */ }); };
+    root.addEventListener('load', function () { if (root.requestIdleCallback) root.requestIdleCallback(swGo, { timeout: 15000 }); else root.setTimeout(swGo, 3000); });
   }
 
   // ---- "Dashboard" button (top right of every page that is not the home page) ----
@@ -398,8 +402,8 @@
     if (b && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) backHome(e);
   });
 
-  // ---- Icon-font fallback: a few pages draw icons with the Tabler icon font from a CDN. If that font does not arrive, a button with
-  // only an icon would show nothing, so it shows its name (from aria-label or title) as a word instead. Never runs when icons draw.
+  // ---- Icon-font fallback: a few pages draw icons with the Tabler icon font from a CDN. If it does not arrive, an icon-only button
+  // shows its name (aria-label or title) as a word instead. Never runs when icons draw.
   function iconFontMissing() {
     var d = root.document, p = d.createElement('i'); p.className = 'ti ti-check'; p.style.cssText = 'position:absolute;left:-99px;top:0';
     d.body.appendChild(p); var c = root.getComputedStyle(p, '::before').content, w = p.getBoundingClientRect().width; d.body.removeChild(p);
