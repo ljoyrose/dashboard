@@ -130,7 +130,7 @@ function cdhubReach() {
   }
   return refs;
 }
-test('@regression every file the CD Hub page reaches is kept: saving ones and what they load at install, the rest on first use; every listed file exists', () => {
+test('every file the CD Hub page reaches is kept: saving ones and what they load at install, the rest on first use; every listed file exists @regression', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), shell = swList(sw, 'SHELL'), later = swList(sw, 'LATER');
   const refs = cdhubReach(), want = new Set([].concat(...Object.values(refs).map((x) => [...x])));
   expect(want.size).toBeGreaterThan(60);
@@ -148,7 +148,7 @@ test('@regression every file the CD Hub page reaches is kept: saving ones and wh
 
 // @regression: offline, a script not kept yet was answered with the home page (status 200), so its loader
 // took it as loaded and the view stayed broken. Only a page falls back to the home page; a script or data file fails.
-test('@regression offline, a script not kept yet fails instead of coming back as the home page', async () => {
+test('offline, a script not kept yet fails instead of coming back as the home page @regression', async () => {
   const vm = require('vm');
   const src = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   let onFetch = null;
@@ -166,9 +166,9 @@ test('@regression offline, a script not kept yet fails instead of coming back as
   expect(await ask('cdhub/', 'navigate')).toBe(home);
 });
 
-// @regression: a new kept-copy version fetched every file again. A file the old copy already holds is asked for
+// A new kept-copy version: a file the old copy already holds is asked for
 // with its ETag; unchanged (304), the old copy is reused and nothing is downloaded again; changed, the new one is kept.
-test('@regression a new version reuses an unchanged kept file (ETag 304) and keeps a changed one', async () => {
+test('a new version reuses an unchanged kept file (ETag 304) and keeps a changed one @regression', async () => {
   const vm = require('vm');
   const src = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const oldRes = { tag: 'old', headers: { get: (h) => (h === 'ETag' ? '"v1"' : null) } };
