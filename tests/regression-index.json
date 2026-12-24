@@ -3458,5 +3458,13 @@
  {
   "title": "a kept entry answered already in the records says so on its line, not Not sent yet @regression",
   "ref": 1637
+ },
+ {
+  "title": "the Sign in again box waits while a Round reading is being typed, keeps focus and value, and shows once the box is left @regression",
+  "ref": 1644
+ },
+ {
+  "title": "moving from one reading box to the next keeps the Sign in again box waiting @regression",
+  "ref": 1644
  }
 ]
