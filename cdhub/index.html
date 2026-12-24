@@ -7017,6 +7017,7 @@ var HUB_OWNER_ASK=null;
 function hubOwnerAskClose(){ if(HUB_OWNER_ASK){ HUB_OWNER_ASK.remove(); HUB_OWNER_ASK=null; } }   /* signed in again (by the button or quietly): the box goes */
 function hubOwnerSignInAsk(){
  if(HUB_OWNER_ASK||sinkGoogle()||!document.body) return;
+ if(typing()){ if(!hubOwnerSignInAsk.later){ hubOwnerSignInAsk.later=1; document.addEventListener('focusout',function(){ setTimeout(function(){ hubOwnerSignInAsk.later=0; hubOwnerSignInAsk(); },300); },{once:true}); } return; }   /* never over a box being typed in */
  var box=document.createElement('div'); HUB_OWNER_ASK=box;
  box.className='pcrop'; box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true'); box.setAttribute('aria-labelledby','ownerSignInT'); box.setAttribute('data-owner-signin','1');
  box.innerHTML='<div class="pcrop-in"><h3 id="ownerSignInT">Sign in again</h3>'
