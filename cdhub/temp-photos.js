@@ -258,7 +258,7 @@
       var b = ev.target.closest && ev.target.closest('button'); if (!b || !box.contains(b)) return;
       var ctx = getCtx(), card = b.closest('[data-tp-key]');
       if (BUSY && !b.hasAttribute('data-tp-big')) return;   /* one save at a time: no second save of the same photo */
-      if (b.hasAttribute('data-tp-big')) { var big = card.classList.toggle('big'); b.setAttribute('aria-expanded', String(big)); b.setAttribute('aria-label', big ? 'Make photo small' : 'Enlarge photo'); return; }
+      if (b.hasAttribute('data-tp-big')) { var big = card.classList.toggle('big'); b.setAttribute('aria-expanded', String(big)); b.setAttribute('aria-label', big ? 'Smaller photo' : 'Enlarge photo'); return; }
       if (b.hasAttribute('data-tp-day')) { S.day = ctx.addDay(S.day, +b.getAttribute('data-tp-day')); FAIL = {}; ctx.redraw(); return; }
       if (b.hasAttribute('data-tp-half')) { S.half = b.getAttribute('data-tp-half'); FAIL = {}; ctx.redraw(); return; }
       if (b.hasAttribute('data-tp-filter')) { S.filter = b.getAttribute('data-tp-filter'); ctx.redraw(); return; }
@@ -284,7 +284,7 @@
           var d = drawn[c.key];
           return d && SEEN[c.item.drive] && (d.min === null || num(d.min) === num(c.min)) && (d.max === null || num(d.max) === num(c.max));
         }), rm = box.querySelector('[data-tp-restmsg]'), bad = 0, why = '';
-        if (!todo.length) { rm.textContent = 'Nothing to check: check each card by itself.'; return; }
+        if (!todo.length) { rm.textContent = 'Check each card.'; return; }
         BUSY = 1; b.disabled = true; rm.textContent = 'Saving\u2026'; FAIL = {};
         try { for (var i = 0; i < todo.length; i++) { var k = await check(ctx, todo[i].item); if (!k.ok) { bad++; why = k.msg; FAIL[todo[i].key] = k.msg; } } } finally { BUSY = 0; }
         FAIL._rest = bad ? bad + ' of ' + todo.length + ' not saved: ' + why : '';

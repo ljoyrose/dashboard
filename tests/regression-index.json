@@ -3378,5 +3378,85 @@
  {
   "title": "another hub never asks for CD Hub\\'s first-use files @regression",
   "ref": 1636
+ },
+ {
+  "title": "a photo whose reading is not typed yet says which reading it waits for @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a saved amend closes the form: the numbers show once, then Saved, what changed and the reason, then Amend (${width}px) @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a number typed over a saved reading: the box shows the saved number again, and the line never says Not saved and Saved at once (${width}px) @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend after a number typed over a saved reading opens with that number, the saved reading beside it; max under min is refused at the Max box and nothing is sent @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend shows on every saved slot: one saved just now on this page, and while another slot's Amend form is open @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend tapped straight after typing over a saved box (no leaving the box first) opens the form @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a typed-over number put back to the saved one is withdrawn: Amend opens with the saved reading @regression",
+  "ref": 1622
+ },
+ {
+  "title": "an amendment kept on the device can still be closed, and the line keeps saying it is not sent yet @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a typed-over number put back while still in the box is not offered by Amend, and Amend opens only one form @regression",
+  "ref": 1622
+ },
+ {
+  "title": "going back into a box that only shows the saved number again does not withdraw the typed-over number @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a waiting photo whose thermometer is named like its room shows the room code once @regression",
+  "ref": 1578
+ },
+ {
+  "title": "Open on a waiting evening photo brings the evening row into view, marks it and puts the cursor in its min box @regression @live",
+  "ref": 1578
+ },
+ {
+  "title": "two photo boxes opened ${order.join(' then ')}: each names its slot, am is on top, and Choose there keeps the photo under am @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a waiting photo kept with its thermometer named shows as waiting on a Round line drawn without one @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a waiting photo links to the corrected reading, not the one the correction replaced @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a new photo never replaces a waiting photo taken for another thermometer @regression",
+  "ref": 1578
+ },
+ {
+  "title": "the Done line changes to keep this page open when a photo store fails after Done @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a second Done does not start a second recheck, and the recheck stops once the store settles @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a late store failure changes only its own Done line, its kept copy too, and turns it to a warning @regression",
+  "ref": 1578
+ },
+ {
+  "title": "a kept entry answered already in the records says so on its line, not Not sent yet @regression",
+  "ref": 1637
  }
 ]
