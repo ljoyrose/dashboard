@@ -3532,10 +3532,9 @@ async function saveMed(evt,dogId,nameSlug,form){
  if(form.batch&&form.batch.value.trim()) fields.batch=form.batch.value.trim();
  if(form.use_by&&form.use_by.value) fields.batch_use_by=form.use_by.value;
  if(fields.batch_use_by&&fields.given_on&&fields.given_on>fields.batch_use_by){ showSave(msg,'Not saved: that batch was past its use-by on that day. Use another batch.'); return false; }   /* owner decision c: refused, not only warned */
- /* SAME SAVE PATH AS TEMPERATURES (the owner 1 Dec 2026: "saving is more important"). The dose goes to the save script
-    through the hub outbox: kept on the phone, sent again with the same request id until answered, one row appended
-    under the script's lock. While the script's medicines switch (TABLE_ON_dispense) is off, or the script is older
-    than the medicines table, it answers at once and the old direct write below is used instead. */
+ /* SAME SAVE PATH AS TEMPERATURES: a dose goes through the hub outbox (kept on the phone, resent with the same
+    request id until answered, one row under the script's lock). While TABLE_ON_dispense is off, or the script predates the
+    medicines table, it answers at once and the old direct write below is used. */
  if(!SINK_RE.test(sinkGet(SINK_URL_KEY))) await saveUrlLoad();
  if(!SINK_RE.test(sinkGet(SINK_URL_KEY))){ btn.disabled=true; return saveMedDirect(form,btn,msg,fields); }   /* no save script on this device: the old write */
  var rid=form.getAttribute('data-med-rid')||sinkRid(); form.setAttribute('data-med-rid',rid);   /* a second tap resends the same request */
@@ -4042,10 +4041,6 @@ function photoFull(id){
   }).then(function(blob){ if(!blob||!/^image\//.test(blob.type||'')) return ''; photoCachePut('full',id,blob); return photoMemUrl(id,'full',blob); });
  }).catch(function(){ return ''; });
 }
-function photoPreloadNeighbours(){
- var S=PHOTO_SORT; if(!S) return;
- [S.i-1,S.i+1].forEach(function(n){ if(n<0||n>=S.list.length) return; var id=dogPhotoId(S.list[n].drive_file_id); if(id) photoFull(id); });
-}
 function dogPhotoBytes(img,id){
  img.setAttribute('data-tried','bytes');
  if(!TOKEN){ pawDogPhoto(img); return; }
@@ -4415,106 +4410,8 @@ function linkEndsApply(){
  });
  if(drop) linkEndsSet(o);
 }
-var PHOTO_SORT=null;
 function galEndDate(row){ var day=todayLondon(), y=dayMinus(day,1); return String((row&&row.from_date)||'').slice(0,10)<=y?y:day; }
 function photoGalleryList(dog,table){ var ph=recPhotos(table,dog); return (ph.gallery||[]).filter(function(f){ return f.kind==='photo'&&f.link_id; }); }
-function photoSortPaint(){
- var S=PHOTO_SORT; if(!S||!S.box) return;
- var n=S.list.length, item=n?S.list[S.i]:null;
- S.box.setAttribute('data-file', item?item.id:'');
- var count=S.box.querySelector('[data-k="sort-count"]');
- if(count) count.textContent=n?((S.i+1)+' of '+n):'No photos left';
- var saving=S.box.querySelector('[data-k="sort-saving"]');
- if(saving){ saving.hidden=!S.saving; saving.textContent=S.saving?(S.saving+' saving'):''; }
- var img=S.box.querySelector('[data-k="sort-pic"]');
- if(img){ img.hidden=!item; if(item){ img.alt=item.name||'Photo';
-  if(item._preview) img.src=item._preview;
-  else { var drive=dogPhotoId(item.drive_file_id);
-   if(drive&&img.getAttribute('data-full')!==drive){ img.setAttribute('data-full',drive); photoFull(drive).then(function(url){ if(url&&PHOTO_SORT&&PHOTO_SORT.list[PHOTO_SORT.i]===item) img.src=url; }); } }
-  photoPreloadNeighbours(); } }
- var mainBtn=S.box.querySelector('[data-sort="main"]'); if(mainBtn) mainBtn.disabled=!item||item.id===S.mainId;
- ['keep','remove','edit'].forEach(function(k){ var b=S.box.querySelector('[data-sort="'+k+'"]'); if(b) b.disabled=!item; });
- var undo=S.box.querySelector('[data-sort="undo"]'); if(undo) undo.disabled=!S.stack.length;
-}
-function photoSortQueue(action, fields){
- var rid=sinkRid(); if(PHOTO_SORT) PHOTO_SORT.saving++; photoSortPaint();
- var p=sinkSend({action:action, fields:fields, request_id:rid}).then(function(j){
-  if(PHOTO_SORT) PHOTO_SORT.saving=Math.max(0,PHOTO_SORT.saving-1); photoSortPaint(); return j;
- }, function(){ if(PHOTO_SORT) PHOTO_SORT.saving=Math.max(0,PHOTO_SORT.saving-1); photoSortPaint(); return {ok:false}; });
- return {rid:rid, p:p};
-}
-function photoSortPutBack(fileId){
- var S=PHOTO_SORT; if(!S||!fileId) return;
- var day=todayLondon(), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), local='local-back-'+sinkRid();
- links.push({id:local, from_table:'subject', from_id:S.dog, role:'gallery', to_table:'files', to_id:fileId, from_date:day, to_date:'', set_on:day, created_at:new Date().toISOString(), _local:1});
- photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'gallery', to_table:'files', to_id:fileId, from_date:day, source:'App, Put back'}).p.then(function(j){
-  if(j&&j.ok&&j.result&&j.result.id){ var row=links.filter(function(l){ return l.id===local; })[0]; if(row) row.id=j.result.id; }
- });
-}
-function photoSortMove(dir){ var S=PHOTO_SORT; if(!S||!S.list.length) return; var n=S.i+dir; if(n<0||n>=S.list.length) return; S.i=n; photoSortPaint(); }
-function photoSortRemove(){
- var S=PHOTO_SORT; if(!S||!S.list.length) return;
- var item=S.list[S.i], links=T['BLD-links.csv']||[], row=links.filter(function(l){ return l.id===item.link_id; })[0], to=galEndDate(row);
- if(row&&!String(row.to_date||'').trim()){ row.to_date=to; row.end_reason=GAL_REMOVED; row._local=1; linkEndKeep(item.link_id, to, GAL_REMOVED); }
- var q=photoSortQueue('link_end',{id:item.link_id, to_date:to, reason:GAL_REMOVED});
- S.stack.push({type:'remove', item:item, index:S.i, q:q});
- S.list.splice(S.i,1); if(S.i>=S.list.length) S.i=Math.max(0,S.list.length-1); photoSortPaint();
-}
-function photoSortMain(){
- var S=PHOTO_SORT; if(!S||!S.list.length||S.list[S.i].id===S.mainId) return;
- var item=S.list[S.i], day=todayLondon(), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), ended=[], prev=S.mainId, local='local-main-'+sinkRid();
- links.forEach(function(l){ if((l.from_table==='subject'||l.from_table==='subjects')&&l.from_id===S.dog&&l.role==='main'&&!String(l.to_date||'').trim()){
-  ended.push({id:l.id, to_date:l.to_date||'', end_reason:l.end_reason||''}); var to=galEndDate(l); l.to_date=to; l.end_reason='Replaced as main'; l._local=1; } });
- links.push({id:local, from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:item.id, from_date:day, to_date:'', set_on:day, created_at:new Date().toISOString(), _local:1});
- S.mainId=item.id;
- var q=photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:item.id, from_date:day, source:'App, Make main'});
- S.stack.push({type:'main', prev:prev, localId:local, ended:ended, q:q}); photoSortPaint();
-}
-function photoSortUndo(){
- var S=PHOTO_SORT; if(!S||!S.stack.length) return;
- var a=S.stack.pop();
- if(a.type==='keep') S.i=a.from;
- else if(a.type==='remove'){ S.list.splice(a.index,0,a.item); S.i=a.index; photoSortPutBack(a.item.id); }
- else if(a.type==='main'){
-  var links=T['BLD-links.csv']||[], i=links.findIndex(function(l){ return l.id===a.localId; }); if(i>=0) links.splice(i,1);
-  a.ended.forEach(function(s){ var l=links.filter(function(x){ return x.id===s.id; })[0]; if(l){ l.to_date=s.to_date; l.end_reason=s.end_reason; } });
-  S.mainId=a.prev; hubDrop(a.q.rid);
-  if(a.prev) a.q.p.then(function(j){ if(j&&j.ok) photoSortQueue('link_add',{from_table:'subject', from_id:S.dog, role:'main', to_table:'files', to_id:a.prev, from_date:todayLondon(), source:'App, Make main'}); });
- } else if(a.type==='edit'){ a.token.undone=true; if(S.list[a.index]&&S.list[a.index]._editing) S.list[a.index]=a.prev; S.i=a.index; }
- photoSortPaint();
-}
-function photoSortEditFail(at, old, token){
- var S=PHOTO_SORT; if(!S||token.undone) return;
- if(S.list[at]&&S.list[at]._editing) S.list[at]=old;
- var note=S.box&&S.box.querySelector('[data-k="sort-note"]'); if(note) note.textContent='That edit was not saved. The original photo is still here.';
- photoSortPaint();
-}
-function photoSortSaveEdit(pic){
- var S=PHOTO_SORT; if(!S||!S.list.length) return;
- var at=S.i, old=S.list[at], token={undone:false}, day=todayLondon();
- S.list[at]=Object.assign({}, old, {_preview:'data:'+pic.mime+';base64,'+pic.b64, _editing:true});
- S.stack.push({type:'edit', index:at, prev:old, token:token});
- if(at<S.list.length-1) S.i=at+1;
- S.saving++; photoSortPaint();
- var links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), files=T['BLD-files.csv']||(T['BLD-files.csv']=[]), done=false;
- function finish(){ if(done) return; done=true; if(PHOTO_SORT) PHOTO_SORT.saving=Math.max(0,PHOTO_SORT.saving-1); photoSortPaint(); }
- sinkSend({action:'file_add', fields:{kind:'photo', mime:pic.mime, data_base64:pic.b64, name:'edited-photo.jpg', taken_on:String(old.taken_on||day).slice(0,10), source:'Edited copy of '+old.id}, request_id:sinkRid()}).then(function(j){
-  if(token.undone||!(j&&j.ok&&j.result&&j.result.id)){ if(!token.undone) photoSortEditFail(at, old, token); finish(); return; }
-  var nid=j.result.id, drive=j.result.drive_file_id||'';
-  if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid, kind:'photo', drive_file_id:drive, mime:pic.mime, name:'edited-photo.jpg', taken_on:old.taken_on||day, set_on:day, created_at:new Date().toISOString()});
-  if(PHOTO_SORT&&PHOTO_SORT.list[at]&&PHOTO_SORT.list[at]._editing){ PHOTO_SORT.list[at].id=nid; PHOTO_SORT.list[at].drive_file_id=drive; PHOTO_SORT.list[at]._editing=false; }
-  return sinkSend({action:'link_add', fields:{from_table:'subject', from_id:S.dog, role:'gallery', to_table:'files', to_id:nid, from_date:day, source:'App, Edited copy'}, request_id:sinkRid()}).then(function(k){
-   if(token.undone||!(k&&k.ok&&k.result&&k.result.status==='saved')){ if(!token.undone) photoSortEditFail(at, old, token); finish(); return; }
-   var newLink=k.result.id||'';
-   links.push({id:newLink, from_table:'subject', from_id:S.dog, role:'gallery', to_table:'files', to_id:nid, from_date:day, to_date:'', set_on:day, created_at:new Date().toISOString()});
-   if(PHOTO_SORT&&PHOTO_SORT.list[at]) PHOTO_SORT.list[at].link_id=newLink;
-   if(token.undone){ var back=galEndDate({from_date:day}); return sinkSend({action:'link_end', fields:{id:newLink, to_date:back, reason:GAL_REMOVED}, request_id:sinkRid()}).then(finish, finish); }
-   var row=links.filter(function(l){ return l.id===old.link_id; })[0], to=galEndDate(row);
-   if(row&&!String(row.to_date||'').trim()){ row.to_date=to; row.end_reason=GAL_EDITED; row._local=1; linkEndKeep(old.link_id, to, GAL_EDITED); }
-   return sinkSend({action:'link_end', fields:{id:old.link_id, to_date:to, reason:GAL_EDITED}, request_id:sinkRid()}).then(finish, finish);
-  });
- }).then(null, finish);
-}
 async function photoLoadDrive(drive){
  var url=await photoFull(drive); if(!url) return null;
  var img=new Image();
@@ -4528,20 +4425,6 @@ function photoTour(dog, fileId, table){
   file:function(){ return list[at]||null; },
   step:function(dir){ var n=at+dir; if(n<0||n>=list.length) return Promise.resolve(null);
    return photoLoadDrive(dogPhotoId(list[n].drive_file_id)).then(function(im){ if(im) at=n; return im; }); } };
-}
-async function photoSortEdit(){
- var S=PHOTO_SORT; if(!S||!S.list.length) return;
- var item=S.list[S.i], img=await photoLoadDrive(dogPhotoId(item.drive_file_id));
- if(!img){ var note=S.box.querySelector('[data-k="sort-note"]'); if(note) note.textContent='The photo could not be opened.'; return; }
- var tour={hasPrev:function(){ return S.i>0; }, hasNext:function(){ return S.i<S.list.length-1; }, file:function(){ return S.list[S.i]; },
-  step:function(dir){ var n=S.i+dir; if(n<0||n>=S.list.length) return Promise.resolve(null);
-   return photoLoadDrive(dogPhotoId(S.list[n].drive_file_id)).then(function(im){ if(!im) return null; S.i=n; photoSortPaint(); return im; }); }};
- var pic=await photoCrop(img,'',{tour:tour});
- if(!PHOTO_SORT) return;
- if(!pic){ photoSortPaint(); return; }
- if(pic.galleryRemove){ photoSortRemove(); return; }
- if(pic.error){ var n2=S.box.querySelector('[data-k="sort-note"]'); if(n2) n2.textContent=pic.error; return; }
- photoSortSaveEdit(pic);
 }
 function galBox(dog,table){ var q=function(x){ return window.CSS&&CSS.escape?CSS.escape(x):x; };
  return document.querySelector('details.gal[data-dog="'+q(dog)+'"]'+(galIsDog(table)?':not([data-gal-table]),details.gal[data-dog="'+q(dog)+'"][data-gal-table="'+q(GAL_DOG)+'"]':'[data-gal-table="'+q(galTable(table))+'"]')); }
@@ -4675,53 +4558,11 @@ function gallerySync(dog,table){
  fill(ph.gallery,open,false);
  var det=bd.querySelector(':scope > details.gal-ended'); if(det) det.remove();
 }
-function photoSortClose(){
- var dog=PHOTO_SORT&&PHOTO_SORT.dog, box=PHOTO_SORT&&PHOTO_SORT.box, key=PHOTO_SORT&&PHOTO_SORT.key;
- if(key) document.removeEventListener('keydown', key, true);
- if(box) box.remove(); PHOTO_SORT=null;
- if(dog) gallerySync(dog);
- var again=dog&&galBox(dog); if(again) again.open=true;
-}
 /* a new main photo ends the dog's open main link the day before (or that day, when it began today) */
 function endMains(links,tb,dog,day){ links.forEach(function(l){ if(BLDPhotos.sameTable(l.from_table,tb)&&l.from_id===dog&&l.role==='main'&&!l.to_date) l.to_date=dayMinus(day,1)<String(l.from_date||'')?day:dayMinus(day,1); }); }
-function photoSortOpen(dog){
- if(PHOTO_SORT) photoSortClose();
- var list=photoGalleryList(dog); if(!list.length) return;
- var ph=dogPhotos(CD._byId[dog]||{id:dog});
- var box=document.createElement('div');
- box.className='psort'; box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true'); box.setAttribute('aria-labelledby','sortT'); box.setAttribute('data-k','photo-sort');
- box.innerHTML='<div class="psort-in"><h3 id="sortT">Sort photos</h3>'
-  +'<p class="psort-count" data-k="sort-count"></p><p class="mut" data-k="sort-saving" hidden></p>'
-  +'<img class="psort-pic" data-k="sort-pic" alt="">'
-  +'<p class="mut" data-k="sort-note" role="status"></p>'
-  +'<div class="psort-btns"><button type="button" class="btn yes" data-sort="keep">Keep</button>'
-  +'<button type="button" class="btn" data-sort="remove">Remove</button><button type="button" class="btn" data-sort="edit">Edit</button>'
-  +'<button type="button" class="btn" data-sort="main">Make main</button><button type="button" class="btn" data-sort="undo">Undo last</button>'
-  +'<button type="button" class="btn" data-sort="done">Done</button></div></div>';
- document.body.appendChild(box);
- PHOTO_SORT={dog:dog, list:list.slice(), i:0, mainId:ph.main&&ph.main.id||'', stack:[], saving:0, box:box};
- function key(e){ if(!PHOTO_SORT||document.querySelector('.pcrop')) return;
-  if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')) return;
-  if(e.key==='Escape'){ e.preventDefault(); photoSortClose(); }
-  else if(e.key==='ArrowRight'){ e.preventDefault(); photoSortMove(1); }
-  else if(e.key==='ArrowLeft'){ e.preventDefault(); photoSortMove(-1); } }
- PHOTO_SORT.key=key; document.addEventListener('keydown', key, true);
- box.addEventListener('click', function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-sort]'):null; if(!b||b.disabled) return;
-  var act=b.getAttribute('data-sort');
-  if(act==='done') photoSortClose();
-  else if(act==='keep'){ var from=PHOTO_SORT.i; photoSortMove(1); if(PHOTO_SORT&&PHOTO_SORT.i!==from) PHOTO_SORT.stack.push({type:'keep', from:from}); photoSortPaint(); }
-  else if(act==='remove') photoSortRemove();
-  else if(act==='main') photoSortMain();
-  else if(act==='undo') photoSortUndo();
-  else if(act==='edit') photoSortEdit(); });
- var pic=box.querySelector('[data-k="sort-pic"]'), sx=0, sy=0, down=false;
- pic.addEventListener('pointerdown', function(e){ sx=e.clientX; sy=e.clientY; down=true; });
- pic.addEventListener('pointerup', function(e){ if(!down) return; down=false; var dx=e.clientX-sx, dy=e.clientY-sy; if(Math.abs(dx)<48||Math.abs(dx)<Math.abs(dy)) return; photoSortMove(dx<0?1:-1); });
- photoSortPaint(); var keep=box.querySelector('[data-sort="keep"]'); if(keep) keep.focus();
-}
 document.addEventListener('click',async function(ev){
  var sortBtn=ev.target&&ev.target.closest?ev.target.closest('[data-photo-sort]'):null;
- if(sortBtn){ ev.preventDefault(); photoSortOpen(sortBtn.getAttribute('data-photo-sort')); return; }
+ if(sortBtn){ ev.preventDefault(); var sdog=sortBtn.getAttribute('data-photo-sort'); BLDLazy.load(['photo-saves.js']).then(function(){ photoSortOpen(sdog); },function(){ gallerySay(sdog,'Could not load: select again'); }); return; }   /* loaded on first use */
  var selBtn=ev.target&&ev.target.closest?ev.target.closest('[data-gal-select]'):null;
  if(selBtn){ ev.preventDefault(); var sd=selBtn.getAttribute('data-gal-select'), sg=galBox(sd); if(!sg) return;
   if(sg.getAttribute('data-select')){ delete GAL_PICK[sd]; sg.removeAttribute('data-select'); selBtn.textContent='Select'; }
@@ -4778,10 +4619,9 @@ document.addEventListener('click',async function(ev){
  var again=galBox(dog,tb);
  if(again){ again.open=true; var m2=again.querySelector('[data-gal-msg]'); if(m2) m2.textContent='\u2713 Saved'; }
 });
-/* ✎ Crop or adjust a saved photo (owner 17 Nov 2026): the Take/Upload crop tool opens on the saved picture (read from Drive
-   with this sign-in); the edit is saved as a NEW file (file_add), the original never changed or deleted. In the gallery the
-   old link ends ("Replaced by edited copy", in Ended) and the copy takes its place; if it was the main photo, or this is the
-   card's Edit photo, the copy becomes the main photo (link_add main). */
+/* ✎ Crop or adjust a saved photo: the Take/Upload crop tool opens on the saved picture (Drive, this
+   sign-in); the edit is a NEW file (file_add), the original never changed or deleted. In the gallery the old link ends
+   ("Replaced by edited copy") and the copy takes its place; if it was main, or from the card's Edit photo, it becomes main. */
 var GAL_EDITED='Replaced by edited copy';
 async function photoEdit(dog,fileId,msg,table){
  var tb=galTable(table), isDog=galIsDog(tb);
@@ -6683,10 +6523,9 @@ function sinkRid(){ var a=new Uint8Array(12); (window.crypto||{getRandomValues:f
 /* Saves go one at a time from this device (the owner 16 Nov 2026: the round sent every room at once and all but the first
    gave up with "Someone else is saving right now"). The time limit starts when a save is sent, not while it waits. */
 var sinkWaiting=0, sinkNoMany=false;
-/* LIST SAVES THE PHONE OUTLASTS (the owner 30 Nov 2026: "11 not confirmed", yet every reading was on the sheet). The live
-   script writes a list one row at a time, about 8 s a row, so a list of 20 took about 3 minutes while the phone waited
-   2½ and gave up: every reading in it was kept as "not sent" although the script saved it. A list is now at most
-   SINK_MANY_MAX rows, and the phone waits 150 s plus SINK_WAIT_PER_ROW for each row in it. */
+/* LIST SAVES THE PHONE OUTLASTS: the script writes a list about 8 s a row, so a list of 20 outlasted the
+   phone's wait and was kept as "not sent" though saved. A list is at most SINK_MANY_MAX rows; the phone waits 150 s plus
+   SINK_WAIT_PER_ROW a row. */
 var SINK_MANY_MAX=6, SINK_WAIT_BASE=150000, SINK_WAIT_PER_ROW=12000;
 /* A FILE WAITS LONGER (4 Dec 2026: a PDF's file_add took 15 s and its link 10 s on the script, plus the upload on 4G):
    a body carrying file bytes waits 40 ms more for each KB sent (about 25 KB/s up). */
@@ -6776,10 +6615,10 @@ function sinkFetchNow(body,url){ var ac=window.AbortController?new AbortControll
    function(e){ clearTimeout(tm); gone(); return {ok:false,code:'NETWORK',timeout:!!(e&&e.name==='AbortError'),message:e&&e.name==='AbortError'?'No answer from the save script after 2½ minutes. It may still have saved: check with Refresh before trying again.':'no connection. Try again.'}; }); }
 function tapMs(m){ try{ BLDLazy.load(['tap-ms.js']).then(function(){ BLDTapMs.go(m); },function(){}); }catch(e){} }
 function sinkGoogleRefused(j,g){ return !!(j&&g.google&&!g.code&&(j.code==='GOOGLE_NOT_OWNER'||j.code==='GOOGLE_SIGNIN_EXPIRED'||j.code==='NO_CODE')); }
-/* NEVER LOSE AN ENTRY (OV12 20 Nov 2026): every save is kept on this device (cdhub.outbox) the moment it is pressed and leaves
-   only when the script answers. With no answer it is sent again with the SAME request id (the script remembers ids for 6 hours):
-   soon after opening, every minute while anything waits, when the signal returns or the page is shown, and on Send now.
-   After 5 hours it is no longer sent by itself. A refusal leaves the box as Not saved. Code and token are never kept. */
+/* NEVER LOSE AN ENTRY: every save is kept on this device (cdhub.outbox) when pressed and leaves only when
+   the script answers; unanswered, it is resent with the SAME request id (ids remembered 6 h): soon after opening, every minute
+   while any wait, when signal returns or the page is shown, and on Send now; after 5 h not by itself. A refusal stays as Not
+   saved. Code and token are never kept. */
 var HUB_BOX='cdhub.outbox', HUB_REFUSED='cdhub.outbox.refused', HUB_BOX_AUTO=5*3600000,
     HUB_RETRY={NETWORK:1,UNREACHABLE:1,BAD_ANSWER:1,TIMEOUT:1,BUSY:1,CHANGED_DURING_WRITE:1,LOG_FAILED:1,SAVE_OFF:1,TABLE_OFF:1,NOT_CONFIGURED:1,NOT_SET_UP:1,GOOGLE_UNREACHABLE:1,FOLDER_UNREACHABLE:1,NO_CODE:1},   /* 'not this time': kept and tried again; any other answered error is a refusal */
     HUB_KEPT_MSG='Not sent yet. Kept on this device. Don\u2019t retype.', hubInFlight={}, hubTimer=null, hubFlushing=null,
@@ -7530,10 +7369,12 @@ var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
    (read, or keep as proof once typed). Saved: Add photo (proof only), or "✓ Photo kept" once an evidence link is open. */
-/* PHOTO OUTBOX: a Round proof photo goes to this phone's IndexedDB first (too big for the localStorage
-   outbox; never in memory only, so closing or reloading cannot lose it), then file_add + link_add evidence to the reading;
-   retried each minute and when the signal returns ("Photo waiting to send" until linked). The reading saves first and never
-   waits for the photo. Same request ids each time, so a repeat is answered from the script's cache (6 h). */
+/* PHOTO OUTBOX (the owner 1 Dec 2026: "Saving is more important with photo"). A proof photo for a Round reading is put in
+   this phone's IndexedDB first, then sent: file_add, then link_add evidence to the reading. It is never held in memory
+   only, so an app close or a reload does not lose it; it is retried every minute and when the signal returns, and the
+   line says "Photo waiting to send" until it is linked. The reading itself is saved first and never waits for the
+   photo. A photo is too big for the save outbox (localStorage), which is why it has its own store. Each job sends with
+   the same request ids every time, so a repeat after a lost answer is answered from the script's cache (6 h). */
 var PQ_NOT_STORED='Photo waiting to send (keep this page open: this device could not store it).';   /* never "kept" when the store failed (19 Dec 2026) */
 var PQ_DB='cdhub-photo-outbox', PQ=[], PQ_BUSY=null, PQ_TIMER=0, PQ_SENDING={}, PQ_PIC={};   /* PQ_PIC: reading id -> photo, for the thumbnail */
 function pqDb(){ return new Promise(function(res,rej){ var r; try{ r=indexedDB.open(PQ_DB,1); }catch(e){ rej(e); return; }
@@ -8401,10 +8242,9 @@ function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
-/* Kept temperature photos for an inspector (the owner, 30 Nov 2026): a photo is shown to an inspector only after the
-   reading is confirmed as matching it AND the owner approves it as viewable. Both are link rows (who and when); Withdraw
-   ends the approval. The rules live in photo-review.js; the gate kinds are the owner's rule rows link_kind.evidence_checked
-   and link_kind.inspector_view, and the script refuses either save until they exist. */
+/* Kept temperature photos for an inspector: shown only once the reading is confirmed as matching it AND
+   the owner approves it as viewable; both are link rows (who, when); Withdraw ends the approval. Rules in photo-review.js;
+   gate kinds are rule rows link_kind.evidence_checked and link_kind.inspector_view; the script refuses either save without them. */
 function prOpts(){ return {links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:T['BLD-area_reading.csv']||[],day:todayISO(),areaName:function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; }}; }
 function prWhen(at){ var d=String(at||'').slice(0,10); return d?dmy(d)+(/T(\d{2}):/.test(at)?(+RegExp.$1<12?' AM':' PM'):''):''; }
 function prItem(x,owner){
@@ -9003,10 +8843,9 @@ function compStateHtml(iso){ var c=compCredentials(iso), n={ok:0,soon:0,late:0,n
      +(x.sop?'<br><span class="mut">'+esc(x.sop)+'</span>':'')+(x.src&&hideSource(x.src)?'<br><span class="mut">'+esc(hideSource(x.src))+'</span>':'')+'</li>'; }).join('')+'</ul>'; }).join('')
    +compCredAddHtml();
  return compFold('compState','state','Requirements'+cntPill(n.late,n.late?'need':''),body); }
-/* ADD FORMS (29 Nov 2026): an inspection, a finding, a requirement (licence, certificate, service) and a renewal are
-   added here as new rows (the save script's inspection, finding, credential and credential_version specs, owner only, each
-   off until its switch is on). After a save the shared proof offer (Take photo / Choose photo or PDF / Skip) keeps the
-   report or certificate with the new row. Nothing is changed or removed here: a new row only. */
+/* ADD FORMS: an inspection, a finding, a requirement (licence, certificate, service) and a renewal are new rows
+   (the script's inspection, finding, credential, credential_version specs; owner only, each off until its switch is on). After a
+   save the proof offer (Take / Choose photo or PDF / Skip) keeps the report with the row. Nothing changed or removed here. */
 var COMP_ADD={
  inspection:{file:'BLD-inspection.csv',word:'inspections',proof:{title:'Add report',hint:'A photo or PDF of the inspection report, or skip.',name:'inspection-report.jpg'},
   check:function(f){ if(!f.inspection_date) return 'Choose the inspection date.'; if(f.kind==='external'&&!f.authority) return 'Say who inspected, e.g. the council.'; if(f.kind!=='internal') delete f.visibility; return ''; }},
