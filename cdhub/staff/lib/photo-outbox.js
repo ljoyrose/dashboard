@@ -60,6 +60,8 @@
     function newId() { return 'po' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 
     function add(a) {
+      var had = a.id && jobs.filter(function (x) { return x.id === a.id; })[0];   // one job per id
+      if (had) return Promise.resolve(had);
       var j = { id: a.id || newId(), at: new Date().toISOString(), fromTable: a.fromTable || 'check_log', ids: (a.ids || []).filter(Boolean), rids: (a.rids || []).filter(Boolean),
         awaits: (a.awaits || []).filter(function (w) { return w && w.id; }), date: a.date || '', file: a.file, fileId: '', linked: [], err: '', checkedAt: 0,
         key: a.key || '', hold: !!a.hold, thumb: a.thumb || '', label: a.label || '', match: a.match || null };

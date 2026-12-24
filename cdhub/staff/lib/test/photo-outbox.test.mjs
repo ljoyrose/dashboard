@@ -407,3 +407,13 @@ test('a photo the box sets aside (no row, or not sent) tells the screens at once
   assert.ok(n > c, 'not sent told the screens');
   assert.ok(a > 0);
 });
+
+test('a photo added again with the id of a job still in the box is the same job: one job, one send @regression', async () => {
+  const s = sender({});
+  const box = B.create({ indexedDB: null, localStorage: store(), send: s.send, awaitMs: 0 });
+  const a = { id: 'pqrq5h0', awaits: [{ table: 'check_log', id: 'chk-w', day: '2026-12-04' }], date: '2026-12-04', file: { kind: 'photo' } };
+  const j1 = await box.add(a);
+  const j2 = await box.add(a);
+  assert.equal(j2, j1);
+  assert.equal(box.count(), 1);
+});
