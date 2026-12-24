@@ -61,6 +61,14 @@ self.addEventListener('activate', function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 // Network first (so a new version shows at once), the kept copy only when the network fails.
+// 'warm' (sent by an open CD Hub page): keep each LATER file not kept yet, one at a time; a file that fails is left for later
+self.addEventListener('message', function (e) {
+  if (e.data !== 'warm') return;
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    return LATER.reduce(function (p, f) { return p.then(function () { var u = new URL(f, BASE).pathname;
+      return c.match(u).then(function (hit) { return hit || fetch(u).then(function (res) { if (res.ok && res.type === 'basic') return c.put(u, res); }); }).catch(function () {}); }); }, Promise.resolve());
+  }));
+});
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin || ALLOWED.indexOf(url.pathname) < 0) return;
