@@ -2,6 +2,7 @@
 // in five groups, each headed with its count; Show (under the page chips) jumps to one, and Who has access leads its group.
 // Phone width; invented rows only.
 const { tabClick } = require('../support/tabs');
+const { partsFor } = require('../support/lazy');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -57,6 +58,7 @@ test('CD Hub lazy files: two loads of the same file at once share one script and
 test('Compliance groups: a group count of 100 or more is a wide chip and is not clipped @regression', async ({ page, guard }) => {
   // Bugbot on #1492 via the overseer, 17 Dec 2026
   await HUBS.cdhub.open(page, guard);
+  await partsFor(page, 'compliance');
   const r = await page.evaluate(() => {
     const d = document.createElement('div'); d.innerHTML = compGroups([['Big', '<p>x</p>', 1234], ['Small', '<p>y</p>', 7]], 'zz'); document.getElementById('main').appendChild(d);
     return [...d.querySelectorAll('h3.cg .cnt')].map((c) => [c.textContent, c.classList.contains('wide'), c.scrollWidth <= c.clientWidth + 1]);

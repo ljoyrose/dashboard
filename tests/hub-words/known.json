@@ -88,6 +88,14 @@
    "Room cards · dog cards · litter cards · set-up QRs. Needs an owner code on this device.",
    "Rooms · dogs · litters"
   ],
+  "cdhub/buyers-page.js": [
+   "Breeder type",
+   "Getting a dog there",
+   "bodies are dead but still linked from breeder sites",
+   "breeders listed directory",
+   "kennel A to Z",
+   "kennel country MDBA type"
+  ],
   "cdhub/check-rules.js": [
    "One line for the round is only for Present, Health check: all dogs, and Exercise and play: all dogs."
   ],
@@ -97,6 +105,9 @@
    "Choose the dog.",
    "Dog",
    "Scan the litter card."
+  ],
+  "cdhub/compliance-page.js": [
+   "\" data-dog-link>"
   ],
   "cdhub/enquiries-view.js": [
    "Litter",
@@ -135,7 +146,6 @@
   ],
   "cdhub/index.html": [
    "\" data-ckr-dog>",
-   "\" data-dog-link>",
    "\" data-litter-open>",
    "\" data-meds-dog>",
    "\" data-whelp-dog>",
@@ -146,7 +156,6 @@
    "All dogs",
    "Bitch",
    "Bitches",
-   "Breeder type",
    "Breeding bitches in law",
    "Check this dog",
    "Choose a dog",
@@ -163,7 +172,6 @@
    "Every dog is already marked for today.",
    "Every dog still here has a sex recorded",
    "Find a dog",
-   "Getting a dog there",
    "In whelp",
    "Kennel cough (Bordetella)",
    "Kennel staff",
@@ -172,7 +180,6 @@
    "Litter not on the list",
    "Litter of",
    "Litters",
-   "Map of the breeder tables: subject is the spine with",
    "No batches of this dog’s medicines on the stock list.",
    "None linked yet. Use Add pup below.",
    "Not given: dog refused",
@@ -192,12 +199,9 @@
    "This dog has no room yet. Place it first. Nothing was sent.",
    "To move a dog, add them to the cabin they moved to.",
    "Type what it is, e.g. Dog breeding licence.",
-   "What happens to a dog",
    "Whole litter",
    "\\u2014 puppies: bed spot not recorded",
    "\\u2713 Kept with the dog. It shows in the list after the next refresh.",
-   "bodies are dead but still linked from breeder sites",
-   "breeders listed directory",
    "breeding bitch",
    "breeding bitches",
    "breeding bitches in law",
@@ -209,8 +213,6 @@
    "here carry no sex A blank sex drops a dog out of the breeding-bitch count silently.",
    "in whelp",
    "in whelp Day",
-   "kennel A to Z",
-   "kennel country MDBA type",
    "large+pups",
    "litter",
    "litter count",
@@ -245,6 +247,10 @@
   ],
   "cdhub/meds-import.js": [
    "dog name"
+  ],
+  "cdhub/shape-page.js": [
+   "Map of the breeder tables: subject is the spine with",
+   "What happens to a dog"
   ],
   "cdhub/sop-records.js": [
    "Dog Intake",
