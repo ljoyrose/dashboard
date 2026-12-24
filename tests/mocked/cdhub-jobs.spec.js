@@ -97,6 +97,7 @@ test.describe('CD Hub: jobs', () => {
     ]));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    await compOpen(page, 'compJobs');   // its sections sit on Compliance tabs
     await page.locator('#compJobs details[data-fold="bysource"] > summary').click();
     const tbl = page.locator('#compJobs details[data-fold="bysource"] table');
     await expect(tbl.locator('tr[data-source="Condition X"]')).toBeVisible();
