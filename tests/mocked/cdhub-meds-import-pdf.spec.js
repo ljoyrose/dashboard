@@ -4,7 +4,7 @@
 // invented dogs and lines only (Dog A, Dog B, Staff 1), pretend save script and Drive.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { textPdf, imagePdf } = require('../support/tiny-pdf');
 test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });   // 19 Dec 2026: the photo outbox asks ?status
 
@@ -37,6 +37,7 @@ async function open(page, guard) {
   });
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compMeds']) await compOpen(page, id);   // its sections sit on Compliance tabs
   return { sent, vendor };
 }
 async function panel(page) {

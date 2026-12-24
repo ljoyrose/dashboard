@@ -18,7 +18,7 @@ test('Compliance folds: every help line is short, plain and names no internals @
   for (const gone of ['A room takes one alternative', 'meds.given_by.default', 'Every column is printed', '(Daily jobs, Non-daily jobs', 'confirmed as matching it',
     'earlier litters stay judged by the old one', 'Import missing records']) await expect(main, gone).not.toContainText(gone);
   for (const now of ['Medicines given, for an inspector.', 'Check records for one month, for an inspector.',
-    'An inspector sees a photo only after you approve it.', 'Only the owner can save.']) await expect(main, now).toContainText(now);
+    'A photo shows on your records only after you approve it.', 'Only the owner can save.']) await expect(main, now).toContainText(now);
   const helps = await page.evaluate(() => Array.from(document.querySelectorAll('#main .help')).map((e) => e.innerText.trim()).filter(Boolean));
   for (const t of helps) {
     expect(t.split(/\s+/).length, t).toBeLessThanOrEqual(20);

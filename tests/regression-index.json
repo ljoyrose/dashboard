@@ -1148,22 +1148,6 @@
   "ref": 1228
  },
  {
-  "title": "Compliance groups: a failed menu load says so; Back to menu goes there and loads it again @regression",
-  "ref": 1478
- },
- {
-  "title": "Compliance groups: a group count of 100 or more is a wide chip and is not clipped @regression",
-  "ref": 1478
- },
- {
-  "title": "Compliance groups: one Compliance build per open, also after the menu file arrives @regression",
-  "ref": 1478
- },
- {
-  "title": "Compliance groups: Show jumps to Visits & access, Who has access first and on screen; each group heading counts its sections @regression",
-  "ref": 1478
- },
- {
   "title": "Compliance medicines register CSV: amended, removed, late and not-given course doses print right @regression @live",
   "ref": 1050
  },
@@ -3380,6 +3364,46 @@
   "ref": 1636
  },
  {
+  "title": "a photo whose reading is not typed yet says which reading it waits for @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a saved amend closes the form: the numbers show once, then Saved, what changed and the reason, then Amend (${width}px) @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a number typed over a saved reading: the box shows the saved number again, and the line never says Not saved and Saved at once (${width}px) @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend after a number typed over a saved reading opens with that number, the saved reading beside it; max under min is refused at the Max box and nothing is sent @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend shows on every saved slot: one saved just now on this page, and while another slot's Amend form is open @regression",
+  "ref": 1622
+ },
+ {
+  "title": "Amend tapped straight after typing over a saved box (no leaving the box first) opens the form @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a typed-over number put back to the saved one is withdrawn: Amend opens with the saved reading @regression",
+  "ref": 1622
+ },
+ {
+  "title": "an amendment kept on the device can still be closed, and the line keeps saying it is not sent yet @regression",
+  "ref": 1622
+ },
+ {
+  "title": "a typed-over number put back while still in the box is not offered by Amend, and Amend opens only one form @regression",
+  "ref": 1622
+ },
+ {
+  "title": "going back into a box that only shows the saved number again does not withdraw the typed-over number @regression",
+  "ref": 1622
+ },
+ {
   "title": "a waiting photo whose thermometer is named like its room shows the room code once @regression",
   "ref": 1578
  },
@@ -3418,5 +3442,77 @@
  {
   "title": "a kept entry answered already in the records says so on its line, not Not sent yet @regression",
   "ref": 1637
+ },
+ {
+  "title": "Compliance sub-menu: six tabs, Needs you shown and open, the rest shut; Visits & access shows Who has access; each tab counts its sections @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: the arrow keys move between tabs, Home and End go to the first and last @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: a link to a section shows its tab and opens it; the tab stays when Compliance draws again @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: a tab count of 100 or more is a wide chip and is not clipped @regression",
+  "ref": 1643
+ },
+ {
+  "title": "Compliance sub-menu: switching tabs never builds Compliance again @regression",
+  "ref": 1643
+ },
+ {
+  "title": "the Sign in again box waits while a Round reading is being typed, keeps focus and value, and shows once the box is left @regression",
+  "ref": 1644
+ },
+ {
+  "title": "moving from one reading box to the next keeps the Sign in again box waiting @regression",
+  "ref": 1644
+ },
+ {
+  "title": "a photo with no saved reading says Type the reading to send it, with no Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a photo waiting for a record to be approved says Waiting for approval, with no Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a photo being sent says Sending… on its row @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a refused photo says Not sent with the reason, and offers no Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a photo whose send got no answer shows no reason and offers Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "while the Sign in again box waits for typing to end, the outbox line says Sign in again to send, and it goes once the box shows @regression",
+  "ref": 1647
+ },
+ {
+  "title": "the Sign in again box sits in the visible part of the page and shows the last failed quiet renewal under Details for support @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a photo whose reading is typed but its save still waits on the device says Waiting for the reading to send @regression",
+  "ref": 1647
+ },
+ {
+  "title": "browser tab: a tap in the last 10 minutes renews the sign-in quietly @regression",
+  "ref": 1650
+ },
+ {
+  "title": "installed app: a tap in the last 10 minutes renews the sign-in; a refused try is tried once only and noted as installed app @regression",
+  "ref": 1650
+ },
+ {
+  "title": "a tap into a reading box, or one long before the end, never starts a renewal @regression",
+  "ref": 1650
  }
 ]

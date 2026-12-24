@@ -183,3 +183,15 @@ test('the staff phone sees its own week only, and a sick day reads as off with n
   const text = JSON.stringify(w);
   assert.equal(/sick|private|p-b/.test(text), false);
 });
+
+test('a day-off row with an approved leave row the reader can see keeps the person planned and away; without it they are dropped', () => {
+  const duties = [
+    { id: 'd1', person_id: 'sc-a', shift_code: 'DAY', dow: '1', status: 'on' },
+    { id: 'd2', person_id: 'sc-a', shift_code: 'DAY', on_date: '2026-12-21', status: 'off' }
+  ];
+  const sick = [{ id: 'l1', person_id: 'sc-a', leave_type: 'sick', from_date: '2026-12-21', to_date: '2026-12-21', hours: '9', status: 'approved' }];
+  const seen = R.onShift('2026-12-21', 'DAY', { rules: [], duties, leave: sick });
+  assert.deepEqual(seen.planned, ['sc-a']);
+  assert.deepEqual(seen.away, [{ person_id: 'sc-a', leave_type: 'sick' }]);
+  assert.deepEqual(R.onShift('2026-12-21', 'DAY', { rules: [], duties, leave: [] }).planned, []);
+});
