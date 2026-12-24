@@ -60,7 +60,7 @@
     c.addTable('leave', LEAVE_SPEC);
     function draw() {
       host.textContent = '';
-      host.appendChild(h('p', { class: 'msg', role: 'status', text: 'Loading...' }));
+      host.appendChild(h('p', { class: 'msg', role: 'status', text: 'Loading\u2026' }));
       Promise.all([c.readOptional('duty_assignment'), c.readOptional('leave'), c.readOptional('breeding_rule')]).then(function (x) {
         host.textContent = '';
         var me = c.save.whoId ? c.save.whoId() : '';
@@ -102,7 +102,7 @@
         if (!from || !g('hours')) { msg.textContent = 'Enter the first day and the hours.'; return; }
         if (to < from) { msg.textContent = 'The last day cannot be before the first.'; return; }
         var rows = requestRows(root.BLDRota, c.save.whoId(), from, to, g('hours'), []);
-        msg.textContent = 'Sending...';
+        msg.textContent = 'Sending\u2026';
         rows.reduce(function (p, r) { return p.then(function (ok) { return ok ? c.save.submit('leave', r).then(function (x) { if (!x.ok) msg.textContent = x.message || 'Not sent.'; return x.ok; }) : false; }); }, Promise.resolve(true))
           .then(function (ok) { if (ok) { msg.textContent = 'Asked. Shows as Asked until answered.'; setTimeout(draw, 800); } });
       });
