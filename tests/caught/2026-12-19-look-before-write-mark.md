@@ -1,1 +1,0 @@
-| 19 Dec 2026 | A look that read the queue's before-write mark could store it as nothing-waits, so an app-queued room move could wait up to 6 hours when the after-write mark failed (PR review of 1.5.103) | node test in cdhub-write/tests/first-save-fast.test.js: @regression a look that read a before-write mark leaves no nothing-waits mark; a finished write mark is kept |

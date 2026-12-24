@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A removed reading stayed on the "removed" line with Undo after the same reading was resent and saved, so Undo would send it twice | "a removed reading leaves the Hub line and Undo once the same reading is saved again" (tests/mocked/cdhub-outbox-remove-safe.spec.js) |

@@ -1,1 +1,0 @@
-| 13 Dec 2026 | One run held the save lock about 6 minutes (the script's run limit) and every other save was told busy; a list now stops after 60 s in the lock and the rest is kept and sent again | "a list item answered TIMEOUT (the list held the lock too long)" (tests/mocked/cdhub-list-too-long.spec.js); lock-held-too-long.test.js |
