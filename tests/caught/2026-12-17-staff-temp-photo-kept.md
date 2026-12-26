@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A staff temperature reading kept on the device with no signal dropped its photo | tests/mocked/staff-temperature-keep-photo.spec.js: a reading kept on this phone (no signal): its photo waits with it, named in the outbox line, and joins the reading once it is saved @regression |

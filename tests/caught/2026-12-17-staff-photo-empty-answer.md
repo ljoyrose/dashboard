@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A delivered reading answer with no row id let its waiting staff photo go (Bugbot, PR 1499) | cdhub/staff/lib/test/photo-outbox.test.mjs: a delivered reading answer with no row id never lets its waiting photo go; it stays until its row is found @regression |

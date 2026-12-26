@@ -1,1 +1,0 @@
-| 19 Dec 2026 | A whole-site job counted per dog, with a dog covered only by a not needed, showed as done with that day as its last date (overseer on #1470) | node test in cdhub-write/tests/due.test.js: @regression a whole-site job counted per dog: a dog covered only by a not needed keeps the job not late, and flags it as not needed (never a done) |

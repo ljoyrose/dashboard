@@ -597,7 +597,7 @@ test('guard: a sorted sheet whose heading row is not row 1 (or sits lower down) 
   await expect(page.locator('[data-hdrbad]')).toContainText('a heading row is also lower down');
 });
 
-test('22 Nov (OV12): Compliance view keeps the house colours - no red or orange on the outside calendar or its key, house words only', async ({ page, guard }) => {
+test('the outside calendar with its indoor marks keeps the house colours - no red or orange on it or its key, house words only', async ({ page, guard }) => {
   const rows = 'id,area_id,taken_at,period_start,min_c,max_c,read_method\n'
     + 'rdg-s,area-r1,2026-01-08T09:00:00Z,2026-01-08T00:00:00+00:00,22.0,18.0,typed\n'
     + 'rdg-c,area-r1,2026-01-07T09:00:00Z,2026-01-07T00:00:00+00:00,1.0,40.0,typed\n';
@@ -608,15 +608,16 @@ test('22 Nov (OV12): Compliance view keeps the house colours - no red or orange 
   await page.reload();
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   await page.locator('.yr-btn[data-yr="2026"]').click();
-  await page.getByRole('button', { name: 'Compliance' }).click();
+  await expect(page.getByRole('button', { name: 'Compliance', exact: true })).toHaveCount(0);   // one outside calendar, no view switch
+  await expect(page.getByRole('button', { name: 'Outdoor temps' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Heat map' }).click();
-  await expect(page.locator('#view-a [data-cal="out"] .d.comp-flag').first()).toBeVisible();   // the swapped reading on the 8th
+  await expect(page.locator('#view-a [data-cal="out"] .d .d-dot.idot-flag').first()).toBeVisible();   // the swapped reading on the 8th
   const bad = await page.evaluate((C) => {
     const probe = document.createElement('i'); document.body.appendChild(probe);
     const val = (v) => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
     const never = new Set(C.map(val)); probe.remove();
     const out = [];
-    document.querySelectorAll('[data-cal="out"] *, #legend-wrap *').forEach((e) => {
+    document.querySelectorAll('[data-cal="out"] *, [data-leg-indoor], [data-leg-indoor] *').forEach((e) => {   // the outside calendar and its indoor key; the indoor calendar's own key is orange by design
       const st = getComputedStyle(e);
       [st.backgroundColor, st.borderTopColor].concat((st.boxShadow.match(/rgba?\([^)]*\)/g) || [])).forEach((c) => { if (never.has(c)) out.push(e.className + ' ' + c); });
     });
@@ -626,10 +627,11 @@ test('22 Nov (OV12): Compliance view keeps the house colours - no red or orange 
   const key = await page.locator('#legend-wrap').innerText();
   for (const re of RULES.words.never) expect(key).not.toMatch(re);
   expect(key).toContain('Outside limit');
-  expect(key).toContain('Cannot be read');
+  expect(key).toContain('Indoors: \u2713 in limit \u00b7 ! outside \u00b7');
+  expect(key).toContain('unreadable');
 });
 
-test('21 Nov (Steward on #346): the outdoor calendar has an amber corner dot on a day outside the limit rows, red on an unreadable reading, none on an in-limit day', async ({ page, guard }) => {
+test('the outdoor calendar marks each day indoors: ! outside the limit rows, a ring on an unreadable reading, a tick when in limit', async ({ page, guard }) => {
   const bands = 'id,band,age_from_days,age_to_days,min_temp,max_temp,from_date,to_date\ntb-a,Adult,29,,10,26,,\n';
   const rows = 'id,area_id,taken_at,period_start,min_c,max_c,read_method\n'
     + 'rdg-c,area-r1,2026-01-07T09:00:00Z,2026-01-07T00:00:00+00:00,8.0,12.0,typed\n'
@@ -648,11 +650,16 @@ test('21 Nov (Steward on #346): the outdoor calendar has an amber corner dot on 
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   await page.locator('.yr-btn[data-yr="2026"]').click();
   const day = (d) => page.locator('[data-cal="out"] button[title^="' + d + ' Jan 2026 out"]');
-  await expect(day(7).locator('.d-dot.idot-warn')).toHaveCount(1);    // 8.0 is below the 10 limit row
+  await expect(day(7).locator('.d-mk')).toHaveText('!');              // 8.0 is below the 10 limit row
+  await expect(day(7)).toHaveAttribute('aria-label', /, indoors outside limit$/);
   await expect(day(8).locator('.d-dot.idot-flag')).toHaveCount(1);    // max lower than min
-  await expect(day(9).locator('.d-dot')).toHaveCount(0);              // 12.0-15.0 is inside 10-26
+  await expect(day(8)).toHaveAttribute('aria-label', /, indoors cannot be read$/);
+  await expect(day(9).locator('.d-mk')).toHaveText('\u2713');         // 12.0-15.0 is inside 10-26
+  await expect(day(9).locator('.d-dot')).toHaveCount(0);
+  await expect(day(10).locator('.d-mk, .d-dot')).toHaveCount(0);      // no reading indoors: no mark
   // House colours: never red, no warning colour on the outside calendar - the dot is ink (solid) or an ink ring.
-  const dotCols = await page.evaluate(() => [...document.querySelectorAll('[data-cal="out"] .d-dot')].map((d) => getComputedStyle(d).backgroundColor + '|' + getComputedStyle(d).boxShadow));
+  const dotCols = await page.evaluate(() => [...document.querySelectorAll('[data-cal="out"] .d-dot')].map((d) => getComputedStyle(d).backgroundColor + '|' + getComputedStyle(d).boxShadow)
+    .concat([...document.querySelectorAll('[data-cal="out"] .d-mk')].map((d) => getComputedStyle(d).color)));
   const ink = await page.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--ink)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; });
   for (const c of dotCols) expect(c).toContain(ink);
   // The limit is the row, never a fixed 15-25: raise the row's minimum to 13 and 12.0 on the 9th is outside.
@@ -660,7 +667,7 @@ test('21 Nov (Steward on #346): the outdoor calendar has an amber corner dot on 
   await page.reload();
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   await page.locator('.yr-btn[data-yr="2026"]').click();
-  await expect(day(9).locator('.d-dot.idot-warn')).toHaveCount(1);
+  await expect(day(9).locator('.d-mk')).toHaveText('!');
 });
 
 // the owner 18 Nov 2026: "PDF A and B and also both month and year - all options selectable by user". Print / PDF builds the

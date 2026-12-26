@@ -13,9 +13,18 @@ async function tabClick(page, sel, opts) {
     if (await shutIn(t)) await page.locator(MORE).click();
     try { await t.click({ ...(opts || {}), timeout: 3000 }); break; } catch (e) { if (i === 4) throw e; }
   }
-  // Compliance draws its group menu once section-menu.js has loaded (one redraw, 17 Dec 2026): wait for it, so a test never
-  // measures or clicks the first drawing that is about to be replaced
-  if (typeof sel === 'string' && /data-go="compliance"/.test(sel)) await page.locator('#cgSel').waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
+  // Compliance is drawn with its sub-menu: wait for it, so a test never clicks before the tabs are there
+  if (typeof sel === 'string' && /data-go="compliance"/.test(sel)) await page.locator('.ctabs').waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
+}
+
+/** Compliance: shows the section `id` the way a person does, by its sub-menu tab, then opens its fold if it is shut. */
+async function compOpen(page, id) {
+  const panel = page.locator('[data-ctab-panel]').filter({ has: page.locator('#' + id) });
+  const k = await panel.getAttribute('data-ctab-panel');
+  const t = page.locator('[data-ctab="' + k + '"]');
+  if ((await t.getAttribute('aria-selected')) !== 'true') await t.click();
+  const d = page.locator('#' + id + ' > details.compfold');
+  if ((await d.count()) && !(await d.evaluate((e) => e.open))) await d.locator('> summary').click();
 }
 
 /** Presses Tab until `target` has the focus, the way a keyboard user gets there: a view under More is reached by tabbing to More,
@@ -48,4 +57,4 @@ async function openView(page, id) {
     await expect(page).toHaveURL(new RegExp('#/' + id + '$'));
   }
 }
-module.exports = { tabClick, tabTo, openView, MORE };
+module.exports = { tabClick, tabTo, openView, compOpen, MORE };

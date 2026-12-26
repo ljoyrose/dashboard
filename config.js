@@ -191,8 +191,7 @@
       webAppUrl: 'https://script.google.com/a/macros/puppyclassroom.com/s/AKfycbx42JNrRiolxbf5JJEqnOwXy_GgYelx-6GKhQaNuQMyUsTW5e89P2VZBANP_yGSOxgj/exec'
     },
     money: {
-      // Filled from the private settings file.
-      owner: '',
+      owner: '', // from the private settings file
       driveId: '0AE4lOsGSf-cXUk9PVA',
       folders: {
         index: '1wB3t6ScV6mnbKpXU6UBjnMvToUt_A7rj', // 0.1 - Index
@@ -498,7 +497,6 @@
   });
 })(typeof window !== 'undefined' ? window : this);
 
-// DashOwner: from money.owner, key = part before @ in lower case (tags who-<key>), name = key with a capital.
 (function (root) {
   'use strict';
   function email() { return String(((root.DASH_CONFIG || {}).money || {}).owner || '').trim(); }

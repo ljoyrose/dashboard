@@ -9,7 +9,7 @@ test.use({ viewport: { width: 390, height: 800 } });
 // The staff page asks for optional helper files (404), and the FAIL cases make the browser log the failed save.
 test.beforeEach(async ({ allowedConsole }) => { allowedConsole.push(/404/, /500/, /ERR_FAILED/); });
 
-const NO_REACH = 'No answer yet. It is kept on this phone and sent again by itself, so do not type it again.';
+const NO_REACH = 'No answer yet. It is kept on this device and sent again by itself, so do not type it again.';
 const card = (page, name) => page.locator('.cards .card', { has: page.locator('.nm', { hasText: new RegExp('^(✓ )?' + name + '$') }) });
 // The words on a card change from time to time (Done 08:05, a tick, a date style). What must hold is the state:
 // a card is done (class tg-done) or it is not, and its line carries the reading.
@@ -200,7 +200,7 @@ test.describe('The Round: recording a reading', () => {
 
   // One temperature rule (Temps A, 16 Nov 2026; staff/lib/temp-judge.js): below the room limit is outside the limit; above it
   // is a cooling action. Both ask what was done; only the cold one is marked Outside on the card.
-  test('below the limit: it asks what was done, saves without it (17 Dec 2026), and the card says Outside @regression', async ({ page }) => {
+  test('below the limit: it asks what was done, saves without it, and the card says Outside @regression', async ({ page }) => {
     const { script } = await round(page);
     await openRoom(page, 'Room 5');
     await typeReading(page, '15.0', '8.0');
