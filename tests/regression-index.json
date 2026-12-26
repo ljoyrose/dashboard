@@ -3526,5 +3526,9 @@
  {
   "title": "Round Jobs today: no calendars chosen, no card @regression",
   "ref": 1653
+ },
+ {
+  "title": "health check: a kept copy offered again after its photo was stored never makes a second outbox job or a second send @regression",
+  "ref": 1652
  }
 ]
