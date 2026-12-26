@@ -3612,6 +3612,22 @@
   "ref": 1657
  },
  {
+  "title": "Breed Better Save result: an answer of DUPLICATE (an earlier press got there first) reads as saved, not as an error @regression",
+  "ref": 1659
+ },
+ {
+  "title": "a note answered as a repeat (DUPLICATE) reads as saved, clears the box and is listed once @regression",
+  "ref": 1659
+ },
+ {
+  "title": "Problem: a DUPLICATE answer reads as sent, never the script refusal words @regression",
+  "ref": 1659
+ },
+ {
+  "title": "Checks form: a DUPLICATE answer reads as saved, never the script refusal words @regression",
+  "ref": 1659
+ },
+ {
   "title": "Round Jobs today shows Today, This week, Needed now and a closed When needed fold, each row with its own Done today @regression",
   "ref": 1660
  },

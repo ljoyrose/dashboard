@@ -190,7 +190,7 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
     await expect(mx).toHaveClass(/\bbad\b/);
     expect(sent).toHaveLength(0);
     await mx.fill('21.4'); await mx.blur();
-    await expect(msg.locator('.sv-line')).toHaveText(/^Saved \d\d:\d\d$/);   // the status words exactly; Amend may follow
+    await expect(msg.locator('.sv-line')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);   // the status words exactly; Amend may follow
     await expect(mn).not.toHaveClass(/\bbad\b/);
     await expect(msg).not.toHaveAttribute('role', 'alert');
     expect(sent).toHaveLength(1);
@@ -361,7 +361,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     await page.locator('#brFrom').fill('2020-01-01');
     await page.locator('#brSrc').fill('licence condition');
     await page.locator('#brSave').click();
-    await expect(page.locator('#brMsg')).toHaveText(/^Saved \d\d:\d\d$/);
+    await expect(page.locator('#brMsg')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);
     expect(sent.length).toBe(1);
     expect(sent[0]).toMatchObject({ table: 'breeding_rule', action: 'add', fields: { rule_key: 'min_months_between_litters', value: '12', effective_from: '2020-01-01', source: 'licence condition' } });
     await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('12');
@@ -370,7 +370,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     await page.locator('#brVal').fill('18');
     await page.locator('#brFrom').fill('2020-01-01');
     await page.locator('#brSave').click();
-    await expect(page.locator('#brMsg')).toHaveText(/^Saved \d\d:\d\d$/);
+    await expect(page.locator('#brMsg')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);
     expect(sent.length).toBe(2);
     await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('18');
     await page.locator('#brKey').selectOption('min_months_between_litters');
@@ -461,7 +461,7 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     expect(sent.length).toBe(0);
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await mx.fill('14.2'); await mx.blur();
-    await expect(msg.locator('.sv-line')).toHaveText(/^Saved \d\d:\d\d$/);   // the status words exactly; Amend may follow
+    await expect(msg.locator('.sv-line')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);   // the status words exactly; Amend may follow
     expect(sent.length).toBe(1);
     expect(sent[0]).toMatchObject({ v: 1, table: 'area_reading', action: 'add', code: 'test-code-1', fields: { area_id: area, min_c: '11.3', max_c: '14.2' } });
     expect(sent[0].fields.period_start).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00[+-]\d{2}:\d{2}$/);

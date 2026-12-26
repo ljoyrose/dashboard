@@ -54,7 +54,7 @@ test('Add group saves one row from empty boxes once the switch is on @regression
   expect(sent[0].table).toBe('score_band');
   expect(sent[0].fields).toEqual({ label: 'Pretend section', kind: 'points', from_date: '2026-12-04', scheme_id: 's-test', key: 'pretend_section' });
   await expect(root.locator('details.bb-band', { hasText: 'Pretend section' })).toHaveCount(1);
-  await expect(root.locator('[data-bb-sys-add="section:s-test"]').locator('xpath=..')).toContainText(/Saved \d\d:\d\d/);
+  await expect(root.locator('[data-bb-sys-add="section:s-test"]').locator('xpath=..')).toContainText(/Saved \d{1,2}:\d\d [AP]M/);
 });
 
 test('Amend on the scheme shows her own values and saves a fix of that row with a reason', async ({ page }) => {

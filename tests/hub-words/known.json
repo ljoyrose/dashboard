@@ -158,9 +158,7 @@
    "Bitches",
    "Breeding bitches in law",
    "Check this dog",
-   "Choose a dog",
    "Date Dog Medicine Dose Route",
-   "Dog",
    "Dog not found.",
    "Dog not on site",
    "Dog recovered, vet agreed",
@@ -323,19 +321,7 @@
    "List the isolation rooms this tap must never cover, separated by |, or type none."
   ],
   "cdhub/admin.js": [
-   "Done: their phone remembers it",
-   "Give it to them, then Set up a phone",
    "How one tap is stored",
-   "Lost phone / code",
-   "New phone: Set up a phone",
-   "Phone set-up",
-   "Phone set-up QR",
-   "Phones",
-   "Set up a phone",
-   "Staff phone",
-   "That phone is wiped on its next use",
-   "The owner deployment of the save script (it runs as you, only you can open it). Kept on this phone only.",
-   "This phone",
    "hidden · tap a name or a mark"
   ],
   "cdhub/checks/index.html": [
@@ -344,46 +330,8 @@
   "cdhub/jobs-view.js": [
    "whole-site tap"
   ],
-  "cdhub/meds-import-ui.js": [
-   "Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this phone and send when it\\'s back.",
-   "on this phone (they send when the signal is back)"
-  ],
-  "cdhub/staff/lib/bld-save.js": [
-   "No answer, and this is too big to keep on the phone, so it was not saved. Try again when there is signal.",
-   "Sign in again, then send this again: it is too big to keep on the phone."
-  ],
-  "cdhub/staff/lib/evidence-photo.js": [
-   "This phone cannot use the camera here. Use Choose photo or PDF."
-  ],
   "cdhub/staff/lib/screens.js": [
    "Tap Moved for any"
-  ],
-  "cdhub/staff/modules/jobs/module.js": [
-   "Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.",
-   "kept on this phone. They send by themselves."
-  ],
-  "cdhub/staff/modules/jobs/photos.js": [
-   "kept on this phone:"
-  ],
-  "cdhub/staff/modules/temperature/module.js": [
-   "This phone cannot use the camera here. Type the numbers."
-  ],
-  "cdhub/staff/shell.js": [
-   "Phone lost? Tell the owner.",
-   "Remove my code from this phone",
-   "Set up this phone",
-   "Signed in, but the save address was not found. Open CD Hub once on this phone, then come back.",
-   "That looks like a staff code. This box needs the set-up link first: scan the Phone set-up QR (CD Hub, Admin, Tools, Print). Owners: use the Google button above.",
-   "This phone",
-   "This phone is not set up. Ask the hub owner for the set-up QR and scan it.",
-   "Type your own staff code. You only do this once on this phone."
-  ],
-  "cdhub/staff/vault/vault.js": [
-   "Open this on a phone or computer set up with your code. Set up this device"
-  ],
-  "cdhub/visits.js": [
-   "Phones set up: coming. Only you see this page. Back",
-   "Set up phones"
   ]
  },
  "inhouse": {
@@ -425,8 +373,8 @@
   ],
   "cdhub/staff/shell.js": [
    "Signed in with your Google account, the same as CD Hub. Signing out of CD Hub signs out here too.",
-   "Signed in, but the save address was not found. Open CD Hub once on this phone, then come back.",
-   "That looks like a staff code. This box needs the set-up link first: scan the Phone set-up QR (CD Hub, Admin, Tools, Print). Owners: use the Google button above."
+   "Signed in, but the save address was not found. Open CD Hub once on this device, then come back.",
+   "That looks like a staff code. This box needs the set-up link first: scan the Device set-up QR (CD Hub, Admin, Tools, Print). Owners: use the Google button above."
   ]
  }
 }

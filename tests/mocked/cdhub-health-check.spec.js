@@ -51,7 +51,7 @@ test('all fine in one tap saves the same add_site as the one-tap round, for this
   expect(small).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await p.locator('[data-hck-fine]').click();
-  await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{2}:\d{2} · all fine\.$/);
+  await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M · all fine\.$/);
   const s = logs(sent);
   expect(s).toHaveLength(1);
   expect(s[0]).toEqual({ v: 1, code: 'pretend-code', google_token: 'FAKE-TEST-TOKEN', table: 'check_log', action: 'add_site', request_id: s[0].request_id,
@@ -83,7 +83,7 @@ test('something not right: untick 2 points, a note and a photo; saves the dog co
   expect(small).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await p.locator('[data-hck-save]').click();
-  await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{2}:\d{2} · concern: Ears, Behaviour\. The photo is on its way\.$/);
+  await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M · concern: Ears, Behaviour\. The photo is on its way\.$/);
   const s = logs(sent);
   expect(s).toHaveLength(1);
   expect(s[0].fields).toEqual({ check_type_id: 'cty-hc', outcome: 'ok', how_recorded: 'tapped', dog_ids: 'sub-a',

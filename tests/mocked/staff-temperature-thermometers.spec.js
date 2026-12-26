@@ -45,7 +45,7 @@ test('the round lists each thermometer in a two-thermometer room by name; a save
   expect(sent[0]).toMatchObject({ table: 'area_reading', fields: { area_id: 'area-h', thermometer_id: 'th-h6' } });
   await page.getByRole('button', { name: 'CLR pressed' }).click();
   await expect(names(page)).toHaveText(['H5/6 · H5', 'H5/6 · H6', 'S1']);   // the tick is the shared done line (BLDDone)
-  await expect(page.locator('.cards .card', { hasText: 'H5/6 · H6' }).locator('.done-line')).toContainText(/^Done \d\d:\d\d/);
+  await expect(page.locator('.cards .card', { hasText: 'H5/6 · H6' }).locator('.done-line')).toContainText(/^Done \d{1,2}:\d\d [AP]M/);
 });
 
 test('a thermometer QR opens that exact thermometer, no picking, and saves its thermometer_id @live', async ({ page }) => {
@@ -89,7 +89,7 @@ test('an older reading with no thermometer_id counts for a one-thermometer room 
   await setup(page, t);
   await page.goto('cdhub/staff/#m/temperature');
   await expect(names(page)).toHaveText(['H5/6 · H5', 'H5/6 · H6', 'S1']);
-  await expect(page.locator('.cards .card', { hasText: 'S1' }).locator('.done-line')).toContainText(/^Done \d\d:\d\d/);
+  await expect(page.locator('.cards .card', { hasText: 'S1' }).locator('.done-line')).toContainText(/^Done \d{1,2}:\d\d [AP]M/);
 });
 
 test('year report: a room with two thermometers can be opened whole or per thermometer @live', async ({ page }) => {
@@ -123,10 +123,10 @@ test('round cards show due, the reading, outside the limit, or room empty', asyn
   await page.goto('cdhub/staff/#m/temperature');
   const ds = (name) => page.locator('.cards .card', { hasText: name }).locator('.done-line');   // the shared done line (BLDDone)
   await expect(page.locator('.cards .card', { hasText: 'H5/6 · H5' }).locator('.ds')).toHaveText('Due');
-  await expect(ds('H5/6 · H6')).toContainText(/^Concern noted \d\d:\d\d · Outside 8\.5–15\.0$/);
+  await expect(ds('H5/6 · H6')).toContainText(/^Concern noted \d{1,2}:\d\d [AP]M · Outside 8\.5–15\.0$/);
   await expect(page.locator('.cards .card', { hasText: 'H5/6 · H6' })).toHaveClass(/tg-out/);
-  await expect(ds('S1')).toContainText(/^Done \d\d:\d\d · 12\.0–15\.0$/);
-  await expect(ds('E1')).toContainText(/^Done \d\d:\d\d · Room empty$/);
+  await expect(ds('S1')).toContainText(/^Done \d{1,2}:\d\d [AP]M · 12\.0–15\.0$/);
+  await expect(ds('E1')).toContainText(/^Done \d{1,2}:\d\d [AP]M · Room empty$/);
 });
 
 test('the owner 12 Nov: the card shows its tick as soon as the save reply is OK, even when CLR pressed is never tapped', async ({ page }) => {
@@ -137,10 +137,10 @@ test('the owner 12 Nov: the card shows its tick as soon as the save reply is OK,
   await page.getByLabel('MIN').fill('12.0');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => sent.length).toBe(1);
-  await expect(page.getByText('✓ Saved · Staff A · 09:14')).toBeVisible();   // demo 18 Nov: who saved it and when
+  await expect(page.getByText('✓ Saved · Staff A · 9:14 AM')).toBeVisible();   // demo 18 Nov: who saved it and when
   await page.getByRole('button', { name: '← Rooms' }).click();
   await expect(names(page)).toHaveText(['H5/6 · H5', 'H5/6 · H6', 'S1']);
-  await expect(page.locator('.cards .card', { hasText: 'S1' }).locator('.done-line')).toContainText(/^Done \d\d:\d\d/);
+  await expect(page.locator('.cards .card', { hasText: 'S1' }).locator('.done-line')).toContainText(/^Done \d{1,2}:\d\d [AP]M/);
 });
 
 test('20 Nov (PR 731): a reading saved while another is still sending says "Waiting, 1 ahead", then saves', async ({ page }) => {
@@ -165,6 +165,6 @@ test('20 Nov (PR 731): a reading saved while another is still sending says "Wait
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Waiting, 1 ahead')).toBeVisible();
   release();
-  await expect(page.getByText('✓ Saved · Staff A · 09:14')).toBeVisible();
+  await expect(page.getByText('✓ Saved · Staff A · 9:14 AM')).toBeVisible();
   await expect.poll(() => sent.length).toBe(2);
 });
