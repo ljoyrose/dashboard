@@ -5853,10 +5853,10 @@ document.addEventListener('submit',async function(ev){ var f=ev.target&&ev.targe
  NOTE_DRAFT[k]=f.note.value; btn.disabled=true; showSave(msg,SAVING_MSG);
  var at=new Date().toISOString(), fields={check_type_id:t.id,outcome:'recorded',note:text,happened_at:at,how_recorded:'typed'};
  fields[kind==='litter'?'litter_id':'subject_id']=id;
- var r=await sinkPost('check_log',fields), ok=r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued');
+ var r=await sinkPost('check_log',fields), dup=!!(r&&r.ok===false&&r.code==='DUPLICATE'), ok=dup||r.ok&&r.result&&(r.result.status==='saved'||r.result.status==='queued');   /* a repeat: the first save is in the records */
  btn.disabled=false;
  if(ok||r.kept){ delete NOTE_DRAFT[k]; }
- if(ok){ var row={id:(r.result&&r.result.id)||'',check_type_id:t.id,outcome:'recorded',note:text,happened_at:at,taken_at:at,taken_by:''}; row[kind==='litter'?'litter_id':'subject_id']=id; row._queued=sinkQueued(r); (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push(row); }
+ if(ok&&!(dup&&(T['BLD-check_log.csv']||[]).some(function(x){ return x.id&&x.id===r.duplicate_of; }))){ var row={id:(dup?r.duplicate_of:r.result&&r.result.id)||'',check_type_id:t.id,outcome:'recorded',note:text,happened_at:at,taken_at:at,taken_by:''}; row[kind==='litter'?'litter_id':'subject_id']=id; row._queued=sinkQueued(r); (T['BLD-check_log.csv']||(T['BLD-check_log.csv']=[])).push(row); }
  NOTE_MSG[k]=ok?sinkMsg(r):notSavedMsg(r);
  notesRedraw(kind,id);
  var m2=document.querySelector('[data-note-form="'+CSS.escape(k)+'"] [data-note-msg]'); if(m2) showSave(m2,NOTE_MSG[k]); else showSave(msg,NOTE_MSG[k]);
@@ -8835,8 +8835,9 @@ function bbV(){var u=sinkGet(SINK_URL_KEY);return Object.assign({T:T,today:today
 function bbSaved(j){ if(!(j&&j.ok&&j.result&&j.result.status==='saved')) throw new Error(sinkMsg(j||{})); return j.result; }
 /* BB "Save result" (29 Nov 2026): a check whose evidence is the job log is saved as one check_log row; the page's copy gets it too */
 function bbSaveCheck(f){
- return sinkPost('check_log',f).then(function(j){ var r=bbSaved(j);
-  (T['BLD-check_log.csv']=T['BLD-check_log.csv']||[]).push({id:r.id,check_type_id:f.check_type_id,subject_id:f.subject_id,happened_at:f.happened_at,outcome:f.outcome,note:f.note||'',taken_at:r.at||''}); }); }
+ return sinkPost('check_log',f).then(function(j){ var dup=!!(j&&j.ok===false&&j.code==='DUPLICATE'), r=dup?{id:j.duplicate_of||'',at:''}:bbSaved(j), rows=T['BLD-check_log.csv']=T['BLD-check_log.csv']||[];   /* a repeat: the first save is in the records */
+  if(dup&&rows.some(function(x){ return x.id&&x.id===r.id; })) return;
+  rows.push({id:r.id,check_type_id:f.check_type_id,subject_id:f.subject_id,happened_at:f.happened_at,outcome:f.outcome,note:f.note||'',taken_at:r.at||''}); }); }
 /* BB: one row of the vet's Fit to Breed form (owner only, fit_to_breed on the save script); the page's copy gets it too */
 function bbSaveFtb(f){
  return sinkPost('fit_to_breed',f).then(function(j){ var r=bbSaved(j);

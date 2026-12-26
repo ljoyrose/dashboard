@@ -72,6 +72,17 @@ test.describe('Breed Better: Save result for a job-log check', () => {
     await expect(page.locator('.bb-line', { hasText: 'Fits the plan' })).not.toContainText('Missing');
   });
 
+  test('Breed Better Save result: an answer of DUPLICATE (an earlier press got there first) reads as saved, not as an error @regression', async ({ page }) => {
+    const sent = [];
+    const dup = (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved. If that one is wrong, tell the owner.', duplicate_of: 'clg-first' }) });
+    const screen = await openCheck(page, sent, 'Fits the plan', dup);
+    await screen.locator('select[name="outcome"]').selectOption('ok');
+    await screen.getByRole('button', { name: 'Save result' }).click();
+    await expect(page.locator('[data-bb-edit-screen]')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('tell the owner');
+    await expect(page.locator('.bb-line', { hasText: 'Fits the plan' })).not.toContainText('Missing');
+  });
+
   test('Breed Better Save result: Concern needs a note before anything is sent', async ({ page }) => {
     const sent = [];
     const screen = await openCheck(page, sent);
