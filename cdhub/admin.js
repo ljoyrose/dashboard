@@ -441,7 +441,7 @@ var AdminView = (function () {
     if (id === 'health') {
       var want = v.want || [], miss = want.filter(function (f) { return !v.hasTable(f); });
       var last = rows(T, 'BLD-area_reading.csv').map(function (r) { return String(r.taken_at || r.period_start || ''); }).filter(Boolean).sort().slice(-1)[0];
-      return '<ul class="adm-list"><li>' + mark(v.load.state === 'ok') + ' Tables read: <b>' + (want.length - miss.length) + '</b> of ' + want.length + (v.load.storedAt ? ' at ' + v.esc(new Date(v.load.storedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })) : '') + '</li>'
+      return '<ul class="adm-list"><li>' + mark(v.load.state === 'ok') + ' Tables read: <b>' + (want.length - miss.length) + '</b> of ' + want.length + (v.load.storedAt ? ' at ' + v.esc(new Date(v.load.storedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' })) : '') + '</li>'
         + (last ? '<li>' + icon('save') + ' Last temperature saved <span class="dpill">' + v.esc(v.dmy(last.slice(0, 10))) + '</span> ' + v.esc(last.slice(11, 16)) + '</li>' : '')
         + '<li>' + mark(v.sinkOn()) + ' Saving here: <b>' + (v.sinkOn() ? 'on' : 'off') + '</b></li></ul>'
         + (miss.length ? '<details><summary class="mut">Not set up yet (' + miss.length + ')</summary><p class="mut">' + miss.map(v.esc).join(', ') + '</p></details>' : '')

@@ -2196,7 +2196,7 @@
       : '<p class="bb-err" role="alert" data-bb-enrol-msg>' + last.esc(m.text) + '</p>';
   }
   function refresh() { memo = null; if (last && typeof last.refresh === 'function') last.refresh(); else redraw(); }
-  function hhmm() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function hhmm() { try { return new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date()); } catch (e) { return ''; } }
   /* un-enrol ends the enrolment yesterday, so today it is already out; an enrolment that began today ends today */
   function endDay(e, today) { var y = addDays(today, -1); return e.from && y < e.from ? today : y; }
   /* Amend names the newest saved row for that id: the original, or the last row that fixed it (S1 refuses a second fix of

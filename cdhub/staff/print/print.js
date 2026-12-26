@@ -78,7 +78,7 @@
   var statusP = null, rawSubmit = save.submit;
   save.submit = function (table, fields) { statusP = statusP || save.checkStatus(); return statusP.then(function () { return rawSubmit(table, fields); }); };
   var asOf = h('p', { class: 'mut noprint', 'data-print-asof': '' });
-  function hhmm(t) { var d = new Date(t); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
+  function hhmm(t) { try { return new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(t)); } catch (e) { return ''; } }
   function showAsOf() {
     asOf.textContent = '';
     if (!readAt) return;

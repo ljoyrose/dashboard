@@ -60,7 +60,8 @@ var VisitView = (function () {
   function has(list, x) { return list.indexOf(x) >= 0; }
   function p2(n) { return ('0' + n).slice(-2); }
   /* a time this device can show; the server's own clock decides open/ended */
-  function when(iso) { var d = new Date(iso); if (isNaN(d)) return ''; return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function when(iso) { var d = new Date(iso); if (isNaN(d)) return ''; return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2) + ' ' + clock(iso); }
+  function clock(iso) { try { return new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)); } catch (e) { return ''; } }   // shown: "6:42 PM"
   function hm(iso) { var d = new Date(iso); return isNaN(d) ? '' : p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   /* datetime is stored in UTC (STANDARD S4.2), e.g. 2026-11-13T14:30:00Z */
   function iso(d) { return d.toISOString().replace(/\.\d{3}Z$/, 'Z'); }
@@ -165,7 +166,7 @@ var VisitView = (function () {
     var T = types(v.T, v.today), C = cards(v.T);
     return L.map(function (r) {
       var w = win(r), t = byId(T, r.grant_type_id), c = byId(C, r.card_tag_id), ok = S.ok === r.id ? ' <span class="adm-ok" aria-label="saved">✓</span>' : '';
-      var span = kind === 'live' ? 'until ' + (new Date(w.e).toDateString() === new Date(now).toDateString() ? hm(w.e) : when(w.e)) : when(w.s) + ' to ' + when(w.e);
+      var span = kind === 'live' ? 'until ' + (new Date(w.e).toDateString() === new Date(now).toDateString() ? clock(w.e) : when(w.e)) : when(w.s) + ' to ' + when(w.e);
       var h = '<div class="vis-row" data-vis-link="' + v.esc(r.id) + '"><b>' + v.esc(r.visitor_name ? r.visitor_name + (r.organisation ? ', ' + r.organisation : '') : (r.label || r.id)) + ok + '</b><span class="vis-when">' + v.esc(span)
         + (t ? ' · ' + v.esc(t.name) : '') + (by(r.issued_by) ? ' · by ' + v.esc(person(v.T, r.issued_by)) : '') + (c ? ' · ' + v.esc(c.ref_id || c.tag) : (r.card_tag_id ? '' : ' · link')) + '</span>'
         + '<button type="button" class="cb" data-vis-ext="' + v.esc(r.id) + '">Extend</button><button type="button" class="cb" data-vis-end="' + v.esc(r.id) + '">' + (kind === 'live' ? 'End now' : 'Cancel') + '</button></div>';
