@@ -3334,7 +3334,7 @@ document.addEventListener('click',async function(e){
  var box=b.closest('details.meds'), slotEl=b.closest('.med-slot'), dogId=(slotEl&&slotEl.getAttribute('data-dog'))||(box&&box.getAttribute('data-dog')); if(!dogId) return;
  var act=b.getAttribute('data-med-act');
  if(act==='course'||act==='camend'){   /* the form (med-course-form.js) loads on the first tap, never on first open */
-  if(typeof medCourseOpen!=='function'){ b.disabled=true; try{ await BLDLazy.load(['med-course-form.js']); }catch(err){ b.disabled=false; showSave(medMsg(b.parentNode),'Could not open: try again'); return; } b.disabled=false; }
+  if(typeof medCourseOpen!=='function'){ b.disabled=true; try{ await BLDLazy.load(['med-course-form.js']); }catch(err){ b.disabled=false; showSave(medMsg(b.parentNode),'Could not open. Try again.'); return; } b.disabled=false; }
   medCourseOpen(act,b,box,dogId); return; }
  if(act==='cstop'){ var hs=b.closest('[data-k="med-course"]'); if(hs.querySelector('form.med-stop')) return;
   hs.insertAdjacentHTML('beforeend','<form class="dcs-form med-stop" aria-label="Stop course early"><label>Why stop it<select name="why"><option value="">'+NO_WHY+'</option>'+MED_STOP.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">Doses not yet given come off Due today. The course stays on the record as stopped.</p><button type="submit">Stop course</button></form>');
@@ -3736,7 +3736,7 @@ function colMount(h,d){
  var st=statusOf(d), off=String(d.off||'').toLowerCase();
  if(d.dod||st.code==='CL'||st.code==='DE'||off==='sold'||off==='owned_by_family'||off==='deceased') return;
  var s=document.createElement('div'); h.appendChild(s);
- BLDLazy.load(['collected.js']).then(function(){ BLDCollected.mount(s,d); },function(){ s.textContent='Could not open: try again'; });
+ BLDLazy.load(['collected.js']).then(function(){ BLDCollected.mount(s,d); },function(){ s.textContent='Could not open. Try again.'; });
 }
 function dEditForm(d){
  var cols=Object.keys(CD.colour||{}).map(function(k){ return CD.colour[k]; }).filter(function(c){ return c&&c.id; })
@@ -8170,7 +8170,7 @@ document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?
 (function(prev){ window.BLDDogJobsExtra=function(dog,key){ var o=''; if(typeof prev==='function'){ try{ o=String(prev(dog,key)||''); }catch(e){ o=''; } }
  return (key==='healthcheckall'&&o.indexOf('data-hc-open')<0?'<button type="button" class="dj-extra-btn" data-hc-open="'+esc(dog)+'">Check this dog</button>':'')+o; }; })(window.BLDDogJobsExtra);
 document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-hc-open]'):null; if(!b||!b.getAttribute('data-hc-open')) return; e.preventDefault();
- BLDLazy.load(['health-check-ui.js']).then(function(){ return BLDHealthCheckUI.open({dogId:b.getAttribute('data-hc-open')}); }).catch(function(){ b.textContent='Could not open: try again'; }); });
+ BLDLazy.load(['health-check-ui.js']).then(function(){ return BLDHealthCheckUI.open({dogId:b.getAttribute('data-hc-open')}); }).catch(function(){ b.textContent='Could not open. Try again.'; }); });
 /* Daily records (the owner 17 Nov 2026): one calendar per daily job at the top of Compliance, green when done; "Done today"
    saves one whole-site record (every dog for a per-dog job). Which jobs show is the owner's rows (BLDJobCal). */
 var JCAL={ym:''};
