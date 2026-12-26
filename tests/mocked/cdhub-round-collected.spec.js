@@ -22,8 +22,7 @@ async function seed(page, who) {
     T['BLD-species.csv'] = [{ id: 'sp-dog', code: 'dog', common_name: 'Dog', young_word: 'puppy', group_of_young_word: 'litter', active: 'yes' }];
     build(); CD._pups = null; CD._cnt = null;
     window.__gOk = hubGoogleOk; window.__tok = TOKEN;
-    if (who !== 'owner') { window.hubGoogleOk = function () { return false; }; TOKEN = null; }
-    window.actingState = function () { return who; };
+    if (who === 'staff') { window.hubGoogleOk = function () { return false; }; TOKEN = null; sessionStorage.setItem('cdhub.staff.session', 'pretend-code'); STAFF_MEM = ''; }
     window.__sent = []; window.__many = [];
     window.sinkPost = async function (table, fields) {
       window.__sent.push({ table: table, fields: fields });
@@ -40,13 +39,25 @@ async function seed(page, who) {
 
 const row = (page, id) => page.locator('#main .drow').filter({ has: page.locator(`[data-dog-open="${id}"]`) }).first();
 
-test('Collected on the Round: only on the signed-in device, under present / not here, opens in the row with Day collected today and no later day @regression', async ({ page }) => {
+test('Collected on the Round: a staff code sees neither Collected… nor Collected (several)…, with saving on or off @regression', async ({ page }) => {
   await seed(page, 'staff');
-  await expect(page.locator('#main button[data-here]').first()).toBeVisible();
+  expect(await page.evaluate(() => actingRole())).toBe('staff');
   await expect(row(page, 'sub-ad').locator('button[data-nothere]')).toBeVisible();
   await expect(page.locator('#main [data-collect]')).toHaveCount(0);
   await expect(page.locator('#main [data-collect-many]')).toHaveCount(0);
-  await page.evaluate(() => { window.hubGoogleOk = window.__gOk; TOKEN = window.__tok; window.actingState = function () { return 'owner'; }; go('round', false); });
+  await page.evaluate(() => { setOffHere(true); go('round', false); });
+  await expect(row(page, 'sub-ad').locator('button[data-nothere]')).toBeVisible();
+  await expect(page.locator('#main [data-collect]')).toHaveCount(0);
+  await expect(page.locator('#main [data-collect-many]')).toHaveCount(0);
+});
+
+test('Collected on the Round: signed in as Owner, under present / not here with saving on or off, opens in the row with Day collected today and no later day @regression', async ({ page }) => {
+  await seed(page);
+  expect(await page.evaluate(() => actingRole())).toBe('owner');
+  await page.evaluate(() => { setOffHere(true); go('round', false); });
+  await expect(row(page, 'sub-ad').locator('button[data-collect]')).toBeVisible();
+  await expect(page.locator('#main [data-collect-many]')).toHaveCount(1);
+  await page.evaluate(() => { setOffHere(false); go('round', false); });
   const r = row(page, 'sub-ad'), b = r.locator('button[data-collect]');
   await expect(b).toHaveText('Collected\u2026');
   await b.click();

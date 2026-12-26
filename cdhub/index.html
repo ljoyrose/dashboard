@@ -6190,7 +6190,7 @@ function pageRound(){
  var placed={};
  w.forEach(function(c){ inCabin(c.area.id, date).forEach(function(sid){ placed[sid]=c.area.id; }); });
  var unplaced=dogs.filter(function(d){ return !placed[d.id]; });
- var flash=CD._roundMsg, own=!SINK_GOOGLE_NO&&(hubGoogleOk()||!!TOKEN); CD._roundMsg=null;   /* the signed-in device, saving on or off (off: a save says so) */
+ var flash=CD._roundMsg, own=actingRole()==='owner'; CD._roundMsg=null;   /* saving on or off (off: a save says so) */
  var h='<h2>The round</h2>'
  +'<div class="filt"><span class="rdate-out"><label class="mut" for="rdate">Date</label><input id="rdate" type="date" value="'+date+'">'
  +roundOutdoorHtml(date)+'</span>'
@@ -6419,9 +6419,10 @@ function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!
    the device is acting as, and acknowledge every switch"). No personal name: a staff code shows as "Staff (staff code)".
    Every change of state shows one short confirmation next to it; nothing switches in silence. */
 var ACTING_LAST=null, ACTING_WHY='', ACTING_TIMER=0;
-function actingState(){
- if(offHere()) return 'off';
- if(hubOwnerDevice()) return sinkGoogle()?'owner':'owner-ended';
+function actingState(){ return offHere()?'off':actingRole(); }
+/* Who this device saves as, leaving the saving on / off switch aside. */
+function actingRole(){
+ if(!SINK_GOOGLE_NO&&(hubGoogleOk()||!!TOKEN)) return TOKEN&&Date.now()<TOKEN_EXP?'owner':'owner-ended';   /* sinkGoogle, the switch aside */
  return staffCodeNow()?'staff':'none';
 }
 var ACTING_TEXT={off:'Acting as: no one (saving is switched off on this device)',owner:'Acting as: Owner','owner-ended':'Acting as: Owner (sign in again to save)',
