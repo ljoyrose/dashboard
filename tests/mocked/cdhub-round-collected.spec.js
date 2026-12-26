@@ -83,6 +83,7 @@ test('Collected (several) on the Round: one list save with fixed ids per pup, th
   await expect(box.locator('[data-collected-pup]')).toHaveCount(2);
   await expect(box.locator('[data-collected-pup="sub-ad"]')).toHaveCount(0);
   await expect(box.locator('[data-collected-yes]')).toBeDisabled();
+  await expect(box.locator('[data-collected-q]')).toHaveText('Select the puppies collected.');
   await box.locator('[data-collected-pup="sub-ya"]').check();
   await box.locator('[data-collected-pup="sub-yb"]').check();
   await expect(box.locator('[data-collected-q]')).toHaveText(/^Record 2 puppies as collected on .+\?$/);
