@@ -170,7 +170,7 @@ test('the Done line says kept on this phone only for photos that are stored @reg
   });
   expect(out.failed).toBe(' 1 photo waiting to send (keep this page open: this device could not store it).');
   expect(out.stored).toBe(' 1 photo kept on this device: it goes with the save.');
-  expect(out.pending.replace(/[\u200b\u2060]/g, '')).toBe(' 1 photo on its way.');   // its line's own invisible mark set aside
+  expect(out.pending).toBe(' 1 photo on its way.');   // plain words: no hidden characters
 });
 
 // A store still running when Done is pressed says "on its way"; if it then fails, the line changes to keep this page open.
