@@ -78,16 +78,8 @@ function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
-function compPhotosHtml(){
- var P=window.BLDPhotoReview; if(!P) return '';
- var list=P.items(prOpts()), su=P.setUp(T['BLD-breeding_rule.csv'],todayISO()), owner=!!sinkGoogle()&&su.ready, n=list.filter(function(x){ return x.state==='unchecked'||x.state==='checked'; }).length;
- return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),'<p class="mut help">An inspector sees a photo only after you approve it.</p>'
-  +(su.ready?'':'<p id="prSetup">Photo checks are off. <a href="#/admin">Turn them on in Settings</a>.</p>')
-  +(list.length?'<ul class="notes pr-list" data-calm="off">'+list.map(function(x){ return prItem(x,owner); }).join('')+'</ul>':'<p class="mut" data-pr-empty>No photos yet. <a class="cb" href="#/round">Open The round</a></p>'));
-}
-/* Checks register: print or CSV of one month's check records for an inspector. Read only.
-   checks-register.js is fetched when Compliance opens (not on first load). Every month from the first record to this one
-   is offered, a month with none too, so its nil record can be printed. Printing is inside this page, as Temperatures. */
+function compPhotosHtml(){ if(!window.BLDPhotoReview||!window.BLDTempPhotos) return ''; var c=tpCtx(), n=c.items.filter(function(x){ return x.state==='unchecked'; }).length;
+ return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),BLDTempPhotos.html(c)); }
 function compChecksRegHtml(){
  var jobs=compJobsV();
  var rows=jobs.logs.filter(function(r){ return !(r.outcome==='note'&&r.note_for_id); }), ms={}, now=todayISO().slice(0,7);
@@ -125,7 +117,7 @@ function pageCompliance(){
   +(rl.unknown.length?'<p><span class="pill w">'+rl.unknown.length+' cannot be checked</span></p><ul class="notes" data-calm="off">'+rl.unknown.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'</li>'; }).join('')+'</ul>':'')
   +(cl.length?'<ul class="ctl" data-k="closed">'+cl.map(function(x){ return '<li data-room="'+esc(x.areaId)+'" data-state="'+(x.dogs?'bad':(x.shut?'shut':'open'))+'">'+(x.dogs?'<span class="pill no">in use</span> ':'')+'<b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'<br><span class="mut">Rule: closed while '+esc(x.whenLabel)+' is in use, from '+esc(dmy(x.from))+(x.src&&hideSource(x.src)?' ('+esc(hideSource(x.src))+')':'')+'</span></li>'; }).join('')+'</ul>':'')
   +'<p><a href="#/areas">Open Areas</a></p>');
- need+=BLDJobsView.complianceHtml(compJobsV(),cntPill)+rooms+jobCalHtml();
+ need=compPhotoWaitHtml()+need+rooms; var jobs=BLDJobsView.complianceHtml(compJobsV(),cntPill)+jobCalHtml();
  rec+=compTempsHtml()+compPhotosHtml();
  var regs=compMedsHtml()+compChecksRegHtml();
  var itm=typeof CDItems!=='undefined'?CDItems.complianceHtml(itmV(),compOpen,COMP.asAt||todayISO()):''; rec+=itm;   /* Items: in date / due soon / overdue per kind */
@@ -137,11 +129,16 @@ function pageCompliance(){
   +'<input id="brSrc" type="text" placeholder="source, e.g. licence condition" aria-label="source" style="min-width:14em"> '
   +'<button type="button" id="brSave">Save rule</button></div><p id="brMsg" class="mut" aria-live="polite"></p>');
  var recN=+((/pill no">(\d+)/.exec(itm)||[])[1]||0); rec.replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ recN+=+d; });
- return h+compGroups([['Needs you',need],['Records',rec,recN],['Registers',regs],['Rules',rules],['Visits & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last */
+ return h+compTabs([['need','Needs you',need],['jobs','Jobs',jobs],['rec','Records',rec,recN],['regs','Registers',regs],['rules','Rules',rules],['access','Visits & access',compAccessHtml()+compRehearsalHtml()]])+compAsOfHtml();   /* the as-of line is a side note: last */
 }
-function compGroups(G,id){ id=id||'cg'; var n=function(x){ var t=0; String(x).replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ t+=+d; }); return t; };
- return '<div data-sm-slot="'+id+'">'+secSlot(id,G.map(function(g,i){ return [g[0],'#'+id+(i+1)]; }))+'</div>'
-  +G.map(function(g,i){ return '<h3 class="cg" id="'+id+(i+1)+'">'+esc(g[0])+' '+cntPill0(g[2]!=null?g[2]:n(g[1]))+'</h3>'+g[1]+'<button type="button" class="btn quiet" data-sm-back="'+id+'">Back to menu</button>'; }).join(''); }
+/* Compliance sub-menu: one tab shows at a time (COMP.tab), each with the sum of its sections' counts. A deep link or a
+   jump to a section (COMP.want, jumpTo) shows the tab that holds it. Switching tabs draws nothing again. */
+function compTabs(G){ var n=function(x){ var t=0; String(x).replace(/class="cnt[^"]*">(\d+)</g,function(m,d){ t+=+d; }); return t; };
+ if(COMP.want){ G.forEach(function(g){ if(g[2].indexOf('id="'+COMP.want+'"')>=0) COMP.tab=g[0]; }); COMP.want=''; }
+ if(!G.some(function(g){ return g[0]===COMP.tab; })) COMP.tab=G[0][0];
+ return '<div class="ctabs" role="tablist" aria-label="Compliance">'+G.map(function(g){ var on=g[0]===COMP.tab;
+   return '<button type="button" class="btn quiet'+(on?' on':'')+'" role="tab" id="ctab-'+g[0]+'" data-ctab="'+g[0]+'" aria-controls="ctp-'+g[0]+'" aria-selected="'+on+'" tabindex="'+(on?0:-1)+'">'+esc(g[1])+' '+cntPill0(g[3]!=null?g[3]:n(g[2]))+'</button>'; }).join('')+'</div>'
+  +G.map(function(g){ return '<div role="tabpanel" id="ctp-'+g[0]+'" data-ctab-panel="'+g[0]+'" aria-labelledby="ctab-'+g[0]+'"'+(g[0]===COMP.tab?'':' hidden')+'>'+g[2]+'</div>'; }).join(''); }
 function compUrgent(iso){ var out=[];
  closedAudit(iso).forEach(function(x){ if(x.dogs) out.push({k:'closed',icon:'i-building-cottage',title:x.label+' is closed but in use',sub:x.message,area:x.areaId,sop:''}); });
  roomAudit(iso).over.forEach(function(x){ out.push({k:'over',icon:'i-building-cottage',title:x.label+' is over its limit',sub:x.message,area:x.areaId,sop:''}); });
@@ -208,10 +205,12 @@ function compAccessHtml(){ var u=ownerPageUrl(), ok=!!u, saving=SINK_RE.test(sin
 function bindCompliance(){
  Array.prototype.forEach.call(document.querySelectorAll('[data-change-window]'),function(cw){ cw.addEventListener('click',function(e){ e.preventDefault(); var t=document.getElementById('compAdd'); if(!t) return;
   /* open the rule box, pick the rule this link is about, and put the cursor in the number */
+  var tp=t.closest('[data-ctab-panel]'); if(tp&&tp.hidden) compTabShow(tp.getAttribute('data-ctab-panel'));
   var d=t.querySelector('details'); if(d) d.open=true; var k=cw.getAttribute('data-change-window'), sel=document.getElementById('brKey'), v=document.getElementById('brVal');
   if(k&&sel&&sel.querySelector('option[value="'+k+'"]')){ sel.value=k; sel.dispatchEvent(new Event('change')); }
   if(t.scrollIntoView) t.scrollIntoView({block:'start'}); if(v) v.focus(); }); });
- Array.prototype.forEach.call(document.querySelectorAll('details.compfold'),function(d){ d.addEventListener('toggle',function(){ COMP.shut[d.dataset.fold]=!d.open; }); });
+ Array.prototype.forEach.call(document.querySelectorAll('details.compfold'),function(d){ d.addEventListener('toggle',function(){ COMP.shut[d.dataset.fold]=!d.open; });
+  var sm=d.querySelector(':scope > summary'); if(sm) sm.addEventListener('click',function(){ if(d.dataset.fold) COMP.shut[d.dataset.fold]=d.open; }); });   /* the tap notes the new state at once */
  bindRehearsal();
  bindCompAdd();
  bindMeds();

@@ -5,7 +5,7 @@
  * one-day rows, and record holiday and sickness in hours. Holiday requests wait here for approval. Shift labels only,
  * no clock times. People are staff codes (BLD-code_register.csv). Rows are append-only: a change
  * is a new row with corrects_id; the save script checks who may do what (Specs.gs), this page only offers it.
- * Every rule (who is on, A/B weeks, leave, warnings) is cdhub/rota-rules.js, shared with the staff phone.
+ * Every rule (who is on, A/B weeks, leave, warnings) is cdhub/rota-rules.js, shared with the staff app.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./rota-rules.js'));
@@ -96,7 +96,7 @@
       + (S.week ? '<button type="button" class="btn" data-rota-week="0">This week</button>' : '') + '</p>');
 
     var warn = R.warnings(mon, c, 7).filter(function (w) { return w.kind !== 'requests' && w.date >= v.today; });
-    // one line per day (at most 7), not a list: the house folds a long phone list behind "+N more", and these must stay in view
+    // one line per day (at most 7), not a list: the house folds a long list on a narrow screen behind "+N more", and these must stay in view
     var byDay = {}, days = [];
     warn.forEach(function (w) {
       var t = w.kind === 'no_key_holder' ? 'No overnight key holder' : w.kind === 'day_short' ? 'Day: ' + w.have + ' of ' + w.need + ' on'
@@ -112,7 +112,7 @@
     for (var i = 0; i < 7; i++) {
       var d = R.addDays(mon, i), day = R.onShift(d, 'DAY', c), night = R.onShift(d, 'OVERNIGHT', c);
       var cell = function (on) {
-        return on.people.map(who).join(', ') + (on.away.length ? (on.people.length ? ' \u00b7 ' : '') + '<span class="mut">' + on.away.map(function (a) { return who(a.person_id) + ' away'; }).join(', ') + '</span>' : '')
+        return on.people.map(who).join(', ') + (on.away.length ? (on.people.length ? ' \u00b7 ' : '') + '<span class="mut">' + on.away.map(function (a) { return who(a.person_id) + (a.leave_type === 'sick' ? ' sick' : ' away'); }).join(', ') + '</span>' : '')
           || '<span class="mut">no one</span>';
       };
       h.push('<tr' + (d === v.today ? ' aria-current="date"' : '') + '><th scope="row">' + esc(short(d)) + '</th><td>' + cell(day) + '</td><td>' + cell(night) + '</td></tr>');
@@ -227,11 +227,25 @@
       if (typeof f === 'string') { S.msg = f; var m = main.querySelector('[data-rota-msg]'); if (m) m.textContent = f; return; }
       if (kind !== 'leave') { saveAll(v, DUTY, 'duty_assignment', [f]); return; }
       var parts = R.splitByYear(f.from_date, f.to_date, f.hours, ctx(v).rules);
+      var offs = f.leave_type === 'sick' ? sickOffRows(f.person_id, f.from_date, f.to_date, ctx(v)) : [];
       saveAll(v, LEAVE, 'leave', parts.map(function (p) {
         return { person_id: f.person_id, leave_type: f.leave_type, from_date: p.from_date, to_date: p.to_date, hours: String(p.hours), note: f.note, status: f.status };
-      }));
+      })).then(function () { if (offs.length && S.msg === 'Saved') saveAll(v, DUTY, 'duty_assignment', offs); });
     });
   }
 
-  return { FILES: FILES, page: page, bind: bind, people: people, managers: managers, setupGaps: setupGaps, formFields: formFields, _state: S };
+  /** One-day off rows for each shift the person is planned on from..to (at most 62 days): staff devices read
+      duty_assignment but not sick rows, so a sick day shows there as Off with no reason. */
+  function sickOffRows(personId, from, to, c) {
+    var out = [], d = from, end = to || from, n = 0;
+    while (d <= end && n++ < 62) {
+      R.SHIFTS.forEach(function (s) {
+        if (R.onShift(d, s, c).planned.indexOf(personId) >= 0) out.push({ shift_code: s, person_id: personId, on_date: d, status: 'off' });
+      });
+      d = R.addDays(d, 1);
+    }
+    return out;
+  }
+
+  return { FILES: FILES, page: page, bind: bind, people: people, managers: managers, setupGaps: setupGaps, formFields: formFields, sickOffRows: sickOffRows, _state: S };
 }));

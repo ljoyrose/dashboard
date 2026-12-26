@@ -149,7 +149,7 @@
     if (opts.scriptUrl) setScriptUrl(opts.scriptUrl, false);
     else { var saved = get(local, URL_KEY); if (saved) setScriptUrl(saved, false); }
 
-    function setCode(c, keepForTab) { c = String(c || '').trim(); if (c !== inMemoryCode && typeof dropCache === 'function') dropCache(undefined, true); /* the phone copy is tied to the code, so it stays for the same code */ lastRole = ''; lastName = ''; if (keepForTab !== false) put(session, CODE_KEY, c); inMemoryCode = c; if (c && typeof scheduleRetry === 'function') scheduleRetry(1000); }
+    function setCode(c, keepForTab) { c = String(c || '').trim(); if (c !== inMemoryCode && typeof dropCache === 'function') dropCache(undefined, true); /* the phone copy is tied to the code, so it stays for the same code */ lastRole = ''; lastName = ''; lastId = ''; if (keepForTab !== false) put(session, CODE_KEY, c); inMemoryCode = c; if (c && typeof scheduleRetry === 'function') scheduleRetry(1000); }
     var inMemoryCode = get(session, CODE_KEY);
     function getCode() { return inMemoryCode; }
     var googleFn = typeof opts.google === 'function' ? opts.google : (opts.google === false ? function () { return ''; } : ownerToken);
@@ -178,9 +178,10 @@
     /** Adds the owner's Google token to a request body when there is one (the code still goes too, as the fallback). */
     function withGoogle(body) { var g = googleFn(); if (g) body.google_token = g; else delete body.google_token; return body; }
     var lastName = '';   // the name held against this code, from the last read (Welcome line only)
+    var lastId = '';     // this code's own id (sc-...), from the last read: the person_id of its own rows
     var lastRole = '';   // the role the script reported for this code on the last read: OWNER, STAFF, GUEST... ('' until a read). For showing buttons only; the script still decides.
     var lastWords = {}; try { lastWords = JSON.parse(get(local, WORDS_KEY) || '{}') || {}; } catch (e) { lastWords = {}; }
-    function clearCode() { dropCache(); inMemoryCode = ''; lastRole = ''; lastName = ''; put(session, CODE_KEY, ''); }
+    function clearCode() { dropCache(); inMemoryCode = ''; lastRole = ''; lastName = ''; lastId = ''; put(session, CODE_KEY, ''); }
 
     function setLookups(l) { lookups = l || {}; }
     function lookupSize(name) { var l = lookups[name]; return !l ? 0 : (Array.isArray(l) ? l.length : Object.keys(l).length); }
@@ -900,7 +901,7 @@
         var before = body.google_token || '';
         return refreshOwnerToken().then(function (t) { return t && t !== before ? send() : j; });
       }).then(function (j) {
-        if (j && j.ok && j.result) { var res = j.result; res.ok = true; if (typeof res.role === 'string') lastRole = res.role; if (typeof res.name === 'string') lastName = res.name; if (res.words && typeof res.words === 'object') { lastWords = res.words; put(local, WORDS_KEY, JSON.stringify(res.words)); } return res; }
+        if (j && j.ok && j.result) { var res = j.result; res.ok = true; if (typeof res.role === 'string') lastRole = res.role; if (typeof res.name === 'string') lastName = res.name; if (typeof res.who_id === 'string') lastId = res.who_id; if (res.words && typeof res.words === 'object') { lastWords = res.words; put(local, WORDS_KEY, JSON.stringify(res.words)); } return res; }
         return { ok: false, code: (j && j.code) || 'UNEXPECTED', message: (j && j.message) || 'Something went wrong.' };
       }).catch(function (e) {
         if (e && e.message === 'timeout') return { ok: false, code: 'TIMEOUT', message: 'The records did not answer in time. Try again.' };
@@ -1001,6 +1002,7 @@
       setCode: setCode, getCode: getCode, clearCode: clearCode, hasAuth: hasAuth, usingGoogle: function () { return !getCode() && !!googleFn(); },
       role: function () { return lastRole; },
       name: function () { return lastName; },
+      whoId: function () { return lastId; },
       w: word,
       setLookups: setLookups, lookupSize: lookupSize,
       checkStatus: checkStatus, status: function () { return status; },

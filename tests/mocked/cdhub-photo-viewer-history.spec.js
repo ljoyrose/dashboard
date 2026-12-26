@@ -1,5 +1,5 @@
 // PHOTO VIEWER FROM HISTORY: a kept photo on the Temperature history page (round tiles, the month report
-// table and its photo pages) and on Compliance opens the hub's one photo viewer, with Remove and Move, instead of only the
+// table and its photo pages) opens the hub's one photo viewer, with Remove and Move, instead of only the
 // Drive copy. History links to cdhub/#/round?photo=<reading>&from=history; the viewer shows at once with "Loading the
 // photo…", never over the sign-in (the ask is kept through it), and Close goes Back to History where it was. The links
 // themselves stay the Drive copy, so print and the month report PDF are unchanged. Invented rooms, readings and files.

@@ -1,7 +1,7 @@
 /*!
  * BLDRota - the rota's rules: who is on each shift, who is away, holiday hours, cover warnings and who may approve.
  *
- * Pure functions only: no page, no saving, no network. The hub (People > Rota) and the staff phone (My shift) both
+ * Pure functions only: no page, no saving, no network. The hub (People > Rota) and the staff app (My shifts) both
  * load this file, so both work it out the same way, offline too. Spec: AA_ROTA-DUTIES-RESEARCH_2026-12-20 section 11.
  *
  * Shifts are two fixed codes, DAY and OVERNIGHT. Whoever is on OVERNIGHT is the key holder.
@@ -165,7 +165,8 @@
     });
     duties.forEach(function (r) {
       if (r.shift_code !== shift || r.on_date !== d) return;
-      if (r.status === 'off') drop(r.person_id); else add(r.person_id);
+      if (r.status !== 'off') add(r.person_id);
+      else if (!awayOn(r.person_id, d, ctx.leave)) drop(r.person_id);   // off for a leave row this reader can see: kept, listed as away
     });
     var planned = order.filter(function (id) { return set[id]; }), people = [], away = [];
     planned.forEach(function (id) {
@@ -236,7 +237,7 @@
     return canApprove(enteredBy, { person_id: row.person_id, leave_type: 'holiday', status: 'requested' }, d, ctx) ? 'approved' : 'requested';
   }
 
-  /* ---------- the staff phone's own week (never colleagues, never sickness) ---------- */
+  /* ---------- the staff device's own week (never colleagues, never sickness) ---------- */
   /**
    * {days:[{date, letter, shifts:[codes], off}], holiday:{allowance, used, left, waiting}, requests:[{from_date, to_date, hours, status}]}
    * `off` is true on any day with approved leave: the reason is never given, so a sick day reads as off.

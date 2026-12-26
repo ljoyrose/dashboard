@@ -102,3 +102,29 @@ test('with no staff codes yet there is no form, so no empty Person box', () => {
   assert.doesNotMatch(html, /data-rota-form=/);
   assert.match(V.page(view()), /data-rota-form="leave"/);
 });
+
+test('sickness also gives one-day off rows for each planned shift, so the staff device shows Off', () => {
+  const duties = [
+    { id: 'd1', shift_code: 'DAY', person_id: 'sc-stf001', dow: '1', status: 'on' },
+    { id: 'd2', shift_code: 'OVERNIGHT', person_id: 'sc-stf001', dow: '2', status: 'on' },
+    { id: 'd3', shift_code: 'DAY', person_id: 'sc-mgr001', dow: '1', status: 'on' }
+  ];
+  const rows = V.sickOffRows('sc-stf001', '2026-12-21', '2026-12-23', { rules: [], duties, leave: [] });
+  assert.deepEqual(rows, [
+    { shift_code: 'DAY', person_id: 'sc-stf001', on_date: '2026-12-21', status: 'off' },
+    { shift_code: 'OVERNIGHT', person_id: 'sc-stf001', on_date: '2026-12-22', status: 'off' }
+  ]);
+});
+
+test('the hub grid names a sick person as sick on their planned shift', () => {
+  V._state.week = '';
+  const T = {
+    'BLD-duty_assignment.csv': [
+      { id: 'd1', shift_code: 'DAY', person_id: 'sc-stf001', dow: '2', status: 'on' },
+      { id: 'd2', shift_code: 'DAY', person_id: 'sc-stf001', on_date: '2026-12-22', status: 'off' }
+    ],
+    'BLD-leave.csv': [{ id: 'l1', person_id: 'sc-stf001', leave_type: 'sick', from_date: '2026-12-22', to_date: '2026-12-22', hours: '9', status: 'approved' }]
+  };
+  const html = V.page(view(T));
+  assert.match(html, /<th scope="row">Tue 22 Dec<\/th><td><span class="mut">Staff C sick<\/span><\/td>/);
+});

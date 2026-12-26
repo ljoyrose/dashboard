@@ -113,10 +113,12 @@
     return list;
   }
 
+  /** The licence source as shown: notes and dated asides in the cell are cleaned out (BLDDisplay.hideSource); blank = none. */
+  function shownSource(s) { s = String(s == null ? '' : s); return typeof BLDDisplay !== 'undefined' ? BLDDisplay.hideSource(s) : s.trim(); }
   /** Totals for each licence source the owner typed on the job rows. */
   function bySource(rows) {
     var m = {};
-    rows.forEach(function (r) { var s = r.source || ''; var x = m[s] = m[s] || { source: s, jobs: 0, late: 0, due: 0 }; x.jobs++; x.late += r.late; x.due += r.due; });
+    rows.forEach(function (r) { var s = shownSource(r.source); var x = m[s] = m[s] || { source: s, jobs: 0, late: 0, due: 0 }; x.jobs++; x.late += r.late; x.due += r.due; });
     return Object.keys(m).sort().map(function (k) { return m[k]; });
   }
 
@@ -226,11 +228,11 @@
         + (st ? '<span class="jc-st">' + st + '</span>' : '') + '</div>'
         + '<p class="mut jc-facts" data-facts>' + facts + '</p>' + rowDoneHtml(v, r, true) + sop + '</li>';
     }).join('') + '</ul>';
-    h += '<h4>By licence source</h4><div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>source</th><th>jobs</th><th>due</th><th>late</th></tr></thead><tbody>'
+    h += '<details class="compfold" data-fold="bysource"' + (v.fold ? v.fold('bysource') : '') + '><summary><h4>By licence source</h4></summary><div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>source</th><th>jobs</th><th>due</th><th>late</th></tr></thead><tbody>'
       + bySource(rows).sort(function (a, b) { return a.late - b.late || a.due - b.due || String(a.source).localeCompare(String(b.source)); }).map(function (s) {
         function n(x, cls) { return '<td>' + (x ? '<span class="pill ' + cls + '">' + x + '</span>' : '<span class="mut">0</span>') + '</td>'; }
         return '<tr data-source="' + e(s.source) + '"><td>' + e(s.source || 'No source entered') + '</td><td>' + s.jobs + '</td>' + n(s.due, 'w') + n(s.late, 'no') + '</tr>';
-      }).join('') + '</tbody></table></div>';
+      }).join('') + '</tbody></table></div></details>';
     return h + '</details></section>';
   }
 

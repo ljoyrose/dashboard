@@ -2,7 +2,7 @@
 // One button above the calendars marks every job not yet done today in ONE list save: a whole-site job as one item, a
 // per-dog job as one item per dog. A job that needs a note stays a single tick and is named in the confirm line. On a
 // failed save nothing shows as done and the outbox keeps every item. Invented rows only; pretend save script.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 const { londonToday } = require('../support/london-day');
 const { SINK } = require('../support/dog-photo-world');
@@ -34,6 +34,7 @@ async function open(page, guard, answer) {
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   await expect(page.locator('#jobCals')).toBeVisible();
   return sent;
 }

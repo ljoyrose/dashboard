@@ -178,3 +178,25 @@ test('health check: the late photo line of a queued check is never written onto 
   await page.waitForTimeout(2500);   // the first check's photo is stored meanwhile
   await expect(p2.locator('[data-hck-msg]')).toHaveText('');
 });
+
+test('health check: a kept copy offered again after its photo was stored never makes a second outbox job or a second send @regression', async ({ page, guard }) => {
+  const { sent } = await open(page, guard, saved);
+  const copy = { 'rq-4': { date: '2026-12-03', waitFor: 'clg-k', files: [{ kind: 'photo', mime: 'image/jpeg', data_base64: 'AAAA', name: 'ear.jpg' }] } };
+  await page.evaluate((c) => {
+    localStorage.setItem('cdhub.health.proof', JSON.stringify(c));
+    (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: 'clg-k', _queued: true });
+    BLDHealthCheckUI.delivered({ body: { request_id: 'rq-4' } }, { ok: true, result: { status: 'queued', id: 'clg-k' } });
+  }, copy);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.health.proof') || '{}')['rq-4'])).toBeUndefined();
+  await page.evaluate((c) => localStorage.setItem('cdhub.health.proof', JSON.stringify(c)), copy);   // the kept copy is still there on the next visit
+  await page.reload();
+  await expect(page.locator('#nav')).toBeVisible();
+  await openAgain(page);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.health.proof') || '{}')['rq-4'])).toBeUndefined();
+  expect(await page.evaluate(() => PQ.filter((j) => (j.awaits || []).indexOf('clg-k') >= 0).length)).toBe(1);
+  await page.evaluate(() => { (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: 'clg-k' }); return pqRun(); });
+  await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
+  await page.waitForTimeout(500);
+  expect(sent.filter((b) => b.action === 'file_add').length).toBe(1);
+  expect(sent.filter((b) => b.action === 'link_add').length).toBe(1);
+});

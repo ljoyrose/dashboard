@@ -1,4 +1,4 @@
-const { tabClick, openView } = require('../support/tabs');
+const { tabClick, openView, compOpen } = require('../support/tabs');
 // JOB 34 (group B): CD Hub buttons, links and states that no other spec proves yet.
 // Gap map: kept outside the repo. Every dog, litter and buyer here is invented (Test Dog One, Sample Buyer, @example.test).
 const { test, expect, HUBS, IDS, fixture, DRIVE } = require('../fixtures/job34/load');
@@ -190,7 +190,7 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
     await expect(mx).toHaveClass(/\bbad\b/);
     expect(sent).toHaveLength(0);
     await mx.fill('21.4'); await mx.blur();
-    await expect(msg).toHaveText(/^Saved \d\d:\d\d$/);
+    await expect(msg.locator('.sv-line')).toHaveText(/^Saved \d\d:\d\d$/);   // the status words exactly; Amend may follow
     await expect(mn).not.toHaveClass(/\bbad\b/);
     await expect(msg).not.toHaveAttribute('role', 'alert');
     expect(sent).toHaveLength(1);
@@ -246,6 +246,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     await expect(page.locator('#checksCard')).not.toContainText('Time between');
     await expect(page.locator('#checksCard')).not.toContainText('not checked: set');
     await tab(page, 'compliance');
+    for (const id of ['compRules']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await expect(page.locator('#compProblems')).not.toContainText('rules not set');
     await expect(page.locator('#compRules tr[data-rule]')).toHaveCount(10);   // look-back + due-soon + 2 staffing ratios + adult age + the sample file's 5 view switches; breeding and gestation rules show once set
     await expect(page.locator('#compRules [data-rule-group="breeding"]')).toHaveCount(0);
@@ -264,6 +265,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     await expect(page.locator('#checksCard')).toContainText('Time between birth groups');   // no species words: the neutral word
     await expect(page.locator('#checksCard')).toContainText('1 Feb 2025 → 1 Nov 2025 (273 days, rule 12 months)');
     await tab(page, 'compliance');
+    for (const id of ['compRules']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await expect(page.locator('#compProblems')).toContainText('Birth groups too close: 273 days apart');
     await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('12');
     await tab(page, 'litters');
@@ -309,6 +311,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     await expect(c).toContainText('rule 18 months');
     await expect(c).not.toContainText('1 Jan 2023 → 1 Mar 2024');
     await tab(page, 'compliance');
+    for (const id of ['compRules']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('12 from');
     await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('18 from');
   });
@@ -350,6 +353,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     });
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compAdd', 'compRules']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await page.locator('#brSave').click();
     await expect(page.locator('#brMsg')).toHaveText('Choose a rule.');
     await page.locator('#brKey').selectOption('min_months_between_litters');
@@ -457,13 +461,13 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     expect(sent.length).toBe(0);
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await mx.fill('14.2'); await mx.blur();
-    await expect(msg).toHaveText(/^Saved \d\d:\d\d$/);
+    await expect(msg.locator('.sv-line')).toHaveText(/^Saved \d\d:\d\d$/);   // the status words exactly; Amend may follow
     expect(sent.length).toBe(1);
     expect(sent[0]).toMatchObject({ v: 1, table: 'area_reading', action: 'add', code: 'test-code-1', fields: { area_id: area, min_c: '11.3', max_c: '14.2' } });
     expect(sent[0].fields.period_start).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00[+-]\d{2}:\d{2}$/);
     expect(sent[0].request_id).toMatch(/^cd[0-9a-f]{24}$/);
     await mx.fill('14.3'); await mx.blur();                         // a saved reading is never changed from here
-    await expect(msg).toContainText(/already saved|Saved\. Amend to correct it/);   // staff wording, or the owner's Amend (2 Dec 2026)
+    await expect(msg).toContainText(/Already saved\. Wrong\? Tell|not used\. Saved: /);   // staff wording, or the signed-in Amend
     expect(sent.length).toBe(1);
   });
 
