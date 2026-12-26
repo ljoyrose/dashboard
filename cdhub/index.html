@@ -8259,7 +8259,7 @@ document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.
  if(slot.firstChild){ slot.innerHTML=''; return; }
  BLDLazy.load(['collected.js']).then(function(){ var o={redraw:collectedRound(aid)}, many=function(s,x){ BLDCollected.mountMany(s,roomLitterPups(inCabin(aid,CD._roundDate||todayISO())),Object.assign({},o,x)); };
   o.reopen=function(ids,on,m){ var s=document.querySelector('[data-collect-many-slot="'+CSS.escape(aid)+'"]'); if(s) many(s,{ticked:ids,day:on,msg:m}); };
-  if(sid) BLDCollected.mountOne(slot,CD._byId[sid],o); else many(slot,{}); },function(){ slot.textContent='Could not open: try again'; }); });
+  if(sid) BLDCollected.mountOne(slot,CD._byId[sid],o); else many(slot,{}); },function(){ slot.textContent='Could not open. Try again.'; }); });
 /* The Round's Jobs today card (job-calendar.js todayHtml): today only; the calendar code loads after the page and the
    empty slot is filled once it is in. jobsRedraw draws both places a job save shows: Daily records and this card. */
 var RJ_LOADING=0;
