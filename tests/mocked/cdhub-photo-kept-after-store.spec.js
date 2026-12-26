@@ -26,10 +26,10 @@ test('a round photo says kept on this device only once it is stored, and is ther
   const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);
   await expect(ctl).toContainText('Photo saving');   // not yet stored: never "kept on this device"
   await expect(ctl).not.toContainText('kept on this device');
-  expect(await page.evaluate(() => hubPhotoRow())).not.toContain('Kept on this phone');   // the outbox row waits for the write too
+  expect(await page.evaluate(() => hubPhotoRow())).not.toContain('Kept on this device');   // the outbox row waits for the write too
   await page.evaluate(() => window.__release());
   await expect(ctl).toContainText('Photo waiting to send (kept on this device)');
-  expect(await page.evaluate(() => hubPhotoRow())).toContain('Kept on this phone');
+  expect(await page.evaluate(() => hubPhotoRow())).toContain('Kept on this device');
   await page.reload();
   await page.waitForFunction(() => LOAD && LOAD.state === 'ok');
   await expect.poll(() => page.evaluate(() => PQ.length)).toBe(1);   // stored, so still there after the reload
@@ -95,11 +95,11 @@ test('the Round line and the outbox row name a failed store even with a send err
     PQ.length = 0;
     return r;
   }, RULE);
-  expect(out.errNotStored).toContain('Photo waiting to send: no signal (keep this page open: the phone could not store it)');
+  expect(out.errNotStored).toContain('Photo waiting to send: no signal (keep this page open: this device could not store it)');
   expect(out.errStored).toContain('Photo waiting to send: no signal');
   expect(out.errStored).not.toContain('could not store');
-  expect(out.mixedRow).not.toContain('Kept on this phone');   // one of the two is not stored
-  expect(out.storedRow).toContain('Kept on this phone');
+  expect(out.mixedRow).not.toContain('Kept on this device');   // one of the two is not stored
+  expect(out.storedRow).toContain('Kept on this device');
   expect(out.stored).toContain('Photo waiting to send (kept on this device)');
 });
 
@@ -115,7 +115,7 @@ test('an older set-aside proof photo never changes what a new stored one says @r
     hubProofOffer(a, 'prescription', 'rx-test-4', 'prescription.jpg', 'Prescription: Pretend', medRxSender('rx-test-4', '2026-11-11'));
   });
   await page.locator('[data-proof-for="prescription"] input[type="file"]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-  await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send. It is kept on this phone and sent when there is signal.');
+  await expect(page.locator('[data-proof-for="prescription"] [data-ev-photo] .msg')).toHaveText('Photo waiting to send (kept on this device). It is sent when there is signal.');
 });
 
 // The Round keep offer reads its own slot's current photo: an older removed one whose store failed changes nothing.
@@ -169,6 +169,62 @@ test('the Done line says kept on this phone only for photos that are stored @reg
     return r;
   });
   expect(out.failed).toBe(' 1 photo waiting to send (keep this page open: this device could not store it).');
-  expect(out.stored).toBe(' 1 photo kept on this phone: it goes with the save.');
-  expect(out.pending).toBe(' 1 photo on its way.');
+  expect(out.stored).toBe(' 1 photo kept on this device: it goes with the save.');
+  expect(out.pending.replace(/[\u200b\u2060]/g, '')).toBe(' 1 photo on its way.');   // its line's own invisible mark set aside
+});
+
+// A store still running when Done is pressed says "on its way"; if it then fails, the line changes to keep this page open.
+test('the Done line changes to keep this page open when a photo store fails after Done @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => {
+    const day = todayLondon();
+    window.pqPut = () => new Promise(() => {});   // the write after Done is still running
+    EV_PICK['job-late'] = [{ fields: {} }];
+    const p = document.createElement('p'); p.setAttribute('data-late-line', ''); p.textContent = 'Saved 10:00.' + evAfter('job-late', day, [], ['rid-late']);
+    document.body.appendChild(p);
+    PQ[PQ.length - 1].mem = true;   // the write then fails
+  });
+  await expect(page.locator('[data-late-line]')).toHaveText('Saved 10:00. 1 photo waiting to send (keep this page open: this device could not store it).');
+});
+
+// One recheck per Done line: a second Done for the same job replaces the first. It goes on while the line is off the page
+// (a redraw brings the line back from its kept copy), and stops once the store settles.
+test('a second Done does not start a second recheck, and the recheck stops once the store settles @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const ticks = await page.evaluate(async () => {
+    const day = todayLondon(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.pqPut = () => new Promise(() => {});   // every write still running
+    let n = 0; const st = window.setTimeout; window.setTimeout = function (f, ms) { if (ms === 500) n++; return st.apply(this, arguments); };
+    const p = document.createElement('p'); document.body.appendChild(p);
+    EV_PICK['job-twice'] = [{ fields: {} }]; p.textContent = evAfter('job-twice', day, [], ['rid-1']);
+    EV_PICK['job-twice'] = [{ fields: {} }]; p.textContent = evAfter('job-twice', day, [], ['rid-2']);   // Done again for the same job
+    await wait(1300); const both = n;
+    p.remove(); PQ[PQ.length - 1].mem = false; PQ[PQ.length - 2].mem = false; n = 0; await wait(1300); const after = n;   // stored
+    window.setTimeout = st;
+    return { both, after };
+  });
+  expect(ticks.both).toBeLessThanOrEqual(4);   // one loop: about 2 ticks a second, not 4
+  expect(ticks.after).toBeLessThanOrEqual(1);   // the store settled: the loop stops at its next tick
+});
+
+// With two Done lines on screen saying the same words, a late store failure changed the first one it
+// found, not its own; and a dog card redraw brought "on its way" back from its kept copy. Each line now carries its own
+// mark: only its line changes, in its kept copy too, and it turns from good to warn.
+test('a late store failure changes only its own Done line, its kept copy too, and turns it to a warning @regression', async ({ page, guard }) => {
+  await HUBS.cdhub.open(page, guard);
+  const r = await page.evaluate(async () => {
+    const day = todayLondon(), wait = (ms) => new Promise((x) => setTimeout(x, ms));
+    window.pqPut = () => new Promise(() => {});   // both writes still running
+    const line = (k, rid) => { EV_PICK[k] = [{ fields: {} }]; const p = document.createElement('p'); p.className = 'msg good'; p.textContent = 'Saved.' + evAfter(k, day, [], [rid]); document.body.appendChild(p); return [p, PQ[PQ.length - 1]]; };
+    const [pa] = line('job-a', 'rid-a'), [pb, jb] = line('job-b', 'rid-b');
+    DDUE_MSG['dog-x'] = { key: 'job-b', label: '', text: pb.textContent };
+    jb.mem = true;   // the second line's write fails
+    await wait(1200);
+    return { a: pa.textContent, b: pb.textContent, bWarn: pb.classList.contains('warn'), kept: DDUE_MSG['dog-x'].text };
+  });
+  expect(r.a).toContain('1 photo on its way.');
+  expect(r.a).not.toContain('could not store');
+  expect(r.b).toContain('1 photo waiting to send (keep this page open: this device could not store it).');
+  expect(r.bWarn).toBe(true);
+  expect(r.kept).toContain('could not store it');
 });

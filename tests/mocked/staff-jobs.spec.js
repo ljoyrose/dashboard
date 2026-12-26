@@ -111,7 +111,7 @@ test('a room scan shows room jobs, with Move dogs a tap away', async ({ page }) 
   await page.goto('cdhub/staff/#s/ROOMTAG2');
   await expect(page.locator('[data-job="clean"]')).toBeVisible();
   await page.getByRole('button', { name: 'Move dogs' }).click();
-  await expect(page.getByText('Now scan each dog card')).toBeVisible();
+  await expect(page.getByText('Scan a dog card to open it')).toBeVisible();
 });
 
 test('while a room is being filled, a scan keeps moving dogs', async ({ page }) => {
@@ -125,7 +125,7 @@ test('while a room is being filled, a scan keeps moving dogs', async ({ page }) 
 test('no job rows yet: a scan goes to Move dogs as before', async ({ page }) => {
   await setup(page, { check_type: [] });
   await page.goto('cdhub/staff/#s/ROOMTAG2');
-  await expect(page.getByText('Now scan each dog card')).toBeVisible();
+  await expect(page.getByText('Scan a dog card to open it')).toBeVisible();
 });
 
 test('site code: only what is due, bowls one line, a dog job lists every dog ticked and sends them @live', async ({ page }) => {

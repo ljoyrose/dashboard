@@ -17,9 +17,11 @@
     report: { files: ['lib/due.js', '../checks/checks.js', 'modules/jobs/module.js'] },
     moves: { files: ['lib/scan.js', 'modules/moves.js'] },
     where: { files: ['modules/moves.js', 'modules/where.js'] },
+    rota: { files: ['../rota-rules.js', 'modules/rota/module.js'] },
     temperature: { files: ['lib/thermometer.js', 'lib/area-link.js', 'lib/temp-judge.js', 'modules/temperature/module.js'] }
   };
   var ICONS = {
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>',
     report: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0z"/><path d="M12 16h.01"/></svg>',   // Tabler alert-triangle (Problem tab)
     home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>',
     scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/></svg>',
@@ -302,7 +304,7 @@
   function setTabs(cur) {
     showMe();
     tabs.hidden = false; tabs.textContent = '';
-    [['home', 'Home', 'home'], ['scan', 'Scan', 'scan'], ['m/report', 'Problem', 'report'], ['device', 'Phone', 'gear']].forEach(function (t) {
+    [['home', 'Home', 'home'], ['scan', 'Scan', 'scan'], ['m/report', 'Problem', 'report'], ['device', 'Device', 'gear']].forEach(function (t) {
       tabs.appendChild(h('button', { type: 'button', 'aria-current': cur === t[0] ? 'page' : false, onclick: function () { go(t[0]); } }, [h('span', { class: 'ring', html: ICONS[t[2]] }), t[1]]));
     });
   }
@@ -492,7 +494,7 @@
     }).catch(function () { loadFail(function () { openTag(tag); }, 'scan'); });
   }
 
-  /** While a room is being filled (moves.js remembers it for 30 minutes), every scan carries on moving dogs. */
+  /** While a room is open (moves.js remembers it for 30 minutes), every scan goes to it: Filling this room on moves the dog, off asks first. */
   function fillingRoom() {
     try { var r = JSON.parse(storeGet('bld.move.room') || 'null'); return !!r && Date.now() - r.at < 30 * 60000; } catch (e) { return false; }
   }
@@ -564,7 +566,7 @@
     });
     return spec.done;
   }
-  [{ id: 'jobs', title: 'Jobs', icon: ICONS.dogs, order: 5 }, { id: 'moves', title: 'Scan', icon: ICONS.scan, order: 10 }, { id: 'temperature', title: 'Temps', icon: ICONS.temp, order: 20 }, { id: 'where', title: 'Where', icon: ICONS.dogs, order: 30 }].forEach(function (s) {
+  [{ id: 'jobs', title: 'Jobs', icon: ICONS.dogs, order: 5 }, { id: 'moves', title: 'Scan', icon: ICONS.scan, order: 10 }, { id: 'temperature', title: 'Temps', icon: ICONS.temp, order: 20 }, { id: 'rota', title: 'My shifts', icon: ICONS.cal, order: 25 }, { id: 'where', title: 'Where', icon: ICONS.dogs, order: 30 }].forEach(function (s) {
     window.StaffPage.register({ id: s.id, title: s.title, icon: s.icon, order: s.order, lazy: true, open: function () {} });
   });
   started = true;
