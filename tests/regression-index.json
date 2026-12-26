@@ -3514,5 +3514,21 @@
  {
   "title": "a tap into a reading box, or one long before the end, never starts a renewal @regression",
   "ref": 1650
+ },
+ {
+  "title": "Round Jobs today: at the top, All done today pressed twice saves once with the Daily records confirm line; a job needing a note links to Daily records; Compliance shows the days done @regression",
+  "ref": 1653
+ },
+ {
+  "title": "Round Jobs today: one Done today saves that job only; when every job is done the card says so in one line @regression",
+  "ref": 1653
+ },
+ {
+  "title": "Round Jobs today: no calendars chosen, no card @regression",
+  "ref": 1653
+ },
+ {
+  "title": "health check: a kept copy offered again after its photo was stored never makes a second outbox job or a second send @regression",
+  "ref": 1652
  }
 ]

@@ -580,7 +580,7 @@
             /* a row waiting for approval: the photo waits for it in this page's photo outbox, which joins it once approved
                (Bugbot, PR 1444: this sender linked at once with no row id); resolves the box's job (j.mem: memory only) */
             if (o.awaits && o.awaits.length) return window.BLDStaffPhotoBox ? BLDStaffPhotoBox().then(function (PO) {
-              return PO ? PO.add({ fromTable: o.fromTable, awaits: o.awaits.map(function (id) { return { table: o.fromTable, id: id, day: o.date }; }), date: o.date, file: o.file, label: 'Health check' }) : null;
+              return PO ? PO.add({ id: o.id, fromTable: o.fromTable, awaits: o.awaits.map(function (id) { return { table: o.fromTable, id: id, day: o.date }; }), date: o.date, file: o.file, label: 'Health check' }) : null;
             }) : Promise.resolve(null);
             if (!send) return;
             send.fileAdd(o.file).then(function (f) { if (f && f.ok && f.id) send.linkAdd({ from_table: o.fromTable, from_id: o.fromId, role: 'evidence', to_table: 'files', to_id: f.id, from_date: o.date }); });
