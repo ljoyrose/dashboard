@@ -234,7 +234,7 @@ function bindCompliance(){
   if(r.ok&&r.result&&r.result.status==='saved'){
    (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:r.result.id||'',rule_key:key,value:String(+val),effective_from:from,source:src,set_at:r.result.at||''});
    CD._built=(CD._built||0)+1; go('compliance',false);
-   showSave(document.getElementById('brMsg'),'Saved '+hhmmNow());
+   showSave(document.getElementById('brMsg'),'Saved '+clockNow());
   }
  });
 }

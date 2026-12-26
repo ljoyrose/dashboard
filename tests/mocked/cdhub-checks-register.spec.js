@@ -54,7 +54,7 @@ test.describe('Checks register: the rules', () => {
 
   test('a record prints every column in UK time; detail is item and amount', () => {
     const l = byId(R.build(logs, { month: '2026-02', types, subject }), 'cl-1');
-    expect(R.COLUMNS.map((c) => R.cell(l, c[0]))).toEqual(['3 Feb 2026', '08:05', 'Feeding', 'Test Dog One', 'done', 'Sample kibble, 200 g', '', '', 'Sample Staff A', 'tapped', '']);
+    expect(R.COLUMNS.map((c) => R.cell(l, c[0]))).toEqual(['3 Feb 2026', '8:05 AM', 'Feeding', 'Test Dog One', 'done', 'Sample kibble, 200 g', '', '', 'Sample Staff A', 'tapped', '']);
   });
 
   test('a concern: action taken is the note at the time plus the note added later, labelled', () => {
@@ -97,7 +97,7 @@ test.describe('Checks register: the rules', () => {
   test('UK time: a record at 23:30 UTC in summer is the next day in the register', () => {
     const [l] = R.build([{ id: 'x', check_type_id: 'ct-feed', outcome: 'ok', happened_at: '2026-06-30T23:30:00Z' }], { month: '2026-07', types, subject });
     expect(R.cell(l, 'date', true)).toBe('2026-07-01');
-    expect(R.cell(l, 'time')).toBe('00:30');
+    expect(R.cell(l, 'time')).toBe('12:30 AM');
   });
 
   test('CSV: BOM, header lines, YYYY-MM-DD dates, formula cells made harmless', () => {

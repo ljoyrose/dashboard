@@ -1480,7 +1480,7 @@ test('outbox: a big photo with no answer is not kept and says it was not saved; 
   const big = await s.act('file_add', { kind: 'photo', mime: 'image/jpeg', data_base64: 'x'.repeat(70000) }, 'r-big-00001');
   assert.equal(big.ok, false);
   assert.equal(big.kept, false);
-  assert.match(big.message, /too big to keep on the phone, so it was not saved/);
+  assert.match(big.message, /too big to keep on this device, so it was not saved/);
   assert.equal(s.outbox.count(), 0);
   const small = await s.act('link_end', { id: 'lnk-1' }, 'r-small-0001');
   assert.equal(small.kept, true);

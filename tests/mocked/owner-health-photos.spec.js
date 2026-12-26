@@ -51,7 +51,7 @@ test('health check: a photo taken then every point ticked back to normal is stil
   await expect(p.locator('[data-k="hck-files"]')).toContainText('ear.jpg');
   await test.step('live: ticking a point back to normal still sends the photo, and the message says so', async () => {
     await p.locator('[data-hck-save]').click();
-    await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{2}:\d{2} · all fine\. The photo is on its way\.$/);
+    await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M · all fine\. The photo is on its way\.$/);
   });
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').length).toBe(1);
   expect(sent.find((b) => b.action === 'link_add').fields).toMatchObject({ from_table: 'check_log', from_id: 'clg-1', to_id: 'fil-1' });

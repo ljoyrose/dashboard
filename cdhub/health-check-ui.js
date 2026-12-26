@@ -24,7 +24,7 @@
   function str(v) { return String(v == null ? '' : v).trim(); }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function longDay(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); if (!m) return ''; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return DAYS[d.getUTCDay()] + ' ' + (+m[3]) + ' ' + MON[+m[2] - 1] + ' ' + m[1]; }
-  function hhmm(iso) { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(iso ? new Date(iso) : new Date()); } catch (e) { return ''; } }
+  function hhmm(iso) { try { return new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(iso ? new Date(iso) : new Date()); } catch (e) { return ''; } }
 
   /* the hub's own context, when no other is set */
   function hubCtx() {

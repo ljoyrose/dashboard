@@ -258,7 +258,7 @@
     var e = v.esc, c = month(v, key, iso.slice(0, 7)); if (!c) return '';
     var x = c.cells.filter(function (y) { return y.iso === iso; })[0]; if (!x) return '';
     docs = docs || filesByLog(v);
-    var hm = function (at) { var d = new Date(at); return isNaN(d) ? '' : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }); };
+    var hm = function (at) { var d = new Date(at); return isNaN(d) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' }); };
     var by = {}, order = [], notes = [], pics = [];
     x.lines.forEach(function (l) {
       var k = l.by || 'Not named'; if (!by[k]) { by[k] = []; order.push(k); } by[k].push(hm(l.at));
@@ -761,7 +761,7 @@
         ? '<button type="button" class="' + cls + '" data-dday-day="' + iso + '" title="' + e(label) + '" aria-label="' + e(label + '. Open') + '">' + face + '</button>'
         : '<span class="' + cls + '" title="' + e(label) + '" aria-label="' + e(label) + '" role="img">' + face + '</span>';
     }
-    var hm = function (at) { var t = new Date(at); return isNaN(t) ? '' : t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }); };
+    var hm = function (at) { var t = new Date(at); return isNaN(t) ? '' : t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' }); };
     var day = openIso && openIso.slice(0, 7) === ym ? (s.lines[openIso] || []) : [];
     return '<div class="jcal dday-cal" data-dday-cal="' + e(dogId) + '" data-dday-key="' + e(key) + '" data-dday-ym="' + e(ym) + '">'
       + '<div class="jcal-t"><b>' + e(ix.label[key] || key) + '</b><span class="jcal-nav">'
