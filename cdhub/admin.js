@@ -143,7 +143,7 @@ var AdminView = (function () {
     return '<div class="adm-owner-url" data-owner-url-form><label for="admOwnerUrl">Owner page address</label> '
       + '<input id="admOwnerUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec" value="' + v.esc(u) + '"> '
       + '<button type="button" class="btn" data-owner-url-save>Save</button>'
-      + '<p class="mut help">The owner deployment of the save script (it runs as you, only you can open it). Kept on this phone only.</p>'
+      + '<p class="mut help">The owner deployment of the save script (it runs as you, only you can open it). Kept on this device only.</p>'
       + '<p class="mut" role="status" data-owner-url-msg></p></div>';
   }
   function saveOwnerUrl(btn) {

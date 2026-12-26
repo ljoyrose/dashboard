@@ -322,7 +322,6 @@
   ],
   "cdhub/admin.js": [
    "How one tap is stored",
-   "The owner deployment of the save script (it runs as you, only you can open it). Kept on this phone only.",
    "hidden · tap a name or a mark"
   ],
   "cdhub/checks/index.html": [
