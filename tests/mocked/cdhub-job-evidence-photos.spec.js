@@ -3,7 +3,7 @@
 // photos, each removable. Required: Done waits for one. After the save each photo is kept (file_add) and joined to the saved
 // row (link_add, role evidence). A save with no answer keeps its photos on the phone; they join the row once it is sent.
 // Driven only by the evidence column: invented jobs and rows, pretend save script.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 const { londonToday } = require('../support/london-day');
 const { SINK } = require('../support/dog-photo-world');
@@ -39,6 +39,7 @@ async function open(page, guard, net) {
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compJobs', 'jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   await expect(page.locator('#jobCals')).toBeVisible();
   return sent;
 }
@@ -93,7 +94,7 @@ test('Job evidence: with no signal the Done and its photos stay on the phone, an
   const c = card(page, 'food_bowls');
   await c.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
   await c.locator('[data-jcal-done]').click();
-  await expect(c.locator('[data-jcal-msg]')).toContainText('2 photos kept on this phone');
+  await expect(c.locator('[data-jcal-msg]')).toContainText('2 photos kept on this device');
   const kept = await page.evaluate(() => ({ box: JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.id), pq: PQ.map((j) => ({ rids: j.rids, ids: j.ids })) }));
   expect(kept.box).toHaveLength(1);                                                      // the Done is kept
   expect(kept.pq).toHaveLength(2);                                                       // and both photos, waiting for it
@@ -133,7 +134,7 @@ test('Job evidence: photos for a Done that waits for approval stay on the phone 
   const c = card(page, 'food_bowls');
   await c.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
   await c.locator('[data-jcal-done]').click();
-  await expect(c.locator('[data-ev-done]')).toContainText('2 photos kept on this phone: they join the record once the owner approves it.');
+  await expect(c.locator('[data-ev-done]')).toContainText('2 photos kept on this device: they join the record once the owner approves it.');
   const rowId = flat(sent).length ? 'chk-1-0' : '';
   expect(await page.evaluate(() => PQ.map((j) => j.awaits))).toEqual([[rowId], [rowId]]);
   await page.evaluate(() => pqRun());
@@ -158,6 +159,7 @@ test('Job evidence: photos picked before Done are kept on the phone: after a rel
   await page.reload();
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await compOpen(page, 'compJobs');
   c = card(page, 'food_bowls');
   await expect(c.locator('.ev-th img')).toHaveCount(2);                                 // back on its job
   await expect(c.locator('[data-ev-say]')).toHaveText('2 photos');
@@ -168,4 +170,39 @@ test('Job evidence: photos picked before Done are kept on the phone: after a rel
   expect(flat(sent).filter((x) => x.action === 'file_add')).toHaveLength(2);
   flat(sent).filter((x) => x.action === 'link_add').forEach((l) => expect(l.fields).toMatchObject({ from_table: 'check_log', from_id: savedId, role: 'evidence' }));
   await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
+});
+
+test('Job evidence: a Done kept with no signal that comes back waiting for approval holds its photos for the approved record @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource|net::ERR_FAILED/);   // the pretend save script is unreachable on purpose, then back
+  const net = { down: true };
+  const sent = await open(page, guard, net);
+  const c = card(page, 'food_bowls');
+  await c.locator('[data-ev-file]').setInputFiles([pic(1)]);
+  await c.locator('[data-jcal-done]').click();
+  await expect(c.locator('[data-jcal-msg]')).toContainText('kept on this device');
+  net.down = false; net.queued = true;   // the signal comes back, and the save waits for approval
+  await page.evaluate(() => hubFlush());
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').length)).toBe(0);
+  await page.evaluate(() => pqRun());
+  await page.waitForTimeout(500);
+  expect(flat(sent).filter((x) => x.action === 'link_add' || x.action === 'file_add')).toHaveLength(0);   // no link to a row not yet in the records
+  const rowId = await page.evaluate(() => (PQ[0].awaits || [])[0]);
+  expect(rowId).toBeTruthy();
+  await page.evaluate((id) => { T['BLD-check_log.csv'] = [{ id, check_type_id: 'j1', outcome: 'ok', how_recorded: 'site_tap' }]; return pqRun(); }, rowId);   // approved
+  await expect.poll(() => flat(sent).filter((x) => x.action === 'link_add').length).toBe(1);
+  expect(flat(sent).find((x) => x.action === 'link_add').fields).toMatchObject({ from_table: 'check_log', from_id: rowId, role: 'evidence' });
+});
+
+test('@regression on a Compliance job card, a photo that could not be read is said beside + Photo, not hidden with "Photo optional"', async ({ page, guard }) => {
+  await open(page, guard, {});
+  const pick = page.locator('#compJobs .jc-act [data-ev-pick="food_bowls"]');
+  await expect(pick).toHaveAttribute('data-ev-mode', 'optional');
+  await expect(pick.locator('[data-ev-say]')).toBeHidden();                              // "Photo optional" stays quiet on the card
+  await page.setViewportSize({ width: 390, height: 844 });
+  const day = pick.locator('xpath=..').locator('input[type=date]');
+  const w0 = await day.evaluate((e) => e.getBoundingClientRect().width);
+  await pick.locator('[data-ev-file]').setInputFiles([{ name: 'pretend-broken.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') }]);
+  await expect(pick.locator('[data-ev-say]')).toBeVisible();
+  await expect(pick.locator('[data-ev-say]')).toHaveText('1 could not be read here. Take the photo again.');
+  expect(await day.evaluate((e) => e.getBoundingClientRect().width), 'the date box stays whole on a phone').toBeGreaterThanOrEqual(w0 - 1);
 });

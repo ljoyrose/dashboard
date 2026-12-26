@@ -19,8 +19,9 @@ async function open(page, guard, answer) {
   await page.evaluate(() => go('dogs/sub-m1'));
   const sec = page.locator('details[data-k="friends"][data-dog="sub-m1"]');
   await sec.locator('> summary').click();
+  await sec.locator('[data-friend-type]').selectOption('bff');
   await sec.locator('[data-friend-pick]').selectOption('sub-m2');
-  await sec.getByRole('button', { name: 'Add BFF' }).click();
+  await sec.locator('[data-friend-add]').click();
   return sec.locator('[data-friend-msg]');
 }
 

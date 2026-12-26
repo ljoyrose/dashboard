@@ -51,7 +51,7 @@ test('Areas and dogs print lists the dogs in each room with chip and size, and t
   await page.goto('cdhub/staff/print/');
   await page.getByRole('button', { name: 'Areas and dogs (by cabin)' }).click();
   const sheet = page.locator('.sheet.areadogs');
-  await expect(sheet.locator('[data-ad-printed]')).toHaveText(/^Printed \d{1,2} [A-Z][a-z]{2} \d{4} at \d\d:\d\d$/);
+  await expect(sheet.locator('[data-ad-printed]')).toHaveText(/^Printed \d{1,2} [A-Z][a-z]{2} \d{4} at \d{1,2}:\d\d [AP]M$/);
   // the site's order (group_sort), retired room hidden, off-site block last
   await expect(sheet.locator('[data-ad-area]')).toHaveCount(4);
   expect(await sheet.locator('[data-ad-area] h3').allTextContents()).toEqual(['Room 1', 'Room 2', 'Room 3', 'Off site or no room recorded']);

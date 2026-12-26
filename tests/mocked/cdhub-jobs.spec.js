@@ -1,5 +1,5 @@
 // Jobs on Compliance, SOP cards, dog cards and room cards. Invented rows only.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 
 const tab = async (page, id) => {
@@ -56,6 +56,7 @@ test.describe('CD Hub: jobs', () => {
   test('no job files yet: the page still loads and says so', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await expect(page.locator('#compJobs')).toContainText('No job rows yet');
   });
 
@@ -66,22 +67,42 @@ test.describe('CD Hub: jobs', () => {
     ]));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
-    await expect(page.locator('#compJobs table').first().locator('thead th')).toHaveText(['SOP', 'job', 'done', 'due', 'late', 'last']);
-    const late = await page.locator('#compJobs tr[data-job]').evaluateAll((rs) => rs.map((r) => +(r.querySelector('td[data-n="late"]').textContent) || 0));
+    await compOpen(page, 'compJobs');   // its sections sit on Compliance tabs
+    await expect(page.locator('#compJobs .jcards')).toBeVisible();   //  one card per job, no table
+    const late = await page.locator('#compJobs .jcard[data-job]').evaluateAll((rs) => rs.map((r) => +(r.querySelector('[data-n="late"]').textContent) || 0));
     expect(late).toEqual(late.slice().sort((a, b) => a - b));
-    const link = page.locator('#compJobs tr[data-job="nails"] td[data-n="late"] a');
+    const link = page.locator('#compJobs .jcard[data-job="nails"] a.jc-sop');
     await expect(link).toHaveAttribute('href', '#/sops/Care%20Check');
-    for (const id of ['compProblems', 'compRooms', 'compJobs', 'compRules', 'compAdd']) await expect(page.locator('#' + id + ' details.compfold')).toHaveAttribute('open', '');
+    await compOpen(page, 'compRules');
+    for (const id of ['compProblems', 'compRooms', 'compJobs', 'compRules']) await expect(page.locator('#' + id + ' > details.compfold')).toHaveAttribute('open', '');
+    await expect(page.locator('#compAdd > details.compfold')).not.toHaveAttribute('open', '');   // off the Needs you tab, shut until opened
     await page.locator('#compRules details.compfold > summary').click();
     await expect(page.locator('#compRules details.compfold')).not.toHaveAttribute('open', '');
     await tab(page, 'dogs');
     await tab(page, 'compliance');
+    await expect(page.locator('[data-ctab="rules"]')).toHaveAttribute('aria-selected', 'true');   // the tab it was left on
     await expect(page.locator('#compRules details.compfold')).not.toHaveAttribute('open', '');
-    await expect(page.locator('#compJobs details.compfold')).toHaveAttribute('open', '');
+    await expect(page.locator('#compJobs > details.compfold')).toHaveAttribute('open', '');
+    await page.locator('[data-ctab="jobs"]').click();
     await link.click();
     await expect(page).toHaveURL(/#\/sops\/Care%20Check$/);
     await expect(page.locator('#nav button[data-go="sops"]')).toHaveAttribute('aria-current', 'page');
     expect(await page.evaluate(() => SOP.open)).toBe('Care Check');
+  });
+
+  test('By licence source shows the source without dated asides, and a source that is only an aside counts as none', async ({ page, guard }) => {
+    addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
+      't1,t,nails,Pretend nails,dog,true,2026-01-01,Condition X (edited 3 Dec 2026),28,Grooming,,Care Check',
+      't2,t,clean,Pretend clean,area,true,2026-01-01,(changed 4 Dec 2026),1,,,Cleaning'
+    ]));
+    await HUBS.cdhub.open(page, guard);
+    await tab(page, 'compliance');
+    await compOpen(page, 'compJobs');   // its sections sit on Compliance tabs
+    await page.locator('#compJobs details[data-fold="bysource"] > summary').click();
+    const tbl = page.locator('#compJobs details[data-fold="bysource"] table');
+    await expect(tbl.locator('tr[data-source="Condition X"]')).toBeVisible();
+    await expect(tbl.locator('tr[data-source=""]')).toContainText('No source entered');
+    await expect(tbl).not.toContainText('Dec 2026');
   });
 
   test('Compliance shows late, due and source; dog card shows its history in plain words', async ({ page, guard }) => {
@@ -95,9 +116,13 @@ test.describe('CD Hub: jobs', () => {
     addTable(guard.world, 'BLD-breeding_rule.csv', csv('id,rule_key,value,effective_from,to_date,source', ['r1,job.day_part.morning.label,Pretend morning,2026-01-01,,test']));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
-    const row = page.locator('#compJobs tr[data-job="nails"]');
+    for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
+    const row = page.locator('#compJobs .jcard[data-job="nails"]');
     await expect(row).toContainText('Care Check');
     await expect(row).toContainText('Pretend nails');
+    const bySrc = page.locator('#compJobs details[data-fold="bysource"]');
+    await expect(bySrc).not.toHaveAttribute('open', '');                          // folded until opened
+    await bySrc.locator('> summary').click();
     await expect(page.locator('#compJobs tr[data-source="Condition X"]')).toBeVisible();
     await expect(page.locator('#compJobs tr[data-source=""]')).toContainText('No source entered');
     // the dog card has no job records (29 Nov 2026); the history words are checked on the shared renderer rooms use
@@ -203,7 +228,8 @@ test.describe('CD Hub: record an SOP check', () => {
     });
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
-    const bowls = page.locator('#compJobs tr[data-job="bowls"]');
+    for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
+    const bowls = page.locator('#compJobs .jcard[data-job="bowls"]');
     const day = bowls.locator('[data-job-day="bowls"]');
     await expect(day).toHaveAttribute('max', /\d{4}-\d{2}-\d{2}/);
     const today = await day.inputValue();
@@ -221,9 +247,9 @@ test.describe('CD Hub: record an SOP check', () => {
     expect(sent[0].fields.subject_id).toBeUndefined();
     expect(sent[0].fields.taken_by).toBeUndefined();
     expect(sent[0].request_id).toMatch(/^.{8,}$/);
-    await expect(page.locator('#compJobs tr[data-job="bowls"] td[data-n="last"]')).toContainText('20 Nov 2026');
-    const nails = page.locator('#compJobs tr[data-job="nails"]');
-    const dueBefore = Number(await nails.locator('td[data-n="late"]').innerText());   // never recorded since 2020: late, not due (2 Dec 2026)
+    await expect(page.locator('#compJobs .jcard[data-job="bowls"] [data-n="last"]')).toContainText('20 Nov 2026');
+    const nails = page.locator('#compJobs .jcard[data-job="nails"]');
+    const dueBefore = Number(await nails.locator('[data-n="late"]').innerText());   // never recorded since 2020: late, not due
     await expect(nails.locator('[data-job-pick="nails"]')).toBeHidden();
     await nails.getByRole('button', { name: 'Done: Pretend nails' }).click();
     expect(sent).toHaveLength(1);
@@ -240,7 +266,7 @@ test.describe('CD Hub: record an SOP check', () => {
     expect(sent[1].fields.how_recorded).toBe('tapped');
     expect(sent[1].fields.check_type_id).toBe('t-nails');
     expect(sent[1].fields.taken_by).toBeUndefined();
-    await expect(page.locator('#compJobs tr[data-job="nails"] td[data-n="late"]')).toHaveText(String(dueBefore - 1));
+    await expect(page.locator('#compJobs .jcard[data-job="nails"] [data-n="late"]')).toHaveText(String(dueBefore - 1));
   });
   // Photo after a Jobs-row tick (shared helper staff/lib/evidence-photo.js): one photo joins every dog row just saved.
   test('a Jobs row tick for dogs offers a photo; a chosen one is linked to each saved dog row @regression', async ({ page, guard }) => {
@@ -255,14 +281,15 @@ test.describe('CD Hub: record an SOP check', () => {
     });
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
-    const nails = page.locator('#compJobs tr[data-job="nails"]');
+    for (const id of ['compJobs']) await compOpen(page, id);   // its sections sit on Compliance tabs
+    const nails = page.locator('#compJobs .jcard[data-job="nails"]');
     await nails.getByRole('button', { name: 'Done: Pretend nails' }).click();
     const ticks = nails.locator('[data-job-tick="nails"]');
     const n = await ticks.count();
     expect(n).toBeGreaterThan(1);
     for (let i = 0; i < n; i++) await ticks.nth(i).check();
     await nails.getByRole('button', { name: 'Done: Pretend nails' }).click();
-    const offer = page.locator('#compJobs tr[data-job="nails"] [data-done-photo="nails"] [data-ev-photo]');
+    const offer = page.locator('#compJobs .jcard[data-job="nails"] [data-done-photo="nails"] [data-ev-photo]');
     await expect(offer).toContainText('Add photo');
     const saves = sent.length;
     expect(sent.every((b) => b.table === 'check_log')).toBe(true);   // the dog rows are saved before any photo

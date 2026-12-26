@@ -42,7 +42,7 @@ async function readAll(page) {
   await page.locator('#where-find').fill('Zzz');
   seen.none = await page.locator('#where-none').innerText();
   await page.goto('cdhub/staff/#m/temperature');
-  seen.asof = (await page.locator('[data-lists-asof]').innerText()).replace(/\d\d:\d\d.*$/s, '').trim();
+  seen.asof = (await page.locator('[data-lists-asof]').innerText()).replace(/\d{1,2}:\d\d.*$/s, '').trim();
   await page.locator('.cards .card').first().click();
   await page.getByLabel('Room empty').check();
   seen.empty = await page.getByText(/ are recorded in this room\.$/).innerText();

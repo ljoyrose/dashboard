@@ -46,8 +46,8 @@ test('Home and Compliance work out each dog, room and litter once for the same r
   await page.evaluate(() => go('map'));
   await expect(page.locator('[data-hub-main="cdhub"] .hm-needs .hm-t a', { hasText: /: \d+ (dogs?|rooms?) late$/ })).toHaveCount(2);
   await page.evaluate(() => { location.hash = '#/compliance'; });
-  await expect(page.locator('#compJobs tr[data-job="deep_clean"] td[data-n="late"]')).toHaveText('2');
-  await expect(page.locator('#compJobs tr[data-job="nails_ears_teeth"] td[data-n="late"]')).toHaveText('3');
+  await expect(page.locator('#compJobs .jcard[data-job="deep_clean"] [data-n="late"]')).toHaveText('2');
+  await expect(page.locator('#compJobs .jcard[data-job="nails_ears_teeth"] [data-n="late"]')).toHaveText('3');
   await page.waitForTimeout(800);   // the tab and chip counts are worked out after the page has drawn
   const n = await page.evaluate(() => Object.keys(window.__ft).length);
   expect(n).toBeGreaterThan(3);
@@ -70,5 +70,5 @@ test('opening Compliance puts the wait card on the page before the tabs and chip
   expect(seen.filter((x) => x.endsWith(' before'))).toEqual([]);
   await expect(page.locator('#cdWait')).toContainText('Getting these records ready');
   await page.evaluate(() => go('compliance', false));
-  await expect(page.locator('#compJobs tr[data-job="deep_clean"] td[data-n="late"]')).toHaveText('2');
+  await expect(page.locator('#compJobs .jcard[data-job="deep_clean"] [data-n="late"]')).toHaveText('2');
 });

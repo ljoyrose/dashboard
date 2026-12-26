@@ -1,1 +1,0 @@
-| 18 Dec 2026 | Send again merges same-day refusals under the newest request id; a photo waiting on an older id would be set aside as not joined | "a photo whose refused save is sent again inside a newer same-day send joins under that send request id" (tests/mocked/cdhub-send-again-photo.spec.js) |

@@ -179,13 +179,15 @@
   /** A line's value for a column. Blank only where nothing is owed (no detail asked, no note, no action needed). */
   /* paper (the print and the CSV) shows only what is recorded: a gap is a blank cell, never placeholder wording (Steward, 9 Dec 2026).
      The screen list keeps the wording, so the owner sees each gap to fix. */
-  function cell(l, key, iso, paper) {
-    var v = screenCell(l, key, iso);
+  /* "14:05" as people read it: "2:05 PM". Anything else is returned as it is. */
+  function ampm(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); if (!m) return t; var h = +m[1]; return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }
+  function cell(l, key, iso, paper, raw) {
+    var v = screenCell(l, key, iso || raw);
     return paper && (v === NR || v === NO_TIME) ? '' : v;
   }
   function screenCell(l, key, iso) {
     if (key === 'date') return l.date ? (iso ? l.date : ymd(l.date)) : NR;
-    if (key === 'time') return l.part ? l.part + ' (part of day)' : l.noTime ? NO_TIME : (l.time || NR);
+    if (key === 'time') return l.part ? l.part + ' (part of day)' : l.noTime ? NO_TIME : (l.time ? (iso ? l.time : ampm(l.time)) : NR);   // the CSV keeps 24-hour
     if (key === 'detail' || key === 'note' || key === 'correction') return Plain.plain(l[key] || '');
     if (key === 'action') return Plain.plain(l.action || (l.needsAction ? NR : ''));
     var v = l[key] || NR;

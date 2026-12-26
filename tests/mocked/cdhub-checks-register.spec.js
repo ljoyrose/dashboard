@@ -4,7 +4,7 @@
 const fs = require('fs');
 const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const R = require('../../cdhub/checks-register.js');
 
 const signIn = async (page) => {
@@ -54,7 +54,7 @@ test.describe('Checks register: the rules', () => {
 
   test('a record prints every column in UK time; detail is item and amount', () => {
     const l = byId(R.build(logs, { month: '2026-02', types, subject }), 'cl-1');
-    expect(R.COLUMNS.map((c) => R.cell(l, c[0]))).toEqual(['3 Feb 2026', '08:05', 'Feeding', 'Test Dog One', 'done', 'Sample kibble, 200 g', '', '', 'Sample Staff A', 'tapped', '']);
+    expect(R.COLUMNS.map((c) => R.cell(l, c[0]))).toEqual(['3 Feb 2026', '8:05 AM', 'Feeding', 'Test Dog One', 'done', 'Sample kibble, 200 g', '', '', 'Sample Staff A', 'tapped', '']);
   });
 
   test('a concern: action taken is the note at the time plus the note added later, labelled', () => {
@@ -97,7 +97,7 @@ test.describe('Checks register: the rules', () => {
   test('UK time: a record at 23:30 UTC in summer is the next day in the register', () => {
     const [l] = R.build([{ id: 'x', check_type_id: 'ct-feed', outcome: 'ok', happened_at: '2026-06-30T23:30:00Z' }], { month: '2026-07', types, subject });
     expect(R.cell(l, 'date', true)).toBe('2026-07-01');
-    expect(R.cell(l, 'time')).toBe('00:30');
+    expect(R.cell(l, 'time')).toBe('12:30 AM');
   });
 
   test('CSV: BOM, header lines, YYYY-MM-DD dates, formula cells made harmless', () => {
@@ -153,6 +153,7 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await tabClick(page, '#nav button[data-go="compliance"]');
+    await compOpen(page, 'compChecksReg');
     const card = page.locator('#compChecksReg');
     await expect(card.locator('details')).toHaveAttribute('open', '');
     await expect(card.locator('#ckrMonth option[value="2026-02"]')).toHaveText('Feb 2026 (5)');
@@ -193,6 +194,7 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await tabClick(page, '#nav button[data-go="compliance"]');
+    await compOpen(page, 'compChecksReg');
     await page.locator('#ckrMonth').selectOption('2026-02');
     await page.waitForFunction(() => !!window.BLDChecksRegister && !!window.BLDCheckRules);
     await page.locator('#ckrPrint').click();
@@ -218,6 +220,7 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await tabClick(page, '#nav button[data-go="compliance"]');
+    await compOpen(page, 'compChecksReg');
     await page.locator('#ckrMonth').selectOption('2026-02');
     await page.waitForFunction(() => !!window.BLDChecksRegister);
     await page.locator('#ckrPrint').click();
@@ -233,6 +236,7 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await tabClick(page, '#nav button[data-go="compliance"]');
+    await compOpen(page, 'compChecksReg');
     await page.locator('#ckrMonth').selectOption('2026-04');
     await page.waitForFunction(() => !!window.BLDChecksRegister);
     await page.locator('#ckrPrint').click();
@@ -267,6 +271,7 @@ test('checks register: Show lists the month on screen, a dog opens its card, an 
   await page.goto('cdhub/');
   await signIn(page);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await compOpen(page, 'compChecksReg');
   const card = page.locator('#compChecksReg');
   await card.locator('#ckrMonth').selectOption('2026-02');
   await card.locator('#ckrShow').click();
