@@ -96,6 +96,12 @@
 
   /* On the Round: "Collected…" opens in the dog's row (one dog), "Collected (several)…" in the room card (one litter's
      pups, ticked one by one). Day collected is today or earlier; the line asks before anything is sent. */
+  function many(w) {   // the young word, more than one
+    if (w === 'young') return w;
+    var bits = w.split(' '), last = bits.pop();
+    last = /[^aeiou]y$/.test(last) ? last.slice(0, -1) + 'ies' : last + (/(s|x|z|ch|sh)$/.test(last) ? 'es' : 's');
+    return bits.concat(last).join(' ');
+  }
   function dayBox(e, t) { return '<label>Day collected <input type="date" data-collected-date value="' + e(t) + '" max="' + e(t) + '"></label>'; }
   function mountOne(slot, d, opts) {
     var v = opts.v || page(), e = v.esc, t = v.today();
@@ -121,7 +127,7 @@
       + '<span class="mut" data-collected-msg role="status"></span></div></div>';
     var box = slot.firstChild, q = box.querySelector('[data-collected-q]'), msg = box.querySelector('[data-collected-msg]'), dt = box.querySelector('[data-collected-date]'), yes = box.querySelector('[data-collected-yes]');
     var ticked = function () { return dogs.filter(function (d) { var c = box.querySelector('[data-collected-pup="' + CSS.escape(d.id) + '"]'); return c && c.checked; }); };
-    var ask = function () { var on = day(dt.value, t), n = ticked().length; q.textContent = on && !n ? 'Select the puppies collected.' : on ? 'Record ' + n + ' puppies as collected on ' + v.dmy(on) + '?' : 'Not saved: choose today or an earlier day.'; yes.disabled = !on || !n; return on; };
+    var ask = function () { var on = day(dt.value, t), n = ticked().length; q.textContent = on && !n ? 'Select the ' + many(v.young()) + ' collected.' : on ? 'Record ' + n + ' ' + (n === 1 ? v.young() : many(v.young())) + ' as collected on ' + v.dmy(on) + '?' : 'Not saved: choose today or an earlier day.'; yes.disabled = !on || !n; return on; };
     (opts.ticked || []).forEach(function (id) { var c = box.querySelector('[data-collected-pup="' + CSS.escape(id) + '"]'); if (c) c.checked = true; });
     if (opts.day) dt.value = opts.day;
     ask(); if (opts.msg) v.showSave(msg, opts.msg); box.addEventListener('change', ask); dt.addEventListener('input', ask);
@@ -168,7 +174,7 @@
   function page() {
     var w = root;
     return { get T() { return w.T; }, acting: w.actingState, statusOf: w.statusOf, esc: w.esc, today: w.todayLondon, dmy: w.dmy, showSave: w.showSave,
-      savingMsg: w.SAVING_MSG, post: w.sinkPost, sendMany: w.sinkSendMany, name: w.shownDogName, dropNotHere: w.notHereDrop,
+      savingMsg: w.SAVING_MSG, post: w.sinkPost, young: function () { return String((typeof w.spW === 'function' && w.spW('young_word', 'young')) || 'young').toLowerCase(); }, sendMany: w.sinkSendMany, name: w.shownDogName, dropNotHere: w.notHereDrop,
       redraw: function (id, m) {
         w.build(); w.CD._pups = null; w.CD._cnt = null; var y = w.scrollY; w.drawDogs(); w.scrollTo(0, y);
         var note = '<p class="mut" role="status" data-collected-done>' + w.saveHtml(m) + '</p>';

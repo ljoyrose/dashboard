@@ -19,6 +19,7 @@ async function seed(page, who) {
       T['BLD-subject_status.csv'].push({ subject_id: id, state: 'Active', from_date: '2026-01-01' });
     });
     T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]);
+    T['BLD-species.csv'] = [{ id: 'sp-dog', code: 'dog', common_name: 'Dog', young_word: 'puppy', group_of_young_word: 'litter', active: 'yes' }];
     build(); CD._pups = null; CD._cnt = null;
     window.actingState = function () { return who; };
     window.__sent = []; window.__many = [];
