@@ -318,7 +318,7 @@
   /* who saved it and when, from the save reply */
   function whoWhen(r) {
     var at = r && r.at ? new Date(r.at) : null, t = '';
-    if (at && !isNaN(at.getTime())) t = at.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hour12: false });
+    if (at && !isNaN(at.getTime())) t = at.toLocaleTimeString('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true });
     return (r && r.who ? ' · ' + r.who : '') + (t ? ' · ' + t : '');
   }
   function capWord(save, d) {
@@ -1155,7 +1155,7 @@
       function asOf() {
         var at = c.listsAt ? c.listsAt(LISTS) : 0;
         if (!at) return null;
-        var t = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+        var t = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' });
         return h0('p', { class: 'mut', 'data-lists-asof': '1', 'data-meta': '', style: 'margin:12px 0 0' }, ['Rooms and ' + capWord(c.save, 'dogs').toLowerCase() + ' as of ' + t + ' ',
           h0('button', { class: 'btn quiet', type: 'button', 'data-lists-refresh': '1', text: 'Refresh', onclick: function () { if (stop) stop(); stop = null; host.textContent = 'Loading...'; c.refresh().then(function () { openStaff(host, c); }); } })]);
       }

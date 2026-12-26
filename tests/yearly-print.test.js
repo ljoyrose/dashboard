@@ -277,7 +277,7 @@ test('area rows keep one active room, names stay unique, and an empty grid is on
   const g = Y.gridMonth(src, '2026-03', c);
   assert.deepEqual(g.rows.map((r) => r.name), ['Room A', 'Room A (2)', 'Room D']);
   const built = Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:water_bowls'], today: today }, c);
-  assert.match(built.html, /A B 09:15/);   // the full name, never initials
+  assert.match(built.html, /A B 9:15 AM/);   // the full name, never initials
   assert.match(built.html, /class="yp-stick"/);
   assert.match(built.html, /Room A/);
   assert.doesNotMatch(built.html, /Kind X/);
@@ -321,7 +321,7 @@ test('an all-subject grid lists only subjects on site in that month', () => {
   const feb = Y.gridMonth(Y.catalogue(c).find((s) => s.typeKey === 'type_a'), '2026-02', c);
   assert.deepEqual(feb.rows.map((r) => r.id), ['s1', 's2']);
   const html = Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:type_a'], today: today }, c).html;
-  assert.match(html, /A B 08:05/);
+  assert.match(html, /A B 8:05 AM/);
   assert.match(html, /One/);
   assert.doesNotMatch(html, /C D/);
   assert.match(html, /class="yp-stick"/);

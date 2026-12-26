@@ -25,9 +25,9 @@
   function hhmm(at) {
     var d = at ? new Date(at) : new Date();
     if (isNaN(d.getTime())) return '';
-    return new Intl.DateTimeFormat('en-GB', { timeZone: ((typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London'), hour: '2-digit', minute: '2-digit' }).format(d);
+    return new Intl.DateTimeFormat('en-US', { timeZone: ((typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London'), hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
   }
-  /** "Done 14:32 · Sam" */
+  /** "Done 2:32 PM · Sam" */
   function text(s) {
     s = s || {};
     return [(WORD[s.outcome] || 'Done') + ' ' + hhmm(s.at), Plain.plain(s.who), Plain.plain(s.extra)].filter(function (x) { return x && String(x).trim(); }).join(' · ');

@@ -586,7 +586,7 @@
      and under each dog its checks and notes today (a Litter note shows under the dam). Read after the sheet shows, with the
      read's "from" filter so only today's rows come back; the sheet's own load is unchanged. A list that cannot be read says so. */
   function londonDay(iso) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(iso)); } catch (e) { return String(iso || '').slice(0, 10); } }
-  function londonTime(iso) { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch (e) { return ''; } }
+  function londonTime(iso) { try { return new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)); } catch (e) { return ''; } }
   function adToday(day) {
     var gen = makeGen, boxes = sheet.querySelectorAll('[data-ad-today]'), state = sheet.querySelector('[data-ad-today-state]');
     function setState(k, text) { if (gen !== makeGen || !state) return; state.setAttribute('data-ad-today-state', k); state.textContent = text; }

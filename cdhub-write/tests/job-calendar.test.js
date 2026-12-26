@@ -88,7 +88,7 @@ test('a day with records opens who and when, notes, and its photos; a day with a
   assert.match(html, /<button type="button" class="jd done" data-day="2026-11-12"/);   // records, no photo: opens, no camera
   assert.match(html, /<span class="jd missed" data-day="2026-11-11"/);                  // nothing recorded: not a button
   assert.match(html, /data-jcal-detail="2026-11-10"/);
-  assert.match(html, /<li>Pat · \d\d:\d\d<\/li>/);
+  assert.match(html, /<li>Pat · \d{1,2}:\d\d [AP]M<\/li>/);
   assert.match(html, /Diary page 12/);
   assert.match(html, /href="https:\/\/drive\.google\.com\/file\/d\/1FAKEDIARYPAGEIDFORTESTS000000aa\/view"[^>]*data-jcal-photo[^>]*><img data-cal-photo-id="1FAKEDIARYPAGEIDFORTESTS000000aa"/);
   assert.match(html, /1FAKEPDFIDFORTESTS0000000000000b\/view"[^>]*data-jcal-photo[^>]*><span>certificate<\/span>/);   // a PDF: a link, no picture

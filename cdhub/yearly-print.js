@@ -564,7 +564,7 @@
         var mark = markOf(hit, required);
         marks[id][iso] = mark;
         hit.forEach(function (l) {
-          var whoBits = [who(l.row.taken_by), l.time].filter(Boolean).join(' ');   // the full name, never initials (Steward, 9 Dec 2026)
+          var whoBits = [who(l.row.taken_by), l.time ? ampm(l.time) : ''].filter(Boolean).join(' ');   // the full name, never initials (Steward, 9 Dec 2026)
           entries.push({ date: iso, name: byId[id].name, who: whoBits });
         });
       });
@@ -866,9 +866,11 @@
     return h + '</tbody></table>';
   }
 
+  /* "14:05" as people read it: "2:05 PM". Anything else is returned as it is. */
+  function ampm(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); if (!m) return t; var h = +m[1]; return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }
   function showLine(l) {
     var d = l.date && /^\d{4}-\d{2}-\d{2}$/.test(l.date) ? ymd(l.date) : (l.date || '');
-    return { date: d + (l.time ? ' ' + l.time : ''), what: l.what || '', who: l.who || '', outcome: l.outcome || '', _photo: l._photo || '' };
+    return { date: d + (l.time ? ' ' + ampm(l.time) : ''), what: l.what || '', who: l.who || '', outcome: l.outcome || '', _photo: l._photo || '' };
   }
   /** A line with nothing to show in any printed column is not a record: it prints no row and adds nothing to Entries. */
   function filled(cols, cell) {
@@ -1099,7 +1101,7 @@
       var cols = got.columns;
       var body = [cols.map(function (c) { return c[1]; })];
       got.lines.forEach(function (l) {
-        if (got.meds) body.push(cols.map(function (c) { return l.pack.cell ? l.pack.cell(l.line, c[0]) : (l.line[c[0]] || ''); }));
+        if (got.meds) body.push(cols.map(function (c) { return l.pack.cell ? l.pack.cell(l.line, c[0], false, false, true) : (l.line[c[0]] || ''); }));
         else body.push(cols.map(function (c) { return c[0] === 'date' && l.date ? l.date : (l[c[0]] || ''); }));
       });
       blocks.push(head.concat([[]]).concat(body));
