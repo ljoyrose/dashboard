@@ -6,7 +6,7 @@ var CACHE = 'ljr-shell-v38';
 var SHELL = [
   './', 'index.html', 'auth.js', 'config.js', 'toolkit.js', 'tokens.css', 'house.css', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png',
-  'money/', 'money/index.html', 'money/core.js', 'cdhub/', 'cdhub/index.html', 'cdhub/hub-nav.js', 'cdhub/outbox-photos.js', 'cdhub/keep-rest.js', 'cdhub/photo-evidence.js', 'cdhub/move-list.js', 'cdhub/area-walk.js', 'cdhub/staff/lib/photo-rows.js', 'cdhub/staff/lib/photo-outbox.js', 'cdhub/staff/modules/jobs/photos.js', 'cdhub/sop-index.json', 'cdhub/asset-types.json', 'cdhub/asset-type-icons.svg', 'studio/', 'studio/index.html',
+  'money/', 'money/index.html', 'money/core.js', 'cdhub/', 'cdhub/index.html', 'cdhub/hub-nav.js', 'cdhub/due-groups.js', 'cdhub/outbox-photos.js', 'cdhub/keep-rest.js', 'cdhub/photo-evidence.js', 'cdhub/move-list.js', 'cdhub/area-walk.js', 'cdhub/staff/lib/photo-rows.js', 'cdhub/staff/lib/photo-outbox.js', 'cdhub/staff/modules/jobs/photos.js', 'cdhub/sop-index.json', 'cdhub/asset-types.json', 'cdhub/asset-type-icons.svg', 'studio/', 'studio/index.html',
   'factory/', 'factory/index.html', 'food/', 'food/index.html', 'marketplace/', 'marketplace/index.html',
   // CD Hub files that save or queue, and what they load, kept at install so a save works offline
   'breed-better/hub-view.js', 'cdhub/admin-future.json', 'cdhub/admin.js', 'cdhub/bb-host.js', 'cdhub/collected.js',
@@ -22,7 +22,7 @@ var SHELL = [
 var LATER = [
   'section-menu.js',   // the shared read-only section menu (several hubs)
   'breed-better/add-dog.js', 'breed-better/dna-panel.js', 'breed-better/score.js', 'cdhub/check-rules.js',
-  'cdhub/checks-register.js', 'cdhub/docs-view.js', 'cdhub/dog-jobs.js', 'cdhub/due-groups.js', 'cdhub/file-view.js',
+  'cdhub/checks-register.js', 'cdhub/docs-view.js', 'cdhub/dog-jobs.js', 'cdhub/file-view.js',
   'cdhub/import-engine.js', 'cdhub/job-calendar.js', 'cdhub/jobs-view.js', 'cdhub/med-course.js',
   'cdhub/meds-export-ui.js', 'cdhub/meds-export.js', 'cdhub/meds-register.js', 'cdhub/meds-rows.js', 'cdhub/soc-plan.js',
   'cdhub/sop-records.js', 'cdhub/staff/lib/area-link.js', 'cdhub/staff/lib/area-temp-line.js',
