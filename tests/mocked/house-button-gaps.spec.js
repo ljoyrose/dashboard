@@ -141,14 +141,14 @@ base.test('owner page: one gap under every section heading, and the dog card lin
 // never answers, so the outbox line shows.
 const J = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
-const IDS = J.IDS;
+const IDS = J.IDS, test = J.test;
 const addTableJ = (world, name, content) => { const f = world.files.find((x) => x.name === name); if (f) { f.content = content; f.size = String(content.length); } else world.file('bld-jtg-' + name, name, content, { parents: [IDS.bld], driveId: 'drv-alpha1' }); };
 const csvJ = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
 const TYPE_HJ = 'id,tenant_id,type_key,label,target,active,effective_from,source,every_days,group,includes,sop,site_scope,note_required';
 const LOG_HJ = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome,happened_at,note,taken_at,taken_by,corrects_id,photo,how_recorded';
 
 for (const width of [390, 412, 860]) {
-  J.test(`Round Jobs today at ${width}px: buttons one gap apart inside their rows, heading near the edge, save line neat, last row clear of the outbox line @regression`, async ({ page, guard }) => {
+  test(`Round Jobs today at ${width}px: buttons one gap apart inside their rows, heading near the edge, save line neat, last row clear of the outbox line @regression`, async ({ page, guard }) => {
     await page.setViewportSize({ width, height: 900 });
     addTableJ(guard.world, 'BLD-check_type.csv', csvJ(TYPE_HJ, [
       'j1,t,food_bowls,Pretend bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line,',
