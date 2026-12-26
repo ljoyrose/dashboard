@@ -3650,5 +3650,13 @@
  {
   "title": "Checks form: a DUPLICATE answer reads as saved, never the script refusal words @regression",
   "ref": 1659
+ },
+ {
+  "title": "Round Jobs today shows Today, This week, Needed now and a closed When needed fold, each row with its own Done today @regression",
+  "ref": 1660
+ },
+ {
+  "title": "Compliance Jobs puts each job card under its due group, each with its own Done @regression",
+  "ref": 1660
  }
 ]
