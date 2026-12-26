@@ -70,7 +70,7 @@
   function draw() {
     var h = '<h1>' + 'Codes vault' + '</h1>';
     if (S.state === 'start' || S.state === 'reading') h += '<p>Reading…</p>';
-    else if (S.state === 'nodevice') h += '<p>Open this on a phone or computer set up with your code.</p><p><a href="../#device">Set up this device</a></p>';
+    else if (S.state === 'nodevice') h += '<p>Open this on a device set up with your code.</p><p><a href="../#device">Set up this device</a></p>';
     else if (S.state === 'refused') h += '<p>Only people the owner allows can open the vault.</p>';
     else if (S.state === 'notyet') h += '<p>The vault starts after the save-script update.</p>';
     else if (S.state === 'error') h += '<p role="alert">' + esc(S.msg || 'Something went wrong.') + '</p><p><button type="button" class="btn" data-v="retry">Try again</button></p>';

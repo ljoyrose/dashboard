@@ -2498,7 +2498,7 @@ async function ddueDone(btn){
  btn.disabled=true;
  var sent=await sendPlans('ddue:'+dog+':'+key, plan.plans, msg);
  var evSaid=evAfter(key,todayISO(),sent.ids,sent.kept,evId,sent.queued);
- DDUE_MSG[dog]={key:key,label:label,text:sent.message+evSaid,atRow:true};
+ DDUE_MSG[dog]={key:key,label:label,text:sent.message+evSaid,atRow:true,ev:evWayOf(evSaid)};
  ddueRedraw(dog);
  if(!sent.ok){ var again=document.querySelector('.dc[data-dog="'+CSS.escape(dog)+'"] [data-ddue-done="'+CSS.escape(key)+'"]'); if(again) again.disabled=false; }
 }
@@ -4177,7 +4177,7 @@ function friendsHtml(d){
  return '<details class="dcs friends" data-k="friends" data-dog="'+esc(d.id)+'"'+(FRIEND_OPEN[d.id]?' open':'')+'><summary><span class="dcs-label" data-k="friends-n">BFFs / Frienemies'+(n?' ('+n+')':'')+'</span></summary><div class="dcs-bd">'
   +lists
   +'<div class="dcs-row frow"><label>Kind <select data-friend-type><option value="">Choose BFF or frienemy</option>'+FRIEND_KINDS.map(function(k){ return '<option value="'+k[0]+'">'+k[2].slice(4)+'</option>'; }).join('')+'</select></label>'
-  +'<label>Dog <select data-friend-pick="'+esc(d.id)+'"><option value="">Choose a dog</option></select></label></div>'
+  +'<label>'+esc(capFirst(dogWord(1)))+' <select data-friend-pick="'+esc(d.id)+'"><option value="">Select a '+esc(dogWord(1))+'</option></select></label></div>'
   +'<div class="dcs-row"><button type="button" class="btn" data-friend-add data-dog="'+esc(d.id)+'">Add</button></div>'
   +'<p class="mut" data-friend-msg role="status"></p></div></details>';
 }
@@ -7901,7 +7901,7 @@ async function jobDone(btn){
  var sent=await sendPlans('job:'+key, plan.plans, msg);
  var evSaid=evAfter(key,day,sent.ids,sent.kept,null,sent.queued);
  if(!sent.ok&&!sent.added){ btn.disabled=false; if(msg&&(skip||evSaid)) msg.insertAdjacentHTML('beforeend',(evSaid?' <span data-ev-done>'+esc(evSaid)+'</span>':'')+(skip?' <span data-skipped>'+esc(skip)+'</span>':'')); return; }
- COMP.doneNote={key:key, html:saveHtml(sent.message)+(evSaid?' <span data-ev-done>'+esc(evSaid)+'</span>':'')+(skip?' <span data-skipped>'+esc(skip)+'</span>':'')};
+ COMP.doneNote={key:key, ev:evWayOf(evSaid), html:saveHtml(sent.message)+(evSaid?' <span data-ev-done>'+esc(evSaid)+'</span>':'')+(skip?' <span data-skipped>'+esc(skip)+'</span>':'')};
  go('compliance', false);
  COMP.doneNote=null;
  var note=document.querySelector('[data-job-msg="'+CSS.escape(key)+'"]');
@@ -8432,10 +8432,15 @@ function evStop(key,day,id){ id=id||key; if(evMode(key,day)!=='required'||(EV_PI
  evSay(id,'Add a photo first: this job needs one.'); return true; }
 /* After a Done save: ids = rows saved now, rids = saves kept here. Photos go to the photo outbox; returns words for the line. */
 /* a late store failure turns its own Done line (marked) to the warning */
-var EV_T={}, EV_N=0;
-function evRe(a,b){ for(var w=document.createTreeWalker(document.body,4),n;(n=w.nextNode());) if(n.nodeValue.indexOf(a)>=0){ n.nodeValue=n.nodeValue.replace(a,b); var m=n.parentNode&&n.parentNode.closest('.msg'); if(m) m.classList.replace('good','warn'); }
- Object.keys(DDUE_MSG).forEach(function(k){ var x=DDUE_MSG[k]; if(x&&x.text) x.text=x.text.replace(a,b); });
- if(COMP.doneNote&&COMP.doneNote.html) COMP.doneNote.html=COMP.doneNote.html.replace(esc(a),esc(b)); }
+var EV_T={}, EV_N=0, EV_LAST=null;   /* EV_LAST: the newest waiting line, {n, way} */
+function evWayOf(said){ return said&&EV_LAST&&said===EV_LAST.way?EV_LAST.n:''; }
+/* a "photo on its way" line still waiting for the store is marked data-ev-way="<n>" on the element holding it, so only
+   that line changes once the store answers (no hidden characters in the words) */
+function evTag(n,a){ for(var w=document.createTreeWalker(document.body,4),t;(t=w.nextNode());){ var e=t.parentNode; if(e&&t.nodeValue.indexOf(a)>=0&&!e.hasAttribute('data-ev-way')){ e.setAttribute('data-ev-way',n); return; } } }
+function evRe(n,a,b,key){ var hit=false; if(!document.querySelector('[data-ev-way="'+n+'"]')) evTag(n,a);   /* redrawn since: find it again */
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ev-way="'+n+'"]'),function(e){ for(var w=document.createTreeWalker(e,4),t;(t=w.nextNode());) if(t.nodeValue.indexOf(a)>=0){ t.nodeValue=t.nodeValue.replace(a,b); hit=true; } var m=e.closest('.msg'); if(m) m.classList.replace('good','warn'); });
+ Object.keys(DDUE_MSG).forEach(function(k){ var x=DDUE_MSG[k]; if(x&&x.text&&(x.ev===n||(!x.ev&&x.key===key))) x.text=x.text.replace(a,b); });
+ if(COMP.doneNote&&COMP.doneNote.html&&(COMP.doneNote.ev===n||(!COMP.doneNote.ev&&COMP.doneNote.key===key))) COMP.doneNote.html=COMP.doneNote.html.replace(esc(a),esc(b)); return hit; }
 function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]; ids=(ids||[]).filter(Boolean); rids=(rids||[]).filter(Boolean); awaits=(awaits||[]).filter(Boolean);
  if(!ph.length||(!ids.length&&!rids.length&&!awaits.length)) return '';
  delete EV_PICK[id]; evRedraw(id);
@@ -8445,7 +8450,7 @@ function evAfter(key,day,ids,rids,id,awaits){ id=id||key; var ph=EV_PICK[id]||[]
  /* kept only once stored (20 Dec 2026) */
  var bad=w+' waiting to send (keep this page open: this device could not store '+(one?'it':'them')+').';
  if(js.some(function(j){ return j.mem; })) return bad;
- if(js.some(function(j){ return j.mem==null; })){ var t=120; way+=(++EV_N).toString(2).replace(/0/g,'\u200b').replace(/1/g,'\u2060'); clearTimeout(EV_T[id]); EV_T[id]=setTimeout(function k(){ if(js.some(function(j){ return j.mem; })) return evRe(way,bad);
+ if(js.some(function(j){ return j.mem==null; })){ var t=120, n=String(++EV_N); EV_LAST={n:n,way:way}; setTimeout(function(){ evTag(n,way); },0); clearTimeout(EV_T[id]); EV_T[id]=setTimeout(function k(){ if(js.some(function(j){ return j.mem; })) return evRe(n,way,bad,key);
   if(--t&&js.some(function(j){ return j.mem==null; })) EV_T[id]=setTimeout(k,500); },500); return way; }
  if(awaits.length&&!ids.length&&!rids.length) return w+' kept on this device: '+(one?'it joins':'they join')+' the record once the owner approves it.';
  return rids.length?w+' kept on this device: '+(one?'it goes':'they go')+' with the save.':way; }

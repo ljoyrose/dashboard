@@ -329,7 +329,7 @@ var VisitView = (function () {
      visits (inspect_link.issued_by = the giver's code_id or 'owner'), codes (code_register.issued_by when the column exists, else the owner),
      roles (person_role.granted_by). Blank issuer = the owner ("You"). */
   var KINDS = [['', 'All'], ['visit', 'Visits'], ['code', 'Codes'], ['role', 'Roles'], ['power', 'Powers']];
-  var POWER = { give_visit: 'Give visits', issue_code: 'Give codes', issue_device: 'Set up phones', give_role: 'Give roles' };
+  var POWER = { give_visit: 'Give visits', issue_code: 'Give codes', issue_device: 'Set up devices', give_role: 'Give roles' };
   function chain(v, r) {
     var D = rows(v.T, 'BLD-delegation.csv'), out = [person(v.T, hk(r))], seen = {};
     for (var p = byId(D, r.parent_id); p && !seen[p.id]; p = byId(D, p.parent_id)) { seen[p.id] = 1; out.unshift(person(v.T, hk(p))); }
@@ -376,7 +376,7 @@ var VisitView = (function () {
       }).join('');
       h += '</div>';
     });
-    return h + '<p class="mut">Phones set up: coming. Only you see this page.</p><p><button type="button" class="cb" data-vis-mode="">Back</button></p>';
+    return h + '<p class="mut">Devices set up: coming. Only you see this page.</p><p><button type="button" class="cb" data-vis-mode="">Back</button></p>';
   }
 
   function body(v) {

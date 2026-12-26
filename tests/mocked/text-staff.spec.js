@@ -14,7 +14,7 @@ test('the staff page says what to know or do in short lines, with the rooms as-o
   const open = async (r) => { await page.goto('about:blank'); await page.goto('cdhub/staff/#' + r); await expect(page.locator('#screen')).not.toBeEmpty({ timeout: 15000 }); await page.waitForTimeout(300); };
   const screen = page.locator('#screen');
   await open('device');
-  await expect(screen).toContainText('Phone lost? Tell the owner.');
+  await expect(screen).toContainText('Device lost? Tell the owner.');
   await expect(screen).not.toContainText('switches the code off everywhere');
   await open('m/temperature');
   const asof = screen.locator('[data-lists-asof]');

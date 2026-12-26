@@ -82,7 +82,7 @@ test('Staff jobs: with no signal the Done and its photos wait on the phone, and 
   await card.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
   await expect(card.locator('[data-ev-say]')).toHaveText('2 photos');   // read and on the card before Done, as a person sees them
   await page.getByRole('button', { name: 'Done: Groom' }).click();
-  await expect(page.locator('main, body').first()).toContainText('2 photos kept on this phone');
+  await expect(page.locator('main, body').first()).toContainText('2 photos kept on this device');
   expect(did(sent, 'file_add')).toHaveLength(0);                                       // nothing of the photos sent yet
   // the signal comes back: the kept Done goes, then both photos join the row it made
   net.down = false;
@@ -111,7 +111,7 @@ test('Staff jobs: photos for a Done that waits for approval stay on the phone an
   await card.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
   await expect(card.locator('[data-ev-say]')).toHaveText('2 photos');   // read and on the card before Done, as a person sees them
   await page.getByRole('button', { name: 'Done: Groom' }).click();
-  await expect(page.locator('body')).toContainText('2 photos kept on this phone: they join the record once the owner approves it.');
+  await expect(page.locator('body')).toContainText('2 photos kept on this device: they join the record once the owner approves it.');
   await page.clock.runFor(30 * 60000);                                                // not approved yet: nothing sent, nothing dropped
   expect(did(sent, 'file_add')).toHaveLength(0);
   approved.rows = [{ id: 'clg-q', check_type_id: 'cty-groom', subject_id: 'dog-1', outcome: 'ok' }];   // the owner approves

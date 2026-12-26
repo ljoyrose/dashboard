@@ -340,7 +340,7 @@
             return Promise.resolve(c.pqAdd({ id: k.pid || undefined, fromTable: 'dispense', ids: ids.slice(), rids: rids.slice(), awaits: awaits.slice(), area: '', slot: '', th: '', date: first, fileId: k.id || '', file: k.id ? null : k.fields })).then(function (j) { return !j || j.mem; }, function () { return true; });
           })).then(function (mem) { mem = mem.some(Boolean);
           S.busy = false;
-          var t = saved + ' saved, ' + waiting + ' waiting' + (waiting ? ' on this phone (they send when the signal is back)' : '') + (approval ? ', ' + approval + ' sent, waiting for approval' : '') + '.';
+          var t = saved + ' saved, ' + waiting + ' waiting' + (waiting ? ' on this device (they send when the signal is back)' : '') + (approval ? ', ' + approval + ' sent, waiting for approval' : '') + '.';
           if (refused.length) t += ' Not saved: ' + refused.join('; ') + '.';
           var bad = proofs.filter(function (k) { return k.bad; }), lost = proofs.filter(function (k) { return !k.bad && !k.id; });
           if (bad.length) t += ' Proof not kept: ' + bad.map(function (k) { return k.name; }).join(', ') + ' could not be read; add it again.';

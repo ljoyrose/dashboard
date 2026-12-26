@@ -722,10 +722,10 @@
     opts.appendChild(lazy('Item cards', 'items', itemCards));
     opts.appendChild(lazy('Thermometer cards', 'thermo', thermoCards));
     opts.appendChild(lazy('Add thermometer', 'thermo', addThermometer));
-    opts.appendChild(lazy('Phone set-up QR', 'site', function () { sheet.className = 'sheet';
+    opts.appendChild(lazy('Device set-up QR', 'site', function () { sheet.className = 'sheet';
       var url = ''; try { url = localStorage.getItem('bld.scriptUrl') || ''; } catch (e) { /* none */ }
       sheet.textContent = '';
-      sheet.appendChild(h('div', { class: 'qcard big' }, [h('div', { html: BLDQr.svg(qrBase() + '#setup=' + encodeURIComponent(url), 'Phone set-up QR') }), h('b', { text: 'Set up a phone' }), h('small', { text: 'Show on screen. Do not pin up or photograph.' })]));
+      sheet.appendChild(h('div', { class: 'qcard big' }, [h('div', { html: BLDQr.svg(qrBase() + '#setup=' + encodeURIComponent(url), 'Device set-up QR') }), h('b', { text: 'Set up a device' }), h('small', { text: 'Show on screen. Do not pin up or photograph.' })]));
       say('Staff scan this once, then type their own code.', 'good');
     }));
     opts.appendChild(lazy('Private set-up QR', 'site', privateQr));
