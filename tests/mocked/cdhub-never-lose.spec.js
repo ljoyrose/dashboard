@@ -1073,7 +1073,8 @@ test('a save answered BUSY while another save from this phone is on its way wait
     KEPT('cd-long-0000001', { table: 'area_reading', action: 'add', fields: { area_id: 'area-1', period_start: '2026-12-04T00:00:00+00:00', min_c: '12.0', max_c: '18.0' } }),
     KEPT('cd-chk-00000001', { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-pretend', outcome: 'ok' } })]);
   await expect.poll(() => page.evaluate(() => hubCanSend())).toBe(true);
-  await page.evaluate(() => hubFlush());
+  // the two saves tapped at once, one in each lane (the outbox itself sends one at a time)
+  await page.evaluate(() => { JSON.parse(localStorage.getItem('cdhub.outbox')).forEach((x) => { sinkSend(Object.assign({}, x.body)); }); });
   await expect.poll(() => page.evaluate(() => localStorage.getItem('cdhub.outbox')), { timeout: 30000 }).toBeNull();   // both saved
   expect(busy).toBeGreaterThanOrEqual(1);
   expect(busy).toBeLessThanOrEqual(2);   // it waited, rather than knocking every 2-4 s
