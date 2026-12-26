@@ -3594,5 +3594,25 @@
  {
   "title": "Move to a reading in another area through Another area or day, and Undo brings it back @regression",
   "ref": 1654
+ },
+ {
+  "title": "Collected on the Round: only when acting as Owner, under present / not here, opens in the row with Day collected today and no later day @regression",
+  "ref": 1658
+ },
+ {
+  "title": "Collected on the Round: Confirm sends occupancy_out then subject_status and the dog leaves the Round at once @regression",
+  "ref": 1658
+ },
+ {
+  "title": "Collected (several) on the Round: one list save with fixed ids per pup, the dam left out, a failed pup stays ticked @regression",
+  "ref": 1658
+ },
+ {
+  "title": "Presence on the Round drops a dog whose status that day is Collected, Sold or Deceased @regression",
+  "ref": 1658
+ },
+ {
+  "title": "Collected on the Round drops that dog\\'s not-yet-sent Not present mark for that day @regression",
+  "ref": 1658
  }
 ]
