@@ -15,6 +15,7 @@
   function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
     return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
+  var Groups = (typeof module === 'object' && module.exports) ? require('./due-groups.js') : ((typeof self !== 'undefined' && self.BLDDueGroups) || null);
   var Plain = (typeof module === 'object' && module.exports) ? require('./staff/lib/plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
 
   /* the stop-gap until the owner has calendar rows (17 Nov 2026: health checks, bowls washed, site cleaned).
@@ -93,7 +94,7 @@
     var late = status === 'late' ? Math.round((Date.parse(v.today + 'T12:00:00Z') - Date.parse(next + 'T12:00:00Z')) / 86400000) : 0;
     var text = status === 'never' ? 'Never recorded' : status === 'today' ? 'Due today'
       : status === 'late' ? Due.lateText({ status: 'late', days_late: late, next_due: next, last_done: last }, v.today) : 'next ' + shortDay(next, v.today);
-    return { asNeeded: false, status: status, last: last, next: next, text: text };
+    return { asNeeded: false, status: status, last: last, next: next, text: text, every: every, daysLate: late };
   }
 
   /** London day -> {dogs:{id:1}, n, lines:[{by, at}]} for every done record of this job (all its versions and copies).
@@ -349,28 +350,42 @@
       amount or a photo links to Daily records instead. No calendars chosen: nothing. */
   function todayHtml(v, canSave) {
     var e = v.esc, keys = chosen(v); if (!keys.length) return '';
-    var rows = [], other = [], any = false;
+    var jobs = [], info = {}, any = false;
     keys.forEach(function (k) {
       var c = month(v, k, v.today.slice(0, 7)); if (!c) return;
       var today = c.cells.filter(function (x) { return x.iso === v.today; })[0]; if (!today) return;
       any = true;
       var a = c.daily ? null : apart(v, k);
-      if (c.daily ? (today.state !== 'due' && today.state !== 'part') : (today.state === 'done' || !a || a.status === 'ok')) return;
-      var t = typeOf(v, k);
-      (c.daily ? rows : other).push('<li class="jt-row" data-jcal-row="' + e(k) + '"' + (c.daily ? '' : ' data-jcal-apart') + '><span>' + e(c.label)
-        + (a ? ' <span class="mut" data-jcal-due="' + e(k) + '">' + e(a.text) + '</span>' : '') + '</span>'
-        + (t && needsInput(t) ? '<a class="cb" href="#/compliance/jobCals">Tick each one</a>'
-          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (today.state === 'part' ? 'Mark all done' : 'Done today') + '</button>' : '') + '</li>');
+      if (!c.daily && !a) return;
+      var status = c.daily ? (today.state === 'due' || today.state === 'part' ? 'today' : 'ok') : a.status;
+      info[k] = { c: c, part: today.state === 'part', text: a ? a.text : '' };
+      jobs.push({ type_key: k, label: c.label, every_days: c.daily ? 1 : a.asNeeded ? null : a.every, status: status,
+        next_due: a ? a.next : '', last_done: a ? a.last : '', days_late: a ? a.daysLate || 0 : 0, never: status === 'never' });
     });
     if (!any) return '';
-    var rest = other.length ? '<ul class="jt-list" data-jcal-others>' + other.join('') + '</ul>' : '';
+    var g = Groups ? Groups.group(jobs, { today: v.today, rules: v.rules, occupancy: v.occupancy, daily: function (j) { return info[j.type_key].c.daily; } })
+      : { today: jobs.filter(function (j) { return j.status !== 'ok' && j.status !== 'as_needed'; }).map(function (j) { return { key: j.type_key, daily: info[j.type_key].c.daily, text: info[j.type_key].text }; }), week: [], needed: [], whenNeeded: [] };
+    function row(x) {
+      var k = x.key, c = info[k].c, t = typeOf(v, k), daily = c.daily, text = daily ? '' : (x.text || info[k].text);
+      return '<li class="jt-row" data-jcal-row="' + e(k) + '"' + (daily ? '' : ' data-jcal-apart') + '><span>' + e(c.label)
+        + (text ? ' <span class="mut" data-jcal-due="' + e(k) + '">' + e(text) + '</span>' : '') + '</span>'
+        + (t && needsInput(t) ? '<a class="cb" href="#/compliance/jobCals">Tick each one</a>'
+          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (info[k].part ? 'Mark all done' : 'Done today') + '</button>' : '') + '</li>';
+    }
+    var rows = g.today.filter(function (x) { return x.daily; }).map(row), other = g.today.filter(function (x) { return !x.daily; }).map(row);
+    var more = g.week.length || g.needed.length || g.whenNeeded.length;
+    var rest = (other.length ? '<ul class="jt-list" data-jcal-others>' + other.join('') + '</ul>' : '')
+      + (g.week.length ? '<h4 data-jcal-head="week">This week</h4><ul class="jt-list" data-jcal-week>' + g.week.map(row).join('') + '</ul>' : '')
+      + (g.needed.length ? '<h4 data-jcal-head="needed">Needed now</h4><ul class="jt-list" data-jcal-needed>' + g.needed.map(row).join('') + '</ul>' : '')
+      + (g.whenNeeded.length ? '<details class="jt-when" data-jcal-when><summary>When needed (' + g.whenNeeded.length + ')</summary><ul class="jt-list">' + g.whenNeeded.map(row).join('') + '</ul></details>' : '');
     var all = canSave ? allDoneToday(v) : null;
     var h = '<section class="card" id="roundJobs" data-jobs-today><h3>Jobs today</h3>';
+    var head = more && (rows.length || other.length) ? '<h4 data-jcal-head="today">Today</h4>' : '';
     if (!rows.length) return h + '<p class="jcal-ok" data-jobs-all-done>' + TICK + ' All jobs done today</p>'
-      + (canSave ? '<div data-jcal-all-box><p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>' : '') + rest + '</section>';
+      + (canSave ? '<div data-jcal-all-box><p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>' : '') + (other.length ? head : '') + rest + '</section>';
     if (canSave) h += '<div class="jcal-all" data-jcal-all-box>' + (all && all.jobs.length ? '<button class="btn" type="button" data-jcal-all>' + TICK + '<span>All done today (' + all.jobs.length + ')</span></button>' : '')
       + '<p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>';
-    return h + '<ul class="jt-list">' + rows.join('') + '</ul>' + rest + '</section>';
+    return h + head + '<ul class="jt-list">' + rows.join('') + '</ul>' + rest + '</section>';
   }
   function shift(ym, n) { var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + (m < 9 ? '0' : '') + (m + 1); }
 
