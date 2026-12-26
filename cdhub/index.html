@@ -6186,6 +6186,7 @@ function pageRound(){
  +roundOutdoorHtml(date)+'</span>'
  +'<a class="btn" href="./history.html">Temperature history</a>'
  +'<span class="mut" id="rstat" role="status">'+(sinkOn()?roundSavedText(date):'')+'</span></div>';
+ h+=roundJobsHtml();
  h+=sinkCard();
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>All present, no moves</button><span class="mut" data-pall-site-msg role="status"></span></div>';
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Marked not here: give each a reason beside it, or one reason for all of them.</p>'
@@ -8187,6 +8188,14 @@ function loadCalPhotos(){
    .catch(function(){ img.remove(); });
  });
 }
+/* The Round's Jobs today card (job-calendar.js todayHtml): today only; the calendar code loads after the page and the
+   empty slot is filled once it is in. jobsRedraw draws both places a job save shows: Daily records and this card. */
+var RJ_LOADING=0;
+function roundJobsHtml(){ var none='<div id="roundJobs" hidden></div>'; if((CD._roundDate||todayISO())!==todayISO()) return none;
+ if(!LAZY.jobcal.ready()){ if(!RJ_LOADING&&LOAD.state==='ok'&&LOAD.later==='ok'){ RJ_LOADING=1; var go1=function(){ BLDLazy.load(LAZY.jobcal.src).then(jobsRedraw,function(){ RJ_LOADING=0; }); };
+   if(document.readyState==='complete') go1(); else addEventListener('load',go1,{once:true}); } return none; }
+ return BLDJobCal.todayHtml(compJobsV(),sinkOn())||none; }
+function jobsRedraw(){ var w=document.getElementById('jobCals'); if(w) w.outerHTML=jobCalHtml(); var r=document.getElementById('roundJobs'); if(r&&SHOWN==='round') r.outerHTML=roundJobsHtml(); }
 function jobCalHtml(){ if(typeof BLDJobCal==='undefined') return ''; var v=compJobsV(); v.calOpen=JCAL.open||null; v.vetVisits=T['BLD-visit.csv']||[]; v.dogNames={}; (T['BLD-subject.csv']||[]).forEach(function(r){ v.dogNames[r.id]=r.name; }); return hcPickIn(BLDJobCal.html(v,JCAL.ym||v.today.slice(0,7),true)); }
 /* Per-dog health check from Compliance: "Check one dog…" under the Health check card's title, then a pick from the
    round's dogs (each room's dogs today, in the round's order) and Open, which the [data-hc-open] listener opens. The one-tap
@@ -8289,8 +8298,8 @@ document.addEventListener('click',async function(ev){
     if(res.session) rows.push({id:res.id||'',check_type_id:f.check_type_id,subject_id:'',covered_ids:res.covered_ids||f.dog_ids||'',exceptions:f.exceptions||'',outcome:f.outcome,how_recorded:'site_tap',taken_at:when,taken_by:who});
     else ids.forEach(function(d,k){ rows.push({id:(res.ids&&res.ids[k])||((res.id||'jcal')+'-'+k),check_type_id:f.check_type_id,subject_id:d,outcome:f.outcome,how_recorded:'site_tap',taken_at:when,taken_by:who}); }); }
    else rows.push({id:res.id||('jcal-'+i),check_type_id:f.check_type_id,subject_id:f.subject_id||'',outcome:f.outcome,how_recorded:'site_tap',taken_at:when,taken_by:who}); });
-  if(okN===ans.length){ var wa=document.getElementById('jobCals'); if(wa) wa.outerHTML=jobCalHtml(); var m2=document.querySelector('[data-jcal-all-msg]'); if(m2) m2.textContent='Saved '+hhmmNow()+': '+nj+' done for today.'; else { var wz=document.getElementById('jobCals'); if(wz){ var p0=document.createElement('p'); p0.className='msg good'; p0.setAttribute('data-jcal-all-done',''); p0.textContent='Saved '+hhmmNow()+': '+nj+' done for today.'; wz.insertBefore(p0,wz.querySelector('.jcal-grid')); } } return; }
-  if(okN){ var wb=document.getElementById('jobCals'); if(wb) wb.outerHTML=jobCalHtml(); }
+  if(okN===ans.length){ jobsRedraw(); var m2=document.querySelector('[data-jcal-all-msg]'); if(m2) m2.textContent='Saved '+hhmmNow()+': '+nj+' done for today.'; else { var wz=document.getElementById('jobCals'); if(wz){ var p0=document.createElement('p'); p0.className='msg good'; p0.setAttribute('data-jcal-all-done',''); p0.textContent='Saved '+hhmmNow()+': '+nj+' done for today.'; wz.insertBefore(p0,wz.querySelector('.jcal-grid')); } } return; }
+  if(okN) jobsRedraw();
   var m3=document.querySelector('[data-jcal-all-msg]'), b3=document.querySelector('[data-jcal-all-box]');
   if(b3) b3.querySelectorAll('button').forEach(function(x){ x.disabled=false; });
   var bad=ans.filter(function(r){ return !(r&&(r.ok||r.code==='DUPLICATE')); })[0]||{};
@@ -8311,10 +8320,10 @@ document.addEventListener('click',async function(ev){
   else ids.forEach(function(d,i){ rows.push({id:(res.ids&&res.ids[i])||((res.id||'jcal')+'-'+i),check_type_id:f.check_type_id,subject_id:d,outcome:f.outcome,how_recorded:'site_tap',taken_at:at,taken_by:who}); });
   if(res.status==='queued') rows.slice(-(res.session?1:ids.length)).forEach(function(x){ x._queued=1; });
   var evIds=res.ids&&res.ids.length?res.ids:[res.id], evSaid=!r.ok?'':res.status==='queued'?evAfter(key,v.today,[],[],null,evIds):evAfter(key,v.today,evIds,[]);
-  var w=document.getElementById('jobCals'); if(w) w.outerHTML=jobCalHtml();
-  if(evSaid){ var cd=document.querySelector('[data-jcal="'+CSS.escape(key)+'"]'); if(cd){ var pm=document.createElement('p'); pm.className='msg good'; pm.setAttribute('data-ev-done',key); pm.setAttribute('role','status'); pm.textContent='Saved.'+evSaid; cd.appendChild(pm); } }
+  jobsRedraw();
+  if(evSaid){ var cd=document.querySelector('[data-jcal="'+CSS.escape(key)+'"],[data-jcal-row="'+CSS.escape(key)+'"]'); if(cd){ var pm=document.createElement('p'); pm.className='msg good'; pm.setAttribute('data-ev-done',key); pm.setAttribute('role','status'); pm.textContent='Saved.'+evSaid; cd.appendChild(pm); } }
   donePhotoHub(key,res);
- } else { b.disabled=false; b.textContent='Done today'; var kept=r&&r.kept?evAfter(key,v.today,[],[r.requestId]):''; var p=document.createElement('p'); p.className='msg bad'; p.setAttribute('data-jcal-msg',''); p.textContent=sinkMsg(r||{},'')+kept; b.closest('.jcal').appendChild(p); }
+ } else { b.disabled=false; b.textContent='Done today'; var kept=r&&r.kept?evAfter(key,v.today,[],[r.requestId]):''; var p=document.createElement('p'); p.className='msg bad'; p.setAttribute('data-jcal-msg',''); p.textContent=sinkMsg(r||{},'')+kept; b.closest('.jcal,[data-jcal-row]').appendChild(p); }
 });
 /* Import missing records (Compliance): gaps-import.js sorts the CSV; saves go in the Import lane (SINK_BULK); a row not saved stays ready. */
 var GAPS={plan:null,busy:false,stop:false,msg:'',version:''};
