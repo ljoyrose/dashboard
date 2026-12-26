@@ -311,6 +311,30 @@
     }).join('') + '</div>';
     return h + '</section>';
   }
+  /** The Round's "Jobs today" card: today's chosen jobs not yet done, each with its Done today; one All done today with the
+      same box, buttons and message as Daily records, so the page's one save path handles both. A job that needs a note, an
+      amount or a photo links to Daily records instead. No calendars chosen: nothing. */
+  function todayHtml(v, canSave) {
+    var e = v.esc, keys = chosen(v); if (!keys.length) return '';
+    var rows = [], any = false;
+    keys.forEach(function (k) {
+      var c = month(v, k, v.today.slice(0, 7)); if (!c) return;
+      var today = c.cells.filter(function (x) { return x.iso === v.today; })[0]; if (!today) return;
+      any = true; if (today.state !== 'due' && today.state !== 'part') return;
+      var t = typeOf(v, k);
+      rows.push('<li class="jt-row" data-jcal-row="' + e(k) + '"><span>' + e(c.label) + '</span>'
+        + (t && needsInput(t) ? '<a class="cb" href="#/compliance/jobCals">Tick each one</a>'
+          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (today.state === 'part' ? 'Mark all done' : 'Done today') + '</button>' : '') + '</li>');
+    });
+    if (!any) return '';
+    var all = canSave ? allDoneToday(v) : null;
+    var h = '<section class="card" id="roundJobs" data-jobs-today><h3>Jobs today</h3>';
+    if (!rows.length) return h + '<p class="jcal-ok" data-jobs-all-done>' + TICK + ' All jobs done today</p>'
+      + (canSave ? '<div data-jcal-all-box><p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>' : '') + '</section>';
+    if (canSave) h += '<div class="jcal-all" data-jcal-all-box>' + (all && all.jobs.length ? '<button class="btn" type="button" data-jcal-all>' + TICK + '<span>All done today (' + all.jobs.length + ')</span></button>' : '')
+      + '<p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>';
+    return h + '<ul class="jt-list">' + rows.join('') + '</ul></section>';
+  }
   function shift(ym, n) { var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + (m < 9 ? '0' : '') + (m + 1); }
 
   /** What the page sends for "Done today": one whole-site save; a per-dog job lists every dog it covers. */
@@ -351,7 +375,8 @@
     return out;
   }
 
-  var CSS = '.jcal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}.jcal-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:100%}'
+  var CSS = '.jt-list{list-style:none;margin:0;padding:0}.jt-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;flex-wrap:wrap}.jt-row+.jt-row{border-top:1px solid var(--line)}'
+    + '.jcal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}.jcal-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:100%}'
     + '.jcal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.jcal{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card)}'
     + '@media screen{.jcal-all{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.jcal-all .btn svg{width:18px;height:18px}.jcal-all p{margin:0}}'
     + '.jcal-t{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-bottom:6px}.jcal-ok{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:700}'
@@ -694,5 +719,5 @@
       + '</div>';
   }
 
-  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
+  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, todayHtml: todayHtml, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
 }));
