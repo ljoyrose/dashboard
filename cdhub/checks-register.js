@@ -181,7 +181,7 @@
      The screen list keeps the wording, so the owner sees each gap to fix. */
   /* "14:05" as people read it: "2:05 PM". Anything else is returned as it is. */
   function ampm(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); if (!m) return t; var h = +m[1]; return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }
-  /* "3 Feb 2026 15:30" inside a correction or a later note reads "3 Feb 2026 3:30 PM"; the CSV keeps 24-hour */
+  /* a date and a 24-hour time inside a correction or a later note reads with h:mm AM/PM; the CSV keeps 24-hour */
   function stamps(t, iso) { return iso ? t : String(t).replace(/(\d{1,2} [A-Z][a-z]{2} \d{4}) (\d{2}:\d{2})\b/g, function (m, d, hm) { return d + ' ' + ampm(hm); }); }
   function cell(l, key, iso, paper, raw) {
     var v = screenCell(l, key, iso || raw);
