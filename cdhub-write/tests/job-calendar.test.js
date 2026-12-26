@@ -405,6 +405,7 @@ test('a job that is not daily is never missed on a day with no record, and says 
   assert.match(html.slice(html.indexOf('data-jcal="toys"')), /data-jcal-done="toys"/);   // its own one tap
   const late = Object.assign({}, v, { today: '2026-11-20' });
   assert.match(C.html(late, '2026-11', true), /data-jcal-due="toys">Late by 3 days</);
+  assert.match(C.html(Object.assign({}, v, { today: '2026-11-18' }), '2026-11', true), /data-jcal-due="toys">Late by 1 day</);
 });
 
 test('Jobs today lists a weekly job only when due, and All jobs done today counts the daily jobs @regression', () => {
