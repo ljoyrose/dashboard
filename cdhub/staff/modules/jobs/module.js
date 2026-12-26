@@ -624,7 +624,7 @@
             byFrequency: byFrequency, DUE_BATCH: DUE_BATCH, sendBatches: sendBatches, BULK_HOW: BULK_HOW, logs: function () { return logs; }, addLog: function (x) { logs = logs.concat([x]); } }); return; }
           list.textContent = '';
           list.appendChild(h('button', { class: 'back', type: 'button', text: '← All jobs', onclick: function () { draw(); } }));
-          list.appendChild(h('p', { class: 'msg bad', role: 'status', 'data-earlier-fail': '1', text: 'Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.' }));
+          list.appendChild(h('p', { class: 'msg bad', role: 'status', 'data-earlier-fail': '1', text: 'Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this device are safe.' }));
           list.appendChild(h('button', { class: 'btn', type: 'button', text: 'Try again', onclick: catchUp }));
         });
       }

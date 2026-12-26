@@ -2306,7 +2306,7 @@
     function one(i) {
       if (i >= ids.length) {
         var off = held && v.tableOff ? v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed') : '';
-        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this phone ' + held + '.' + (off ? ' ' + off + '.' : '') : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
+        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this device ' + held + '.' + (off ? ' ' + off + '.' : '') : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
         refresh(); return;
       }
       say('Saving ' + (i + 1) + ' of ' + ids.length + '…');

@@ -220,7 +220,7 @@
         + '<label class="btn">Add file or photo<input type="file" class="sr" data-mip-proof accept="image/*,application/pdf"></label></div>';
       h += '<button type="button" class="btn mip-go" data-mip-go' + (ticked && !S.busy && !S.done ? '' : ' disabled') + '>' + (S.done ? 'Imported' : 'Import ' + ticked + ' dose' + (ticked === 1 ? '' : 's')) + '</button>'
         + '<p class="mip-msg" role="status" aria-live="polite" data-mip-msg>' + esc(S.msg) + '</p>'
-        + '<span class="mip-sub">Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this phone and send when it\'s back.</span>';
+        + '<span class="mip-sub">Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this device and send when it\'s back.</span>';
     }
     panel.innerHTML = h + '</div></div>';
   }

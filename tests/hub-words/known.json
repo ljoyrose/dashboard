@@ -331,14 +331,8 @@
   "cdhub/jobs-view.js": [
    "whole-site tap"
   ],
-  "cdhub/meds-import-ui.js": [
-   "Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this phone and send when it\\'s back."
-  ],
   "cdhub/staff/lib/screens.js": [
    "Tap Moved for any"
-  ],
-  "cdhub/staff/modules/jobs/module.js": [
-   "Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe."
   ]
  },
  "inhouse": {

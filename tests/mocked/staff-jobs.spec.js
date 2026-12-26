@@ -1261,7 +1261,7 @@ test('Earlier, several days: earlier.js is not fetched until pressed; a failed l
   await page.waitForTimeout(300);
   expect(asked.length).toBe(0);   // the Jobs page alone never asks for it
   await page.getByRole('button', { name: 'Earlier: several days' }).click();
-  await expect(page.locator('[data-earlier-fail]')).toHaveText('Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.');
+  await expect(page.locator('[data-earlier-fail]')).toHaveText('Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this device are safe.');
   expect(asked.length).toBe(1);
   fail = false;
   await page.getByRole('button', { name: 'Try again' }).click();
