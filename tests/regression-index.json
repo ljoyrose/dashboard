@@ -3542,5 +3542,9 @@
  {
   "title": "a kept job save answered later (${kind}) ticks the calendar and the open dog card without a reload @regression",
   "ref": 1657
+ },
+ {
+  "title": "a big All done with kept entries waiting gets no BUSY: the outbox waits for the lists, then sends one at a time @regression",
+  "ref": 1657
  }
 ]

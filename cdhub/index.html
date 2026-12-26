@@ -6745,6 +6745,7 @@ function hubFlush(o){
   if(hubFlushStale(Date.now())) hubLetGo(); else { hubBoxDraw(); return hubFlushing.then(function(){ return hubFlush(o); },function(){ return hubFlush(o); }); } }
  if(hubFlushing) return hubFlushing;
  if(o&&o.ask){ hubStop=false; hubStopSave(''); }
+ if(sinkManyLive){ hubFlushing=sinkManyIdle().then(function(){ hubFlushing=null; return hubFlush(o); }); hubBoxDraw(); return hubFlushing; }   /* after the list save */
  var now=Date.now(), due=hubList(HUB_BOX).filter(function(x){ return ((o&&o.old)||now-Date.parse(x.at)<HUB_BOX_AUTO)&&(!x.held||(o&&o.ask)); });   /* a held entry (switched off) goes only on Send now */
  due=due.filter(function(x){ return sinkHot(x.body); }).concat(due.filter(function(x){ return !sinkHot(x.body); }));   /* temps first, each group oldest first */
  var checkOld=!(o&&o.old)&&!!window.BLDKeptCheck&&now-hubOldAt>=HUB_OLD_EVERY&&hubOldToCheck(now).length>0;
@@ -6757,8 +6758,19 @@ function hubFlush(o){
   var g=await hubGateLimited();
   if(!g.ok&&o&&o.old) hubOldMsg=HUB_SIGN_IN[g.code]||g.code==='NO_CODE'?'Not sent: sign in again, then press Send.':'Not sent: no signal. Press Send again when back online.';
   if(!g.ok||hubStop||hubFlushRun!==mine) return;
-  var auth=hubAuthNow(), jobs=[];
+  var auth=hubAuthNow();
+  /* ONE AT A TIME: one request is answered before the next goes, never two at once, and never while a list save is on its way.
+     Plain adds of one lane go together (the lane makes them one list of up to SINK_MANY_MAX); anything else goes alone. */
+  var batch=[];
+  var sendBatch=async function(){ var jobs=batch.map(function(it){ var b=Object.assign({},it.body,{code:g.code||''}); if(g.google) b.google_token=g.google;
+    hubInFlight[it.id]=1; mine.ids.push(it.id); return {it:it,p:sinkFetch(b,g.url)}; }); batch=[]; if(!jobs.length) return; hubBoxDraw();   /* on their way: the bar says Sending */
+   for(var k=0;k<jobs.length;k++){ var job=jobs[k];
+    try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubMedOld(job.it,j)) continue; if(sinkNoteOff(job.it.body,j)){ hubHold(job.it.id); continue; } if(hubSettle(job.it.id,j,auth)){ if(j&&j.ok){ hubDelivered(job.it,j); hubNoteWho(j,g); } else if(j&&j.code==='DUPLICATE') jcalDelivered(job.it,j); } }
+    catch(e){ hubRetry(60000); }
+    finally{ delete hubInFlight[job.it.id]; } } };
+  var plain=function(it){ return (it.body.action||'add')==='add'&&!SINK_BULK[it.id]; };
   for(var i=0;i<due.length;i++){ if(hubStop||hubFlushRun!==mine) break; var it=due[i]; if(hubInFlight[it.id]) continue;
+   if(sinkManyLive){ await sendBatch(); await sinkManyIdle(); if(hubStop||hubFlushRun!==mine) break; if(hubInFlight[it.id]||!hubList(HUB_BOX).some(function(x){ return x.id===it.id; })) continue; }
    /* CHECK BEFORE RESEND (the owner 29 Nov 2026): first pressed 6 hours or more ago, the script may have forgotten its
       request id, so a resend could save it twice. Look in the records first (kept-check.js): found = saved, nothing sent;
       could not check = kept, not sent this time. */
@@ -6769,13 +6781,10 @@ function hubFlush(o){
     if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); continue; }
     if(st!=='missing'){ if(o&&o.old) hubOldMsg='Not sent: the records could not be looked up just now. Press Send again.'; hubRetry(60000); continue; }
    }
-   var b=Object.assign({},it.body,{code:g.code||''}); if(g.google) b.google_token=g.google;
-   hubInFlight[it.id]=1; mine.ids.push(it.id); jobs.push({it:it,p:sinkFetch(b,g.url)}); }
-  if(jobs.length) hubBoxDraw();   /* on their way: the bar says Sending */
-  for(var k=0;k<jobs.length;k++){ var job=jobs[k];
-   try{ var j=hubAnswer(job.it.id,await job.p); hubUnsure(job.it.id,j); if(hubMedOld(job.it,j)) continue; if(sinkNoteOff(job.it.body,j)){ hubHold(job.it.id); continue; } if(hubSettle(job.it.id,j,auth)){ if(j&&j.ok){ hubDelivered(job.it,j); hubNoteWho(j,g); } else if(j&&j.code==='DUPLICATE') jcalDelivered(job.it,j); } }
-   catch(e){ hubRetry(60000); }
-   finally{ delete hubInFlight[job.it.id]; } }
+   if(batch.length&&!(plain(it)&&plain(batch[0])&&sinkHot(it.body)===sinkHot(batch[0].body)&&batch.length<SINK_MANY_MAX)) await sendBatch();
+   if(hubStop||hubFlushRun!==mine) break;
+   batch.push(it); if(!plain(it)) await sendBatch(); }
+  if(!hubStop&&hubFlushRun===mine) await sendBatch();
   /* 2 Dec 2026 (the owner's phone: a Present tap waited 22 minutes behind look-ups of old entries, up to 20 reads of the
      records one after another): today's entries go first, and the old ones are looked up on their own afterwards, so
      the look-ups never hold up the next send. */
@@ -7127,6 +7136,9 @@ async function sinkSend(body){
    limit); lists of 6 answer well inside it, and what one list saves stays saved if a later one has no answer. Each item
    keeps its own request id and answer; returns one answer per item. */
 /* fixed request id for one All done today item (day, action, job, dog or room) */
+/* A LIST SAVE HOLDS THE SCRIPT: while sinkSendMany has a list on its way the outbox does not send; it goes once the lists end */
+var sinkManyLive=0, sinkManyWait=[];
+function sinkManyIdle(){ return sinkManyLive?new Promise(function(r){ sinkManyWait.push(r); }):Promise.resolve(); }
 function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|'), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
  return 'jd'+String(day||'').replace(/-/g,'')+'-'+(h>>>0).toString(36)+(h2>>>0).toString(36); }
@@ -7164,6 +7176,7 @@ async function sinkSendMany(bodies,onPart){
  bodies.forEach(function(b){ hubInFlight[b.request_id]=1; });
  var held=bodies.map(function(b){ return hubKeep(b); });
  var auth=(g.code||'')+'|'+(g.google||''), out=new Array(bodies.length);
+ sinkManyLive++;
  /* one item's answer from its list's answer; settled (left the box) or kept */
  var answer=function(b,i,j,x){ var rid=b.request_id;
   var a=j&&j.ok?(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields}):(j||{ok:false,code:'NETWORK'});
@@ -7183,7 +7196,7 @@ async function sinkSendMany(bodies,onPart){
    part.forEach(function(b,k){ var i=c+k; delete hubInFlight[b.request_id]; out[i]=answer(b,i,j,by[b.request_id]); at.push(i); });
    if(onPart) try{ onPart(at,at.map(function(i){ return out[i]; })); }catch(e){} }   /* each list on the page as it answers */
   return out;
- } finally { bodies.forEach(function(b){ delete hubInFlight[b.request_id]; }); hubBoxDraw(); }
+ } finally { bodies.forEach(function(b){ delete hubInFlight[b.request_id]; }); if(!--sinkManyLive) sinkManyWait.splice(0).forEach(function(r){ r(); }); hubBoxDraw(); }
 }
 async function sinkPost(table,fields,rid){
  return sinkSend({table:table,action:'add',fields:fields,request_id:rid||undefined});
