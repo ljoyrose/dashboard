@@ -189,9 +189,10 @@
     }
   }
   /* "4.3 · AM · 19 Dec · 11.2–12.5 °C" for a reading row; any other time "Spot HH:MM" */
+  function spotTime(at) { try { return new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(at)); } catch (e) { return at.slice(11, 16); } }   // "6:42 PM"
   function label(x) {
     var at = String(x.period_start || ''), room = ((window.CD && (CD.allAreas || CD.areas)) || []).filter(function (a) { return a.id === x.area_id; })[0];
-    return [room ? room.cabin || room.code : '', { '00:00': 'AM', '12:00': 'PM' }[at.slice(11, 16)] || 'Spot ' + at.slice(11, 16), window.dmy ? window.dmy(at.slice(0, 10)) : at.slice(0, 10),
+    return [room ? room.cabin || room.code : '', { '00:00': 'AM', '12:00': 'PM' }[at.slice(11, 16)] || 'Spot ' + spotTime(at), window.dmy ? window.dmy(at.slice(0, 10)) : at.slice(0, 10),
       x.min_c !== undefined && x.min_c !== '' ? x.min_c + '–' + x.max_c + ' °C' : (x.room_empty ? 'Empty' : '')].filter(Boolean).join(' · ');
   }
   /* end a link so it was never in force: the day before it started */

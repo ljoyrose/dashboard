@@ -803,7 +803,7 @@ var EV_CHG={};
 function evChgLoad(map){ try{ EV_CHG=JSON.parse(sessionStorage.getItem('pe.changed')||'{}')||{}; }catch(x){ EV_CHG={}; }
   Object.keys(EV_CHG).forEach(function(rid){ if(map[rid]!==EV_CHG[rid].f) delete EV_CHG[rid]; });
   try{ sessionStorage.setItem('pe.changed',JSON.stringify(EV_CHG)); }catch(x){} }
-function evChgText(c){ return Date.now()-c.at>60000?'Updating\u2026':c.w==='moved'?'Photo moved':'Photo removed'; }
+function evChgText(c){ return Date.now()-c.at>60000?'Updating\u2026':c.w==='moved'?'Photo moved.':'Photo removed.'; }
 window.evChangedAny=function(){ return Object.keys(EV_CHG).length>0; };
 window.evChanged=function(rid,id){ var c=rid&&EV_CHG[rid]; return c&&c.f===id?evChgText(c):''; };
 var EV_PAUSE=null;   /* hidden page: no reads; they go on when it is shown again */

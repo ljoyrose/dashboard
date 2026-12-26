@@ -4641,9 +4641,9 @@ async function photoEdit(dog,fileId,msg,table){
   return; }
  if(pic.remove){ say('Removing the photo\u2026'); var cr=await clearCardPhoto(dog,f&&f.id,tb); gallerySync(dog,tb);
   if(!cr.ok){ say(cr.kept?'Waiting to send: the photo goes once this is sent.':'Not removed: '+notSavedMsg(cr).replace(/^Not saved: /,'')); return; }
-  if(!isDog){ say('Photo removed'); return; }
+  if(!isDog){ say('Photo removed.'); return; }
   var gone=document.querySelector('.dc[data-dog="'+dog+'"]'), gm=gone&&gone.querySelector('[data-photo-msg]');
-  if(gm) gm.textContent='Photo removed'; return; }
+  if(gm) gm.textContent='Photo removed.'; return; }
  if(pic.error){ say(pic.error); return; }
  if(pic.fileId){ var picked=files.filter(function(x){ return x.id===pic.fileId; })[0]; if(picked) f=picked; }
  say('Saving the edited copy\u2026');
@@ -5019,7 +5019,7 @@ document.addEventListener('click',async function(ev){
  closePhotoMenus(); b.disabled=true; photoMsg(b,'Removing the photo\u2026');
  try{ await clearCardPhoto(dog,fid); }catch(e){}
  drawDogs();
- photoMsg(b,cardPhotoId(d,dogPhotos(d))?'The photo was not removed. Try again.':'Photo removed');
+ photoMsg(b,cardPhotoId(d,dogPhotos(d))?'The photo was not removed. Try again.':'Photo removed.');
 });
 async function uploadDogPhoto(inp){
  photoPendingClear();

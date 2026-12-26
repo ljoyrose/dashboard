@@ -138,12 +138,12 @@ test('back on History after a Remove, the photo shows Photo removed until the re
   await expect(page).toHaveURL(/cdhub\/history\.html$/, LOADED);
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   // the records read here still have the link (the pretend Drive is not changed by the pretend save script)
-  await expect(tile.locator('[data-ev-chg="rdg-1"]')).toHaveText('Photo removed');
+  await expect(tile.locator('[data-ev-chg="rdg-1"]')).toHaveText('Photo removed.');
   await expect(tile.locator('a.evph[data-rid="rdg-1"]')).toHaveCount(0);   // never the old photo as current
   const box1 = await tile.locator('[data-ev-chg="rdg-1"]').boundingBox();
   expect([box1.width, box1.height]).toEqual([40, 40]);    // in the thumbnail's own 40×40 space (the pretend bytes are no real image)
   await page.getByRole('button', { name: 'Report' }).click();
-  await expect(page.locator('#repOut [data-ev-chg="rdg-1"]').first()).toHaveText('Photo removed');
+  await expect(page.locator('#repOut [data-ev-chg="rdg-1"]').first()).toHaveText('Photo removed.');
   // a forced print of the screen (Ctrl/⌘-P) carries the server-confirmed state, never the old photo
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('#repOut [data-ev-chg="rdg-1"]').first()).toBeVisible();
@@ -212,7 +212,7 @@ test('a Move through History: the old cell says Photo moved, the new one shows t
   await viewer(page).getByRole('button', { name: 'Move here' }).click();
   await expect(viewer(page).locator('[data-pe-msg]')).toContainText('Moved to R1 · PM · ');
   await backOnHistory(page);
-  await expect(am.locator('[data-ev-chg="rdg-1"]')).toHaveText('Photo moved');   // the records read here still have it on the morning
+  await expect(am.locator('[data-ev-chg="rdg-1"]')).toHaveText('Photo moved.');   // the records read here still have it on the morning
   await expect(am.locator('a.evph')).toHaveCount(0);
   await expect(pm.locator('a.evph')).toHaveCount(0);                             // not in the records yet: nothing, never a guess
   // the records agree: the morning link ended, the afternoon one added
