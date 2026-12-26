@@ -1,8 +1,8 @@
 'use strict';
-/** One due list (BLDDueList.group): Today, This week, Needed now, When needed. Invented rows only. */
+/** Due groups (BLDDueGroups.group): Today, This week, Needed now, When needed. Invented rows only. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const L = require('../../cdhub/due-list.js');
+const L = require('../../cdhub/due-groups.js');
 
 const TODAY = '2027-03-10';   // a Wednesday
 const job = (o) => Object.assign({ type_key: 'k', label: 'Job', every_days: 7, status: 'ok', next_due: '', last_done: '', days_late: 0 }, o);

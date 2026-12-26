@@ -1,5 +1,5 @@
 /*!
- * BLDDueList - one due list for every job view, from BLDDue.forTarget results.
+ * BLDDueGroups - the due groups every job view shares, from BLDDue.forTarget results.
  *  - today:      daily jobs not done today, and any job late, due today or never recorded.
  *  - week:       next due within WEEK days after today: "due by <Day d Mon>", until recorded.
  *  - needed:     an as-needed job whose trigger happened after its last record.
@@ -8,7 +8,7 @@
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./staff/lib/due.js'));
-  else root.BLDDueList = factory(root.BLDDue);
+  else root.BLDDueGroups = factory(root.BLDDue);
 }(typeof self !== 'undefined' ? self : this, function (Due) {
   'use strict';
   var WEEK = 6, DAY = 86400000;
@@ -18,7 +18,7 @@
 
   function ymd(v) { var s = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
   function addDays(iso, n) { return new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10); }
-  /** "9 Feb", or "9 Feb 2027" when not this year. */
+  /** Day and short month, with the year when not this year. */
   function dayText(iso, today) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return '';
     return (+m[3]) + ' ' + MON[+m[2] - 1] + (m[1] !== String(today || '').slice(0, 4) ? ' ' + m[1] : '');
@@ -49,6 +49,19 @@
     }
   };
 
+  /** The words for one job that is not as needed, as its group shows them: Today's words, "due by <Day d Mon>" this week,
+      else "next <d Mon>". */
+  function words(j, today) {
+    today = ymd(today);
+    if (!j) return '';
+    if (j.status === 'late') return Due.lateText(j, today);
+    if (j.status === 'never') return 'Never recorded';
+    if (j.status === 'today') return 'Due today';
+    var next = ymd(j.next_due);
+    if (!next) return '';
+    return next > today && next <= addDays(today, WEEK) ? 'due by ' + weekDay(next, today) : 'next ' + dayText(next, today);
+  }
+
   /**
    * jobs: forTarget results ({type_key, label, every_days, status, next_due, last_done, days_late, never}).
    * opts: {today, rules, occupancy, areaId, daily: function (job) -> true for a daily job (default every_days 1)}.
@@ -71,13 +84,9 @@
         out.whenNeeded.push(row);
         return;
       }
-      if (RANK[j.status] != null) {
-        row.text = j.status === 'late' ? Due.lateText(j, today) : j.status === 'never' ? 'Never recorded' : 'Due today';
-        out.today.push(row);
-        return;
-      }
+      if (RANK[j.status] != null) { row.text = words(j, today); out.today.push(row); return; }
       if (row.daily) return;   // a daily job done today
-      if (next && next > today && next <= end) { row.text = 'due by ' + weekDay(next, today); out.week.push(row); }
+      if (next && next > today && next <= end) { row.text = words(j, today); out.week.push(row); }
     });
     var byLabel = function (a, b) { return String(a.label).localeCompare(String(b.label)); };
     out.today.sort(function (a, b) { return (b.daily - a.daily) || (RANK[a.status] - RANK[b.status]) || (b.daysLate - a.daysLate) || byLabel(a, b); });
@@ -87,5 +96,5 @@
     return out;
   }
 
-  return { group: group, triggerOf: triggerOf, roomLeft: roomLeft, weekDay: weekDay, dayText: dayText, WEEK: WEEK };
+  return { group: group, words: words, triggerOf: triggerOf, roomLeft: roomLeft, weekDay: weekDay, dayText: dayText, WEEK: WEEK };
 }));

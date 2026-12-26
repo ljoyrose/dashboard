@@ -413,10 +413,25 @@ test('Jobs today lists a weekly job only when due, and All jobs done today count
   const h = C.todayHtml(v, true);
   assert.match(h, /data-jobs-all-done/);
   assert.match(h, /data-jcal-row="toys" data-jcal-apart><span>Toys washed <span class="mut" data-jcal-due="toys">Due today/);
-  assert.match(h, /data-jcal-row="bedding" data-jcal-apart>.*as needed · last 9 Nov/);
+  assert.match(h, /data-jcal-when><summary>When needed \(1\)<\/summary><ul class="jt-list"><li class="jt-row" data-jcal-row="bedding" data-jcal-apart>.*last 9 Nov.*data-jcal-done="bedding"/);
   assert.doesNotMatch(h, /data-jcal-all>/);
-  const notDue = Object.assign({}, v, { logs: v.logs.concat([log('t2', 'cty-ty', '2026-11-15')]) });
-  assert.doesNotMatch(C.todayHtml(notDue, true), /data-jcal-row="toys"/);
+  const notDue = C.todayHtml(Object.assign({}, v, { logs: v.logs.concat([log('t2', 'cty-ty', '2026-11-15')]) }), true);
+  assert.doesNotMatch(notDue, /data-jcal-others/, 'recorded this week: not in Today');
+  assert.match(notDue, /<h4 data-jcal-head="week">This week<\/h4><ul class="jt-list" data-jcal-week><li class="jt-row" data-jcal-row="toys" data-jcal-apart><span>Toys washed <span class="mut" data-jcal-due="toys">due by Sun 22 Nov<\/span><\/span><button class="btn" type="button" data-jcal-done="toys">Done today/);
+  const later = C.todayHtml(Object.assign({}, v, { logs: v.logs.concat([log('t3', 'cty-ty', '2026-11-17')]) }), true);
+  assert.doesNotMatch(later, /data-jcal-row="toys"/, 'next due more than 6 days ahead: not listed');
+});
+
+test('Jobs today: an as-needed job is Needed now once a dog leaves a room after its last record, each row with its own Done today @regression', () => {
+  const rules = apartRules.concat([{ rule_key: 'job.needed_when.bedding', value: 'room_left', effective_from: '2026-01-01' }]);
+  const v = Object.assign(base([log('f1', 'cty-fb', '2026-11-17'), log('t1', 'cty-ty', '2026-11-16'), log('b1', 'cty-bd', '2026-11-09')], rules),
+    { types: apartTypes, occupancy: [{ subject_id: 'sub-1', area_id: 'area-1', moved_in: '2026-11-01', moved_out: '2026-11-14' }] });
+  const h = C.todayHtml(v, true);
+  assert.match(h, /<h4 data-jcal-head="needed">Needed now<\/h4><ul class="jt-list" data-jcal-needed><li class="jt-row" data-jcal-row="bedding" data-jcal-apart><span>Bedding washed <span class="mut" data-jcal-due="bedding">room left 14 Nov<\/span><\/span><button class="btn" type="button" data-jcal-done="bedding">Done today/);
+  assert.doesNotMatch(h, /data-jcal-when/);
+  const after = C.todayHtml(Object.assign({}, v, { logs: v.logs.concat([log('b2', 'cty-bd', '2026-11-15')]) }), true);
+  assert.doesNotMatch(after, /data-jcal-needed/, 'recorded after the dog left');
+  assert.match(after, /data-jcal-when>.*data-jcal-done="bedding"/);
 });
 
 test('a site row ticks an included job on the dog card, except for a dog in a room the covering job leaves out @regression', () => {
