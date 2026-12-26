@@ -21,6 +21,8 @@ async function seed(page, who) {
     T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]);
     T['BLD-species.csv'] = [{ id: 'sp-dog', code: 'dog', common_name: 'Dog', young_word: 'puppy', group_of_young_word: 'litter', active: 'yes' }];
     build(); CD._pups = null; CD._cnt = null;
+    window.__gOk = hubGoogleOk; window.__tok = TOKEN;
+    if (who !== 'owner') { window.hubGoogleOk = function () { return false; }; TOKEN = null; }
     window.actingState = function () { return who; };
     window.__sent = []; window.__many = [];
     window.sinkPost = async function (table, fields) {
@@ -38,12 +40,13 @@ async function seed(page, who) {
 
 const row = (page, id) => page.locator('#main .drow').filter({ has: page.locator(`[data-dog-open="${id}"]`) }).first();
 
-test('Collected on the Round: only when acting as Owner, under present / not here, opens in the row with Day collected today and no later day @regression', async ({ page }) => {
+test('Collected on the Round: only on the signed-in device, under present / not here, opens in the row with Day collected today and no later day @regression', async ({ page }) => {
   await seed(page, 'staff');
+  await expect(page.locator('#main button[data-here]').first()).toBeVisible();
   await expect(row(page, 'sub-ad').locator('button[data-nothere]')).toBeVisible();
   await expect(page.locator('#main [data-collect]')).toHaveCount(0);
   await expect(page.locator('#main [data-collect-many]')).toHaveCount(0);
-  await page.evaluate(() => { window.actingState = function () { return 'owner'; }; go('round', false); });
+  await page.evaluate(() => { window.hubGoogleOk = window.__gOk; TOKEN = window.__tok; window.actingState = function () { return 'owner'; }; go('round', false); });
   const r = row(page, 'sub-ad'), b = r.locator('button[data-collect]');
   await expect(b).toHaveText('Collected\u2026');
   await b.click();

@@ -6190,7 +6190,7 @@ function pageRound(){
  var placed={};
  w.forEach(function(c){ inCabin(c.area.id, date).forEach(function(sid){ placed[sid]=c.area.id; }); });
  var unplaced=dogs.filter(function(d){ return !placed[d.id]; });
- var flash=CD._roundMsg, own=actingState()==='owner'; CD._roundMsg=null;
+ var flash=CD._roundMsg, own=!SINK_GOOGLE_NO&&(hubGoogleOk()||!!TOKEN); CD._roundMsg=null;   /* the signed-in device, saving on or off (off: a save says so) */
  var h='<h2>The round</h2>'
  +'<div class="filt"><span class="rdate-out"><label class="mut" for="rdate">Date</label><input id="rdate" type="date" value="'+date+'">'
  +roundOutdoorHtml(date)+'</span>'
