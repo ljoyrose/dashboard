@@ -51,10 +51,10 @@ test('Areas and dogs print shows today: temperatures, room checks, checks and no
   await expect(sheet.locator('[data-ad-today-state]')).toHaveText('Loading today\u2019s records\u2026');
   await expect(page.locator('[data-print-go]')).toBeDisabled();
   release();
-  await expect(sheet.locator('[data-ad-today-state]')).toHaveText(/^Today\u2019s records to \d\d:\d\d$/);
+  await expect(sheet.locator('[data-ad-today-state]')).toHaveText(/^Today\u2019s records to \d{1,2}:\d\d [AP]M$/);
   await expect(page.locator('[data-print-go]')).toBeEnabled();
   const room = sheet.locator('[data-ad-area="ar-1"]');
-  await expect(room.locator('[data-k="temps"]')).toHaveText(/^Temperatures today: \d\d:00 12\.0–15\.0 °C$/);
+  await expect(room.locator('[data-k="temps"]')).toHaveText(/^Temperatures today: \d{1,2}:00 [AP]M 12\.0–15\.0 °C$/);
   await expect(room.locator('[data-k="checks"]')).toHaveText(/^Checks today: Clean the room \d\d:00: done$/);
   await expect(room.locator('[data-ad-dog-today="d2"] small')).toHaveText([/^Feeding \d\d:00: done \(Sample kibble\)$/, /^Note \d\d:00: Limping on the left hind$/]);
   await expect(room.locator('[data-ad-dog-today="d1"] small')).toHaveText([/^Litter note \d\d:00: Eyes opening$/]);

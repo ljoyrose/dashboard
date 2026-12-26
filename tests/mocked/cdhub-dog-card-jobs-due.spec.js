@@ -76,7 +76,7 @@ test('Done on the dog card sends one check_log add with the exact fields, and th
   expect(f.happened_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   const due = page.locator('#rows article.dc[data-dog="sub-j1"] [data-k="due"]');
   await expect(due.locator('[data-ddue="grooming"]')).toHaveCount(0);
-  await expect(due.locator('[data-djob="grooming"] [data-ddue-rmsg]')).toContainText(/Saved \d\d:\d\d/);   // at the job's row (3 Dec 2026)
+  await expect(due.locator('[data-djob="grooming"] [data-ddue-rmsg]')).toContainText(/Saved \d{1,2}:\d\d [AP]M/);   // at the job's row (3 Dec 2026)
 });
 
 test('a weight job needs its amount before Done; the amount is sent @regression', async ({ page, guard }) => {

@@ -18,7 +18,7 @@ test('the staff page says what to know or do in short lines, with the rooms as-o
   await expect(screen).not.toContainText('switches the code off everywhere');
   await open('m/temperature');
   const asof = screen.locator('[data-lists-asof]');
-  await expect(asof).toContainText(/^Rooms and dogs as of \d\d:\d\d/);
+  await expect(asof).toContainText(/^Rooms and dogs as of \d{1,2}:\d\d [AP]M/);
   await expect(asof).toHaveAttribute('data-meta', '');
   // after the rooms: the last thing in its block, right after the rooms list
   expect(await page.evaluate(() => { const a = document.querySelector('[data-lists-asof]'); const p = a.previousElementSibling; return !a.nextElementSibling && !!p && /Room 1/.test(p.innerText); })).toBe(true);

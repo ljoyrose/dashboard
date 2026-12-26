@@ -53,7 +53,7 @@ test('Staff jobs: an optional job takes several photos by its Done, each kept an
   await card.locator('[data-ev-file]').setInputFiles([pic(3)]);
   await expect(card.locator('[data-ev-say]')).toHaveText('2 photos');
   await page.getByRole('button', { name: 'Done: Groom' }).click();
-  await expect(page.locator('[data-job="groom"] .done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(page.locator('[data-job="groom"] .done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   await expect.poll(() => did(sent, 'link_add').length).toBe(2);
   expect(did(sent, 'file_add')).toHaveLength(2);
   const saved = sent.find((b) => b.action === 'add'), savedId = 'clg-' + (sent.indexOf(saved) + 1);
@@ -127,7 +127,7 @@ test('Staff jobs: Done first, then + Photo: the photos join the row saved today 
   const sent = await setup(page, net);
   const card = () => page.locator('[data-job="groom"]');
   await page.getByRole('button', { name: 'Done: Groom' }).click();
-  await expect(card().locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(card().locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   const savedId = 'clg-' + (sent.findIndex((b) => b.action === 'add') + 1);
   await card().locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
   await expect.poll(() => did(sent, 'link_add').length).toBe(2);

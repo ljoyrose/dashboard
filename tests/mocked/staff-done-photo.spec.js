@@ -44,7 +44,7 @@ test('a Done saves the record first, then a chosen photo is kept and linked to i
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   await page.getByRole('button', { name: 'Done: Groom' }).click();
   const card = page.locator('[data-job="groom"]');
-  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(card.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   await expect(card.locator('[data-ev-photo]')).toContainText('Add photo');
   await expect(card.getByRole('button', { name: 'Take photo' })).toBeVisible();
   expect(sent.map((b) => b.action)).toEqual(['add']);   // the record is saved before any photo
@@ -62,7 +62,7 @@ test('Skip keeps the record and sends nothing more', async ({ page }) => {
   const card = page.locator('[data-job="groom"]');
   await card.getByRole('button', { name: 'Skip' }).click();
   await expect(card.locator('[data-ev-photo]')).toHaveCount(0);
-  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(card.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   await page.waitForTimeout(200);
   expect(sent.map((b) => b.action)).toEqual(['add']);
 });
@@ -74,7 +74,7 @@ test('a photo the save script refuses says Photo not kept with the reason; the r
   const card = page.locator('[data-job="groom"]');
   await choose(card);
   await expect(card.locator('[data-ev-photo] .msg.bad')).toHaveText('Photo not kept: That file type is not allowed. The record is saved. Try again or skip.');
-  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(card.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   expect(sent.map((b) => b.action)).toEqual(['add', 'file_add']);
 });
 
@@ -82,7 +82,7 @@ test('the switch per job (job.done_photo.<job> = no) hides the offer for that jo
   await setup(page, { tables: { breeding_rule: [{ rule_key: 'job.done_photo.groom', value: 'no', effective_from: '2026-01-01', to_date: '' }] } });
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   await page.getByRole('button', { name: 'Done: Groom' }).click();
-  await expect(page.locator('[data-job="groom"] .done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(page.locator('[data-job="groom"] .done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   await expect(page.locator('[data-job="groom"] [data-ev-photo]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Done: Ears' }).click();
   await expect(page.locator('[data-job="ears"] [data-ev-photo]')).toBeVisible();
@@ -92,7 +92,7 @@ test('the switch for every job (job.done_photo = no) hides the offer', async ({ 
   await setup(page, { tables: { breeding_rule: [{ rule_key: 'job.done_photo', value: 'no', effective_from: '2026-01-01', to_date: '' }] } });
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   await page.getByRole('button', { name: 'Done: Groom' }).click();
-  await expect(page.locator('[data-job="groom"] .done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(page.locator('[data-job="groom"] .done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   await page.waitForTimeout(200);
   await expect(page.locator('[data-ev-photo]')).toHaveCount(0);
 });
@@ -124,7 +124,7 @@ test('a photo too big to keep on the phone, with no answer, says it was not save
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   await page.getByRole('button', { name: 'Done: Groom' }).click();
   const card = page.locator('[data-job="groom"]');
-  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(card.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   // a busy, full-size picture: shrunk to 1600 px it is still far over the 60,000-character limit
   const big = await page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const x = c.getContext('2d'), d = x.createImageData(1600, 1200);
@@ -135,7 +135,7 @@ test('a photo too big to keep on the phone, with no answer, says it was not save
   await expect(card.locator('[data-ev-photo]')).toContainText('too big to keep on this device, so it was not saved');
   const box = await page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox') || '[]').map((x) => x.body.action));
   expect(box).not.toContain('file_add');
-  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(card.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   expect(sent.map((b) => b.action)).toEqual(['add']);
 });
 
