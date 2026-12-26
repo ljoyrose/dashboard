@@ -2,7 +2,6 @@
 // app window started signed out. Now one sign-in (kept in this browser until it expires or you sign out)
 // covers every tab, and Money Hub and CD Hub open in their own tab with a "Dashboard" button.
 const { test, expect } = require('../support/test');
-const OWNER = require('../support/owner');
 const { tabClick } = require('../support/tabs');
 const { at } = require('../support/site');
 
@@ -121,7 +120,7 @@ test.describe('One sign-in for every tab', () => {
     });
     await page.goto('money/');
     await expect(page.locator('#readStamp')).toContainText(/^Read \d/);
-    expect(await page.evaluate(() => [sessionStorage.length, Object.keys(localStorage).sort()])).toEqual([0, ['ljr-dash-auth', OWNER.STORE_KEY].sort()]);
+    expect(await page.evaluate(() => [sessionStorage.length, Object.keys(localStorage)])).toEqual([0, ['ljr-dash-auth']]);
   });
 });
 
