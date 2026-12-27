@@ -61,7 +61,7 @@ test.describe('Money Hub: sign-in (mocked) and the the owner gate', () => {
       guard.world.email = 'someone.else@example.test';
       await page.goto('money/');
       await signIn(page);
-      await expect(page.locator('#view')).toContainText('This page is for the owner only');
+      await expect(page.locator('#view')).toContainText('Owner only');
       await expect(page.locator('#view')).toContainText('someone.else@example.test');
       await expect(page.locator('#view')).not.toContainText('£');
       await expect(page.locator('#view')).not.toContainText('TESTCO');
@@ -86,13 +86,13 @@ test.describe('Money Hub: sign-in (mocked) and the the owner gate', () => {
       await expect(page.locator('#readStamp')).toContainText(/^Read \d/);
       await expect(page.locator('#hereTitle')).toHaveText('Now');
       expect(await page.evaluate(() => window.DASH_CONFIG.money.owner)).toBe(OWNER.EMAIL);
-      await expect(page.locator('#view')).not.toContainText('This page is for the owner only');
+      await expect(page.locator('#view')).not.toContainText('Owner only');
     });
     test('with no settings file the gate stays shut and names no one', async ({ page }) => {
       await page.goto('money/');
       await signIn(page);
-      await expect(page.locator('#view')).toContainText('This page is for the owner only');
-      await expect(page.locator('#view')).toContainText('sign in with the owner account');
+      await expect(page.locator('#view')).toContainText('Owner only');
+      await expect(page.locator('#view')).toContainText('Sign in with the owner account.');
       await expect(page.locator('#view')).not.toContainText('£');
     });
   });
