@@ -73,9 +73,10 @@ function sinkTooLong_(rid) {
 }
 
 function tableOn_(spec) { return prop_(BLD.PROP.TABLE_ON_PREFIX + spec.key) === 'true'; }
-/** An OWNER leaving row (occupancy_out) is written at once, whatever its off_site_kind. A staff leaving still waits. */
+/** An OWNER presence change is written at once: a leaving row (occupancy_out, any off_site_kind) or a status row
+ *  (subject_status), whatever MODE_<table> says. A staff leaving still waits. */
 function ownerLeaveDirect_(spec, req, who) {
-  return !!(who && who.role === 'OWNER' && spec && spec.key === 'occupancy_out' && req && req.fields);
+  return !!(who && who.role === 'OWNER' && spec && (spec.key === 'occupancy_out' || spec.key === 'subject_status') && req && req.fields);
 }
 /** Collected status for one dog, owner only. Allowed even when TABLE_ON_subject_status is off, so recording a
  *  leaving does not wait on the wider status switch. Every other status word still needs that switch. */
