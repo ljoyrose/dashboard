@@ -3666,5 +3666,13 @@
  {
   "title": "Yearly print: opened before its code has loaded, it shows the usual wait card, then the page with a card under its heading @regression",
   "ref": 1664
+ },
+ {
+  "title": "Empty saves one open room.empty row from the From day, and the room then shows In use @regression",
+  "ref": 1692
+ },
+ {
+  "title": "In use saves a one-day row on the last empty day; the room jobs of an empty room are not listed on Compliance Jobs @regression",
+  "ref": 1692
  }
 ]
