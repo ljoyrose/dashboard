@@ -470,7 +470,7 @@ test.describe('Scan and move: the move shows at once, with no read again', () =>
   test('Refresh reads where the dogs are, and only that list, and says as of when', async ({ page }) => {
     await round(page);
     await scan(page, 'ROOMAAAB');
-    await expect(page.locator('[data-as-of]')).toHaveText(/^as of \d\d:\d\d$/);
+    await expect(page.locator('[data-as-of]')).toHaveText(/^as of \d{1,2}:\d\d [AP]M$/);
     const seen = reads(page);
     await page.locator('[data-refresh-occupancy]').click();
     await expect(page.getByRole('heading', { name: 'Room 2', exact: true })).toBeVisible();

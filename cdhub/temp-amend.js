@@ -7,7 +7,7 @@
  * any photo_note, then Amend again; kept on the device or refused leaves it open. Cancel closes it with nothing sent. The form's
  * own styles live here, not in index.html.
  */
-/* global TOVER, tempCorrectOffer, d1, temp1dp, sinkSend, sinkRid, isoAt, roundThermos, tSlotKey, roundKey, ROUND, keptRow, showSave, hhmmNow, roundRefresh, sinkMsg */
+/* global TOVER, tempCorrectOffer, d1, temp1dp, sinkSend, sinkRid, isoAt, roundThermos, tSlotKey, roundKey, ROUND, keptRow, showSave, clockNow, roundRefresh, sinkMsg */
 var TC_CSS='@media screen{.tcorr-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;max-width:32em;margin-top:4px}'
  +'.tcorr-form>label{display:flex;flex-direction:column;gap:2px;min-width:0}.tcorr-form input{width:100%;max-width:8.5em;min-width:0;box-sizing:border-box;min-height:var(--house-btn)}'
  +'.tcorr-form .tc-why{max-width:none}.tcorr-form>.tc-note{min-height:1.4em;color:var(--ljr-2);font-weight:600}.tcorr-form>.tc-ref,.tcorr-form>.tc-note,.tcorr-form>.tc-pick,.tcorr-form>.tc-why-l,.tcorr-form>.tc-msg,.tcorr-form>.tc-acts{grid-column:1/-1}.tc-acts{display:flex;flex-wrap:wrap;gap:8px}'
@@ -55,7 +55,7 @@ window.BLDTempAmend = function (msgEl,areaId,slot,th,have,date){
    var done=document.createElement('span'); done.className='tc-done'; msgEl.classList.remove('tmsg-amend'); msgEl.textContent=''; msgEl.appendChild(done);
    var line=function(text,cls){ var p=document.createElement('span'); if(cls) p.className=cls; if(cls) p.textContent=text; else showSave(p,text); done.appendChild(p); };
    line('Saved');
-   line('Amended: '+(ch.join(', ')||'same numbers')+' at '+hhmmNow()+(reason?' \u00b7 '+reason:''),'mut tc-hist');
+   line('Amended: '+(ch.join(', ')||'same numbers')+' at '+clockNow()+(reason?' \u00b7 '+reason:''),'mut tc-hist');
    if(r.result.photo_note) line(r.result.photo_note,'mut tc-pnote');   /* the save script says when the photo stayed with the original */
    tempCorrectOffer(msgEl,areaId,slot,th,{id:nv.id,min:a.val,max:z.val},date); roundRefresh(date); return;
   }

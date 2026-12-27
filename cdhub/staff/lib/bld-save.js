@@ -315,7 +315,7 @@
       outboxWrite(a);
       return outboxRead().some(function (x) { return x.id === b.request_id; });
     }
-    var NOT_KEPT_MSG = 'No answer, and this is too big to keep on the phone, so it was not saved. Try again when there is signal.';
+    var NOT_KEPT_MSG = 'No answer, and this is too big to keep on this device, so it was not saved. Try again when there is signal.';
     /** A result that would say "kept" for an entry that is not in the box says it was not saved instead. */
     function unkept(r) { return r && r.kept ? { ok: false, code: r.code === 'NETWORK' ? 'NOT_KEPT' : r.code, kept: false, requestId: r.requestId, message: NOT_KEPT_MSG } : r; }
     /* SAVED, NOT "NOT SAVED" (live saves took 19-60 s; the first try saved, its answer never came,
@@ -424,7 +424,7 @@
     function needsSignIn() { return outboxRead().length > 0 && (!hasAuth() || authWait === authNow()); }
     /** An entry pressed while no one is signed in: kept, not sent, and goes once someone signs in. */
     function keptForSignIn(body) {
-      if (!keepEntry(body)) return Promise.resolve({ ok: false, code: 'NO_CODE', kept: false, signIn: true, requestId: body.request_id, message: 'Sign in again, then send this again: it is too big to keep on the phone.' });
+      if (!keepEntry(body)) return Promise.resolve({ ok: false, code: 'NO_CODE', kept: false, signIn: true, requestId: body.request_id, message: 'Sign in again, then send this again: it is too big to keep on this device.' });
       scheduleRetry(60000);
       return Promise.resolve({ ok: false, code: 'NO_CODE', kept: true, signIn: true, requestId: body.request_id, message: SIGNIN_MSG });
     }

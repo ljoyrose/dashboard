@@ -3,6 +3,7 @@
  *   BLDOutboxPhotos.rows(queue) -> HTML: room, thermometer (two in a room), AM or PM and day, or "Job photo"
  *     and its day, with Open (that Round slot), Remove (kept aside on this device; Undo brings it back) and, when the
  *     photo's own slot has no saved reading, "Keep with the <day> reading" (near).
+ *     A row that cannot send now says why (pqWhy): waiting for its reading, for approval, sending, or not sent and why.
  *   BLDOutboxPhotos.near(job) -> {id, date, th} or null: a saved reading in force of the same room, slot and thermometer
  *     (or one naming no thermometer) on that day, or for a photo dated before today also the day before or after, with no
  *     photo of its own kept or on its way.
@@ -37,6 +38,7 @@
       return '<div class="hob-row" data-outbox-photo="' + esc(j.id) + '"><span class="mut">'
         + esc(rd ? (a ? a.code : 'A room') + (tm && tm.name && tm.name !== (a && a.code) && roundThermos(j.area, j.date).length > 1 ? ' ' + tm.name : '') + ' \u00b7 ' + (j.slot > 'am' ? 'PM' : 'AM') + ' \u00b7 ' + dmyShort(j.date)
           : 'Job photo \u00b7 ' + dmyShort(String(j.at).slice(0, 10)) + (lost ? ': it has no saved job to go with, so it cannot send' : '')) + '</span>'
+        + (typeof pqWhy === 'function' && pqWhy(j) && !lost ? ' <small data-outbox-photo-why>' + esc(pqWhy(j)) + '</small>' : '')
         + (nr ? '<button type="button" class="btn" data-outbox-photo-join>Keep with the ' + esc(dmyShort(nr.date)) + ' reading</button>' : '')
         + (rd ? '<button type="button" class="btn quiet" data-outbox-photo-open>Open</button>' : '')
         + '<button type="button" class="btn quiet" data-outbox-photo-aside>Remove</button></div>';

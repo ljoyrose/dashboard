@@ -3470,5 +3470,201 @@
  {
   "title": "moving from one reading box to the next keeps the Sign in again box waiting @regression",
   "ref": 1644
+ },
+ {
+  "title": "a photo with no saved reading says Type the reading to send it, with no Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a photo waiting for a record to be approved says Waiting for approval, with no Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a photo being sent says Sending… on its row @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a refused photo says Not sent with the reason, and offers no Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a photo whose send got no answer shows no reason and offers Send now @regression",
+  "ref": 1647
+ },
+ {
+  "title": "while the Sign in again box waits for typing to end, the outbox line says Sign in again to send, and it goes once the box shows @regression",
+  "ref": 1647
+ },
+ {
+  "title": "the Sign in again box sits in the visible part of the page and shows the last failed quiet renewal under Details for support @regression",
+  "ref": 1647
+ },
+ {
+  "title": "a photo whose reading is typed but its save still waits on the device says Waiting for the reading to send @regression",
+  "ref": 1647
+ },
+ {
+  "title": "browser tab: a tap in the last 10 minutes renews the sign-in quietly @regression",
+  "ref": 1650
+ },
+ {
+  "title": "installed app: a tap in the last 10 minutes renews the sign-in; a refused try is tried once only and noted as installed app @regression",
+  "ref": 1650
+ },
+ {
+  "title": "a tap into a reading box, or one long before the end, never starts a renewal @regression",
+  "ref": 1650
+ },
+ {
+  "title": "Round Jobs today: at the top, All done today pressed twice saves once with the Daily records confirm line; a job needing a note links to Daily records; Compliance shows the days done @regression",
+  "ref": 1653
+ },
+ {
+  "title": "Round Jobs today: one Done today saves that job only; when every job is done the card says so in one line @regression",
+  "ref": 1653
+ },
+ {
+  "title": "Round Jobs today: no calendars chosen, no card @regression",
+  "ref": 1653
+ },
+ {
+  "title": "health check: a kept copy offered again after its photo was stored never makes a second outbox job or a second send @regression",
+  "ref": 1652
+ },
+ {
+  "title": "Round Jobs today at ${width}px: buttons one gap apart inside their rows, heading near the edge, save line neat, last row clear of the outbox line @regression",
+  "ref": 1656
+ },
+ {
+  "title": "a History photo opens the hub viewer with Remove and Move; Close goes Back to History where it was @regression",
+  "ref": 1654
+ },
+ {
+  "title": "the month report table and its photo pages open the same viewer; printed, the links are the Drive copy @regression",
+  "ref": 1654
+ },
+ {
+  "title": "a photo link opened signed out keeps the ask through the sign-in, with nothing over the sign-in button @regression",
+  "ref": 1654
+ },
+ {
+  "title": "offline, a photo link shows the photo cannot load, never a blank page @regression",
+  "ref": 1654
+ },
+ {
+  "title": "back on History after a Remove, the photo shows Photo removed until the records agree, then Updating… after a minute @regression",
+  "ref": 1654
+ },
+ {
+  "title": "a photo kept with a corrected-away reading opens from History through the correction, with Move offered @regression",
+  "ref": 1654
+ },
+ {
+  "title": "a Move through History: the old cell says Photo moved, the new one shows the photo once the records agree, and Undo leaves both as they were @regression",
+  "ref": 1654
+ },
+ {
+  "title": "while a photo change is not in the records yet, Print / Save as PDF waits and prints nothing @regression",
+  "ref": 1654
+ },
+ {
+  "title": "a photo link waits while the hub shows its device copy, opens once this read is in, and opens from the copy if the read fails @regression",
+  "ref": 1654
+ },
+ {
+  "title": "Remove works on a photo kept weeks ago: the link ends the day before it started and the file is kept @regression",
+  "ref": 1654
+ },
+ {
+  "title": "Move lists only this room\\'s readings that exist, the same day and a day either side, never a replaced one @regression",
+  "ref": 1654
+ },
+ {
+  "title": "Move adds the new link first, then ends the old one, and Undo moves it back @regression",
+  "ref": 1654
+ },
+ {
+  "title": "a move whose second step fails says the photo is on both readings and finishes on a second try @regression",
+  "ref": 1654
+ },
+ {
+  "title": "a photo still linked to a replaced reading opens from its correction, with Remove and Move @regression",
+  "ref": 1654
+ },
+ {
+  "title": "Move to a reading in another area through Another area or day, and Undo brings it back @regression",
+  "ref": 1654
+ },
+ {
+  "title": "Collected on the Round: a staff code sees neither Collected… nor Collected (several)…, with saving on or off @regression",
+  "ref": 1658
+ },
+ {
+  "title": "Collected on the Round: signed in as Owner, under present / not here with saving on or off, opens in the row with Day collected today and no later day @regression",
+  "ref": 1658
+ },
+ {
+  "title": "Collected on the Round: Confirm sends occupancy_out then subject_status and the dog leaves the Round at once @regression",
+  "ref": 1658
+ },
+ {
+  "title": "Collected (several) on the Round: one list save with fixed ids per pup, the dam left out, a failed pup stays ticked @regression",
+  "ref": 1658
+ },
+ {
+  "title": "Presence on the Round drops a dog whose status that day is Collected, Sold or Deceased @regression",
+  "ref": 1658
+ },
+ {
+  "title": "Collected on the Round drops that dog\\'s not-yet-sent Not present mark for that day @regression",
+  "ref": 1658
+ },
+ {
+  "title": "All done today in two lists: the first list shows on the calendar while the second is still on its way @regression",
+  "ref": 1657
+ },
+ {
+  "title": "the outbox line says Sending while a job save is on its way, and not sent yet only after it fails @regression",
+  "ref": 1657
+ },
+ {
+  "title": "a kept job save answered later (${kind}) ticks the calendar and the open dog card without a reload @regression",
+  "ref": 1657
+ },
+ {
+  "title": "a big All done with kept entries waiting gets no BUSY: the outbox waits for the lists, then sends one at a time @regression",
+  "ref": 1657
+ },
+ {
+  "title": "Breed Better Save result: an answer of DUPLICATE (an earlier press got there first) reads as saved, not as an error @regression",
+  "ref": 1659
+ },
+ {
+  "title": "a note answered as a repeat (DUPLICATE) reads as saved, clears the box and is listed once @regression",
+  "ref": 1659
+ },
+ {
+  "title": "Problem: a DUPLICATE answer reads as sent, never the script refusal words @regression",
+  "ref": 1659
+ },
+ {
+  "title": "Checks form: a DUPLICATE answer reads as saved, never the script refusal words @regression",
+  "ref": 1659
+ },
+ {
+  "title": "Round Jobs today shows Today, This week, Needed now and a closed When needed fold, each row with its own Done today @regression",
+  "ref": 1660
+ },
+ {
+  "title": "Compliance Jobs puts each job card under its due group, each with its own Done @regression",
+  "ref": 1660
+ },
+ {
+  "title": "nav: the open tab stays marked when the nav is drawn again after a read, while typing, and on a page under a tab @regression",
+  "ref": 1662
+ },
+ {
+  "title": "Yearly print: opened before its code has loaded, it shows the usual wait card, then the page with a card under its heading @regression",
+  "ref": 1664
  }
 ]

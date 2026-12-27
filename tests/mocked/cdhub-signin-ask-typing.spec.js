@@ -40,3 +40,31 @@ test('moving from one reading box to the next keeps the Sign in again box waitin
   await expect(page.locator('[data-owner-signin]')).toHaveCount(0);
   await expect(boxes.nth(1)).toBeFocused();
 });
+
+test('while the Sign in again box waits for typing to end, the outbox line says Sign in again to send, and it goes once the box shows @regression', async ({ page, guard }) => {
+  await require('../support/dog-photo-world').statusNoVersion(page);
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
+  await page.evaluate(() => go('round'));
+  const first = page.locator('#main .tmp input').first();
+  await first.click();
+  await page.evaluate(() => { SINK_GOOGLE_NO = true; hubOwnerSignInAsk(); });
+  await expect(page.locator('#hub-outbox [data-outbox-signin-later]')).toHaveText('Sign in again to send.');
+  await expect(first).toBeFocused();
+  await page.evaluate(() => document.activeElement.blur());
+  await expect(page.locator('[data-owner-signin]')).toHaveCount(1);
+  await expect(page.locator('#hub-outbox [data-outbox-signin-later]')).toHaveCount(0);
+});
+
+test('the Sign in again box sits in the visible part of the page and shows the last failed quiet renewal under Details for support @regression', async ({ page, guard }) => {
+  await require('../support/dog-photo-world').statusNoVersion(page);
+  await HUBS.cdhub.open(page, guard);
+  await page.evaluate(() => { onCdSilentFail(false, 'popup_failed_to_open'); SINK_GOOGLE_NO = true; hubOwnerSignInAsk(); });
+  const box = page.locator('[data-owner-signin]');
+  await expect(box).toHaveCount(1);
+  const fit = await page.evaluate(() => { const b = document.querySelector('[data-owner-signin]'); return { top: b.style.top, h: b.style.height, vt: visualViewport.offsetTop + 'px', vh: visualViewport.height + 'px' }; });
+  expect(fit.top).toBe(fit.vt);
+  expect(fit.h).toBe(fit.vh);
+  await box.locator('summary').click();
+  await expect(box.locator('[data-owner-signin-why] p')).toHaveText(/^Quiet sign-in renewal failed at \d{1,2}:\d{2} (AM|PM): popup_failed_to_open \(browser tab\)$/);
+});
