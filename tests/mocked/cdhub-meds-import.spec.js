@@ -215,20 +215,14 @@ test('a dose saved on a try whose answer was lost, then answered already saved w
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
 });
 
-test('after Import the button counts what happened: Imported always, Waiting and Not imported only when there are some', async ({ page, guard }) => {
+test('after Import the button keeps its Import label, never Imported; the counts are in the message line', async ({ page, guard }) => {
   const sent = await open(page, guard, { queued: true });
   const p = await choose(page, 'meds.csv', FILE);
   await p.locator('[data-mip-go]').click();
-  await expect(p.locator('[data-mip-go]')).toHaveText('Imported 0 · Waiting 2');
+  await expect(p.locator('[data-mip-msg]')).toContainText('0 saved, 0 waiting, 2 sent, waiting for approval');
+  await expect(p.locator('[data-mip-go]')).toHaveText('Import 2 doses');
   await expect(p.locator('[data-mip-go]')).toBeDisabled();
   expect(doses(sent)).toHaveLength(2);
-});
-
-test('after Import with every dose saved the button says only Imported N', async ({ page, guard }) => {
-  await open(page, guard);
-  const p = await choose(page, 'meds.csv', FILE);
-  await p.locator('[data-mip-go]').click();
-  await expect(p.locator('[data-mip-go]')).toHaveText('Imported 2');
 });
 
 test('a dose typed into a problem row and Import pressed straight away: the press is not lost and the fixed row imports too', async ({ page, guard }) => {
@@ -236,6 +230,6 @@ test('a dose typed into a problem row and Import pressed straight away: the pres
   const p = await choose(page, 'meds.csv', FILE);
   await p.locator('.mip-row[data-n="5"] input[data-mip-fix="dose"]').fill('2 ml');
   await p.locator('[data-mip-go]').click({ delay: 120 });
-  await expect(p.locator('[data-mip-go]')).toHaveText('Imported 3');
+  await expect(p.locator('[data-mip-msg]')).toHaveText('3 saved, 0 waiting.');
   expect(doses(sent).map((x) => x.fields.dose_volume)).toEqual(['1', '2 ml', '2 ml']);
 });
