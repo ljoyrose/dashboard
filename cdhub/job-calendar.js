@@ -16,6 +16,7 @@
     return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
   var Groups = (typeof module === 'object' && module.exports) ? require('./due-groups.js') : ((typeof self !== 'undefined' && self.BLDDueGroups) || null);
+  var Occ = (typeof module === 'object' && module.exports) ? require('./staff/lib/occupancy.js') : ((typeof self !== 'undefined' && self.BLDOccupancy) || null);
   var Plain = (typeof module === 'object' && module.exports) ? require('./staff/lib/plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
 
   /* the stop-gap until the owner has calendar rows (17 Nov 2026: health checks, bowls washed, site cleaned).
@@ -197,6 +198,17 @@
     return list;
   }
 
+  /** The rooms a job is limited to: its only_in_areas, else the isolation rooms for an iso_ / isolation_ job (as Due inRooms). */
+  function roomsOf(v, t) {
+    var only = String(t.only_in_areas || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!only.length && /^iso(lation)?_/.test(String(t.type_key || ''))) only = (v.areas || []).filter(function (a) { return /^\s*isolation\b/i.test(String(a.use || '')); }).map(function (a) { return a.id; });
+    return only;
+  }
+  /** True when every one of those rooms is marked empty on that day (room.empty, BLDOccupancy.emptyOn; a subject there wins). */
+  function allEmpty(v, rooms, iso) {
+    if (!rooms.length || !Occ || !Occ.emptyOn || !v.req) return false;
+    return rooms.every(function (id) { return Occ.emptyOn(id, iso, v.req, v.occupancy || null); });
+  }
   /** One month for one job: {key, label, ym, first, need, cells:[{iso, day, state, got, need}]}. State: done, part,
       missed, due (today, not yet), future, before (before this job's daily run: not tracked here), blank (padding). */
   function month(v, key, ym) {
@@ -204,6 +216,7 @@
     var daily = isDaily(v, key);
     var perDog = Due.perDogSite(t), need = perDog ? dogsOn(v, t, v.today).length : 1;
     var d = days(v, key), first = trackedFrom(d);
+    var rooms = roomsOf(v, t);
     var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10);
     var len = new Date(Date.UTC(y, m, 0)).getUTCDate(), lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
     var cells = [];
@@ -220,6 +233,7 @@
       var noneHere = perDog && v.occupancy && want === 0;
       var state = iso > v.today ? 'future' : noneHere ? ((!first || iso < first) ? 'before' : 'done') : full ? 'done' : (got || (perDog && times > 1 && x && x.n)) ? 'part' : iso === v.today ? 'due' : (!first || iso < first) ? 'before' : 'missed';
       if (!daily && (state === 'due' || state === 'missed')) state = 'off';   // not daily: a day with no record is not a miss
+      if ((state === 'due' || state === 'missed') && allEmpty(v, rooms, iso)) state = 'off';   // its only rooms were marked empty that day
       cells.push({ iso: iso, day: dd, state: state, got: got, need: perDog ? want : (times > 1 ? times : 0), lines: x ? x.lines : [] });
     }
     return { key: key, label: t.label || key, ym: ym, first: first, perDog: perDog, daily: daily, vetCal: showsVet(t), need: need, typeId: t.id, cells: cells };

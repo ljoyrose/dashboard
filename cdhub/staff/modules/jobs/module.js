@@ -122,6 +122,11 @@
       ctx0.reportFor = target.litter_id ? {} : { subject_id: target.subject_id, area_id: target.area_id };
       var roomDogs = target.area_id ? d.dogs.filter(function (x) { return x.areaId === target.area_id && !x.away; }) : [];
       if (target.area_id && !target.subject_id) target.roomDogIds = roomDogs.map(function (x) { return x.id; });
+      if (target.area_id && !target.subject_id && typeof BLDOccupancy !== 'undefined' && BLDOccupancy.emptyOn) {   // a room marked empty (room.empty)
+        var reqE = (d.raw && d.raw.requirement) || [], occE = (d.raw && d.raw.occupancy) || [], dayE = c.today();
+        target.areaEmpty = !roomDogs.length && BLDOccupancy.emptyOn(target.area_id, dayE, reqE);
+        target.areaEmptyTo = BLDOccupancy.emptyEnded ? BLDOccupancy.emptyEnded(target.area_id, dayE, reqE, occE) : '';
+      }
       /* the dogs here, for a whole-site job about dogs (health check): each dog as they go, or all at once */
       var labelOf = {};
       if (!target.litter_id) {
@@ -753,10 +758,11 @@
         ((d.raw && d.raw.area) || []).forEach(function (a) { if (a && a.id) rawArea[a.id] = a; });
         ((d.raw && d.raw.subject) || []).forEach(function (x) { var l = x && x.birth_litter_id; if (!l) return; pups[l] = true; if (onIds[x.id]) pupHere[l] = true; });
         var dogs = on.map(function (x) { labels['dog|' + x.id] = x.label; var one = withSince({ id: x.id, area_id: x.areaId, dob: dobOf[x.id] || '' }); if (groupsOf) one.groups = groupsOf(x.id); return one; });
+        var O = typeof BLDOccupancy !== 'undefined' ? BLDOccupancy : null, req = (d.raw && d.raw.requirement) || [], occ = (d.raw && d.raw.occupancy) || [];
         var areas = (d.areas || []).map(function (a) {
-          var r = rawArea[a.id] || {};
+          var r = rawArea[a.id] || {}, here = on.filter(function (x) { return x.areaId === a.id; });
           labels['area|' + a.id] = a.label;
-          return { id: a.id, dogIds: on.filter(function (x) { return x.areaId === a.id; }).map(function (x) { return x.id; }), kind: r.kind || '', use: r.use || '', group: r.grouping || r.group || '', noDogs: a.dogs === false };
+          return { id: a.id, dogIds: here.map(function (x) { return x.id; }), kind: r.kind || '', use: r.use || '', group: r.grouping || r.group || '', noDogs: a.dogs === false, empty: !here.length && !!(O && O.emptyOn && O.emptyOn(a.id, today, req)), emptyTo: O && O.emptyEnded ? O.emptyEnded(a.id, today, req, occ) : '' };
         });
         /* a current litter: a puppy of it on site, or no puppies recorded yet and its dam on site */
         var litters = ((v[4] && v[4].rows) || []).filter(function (l) { return l && l.id && (pupHere[l.id] || (!pups[l.id] && onIds[l.dam_subject_id])); }).map(function (l) {
