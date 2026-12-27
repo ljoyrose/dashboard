@@ -476,6 +476,21 @@
       return (!f || f <= day) && (!t || t >= day);
     });
   }
+  /** The room has room.empty rows of its own: then they decide every day, never today's flag. */
+  function hasEmptyRows(rows, id) {
+    return (rows || []).some(function (r) { return r && r.need_type === 'room.empty' && str(r.target_id) === str(id) && (!r.target_table || r.target_table === 'area'); });
+  }
+  /** Empty on every day of the month up to today (a room empty for part of the month stays on its grid). */
+  function emptyAllMonth(rows, id, ym, today) {
+    var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10), len = new Date(Date.UTC(y, m, 0)).getUTCDate(), t = str(today).slice(0, 10), any = false;
+    for (var d = 1; d <= len; d++) {
+      var iso = ym + '-' + (d < 10 ? '0' : '') + d;
+      if (t && iso > t && any) break;
+      any = true;
+      if (!emptyNeedOn(rows, id, iso)) return false;
+    }
+    return true;
+  }
   /** room.empty: the newest row decides (BLDNeeds.latestSays): the latest from_date on or before the day, a tie to the later row. */
   function emptyNeedOn(rows, id, day) {
     var best = null, bestFrom = '';
@@ -506,7 +521,7 @@
         return r && str(r.target_id) === id && (r.need_type === 'room.in_use' || r.need_type === 'room.empty' || r.need_type === 'room.no_dogs');
       });
       var inUse = tagged ? needOn(req, 'room.in_use', id, day, true) : (a.onSite === true && a.retired !== true);
-      var empty = (tagged && emptyNeedOn(req, id, day)) || a.empty === true;
+      var empty = hasEmptyRows(req, id) ? emptyAllMonth(req, id, ym, ctx && ctx.today) : a.empty === true;
       var noDogs = (tagged && needOn(req, 'room.no_dogs', id, day, false)) || a.room === false || a.dogs === false;
       if (!inUse || (empty && !keepEmpty) || noDogs) return;
       byId[id] = { id: id, name: str(a.name || a.code) || areaName(ctx, id) || 'Room' };
@@ -585,7 +600,8 @@
         }).map(function (l) { return axis === 'dogs' && l.concern && l.concern[id] ? Object.assign({}, l, { outcome: 'concern' }) : l; });
         var born = byId[id].dob && iso < String(byId[id].dob).slice(0, 10);
         var away = axis === 'dogs' && byId[id].here && !byId[id].here[iso];   // not on site that day: before arrival, after leaving
-        var required = byId[id].expected && !born && !away && iso <= today && !!first && iso >= first && inForce[iso]
+        var emptyDay = axis === 'areas' && emptyNeedOn(reqRows(ctx), id, iso);   // a day the room was marked empty owes nothing
+        var required = byId[id].expected && !born && !away && !emptyDay && iso <= today && !!first && iso >= first && inForce[iso]
           && !(axis === 'dogs' && youngOn(type, byId[id], iso, ctx));
         var mark = markOf(hit, required);
         marks[id][iso] = mark;
@@ -950,7 +966,7 @@
     });
     /* a day the room is marked empty (room.empty row, or the room itself flagged empty) prints "empty", never a gap and never left out */
     var req = reqRows(ctx), flagged = {};
-    (ctx.areas || []).forEach(function (a) { if (a && a.empty === true) flagged[str(a.id)] = 1; });
+    (ctx.areas || []).forEach(function (a) { if (a && a.empty === true && !hasEmptyRows(req, a.id)) flagged[str(a.id)] = 1; });
     order.forEach(function (id) {
       days.forEach(function (day) {
         if (ctx.today && day > str(ctx.today).slice(0, 10)) return;

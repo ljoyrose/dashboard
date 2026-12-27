@@ -86,3 +86,21 @@ test('the yearly print and the Checks register leave an empty room out, and list
   assert.equal(missed(inUse, '2026-04'), 0);
   assert.ok(missed(inUse, '2026-05') > 0);
 });
+
+test('a room emptied part-way through the year: the print and the register owe its jobs before that day and none after, whatever today says @regression', () => {
+  const types = [{ id: 't-room', type_key: 'type_room', label: 'Type room', target: 'area', every_days: '1', effective_from: '2026-01-01' }];
+  const logs = [{ id: 'l1', check_type_id: 't-room', area_id: ROOM, outcome: 'ok', taken_at: '2026-01-02T10:00:00Z', happened_at: '2026-01-02T10:00:00Z' }];
+  const areas = [{ id: ROOM, name: 'Room X', onSite: true, empty: true }];   // empty today
+  const req = [E('2026-05-16')];
+  const c = { today: '2026-06-15', kennel: 'Sample', printed: '15 Jun 2026', types: types, logs: logs, dogs: [], areas: areas, tables: {},
+    requirements: req, dogName: () => '', areaName: () => 'Room X' };
+  const missed = (ym) => Y.missedFor(c, ym, '2026-06-15').filter((m) => m.area_id === ROOM).map((m) => m.date);
+  assert.equal(missed('2026-04').length, 30, 'in use all April: every day owed');
+  const may = missed('2026-05');
+  assert.equal(may.length, 15);
+  assert.equal(may[may.length - 1], '2026-05-15');
+  assert.deepEqual(missed('2026-06'), [], 'empty all June so far: left out');
+  // without rows of its own, the room's flag still leaves it out
+  const flagOnly = Object.assign({}, c, { requirements: [] });
+  assert.deepEqual(Y.missedFor(flagOnly, '2026-04', '2026-06-15').filter((m) => m.area_id === ROOM), []);
+});
