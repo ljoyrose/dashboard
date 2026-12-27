@@ -395,6 +395,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     });
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    for (const id of ['compAdd', 'compRules']) await compOpen(page, id);   // its sections sit on Compliance tabs
     await page.locator('#brKey').selectOption('min_months_between_litters');
     await page.locator('#brVal').fill('99');
     await page.locator('#brFrom').fill('2020-01-01');
@@ -407,7 +408,7 @@ test.describe('CD Hub: breeding rules are set by the breeder on Compliance, and 
     expect(sent).toHaveLength(1);
     expect(sent[0].fields.confirm_unusual).toBeUndefined();
     await anyway.click();
-    await expect(msg).toHaveText(/^Saved \d\d:\d\d$/);
+    await expect(msg).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);
     expect(sent).toHaveLength(2);
     expect(sent[1]).toMatchObject({ table: 'breeding_rule', fields: { rule_key: 'min_months_between_litters', value: '99', confirm_unusual: 'yes' } });
     await expect(page.locator('#compRules tr[data-rule="min_months_between_litters"]')).toContainText('99');
