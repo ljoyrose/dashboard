@@ -38,7 +38,11 @@ function medFormPlan(f){ var rp=f.repeat.value, o={};
 function medPlanWords(f){ var C=window.BLDMedCourse, el=f.querySelector('[data-k="med-plan-words"]'); if(!C||!el) return;
  var c=Object.assign({times:medFormTimes(f).join('|'),start_on:f.start.value},medFormPlan(f)), s=C.slots(c), now=londonNow();
  var left=s.filter(function(x){ return x>=now; });
- el.textContent=s.length?s.length+' doses, '+medSlotWords(s[0])+' to '+dmyShort(s[s.length-1].slice(0,10))+' '+s[s.length-1].slice(11)+(left.length<s.length?' ('+(s.length-left.length)+' already past: they show as missed unless recorded)':'')+'. Nothing is given until someone selects Given.':'Give a start date, times and a number of days, an end date or a number of doses.'; }
+ var past=s.length-left.length, a=s[0], z=s[s.length-1];
+ el.textContent=s.length?s.length+(s.length===1?' dose · '+medPlanAt(a):' doses · '+medPlanAt(a)+' to '+medPlanAt(z))+'.'+(past?' '+past+' already past.':''):'Give a start date, times and a number of days, an end date or a number of doses.'; }
+/* One planned slot as "27 Dec 8:00 AM": the year only when it is not this year. */
+function medPlanAt(at){ var d=String(at).slice(0,10), t=/^(\d{2}):(\d{2})/.exec(String(at).slice(11))||[0,'0','00'], h=+t[1];
+ return +d.slice(8,10)+' '+BLDDates.month(+d.slice(5,7))+(d.slice(0,4)===todayLondon().slice(0,4)?'':' '+d.slice(0,4))+' '+(h%12||12)+':'+t[2]+(h<12?' AM':' PM'); }
 document.addEventListener('submit',async function(e){
  var f=e.target; if(!f.matches||!f.matches('form.med-cform')) return; e.preventDefault();
  var box=f.closest('details.meds'), dogId=box.getAttribute('data-dog'), btn=f.querySelector('button[type=submit]'), msg=medMsg(f);

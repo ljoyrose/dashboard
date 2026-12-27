@@ -44,8 +44,12 @@ test('Start a course: twice a day for 7 days saves one plan row, not doses @regr
   await f.locator('input[name=product]').fill('Pretend tablet');
   await f.locator('input[name=dose]').fill('1 tablet');
   await f.locator('select[name=route]').selectOption('Oral');
-  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('14 doses');
-  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('already past');   // today's 08:00 has gone
+  const plan = f.locator('[data-k="med-plan-words"]');
+  await expect(plan).toHaveText('14 doses · 1 Dec 8:00 AM to 7 Dec 6:00 PM. 1 already past.');   // today's 08:00 has gone
+  await f.locator('input[name=start]').fill('2026-12-02');
+  await expect(plan).toHaveText('14 doses · 2 Dec 8:00 AM to 8 Dec 6:00 PM.');   // nothing past: no past count
+  await f.locator('input[name=start]').fill('2026-12-01');
+  await expect(plan).toHaveText('14 doses · 1 Dec 8:00 AM to 7 Dec 6:00 PM. 1 already past.');
   await f.locator('button[type=submit]').click();
   await expect.poll(() => st.bodies.length).toBe(1);
   const b = st.bodies[0];
@@ -176,8 +180,7 @@ test('Start a course once a month by number of doses: 1st Tuesday, 3 doses, no n
   await f.locator('select[name=rwk]').selectOption({ label: '1st' });
   await f.locator('select[name=rwd]').selectOption({ label: 'Tuesday' });
   await f.locator('input[name=doses]').fill('3');
-  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('3 doses');
-  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('2 Feb');
+  await expect(f.locator('[data-k="med-plan-words"]')).toHaveText('3 doses · 1 Dec 8:00 AM to 2 Feb 2027 8:00 AM. 1 already past.');   // the year shows only when it is not this year
   await f.locator('button[type=submit]').click();
   await expect.poll(() => st.bodies.length).toBe(1);
   expect(st.bodies[0].fields).toMatchObject({ repeat: 'monthly_nth_weekday', repeat_n: '1', repeat_weekday: 'tue', doses: '3', times: '08:00' });
