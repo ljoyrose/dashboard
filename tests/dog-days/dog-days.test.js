@@ -36,7 +36,7 @@ test('not here and concern become notes, newest first, five at most', () => {
   const s = J.dogSummary(v(logs), 'dog-a');
   assert.equal(s.notes.length, 5);
   assert.equal(s.moreNotes, true);
-  assert.equal(s.notes[0].word, 'absent');
+  assert.equal(s.notes[0].word, 'away');
   assert.equal(s.notes[0].iso, day(TODAY, -30));
 });
 
@@ -83,7 +83,7 @@ test('a concern day counts as done, a not here day is not a miss, a real miss st
   assert.deepEqual([h.done, h.of, h.lastMissed], [30, 30, '']);
   const p = s.lines.find((l) => l.label === 'Present');
   assert.deepEqual([p.done, p.of, p.away, p.lastMissed], [28, 29, 1, missed]);
-  assert.deepEqual(s.notes.map((n) => n.word).sort(), ['absent', 'concern']);
+  assert.deepEqual(s.notes.map((n) => n.word).sort(), ['away', 'concern']);
   const hc = J.dogCalHtml(v(logs), 'dog-a', 'healthcheckall', concern.slice(0, 7), '');
   assert.match(hc, new RegExp('class="jd done concern[^"]*" data-dday-day="' + concern + '"'));
   const pc = J.dogCalHtml(v(logs), 'dog-a', 'roundpresence', away.slice(0, 7), '');
@@ -162,7 +162,7 @@ test('the year view shows each month up to now, with done, not here and missed c
   const html = J.dogYearHtml(v(logs), 'dog-a', 'roundpresence', '2026');
   assert.match(html, /data-dday-year-view="2026"/);
   assert.equal((html.match(/data-dday-yr="/g) || []).length, 12);   // Jan to Dec (today is 1 Dec)
-  assert.match(html, /March 2026: 29 done, 1 absent, 1 missed/);
+  assert.match(html, /March 2026: 29 done, 1 away, 1 missed/);
   assert.match(html, /data-dday-month="2026-03"/);
   assert.match(html, /<option selected>2026<\/option>/);
   assert.equal(J.dogYearHtml(v(logs), 'dog-a', 'nojob', '2026'), '');

@@ -182,7 +182,7 @@
       var ex = null;
       String(l.exceptions || '').split('|').forEach(function (p) {
         var bits = p.split(':'), id = (bits[0] || '').trim();
-        if (id === target.subject_id) ex = { word: bits[1] === 'not_here' ? 'absent' : (bits[1] || 'note'), text: bits.slice(2).join(':').trim() };
+        if (id === target.subject_id) ex = { word: bits[1] === 'not_here' ? 'away' : (bits[1] || 'note'), text: bits.slice(2).join(':').trim() };
       });
       if (ids.indexOf(target.subject_id) < 0 && !ex) return null;
       return ex;

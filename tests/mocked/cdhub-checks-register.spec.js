@@ -201,14 +201,14 @@ test.describe('CD Hub: Checks register on Compliance', () => {
     const rep = page.locator('#ckrReport');
     await expect(rep).toContainText('Test Dog One');
     await expect(rep).toContainText('Test Dog Two');
-    await expect(rep).toContainText('absent');
+    await expect(rep).toContainText('away');
     await tabClick(page, '#nav button[data-go="dogs"]');
     // 1 Dec 2026: one line per daily job on the card (never one per record); an exception is a Recent note
     const one = page.locator('.dc[data-dog="sub-test-dog-1"] [data-k="daily"]');
     const two = page.locator('.dc[data-dog="sub-test-dog-2"] [data-k="daily"]');
     await expect(one.locator('.dj-daily')).toHaveCount(1);
     await expect(one.locator('.dj-daily')).toContainText('last 3 Feb 2026');
-    await expect(two.locator('[data-k="daily-notes"]')).toContainText('absent');
+    await expect(two.locator('[data-k="daily-notes"]')).toContainText('away');
   });
 
   test('the header names the kennel from the Settings row kennel.name, as Medicines does @regression @live', async ({ page, guard }) => {

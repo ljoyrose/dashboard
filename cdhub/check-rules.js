@@ -12,7 +12,7 @@
   'use strict';
 
   var SESSION = { 'round.presence': 1, 'round_presence': 1, 'health_check_all': 1, 'exercise_all': 1 };
-  var EX_WORD = { not_here: 'absent', concern: 'concern', note: 'note' };
+  var EX_WORD = { not_here: 'away', concern: 'concern', note: 'note' };
 
   function str(v) { return String(v == null ? '' : v).trim(); }
   function every(v) {

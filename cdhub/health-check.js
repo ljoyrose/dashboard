@@ -108,7 +108,7 @@
     if (!row || !dog) return '';
     var ex = exceptionOf(row, dog);
     if (ex) {
-      if (ex.kind === 'not_here') return 'Absent';
+      if (ex.kind === 'not_here') return 'Away';
       if (ex.kind !== 'concern') return ex.text ? 'Note: ' + ex.text : '';
       if (ex.text.indexOf(NOT_NORMAL) === 0) {
         var rest = ex.text.slice(NOT_NORMAL.length), stop = rest.indexOf('. '), names = (stop < 0 ? rest : rest.slice(0, stop)).replace(/\.$/, '');

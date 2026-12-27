@@ -78,11 +78,11 @@ test('dog card: a dog off site today shows its daily jobs as not here today, wit
   const c = await openCard(page, HUBS, guard, 'sub-g1', { noRoom: true, occ: [] });
   await page.evaluate(() => { const d = CD._byId['sub-g1']; d.off = 'pretend boarding'; d.area_id = ''; go('dogs/sub-g1'); });
   const daily = c.locator('[data-k="daily"] details.dj-grp[data-dj-grp="Daily checks"]');
-  await expect(daily.locator(':scope > summary [data-dj-pill="away"]')).toHaveText('absent today');
+  await expect(daily.locator(':scope > summary [data-dj-pill="away"]')).toHaveText('away today');
   await expect(daily.locator(':scope > summary .dj-ny')).toHaveCount(0);
   await expect(daily.locator('.dj-daily.nt')).toHaveCount(0);
   await expect(daily.locator('[data-dj-noroom]')).toHaveCount(0);
-  await expect(daily.locator('[data-dj-daily="exerciseall"] .dj-stat')).toContainText('absent today');
+  await expect(daily.locator('[data-dj-daily="exerciseall"] .dj-stat')).toContainText('away today');
   await expect(daily.locator('[data-dj-daily="roundpresence"] .dj-stat')).toContainText('done today');   // today's records stay
 });
 

@@ -40,7 +40,7 @@ test('one site exercise tap: a present dog shows Exercise ✓ today and Enrichme
   await expect(a.locator('[data-ddue="enrichment"]')).toHaveCount(0);
   const b = await card(page, 'sub-c2');
   await expect(b.locator('[data-dj-daily="exercise"] .dj-stat')).toContainText('not yet today');
-  await expect(b.locator('[data-dj-daily="exercise"] [data-dday-away]')).toHaveText('1 absent');
+  await expect(b.locator('[data-dj-daily="exercise"] [data-dday-away]')).toHaveText('1 away');
 });
 
 test('Done on a room job from the dog card uses the dog\'s room and shows Saved at the button @regression @live', async ({ page, guard }) => {
