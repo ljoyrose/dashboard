@@ -20,14 +20,14 @@
       try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { /* storage full: shown, not kept */ }
     }
     if (typeof document === 'undefined') return a;
-    // the first save of a visit: the save card has no line yet, so it is made here, just above the device line (which stays last)
+    // a save card drawn without the line: it is made here, just above the device line (which stays last)
     var card = document.getElementById('sinkcard');
     if (a.length && card && !card.querySelector('[data-tap-ms]')) {
       var p = document.createElement('p'); p.className = 'mut'; p.setAttribute('data-tap-ms', ''); p.setAttribute('data-meta', '');
       var dev = card.querySelector('[data-device-line]');
       if (dev) card.insertBefore(p, dev); else card.appendChild(p);
     }
-    Array.prototype.forEach.call(document.querySelectorAll('[data-tap-ms]'), function (p) { p.textContent = line(a); p.hidden = !a.length; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tap-ms]'), function (p) { p.textContent = line(a) || '\u00a0'; });
     return a;
   }
   return { go: go, line: line };
