@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A main photo replaced on the day it was set stayed in force for that day | node test in cdhub-write/tests/links.test.js: @regression a main photo replaced on the day it was set ends the day before (never in force), not on that day |

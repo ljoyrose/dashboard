@@ -1,1 +1,0 @@
-| 19 Dec 2026 | A photo link copied onto a correction lost its end date, so a view ending today or later stayed open for good on the correction (Bugbot on #1526) | node test in cdhub-write/tests/correction-keeps-original.test.js: @regression a copied photo link keeps the end date of the link it copies, never copied as open for good |

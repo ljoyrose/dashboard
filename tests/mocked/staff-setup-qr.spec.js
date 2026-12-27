@@ -45,7 +45,7 @@ test('set-up here also keeps CD Hub\'s copy and undoes an earlier "Switch off he
 
   // "Remove my code from this phone" removes the shared copy of that code too.
   await page.goto('cdhub/staff/#device');
-  await page.getByRole('button', { name: 'Remove my code from this phone' }).click();
+  await page.getByRole('button', { name: 'Remove my code from this device' }).click();
   expect((await stored(page))[0]).toBeNull();
   expect((await hubKeys(page))[0]).toBeNull();
 });
@@ -143,7 +143,7 @@ test('the old staff checks page says it has moved and links to staff Jobs', asyn
   await expect(go).toHaveAttribute('href', '../staff/#m/jobs');
   await go.click();
   await expect(page).toHaveURL(/\/cdhub\/staff\/#m\/jobs$/);
-  await expect(page.getByRole('heading', { name: 'Set up this phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Set up this device' })).toBeVisible();
 });
 
 test('the print page draws the QR on screen only and keeps nothing', async ({ page }) => {

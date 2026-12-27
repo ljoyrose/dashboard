@@ -23,8 +23,8 @@
   var PAGE_W = 281, PAGE_H = 194, BODY_H = 168;
   var SECRET = /licen[cs]e|staff_?code|password|\bsecret\b|\btoken\b|\bpin\b/i;
   var ID_SRC = '\\b[a-z]{2,5}-(?=[a-z0-9-]*\\d)[a-z0-9]+(?:-[a-z0-9]+)*\\b';
-  var RESULT = { ok: 'done', done: 'done', concern: 'concern', not_done: 'not done', recorded: 'recorded', note: 'note', part_done: 'part done' };
-  var MARK = { tick: '\u2713', part: '~', concern: '!', miss: '\u2717' };
+  var RESULT = { ok: 'done', done: 'done', concern: 'concern', not_done: 'not done', recorded: 'recorded', note: 'note', part_done: 'part done', not_needed: 'not needed', needed: 'needed again' };
+  var MARK = { tick: '\u2713', part: '~', concern: '!', miss: '\u2717', nn: 'NN' };   // nn: not needed, so not done (never a miss)
   var DATE_KEYS = ['happened_at', 'taken_at', 'given_at', 'given_on', 'performed_on', 'born_on', 'whelped_on', 'mated_on', 'assessed_on', 'done_on', 'registered_on', 'implanted_on', 'chipped_on', 'raised_on', 'noticed_on', 'inspection_date', 'verified_on', 'declared_on', 'signed_on', 'period_start', 'on_date', 'moved_in', 'tested_on', 'screened_on', 'noted_on', 'completed_at', 'counted_on', 'recorded_on', 'sold_on', 'collected_on', 'handover_on', 'from_date'];
 
   function str(v) { return String(v == null ? '' : v).trim(); }
@@ -253,9 +253,12 @@
 
   /* ---- check logs ------------------------------------------------------ */
 
-  function standing(logs) {
+  function standing(logs) {   // as BLDDue.standing: a corrected row, and a not_needed undone by a later needed row, drop out
     var replaced = {};
-    (logs || []).forEach(function (r) { if (str(r.corrects_id)) replaced[str(r.corrects_id)] = 1; });
+    (logs || []).forEach(function (r) {
+      if (str(r.corrects_id)) replaced[str(r.corrects_id)] = 1;
+      if (str(r.outcome) === 'needed') { replaced[str(r.id)] = 1; if (str(r.note_for_id)) replaced[str(r.note_for_id)] = 1; }
+    });
     return (logs || []).filter(function (r) { return !replaced[str(r.id)]; });
   }
   function isNoteFor(r) { return str(r.outcome) === 'note' && !!str(r.note_for_id); }
@@ -323,6 +326,7 @@
     if (outs.indexOf('part_done') >= 0) return 'part';
     if (outs.some(function (o) { return o === 'ok' || o === 'done' || o === 'recorded' || o === ''; })) return 'tick';
     if (outs.every(function (o) { return o === 'not_done'; })) return 'miss';
+    if (outs.every(function (o) { return o === 'not_needed' || o === 'not_done'; })) return 'nn';
     return 'tick';
   }
 
@@ -421,15 +425,15 @@
     var k = str(r.off_site_kind).toLowerCase(), c = str(r.classification).toLowerCase();
     return k === 'sold' || k === 'owned_by_family' || k === 'deceased' || c === 'sold' || c === 'collected' || c === 'deceased';
   }
-  /** On site during YYYY-MM. With no occupancy rows, the subject's current on-site flag is used. */
-  function onSiteIn(dog, ym, ctx) {
+  /** On site at some point from `start` to `end` (ISO days, both counted). The day moved in and the day moved out both
+      count. With no occupancy rows, the subject's current on-site flag is used. */
+  function onSiteBetween(dog, start, end, ctx) {
     if (!dog) return false;
     var all = rowsOf(ctx, 'BLD-occupancy.csv');
     if (!all.length) return !!dog.onSite;
-    var mine = all.filter(function (r) { return str(r.subject_id) === str(dog.id); });
-    if (!mine.length) return false;
-    var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1;
-    var start = ym + '-01', end = isoDay(y, m, daysIn(y, m));
+    return spansHit(all.filter(function (r) { return str(r.subject_id) === str(dog.id); }), start, end);
+  }
+  function spansHit(mine, start, end) {
     return mine.some(function (r) {
       if (goneOcc(r)) return false;
       var inn = str(r.moved_in).slice(0, 10), out = str(r.moved_out).slice(0, 10);
@@ -437,6 +441,18 @@
       if (out && out < start) return false;
       return true;
     });
+  }
+  /** Each day of `days` -> on site that day. */
+  function onSiteDays(dog, days, ctx) {
+    var all = rowsOf(ctx, 'BLD-occupancy.csv'), out = {};
+    var mine = all.length ? all.filter(function (r) { return str(r.subject_id) === str(dog.id); }) : null;
+    days.forEach(function (iso) { out[iso] = mine ? spansHit(mine, iso, iso) : !!dog.onSite; });
+    return out;
+  }
+  /** On site during YYYY-MM. */
+  function onSiteIn(dog, ym, ctx) {
+    var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1;
+    return onSiteBetween(dog, ym + '-01', isoDay(y, m, daysIn(y, m)), ctx);
   }
   function reqRows(ctx) {
     return (ctx && (ctx.requirements || ((ctx.tables || {})['BLD-requirement.csv']))) || [];
@@ -531,6 +547,7 @@
       (ctx.dogs || []).forEach(function (dog) {
         if (!onSiteIn(dog, ym, ctx) || !expectedDog(type, dog, today, ctx.areas)) return;
         add(dog.id, dog.name || dogName(ctx, dog.id), true, dog.dob, dog.kind);
+        byId[dog.id].here = onSiteDays(dog, days, ctx);
       });
     } else if (axis === 'areas') {
       activeAreas(ctx, ym).forEach(function (a) { add(a.id, a.name, true, ''); });
@@ -555,12 +572,13 @@
           return true;
         }).map(function (l) { return axis === 'dogs' && l.concern && l.concern[id] ? Object.assign({}, l, { outcome: 'concern' }) : l; });
         var born = byId[id].dob && iso < String(byId[id].dob).slice(0, 10);
-        var required = byId[id].expected && !born && iso <= today && !!first && iso >= first && inForce[iso]
+        var away = axis === 'dogs' && byId[id].here && !byId[id].here[iso];   // not on site that day: before arrival, after leaving
+        var required = byId[id].expected && !born && !away && iso <= today && !!first && iso >= first && inForce[iso]
           && !(axis === 'dogs' && youngOn(type, byId[id], iso, ctx));
         var mark = markOf(hit, required);
         marks[id][iso] = mark;
         hit.forEach(function (l) {
-          var whoBits = [who(l.row.taken_by), l.time].filter(Boolean).join(' ');   // the full name, never initials (Steward, 9 Dec 2026)
+          var whoBits = [who(l.row.taken_by), l.time ? ampm(l.time) : ''].filter(Boolean).join(' ');   // the full name, never initials (Steward, 9 Dec 2026)
           entries.push({ date: iso, name: byId[id].name, who: whoBits });
         });
       });
@@ -817,7 +835,7 @@
   }
 
   function gridHtml(source, g, ctx) {
-    var counts = { tick: 0, part: 0, concern: 0, miss: 0 };
+    var counts = { tick: 0, part: 0, concern: 0, miss: 0, nn: 0 };
     var colW = (PAGE_W - nameCol(g.rows.map(function (r) { return r.name; }), 0).mm) / Math.max(1, g.days.length);
     var rowH = (BODY_H - 4) / Math.max(1, g.rows.length + 1);
     var fs = Math.max(4.5, Math.min(8, colW * 3.78 / 1.4, rowH * 3.78 / 1.3));
@@ -839,7 +857,7 @@
       h += '</tr>';
     });
     h += '</tbody></table>';
-    h += '<p class="yp-tot" data-yp-totals>Done <b>' + counts.tick + '</b> \u00b7 part <b>' + counts.part + '</b> \u00b7 concern <b>' + counts.concern + '</b> \u00b7 missed <b>' + counts.miss + '</b></p>';
+    h += '<p class="yp-tot" data-yp-totals>Done <b>' + counts.tick + '</b> \u00b7 part <b>' + counts.part + '</b> \u00b7 concern <b>' + counts.concern + '</b> \u00b7 missed <b>' + counts.miss + '</b>' + (counts.nn ? ' \u00b7 NN = not needed <b>' + counts.nn + '</b>' : '') + '</p>';   // the key line appears only when an NN is shown
     if (g.entries && g.entries.length) {
       h += '<ul class="yp-log">';
       g.entries.forEach(function (en) {
@@ -865,9 +883,11 @@
     return h + '</tbody></table>';
   }
 
+  /* "14:05" as people read it: "2:05 PM". Anything else is returned as it is. */
+  function ampm(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); if (!m) return t; var h = +m[1]; return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }
   function showLine(l) {
     var d = l.date && /^\d{4}-\d{2}-\d{2}$/.test(l.date) ? ymd(l.date) : (l.date || '');
-    return { date: d + (l.time ? ' ' + l.time : ''), what: l.what || '', who: l.who || '', outcome: l.outcome || '', _photo: l._photo || '' };
+    return { date: d + (l.time ? ' ' + ampm(l.time) : ''), what: l.what || '', who: l.who || '', outcome: l.outcome || '', _photo: l._photo || '' };
   }
   /** A line with nothing to show in any printed column is not a record: it prints no row and adds nothing to Entries. */
   function filled(cols, cell) {
@@ -1098,7 +1118,7 @@
       var cols = got.columns;
       var body = [cols.map(function (c) { return c[1]; })];
       got.lines.forEach(function (l) {
-        if (got.meds) body.push(cols.map(function (c) { return l.pack.cell ? l.pack.cell(l.line, c[0]) : (l.line[c[0]] || ''); }));
+        if (got.meds) body.push(cols.map(function (c) { return l.pack.cell ? l.pack.cell(l.line, c[0], false, false, true) : (l.line[c[0]] || ''); }));
         else body.push(cols.map(function (c) { return c[0] === 'date' && l.date ? l.date : (l[c[0]] || ''); }));
       });
       blocks.push(head.concat([[]]).concat(body));
@@ -1273,6 +1293,7 @@
     + '#ypReport td.m-part{outline:1.5px solid var(--ljr-3);outline-offset:-1.5px;font-weight:700}'
     + '#ypReport td.m-concern{background:var(--ljr-3);color:var(--ink);font-weight:700}'
     + '#ypReport td.m-miss{outline:1.5px solid var(--ljr-2-text);outline-offset:-1.5px;font-weight:700}'
+    + '#ypReport td.m-nn{color:var(--muted);font-size:.8em}'
     + '@media print{@page{size:A4 landscape;margin:8mm 8mm 12mm 8mm;'
     + '@bottom-center{content:"Page " counter(page) " of " counter(pages);font:8px system-ui,sans-serif}}'
     + 'html,body.yp-printing{background:none!important;margin:0!important;padding:0!important;height:auto!important;box-decoration-break:slice!important;-webkit-box-decoration-break:slice!important}'
