@@ -1084,7 +1084,7 @@ function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords
  var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], req=CD.req||[], subjects=CD.dogs||[];
  var dogs=subjects.filter(function(d){ return BLDDue.onSite(d, occ, st, day, T['BLD-breeding_rule.csv']||[]); });
  var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false,empty:!!(BLDOccupancy.emptyOn&&BLDOccupancy.emptyOn(a.id,day,req,occ)),emptyTo:BLDOccupancy.emptyEnded?BLDOccupancy.emptyEnded(a.id,day,req,occ):''}; });
- return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,req:req,litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
+ return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,req:req,fields:T['BLD-check_field.csv']||[],litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
 /* Compliance folds (foldable sections). State lasts while the page is open. */
 var COMP={shut:{},tab:'need',want:'',asAt:'',doneNote:null,addOpen:''};   /* asAt: the "What was true on" date; blank = today. doneNote: the line after a Jobs tick */
 /* a fold the person has not opened or closed: open only on the Needs you tab (COMP_NEED_OPEN), closed everywhere else */
@@ -7189,13 +7189,13 @@ async function sinkSend(body){
 /* A LIST SAVE HOLDS THE SCRIPT: while sinkSendMany has a list on its way the outbox does not send; it goes once the lists end */
 var sinkManyLive=0, sinkManyWait=[];
 function sinkManyIdle(){ return sinkManyLive?new Promise(function(r){ sinkManyWait.push(r); }):Promise.resolve(); }
-function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|')+(f.time_given?'|'+f.time_given:''), h=5381, h2=52711;
+function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|')+(f.time_given?'|'+f.time_given:'')+(f.litter_id?'|l:'+f.litter_id:''), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
  return 'jd'+String(day||'').replace(/-/g,'')+'-'+(h>>>0).toString(36)+(h2>>>0).toString(36); }
 /** The check_log rows a saved job tap adds to this page: one per dog for a site tap without a session, else one.
     r is its answer (ok, or DUPLICATE: already in the records); at is the time to show when the answer has none. */
 function jcalRows(b,r,at){ var res=(r&&r.ok&&r.result)||{}, f=(b&&b.fields)||{}, when=res.at||at||new Date().toISOString(), who=res.who||'', out=[];
- var row=function(id,dog){ var x={id:id,check_type_id:f.check_type_id,subject_id:dog,outcome:f.outcome,how_recorded:f.how_recorded||'site_tap',taken_at:when,taken_by:who}; if(f.area_id) x.area_id=f.area_id; if(f.time_given) x.time_given=f.time_given; return x; };
+ var row=function(id,dog){ var x={id:id,check_type_id:f.check_type_id,subject_id:dog,outcome:f.outcome,how_recorded:f.how_recorded||'site_tap',taken_at:when,taken_by:who}; if(f.area_id) x.area_id=f.area_id; if(f.litter_id) x.litter_id=f.litter_id; if(f.time_given) x.time_given=f.time_given; x.happened_at=f.happened_at||when; return x; };
  if(r&&r.ok===false&&r.code==='DUPLICATE'&&r.duplicate_of){ var have=(T['BLD-check_log.csv']||[]).some(function(x){ return x.id===r.duplicate_of; }); if(have) return []; if(b.action!=='add_site'||!f.dog_ids) return [row(r.duplicate_of,f.subject_id||'')]; }   /* a repeat is the row already there: never a second one on this page */
  if(b.action==='add_site'){ var ids=f.dog_ids?f.dog_ids.split('|'):[''];
   if(res.session){ var s0=row(res.id||'',''); s0.covered_ids=res.covered_ids||f.dog_ids||''; s0.exceptions=f.exceptions||''; out.push(s0); }
@@ -8390,11 +8390,11 @@ document.addEventListener('click',async function(ev){
  var ab=ev.target.closest&&ev.target.closest('[data-jcal-all],[data-jcal-all-yes],[data-jcal-all-no]');
  if(ab){ var box=ab.closest('[data-jcal-all-box]'), msg=box&&box.querySelector('[data-jcal-all-msg]'); if(!box||!msg||ab.disabled) return;
   if(ab.hasAttribute('data-jcal-all-no')){ msg.textContent=''; return; }
-  var plan=BLDJobCal.allDoneToday(jobsV());
+  var plan=BLDJobCal.allDoneToday(jobsV(),box.getAttribute('data-jcal-only')||'');
   if(!plan.jobs.length){ msg.textContent='Every job is already done for today.'; return; }
   var n=plan.jobs.length, nj=n+' job'+(n===1?'':'s');
   if(ab.hasAttribute('data-jcal-all')){
-   msg.innerHTML=esc('Mark '+nj+' done for today?')+(plan.skipped.length?' '+esc('Not included (they need a note, an amount or a photo; tick each one): '+plan.skipped.join(', ')+'.'):'')
+   msg.innerHTML=esc('Mark '+nj+' done for today?')+(plan.skipped.length&&!box.getAttribute('data-jcal-only')?' '+esc('Needs input: '+plan.skipped.join(', ')+'.'):'')
     +' <button class="btn" type="button" data-jcal-all-yes>Yes, mark '+esc(nj)+' done</button> <button class="btn quiet" type="button" data-jcal-all-no>Cancel</button>';
    return; }
   /* PRESSED TWICE, SAVED ONCE (4 Dec 2026, overseer): each item's request id is fixed by the day, the job and the dog or

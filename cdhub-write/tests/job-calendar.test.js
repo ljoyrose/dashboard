@@ -384,12 +384,12 @@ const apartRules = [
   { rule_key: 'compliance.calendar.toys', value: '3', effective_from: '2026-01-01' }
 ];
 
-test('All done today holds daily jobs only: an as-needed and a weekly job are never in it @regression', () => {
+test('All done today holds every daily job in force, the calendar order first: an as-needed and a weekly job are never in it @regression', () => {
   const v = Object.assign(base([log('t1', 'cty-ty', '2026-11-10'), log('b1', 'cty-bd', '2026-11-09')], apartRules), { types: apartTypes });
   const plan = C.allDoneToday(v);
-  assert.deepEqual(plan.jobs, ['food_bowls']);
+  assert.deepEqual(plan.jobs, ['food_bowls', 'health_check_all', 'whole_site_clean']);
   assert.equal(plan.items.some((it) => it.fields.check_type_id === 'cty-bd' || it.fields.check_type_id === 'cty-ty'), false);
-  assert.match(C.html(v, '2026-11', true), /All done today \(1\)/);
+  assert.match(C.html(v, '2026-11', true), /All done today \(3\)/);
 });
 
 test('a job that is not daily is never missed on a day with no record, and says when it is due or last done @regression', () => {
@@ -411,7 +411,8 @@ test('a job that is not daily is never missed on a day with no record, and says 
 });
 
 test('Jobs today lists a weekly job only when due, and All jobs done today counts the daily jobs @regression', () => {
-  const v = Object.assign(base([log('f1', 'cty-fb', '2026-11-17'), log('t1', 'cty-ty', '2026-11-10'), log('b1', 'cty-bd', '2026-11-09')], apartRules), { types: apartTypes });
+  const doneToo = [log('h1', 'cty-hc', '2026-11-17', 'd1'), log('h2', 'cty-hc', '2026-11-17', 'd2'), log('w1', 'cty-ws', '2026-11-17')];   // every other daily job done today
+  const v = Object.assign(base([log('f1', 'cty-fb', '2026-11-17'), log('t1', 'cty-ty', '2026-11-10'), log('b1', 'cty-bd', '2026-11-09')].concat(doneToo), apartRules), { types: apartTypes });
   const h = C.todayHtml(v, true);
   assert.match(h, /data-jobs-all-done/);
   assert.match(h, /data-jcal-row="toys" data-jcal-apart><span>Toys washed <span class="mut" data-jcal-due="toys">Due today/);
@@ -487,4 +488,49 @@ test('a per-dog job done twice a day: each dog gets the parts it still needs @re
   const day = m.cells.find((c) => c.iso === '2026-11-16');
   assert.equal(day.state, 'part');
   assert.equal(day.got, 1, 'one dog has both parts');
+});
+
+test('All done covers every daily job in force: one row per room in use, per litter and per dog; jobs that need input are left out and named @regression', () => {
+  const ty = [
+    { id: 'ct-rc', type_key: 'daily_clean', label: 'Room clean', target: 'area', every_days: '1', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-so', type_key: 'socialisation', label: 'Socialisation', target: 'litter', every_days: '1', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-ex', type_key: 'exercise', label: 'Exercise', target: 'area', every_days: '1', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-ea', type_key: 'exercise_all', label: 'Exercise: all dogs', target: 'none', every_days: '1', site_scope: 'per_dog', includes: 'exercise', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-fd', type_key: 'feeding', label: 'Feeding', target: 'either', every_days: '1', asks_item: 'true', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-tp', type_key: 'room_temps', label: 'Room temps', target: 'area', every_days: '1', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-qq', type_key: 'site_check', label: 'Site check', target: 'none', every_days: '1', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-wk', type_key: 'toys', label: 'Toys', target: 'none', every_days: '7', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-in', type_key: 'incident', label: 'Incident', target: 'optional', active: 'true', effective_from: '2026-01-01' }
+  ];
+  const areas = [{ id: 'area-1' }, { id: 'area-2' }, { id: 'area-3', retired: true }, { id: 'area-4', empty: true }];
+  const v = (extra) => Object.assign({ today: '2026-11-17', types: ty, dogs: [{ id: 'd1', area_id: 'area-1' }], logs: [], rules: [], areas, litters: [{ id: 'lit-1' }, { id: 'lit-2' }],
+    fields: [{ type_key: 'site_check', field_key: 'gate', required: 'true', active: 'true', effective_from: '2026-01-01' }], esc: String }, extra || {});
+  const plan = C.allDoneToday(v());
+  const by = (k) => plan.items.filter((x) => x.key === k).map((x) => x.fields.area_id || x.fields.litter_id || x.fields.subject_id || 'site');
+  assert.deepEqual(by('daily_clean'), ['area-1', 'area-2'], 'every room in use, with a dog or not; not retired, not marked empty');
+  assert.deepEqual(by('socialisation'), ['lit-1', 'lit-2']);
+  assert.deepEqual(by('exercise_all'), ['d1']);
+  assert.deepEqual(by('exercise'), [], 'recorded by the all-dogs job that includes it');
+  plan.items.filter((x) => x.key !== 'exercise_all').forEach((x) => assert.equal(x.action, 'add'));
+  assert.deepEqual(plan.skipped.sort(), ['Feeding', 'Room temps', 'Site check'], 'an item, a reading and a required question need input');
+  assert.equal(plan.jobs.includes('toys') || plan.jobs.includes('incident'), false);
+  // a room done today drops out; the other room stays
+  const one = C.allDoneToday(v({ logs: [{ id: 'l1', check_type_id: 'ct-rc', area_id: 'area-1', outcome: 'ok', taken_at: '2026-11-17T09:00:00Z' }] }));
+  assert.deepEqual(one.items.filter((x) => x.key === 'daily_clean').map((x) => x.fields.area_id), ['area-2']);
+  // the job's own setting: All done off leaves it out
+  const off = C.allDoneToday(v({ rules: [{ rule_key: 'job.all_done.socialisation', value: 'off', effective_from: '2026-11-01' }] }));
+  assert.equal(off.jobs.includes('socialisation'), false);
+  assert.equal(C.allDoneToday(v({ rules: [{ rule_key: 'job.all_done.socialisation', value: 'off', effective_from: '2026-11-01' }] }), 'socialisation').jobs.includes('socialisation'), true, 'its own Done still works');
+  // a check setting of every day makes a weekly job daily
+  const daily = C.allDoneToday(v({ settings: [{ type_key: 'toys', record_as: 'logged', every_days: '1', from_date: '2026-11-01' }] }));
+  assert.equal(daily.jobs.includes('toys'), true);
+});
+
+test('Pups on: the litter puppies on site count for the all-dogs exercise job, and All done records each of them @regression', () => {
+  const ty = [{ id: 'ct-ea', type_key: 'exercise_all', label: 'Exercise: all dogs', target: 'none', every_days: '1', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01' }];
+  const dogs = [{ id: 'd1', area_id: 'area-1', kind: 'Adult', dob: '2020-01-01' }].concat([1, 2, 3, 4].map((n) => ({ id: 'pup-' + n, area_id: 'area-1', kind: 'Pup', dob: '2026-10-01', birth_litter_id: 'lit-1' })));
+  const v = (rules) => ({ today: '2026-11-17', types: ty, dogs, logs: [], rules, areas: [{ id: 'area-1' }], esc: String });
+  const ids = (rules) => C.allDoneToday(v(rules)).items.map((x) => x.fields.subject_id).sort();
+  assert.deepEqual(ids([]), ['d1']);
+  assert.deepEqual(ids([{ rule_key: 'job.count_pups.exercise_all', value: 'on', effective_from: '2026-11-01' }]), ['d1', 'pup-1', 'pup-2', 'pup-3', 'pup-4']);
 });

@@ -271,6 +271,17 @@ var AdminView = (function () {
       var timesField = daily
         ? '<label>Times a day<input type="number" min="1" max="99" step="1" data-ck-times value="' + v.esc(timesNow) + '" placeholder="1"></label>'
         : '';
+      /* All done (job.all_done.<key>, dated): On unless the job needs input, then Off and fixed. Pups (job.count_pups.<key>):
+         litter puppies on site count for a dog job. Both save as dated rule rows with the rest of this row. */
+      var J = window.BLDJobCal, needs = J && J.needsInput ? J.needsInput(t, { fields: rows(v.T, 'BLD-check_field.csv'), today: today })
+        : ['note_required', 'asks_item', 'asks_amount'].some(function (k) { return flagOn(t[k]); }) || String(t.evidence || '').trim() === 'required';
+      var allOn = !needs && String(window.BLDDue ? window.BLDDue.ruleValue(rules, 'job.all_done.' + t.type_key, today) : '').trim().toLowerCase() !== 'off';
+      var allField = daily ? '<label>All done<select data-ck-all' + (needs ? ' disabled' : '') + ' data-ck-all-was="' + (allOn ? 'on' : 'off') + '">' + opt('on', allOn ? 'on' : 'off', 'On') + opt('off', allOn ? 'on' : 'off', 'Off') + '</select></label>' : '';
+      var pupJob = (t.target === 'none' || t.target === 'area') ? String(t.site_scope || '') === 'per_dog' : (t.target === 'dog' || t.target === 'either');
+      var pupsOn = pupJob && window.BLDDue && ['on', 'true', 'yes', '1'].indexOf(String(window.BLDDue.ruleValue(rules, 'job.count_pups.' + t.type_key, today)).trim().toLowerCase()) >= 0;
+      var yw = typeof spW === 'function' ? String(spW('young_word', 'young')) : 'young';   // the species word for its young, many
+      var young = /^young$/i.test(yw) ? 'Young' : yw.charAt(0).toUpperCase() + yw.slice(1).replace(/([^aeiou])y$/i, '$1ie') + 's';
+      var pupsField = pupJob ? '<label>' + v.esc(young) + '<select data-ck-pups data-ck-pups-was="' + (pupsOn ? 'on' : 'off') + '">' + opt('on', pupsOn ? 'on' : 'off', 'On') + opt('off', pupsOn ? 'on' : 'off', 'Off') + '</select></label>' : '';
       var bands = '';
       if (t.type_key === 'feeding' && window.BLDDue) {
         var saved = window.BLDDue.mealBands(window.BLDDue.ruleValue(rules, 'job.times_per_day.feeding.by_age', today));
@@ -286,7 +297,7 @@ var AdminView = (function () {
         + '<label>Record as<select data-ck-as>' + opt('logged', e.record_as, 'Logged') + opt('print', e.record_as, 'Print sheet only') + opt('both', e.record_as, 'Both') + '</select></label>'
         + '<label>How often, in days<input type="number" min="1" max="999" data-ck-days value="' + v.esc(e.every_days || '') + '" placeholder="' + (floor ? floor : 'as needed') + '"></label>'
         + '<label>How often, in words<input type="text" data-ck-freq value="' + v.esc(e.frequency || '') + '" maxlength="80"></label>'
-        + timesField + bands + scope + session + adults
+        + timesField + allField + pupsField + bands + scope + session + adults
         + '<label>From<input type="date" data-ck-from value="' + v.esc(today) + '"></label>'
         + '<label>To<input type="date" data-ck-to value="' + v.esc((s && s.to_date) || '') + '"></label>'
         + '<label>Why<input type="text" data-ck-source value="' + v.esc((s && s.source) || 'owner') + '" maxlength="200"></label>'
@@ -562,6 +573,10 @@ var AdminView = (function () {
     var daily = window.BLDDue && window.BLDDue.everyDays(choice.every_days) === 1;
     var built = window.BLDDue ? window.BLDDue.timesRules(key, daily ? field(box, '[data-ck-times]') : '', key === 'feeding' ? readBandRows(box) : []) : { error: '', rules: [] };
     if (built.error) { msg.textContent = built.error; return; }
+    [['[data-ck-all]', 'data-ck-all-was', 'job.all_done.'], ['[data-ck-pups]', 'data-ck-pups-was', 'job.count_pups.']].forEach(function (x) {   // only a change is a new row
+      var sel = box.querySelector(x[0]); if (!sel || sel.disabled || sel.value === sel.getAttribute(x[1])) return;
+      built.rules.push({ rule_key: x[2] + key, value: sel.value });
+    });
     var fields = { type_key: key, record_as: choice.record_as, every_days: choice.every_days, frequency: choice.frequency, session_row: choice.session_row, from_date: field(box, '[data-ck-from]') || v.today, source: field(box, '[data-ck-source]') || 'owner' };
     var to = field(box, '[data-ck-to]'); if (to) fields.to_date = to;
     var scope = box.querySelector('[data-ck-scope]'); if (scope && scope.value) fields.site_scope = scope.value;

@@ -383,3 +383,28 @@ asChecks('Check settings: Young dogs "Adults only" saves a new version of the jo
   // the row in force is the new one on that day: the select reads Adults only
   await page.evaluate(() => { go('admin', false); });
 });
+
+asChecks('Check settings: All done and Pups save as dated rule rows for the job, only when changed @regression', async ({ page }) => {
+  const url = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
+  const sent = [];
+  await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); } catch (e) {} }, url);
+  await page.route(url, (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    sent.push(b);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'row-test-' + sent.length } }) });
+  });
+  await open(page);
+  await tabClick(page, '#nav button[data-go="admin"]');
+  await page.locator('[data-adm-open="checks"]').click();
+  const feed = page.locator('[data-ck="feeding"]');
+  await expect(feed.locator('[data-ck-all]')).toHaveValue('on');
+  await expect(feed.locator('[data-ck-pups]')).toHaveValue('off');
+  await expect(page.locator('[data-ck="weekly_test"] [data-ck-all]')).toHaveCount(0);
+  await feed.locator('[data-ck-all]').selectOption('off');
+  await feed.locator('[data-ck-pups]').selectOption('on');
+  await feed.locator('[data-ck-save]').click();
+  await expect(feed.locator('[data-ck-msg]')).toHaveText('Saved.');
+  expect(sent.map((b) => b.table)).toEqual(['check_setting', 'breeding_rule', 'breeding_rule']);
+  expect(sent[1].fields).toMatchObject({ rule_key: 'job.all_done.feeding', value: 'off' });
+  expect(sent[2].fields).toMatchObject({ rule_key: 'job.count_pups.feeding', value: 'on' });
+});
