@@ -79,10 +79,10 @@
   }
 
   function removeFields(item, today) {
-    return { need_type: NN, target_table: item.table, target_id: item.id, from_date: today, source: 'Decide: record gap not needed' };
+    return { need_type: NN, target_table: item.table, target_id: item.id, from_date: today };
   }
   function undoFields(mark, today) {
-    return { need_type: UNDO, target_table: str(mark.target_table), target_id: str(mark.target_id), from_date: today, note_for_id: str(mark.id), source: 'Decide: undo not needed' };
+    return { need_type: UNDO, target_table: str(mark.target_table), target_id: str(mark.target_id), from_date: today, note_for_id: str(mark.id) };
   }
 
   function row(x, e, removed) {

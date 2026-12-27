@@ -71,8 +71,8 @@ test('Not needed: another kind of mark, an ended mark, or a mark for another rec
 
 test('the rows Remove and Undo save: a requirement add, never an archive; Undo names the mark it cancels @regression', () => {
   const it = { table: 'dispense', id: 'dsp-2' };
-  assert.deepEqual(G.removeFields(it, '2026-03-01'), { need_type: 'work.not_needed', target_table: 'dispense', target_id: 'dsp-2', from_date: '2026-03-01', source: 'Decide: record gap not needed' });
-  assert.deepEqual(G.undoFields(nn('req-1', 'dispense', 'dsp-2', '2026-03-01T10:00:00Z'), '2026-03-02'), { need_type: 'work.needed', target_table: 'dispense', target_id: 'dsp-2', from_date: '2026-03-02', note_for_id: 'req-1', source: 'Decide: undo not needed' });
+  assert.deepEqual(G.removeFields(it, '2026-03-01'), { need_type: 'work.not_needed', target_table: 'dispense', target_id: 'dsp-2', from_date: '2026-03-01' });
+  assert.deepEqual(G.undoFields(nn('req-1', 'dispense', 'dsp-2', '2026-03-01T10:00:00Z'), '2026-03-02'), { need_type: 'work.needed', target_table: 'dispense', target_id: 'dsp-2', from_date: '2026-03-02', note_for_id: 'req-1' });
 });
 
 test('html: each item named with Fill and Not needed (44px buttons, "select" words); marked ones fold away with Undo; nothing open says so @regression', () => {
