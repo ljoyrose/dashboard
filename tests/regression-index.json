@@ -3666,5 +3666,13 @@
  {
   "title": "Yearly print: opened before its code has loaded, it shows the usual wait card, then the page with a card under its heading @regression",
   "ref": 1664
+ },
+ {
+  "title": "a Drive file link inside the hub page opens the viewer over the page @regression",
+  "ref": 1575
+ },
+ {
+  "title": "modified clicks, links outside the page, links without a new tab, and a second quick click leave the link alone or keep one viewer @regression",
+  "ref": 1575
  }
 ]
