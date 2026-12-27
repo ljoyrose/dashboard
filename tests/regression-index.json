@@ -3678,5 +3678,9 @@
  {
   "title": "a job done n times a day is part done after one entry, including a past day, and Done today sends the next part @regression",
   "ref": 1694
+ },
+ {
+  "title": "a room job done twice a day: each Done is the next part, so the second press is a new row, not a repeat @regression",
+  "ref": 1694
  }
 ]
