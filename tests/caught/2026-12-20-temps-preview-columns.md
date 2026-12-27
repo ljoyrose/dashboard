@@ -1,1 +1,0 @@
-| 20 Dec 2026 | The temperatures import preview used generic What and Who or where columns, so min, max and room_empty could not be checked before Import | "Import missing records, Temperatures: readings go through the readings import" (tests/mocked/cdhub-gaps-import.spec.js) |

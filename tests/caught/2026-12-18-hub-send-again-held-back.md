@@ -1,1 +1,0 @@
-| 18 Dec 2026 | A job photo read only from this device by Send again was not put back on its held job, so the job picker did not show it (Bugbot, PR 1507) | "a photo read only from this device by Send again goes back on its held job" (tests/mocked/cdhub-send-again-photo.spec.js) |

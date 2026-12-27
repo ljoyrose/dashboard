@@ -1,1 +1,0 @@
-| 20 Dec 2026 | Import and export redesign: the Record type pickers were 24px tall on a device while the buttons beside them were 44px, so they were easy to miss | playwright test in tests/mocked/cdhub-gaps-import.spec.js: Import and export Record type pickers are 44px tall on a device @regression |

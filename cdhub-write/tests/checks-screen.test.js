@@ -138,8 +138,8 @@ test('checks screen: its published copy matches; the old checks page is retired 
 
 test('demo 2a: a save line says who and when from the reply, and never ticks a refusal', () => {
   const D = require('../../cdhub/staff/lib/done-state.js');
-  assert.equal(D.by({ ok: true, who: 'Sam', at: '2026-11-18T14:32:00Z' }), '✓ Sam, 14:32');
-  assert.equal(D.by({ ok: true, at: '2026-07-01T09:05:00Z' }), '✓ 10:05');
+  assert.equal(D.by({ ok: true, who: 'Sam', at: '2026-11-18T14:32:00Z' }), '✓ Sam, 2:32 PM');
+  assert.equal(D.by({ ok: true, at: '2026-07-01T09:05:00Z' }), '✓ 10:05 AM');
   assert.equal(D.by({ ok: false, who: 'Sam' }), '');
 });
 

@@ -1,1 +1,0 @@
-| 14 Dec 2026 | A host that sends no Last-Modified would give every page open a new build id and refetch every lazy part (slower) | "with no Last-Modified from the host, lazy parts keep their plain address" (tests/mocked/cdhub-lazy-load.spec.js) |

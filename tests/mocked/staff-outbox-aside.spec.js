@@ -22,7 +22,7 @@ test('on the staff page OK on a refused save keeps it aside with Undo, and Undo 
   await expect(line.locator('[data-outbox-refused="r-rf-1"]')).toContainText('Not saved');
   await line.getByRole('button', { name: 'OK' }).click();
   await expect(line.locator('[data-outbox-refused]')).toHaveCount(0);
-  await expect(line.locator('[data-outbox-aside="1"]')).toContainText('1 removed: kept aside on this phone, not sent.');
+  await expect(line.locator('[data-outbox-aside="1"]')).toContainText('1 removed: kept aside on this device, not sent.');
   const aside = await page.evaluate(() => JSON.parse(localStorage.getItem('bld.outbox.aside') || '[]'));
   expect(aside.map((x) => [x.id, x.asideFrom])).toEqual([['r-rf-1', 'refused']]);
   await line.locator('[data-outbox-undo]').click();

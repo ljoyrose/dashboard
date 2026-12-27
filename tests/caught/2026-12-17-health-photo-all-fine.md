@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A health check photo taken while a point was unticked was dropped without a word once every point was ticked back to normal | "health check: a photo taken then every point ticked back to normal is still sent" (tests/mocked/owner-health-photos.spec.js) |
