@@ -1,1 +1,0 @@
-| ref | "stock lists the batches of the medicines this dog has with what is left and use-by warnings; other stock is under Show all @regression @live" and "a dose from a batch past its use-by is refused; Batch received saves one row; Close batch saves No reason given when none is picked @regression @live" (tests/mocked/cdhub-meds-stock.spec.js) |

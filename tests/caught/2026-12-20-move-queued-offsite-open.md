@@ -1,1 +1,0 @@
-| 20 Dec 2026 | A queued Off-site left the room list open (a second tap sent it again) and a waiting line went on the next redraw | "a queued Off-site closes the list, and the waiting line" (tests/mocked/cdhub-move-safety.spec.js) |

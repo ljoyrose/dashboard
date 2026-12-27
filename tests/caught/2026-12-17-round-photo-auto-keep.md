@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A photo read for a Round reading was dropped unless Keep photo was tapped, while the line said Saved | "@regression a photo read for a reading is kept and linked with no Keep tap @live" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |

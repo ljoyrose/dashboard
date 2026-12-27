@@ -24,7 +24,7 @@ function envT(o = {}) {
   }
   // a puppy born 1 Oct 2026 in T3.1 since that day
   const s = env.file('BLD-subject.csv')[0];
-  s.content = s.content.replace(/\r\n$/, '') + `\r\nsub-test-p,${fx.TENANT},Test P,2026-10-01,Female,999000000000009\r\n`;
+  s.content = s.content.replace(/\r\n$/, '') + `\r\nsub-test-p,${fx.TENANT},Test P,2026-10-01,Female,900000000000989\r\n`;
   const occ = env.file('BLD-occupancy.csv')[0];
   occ.content = occ.content.replace(/\r\n$/, '') + `\r\nocc-p1,${fx.TENANT},sub-test-p,area-t3-1,,2026-10-01,,,\r\n`;
   return env;
@@ -90,6 +90,18 @@ test('the owner editing a reading judges it again, and the changed columns are i
   assert.equal(out.ok, true, JSON.stringify(out));
   assert.ok(out.result.changed.includes('compliant'), JSON.stringify(out.result));
   assert.deepEqual(cols(rows(env).filter((x) => x.id === saved.id)[0]), ['tb-adult', 'N', 'N', 'Y']);
+});
+
+test('an owner edit in place (owner page) judges the reading again, so the breach mark is never stale @regression', () => {
+  const env = envT({ props: { OWNER_EDIT_ENABLED: 'true' } });
+  const saved = add(env, { area_id: 'area-t2', min_c: '11.0', max_c: '14.2' });
+  assert.deepEqual(cols(saved), ['tb-adult', 'Y', 'Y', 'N']);
+  const out = env.ctx.sinkOwnerEdit_('area_reading', saved.id, { min_c: '9.0' }, 'owner@example.test');
+  assert.equal(out.status, 'edited');
+  assert.ok(out.changed.includes('compliant'), JSON.stringify(out));
+  assert.deepEqual(cols(rows(env).filter((x) => x.id === saved.id)[0]), ['tb-adult', 'N', 'N', 'Y']);
+  env.ctx.sinkOwnerEdit_('area_reading', saved.id, { min_c: '11.0' }, 'owner@example.test');
+  assert.deepEqual(cols(rows(env).filter((x) => x.id === saved.id)[0]), ['tb-adult', 'Y', 'Y', 'N'], 'put back in band: no longer a breach');
 });
 
 test('the script judges exactly as the staff page (temp-judge.js) on every combination', () => {

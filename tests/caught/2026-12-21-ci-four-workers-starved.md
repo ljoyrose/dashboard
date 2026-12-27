@@ -1,1 +1,0 @@
-| 21 Dec 2026 | With 4 tests at a time on the 4-processor runners, the fold check on Dogs failed both tries on the first publish run after #1555, so nothing was published | "browser test shards on CI run 2 tests at a time, the known-good setting @regression" (tests/mocked/ci-guards.spec.js) |

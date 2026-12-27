@@ -1,1 +1,0 @@
-| 18 Dec 2026 | A kept staff reading delivered as queued for approval had its photo linked before the row was in the records (Bugbot, PR 1499) | cdhub/staff/lib/test/photo-outbox.test.mjs: a kept reading delivered as queued for approval: its photo waits for that row and is not linked before it is in the records @regression |
