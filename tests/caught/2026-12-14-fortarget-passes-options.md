@@ -1,1 +1,0 @@
-| 14 Dec 2026 | A page that called forTarget without its options fell back to rooms not known, so isolation jobs could reappear on every card or room | "every forTarget call in the page code passes its options, so isolation rooms are known" (tests/mocked/cdhub-iso-job-iso-rooms.spec.js) |

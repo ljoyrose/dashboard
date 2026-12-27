@@ -266,7 +266,7 @@ test('a correction is a NEW row pointing at the old one, and waits for approval 
 
   env.email = 'owner@example.test';
   assert.equal(env.ctx.ui_decide(c.result.pending_id, 'approve', '').ok, true);
-  // owner 27 Nov 2026: once the correction is written, the reading it corrects is deleted; a copy is kept in the log
+  // once the correction is written, the reading it corrects is deleted; a copy is kept in the log
   const t2 = env.text('BLD-area_reading.csv');
   assert.equal(lines(t2).length, 2);
   assert.ok(!t2.includes(origLine));
@@ -683,7 +683,7 @@ test('bad requests are not understood, not crashed on', () => {
   assert.equal(post('x'.repeat(20001)).code, 'BAD_REQUEST');
   const okRes = post(JSON.stringify(req(env)));
   assert.equal(okRes.ok, true);
-  assert.equal(okRes.result.status, 'saved');   // temperature readings go straight in (the owner, 16 Oct)
+  assert.equal(okRes.result.status, 'saved');   // temperature readings go straight in
 });
 
 test('status check shows switches only: no codes, no ids, no data', () => {
@@ -911,7 +911,7 @@ test('a role sees only the columns the owner allowed: no tenant_id, no unlisted 
   r.result.rows.forEach((row) => assert.deepEqual(Object.keys(row), ['id', 'code', 'grouping', 'group_sort']));
   r = read(env, { table: 'subject' });
   assert.deepEqual(Array.from(r.result.fields), ['id', 'name', 'dob']);                      // chip_number (condition) and sex (redaction) stay hidden
-  assert.equal(JSON.stringify(r).includes('999000000000001'), false);
+  assert.equal(JSON.stringify(r).includes('900000000000991'), false);
   r = read(env, { table: 'occupancy' });
   assert.deepEqual(Array.from(r.result.fields), ['subject_id', 'area_id', 'off_site_kind', 'moved_in', 'classification']);   // not id, moved_out, classification_note
   assert.equal(JSON.stringify(r).includes('SLA label'), true);                               // classification is allowed, its text is returned
@@ -1108,7 +1108,7 @@ test('owner edit of an OLD row: an unchanged old period_start is not re-checked 
   assert.equal(e.ok, true);
   assert.deepEqual(Array.from(e.result.changed), ['mitigation_note']);
   assert.equal(rows(env, 'BLD-area_reading.csv')[0].period_start, ps);
-  // but a CHANGED date is checked: readings have no 7-day limit (the owner 11 Nov 2026), only how long records are kept
+  // but a CHANGED date is checked: readings have no 7-day limit, only how long records are kept
   const bad = env.ctx.ui_edit('area_reading', r.result.id, { period_start: '2019-01-01T00:00:00Z' });
   assert.match(bad.fields.period_start, /kept \(6 years\)/);
   assert.equal(env.ctx.ui_edit('area_reading', r.result.id, { period_start: '2026-01-01T00:00:00Z' }).ok, true);
@@ -1268,7 +1268,7 @@ test('the PROPOSED permission rows (docs) give staff exactly the daily-check lis
   assert.equal(read(env, { table: 'area_reading', code: env.codes.owner }).result.scope, 'all rows');
 });
 
-// 1.5.87 (the owner 17 Dec 2026: "save is done without a reason")
+// 1.5.87
 test('1.5.87: a temperature correction with no reason saves for the owner at once; staff still may not correct @regression', () => {
   const env = standardEnv({ props: { MODE_area_reading: 'direct' } });
   env.ctx.TABLES.area_reading.deleteOnCorrect = true;   // the delete path, behind its switch (off from 1.5.98)

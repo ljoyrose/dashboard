@@ -145,7 +145,7 @@ test('the starter file rows for a new install let a CSV be kept as proof; a file
   const starter = fs.readFileSync(path.join(__dirname, '..', 'docs', 'AA_2026-12-02_STARTER-breeding_rule-file-rows.csv'), 'utf8')
     .trim().split(/\r?\n/).slice(1).map((l) => l.replace('ten-REPLACE-ME', t) + ',');   // + to_date (blank)
   assert.match(starter.join('\n'), /text\/csv/);
-  const CSV = Buffer.from('Date,Microchip,Medicine\n01/12/2026,000000000000000,TEST ONLY\n').toString('base64');
+  const CSV = Buffer.from('Date,Microchip,Medicine\n01/12/2026,900000000000900,TEST ONLY\n').toString('base64');
   const e = env({}, starter);
   const ok = post(e, { kind: 'upload', name: 'import.csv', mime: 'text/csv', data_base64: CSV, taken_on: '2026-10-01' });
   assert.equal(ok.ok, true, JSON.stringify(ok));

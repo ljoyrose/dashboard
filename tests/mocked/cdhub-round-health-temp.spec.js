@@ -1,7 +1,7 @@
 // The round with both the per-dog Health check and the temperature gap. The two came in apart and met in one
 // block of hub CSS; this checks both stay: each dog line keeps its Health check, a due slot keeps "No reading yet", Compliance
 // keeps Check one dog…, Today keeps its open breaches line, and none of the new controls prints. Invented rows; pretend save script.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_round_both/exec';
@@ -43,6 +43,7 @@ test('the round keeps Health check on each dog line and No reading yet on a due 
 
   // Compliance: the per-dog picker opens and hides in print
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await compOpen(page, 'jobCals');   // its sections sit on Compliance tabs
   const card = page.locator('#jobCals [data-jcal="health_check_all"]');
   await card.getByRole('button', { name: 'Check one dog…' }).click();
   await expect(card.getByRole('combobox', { name: 'Dog to check' })).toBeVisible();

@@ -127,12 +127,12 @@ test('dog_details: owner only, behind its own switch; changes the header fields 
   e.addFile('BLD-coat_colour.csv', 'id,name\r\ncol-choc,Pretend Chocolate\r\n');
   e.addFile('BLD-microchip.csv', 'id,tenant_id,subject_id,chip_number,source\r\n');
   assert.equal(post(e, 'dog_details', { subject_id: 'sub-test-a', name: 'Test A2' }).code, 'NOT_ALLOWED');   // staff code
-  const r = post(e, 'dog_details', { subject_id: 'sub-test-a', name: 'Test A2', sex: 'Female', dob: '2021-02-03', coat_colour_id: 'col-choc', chip_number: '000 000 000 000 001' }, e.codes.owner);
+  const r = post(e, 'dog_details', { subject_id: 'sub-test-a', name: 'Test A2', sex: 'Female', dob: '2021-02-03', coat_colour_id: 'col-choc', chip_number: '900 000 000 000 901' }, e.codes.owner);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(r.result.changed, ['name', 'dob', 'coat_colour_id', 'chip_number']);
   assert.match(text(e, 'BLD-subject.csv'), /sub-test-a,[^,]*,Test A2,Female,2021-02-03,col-choc,entire/);
-  assert.match(text(e, 'BLD-microchip.csv'), /,sub-test-a,000000000000001,/);
-  assert.equal(post(e, 'dog_details', { subject_id: 'sub-test-a', chip_number: '000000000000002' }, e.codes.owner).ok, true);
+  assert.match(text(e, 'BLD-microchip.csv'), /,sub-test-a,900000000000901,/);
+  assert.equal(post(e, 'dog_details', { subject_id: 'sub-test-a', chip_number: '900000000000902' }, e.codes.owner).ok, true);
   assert.equal(text(e, 'BLD-microchip.csv').trim().split(/\r?\n/).length, 2);   // replaced, not a second row
   assert.equal(post(e, 'dog_details', { subject_id: 'sub-test-a', sex: 'X', coat_colour_id: 'col-none', chip_number: '12' }, e.codes.owner).code, 'INVALID');
   assert.equal(post(e, 'dog_details', { subject_id: 'sub-test-a', name: 'Test A2' }, e.codes.owner).code, 'NOTHING_CHANGED');
@@ -162,7 +162,7 @@ test('subject_create: owner only, behind its own switch; one dog row, one Active
   assert.equal(post(off, 'subject_create', { name: 'New One', sex: 'Female', species: 'dog', kind: 'Adult' }, off.codes.owner).code, 'TABLE_OFF');
   const e = createEnv();
   assert.equal(post(e, 'subject_create', { name: 'New One', sex: 'Female', species: 'dog', kind: 'Adult' }).code, 'NOT_ALLOWED');   // staff code
-  const r = post(e, 'subject_create', { name: 'New One', sex: 'female', species: 'Dog', kind: 'adult', breed: 'Pretend Breed', coat_colour_id: 'col-choc', chip_number: '000 000 000 000 009', host: 'Breed Better' }, e.codes.owner);
+  const r = post(e, 'subject_create', { name: 'New One', sex: 'female', species: 'Dog', kind: 'adult', breed: 'Pretend Breed', coat_colour_id: 'col-choc', chip_number: '900 000 000 000 909', host: 'Breed Better' }, e.codes.owner);
   assert.equal(r.ok, true, JSON.stringify(r));
   // Q4 (15 Nov 2026): a new dog's id is sub- and random letters, never built from its name
   assert.equal(r.result.status, 'saved');
@@ -173,7 +173,7 @@ test('subject_create: owner only, behind its own switch; one dog row, one Active
   assert.ok(row.startsWith(id + ','));
   assert.match(row, /^sub-[a-z2-9]{8},[^,]+,New One,Female,,,,Adult,entire,"?added in Breed Better by OWNER, \d{4}-\d{2}-\d{2}"?,Dog,Pretend Breed,col-choc,,,,$/);
   assert.match(text(e, 'BLD-subject_status.csv'), new RegExp(',' + id + ',Active,')); assert.match(text(e, 'BLD-subject_status.csv'), /,Active,\d{4}-\d{2}-\d{2},,/);
-  assert.ok(text(e, 'BLD-microchip.csv').includes(',' + id + ',000000000000009,'));
+  assert.ok(text(e, 'BLD-microchip.csv').includes(',' + id + ',900000000000909,'));
   // the same name with no date of birth is the same dog again; a second New One with a dob gets its own id
   assert.equal(post(e, 'subject_create', { name: 'new one', sex: 'Female', species: 'dog', kind: 'Adult' }, e.codes.owner).code, 'DUPLICATE');
   const r2 = post(e, 'subject_create', { name: 'New One', sex: 'Male', species: 'dog', kind: 'Adult', dob: '2024-02-02' }, e.codes.owner);
@@ -182,8 +182,8 @@ test('subject_create: owner only, behind its own switch; one dog row, one Active
   // with no host sent, the dog row names the app, not an old product name; the chip row's source does too
   const row2 = text(e, 'BLD-subject.csv').trim().split(/\r?\n/).find((l) => l.startsWith(r2.result.id + ','));
   assert.match(row2, /,"?added in App by OWNER, \d{4}-\d{2}-\d{2}"?,/);
-  assert.match(text(e, 'BLD-microchip.csv'), /,000000000000009,"?App, /);
-  assert.equal(post(e, 'subject_create', { name: 'Other', sex: 'Male', species: 'dog', kind: 'Adult', chip_number: '000000000000009' }, e.codes.owner).code, 'DUPLICATE');
+  assert.match(text(e, 'BLD-microchip.csv'), /,900000000000909,"?App, /);
+  assert.equal(post(e, 'subject_create', { name: 'Other', sex: 'Male', species: 'dog', kind: 'Adult', chip_number: '900000000000909' }, e.codes.owner).code, 'DUPLICATE');
 });
 
 test('subject_create: sex, kind, species and every id come from rows; a pup needs a date of birth', () => {
@@ -294,4 +294,17 @@ test('no script file saves the old app name as a source tag or names the owner',
   // public repo: the owner's first name is kept out of the code and this test (built from char codes, whole word, any case)
   const owner = new RegExp('\\b' + String.fromCharCode(76, 105, 115, 97) + '\\b', 'i');
   assert.deepEqual(files.filter(([, s]) => owner.test(s)).map(([f]) => f), []);
+});
+
+test('@regression subject_link_end: who ended the link, when and why are logged in the approvals log', () => {
+  const e = linkEnv();
+  const id = post(e, 'subject_link', { subject_id: 'sub-test-a', other_subject_id: 'sub-test-b', kind: 'bff', from_date: '2026-11-01' }, e.codes.owner).result.id;
+  const end = post(e, 'subject_link_end', { id, to_date: '2026-11-04', reason: 'Moved apart' }, e.codes.owner);
+  assert.equal(end.ok, true, JSON.stringify(end));
+  assert.equal(end.result.logged, true);
+  const [h, ...r] = e.ctx.csvParse_(e.file('BLD-_pending.csv')[0].content).filter((x) => !(x.length === 1 && x[0] === ''));
+  const ev = r.map((v) => Object.fromEntries(h.map((k, i) => [k, v[i] || '']))).filter((x) => x.event === 'ended');
+  assert.deepEqual(ev.map((x) => [x.kind, x.row_id, x.note]), [['subject_link', id, 'Moved apart']]);
+  assert.ok(ev[0].by && ev[0].at);
+  assert.equal(post(e, 'subject_link_end', { id, reason: '=SUM(A1)' }, e.codes.owner).ok, false);   // a reason is checked like any text
 });

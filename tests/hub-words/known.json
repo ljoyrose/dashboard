@@ -88,6 +88,14 @@
    "Room cards · dog cards · litter cards · set-up QRs. Needs an owner code on this device.",
    "Rooms · dogs · litters"
   ],
+  "cdhub/buyers-page.js": [
+   "Breeder type",
+   "Getting a dog there",
+   "bodies are dead but still linked from breeder sites",
+   "breeders listed directory",
+   "kennel A to Z",
+   "kennel country MDBA type"
+  ],
   "cdhub/check-rules.js": [
    "One line for the round is only for Present, Health check: all dogs, and Exercise and play: all dogs."
   ],
@@ -97,6 +105,9 @@
    "Choose the dog.",
    "Dog",
    "Scan the litter card."
+  ],
+  "cdhub/compliance-page.js": [
+   "\" data-dog-link>"
   ],
   "cdhub/enquiries-view.js": [
    "Litter",
@@ -135,7 +146,6 @@
   ],
   "cdhub/index.html": [
    "\" data-ckr-dog>",
-   "\" data-dog-link>",
    "\" data-litter-open>",
    "\" data-meds-dog>",
    "\" data-whelp-dog>",
@@ -146,13 +156,9 @@
    "All dogs",
    "Bitch",
    "Bitches",
-   "Breeder type",
    "Breeding bitches in law",
    "Check this dog",
-   "Choose a dog",
-   "Choose a dog first.",
    "Date Dog Medicine Dose Route",
-   "Dog",
    "Dog not found.",
    "Dog not on site",
    "Dog recovered, vet agreed",
@@ -164,7 +170,6 @@
    "Every dog is already marked for today.",
    "Every dog still here has a sex recorded",
    "Find a dog",
-   "Getting a dog there",
    "In whelp",
    "Kennel cough (Bordetella)",
    "Kennel staff",
@@ -173,7 +178,6 @@
    "Litter not on the list",
    "Litter of",
    "Litters",
-   "Map of the breeder tables: subject is the spine with",
    "No batches of this dog’s medicines on the stock list.",
    "None linked yet. Use Add pup below.",
    "Not given: dog refused",
@@ -193,12 +197,9 @@
    "This dog has no room yet. Place it first. Nothing was sent.",
    "To move a dog, add them to the cabin they moved to.",
    "Type what it is, e.g. Dog breeding licence.",
-   "What happens to a dog",
    "Whole litter",
    "\\u2014 puppies: bed spot not recorded",
    "\\u2713 Kept with the dog. It shows in the list after the next refresh.",
-   "bodies are dead but still linked from breeder sites",
-   "breeders listed directory",
    "breeding bitch",
    "breeding bitches",
    "breeding bitches in law",
@@ -210,8 +211,6 @@
    "here carry no sex A blank sex drops a dog out of the breeding-bitch count silently.",
    "in whelp",
    "in whelp Day",
-   "kennel A to Z",
-   "kennel country MDBA type",
    "large+pups",
    "litter",
    "litter count",
@@ -246,6 +245,10 @@
   ],
   "cdhub/meds-import.js": [
    "dog name"
+  ],
+  "cdhub/shape-page.js": [
+   "Map of the breeder tables: subject is the spine with",
+   "What happens to a dog"
   ],
   "cdhub/sop-records.js": [
    "Dog Intake",
@@ -318,97 +321,17 @@
    "List the isolation rooms this tap must never cover, separated by |, or type none."
   ],
   "cdhub/admin.js": [
-   "Done: their phone remembers it",
-   "Give it to them, then Set up a phone",
    "How one tap is stored",
-   "Lost phone / code",
-   "New phone: Set up a phone",
-   "Phone set-up",
-   "Phone set-up QR",
-   "Phones",
-   "Set up a phone",
-   "Staff phone",
-   "That phone is wiped on its next use",
-   "The owner deployment of the save script (it runs as you, only you can open it). Kept on this phone only.",
-   "This phone",
    "hidden · tap a name or a mark"
   ],
   "cdhub/checks/index.html": [
    "Daily checks are now on Jobs: one card per job, tap to tick it done."
   ],
-  "cdhub/health-check-ui.js": [
-   "The photo could not be kept on this phone; add it again once it is saved.",
-   "Waiting on this phone: it is sent when there is signal."
-  ],
-  "cdhub/index.html": [
-   "(keep this page open: the phone could not store it)",
-   ", and it is too big to keep on this phone, so nothing will be sent later. Try again.",
-   ". Kept on this phone.",
-   "Already kept on this phone and sending: nothing new to send.",
-   "Hold the phone a little further back.",
-   "Hold the phone straight on to the display.",
-   "Kept on this phone.",
-   "Kept on this phone: do not type again.",
-   "Not saved: the phone closed this page while the camera or photo picker was open, so the photo did not arrive. Try Upload and pick the photo, or set the camera to a lower resolution.",
-   "Not sent yet: sign in again (or enter your code). Kept on this phone: do not type it again.",
-   "Photo waiting to send. It is kept on this phone and sent when there is signal.",
-   "Tap present or not here to amend today",
-   "The save address is already on this phone: type your staff code and tap Use these.",
-   "held on this phone, not sent. Press Send now when ready.",
-   "kept on this phone:"
-  ],
   "cdhub/jobs-view.js": [
    "whole-site tap"
   ],
-  "cdhub/meds-import-ui.js": [
-   "Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this phone and send when it\\'s back.",
-   "on this phone (they send when the signal is back)"
-  ],
-  "cdhub/staff/lib/bld-save.js": [
-   "No answer yet. It is kept on this phone and sent again by itself, so do not type it again.",
-   "No answer, and this is too big to keep on the phone, so it was not saved. Try again when there is signal.",
-   "Not sent yet: saving is not on right now. Kept on this phone and sent by itself when it is, so do not type it again.",
-   "Not sent yet: sign in again (or enter your code). It is kept on this phone and goes by itself once you do, so do not type it again.",
-   "Sign in again, then send this again: it is too big to keep on the phone."
-  ],
-  "cdhub/staff/lib/evidence-photo.js": [
-   "This phone cannot use the camera here. Use Choose photo or PDF."
-  ],
-  "cdhub/staff/lib/outbox-line.js": [
-   "Kept on this phone: do not type again.",
-   "removed: kept aside on this phone, not sent."
-  ],
   "cdhub/staff/lib/screens.js": [
    "Tap Moved for any"
-  ],
-  "cdhub/staff/modules/jobs/module.js": [
-   "Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.",
-   "Kept on this phone",
-   "kept on this phone. They send by themselves."
-  ],
-  "cdhub/staff/modules/jobs/photos.js": [
-   "kept on this phone:"
-  ],
-  "cdhub/staff/modules/temperature/module.js": [
-   "This phone cannot use the camera here. Type the numbers."
-  ],
-  "cdhub/staff/shell.js": [
-   "Phone",
-   "Phone lost? Tell the owner.",
-   "Remove my code from this phone",
-   "Set up this phone",
-   "Signed in, but the save address was not found. Open CD Hub once on this phone, then come back.",
-   "That looks like a staff code. This box needs the set-up link first: scan the Phone set-up QR (CD Hub, Admin, Tools, Print). Owners: use the Google button above.",
-   "This phone",
-   "This phone is not set up. Ask the hub owner for the set-up QR and scan it.",
-   "Type your own staff code. You only do this once on this phone."
-  ],
-  "cdhub/staff/vault/vault.js": [
-   "Open this on a phone or computer set up with your code. Set up this device"
-  ],
-  "cdhub/visits.js": [
-   "Phones set up: coming. Only you see this page. Back",
-   "Set up phones"
   ]
  },
  "inhouse": {
@@ -450,8 +373,8 @@
   ],
   "cdhub/staff/shell.js": [
    "Signed in with your Google account, the same as CD Hub. Signing out of CD Hub signs out here too.",
-   "Signed in, but the save address was not found. Open CD Hub once on this phone, then come back.",
-   "That looks like a staff code. This box needs the set-up link first: scan the Phone set-up QR (CD Hub, Admin, Tools, Print). Owners: use the Google button above."
+   "Signed in, but the save address was not found. Open CD Hub once on this device, then come back.",
+   "That looks like a staff code. This box needs the set-up link first: scan the Device set-up QR (CD Hub, Admin, Tools, Print). Owners: use the Google button above."
   ]
  }
 }
