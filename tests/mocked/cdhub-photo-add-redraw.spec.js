@@ -41,9 +41,7 @@ async function setUp(page, guard, dog = 'sub-p1', pending = null) {
 }
 
 for (const where of ['Photos', 'card picture']) {
-  test(`a new photo still saves when the cards are redrawn while the picker is open (${where}) @regression @live`, async ({ page, guard, allowedConsole }) => {
-    // at 390 px Chrome may log that it suppressed the picker window (under 400x300); the test sets the file on the input itself
-    allowedConsole.push(/File chooser dialog was suppressed because the top-level window size is smaller than the minimum required size/);
+  test(`a new photo still saves when the cards are redrawn while the picker is open (${where}) @regression @live`, async ({ page, guard }) => {
     const dog = where === 'Photos' ? 'sub-p2' : 'sub-p1';   // a pup with no photo has no Photos section yet
     const sent = await setUp(page, guard, dog);
     const card = page.locator(`.dc[data-dog="${dog}"]`);
