@@ -78,3 +78,10 @@ test('the status file is append only on every path: record edit, archive and del
   assert.equal(codeOf(env, () => env.ctx.store_deleteRowById_('BLD-subject_status.csv', COLS, 'sst-1', 'ten-test')), 'FILE_NOT_ALLOWED');
   assert.equal(JSON.stringify(env.rows('BLD-subject_status.csv')), before);
 });
+
+test('@regression an owner status row is written at once even when MODE_subject_status says pending', () => {
+  const env = world({ TABLE_ON_subject_status: 'true', MODE_subject_status: 'pending' });
+  const r = owner(env, { subject_id: 'sub-a', state: 'Sold', from_date: '2026-12-03' });
+  assert.equal(r.ok && r.result.status, 'saved', JSON.stringify(r));
+  assert.equal(rows(env).at(-1).state, 'Sold');
+});
