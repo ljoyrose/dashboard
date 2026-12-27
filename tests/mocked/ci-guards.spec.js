@@ -8,7 +8,7 @@ const { execFileSync } = require('child_process');
 const { test, expect } = require('@playwright/test');
 const { evaluate, REQUIRED_JOB, PRIVACY_JOB } = require('../support/check-protection');
 const { BREAKS } = require('../teeth/breaks');
-const Caught = require('../support/caught');
+const RegIndex = require('../support/regression-index');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
@@ -28,41 +28,30 @@ const SAME_SUITE = new RegExp(SHARD_CMD.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 const matrixRows = (wf) => (wf.match(/- \{ lane: \w+, shard: \d+, of: \d+, projects: '[^']+' \}/g) || []).join('\n');
 
 test.describe('Learning loop is mechanical @ci-guard', () => {
-  // 29 Nov 2026: a spec that sets allowedConsole to a plain array AND pushes to it shares one array across its tests;
-  // the second test then got a single pattern and crashed (staff-temps-speed, only when two tests shared a worker).
+  // A spec that sets allowedConsole to a plain array AND pushes to it shares one array across its tests.
   test('no spec both sets allowedConsole to a shared array and pushes to it @regression', () => {
     const bad = specFiles().filter((f) => { const t = read(f); return /test\.use\(\{\s*allowedConsole:\s*\[/.test(t) && /allowedConsole\.push\(/.test(t); });
     expect(bad).toEqual([]);
   });
-  const caught = () => Caught.allRows(REPO);   // the legacy TESTS.md table plus one row per file in tests/caught/ (29 Nov 2026)
+  const specs = () => specFiles().map((f) => ({ file: f, text: read(f) }));
 
-  test('every test named in "Caught after merge" really exists', () => {
-    const specs = allSpecText();
-    const missing = [];
-    caught().forEach((row) => {
-      const lastCell = row.split('|').map((c) => c.trim()).filter(Boolean).pop() || '';
-      [...lastCell.matchAll(/"([^"]{12,})"/g)].map((m) => m[1].replace(/…|\.\.\.$/g, '').trim()).forEach((frag) => {
-        if (!specs.includes(frag)) missing.push(`A "Caught after merge" entry (TESTS.md or tests/caught/) names a test starting "${frag}" but no test has that name (renamed or deleted?)`);
-      });
-    });
-    expect(caught().length, 'the table should have rows').toBeGreaterThan(0);
-    expect(missing).toEqual([]);
+  test('every @regression test is in tests/regression-index.json', () => {
+    expect(RegIndex.unlisted(RegIndex.load(REPO), specs())).toEqual([]);
   });
 
-  test('every @regression test is listed in "Caught after merge"', () => {
-    const specs = specFiles().map((f) => ({ file: f, text: read(f) }));
-    expect(Caught.unlisted(caught(), specs)).toEqual([]);
+  test('every tests/regression-index.json entry names a real @regression test', () => {
+    const index = RegIndex.load(REPO);
+    expect(index.length, 'the index should have entries').toBeGreaterThan(0);
+    expect(RegIndex.stale(index, specs())).toEqual([]);
   });
 
-  // 29 Nov 2026: one entry per file, so two pull requests never add a row at the same place in TESTS.md.
-  test('each "Caught after merge" entry is its own file in tests/caught/ with one row, and the guard reads that folder', () => {
-    expect(Caught.badEntries(Caught.entryFiles(REPO))).toEqual([]);
-    expect(Caught.badEntries([{ name: '2026-11-29-two.md', rows: ['| a | b | "c" |', '| d | e | "f" |'] }, { name: 'Notes.md', rows: ['| a | b | "c" |'] }]).length).toBe(2);
-    const spec = [{ file: 'tests/mocked/x.spec.js', text: "  test('a pretend bug that came back once @regression', async () => {" }];
-    expect(Caught.unlisted([], spec)).toHaveLength(1);   // no entry: the guard fails
-    expect(Caught.unlisted(['| 29 Nov 2026 | pretend | "a pretend bug that came back once @regression" |'], spec)).toEqual([]);   // an entry file row: it passes
-    const md = read('TESTS.md');
-    expect(md).toContain('tests/caught/');
+  test('tests/regression-index.json entries are a title and a ref only, and the checks catch a gap', () => {
+    expect(RegIndex.badEntries(RegIndex.load(REPO))).toEqual([]);
+    expect(RegIndex.badEntries([{ title: 'a', ref: 1, note: 'x' }, { title: 'b', ref: 0 }, { title: 'c', ref: 2 }, { title: 'c', ref: 3 }])).toHaveLength(3);
+    const spec = [{ file: 'tests/mocked/x.spec.js', text: "  test('a pretend check @regression', async () => {" }];
+    expect(RegIndex.unlisted([], spec)).toHaveLength(1);
+    expect(RegIndex.unlisted([{ title: 'a pretend check @regression', ref: 1 }], spec)).toEqual([]);
+    expect(RegIndex.stale([{ title: 'gone @regression', ref: 1 }], spec)).toHaveLength(1);
   });
 
   // PR text is public: title and description are each exactly "ref <PR number>"; the regression checklist lives in

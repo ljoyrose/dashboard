@@ -24,7 +24,7 @@ function envT(o = {}) {
   }
   // a puppy born 1 Oct 2026 in T3.1 since that day
   const s = env.file('BLD-subject.csv')[0];
-  s.content = s.content.replace(/\r\n$/, '') + `\r\nsub-test-p,${fx.TENANT},Test P,2026-10-01,Female,999000000000009\r\n`;
+  s.content = s.content.replace(/\r\n$/, '') + `\r\nsub-test-p,${fx.TENANT},Test P,2026-10-01,Female,900000000000989\r\n`;
   const occ = env.file('BLD-occupancy.csv')[0];
   occ.content = occ.content.replace(/\r\n$/, '') + `\r\nocc-p1,${fx.TENANT},sub-test-p,area-t3-1,,2026-10-01,,,\r\n`;
   return env;

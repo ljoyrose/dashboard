@@ -1,1 +1,0 @@
-| 12 Dec 2026 | Signing out cleared the records but left the dog photos' pictures in memory, readable at their addresses | "signed out (${how}): the dog photos leave memory too, and their picture addresses stop working" (tests/mocked/owner-main-photo-redraw.spec.js) |

@@ -87,7 +87,7 @@ test('Board jobs site screen lists a dog job done every few days with its due do
   ]);
   expect(sent.some((b) => b.action === 'add_site')).toBe(false);
   await expect(card.locator('[data-due-count]')).toHaveText('All done');
-  await expect(card.locator('[data-due-item="dog-b"] [data-due-state]')).toHaveText(/^Saved \d\d:\d\d$/);
+  await expect(card.locator('[data-due-item="dog-b"] [data-due-state]')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);
   await expect(card.getByRole('button', { name: 'Done: 0 dogs' })).toBeDisabled();
 });
 

@@ -1,7 +1,7 @@
 // The Round never shows a number that was not saved (the owner 17 Dec 2026, room H5): "19" typed on the way to "19.3"
 // was saved as 19.0, then the box showed 19.3 under "Saved". Now a whole number is not saved (1 decimal place, as the
 // thermometer shows), and once a reading is saved its boxes show the saved numbers; a typed change is put back and the
-// line says it was not saved. Invented rooms; pretend save script.
+// line says it was not used. Invented rooms; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
 
@@ -40,7 +40,7 @@ test('after a save, a box typed over shows the saved number again and says Not s
   await expect.poll(() => sent.length).toBe(1);
   await max.fill('19.3'); await max.blur();
   await expect(max).toHaveValue('19.0');   // the box shows what is saved
-  await expect(msg).toContainText('Not saved: 19.3.');
+  await expect(msg).toContainText('19.3 not used. Saved:');
   expect(sent).toHaveLength(1);
 });
 
@@ -52,13 +52,13 @@ test('a saved box blurred unchanged stays quiet, a cleared box gets its number b
     go('round', false);
   });
   await min.focus(); await min.blur();
-  await expect(msg).not.toContainText('Not saved');   // "11" as saved: nothing changed
+  await expect(msg).not.toContainText('not used');   // "11" as saved: nothing changed
   await min.fill(''); await min.blur();
   await expect(min).toHaveValue('11');   // cleared: the saved number comes back
-  await expect(msg).toContainText('Not saved: blank.');
+  await expect(msg).toContainText('blank not used. Saved:');
   await max.fill('0.0'); await max.blur();
   await expect(max).toHaveValue('');   // a blank saved side is not 0.0
-  await expect(msg).toContainText('Not saved: 0.0.');
+  await expect(msg).toContainText('0.0 not used. Saved:');
   expect(sent).toEqual([]);
 });
 
@@ -92,8 +92,8 @@ test('after Not saved, leaving the box unchanged later goes back to the saved li
   await max.fill('19.0'); await max.blur();
   await expect.poll(() => sent.length).toBe(1);
   await max.fill('19.3'); await max.blur();
-  await expect(msg).toContainText('Not saved: 19.3.');
+  await expect(msg).toContainText('19.3 not used. Saved:');
   await page.waitForTimeout(50);
   await max.focus(); await max.blur();   // nothing typed this time
-  await expect(msg).not.toContainText('Not saved');
+  await expect(msg).not.toContainText('not used');
 });
