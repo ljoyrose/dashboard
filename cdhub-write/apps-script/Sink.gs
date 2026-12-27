@@ -73,12 +73,10 @@ function sinkTooLong_(rid) {
 }
 
 function tableOn_(spec) { return prop_(BLD.PROP.TABLE_ON_PREFIX + spec.key) === 'true'; }
-/** The owner's Collected leaving (15 Dec 2026): she records one dog as sold with the licence label Collected.
- *  That row is written at once. A staff move off site, and any leaving row without that label, still waits. */
-function ownerCollectedLeave_(spec, req, who) {
-  if (!who || who.role !== 'OWNER' || !spec || spec.key !== 'occupancy_out' || !req || !req.fields) return false;
-  var f = req.fields;
-  return String(f.off_site_kind || '').toLowerCase() === 'sold' && /^collected$/i.test(String(f.classification || '').trim());
+/** An OWNER presence change is written at once: a leaving row (occupancy_out, any off_site_kind) or a status row
+ *  (subject_status), whatever MODE_<table> says. A staff leaving still waits. */
+function ownerLeaveDirect_(spec, req, who) {
+  return !!(who && who.role === 'OWNER' && spec && (spec.key === 'occupancy_out' || spec.key === 'subject_status') && req && req.fields);
 }
 /** Collected status for one dog, owner only. Allowed even when TABLE_ON_subject_status is off, so recording a
  *  leaving does not wait on the wider status switch. Every other status word still needs that switch. */
@@ -216,7 +214,8 @@ function dupDay_(v) {
 /** Is key k the same on both rows? Text compared exactly; a column the table writes as a real date (sheetTypes datetime,
  *  area_reading only) compared as the same instant, so 08:00:00+00:00 read back from a date cell equals what was sent. */
 function dupSame_(spec, k, a, b) {
-  var x = a[k] || '', y = b[k] || '';
+  var x = a[k] || '', y = b[k] || '', fold = spec.dupFold && spec.dupFold[k];
+  if (fold) { x = fold(String(x)); y = fold(String(y)); }   // a column where only some values tell two rows apart
   if (x === y) return true;
   if (!(spec.sheetTypes && spec.sheetTypes[k] === 'datetime') || !x || !y) return false;
   var tx = Date.parse(x), ty = Date.parse(y);
@@ -1023,7 +1022,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
   var pendingRead = null, pendState = {};
   // 29 Nov 2026 (owner): an OWNER correction saves at once. Script property OWNER_CORRECT_DIRECT = false sends it to approval again.
   var ownerDirect = req.action === 'correct' && !!spec.ownerCorrectDirect && who.role === 'OWNER' && String(prop_('OWNER_CORRECT_DIRECT') || '').toLowerCase() !== 'false';
-  var ownerLeave = ownerCollectedLeave_(spec, req, who);
+  var ownerLeave = req.action !== 'correct' && ownerLeaveDirect_(spec, req, who);
   var needPending = (req.action === 'correct' && !ownerDirect) || (!ownerLeave && (spec.alwaysPending || modeFor_(spec) !== 'direct'));
   if (needPending) { pendingRead = loadPending_(); pendState = pendingState_(pendingRead.records); }
   timing_('approvals_queue', Date.now() - tPend);
