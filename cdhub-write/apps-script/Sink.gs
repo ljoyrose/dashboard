@@ -214,7 +214,8 @@ function dupDay_(v) {
 /** Is key k the same on both rows? Text compared exactly; a column the table writes as a real date (sheetTypes datetime,
  *  area_reading only) compared as the same instant, so 08:00:00+00:00 read back from a date cell equals what was sent. */
 function dupSame_(spec, k, a, b) {
-  var x = a[k] || '', y = b[k] || '';
+  var x = a[k] || '', y = b[k] || '', fold = spec.dupFold && spec.dupFold[k];
+  if (fold) { x = fold(String(x)); y = fold(String(y)); }   // a column where only some values tell two rows apart
   if (x === y) return true;
   if (!(spec.sheetTypes && spec.sheetTypes[k] === 'datetime') || !x || !y) return false;
   var tx = Date.parse(x), ty = Date.parse(y);
