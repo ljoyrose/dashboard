@@ -231,7 +231,7 @@
   function reportHtml(sel, fl, nm, imgs, forPack, now) {
     var c = ctx(), oneDog = S.scope === 'dog' && S.dog, dogN = oneDog ? dogName(S.dog) : '', chip = oneDog ? chipOf(S.dog, sel.doses[0] && sel.doses[0].chip) : '';
     var n = sel.counts, given = (n.given || 0) + (n.imported || 0), made = now || new Date();
-    var madeAt = S.E.londonDay(made) ? dmy(S.E.londonDay(made)) + ' ' + new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(made) : '';
+    var madeAt = S.E.londonDay(made) ? dmy(S.E.londonDay(made)) + ' ' + new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(made) : '';
     var attRef = {}; fl.atts.forEach(function (x, i) { (attRef[x.for + x.id] = attRef[x.for + x.id] || []).push('A' + (i + 1)); });
     var drive = function (f) { return f.drive_file_id ? 'https://drive.google.com/file/d/' + encodeURIComponent(f.drive_file_id) + '/view' : (/^https:\/\//.test(f.url) ? f.url : ''); };
     var tile = function (num, word) { return '<div class="tile"><b>' + num + '</b><span>' + esc(word) + '</span></div>'; };

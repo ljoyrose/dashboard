@@ -61,7 +61,7 @@ function dietSaved(dogId,row,note){
  var old=art.querySelector('[data-k="diet"]'), line=dietCardLine(d), coat=art.querySelector('.dc-info [data-k="colour"]'), after=coat&&(coat.closest('.dc-info .meta')||coat);
  if(old) old.outerHTML=line||''; else if(line&&after) after.insertAdjacentHTML('afterend',line);
  var f=art.querySelector('form.diet-form'); if(f){ f.outerHTML=dietForm(d); f=art.querySelector('form.diet-form'); }
- var m=f&&f.querySelector('[data-diet-msg]'); if(m) showSave(m,note+' '+hhmmNow());
+ var m=f&&f.querySelector('[data-diet-msg]'); if(m) showSave(m,note+' '+clockNow());
 }
 document.addEventListener('submit',async function(e){
  var f=e.target; if(!f.matches||!f.matches('form.diet-form')) return; e.preventDefault();

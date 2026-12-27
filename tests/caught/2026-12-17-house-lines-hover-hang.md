@@ -1,1 +1,0 @@
-| 17 Dec 2026 | house-lines ran CD Hub to its 8-minute limit when the page re-made a hovered control (the fold buttons, a late redraw), because every later wait waited for the gone element | "hover check: a control re-made just after its hover is read again, inside the time budget" (tests/mocked/hover-read.spec.js) |

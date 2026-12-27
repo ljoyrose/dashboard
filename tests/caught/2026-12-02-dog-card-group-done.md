@@ -1,1 +1,0 @@
-| 2 Dec 2026 | Done on the dog card could not be tested inside a folded group | "Done in a group sends one check_log add; the group stays as the person left it" (tests/mocked/cdhub-dog-card-job-groups.spec.js) |
