@@ -39,9 +39,42 @@
    * Is room `areaId` empty all day on `day`? A BLD-requirement row with need_type room.empty (target_table area), dated
    * like every need row ("mark h2 (iso) as empty since 01/01/25 ... temps can stay in records just
    * hide them"). No such row = not marked empty. Not the same as room.no_dogs: a corridor takes no dogs but its
-   * temperatures still show.
+   * temperatures still show. The newest row decides (BLDNeeds.latestSays), so a later copy with a to_date ends an open one.
+   * With occRows given, a day any subject is placed there is never empty.
    */
-  function emptyOn(areaId, day, reqRows) { return !!areaId && N.coversDay(reqRows, 'room.empty', 'area', areaId, day || N.today(), { absentIs: false }); }
+  function emptyOn(areaId, day, reqRows, occRows) {
+    day = day || N.today();
+    if (!areaId || !N.latestSays || !N.latestSays(reqRows, 'room.empty', 'area', areaId, day)) return false;
+    return !(occRows && occupied(occRows, areaId, day));
+  }
+  /** True when the occupancy rows put any subject in room `areaId` on `day` (only subjects ever placed there are checked). */
+  function occupied(rows, areaId, day) {
+    var seen = {};
+    return (rows || []).some(function (r) {
+      if (!r || r.area_id !== areaId || !r.subject_id || seen[r.subject_id]) return false;
+      seen[r.subject_id] = 1;
+      var on = rowOn(rows, r.subject_id, day);
+      return !!on && on.area_id === areaId;
+    });
+  }
+  /**
+   * The last empty day of room `areaId` before `day`, when it was marked empty and no longer is: the to_date of the row in
+   * force, or the day before the first subject placed there after its from_date. '' when it is still empty or never was.
+   */
+  function emptyEnded(areaId, day, reqRows, occRows) {
+    day = String(day || N.today()).slice(0, 10);
+    var r = areaId && N.latestRow ? N.latestRow(reqRows, 'room.empty', 'area', areaId, day) : null;
+    if (!r) return '';
+    var from = String(r.from_date || '').slice(0, 10), to = String(r.to_date || '').slice(0, 10), first = '';
+    (occRows || []).forEach(function (o) {
+      var mi = String((o && o.area_id === areaId && o.moved_in) || '').slice(0, 10);
+      if (mi && (!from || mi >= from) && mi <= day && (!first || mi < first)) first = mi;
+    });
+    var end = first ? addDay(first, -1) : '';
+    if (to && to < day && (!end || to < end)) end = to;
+    return end && (!from || end >= from) && end < day ? end : '';
+  }
+  function addDay(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   /**
    * The readings as the screens show them: a reading on a day its room is marked empty (room.empty) keeps its row but
    * shows as Room empty with no temperatures. The records are never changed. dayOf(r) gives a reading's London day
@@ -202,5 +235,5 @@
     });
   }
 
-  return { roomName: roomName, latestRow: latestRow, recordOn: recordOn, rowOn: rowOn, inArea: inArea, offSite: offSite, inUse: inUse, takesDogs: takesDogs, emptyOn: emptyOn, hideEmpty: hideEmpty, takesOvernight: takesOvernight, dailyList: dailyList, loadViaScript: loadViaScript };
+  return { roomName: roomName, latestRow: latestRow, recordOn: recordOn, rowOn: rowOn, inArea: inArea, offSite: offSite, inUse: inUse, takesDogs: takesDogs, emptyOn: emptyOn, emptyEnded: emptyEnded, occupied: occupied, hideEmpty: hideEmpty, takesOvernight: takesOvernight, dailyList: dailyList, loadViaScript: loadViaScript };
 }));

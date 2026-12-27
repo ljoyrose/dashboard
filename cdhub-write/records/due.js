@@ -407,6 +407,8 @@
     if (target.area_id && perDogRoom(job) && Array.isArray(target.roomDogIds) && !target.roomDogIds.length) return false;
     /* a room job saved per dog, and daily clean / isolation clean, need someone there that day when roomDogIds is given */
     if (target.area_id && occupiedOnly(job) && Array.isArray(target.roomDogIds) && !target.roomDogIds.length) return false;
+    /* a room marked empty (room.empty, BLDOccupancy.emptyOn) owes no room jobs while it is empty */
+    if (target.area_id && target.areaEmpty) return false;
     if (target.area_id && roomOnlyJob(job) && (target.areaRetired || target.areaNoDogs || nonRoomKind(target.areaKind) || nonRoomKind(target.areaUse) || nonRoomKind(target.areaGroup))) return false;
     if (target.area_id) return (t === 'area' || t === 'either') && inRooms(job, target.area_id, iso);
     return t === 'none';
@@ -839,7 +841,11 @@
       j = scoped(j);
       foldOwn(j);
       var every = everyNow(j), d = perDogSite(j) && target.dogs ? allDogs(j) : done[j.type_key], never = !!every && !d;
-      var from = d ? d.date : every > 1 ? countFrom(j) : '', next = from && every ? addDays(from, every) : '';
+      var from = d ? d.date : every > 1 ? countFrom(j) : '';
+      /* a room that was marked empty: its jobs count from the last empty day (target.areaEmptyTo), never from before it */
+      var emptyTo = target.area_id && !target.subject_id ? realDay(target.areaEmptyTo || '') : '';
+      if (emptyTo && (!from || from < emptyTo)) from = emptyTo;
+      var next = from && every ? addDays(from, every) : '';
       var status = !every ? 'as_needed' : !next ? 'never' : next < today ? 'late' : next === today ? 'today' : 'ok';
       var times = every === 1 ? timesPerDay(rules, j.type_key, today, { births: scopeBirths(target), types: types }) : 1, doneToday = todayCount[j.type_key] || 0;
       if (perDogRoom(j) && target.area_id && !target.subject_id && dogToday[j.type_key]) {
@@ -902,7 +908,8 @@
    * with each dog, room or litter it applies to today, judged by forTarget exactly as that one's own screen judges it.
    *   targets.dogs    [{id, area_id, groups?, dob?, since?}]   the dogs on site (groups: groupsOf; not given = not known, so a group job shows;
    *                   since: the day it came (arrivedOn); not given, with opts.occupancy, it is worked out here)
-   *   targets.areas   [{id, dogIds?, kind?, use?, group?, retired?, noDogs?}]   rooms; dogIds = the dogs in it today
+   *   targets.areas   [{id, dogIds?, kind?, use?, group?, retired?, noDogs?, empty?, emptyTo?}]   rooms; dogIds = the dogs in it today;
+   *                   empty = marked empty today; emptyTo = its last empty day when that has ended (BLDOccupancy.emptyEnded)
    *   targets.litters [{id, born?}]                     the current litters
    *   opts            {rules, settings, records, visits, occupancy, statuses}: occupancy given = dogs not on site that day are left out
    * Returns only jobs with at least one open target: [{type_key, label, target, every_days, open, late, items:
@@ -941,7 +948,7 @@
     });
     (targets.areas || []).forEach(function (a) {
       if (!a || !a.id) return;
-      var t = { area_id: a.id, areaKind: a.kind || '', areaUse: a.use || '', areaGroup: a.group || '', areaRetired: !!a.retired, areaNoDogs: !!a.noDogs };
+      var t = { area_id: a.id, areaKind: a.kind || '', areaUse: a.use || '', areaGroup: a.group || '', areaRetired: !!a.retired, areaNoDogs: !!a.noDogs, areaEmpty: !!a.empty, areaEmptyTo: a.emptyTo || '' };
       if (Array.isArray(a.dogIds)) t.roomDogIds = a.dogIds;
       add('area', a.id, forTarget(types, logs, t, day, opts.visits, fo));
     });

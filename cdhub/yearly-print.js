@@ -476,6 +476,18 @@
       return (!f || f <= day) && (!t || t >= day);
     });
   }
+  /** room.empty: the newest row decides (BLDNeeds.latestSays): the latest from_date on or before the day, a tie to the later row. */
+  function emptyNeedOn(rows, id, day) {
+    var best = null, bestFrom = '';
+    (rows || []).forEach(function (r) {
+      if (!r || r.need_type !== 'room.empty' || str(r.target_id) !== str(id) || (r.target_table && r.target_table !== 'area')) return;
+      var f = str(r.from_date).slice(0, 10);
+      if (f && f > day) return;
+      if (best === null || f >= bestFrom) { best = r; bestFrom = f; }
+    });
+    var t = best ? str(best.to_date).slice(0, 10) : '';
+    return !!best && (!t || t >= day);
+  }
   function monthProbe(ym, today) {
     var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1;
     var day = isoDay(y, m, Math.min(daysIn(y, m), 28));
@@ -494,7 +506,7 @@
         return r && str(r.target_id) === id && (r.need_type === 'room.in_use' || r.need_type === 'room.empty' || r.need_type === 'room.no_dogs');
       });
       var inUse = tagged ? needOn(req, 'room.in_use', id, day, true) : (a.onSite === true && a.retired !== true);
-      var empty = (tagged && needOn(req, 'room.empty', id, day, false)) || a.empty === true;
+      var empty = (tagged && emptyNeedOn(req, id, day)) || a.empty === true;
       var noDogs = (tagged && needOn(req, 'room.no_dogs', id, day, false)) || a.room === false || a.dogs === false;
       if (!inUse || (empty && !keepEmpty) || noDogs) return;
       byId[id] = { id: id, name: str(a.name || a.code) || areaName(ctx, id) || 'Room' };
@@ -942,7 +954,7 @@
     order.forEach(function (id) {
       days.forEach(function (day) {
         if (ctx.today && day > str(ctx.today).slice(0, 10)) return;
-        if (!flagged[id] && !needOn(req, 'room.empty', id, day, false)) return;
+        if (!flagged[id] && !emptyNeedOn(req, id, day)) return;
         var c = byArea[id].days[day] || (byArea[id].days[day] = { min: null, max: null, empty: false });
         if (c.min == null && c.max == null) c.empty = true;
       });

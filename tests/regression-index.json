@@ -3682,5 +3682,13 @@
  {
   "title": "a room job done twice a day: each Done is the next part, so the second press is a new row, not a repeat @regression",
   "ref": 1694
+ },
+ {
+  "title": "Empty saves one open room.empty row from the From day, and the room then shows In use @regression",
+  "ref": 1692
+ },
+ {
+  "title": "In use saves a one-day row on the last empty day; the room jobs of an empty room are not listed on Compliance Jobs @regression",
+  "ref": 1692
  }
 ]

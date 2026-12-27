@@ -780,7 +780,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
    at least their 40px. "All figures" keeps its triangle (line-height, not flex). Screen only. */
 /* 3 Dec 2026 (Areas, the owner): the cabin code big, the dogs as the main line, one status strip, the rest folded; other places
    as one compact table; a found dog's cabin is ringed; the group headers stick. Screen only: print is untouched. */
-@media screen{#main .acab .acode{font-size:var(--fs-head);margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog>[data-move-dog].btn{margin-left:auto}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);cursor:pointer;list-style:none;color:var(--ink)}details.amore>summary::-webkit-details-marker{display:none}details.amore[open]>summary{margin-bottom:6px}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 4px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
+@media screen{.aempty{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}.aempty p{margin:0;flex:1 1 12em}#main .acab .acode{font-size:var(--fs-head);margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog>[data-move-dog].btn{margin-left:auto}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);cursor:pointer;list-style:none;color:var(--ink)}details.amore>summary::-webkit-details-marker{display:none}details.amore[open]>summary{margin-bottom:6px}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 4px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
 @media screen{.meds .med-mon>summary{min-height:max(40px,var(--house-btn))}details.allfig>summary{min-height:var(--house-btn);line-height:var(--house-btn);cursor:pointer}}
 .meds .med-dose{padding:6px 12px 12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
 .meds .med-sub{font-size:.85em}
@@ -1083,8 +1083,8 @@ function currentLitters(){
 function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords!=='undefined') types=BLDSopRecords.withSop(types);
  var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], req=CD.req||[], subjects=CD.dogs||[];
  var dogs=subjects.filter(function(d){ return BLDDue.onSite(d, occ, st, day, T['BLD-breeding_rule.csv']||[]); });
- var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false}; });
- return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
+ var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false,empty:!!(BLDOccupancy.emptyOn&&BLDOccupancy.emptyOn(a.id,day,req,occ)),emptyTo:BLDOccupancy.emptyEnded?BLDOccupancy.emptyEnded(a.id,day,req,occ):''}; });
+ return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,req:req,litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
 /* Compliance folds (foldable sections). State lasts while the page is open. */
 var COMP={shut:{},tab:'need',want:'',asAt:'',doneNote:null,addOpen:''};   /* asAt: the "What was true on" date; blank = today. doneNote: the line after a Jobs tick */
 /* a fold the person has not opened or closed: open only on the Needs you tab (COMP_NEED_OPEN), closed everywhere else */
@@ -5729,6 +5729,7 @@ function pageAreas(){
     +'<details class="amore" data-more="'+esc(a.id)+'"'+(AREAFOCUS===a.id||BLDAreaWalk.wasOpen(a.id)?' open':'')+'><summary>Details</summary>'
     +'<p class="mut" data-m2="'+esc(a.id)+'">'+esc(a.m2)+' m²</p>'+BLDAreaWalk.takesBy(a.id,chk,cur)
     +(a.use&&hideSource(a.use)?'<p class="mut" data-use="'+esc(a.id)+'">'+esc(hideSource(a.use))+'</p>':'')
+    +roomEmptyHtml(a.id)
     +jobsHist({area_id:a.id});
    {
     var modes = cur ? [cur] : ['free','limited'], bands=bandsFor(a.id);
@@ -6028,6 +6029,39 @@ function rk(x){ return x in RK ? RK[x] : 9; }
 /* 17 Nov 2026: the kennel's day, not the UTC day. From midnight to 1am in summer time the UTC date is still yesterday, so the
    round, Today and every form opened on yesterday's date. */
 function todayISO(){ return todayLondon(); }
+/* Room empty (room.empty need rows, BLDOccupancy.emptyOn): with a Google sign-in (OWNER), Empty marks a room from a day; In use ends it.
+   Rows are never changed: In use adds a one-day row on the last empty day, and the newest row decides (BLDNeeds.latestSays),
+   so the days after it are in use. A placement there also ends it (emptyOn with occupancy). */
+function roomEmptyRow(id,day){ return BLDNeeds.latestRow?BLDNeeds.latestRow(CD.req||[],'room.empty','area',id,day):null; }
+function roomEmptyHtml(id){
+ if(!sinkGoogle()||!BLDOccupancy.emptyOn) return '';
+ var day=todayISO(), empty=BLDOccupancy.emptyOn(id,day,CD.req||[],T['BLD-occupancy.csv']||[]), row=empty?roomEmptyRow(id,day):null;
+ var min=row&&row.from_date?addDays(String(row.from_date).slice(0,10),2):'';
+ var val=min&&min>day?min:day;
+ return '<div class="aempty" data-empty-box="'+esc(id)+'"><label>From <input type="date" data-empty-from value="'+esc(val)+'"'+(min?' min="'+esc(min)+'"':'')+'></label> '
+  +(empty?'<button class="btn" type="button" data-empty-end="'+esc(id)+'">In use</button>':'<button class="btn" type="button" data-empty-set="'+esc(id)+'">Empty</button>')
+  +'<p class="mut" data-empty-msg role="status" aria-live="polite"></p></div>';
+}
+/** The need row a press saves: Empty = an open row from the day; In use from day E = a row covering only E-1, the last empty day. */
+function roomEmptyFields(id,ending,from){
+ var f={need_type:'room.empty',target_table:'area',target_id:id};
+ if(!ending){ f.from_date=from; return f; }
+ var row=roomEmptyRow(id,todayISO()), start=row?String(row.from_date||'').slice(0,10):'', last=addDays(from,-1);
+ if(!row||!last||(start&&last<=start)) return null;
+ f.from_date=last; f.to_date=last; return f;
+}
+document.addEventListener('click',async function(ev){
+ var b=ev.target.closest&&ev.target.closest('[data-empty-set],[data-empty-end]'); if(!b||b.disabled) return;
+ var box=b.closest('[data-empty-box]'), id=box&&box.getAttribute('data-empty-box'), msg=box&&box.querySelector('[data-empty-msg]'), inp=box&&box.querySelector('[data-empty-from]');
+ if(!id||!msg||!inp) return;
+ var from=String(inp.value||'').slice(0,10), f=/^\d{4}-\d{2}-\d{2}$/.test(from)?roomEmptyFields(id,b.hasAttribute('data-empty-end'),from):null;
+ if(!f){ if(inp.reportValidity) inp.reportValidity(); inp.focus(); return; }   /* the From box's own min and date check */
+ b.disabled=true; msg.className='mut'; msg.textContent=SAVING_MSG;
+ var r=await sinkPost('requirement',f,'re-'+id+'-'+f.from_date+'-'+(f.to_date||'open'));
+ var dup=!!(r&&r.ok===false&&r.code==='DUPLICATE');
+ if(r&&r.ok&&!sinkQueued(r)){ var rows=T['BLD-requirement.csv']=T['BLD-requirement.csv']||[]; rows.push(Object.assign({id:(r.result&&r.result.id)||''},f)); CD.req=rows; render(); return; }
+ b.disabled=false; msg.className=dup?'mut':'msg bad'; msg.textContent=sinkMsg(r||{},'');
+});
 
 function walkList(){
  var fam={}; liveCabins().forEach(function(a){ (fam[familyOf(a)]=fam[familyOf(a)]||[]).push(a); });
@@ -8757,7 +8791,7 @@ function ypCtx(R){
   if(typeof isFieldsRow==='function'&&isFieldsRow(a)) room=false;
   if(typeof BLDOccupancy!=='undefined'){
    if(BLDOccupancy.takesDogs&&!BLDOccupancy.takesDogs(a,day,req)) room=false;
-   if(BLDOccupancy.emptyOn&&BLDOccupancy.emptyOn(a.id,day,req)) empty=true;
+   if(BLDOccupancy.emptyOn&&BLDOccupancy.emptyOn(a.id,day,req,T['BLD-occupancy.csv']||[])) empty=true;
   }
   return {id:a.id,name:a.code||a.cabin||a.name||'',onSite:!!areaOn[a.id],kind:a.grouping||'',use:a.use||'',room:room,empty:empty,retired:!areaOn[a.id]};
  });
