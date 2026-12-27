@@ -22,7 +22,7 @@ test('@regression presence: one state per record on the day, gone beats away bea
   assert.equal(P.subjectOn(T, 'sub-nh-cls-collected', F.DAY).reason, 'collected');
   assert.equal(P.itemOn(T, F.ITEM_HERE, F.DAY).state, 'here');
   assert.equal(P.itemOn(T, F.ITEM_GONE, F.DAY).state, 'gone');
-  assert.equal(P.itemOn(T, F.ITEM_GONE, '2026-03-01').state, 'here');
+  assert.equal(P.itemOn(T, F.ITEM_GONE, '2026-06-01').state, 'here');
 });
 
 test('@regression daily list (Board, Scan, Where, Temps, print cards): gone records left out, away ones marked away', () => {
