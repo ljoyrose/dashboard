@@ -1,1 +1,0 @@
-| 18 Dec 2026 | A set-aside Round photo whose link failed after the outbox was closed stayed hidden | "@regression a set-aside picture whose link fails after the outbox was closed is listed again" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |

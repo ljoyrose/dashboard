@@ -1,1 +1,0 @@
-| 20 Dec 2026 | Areas dog rows showed no size or chip, so staff opened each card to check a dog | "Areas: a dog row shows its size and its chip number in full" (tests/mocked/cdhub-area-walk.spec.js) |

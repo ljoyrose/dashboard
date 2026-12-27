@@ -44,7 +44,7 @@ test('the calendar shows the month asked for, a day with a record opens who and 
   const html = J.dogCalHtml(v(sixYears()), 'dog-a', 'roundpresence', '2026-11', '2026-11-05');
   assert.match(html, /data-dday-ym="2026-11"/);
   assert.match(html, /data-dday-day="2026-11-05"/);
-  assert.match(html, /data-dday-detail="2026-11-05"[\s\S]*Staff A · 08:00/);
+  assert.match(html, /data-dday-detail="2026-11-05"[\s\S]*Staff A · 8:00 AM/);
   assert.match(html, /<option selected>2026<\/option>/);
 });
 

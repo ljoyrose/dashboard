@@ -1,6 +1,7 @@
 // CD Hub core: rooms and dogs agree on the hub, the staff list and the print page. Invented rows only.
 // Fails on a wrong count, a retired room showing, a fields line counted as a cabin, or a dog in the wrong room.
 const { tabClick } = require('../support/tabs');
+const { partsFor } = require('../support/lazy');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 
 const csv = (h, rows) => [h].concat(rows).join('\r\n') + '\r\n';
@@ -82,8 +83,8 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await tabClick(page, '#nav button[data-go="today"]');
     const card = page.locator('#todayChecklist');
     const flap = card.locator('.mrow', { hasText: 'Every cabin has its flap mode' });
-    const morning = card.locator('.mrow', { hasText: 'Morning temperature in every cabin' });
-    const evening = card.locator('.mrow', { hasText: 'Evening temperature in every cabin' });
+    const morning = card.locator('.mrow', { hasText: 'AM temperature in every cabin' });
+    const evening = card.locator('.mrow', { hasText: 'PM temperature in every cabin' });
     await expect(flap.locator('.mk')).toHaveText('✓');
     await expect(flap).toContainText('2 of 2 chosen');
     await expect(morning.locator('.mk')).toHaveText('✗');
@@ -211,6 +212,7 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await page.clock.setFixedTime(new Date(new Date().toISOString().slice(0, 10) + 'T09:00:00Z'));
     await HUBS.cdhub.open(page, guard);
     await page.waitForFunction(() => LOAD.later === 'ok');   // the later reads replace these tables: set them after
+    await partsFor(page, 'compliance');   // Compliance's own file, so its functions are there
     const c = await page.evaluate(() => {
       const t = todayISO(), y = dayMinus(t, 1);
       T['BLD-area_reading.csv'] = [
@@ -244,6 +246,7 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await expect(page.locator('#compTemps [data-window]')).toHaveAttribute('data-window', '7');
     await expect(page.locator('#compTemps [data-window]')).toContainText('change');
     // the window is a user row; a reading with a thermometer_id is its own line, by name
+    await partsFor(page, 'compliance');   // Compliance's own file, so its functions are there
     const d = await page.evaluate(() => {
       const t = todayISO();
       T['BLD-breeding_rule.csv'] = [{ id: 'b1', rule_key: 'compliance.look_back_days', value: '3', effective_from: '2020-01-01', source: 'Pretend setting' }];
@@ -325,6 +328,7 @@ test.describe('CD Hub core: rooms and dogs', () => {
     put(w, 'BLD-requirement.csv', REQ);
     await page.clock.setFixedTime(new Date(new Date().toISOString().slice(0, 10) + 'T09:00:00Z'));   // morning: missing is per half day, the evening is not due yet
     await HUBS.cdhub.open(page, guard);
+    await partsFor(page, 'compliance');   // Compliance's own file, so its functions are there
     const c = await page.evaluate(() => {
       const t = todayISO(), y = dayMinus(t, 1);
       T['BLD-breeding_rule.csv'] = [{ id: 'b1', rule_key: 'compliance.look_back_days', value: '7', effective_from: '2020-01-01', source: 'Pretend setting' }];

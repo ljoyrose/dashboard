@@ -78,7 +78,7 @@
   var statusP = null, rawSubmit = save.submit;
   save.submit = function (table, fields) { statusP = statusP || save.checkStatus(); return statusP.then(function () { return rawSubmit(table, fields); }); };
   var asOf = h('p', { class: 'mut noprint', 'data-print-asof': '' });
-  function hhmm(t) { var d = new Date(t); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
+  function hhmm(t) { try { return new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(t)); } catch (e) { return ''; } }
   function showAsOf() {
     asOf.textContent = '';
     if (!readAt) return;
@@ -586,7 +586,7 @@
      and under each dog its checks and notes today (a Litter note shows under the dam). Read after the sheet shows, with the
      read's "from" filter so only today's rows come back; the sheet's own load is unchanged. A list that cannot be read says so. */
   function londonDay(iso) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(iso)); } catch (e) { return String(iso || '').slice(0, 10); } }
-  function londonTime(iso) { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch (e) { return ''; } }
+  function londonTime(iso) { try { return new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)); } catch (e) { return ''; } }
   function adToday(day) {
     var gen = makeGen, boxes = sheet.querySelectorAll('[data-ad-today]'), state = sheet.querySelector('[data-ad-today-state]');
     function setState(k, text) { if (gen !== makeGen || !state) return; state.setAttribute('data-ad-today-state', k); state.textContent = text; }
@@ -722,10 +722,10 @@
     opts.appendChild(lazy('Item cards', 'items', itemCards));
     opts.appendChild(lazy('Thermometer cards', 'thermo', thermoCards));
     opts.appendChild(lazy('Add thermometer', 'thermo', addThermometer));
-    opts.appendChild(lazy('Phone set-up QR', 'site', function () { sheet.className = 'sheet';
+    opts.appendChild(lazy('Device set-up QR', 'site', function () { sheet.className = 'sheet';
       var url = ''; try { url = localStorage.getItem('bld.scriptUrl') || ''; } catch (e) { /* none */ }
       sheet.textContent = '';
-      sheet.appendChild(h('div', { class: 'qcard big' }, [h('div', { html: BLDQr.svg(qrBase() + '#setup=' + encodeURIComponent(url), 'Phone set-up QR') }), h('b', { text: 'Set up a phone' }), h('small', { text: 'Show on screen. Do not pin up or photograph.' })]));
+      sheet.appendChild(h('div', { class: 'qcard big' }, [h('div', { html: BLDQr.svg(qrBase() + '#setup=' + encodeURIComponent(url), 'Device set-up QR') }), h('b', { text: 'Set up a device' }), h('small', { text: 'Show on screen. Do not pin up or photograph.' })]));
       say('Staff scan this once, then type their own code.', 'good');
     }));
     opts.appendChild(lazy('Private set-up QR', 'site', privateQr));

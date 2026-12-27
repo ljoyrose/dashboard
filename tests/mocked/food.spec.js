@@ -286,7 +286,7 @@ test.describe('GA Hub page', () => {
     await expect(tile).toContainText('aim 2');
     await expect(tile.locator('.v')).not.toHaveClass(/red/);
   });
-  test('growth tiles: a 0 never shows the red ring, even when down on the 30 days before or under the aim (22 Nov 2026) @regression', async ({ page }) => {
+  test('growth tiles: a 0 never shows the red ring, even when down on the 30 days before or under the aim @regression', async ({ page }) => {
     const old = (no, n) => [no, 'Shopify', 'DDF', 'GA', 'Shipped', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'One-off (Online Store)', '', '1', new Date(Date.now() - n * 864e5).toISOString(), '[]', 'Shipped'];
     const b = book();
     b.orders = [b.orders[0], old('9401', 40), old('9402', 45)];   // none in the last 30 days, 2 in the 30 before
@@ -764,7 +764,7 @@ test.describe('GA Hub house look', () => {
     expect(blue(cool[0])).toBeGreaterThan(0); expect(blue(cool[1])).toBeGreaterThan(0);  // cool: blue over red
   });
 
-  test('controls: every one rests on the same clear 1px line (never ink), 12px corners, 14px/600, 36px tall; hover = the pale grey fill and no line (the owner, 12 Nov 2026), and nothing moves', async ({ page }) => {
+  test('controls: every one rests on the same clear 1px line (never ink), 12px corners, 14px/600, 36px tall; hover = the pale grey fill and a thin grey line, and nothing moves', async ({ page }) => {
     await sheets(page, book());
     await open(page);
     for (const tab of ['home', 'orders', 'products', 'ga']) {
@@ -786,10 +786,12 @@ test.describe('GA Hub house look', () => {
         await page.mouse.move(0, 0);
         const restBg = await el.evaluate((e) => getComputedStyle(e).backgroundColor);
         await el.hover();
-        const hv = await el.evaluate((e) => { const s = getComputedStyle(e); const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove(); return { os: s.outlineStyle, bw: s.borderTopWidth, bc: s.borderTopColor, coloured: e.matches('.yes, .no'), bg: s.backgroundColor, hov }; });
-        // the owner (12 Nov 2026): every control hovers with the pale grey fill and no line (a selected one keeps its quiet grey line).
+        const hv = await el.evaluate((e) => { const s = getComputedStyle(e); const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove(); return { os: s.outlineStyle, ow: s.outlineWidth, oc: s.outlineColor, line, bw: s.borderTopWidth, bc: s.borderTopColor, coloured: e.matches('.yes, .no'), bg: s.backgroundColor, hov }; });
+        // every control hovers with the pale grey fill plus a thin outline, the quiet grey
+        // (a meaning control keeps its own colour, so no new colour shows).
         expect(hv.bw).toBe('1px');
-        if (!st.pressed) expect(hv.os, `${tab}: no line on hover`).toBe('none');
+        expect([hv.os, hv.ow], `${tab}: a thin line on hover`).toEqual(['solid', '1px']);
+        expect(hv.coloured ? [hv.line, st.c].includes(hv.oc) : hv.oc === hv.line, `${tab}: hover line colour ${hv.oc}`).toBe(true);
         if (hv.coloured) expect(hv.bc, 'keeps its resting colour line').toBe(st.c);
         expect(hv.bg, `${tab}: the pale grey fill on hover`).toBe(hv.hov);
         const after = await el.boundingBox();
@@ -823,17 +825,18 @@ test.describe('GA Hub house look', () => {
   });
 
   for (const scheme of ['light', 'dark']) {
-    test(`${scheme}: meaning-coloured controls (Apply, Not now) hover with the same pale grey fill, no coloured line, and keep their resting colour line (tabs are exempt)`, async ({ page }) => {
+    test(`${scheme}: meaning-coloured controls (Apply, Not now) hover with the same pale grey fill, no new colour on the line, and keep their resting colour line (tabs are exempt)`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await sheets(page, book());
       await open(page, '#/do');
       const ink = await page.evaluate(() => getComputedStyle(document.body).color);
       const look = (el) => el.evaluate((e) => { const s = getComputedStyle(e), own = s.getPropertyValue('--hmc').trim(); // the house meaning colour (house.css)
         const probe = document.createElement('i'); probe.style.color = own; e.appendChild(probe); const oc = getComputedStyle(probe).color; probe.remove();
-        const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor; pr.remove();
-        return { os: s.outlineStyle, own: oc, bc: s.borderTopColor, bg: s.backgroundColor, hov }; });
+        const pr = document.createElement('span'); pr.style.background = 'var(--hov)'; pr.style.color = 'var(--hov-line)'; e.parentElement.appendChild(pr); const hov = getComputedStyle(pr).backgroundColor, line = getComputedStyle(pr).color; pr.remove();
+        return { os: s.outlineStyle, ow: s.outlineWidth, lc: s.outlineColor, line, own: oc, bc: s.borderTopColor, bg: s.backgroundColor, hov }; });
       const check = (l, what) => {
-        expect(l.os, what + ': no coloured line on hover').toBe('none');
+        expect([l.os, l.ow], what + ': a thin line on hover').toEqual(['solid', '1px']);
+        expect([l.own, l.line].includes(l.lc), what + ': the hover line is its own colour or the quiet grey, never a new colour').toBe(true);
         expect(l.bc, what + ': keeps its resting line in its own colour').toBe(l.own);
         expect(l.bc, what + ': resting line is not ink').not.toBe(ink);
         expect(l.bg, what + ': the pale grey fill on hover (12 Nov 2026)').toBe(l.hov);

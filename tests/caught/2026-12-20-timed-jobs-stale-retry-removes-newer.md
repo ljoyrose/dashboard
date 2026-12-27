@@ -1,1 +1,0 @@
-| 20 Dec 2026 | Third review of the timed-jobs refresh: a stale retry removed every retry timer before it saw it was stale, including the newer version's own retry, so the newer version never tried again | a stale retry removes only itself, and the newer version keeps its own retry (cdhub-write/tests/trigger-refresh.test.js) |

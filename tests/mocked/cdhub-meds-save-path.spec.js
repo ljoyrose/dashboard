@@ -37,7 +37,7 @@ async function give(form) {
 test('a medicine dose is saved through the save script, not by rewriting the Drive file @regression @live', async ({ page, guard }) => {
   const { st, form } = await open(page, guard);
   await give(form);
-  await expect(form.locator('[data-med-msg] [data-saved="good"]')).toContainText(/^Saved \d\d:\d\d$/);
+  await expect(form.locator('[data-med-msg] [data-saved="good"]')).toContainText(/^Saved \d{1,2}:\d\d [AP]M$/);
   const sent = st.bodies.filter((b) => b.table === 'dispense');
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ action: 'add', fields: { product: 'Pretend wormer', subject_id: 'sub-x1', source: 'App, Medicines' } });

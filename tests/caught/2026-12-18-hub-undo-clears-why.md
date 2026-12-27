@@ -1,1 +1,0 @@
-| 18 Dec 2026 | After Undo a hub photo kept its old kept-aside reason, so a later Remove did not read as removed (Bugbot on #1505) | "@regression Undo clears the reason a photo was kept aside, so a later Remove reads as removed" (tests/mocked/cdhub-job-photo-no-row.spec.js) |
