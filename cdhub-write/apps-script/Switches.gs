@@ -101,16 +101,16 @@ function switchNeeds_(key) {
 function switchMissing_(key) { return switchNeeds_(key).filter(function (f) { return !store_findOne_(f); }); }
 /** One change-log line for a switch (or a set-up) action: when, the key, before -> after, a short reason. `a` is the
  *  audit file as editAuditRead_ gave it (checked before anything changed). Never logs a value other than these. */
-function switchAudit_(a, key, action, before, after, reason, now) {
+function switchAudit_(a, key, action, before, after, reason, now, by) {
   var ids = {}; a.records.forEach(function (r) { ids[r.id] = 1; });
   var id = newId_('aud', now); while (ids[id]) id = newId_('aud', now);
   store_append_(EDIT_.AUDIT_FILE, EDIT_.AUDIT_COLS, rowValues_(EDIT_.AUDIT_COLS, {
-    id: id, tenant_id: prop_(BLD.PROP.TENANT_ID), at: now.toISOString(), person_id: 'owner', sign_in_id: '', device_id: '',
+    id: id, tenant_id: prop_(BLD.PROP.TENANT_ID), at: now.toISOString(), person_id: by || 'owner', sign_in_id: '', device_id: '',
     action: action, table_name: key, record_id: key, before: before, after: after, reason: reason || ''
   }), a);
 }
 /** Turn one known switch on or off, logged. Returns {key, label, on, changed}. */
-function switchSet_(key, value, now) {
+function switchSet_(key, value, now, by) {
   key = String(key == null ? '' : key);
   value = String(value == null ? '' : value);
   if (!/^TABLE_ON_[a-z_]+$/.test(key) || switchKeys_().indexOf(key) < 0) throw err_('INVALID', 'That is not a feature this page can turn on or off.');
@@ -119,7 +119,7 @@ function switchSet_(key, value, now) {
     var a = editAuditEnsure_();   // the change log, made if missing (1.5.58); a log with other columns: no change
     var before = PropertiesService.getScriptProperties().getProperty(key) === 'true' ? 'true' : 'false';   // asked fresh, never a kept copy
     if (before === value) return { key: key, label: switchLabel_(key), on: value === 'true', changed: false };
-    var log = function (action, after, reason) { switchAudit_(a, key, action, before, after, reason, now); };
+    var log = function (action, after, reason) { switchAudit_(a, key, action, before, after, reason, now, by); };
     // 8 Dec 2026 (overseer): turning a feature ON whose lists are not set up would only move the failure to the next
     // save, in front of staff. It is refused here, in plain words naming the list, and the try is logged.
     if (value === 'true') {
@@ -232,7 +232,7 @@ function tableFields_() {
   });
   return out;
 }
-function tableSetup_(key, now) {
+function tableSetup_(key, now, by) {
   key = String(key == null ? '' : key);
   if (!/^TABLE_ON_[a-z_]+$/.test(key) || switchKeys_().indexOf(key) < 0) throw err_('INVALID', 'That is not a feature this page can set up.');
   return withLock_(function () {
@@ -251,11 +251,11 @@ function tableSetup_(key, now) {
     });
     if (made.length || skipped.length) {
       switchAudit_(a, key, 'table_setup', 'missing: ' + made.concat(skipped).join(' '), 'made: ' + (made.join(' ') || 'none'),
-        skipped.length ? 'no column list: ' + skipped.join(' ') : '', now);
+        skipped.length ? 'no column list: ' + skipped.join(' ') : '', now, by);
     }
     var added = done.filter(function (d) { return /^added: /.test(d.header); });
     var odd = done.filter(function (d) { return d.header === 'refused'; });
-    added.forEach(function (d) { switchAudit_(a, key, 'table_columns', d.title, d.header, '', now); });
+    added.forEach(function (d) { switchAudit_(a, key, 'table_columns', d.title, d.header, '', now, by); });
     var gone = switchMissing_(key), n = made.length;
     var message = (n ? 'Set up: ' + n + (n === 1 ? ' list' : ' lists') + ' made.' : (added.length || odd.length ? '' : 'Already set up.')) +
       added.map(function (d) { return ' New fields added to ' + d.list + ': ' + d.header.slice(7).split(' ').map(fieldWords_).join(', ') + '.'; }).join('') +
@@ -394,7 +394,7 @@ function rotaStaffSettingsRule_(records, day) {
   });
   return hit;
 }
-function rotaReadRules_(now, byId) {
+function rotaReadRules_(now, byId, by) {
   return withLock_(function () {
     var a = editAuditEnsure_();
     var title = BLD.VISIBILITY_FILE, day = todayLondon_(now), tenant = prop_(BLD.PROP.TENANT_ID);
@@ -456,7 +456,7 @@ function rotaReadRules_(now, byId) {
       throw err_('NOT_SAVED', 'The change did not read back the same, so the old rules were put back.');
     }
     try {
-      switchAudit_(a, 'field_visibility', 'rota_read_rules', parsed.records.length + ' rows', '+' + rows.length + ' rows' + (ends ? ', 1 ended' : ''), '', now);
+      switchAudit_(a, 'field_visibility', 'rota_read_rules', parsed.records.length + ' rows', '+' + rows.length + ' rows' + (ends ? ', 1 ended' : ''), '', now, by);
     } catch (e) {
       file.setContent(text);
       throw err_('NOT_SAVED', 'The change could not be written to the change log, so the old rules were put back.');
@@ -483,15 +483,13 @@ function ui_rotaReadRules() {
  *                fields.op = 'set'   -> fields.key ('duty_assignment' | 'leave'), fields.on (true | false), through switchSet_;
  *                fields.op = 'setup' -> fields.key, through tableSetup_.
  *   rota_share   the rota read rules (rotaReadRules_), stamped with the caller's id.
- * No other switch can be listed or changed here.
+ * Owner only through requireHubOwner_ (a Google sign-in; a code is never accepted). No other switch can be listed or changed here.
  */
 var ROTA_SWITCH_KEYS_ = ['duty_assignment', 'leave'];
 function rotaOwnerEntry_(req) {
+  var who = requireHubOwner_(req);
   if (!saveEnabled_()) throw err_('SAVE_OFF', 'Saving is switched off.');
-  if (!req || typeof req !== 'object') throw err_('BAD_REQUEST', 'That request was not understood.');
-  var who = authSaver_(req);
-  if (who.role !== 'OWNER') throw err_('NOT_OWNER', 'Only the owner can do this.');
-  return who;
+  return { who: who, by: who.who + ' (' + who.id + ')' };
 }
 function rotaSwitchState_() {
   return ROTA_SWITCH_KEYS_.map(function (k) {
@@ -500,7 +498,7 @@ function rotaSwitchState_() {
   });
 }
 function sinkRotaSwitch_(req) {
-  rotaOwnerEntry_(req);
+  var o = rotaOwnerEntry_(req);
   var f = req.fields && typeof req.fields === 'object' ? req.fields : {};
   var op = String(f.op || 'list');
   if (op === 'list') return { switches: rotaSwitchState_() };
@@ -510,16 +508,16 @@ function sinkRotaSwitch_(req) {
   if (op === 'set') {
     var on = f.on === true || f.on === 'true' ? 'true' : (f.on === false || f.on === 'false' ? 'false' : '');
     if (!on) throw err_('INVALID', 'A switch can only be on or off.');
-    r = switchSet_(key, on, now);
+    r = switchSet_(key, on, now, o.by);
     return { key: k, on: r.on, changed: r.changed, switches: rotaSwitchState_() };
   }
   if (op === 'setup') {
-    r = tableSetup_(key, now);
+    r = tableSetup_(key, now, o.by);
     return { key: k, ready: r.ready, message: r.message, switches: rotaSwitchState_() };
   }
   throw err_('INVALID', 'That request was not understood.');
 }
 function sinkRotaShare_(req) {
-  var who = rotaOwnerEntry_(req);
-  return rotaReadRules_(new Date(), who.id || '');
+  var o = rotaOwnerEntry_(req);
+  return rotaReadRules_(new Date(), o.who.id, o.by);
 }

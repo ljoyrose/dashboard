@@ -151,15 +151,17 @@ function authOwnerList_() {
   return prop_(BLD.PROP.ADMIN_EMAILS).split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(String);
 }
 
-/** {who, role:'OWNER', id, via:'google'} for an owner's live hub token; null when it is not one (or the route is off). */
-function authOwnerGoogle_(token) {
+/** {who, role:'OWNER', id, via:'google'} for an owner's live hub token; null when it is not one (or the route is off).
+ *  maxTtl / prefix: how long, at most, an answer is kept and under which cache prefix (admin calls keep it 60 s). */
+function authOwnerGoogle_(token, maxTtl, prefix) {
   var clientId = prop_(BLD.PROP.HUB_CLIENT_ID);
   if (!clientId || typeof token !== 'string' || !GOOGLE_TOKEN_RE_.test(token)) return null;
+  var cap = maxTtl > 0 ? Math.min(300, maxTtl) : 300;
   var cache = CacheService.getScriptCache();
-  var key = 'gtok:' + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token, Utilities.Charset.UTF_8)).slice(0, 40);
+  var key = (prefix || 'gtok:') + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token, Utilities.Charset.UTF_8)).slice(0, 40);
   var hit = cache.get(key);
   if (hit) { var c = JSON.parse(hit); return c.ok ? c.who : null; }
-  var who = null, ttl = 300;
+  var who = null, ttl = cap;
   // 1 Dec 2026 (the owner, signed in, saw her readings saved under the staff code): a check that FAILED (Google busy,
   // a 429 or 5xx) is not an answer. It used to be kept for 5 minutes as "not the owner", and every save in that time
   // went under the remembered code. Now only a real answer is kept; a failed check is GOOGLE_UNREACHABLE, never cached.
@@ -174,7 +176,7 @@ function authOwnerGoogle_(token) {
     var t = JSON.parse(info.getContentText() || '{}'), left = parseInt(t.expires_in, 10);
     if ((t.aud === clientId || t.azp === clientId) && !(left > 0)) throw ended;
     if ((t.aud === clientId || t.azp === clientId) && left > 0) {
-      ttl = Math.max(1, Math.min(300, left));
+      ttl = Math.max(1, Math.min(cap, left));
       var about = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress%2CdisplayName)',
         { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
       if (about.getResponseCode() !== 200) throw err_('GOOGLE_UNREACHABLE', 'Your Google sign-in could not be checked just now. Nothing was saved. It is kept and sent again.');
@@ -217,6 +219,33 @@ function authSaver_(req) {
     AUTH_VIA_CODE_ = true;   // Google answered "not an owner": the code is used, and the answer says so (saved_via)
   }
   return authStaff_(req.code);
+}
+
+/**
+ * Owner-only gate for admin actions sent by the hub (pending_list, pending_decide): a live Google sign-in issued to
+ * HUB_CLIENT_ID whose account is on ADMIN_EMAILS. A staff code is never accepted here, whatever its role, and req.code is
+ * not read. The owner answer is kept at most 60 s. A refusal is counted (no token or body kept).
+ * @return {{who:string, role:string, id:string, via:string}}
+ */
+var ADMIN_REFUSED_KEY_ = 'adm_refused';
+function requireHubOwner_(req) {
+  var tok = req && typeof req.google_token === 'string' ? req.google_token : '';
+  var who = null;
+  if (tok && prop_(BLD.PROP.HUB_CLIENT_ID)) {
+    try { who = authOwnerGoogle_(tok, 60, 'gadm:'); }
+    catch (e) {
+      if (e && e.code === 'GOOGLE_SIGNIN_EXPIRED') throw err_('GOOGLE_SIGNIN_EXPIRED', 'Google sign-in ended. Sign in again.');
+      throw err_('GOOGLE_UNREACHABLE', 'Google sign-in not checked. Try again.');
+    }
+  }
+  if (!who || who.role !== 'OWNER' || who.via !== 'google') {
+    try {
+      var c = CacheService.getScriptCache(), n = parseInt(c.get(ADMIN_REFUSED_KEY_) || '0', 10) || 0;
+      c.put(ADMIN_REFUSED_KEY_, String(n + 1), 3600);
+    } catch (x) { Logger.log('Could not count an admin refusal'); }
+    throw err_('NOT_OWNER', 'Owner only. Sign in with Google.');
+  }
+  return who;
 }
 
 /** A guest code with no readable end date counts as ended (the safe side). */

@@ -13,6 +13,13 @@ const { standardEnv, req, save } = require('./harness');
 const fx = require('./fixtures');
 
 const NOW = Date.UTC(2026, 11, 21, 10, 0, 0);
+const HUB = 'hub-client.apps.googleusercontent.test';
+const OWNER_TOKEN = 'fake-token-owner-token-000000000001';
+const STRANGER_TOKEN = 'fake-token-stranger-token-00000003';
+const GOOGLE = { tokens: {
+  [OWNER_TOKEN]: { aud: HUB, email: 'owner@example.test', name: 'Olive Owner' },
+  [STRANGER_TOKEN]: { aud: HUB, email: 'stranger@example.test', name: 'Stranger' }
+} };
 const DUTY = 'BLD-duty_assignment.csv', LEAVE = 'BLD-leave.csv';
 const RULE_H = 'id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by,to_date';
 
@@ -20,7 +27,7 @@ const RULE_H = 'id,tenant_id,rule_key,value,effective_from,source,note,set_at,se
 function world(opts) {
   const o = opts || {};
   const props = o.off ? {} : { TABLE_ON_duty_assignment: 'true', TABLE_ON_leave: 'true' };
-  const env = standardEnv({ nowMs: NOW, props: Object.assign({ READ_ENABLED: 'true' }, props) });
+  const env = standardEnv({ nowMs: NOW, google: GOOGLE, props: Object.assign({ READ_ENABLED: 'true', HUB_CLIENT_ID: HUB }, props) });
   const src = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Admin.gs'), 'utf8');
   const mk = (name, role) => {
     const s = src.replace("var NAME = 'Example Name';", `var NAME = '${name}';`).replace("var ROLE = 'STAFF';", `var ROLE = '${role}';`);
@@ -374,47 +381,59 @@ test('Add read rules: owner only; no managers set says so; an unexpected file ch
 
 /* ---------- hub actions: rota_switch and rota_share ---------- */
 const post = (env, body) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+const asOwner = (body) => Object.assign({ v: 1, google_token: OWNER_TOKEN }, body);
 
-test('rota_switch lists the two rota switches only, for the owner; staff are refused @regression', () => {
+test('rota_switch lists the two rota switches only, for the owner Google sign-in; every code, even an owner code, is refused @regression', () => {
   const env = rulesWorld();
-  const r = post(env, { v: 1, action: 'rota_switch', code: env.codes.owner, fields: { op: 'list' } });
+  const r = post(env, asOwner({ action: 'rota_switch', fields: { op: 'list' } }));
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(r.result.switches.map((s) => [s.key, s.on]), [['duty_assignment', true], ['leave', true]]);
-  const s = post(env, { v: 1, action: 'rota_switch', code: env.codes.staff, fields: { op: 'list' } });
-  assert.equal(s.ok, false);
-  assert.equal(s.code, 'NOT_OWNER');
-  const m = post(env, { v: 1, action: 'rota_switch', code: env.codes.mgr, fields: { op: 'set', key: 'leave', on: false } });
-  assert.equal(m.code, 'NOT_OWNER');
+  for (const who of ['owner', 'staff', 'mgr']) {
+    const x = post(env, { v: 1, action: 'rota_switch', code: env.codes[who], fields: { op: 'set', key: 'leave', on: false } });
+    assert.equal(x.code, 'NOT_OWNER', who);
+    assert.equal(x.message, 'Owner only. Sign in with Google.');
+  }
+  assert.equal(post(env, { v: 1, action: 'rota_switch', google_token: STRANGER_TOKEN, fields: { op: 'list' } }).code, 'NOT_OWNER');
   assert.equal(env.props.TABLE_ON_leave, 'true');
 });
 
-test('rota_switch turns a rota switch off and on, logged; any other key is refused', () => {
+test('rota_switch turns a rota switch off and on, logged with the owner name and go- id; any other key is refused', () => {
   const env = rulesWorld();
-  const off = post(env, { v: 1, action: 'rota_switch', code: env.codes.owner, fields: { op: 'set', key: 'leave', on: false } });
+  const off = post(env, asOwner({ action: 'rota_switch', fields: { op: 'set', key: 'leave', on: false } }));
   assert.equal(off.ok, true, JSON.stringify(off));
   assert.equal(off.result.on, false);
   assert.equal(env.props.TABLE_ON_leave, 'false');
-  const on = post(env, { v: 1, action: 'rota_switch', code: env.codes.owner, fields: { op: 'set', key: 'leave', on: true } });
+  const on = post(env, asOwner({ action: 'rota_switch', fields: { op: 'set', key: 'leave', on: true } }));
   assert.equal(on.result.on, true);
-  const audit = env.ctx.csvRecords_(env.file('BLD-audit_log.csv')[0].content).records;
-  assert.equal(audit.filter((a) => a.action === 'switch').length, 2);
+  const audit = env.ctx.csvRecords_(env.file('BLD-audit_log.csv')[0].content).records.filter((a) => a.action === 'switch');
+  assert.equal(audit.length, 2);
+  audit.forEach((a) => assert.match(a.person_id, /^Olive Owner \(go-[0-9a-f]{6}\)$/));
+  assert.ok(!env.file('BLD-audit_log.csv')[0].content.includes('owner@example.test'));
   for (const key of ['area_reading', 'TABLE_ON_leave', '', 'field_visibility']) {
-    const bad = post(env, { v: 1, action: 'rota_switch', code: env.codes.owner, fields: { op: 'set', key, on: true } });
+    const bad = post(env, asOwner({ action: 'rota_switch', fields: { op: 'set', key, on: true } }));
     assert.equal(bad.code, 'INVALID', key);
   }
 });
 
-test('rota_share adds the read rules stamped with the caller id; a second run adds nothing; staff are refused @regression', () => {
+test('rota_share adds the read rules stamped with the owner go- id; a second run adds nothing; a code is refused @regression', () => {
   const env = rulesWorld();
-  const s = post(env, { v: 1, action: 'rota_share', code: env.codes.staff });
-  assert.equal(s.code, 'NOT_OWNER');
-  const r = post(env, { v: 1, action: 'rota_share', code: env.codes.owner });
+  assert.equal(post(env, { v: 1, action: 'rota_share', code: env.codes.owner }).code, 'NOT_OWNER');
+  assert.equal(post(env, { v: 1, action: 'rota_share', code: env.codes.staff }).code, 'NOT_OWNER');
+  const r = post(env, asOwner({ action: 'rota_share' }));
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.ok(r.result.added > 0);
-  const added = env.ctx.csvRecords_(visText(env)).records.filter((x) => x.table_name === 'leave');
-  added.forEach((x) => assert.equal(x.set_by, env.ids.owner));
-  const again = post(env, { v: 1, action: 'rota_share', code: env.codes.owner });
+  const goId = env.ctx.ownerGoId_('owner@example.test');
+  env.ctx.csvRecords_(visText(env)).records.filter((x) => x.table_name === 'leave').forEach((x) => assert.equal(x.set_by, goId));
+  const again = post(env, asOwner({ action: 'rota_share' }));
   assert.equal(again.result.added, 0);
   assert.equal(again.result.message, 'Staff can already see the rota.');
   assert.equal(read(env, 'staff', 'duty_assignment').ok, true);
+});
+
+test('the owner check for rota actions is kept 60 s at most', () => {
+  const env = rulesWorld();
+  post(env, asOwner({ action: 'rota_switch', fields: { op: 'list' } }));
+  const keys = Object.keys(env.cacheTtl || {}).filter((k) => k.startsWith('gadm:'));
+  assert.equal(keys.length, 1);
+  assert.ok(env.cacheTtl[keys[0]] <= 60, String(env.cacheTtl[keys[0]]));
 });
