@@ -27,7 +27,7 @@ var LATER = [
   'cdhub/meds-export-ui.js', 'cdhub/meds-export.js', 'cdhub/meds-register.js', 'cdhub/meds-rows.js', 'cdhub/soc-plan.js',
   'cdhub/sop-records.js', 'cdhub/staff/lib/area-link.js', 'cdhub/staff/lib/area-temp-line.js',
   'cdhub/staff/lib/capacity.js', 'cdhub/staff/lib/date-words.js', 'cdhub/staff/lib/detail-head.js',
-  'cdhub/staff/lib/diet.js', 'cdhub/staff/lib/display.js', 'cdhub/staff/lib/due.js', 'cdhub/staff/lib/file-name.js',
+  'cdhub/staff/lib/diet.js', 'cdhub/staff/lib/feed-sheet.js', 'cdhub/feeding-view.js', 'cdhub/staff/lib/display.js', 'cdhub/staff/lib/due.js', 'cdhub/staff/lib/file-name.js',
   'cdhub/staff/lib/gallery.js', 'cdhub/staff/lib/kept-check.js', 'cdhub/staff/lib/lazy.js', 'cdhub/staff/lib/links.js',
   'cdhub/staff/lib/list-sort.js', 'cdhub/staff/lib/needs.js', 'cdhub/staff/lib/occupancy.js',
   'cdhub/staff/lib/photo-load.js', 'cdhub/staff/lib/plain.js', 'cdhub/staff/lib/show-note.js',
