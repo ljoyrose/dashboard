@@ -728,7 +728,7 @@ details.dj-grp>summary::-webkit-details-marker{display:none}
 details.dj-grp>summary::after{content:"\203A";margin-left:auto;color:var(--muted)}
 details.dj-grp[open]>summary::after{transform:rotate(90deg)}
 .dcs-name{font-weight:600;margin-right:2px}.dj-glab{font-size:var(--fs-small);margin-right:6px}details.dj-rpart{margin:6px 0}details.dj-rpart[open] .dj-tg-show,details.dj-rpart:not([open]) .dj-tg-hide{display:none}.dj-tg{color:var(--muted);font-size:var(--fs-small)}
-@media print{.dj-tg{display:none!important}.dc details[data-k="links"]{display:none!important}}
+@media print{.dj-tg{display:none!important}}
 .dj-gname{font-weight:600}.dj-pill{width:auto;white-space:nowrap}.dj-ny{white-space:normal;height:auto;min-height:24px}.pill.dj-okp{border-color:var(--ljr-5-text)}
 .dj-body{border-top:1px solid var(--press);padding:4px 12px 8px;display:flex;flex-direction:column;min-width:0}
 .dj-row{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--press);min-width:0}
@@ -3884,7 +3884,8 @@ function recordsLine(d){ var docs=typeof BLDDocsView!=='undefined'?BLDDocsView.f
  if(d.chip) bits.push('Chip '+d.chip); if(docs) bits.push('Docs '+docs); if((d.dna||[]).length) bits.push('DNA '+d.dna.length); if((d.littersAsDam||[]).length) bits.push('Litters '+d.littersAsDam.length); if(d.rxExpiry||d.rxUrl) bits.push('Rx');
  return esc(bits.join(' \u00b7 ')); }
 function linksLine(d){ var n=(T['BLD-subject_link.csv']||[]).filter(function(r){ return (r.subject_id===d.id||r.other_subject_id===d.id)&&!r.to_date; }).length, v=dogVideoList(d.id).n, bits=[];
- if(n) bits.push('BFFs '+n); if(v) bits.push('Videos '+v);
+ var gs=playGroups().filter(function(g){ return groupLinks(g.id).some(function(l){ return l.from_id===d.id; }); });
+ if(n) bits.push('BFFs '+n); if(gs.length) bits.push('Groups '+gs.map(groupShort).join(', ')); if(v) bits.push('Videos '+v);
  return esc(bits.join(' \u00b7 ')); }
 /* vaccinations (licence check item): count, the last one, and the next due date written on the card */
 /* the owner 17 Nov 2026: the records are the owner's, so the owner may Archive (hide, kept) or Delete forever any entry */
@@ -5288,8 +5289,6 @@ function drawDogs(){
            +(st.code==='DE'||st.code==='CL'?'':' <button type="button" class="cb" data-cabin-move="'+esc(d.id)+'" data-from="">Place</button>'))
         +(CD._moved&&CD._moved.id===d.id?' <span class="mut" data-k="moved" role="status">'+saveHtml(CD._moved.text)+(MOVE_NOTE&&MOVE_NOTE.dog===d.id&&MOVE_NOTE.from&&Date.now()-MOVE_NOTE.at<1e4?' <button type="button" class="cb" data-move-undo>Undo</button>':'')+'</span>':'')
       +'</div>'
-      +dogLinksHtml(d)
-      +dogGroupsLine(d)
     +'</div>'
   +'</div>'
   +'<p class="mut dogphoto-msg" data-photo-msg role="status"></p>'
@@ -5348,7 +5347,7 @@ function drawDogs(){
       +'</div></details>'
     :'');}())
     )
-    +sectHtml('links','Links',linksLine(d),friendsHtml(d)+videoHtml(d),!!(FRIEND_OPEN[d.id]||VIDEO_MORE[d.id]))
+    +sectHtml('linksec','Links',linksLine(d),dogLinksHtml(d)+dogGroupsLine(d)+friendsHtml(d)+videoHtml(d),!!(FRIEND_OPEN[d.id]||VIDEO_MORE[d.id]))
   +'</div>'
   +(typeof BBHubView!=='undefined'?(BBHubView.section||BBHubView.chip)(bbV(),d.id):'')
   +(typeof CDEnquiries!=='undefined'?(function(){ var t=CDEnquiries.householdLine(T,d.id); return t?'<div class="dcs dcs-line" data-k="keeper"><span class="dcs-label">'+esc(t)+'</span></div>':''; })():'')

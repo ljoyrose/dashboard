@@ -70,6 +70,7 @@ test('BFFs and Fren. show on the dog card from dated link rows, both ways, with 
   const one = page.locator('.dc[data-dog="sub-test-dog-1"] [data-k="links"]');
   await expect(one).toHaveText('BFFs: Test Dog Two · Fren.: Test Pup One');
   await expect(page.locator('.dc[data-dog="sub-test-dog-2"] [data-k="links"]')).toHaveText('BFFs: Test Dog One');   // the 2020 link has ended
+  await page.locator('.dc[data-dog="sub-test-dog-1"] details[data-k="linksec"] > summary').click();   // the BFFs line sits in Links
   await expect(one.getByRole('link', { name: 'Test Dog Two' })).toHaveAttribute('href', '#/dogs/sub-test-dog-2');
 });
 

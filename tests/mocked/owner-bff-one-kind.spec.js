@@ -23,7 +23,7 @@ async function open(page, guard, answer) {
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.evaluate(() => go('dogs/sub-f1'));
   const sec = page.locator('details[data-k="friends"][data-dog="sub-f1"]');
-  if (!(await sec.evaluate((el) => el.closest('details[data-k="links"]').open))) await sec.locator('xpath=ancestor::details[@data-k="links"][1]/summary').click();   // BFFs and videos sit in Links
+  if (!(await sec.evaluate((el) => el.closest('details[data-k="linksec"]').open))) await sec.locator('xpath=ancestor::details[@data-k="linksec"][1]/summary').click();   // BFFs and videos sit in Links
   await sec.locator('> summary').click();
   await expect(sec.locator('[data-friend-pick] option[value="sub-f3"]')).toHaveCount(1);
   return { sent, sec };
@@ -122,7 +122,7 @@ test('BFFs / Frienemies: a failed load is said on the dog whose section was open
   await expect(a).toHaveAttribute('open', '');
   await expect(a.locator('[data-friend-msg]')).toHaveText('Could not load: try again');   // its own load has failed first
   await page.evaluate(() => { document.querySelector('details[data-k="friends"][data-dog="sub-f1"] [data-friend-msg]').textContent = ''; });
-  if (!(await c.evaluate((el) => el.closest('details[data-k="links"]').open))) await c.locator('xpath=ancestor::details[@data-k="links"][1]/summary').click();   // BFFs and videos sit in Links
+  if (!(await c.evaluate((el) => el.closest('details[data-k="linksec"]').open))) await c.locator('xpath=ancestor::details[@data-k="linksec"][1]/summary').click();   // BFFs and videos sit in Links
   await c.locator('> summary').click();
   await expect(c.locator('[data-friend-msg]')).toHaveText('Could not load: try again');
   await expect(a.locator('[data-friend-msg]')).toHaveText('');
