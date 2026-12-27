@@ -62,7 +62,7 @@ test('a concern day counts as done, a not here day is not a miss, a real miss st
   await expect(health.locator('.dj-d.con')).toHaveCount(1);   // the concern day is done, with a mark
   const present = daily.locator('[data-dj-daily="roundpresence"]');
   await expect(present).toContainText('done today · 28 of 29 days');
-  await expect(present.locator('[data-dday-away]')).toHaveText('1 not here');
+  await expect(present.locator('[data-dday-away]')).toHaveText('1 absent');
   await expect(present.locator('[data-dj-missed]')).toHaveText('1 missed');
   await expect(present.locator('.dj-d.missed')).toHaveCount(1);
   await expect(present.locator('.dj-d.away')).toHaveCount(1);
