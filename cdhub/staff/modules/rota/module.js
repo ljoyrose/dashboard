@@ -79,18 +79,18 @@
         })));
         var mine = R.current(ctx.leave).filter(function (l) { return l.person_id === me && l.leave_type === 'holiday' && (l.to_date || l.from_date) >= c.today(); });
         if (mine.length) {
-          host.appendChild(h('h3', { text: 'My holiday' }));
+          host.appendChild(h('h3', { text: 'Holiday' }));
           host.appendChild(h('ul', { 'data-rota-requests': '1' }, mine.map(function (l) {
             return h('li', { text: short(l.from_date) + (l.to_date && l.to_date !== l.from_date ? ' \u2013 ' + short(l.to_date) : '') + ' \u00b7 ' + l.hours + ' h \u00b7 ' + (STATUS[l.status] || l.status) });
           })));
         }
-        host.appendChild(form());
+        host.appendChild(form(!mine.length));
       });
     }
-    function form() {
+    function form(heading) {
       var msg = h('p', { class: 'msg', role: 'status', 'data-rota-msg': '1' });
       var f = h('form', { class: 'rota-ask', 'data-rota-ask': '1' }, [
-        h('h3', { text: 'Ask for holiday' }),
+        heading ? h('h3', { text: 'Holiday' }) : null,
         h('label', {}, ['From ', h('input', { class: 'inp', type: 'date', name: 'from_date', required: true })]),
         h('label', {}, ['To ', h('input', { class: 'inp', type: 'date', name: 'to_date' })]),
         h('label', {}, ['Hours ', h('input', { class: 'inp', type: 'number', name: 'hours', min: '0.25', step: '0.25', inputmode: 'decimal', required: true })]),

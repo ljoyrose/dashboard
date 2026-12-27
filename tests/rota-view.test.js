@@ -34,7 +34,7 @@ test('a ready rota shows the Mon-Sun week, the A/B letter and no setup card', ()
   assert.doesNotMatch(html, /data-rota-setup/);
   assert.match(html, /Mon 21 Dec \u2013 Sun 27 Dec/);
   assert.match(html, /Week A/);
-  assert.match(html, /Overnight \(key holder\)/);
+  assert.match(html, /<option value="OVERNIGHT">Overnight<\/option>/);
   assert.doesNotMatch(html, /\d{2}:\d{2}/, 'no shift times are shown');
 });
 
