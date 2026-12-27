@@ -316,6 +316,53 @@ test('dated rules: an old record keeps the points of the rule in force on its da
   assert.equal(recent.lines[1].rules_then, false);
 });
 
+test('dated rules: a record dated before the first version of a check is read with that first version', () => {
+  const set = Object.assign({}, DOG, {
+    criteria: [crit('hip', 'g'), crit('eye', 'p', { from_date: '2026-03-01' })],
+    points: [pt('1', 'hip', 'any', '', 'pass'),
+      Object.assign(pt('3', 'eye', 'is:clear', 10), { from_date: '2026-03-01' }),
+      pt('4', 'eye', 'any', 0)]
+  });
+  const run = (on) => score(Object.assign({}, set, { subject: { id: 'a1' }, asOf: '2026-06-01',
+    evidence: { exam: [exam('e1', 'a1', 'hip', 'sound', on), exam('e2', 'a1', 'eye', 'clear', on)] } }));
+  const early = run('2026-01-15');
+  assert.equal(early.lines[1].points, 10);
+  assert.equal(early.lines[1].points_max, 10);
+  assert.equal(early.lines[1].rules_then, false);
+  assert.equal(early.lines[1].date_then, '2026-01-15');
+  assert.equal(early.points_available, 10);
+  const later = run('2026-04-01');
+  assert.equal(later.lines[1].points, 10);
+  assert.equal(later.lines[1].points_max, 10);
+});
+
+test('dated rules: before the first version, that version and its rules on its first day grade the record', () => {
+  const set = Object.assign({}, DOG, {
+    criteria: [crit('hip', 'g'), crit('eye', 'p', { key: 'eye', from_date: '2026-03-01', to_date: '2026-04-30' }),
+      crit('eye2', 'p', { key: 'eye', evidence_match: 'kind=eye', from_date: '2026-05-01' })],
+    points: [pt('1', 'hip', 'any', '', 'pass'),
+      pt('3', 'eye', 'is:clear', 8), pt('4', 'eye', 'any', 0),
+      pt('5', 'eye2', 'is:clear', 4), pt('6', 'eye2', 'any', 0)]
+  });
+  const r = score(Object.assign({}, set, { subject: { id: 'a1' }, asOf: '2026-06-01',
+    evidence: { exam: [exam('e1', 'a1', 'hip', 'sound', '2026-01-15'), exam('e2', 'a1', 'eye', 'clear', '2026-01-15')] } }));
+  assert.equal(r.lines[1].criterion_id, 'eye');
+  assert.equal(r.lines[1].points, 8);
+  assert.equal(r.lines[1].points_max, 8);
+  assert.equal(r.lines[1].rules_then, true);
+});
+
+test('dated rules: a check with an undated version keeps grading by the record date', () => {
+  const set = Object.assign({}, DOG, {
+    criteria: [crit('hip', 'g'), crit('eye', 'p', { key: 'eye', to_date: '2026-02-28' }), crit('eye2', 'p', { key: 'eye', evidence_match: 'kind=eye', from_date: '2026-03-01' })],
+    points: [pt('1', 'hip', 'any', '', 'pass'), pt('3', 'eye', 'is:clear', 2), pt('5', 'eye2', 'is:clear', 6), pt('6', 'eye2', 'any', 0)]
+  });
+  const r = score(Object.assign({}, set, { subject: { id: 'a1' }, asOf: '2026-06-01',
+    evidence: { exam: [exam('e1', 'a1', 'hip', 'sound', '2026-01-15'), exam('e2', 'a1', 'eye', 'clear', '2026-01-15')] } }));
+  assert.equal(r.lines[1].criterion_id, 'eye');
+  assert.equal(r.lines[1].points, 2);
+});
+
 test('dated rules: a gate made stricter later never fails an old pass', () => {
   const set = Object.assign({}, DOG, {
     criteria: [crit('hip', 'g'), crit('eye', 'p')],
