@@ -58,8 +58,8 @@ test('Not given saves its reason on the slot @regression @live', async ({ page }
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
   await card.getByRole('button', { name: 'Not given' }).click();
-  await card.getByLabel('Why not given').selectOption('Dog refused');
-  await card.getByRole('button', { name: 'Save not given' }).click();
+  await card.getByLabel('Reason').selectOption('Dog refused');
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].fields).toMatchObject({ planned_at: '2026-12-01T18:00', outcome: 'not_given', outcome_reason: 'Dog refused' });
 });
@@ -69,22 +69,22 @@ test('Not given with no reason picked saves in the staff app, with no reason sen
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
   await card.getByRole('button', { name: 'Not given' }).click();
-  await card.getByRole('button', { name: 'Save not given' }).click();
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].fields).toMatchObject({ planned_at: '2026-12-01T18:00', outcome: 'not_given' });
   expect(sent[0].fields.outcome_reason || '').toBe('');
 });
 
-test('Not given with species words stored: the reason shows in the words but saves the same value as before @regression', async ({ page }) => {
+test('Not given with species words stored: the reason shows its short label but saves the same value as before @regression', async ({ page }) => {
   const sent = await setup(page, null, { n: 'Wordx', p: 'wordys' });
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   const card = page.locator('[data-med-slot="mcr-1|2026-12-01T18:00"]');
   await card.getByRole('button', { name: 'Not given' }).click();
-  const why = card.getByLabel('Why not given');
-  await expect(why.locator('option[value="Dog refused"]')).toHaveText('Wordx refused');
-  await expect(why.locator('option[value="Vet said skip"]')).toHaveText('Vet said skip');
-  await why.selectOption({ label: 'Wordx refused' });
-  await card.getByRole('button', { name: 'Save not given' }).click();
+  const why = card.getByLabel('Reason');
+  await expect(why.locator('option[value="Dog refused"]')).toHaveText('Refused');
+  await expect(why.locator('option[value="Vet said skip"]')).toHaveText('Skipped');
+  await why.selectOption({ label: 'Refused' });
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].fields).toMatchObject({ outcome: 'not_given', outcome_reason: 'Dog refused' });   // the saved value matches the hub's list
 });

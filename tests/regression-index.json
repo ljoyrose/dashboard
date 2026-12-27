@@ -1928,7 +1928,7 @@
   "ref": 1585
  },
  {
-  "title": "Not given with species words stored: the reason shows in the words but saves the same value as before @regression",
+  "title": "Not given with species words stored: the reason shows its short label but saves the same value as before @regression",
   "ref": 1295
  },
  {
@@ -3666,5 +3666,9 @@
  {
   "title": "Yearly print: opened before its code has loaded, it shows the usual wait card, then the page with a card under its heading @regression",
   "ref": 1664
+ },
+ {
+  "title": "medicine reasons: rows saved with the long text show the short label; a reason picked now saves the same value @regression",
+  "ref": 1691
  }
 ]

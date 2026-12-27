@@ -50,7 +50,7 @@ test.describe('CD Hub: Compliance requirements, inspections, as at', () => {
     await expect(st('c-ok')).toHaveAttribute('data-state', 'ok');
     await expect(st('c-soon')).toHaveAttribute('data-state', 'soon');
     await expect(st('c-none')).toHaveAttribute('data-state', 'none');
-    await expect(st('c-none')).toContainText('Expiry not stated');
+    await expect(st('c-none')).toContainText('No expiry');
     await expect(st('c-none').locator('.dpill')).toHaveCount(0);
     await expect(st('c-late')).toHaveAttribute('data-state', 'late');
     await expect(st('c-miss')).toContainText('No record');

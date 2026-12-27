@@ -84,7 +84,7 @@
       subject_id: { type: 'ref', lookup: 'subject', required: true, label: 'Dog' }, given_on: { type: 'date', required: true, label: 'Date' },
       product: { type: 'text', required: true, label: 'Medicine' }, dose_volume: { type: 'text', required: true, label: 'Dose' }, route: { type: 'text', label: 'Route' },
       source: { type: 'text', label: 'Source' }, note: { type: 'text', label: 'Note' }, course_id: { type: 'text', label: 'Course' }, planned_at: { type: 'text', label: 'Planned' },
-      outcome: { type: 'enum', values: ['given', 'late', 'not_given'], label: 'Outcome' }, outcome_reason: { type: 'text', label: 'Why not given' }, prescription_id: { type: 'text', label: 'Prescription' } } });
+      outcome: { type: 'enum', values: ['given', 'late', 'not_given'], label: 'Outcome' }, outcome_reason: { type: 'text', label: 'Reason' }, prescription_id: { type: 'text', label: 'Prescription' } } });
     // the lists are shared for the session (save library), the job records are always read fresh, and the
     // whole wait gives up after 45 s with Try again (shell limit).
     (c.limit || function (p) { return p; })(Promise.all([c.data(), c.readOptional('check_type'), c.readOptional('check_log'), tag ? c.readOptional('qr_tag') : { ok: true, rows: [] }, c.readOptional('litter'), c.readOptional('check_field'), c.readOptional('breeding_rule'), c.readOptional('check_setting'),
@@ -652,7 +652,8 @@
       /* MEDICINES DUE. A course is a plan (med_course); each planned dose for a dog here that has no record yet shows as a card
          with Given and Not given (a reason). Given after the owner's missed time saves as late. One dispense row per tap,
          with the course and the slot. Needs read access to med_course and dispense; with none, a line says so. */
-      var MED_WHY = ['Dog refused', 'Dog was sick', 'Vet said skip', 'None left', 'Dog not on site'];
+      var MED_WHY = ['Dog refused', 'Dog was sick', 'Vet said skip', 'None left', 'Dog not on site'];   // saved as is; WHY_SHOW is the label shown
+      var WHY_SHOW = { 'Dog refused': 'Refused', 'Dog was sick': 'Sick', 'Vet said skip': 'Skipped', 'Dog not on site': 'Away' };
       function medNow() { var p = ldn(new Date()); return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute; }
       function medDue() {
         var C = window.BLDMedCourse, rows = medRows.rows || [];
@@ -690,8 +691,8 @@
         }
         var given = h('button', { class: 'btn', type: 'button', text: 'Given', 'aria-label': 'Given: ' + m.c.product + ' for ' + name + ' ' + m.s.at.slice(11) });
         given.onclick = function () { save(m.s.st === 'missed' ? 'late' : 'given', '', given); };
-        var whySel = h('select', { 'aria-label': 'Why not given' }, [h('option', { value: '', text: 'Why not given? (optional)' })].concat(MED_WHY.map(function (w) { return h('option', { value: w, text: w.replace(/^Dog\b/, spCap(sp1)) }); })));
-        var notBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Save not given' });
+        var whySel = h('select', { 'aria-label': 'Reason' }, [h('option', { value: '', text: 'Reason' })].concat(MED_WHY.map(function (w) { return h('option', { value: w, text: WHY_SHOW[w] || w }); })));
+        var notBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Save' });
         var notBox = h('div', { class: 'job-panel', hidden: true }, [whySel, notBtn]);
         notBtn.onclick = function () { save('not_given', whySel.value, notBtn); };   // why is optional: blank saves blank
         var notOpen = h('button', { class: 'job-prob', type: 'button', text: 'Not given' });

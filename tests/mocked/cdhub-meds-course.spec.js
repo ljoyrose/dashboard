@@ -38,14 +38,18 @@ const GIVEN = [
 
 test('Start a course: twice a day for 7 days saves one plan row, not doses @regression @live', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard);
-  await meds.getByRole('button', { name: 'Start a course' }).click();
+  await meds.locator('[data-med-act="course"]').click();
   const f = meds.locator('form.med-cform');
   await expect(f).toBeVisible();
   await f.locator('input[name=product]').fill('Pretend tablet');
   await f.locator('input[name=dose]').fill('1 tablet');
   await f.locator('select[name=route]').selectOption('Oral');
-  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('14 doses');
-  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('already past');   // today's 08:00 has gone
+  const plan = f.locator('[data-k="med-plan-words"]');
+  await expect(plan).toHaveText('14 doses · 1 Dec 8:00 AM to 7 Dec 6:00 PM. 1 already past.');   // today's 08:00 has gone
+  await f.locator('input[name=start]').fill('2026-12-02');
+  await expect(plan).toHaveText('14 doses · 2 Dec 8:00 AM to 8 Dec 6:00 PM.');   // nothing past: no past count
+  await f.locator('input[name=start]').fill('2026-12-01');
+  await expect(plan).toHaveText('14 doses · 1 Dec 8:00 AM to 7 Dec 6:00 PM. 1 already past.');
   await f.locator('button[type=submit]').click();
   await expect.poll(() => st.bodies.length).toBe(1);
   const b = st.bodies[0];
@@ -91,10 +95,10 @@ test('Due today: Given late asks the time it was given, then saves the dose as l
   await expect(due).toHaveCount(2);
   await due.nth(0).getByRole('button', { name: 'Given late' }).click();
   const f = due.nth(0).locator('form.med-sform');
-  await expect(f.getByRole('button', { name: 'Save given late' })).toBeVisible();
+  await expect(f.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   expect(st.bodies).toHaveLength(0);                                   // nothing goes until Save
   await f.locator('input[name=at]').fill('09:05');
-  await f.getByRole('button', { name: 'Save given late' }).click();
+  await f.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => st.bodies.length).toBe(1);
   expect(st.bodies[0].table).toBe('dispense');
   expect(st.bodies[0].fields).toMatchObject({ course_id: 'mcr-1', planned_at: '2026-12-01T08:00', outcome: 'late', note: 'Given at 09:05', product: 'Pretend tablet', given_on: '2026-12-01' });
@@ -109,7 +113,7 @@ test('Amend course with no reason typed saves, with a blank change_reason (the s
   const f = meds.locator('form.med-cform');
   await f.locator('input[name=days]').fill('10');
   await expect(f.locator('input[name=why]')).toHaveValue('');
-  await f.getByRole('button', { name: 'Save change' }).click();
+  await f.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => st.bodies.length).toBe(1);
   expect(st.bodies[0].fields).toMatchObject({ corrects_id: 'mcr-1', change_reason: '', days: '10' });
 });
@@ -121,7 +125,7 @@ test('Amend course sends a new row with corrects_id and why; Stop early sends en
   await expect(f.locator('input[name=product]')).toHaveValue('Pretend tablet');
   await f.locator('input[name=days]').fill('10');
   await f.locator('input[name=why]').fill('vet extended it');
-  await f.getByRole('button', { name: 'Save change' }).click();
+  await f.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => st.bodies.length).toBe(1);
   expect(st.bodies[0].fields).toMatchObject({ corrects_id: 'mcr-1', change_reason: 'vet extended it', days: '10', times: '08:00|18:00' });
   await expect(meds.locator('[data-k="med-course"] [data-k="med-progress"]')).toContainText('of 20 given');
@@ -145,7 +149,7 @@ test('Amend course sends a new row with corrects_id and why; Stop early sends en
 test('Start a course every 3 days: saves the repeat with the plan; the list says so and shows the right due days @regression @live', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard);
   expect(await page.evaluate(() => typeof medCourseOpen)).toBe('undefined');   // the form code is not loaded on first open
-  await meds.getByRole('button', { name: 'Start a course' }).click();
+  await meds.locator('[data-med-act="course"]').click();
   const f = meds.locator('form.med-cform');
   await f.locator('input[name=product]').fill('Pretend tablet');
   await f.locator('input[name=dose]').fill('1 tablet');
@@ -166,7 +170,7 @@ test('Start a course every 3 days: saves the repeat with the plan; the list says
 
 test('Start a course once a month by number of doses: 1st Tuesday, 3 doses, no number of days sent @regression @live', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard);
-  await meds.getByRole('button', { name: 'Start a course' }).click();
+  await meds.locator('[data-med-act="course"]').click();
   const f = meds.locator('form.med-cform');
   await f.locator('input[name=product]').fill('Pretend drops');
   await f.locator('input[name=dose]').fill('1 pipette');
@@ -176,8 +180,7 @@ test('Start a course once a month by number of doses: 1st Tuesday, 3 doses, no n
   await f.locator('select[name=rwk]').selectOption({ label: '1st' });
   await f.locator('select[name=rwd]').selectOption({ label: 'Tuesday' });
   await f.locator('input[name=doses]').fill('3');
-  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('3 doses');
-  await expect(f.locator('[data-k="med-plan-words"]')).toContainText('2 Feb');
+  await expect(f.locator('[data-k="med-plan-words"]')).toHaveText('3 doses · 1 Dec 8:00 AM to 2 Feb 2027 8:00 AM. 1 already past.');   // the year shows only when it is not this year
   await f.locator('button[type=submit]').click();
   await expect.poll(() => st.bodies.length).toBe(1);
   expect(st.bodies[0].fields).toMatchObject({ repeat: 'monthly_nth_weekday', repeat_n: '1', repeat_weekday: 'tue', doses: '3', times: '08:00' });

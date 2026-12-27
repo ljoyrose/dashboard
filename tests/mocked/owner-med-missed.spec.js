@@ -45,7 +45,7 @@ test('medicine course: the missed count opens exactly those doses, with their da
 test('medicine course: the dose squares open a key that says what each colour is, reachable by a screen reader @regression', async ({ page, guard }) => {
   const c = await open(page, guard);
   const key = c.locator('[data-k="med-key"]');
-  await expect(key.locator('summary')).toHaveAttribute('aria-label', 'Key to the dose squares');
+  await expect(key.locator('summary')).toHaveAttribute('aria-label', 'Key');
   await key.locator('summary').click();
   await expect(key).toHaveAttribute('open', '');
   const words = (await key.locator('p span').allTextContents()).map((t) => t.trim());

@@ -2917,7 +2917,7 @@ function pageToday(){
  var sr=staffRule(date);
  var h='<h2>Today: '+esc(dmy(date))+'</h2>'
  +todayChecklist(date,unplaced.length)
- +medDueHtml(c.here.map(function(d){ return d.id; }),{k:'today-med',title:'Medicines due today',names:true})
+ +medDueHtml(c.here.map(function(d){ return d.id; }),{k:'today-med',title:'Due',names:true})
  +'<div class="mecards">'+onSiteCard()+tempsCard()+'</div>'
  +'<div class="tiles">'
  +tileGo('b'+(temps.length>=cabins?'5':'2'),temps.length+' of '+cabins,'cabins with a temperature','enter on The round','round')
@@ -3134,6 +3134,10 @@ function saveArea(dogId,subjectId,areaId,btn){ return saveListed('BLD-occupancy.
    (corrects_id and a fixed reason; nothing deleted) or given proof (photo or PDF, photo outbox).
    Doses copied from job records have no Amend: they are changed where they were recorded. */
 var NO_WHY='No reason given';   /* reasons are optional; this marker keeps an ending row an ending row */
+/* Saved reason values never change (counts, filters and NO_WHY read them as saved); medWhy() gives the short label shown. */
+var MED_WHY_SHOW={'Not given: dog refused':'Refused','Dog refused':'Refused','Dog was sick':'Sick','Vet said skip':'Skipped','Dog not on site':'Away','Dog recovered, vet agreed':'Recovered','Entered twice':'Twice','Wrong medicine entered':'Wrong medicine','Entered in error':'Error','Vet withdrew it':'Withdrawn','Replaced by a new prescription':'Replaced'};
+function medWhy(s){ s=String(s||'').trim(); if(s==='Entered on the wrong dog') return 'Wrong '+dogWord(1); return MED_WHY_SHOW[s]||s; }
+function medWhyOpt(r){ return '<option value="'+esc(r)+'">'+esc(medWhy(r))+'</option>'; }
 var MED_END_REASONS=['Not given: dog refused','Entered on the wrong dog','Entered twice','Wrong medicine entered','Vet stopped it'];
 function medMonthName(iso){ var m=/^(\d{4})-(\d{2})/.exec(iso||''); return m?['January','February','March','April','May','June','July','August','September','October','November','December'][+m[2]-1]+' '+m[1]:'No date'; }
 function medName(t){ return medUnnamed(t.product,t.need)?'Not named':(t.product||'Not named'); }
@@ -3154,7 +3158,7 @@ function medsBody(d){
  var thisMonth=all.filter(function(t){ return String(t.on||'').slice(0,7)===mon; }).length;
  var since=new Date(Date.now()-30*864e5).toISOString().slice(0,10), recent={}, order=[];
  all.forEach(function(t){ if(String(t.on||'')<since) return; var k=medName(t); if(!recent[k]){ recent[k]=t; order.push(k); } });
- var h='<div class="med-bar"><button type="button" class="btn med-add" data-med-act="add">+ Add dose</button><button type="button" class="btn" data-med-act="course" aria-expanded="false">Start a course</button><button type="button" class="btn" data-med-act="rx" aria-expanded="false">+ Prescription</button><button type="button" class="btn" data-med-act="batch" aria-expanded="false">+ Batch received</button>'
+ var h='<div class="med-bar"><button type="button" class="btn med-add" data-med-act="add">+ Add dose</button><button type="button" class="btn" data-med-act="course" aria-expanded="false">Start</button><button type="button" class="btn" data-med-act="rx" aria-expanded="false">+ Prescription</button><button type="button" class="btn" data-med-act="batch" aria-expanded="false">+ Batch received</button>'
   +'<span class="mut" data-k="med-sum">'+(all.length?'Last given '+esc(dmyShort(all[0].on))+' · '+thisMonth+' this month':'Nothing given yet')+'</span></div>';
  h+='<form class="dcs-form med-form" onsubmit="return saveMed(event,\''+esc(d.id)+'\',\''+esc(d.id.replace(/^sub-/,''))+'\',this)">'
   +'<div class="dcs-row">'
@@ -3182,8 +3186,8 @@ function medsBody(d){
    return '<div class="dcs-row"><b>'+esc(k)+'</b>'+(t.dose?'<span class="mut">'+esc(t.dose)+'</span>':'')+'<span class="mut">last '+esc(dmyShort(t.on))+'</span></div>'; }).join('')+'</div>';
  if(!all.length&&!gone.length) return h+'<span class="mut" data-k="med-empty">No medicines yet. Add the first one above.</span>';
  var names={}; all.forEach(function(t){ names[medName(t)]=1; });
- h+='<div class="med-find"><input type="search" placeholder="Find a medicine, batch or note" aria-label="Find in medicines" data-med-q>'
-  +(Object.keys(names).length>1?'<select data-med-p aria-label="Show one medicine"><option value="">All medicines</option>'+Object.keys(names).sort().map(function(n){ return '<option value="'+esc(n.toLowerCase())+'">'+esc(n)+'</option>'; }).join('')+'</select>':'')
+ h+='<div class="med-find"><input type="search" placeholder="Search" aria-label="Search" data-med-q>'
+  +(Object.keys(names).length>1?'<select data-med-p aria-label="One"><option value="">All medicines</option>'+Object.keys(names).sort().map(function(n){ return '<option value="'+esc(n.toLowerCase())+'">'+esc(n)+'</option>'; }).join('')+'</select>':'')
   +'</div>';
  var groups={}, keys=[];
  all.forEach(function(t){ var k=String(t.on||'').slice(0,7)||'none'; if(!groups[k]){ groups[k]=[]; keys.push(k); } groups[k].push(t); });
@@ -3191,7 +3195,7 @@ function medsBody(d){
   return '<details class="med-mon" data-k="med-month"'+(i===0?' open':'')+'><summary><span>'+esc(medMonthName(k))+'</span><span class="mut">'+groups[k].length+' dose'+(groups[k].length!==1?'s':'')+'</span></summary>'
    +groups[k].map(medDoseHtml).join('')+'</details>'; }).join('')+'</div>';
  if(gone.length) h+='<details class="med-mon" data-k="med-removed"><summary><span>Removed</span><span class="mut">'+gone.length+'</span></summary>'
-  +gone.map(function(g){ return '<div class="med-dose med-gone"><div class="dcs-row"><span class="mut">'+esc(dmy(g.on))+'</span><b>'+esc(g.product||'Not named')+'</b>'+(g.dose?'<span class="mut">'+esc(g.dose)+'</span>':'')+'</div><div class="mut med-sub">Removed: '+esc(g.why)+(g.who?' · '+esc(g.who):'')+'</div></div>'; }).join('')+'</details>';
+  +gone.map(function(g){ return '<div class="med-dose med-gone"><div class="dcs-row"><span class="mut">'+esc(dmy(g.on))+'</span><b>'+esc(g.product||'Not named')+'</b>'+(g.dose?'<span class="mut">'+esc(g.dose)+'</span>':'')+'</div><div class="mut med-sub">Removed: '+esc(medWhy(g.why))+(g.who?' · '+esc(g.who):'')+'</div></div>'; }).join('')+'</details>';
  h+='<p class="mut med-none" data-k="med-nomatch" hidden>No doses match. Clear the search or pick All medicines.</p>';
  return h;
 }
@@ -3211,7 +3215,7 @@ function medChangeForm(row,dogId,t,kind){
  var f=document.createElement('form'); f.className='dcs-form med-change'; f.setAttribute('data-kind',kind);
  f.setAttribute('aria-label',(kind==='remove'?'Remove ':'Amend ')+medName(t)+' on '+dmy(t.on));
  f.innerHTML=kind==='remove'
-  ?'<label>Why remove it<select name="why"><option value="">'+NO_WHY+'</option>'+MED_END_REASONS.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label>'
+  ?'<label>Reason<select name="why"><option value="">'+NO_WHY+'</option>'+MED_END_REASONS.map(medWhyOpt).join('')+'</select></label>'
    +'<p class="mut">The dose stays on the record, marked removed with the reason. Nothing is deleted.</p><button type="submit">Remove dose</button>'
   :'<div class="dcs-row"><label>Date<input type="date" name="on" value="'+esc(t.on)+'" max="'+todayLondon()+'"></label><label style="flex:2">Product<input type="text" name="product" value="'+esc(t.product||'')+'" required></label></div>'
    +'<div class="dcs-row"><label>Dose<input type="text" name="dose" value="'+esc(t.dose||'')+'" required></label><label>Route<input type="text" name="route" value="'+esc(t.route||'')+'"></label></div>'
@@ -3242,7 +3246,7 @@ async function saveMedChange(f,dogId,t,kind){
   (T['BLD-dispense.csv']||(T['BLD-dispense.csv']=[])).push(row);
   var d=CD._byId[dogId], at=clockNow(), dose=f.closest('.med-dose');
   if(kind==='remove'){ if(d) d.treats=d.treats.filter(function(x){ return x!==t; });
-   if(dose){ dose.classList.add('med-gone'); dose.innerHTML='<div class="dcs-row"><span class="mut">'+esc(dmy(t.on))+'</span><b>'+esc(medName(t))+'</b></div><div class="mut med-sub" role="status" data-k="med-removed-now">Removed '+esc(at)+': '+esc(fields.end_reason)+'</div>'; } }
+   if(dose){ dose.classList.add('med-gone'); dose.innerHTML='<div class="dcs-row"><span class="mut">'+esc(dmy(t.on))+'</span><b>'+esc(medName(t))+'</b></div><div class="mut med-sub" role="status" data-k="med-removed-now">Removed '+esc(at)+': '+esc(medWhy(fields.end_reason))+'</div>'; } }
   else{ t.id=r.result.id; t.fix=fields.corrects_id; t.on=fields.given_on; t.product=fields.product; t.dose=fields.dose_volume; t.route=fields.route; t.batch=fields.batch; t.useBy=fields.batch_use_by;
    if(dose){ dose.outerHTML=medDoseHtml(t).replace('<div class="med-acts">','<div class="mut med-sub" role="status" data-k="med-amended-now">Amended '+esc(at)+'</div><div class="med-acts">'); } }
   return; }
@@ -3305,14 +3309,14 @@ function medDueHtml(dogIds,o){
 function medMissedHtml(plan,n){ if(!n) return '';
  return '<details class="med-missd" data-k="med-missed"><summary class="med-miss">'+n+' missed</summary><ul>'+plan.filter(function(s){ return s.st==='missed'; }).map(function(s){ return '<li>'+esc(dmyShort(s.at.slice(0,10))+' '+s.at.slice(11,16))+'</li>'; }).join('')+'</ul></details>'; }
 function medKeyHtml(plan,sq){ var seen={}, k=plan.filter(function(s){ return !seen[s.st]&&(seen[s.st]=1); }).map(function(s){ return '<span><i class="mk mk-'+s.st+'"></i> '+esc(({late:'given late',later:'to come'})[s.st]||MED_ST_WORDS[s.st]||s.st.replace('_',' '))+'</span>'; }).join('');
- return '<details class="mqd" data-k="med-key"><summary aria-label="Key to the dose squares"><span class="mqs" aria-hidden="true">'+sq+'</span></summary><p class="mqs">'+k+'</p></details>'; }
+ return '<details class="mqd" data-k="med-key"><summary aria-label="Key"><span class="mqs" aria-hidden="true">'+sq+'</span></summary><p class="mqs">'+k+'</p></details>'; }
 function medCoursesHtml(d){
  var list=medCoursesFor(d.id); if(!list.length) return '';
  var h=medDueHtml([d.id],{k:'med-due',title:'Due today'});
  h+='<div class="med-courses" data-k="med-courses"><b>Courses</b>'+list.map(function(x){
   var c=x.c, p=x.prog, sq=x.plan.map(function(s){ return '<i class="mq mq-'+s.st+'" title="'+esc(medSlotWords(s.at)+': '+(MED_ST_WORDS[s.st]||s.st.replace('_',' ')))+'"></i>'; }).join('');
   return '<div class="med-course" data-k="med-course" data-cur="'+esc(c.id)+'"><div class="dcs-row"><b>'+esc(c.product)+'</b>'+medRxChip(d.id,c.prescription_id)+'<span class="mut">'+esc(c.dose_volume)+(c.route?' · '+esc(c.route):'')+' · '+esc(String(c.times||'').split('|').join(', '))+(window.BLDMedCourse.repeatWords(c)?' · '+esc(BLDMedCourse.repeatWords(c)):'')+'</span></div>'
-   +'<div class="mut med-sub">From '+esc(dmyShort(c.start_on))+' to '+esc(dmyShort(x.last))+(x.stopped?' · stopped: '+esc(c.end_reason):'')+'</div>'
+   +'<div class="mut med-sub">From '+esc(dmyShort(c.start_on))+' to '+esc(dmyShort(x.last))+(x.stopped?' · stopped: '+esc(medWhy(c.end_reason)):'')+'</div>'
    +'<div class="med-sub" data-k="med-progress"><b>'+p.given+' of '+p.total+' given</b>'+(p.next&&!x.stopped?' · next '+esc(medSlotWords(p.next)):'')+medMissedHtml(x.plan,p.missed)+'</div>'+medKeyHtml(x.plan,sq)
    +(x.stopped?'':'<div class="med-acts"><button type="button" class="cb" data-med-act="camend">Amend course</button><button type="button" class="cb med-rm" data-med-act="cstop">Stop early</button></div>')+'</div>';
  }).join('')+'</div>';
@@ -3340,7 +3344,7 @@ document.addEventListener('click',async function(e){
   if(typeof medCourseOpen!=='function'){ b.disabled=true; try{ await BLDLazy.load(['med-course-form.js']); }catch(err){ b.disabled=false; showSave(medMsg(b.parentNode),'Could not open. Try again.'); return; } b.disabled=false; }
   medCourseOpen(act,b,box,dogId); return; }
  if(act==='cstop'){ var hs=b.closest('[data-k="med-course"]'); if(hs.querySelector('form.med-stop')) return;
-  hs.insertAdjacentHTML('beforeend','<form class="dcs-form med-stop" aria-label="Stop course early"><label>Why stop it<select name="why"><option value="">'+NO_WHY+'</option>'+MED_STOP.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">Doses not yet given come off Due today. The course stays on the record as stopped.</p><button type="submit">Stop course</button></form>');
+  hs.insertAdjacentHTML('beforeend','<form class="dcs-form med-stop" aria-label="Stop"><label>Reason<select name="why"><option value="">'+NO_WHY+'</option>'+MED_STOP.map(medWhyOpt).join('')+'</select></label><p class="mut">Doses not yet given come off Due today. The course stays on the record as stopped.</p><button type="submit">Stop course</button></form>');
   var sf=hs.querySelector('form.med-stop');
   sf.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(sf), c0=medCourseRow(hs.getAttribute('data-cur'));
    var fields={subject_id:dogId,product:c0.product,dose_volume:c0.dose_volume,route:c0.route||'',times:c0.times,start_on:c0.start_on,end_on:todayLondon(),corrects_id:c0.id,end_reason:sf.why.value||NO_WHY};
@@ -3357,8 +3361,8 @@ document.addEventListener('click',async function(e){
  if(kind==='given'){ var id1=await medSend('dispense',Object.assign({outcome:'given'},base),b,medMsg(slot)); if(id1) medDoseSaved(box,dogId,id1,Object.assign({outcome:'given'},base),'Given '+clockNow()); return; }
  if(slot.querySelector('form')) return;
  slot.insertAdjacentHTML('beforeend',kind==='not_given'
-  ?'<form class="dcs-form med-sform"><label>Why not given<select name="why"><option value="">'+NO_WHY+'</option>'+MED_NOT_GIVEN.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><button type="submit">Save not given</button></form>'
-  :'<form class="dcs-form med-sform"><label>Given at<input type="time" name="at" value="'+esc(hhmmNow())+'" required></label><button type="submit">Save given late</button></form>');
+  ?'<form class="dcs-form med-sform"><label>Reason<select name="why"><option value="">'+NO_WHY+'</option>'+MED_NOT_GIVEN.map(medWhyOpt).join('')+'</select></label><button type="submit">Save</button></form>'
+  :'<form class="dcs-form med-sform"><label>Given at<input type="time" name="at" value="'+esc(hhmmNow())+'" required></label><button type="submit">Save</button></form>');
  var sf2=slot.querySelector('form.med-sform');
  sf2.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(sf2), fl=Object.assign({},base);
   if(kind==='not_given'){ fl.outcome='not_given'; fl.outcome_reason=sf2.why.value; }   /* why is optional: blank saves blank */
@@ -3394,7 +3398,7 @@ function medRxChip(dogId,rxId){
  if(!r||r.state.st==='ended') return '<span class="pill med-chip-risk" data-k="med-rx-chip">No prescription</span>';
  if(r.state.st==='expired') return '<span class="pill med-chip-warn" data-k="med-rx-chip">Prescription expired</span>';
  if(r.state.st==='used') return '<span class="pill med-chip-warn" data-k="med-rx-chip">Repeats used up</span>';
- return '<span class="pill med-chip-ok" data-k="med-rx-chip">Prescription on file ✓</span>';
+ return '<span class="pill med-chip-ok" data-k="med-rx-chip">On file ✓</span>';
 }
 function medRxHtml(d){
  var list=medRxFor(d.id).filter(function(r){ return r.state.st!=='ended'; }); if(!list.length) return '';
@@ -3410,9 +3414,9 @@ function medRxHtml(d){
 function medRxForm(){
  var today=todayLondon(), six=new Date(today+'T12:00:00Z'); six.setUTCMonth(six.getUTCMonth()+6);
  return '<form class="dcs-form med-rxform" data-k="med-rx-form" aria-label="Add prescription"><b>Add prescription</b>'
-  +'<div class="dcs-row"><label style="flex:2">Vet<input type="text" name="vet" required placeholder="Practice or vet"></label><label>Date written<input type="date" name="issued" value="'+today+'" max="'+today+'"></label></div>'
+  +'<div class="dcs-row"><label style="flex:2">Vet<input type="text" name="vet" required placeholder="Vet"></label><label>Date written<input type="date" name="issued" value="'+today+'" max="'+today+'"></label></div>'
   +'<div class="dcs-row"><label style="flex:2">Medicine<input type="text" name="product" required></label><label>Dose<input type="text" name="dose" placeholder="e.g. 1 tablet twice daily"></label></div>'
-  +'<div class="dcs-row"><label>Course length (days)<input type="number" name="days" min="0" max="999"></label><label>Repeats<input type="number" name="repeats" min="0" max="99" value="0"></label><label>Valid until<input type="date" name="until" value="'+six.toISOString().slice(0,10)+'"></label></div>'
+  +'<div class="dcs-row"><label>Days<input type="number" name="days" min="0" max="999"></label><label>Repeats<input type="number" name="repeats" min="0" max="99" value="0"></label><label>Valid until<input type="date" name="until" value="'+six.toISOString().slice(0,10)+'"></label></div>'
   +'<label>Note (optional)<input type="text" name="note"></label>'
   +'<p class="mut">After saving, take a photo of it or choose the PDF.</p><button type="submit">Save prescription</button></form>';
 }
@@ -3439,13 +3443,13 @@ document.addEventListener('click',function(e){
  var row=b.closest('[data-k="med-rx"]'), id=row.getAttribute('data-rx');
  if(act==='rxproof'){ hubProofOffer(row.querySelector('.med-acts'),'prescription',id,'prescription.jpg','Prescription',medRxSender(id,todayLondon())); return; }
  if(row.querySelector('form.med-rxoff')) return;
- row.insertAdjacentHTML('beforeend','<form class="dcs-form med-rxoff"><label>Why take it off file<select name="why"><option value="">'+NO_WHY+'</option>'+MED_RX_OFF.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">It stays on the record, marked off file with the reason.</p><button type="submit">Take off file</button></form>');
+ row.insertAdjacentHTML('beforeend','<form class="dcs-form med-rxoff"><label>Reason<select name="why"><option value="">'+NO_WHY+'</option>'+MED_RX_OFF.map(medWhyOpt).join('')+'</select></label><p class="mut">It stays on the record, marked off file with the reason.</p><button type="submit">Take off file</button></form>');
  var of=row.querySelector('form.med-rxoff');
  of.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(of);
   var cur=(T['BLD-prescription.csv']||[]).filter(function(r){ return r.id===row.getAttribute('data-cur'); })[0]; if(!cur) return;
   var fields={subject_id:dogId,vet:cur.vet,issued_on:cur.issued_on,product:cur.product,dose:cur.dose||'',course_days:cur.course_days||'',repeats:cur.repeats||'',valid_until:cur.valid_until||'',corrects_id:cur.id,end_reason:of.why.value||NO_WHY};
   var nid=await medSend('prescription',fields,of.querySelector('button[type=submit]'),m); if(!nid) return;
-  T['BLD-prescription.csv'].push(Object.assign({id:nid},fields)); medRedraw(box,dogId,'Prescription taken off file '+clockNow()); });
+  T['BLD-prescription.csv'].push(Object.assign({id:nid},fields)); medRedraw(box,dogId,'Off file '+clockNow()); });
  of.why.focus();
 });
 /* STOCK AND BATCHES (owner 1 Dec 2026): a batch received is one BLD-med_batch row (medicine, batch, use-by, how many,
@@ -3468,9 +3472,9 @@ function medStockHtml(d){
  (d.treats||[]).forEach(function(t){ if(String(t.on||'')>=since) mine[String(t.product||'').toLowerCase()]=1; });
  medCoursesFor(d.id).forEach(function(x){ if(!x.stopped) mine[String(x.c.product||'').toLowerCase()]=1; });
  var shown=all.filter(function(x){ return mine[String(x.b.product).toLowerCase()]; }), warn=all.filter(function(x){ return x.st==='expired'||x.st==='soon'; }).length;
- return '<div class="med-stock" data-k="med-stock"><div class="dcs-row"><b>Stock and batches</b>'+(warn?'<span class="pill med-chip-warn" data-k="med-stock-warn">'+warn+' near or past use-by</span>':'')+'</div>'
+ return '<div class="med-stock" data-k="med-stock"><div class="dcs-row"><b>Stock</b>'+(warn?'<span class="pill med-chip-warn" data-k="med-stock-warn">'+warn+' near or past use-by</span>':'')+'</div>'
   +(shown.length?shown.map(medStockRow).join(''):'<p class="mut" data-k="med-stock-none">No batches of this dog’s medicines on the stock list.</p>')
-  +(all.length>shown.length?'<details class="med-mon" data-k="med-stock-all"><summary><span>Show all stock</span><span class="mut">'+all.length+' batches</span></summary>'+all.map(medStockRow).join('')+'</details>':'')+'</div>';
+  +(all.length>shown.length?'<details class="med-mon" data-k="med-stock-all"><summary><span>All</span><span class="mut">'+all.length+' batches</span></summary>'+all.map(medStockRow).join('')+'</details>':'')+'</div>';
 }
 function medBatchForm(){ var today=todayLondon();
  return '<form class="dcs-form med-batchform" data-k="med-batch-form" aria-label="Batch received"><b>Batch received</b>'
@@ -3500,7 +3504,7 @@ document.addEventListener('click',function(e){
   if(f){ f.remove(); b.setAttribute('aria-expanded','false'); return; }
   host.innerHTML=medBatchForm(); b.setAttribute('aria-expanded','true'); host.querySelector('input[name=product]').focus(); return; }
  var row=b.closest('[data-k="med-batch"]'); if(row.querySelector('form.med-bend')) return;
- row.insertAdjacentHTML('beforeend','<form class="dcs-form med-bend"><label>Why close it<select name="why"><option value="">'+NO_WHY+'</option>'+MED_BATCH_END.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join('')+'</select></label><p class="mut">It leaves the stock list and stays on the record with the reason.</p><button type="submit">Close batch</button></form>');
+ row.insertAdjacentHTML('beforeend','<form class="dcs-form med-bend"><label>Reason<select name="why"><option value="">'+NO_WHY+'</option>'+MED_BATCH_END.map(medWhyOpt).join('')+'</select></label><p class="mut">It leaves the stock list and stays on the record with the reason.</p><button type="submit">Close batch</button></form>');
  var bf=row.querySelector('form.med-bend');
  bf.addEventListener('submit',async function(ev){ ev.preventDefault(); var m=medMsg(bf);
   var cur=(T['BLD-med_batch.csv']||[]).filter(function(r){ return r.id===row.getAttribute('data-batch'); })[0]; if(!cur) return;
@@ -6202,7 +6206,7 @@ function pageRound(){
  h+=sinkCard();
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>All present, no moves</button><span class="mut" data-pall-site-msg role="status"></span></div>';
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Marked not here: give each a reason beside it, or one reason for all of them.</p>'
-  +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="One reason for every dog marked not here" placeholder="One reason for all not here">'
+  +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="Reason" placeholder="Reason">'
   +'<button type="button" class="btn" data-pwhy-apply>Use for all not here</button></div></div>';
  h+=keptReadings(date);   /* readings for the day: read from BLD-area_reading.csv (blue < 10, green 10-27, red > 27) */
  var unN=unplacedShown==='all'?unplaced.length:Math.min(unplaced.length, Math.max(40, unplacedShown));
@@ -7501,7 +7505,7 @@ function roundPhotoCtl(aid,slot,th,date,t){
  var inner=job?((PQ_SENDING[job.id]||job.mem==null)&&!job.err?'<span class="mut" data-photo-saving>Photo saving\u2026</span>':'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):'')+(job.mem?' (keep this page open: this device could not store it)':job.err?'':' (kept on this device)')+'</span>')
   :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
   :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="44" height="44" src="'+PQ_PIC[t.id]+'"> ':'<span aria-hidden="true">\ud83d\udcf7</span> ')+'\u2713 Photo saved</button>'
-  :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
+  :'<button type="button" class="btn rphoto"'+at+' title="Proof">Add photo</button>';
  return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
 function roundPhotoCtlRedraw(area,slot,th,date){
  var thSel=th?'[data-th="'+th+'"]':'', el=document.querySelector('.tphoto[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); if(!el) return;
@@ -8655,7 +8659,7 @@ document.addEventListener('click',function(ev){
 });
 function compIn(name,label,type,extra){ return '<div class="frow"><label>'+esc(label)+' <input name="'+name+'" type="'+(type||'text')+'"'+(extra||'')+'></label></div>'; }
 function compInspAddHtml(){ var t=todayISO();
- return compAddBox('inspection','Add inspection',compSel('kind','Kind',[['external','External (council, vet, assessor)'],['internal','Internal (self-check)']])
+ return compAddBox('inspection','Add inspection',compSel('kind','Kind',[['external','External'],['internal','Internal (self-check)']])
   +compIn('authority','Who inspected')+compIn('inspection_date','Date','date',' max="'+t+'" value="'+t+'"')+compIn('outcome_summary','Outcome')
   +compSel('visibility','If internal',[['private','Private'],['disclosable','Can be shown']])); }
 function compFindAddHtml(){ var ins=(T['BLD-inspection.csv']||[]).filter(function(r){ return r.id&&r.inspection_date; }).sort(function(a,b){ return a.inspection_date<b.inspection_date?1:-1; });
