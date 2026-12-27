@@ -8619,7 +8619,7 @@ function ckrLib(){ var yp=CKR_LIST_MISSED?ypLib().catch(function(){}):Promise.re
 function ckrLib1(){ return window.BLDChecksRegister?Promise.resolve(window.BLDChecksRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='checks-register.js'; s.onload=function(){ ok(window.BLDChecksRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* Names only, never ids (the owner 23 Nov 2026): a dog, room, litter or item that is not on file says so in words. */
 /* a part of the day's words: the newest job.day_part.<code>.label row (registers audit, 2 Dec 2026) */
-function ckrPart(code){ var best=null; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ if(r.rule_key==='job.day_part.'+code+'.label'&&(!best||String(r.effective_from||'')>=String(best.effective_from||''))) best=r; }); return best?String(best.value||'').trim():''; }
+function ckrPart(code){ if(window.BLDJobsView&&BLDJobsView.partName) return BLDJobsView.partName(T['BLD-breeding_rule.csv']||[],code,todayISO()); var best=null; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ if(r.rule_key==='job.day_part.'+code+'.label'&&(!best||String(r.effective_from||'')>=String(best.effective_from||''))) best=r; }); return best?String(best.value||'').trim():''; }
 function ckrMissed(ym){ if(!CKR_LIST_MISSED||!window.BLDYearlyPrint||!BLDYearlyPrint.missedFor||!ym) return [];
  try{ return BLDYearlyPrint.missedFor(ypCtx(window.BLDMedsRegister||null),ym,todayISO()); }catch(e){ return []; } }
 function ckrSubject(r){ var a=r.area_id&&(CD.allAreas||[]).filter(function(x){ return x.id===r.area_id; })[0], l=r.litter_id&&(CD.litters||[]).filter(function(x){ return x.id===r.litter_id; })[0],
