@@ -548,7 +548,7 @@ test('daily room clean: every room in use, day pens and a playroom too; never a 
   assert.equal(listed.items.map((x) => x.fields.area_id).join(','), 'area-fld', 'a field the job lists');
 });
 
-test('a one-line job done twice a day, one part done: its Done reads "Done (2 of 2)"; a per-dog job part done reads Mark all done @regression', () => {
+test('a one-line job done twice a day: its Done reads "Done (1 of 2)", then "Done (2 of 2)"; a per-dog job part done reads Mark all done; once a day reads Done today @regression', () => {
   const ty = [{ id: 'ct-b', type_key: 'bowls', label: 'Bowls', target: 'none', every_days: '1', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
     { id: 'ct-h', type_key: 'health', label: 'Health', target: 'none', every_days: '1', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01' }];
   const rules = [{ rule_key: 'compliance.calendar.bowls', value: '1', effective_from: '2026-01-01' }, { rule_key: 'compliance.calendar.health', value: '2', effective_from: '2026-01-01' },
@@ -562,5 +562,8 @@ test('a one-line job done twice a day, one part done: its Done reads "Done (2 of
     assert.match(h, /data-jcal-done="health">Mark all done</);
   }
   const none = C.html(Object.assign({}, v, { logs: [] }), '2026-11', true);
-  assert.match(none, /data-jcal-done="bowls">Done today</);
+  assert.match(none, /data-jcal-done="bowls">Done \(1 of 2\)</);
+  assert.match(none, /data-jcal-done="health">Done today</);
+  const once = C.html(Object.assign({}, v, { logs: [], rules: rules.slice(0, 2) }), '2026-11', true);
+  assert.match(once, /data-jcal-done="bowls">Done today</);
 });

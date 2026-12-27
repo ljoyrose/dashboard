@@ -411,12 +411,11 @@
     }).join('') + '</div>';
     return h + '</section>';
   }
-  /** The word on a job's Done button for today: a job done n times a day (one line) names the part it records,
-      "Done (2 of 2)"; a per-dog job part done says Mark all done; otherwise Done today. */
+  /** The word on a job's Done button for today: a one-line job done n times a day (n > 1) names the part it records,
+      "Done (1 of 2)", "Done (2 of 2)"; a per-dog job part done says Mark all done; otherwise Done today. */
   function doneWord(c, today) {
-    if (!today || today.state !== 'part') return 'Done today';
-    if (!c.perDog && today.need > 1) return 'Done (' + Math.min((today.got || 0) + 1, today.need) + ' of ' + today.need + ')';
-    return 'Mark all done';
+    if (today && !c.perDog && today.need > 1 && today.state !== 'done') return 'Done (' + Math.min((today.got || 0) + 1, today.need) + ' of ' + today.need + ')';
+    return today && today.state === 'part' ? 'Mark all done' : 'Done today';
   }
   /** The Round's "Jobs today" card: today's chosen jobs not yet done, each with its Done today; one All done today with the
       same box, buttons and message as Daily records, so the page's one save path handles both. A job that needs a note, an
