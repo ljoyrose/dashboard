@@ -31,6 +31,7 @@ test('compliance temperatures: a missing reading offers Add reading on The round
     T['BLD-thermometer.csv'] = [{ id: 'th-b', name: 'Pretend B', area_id: 'ar-b' }];
     T['BLD-breeding_rule.csv'] = [{ id: 'b0', rule_key: 'compliance.look_back_days', value: '3', effective_from: '2020-01-01', source: 'Pretend week' }];
     go('compliance', false);
+    compTabShow('rec');   // Room temperatures sits on the Records tab
     document.querySelectorAll('#compTemps details').forEach((d) => { d.open = true; });
     return dayMinus(t, 1);
   });
@@ -56,6 +57,7 @@ test('compliance temperatures: a missed evening reading is listed even when the 
     T['BLD-thermometer.csv'] = [{ id: 'th-b', name: 'Pretend B', area_id: 'ar-b' }];
     T['BLD-breeding_rule.csv'] = [{ id: 'b0', rule_key: 'compliance.look_back_days', value: '2', effective_from: '2020-01-01', source: 'Pretend week' }];
     go('compliance', false);
+    compTabShow('rec');   // Room temperatures sits on the Records tab
     document.querySelectorAll('#compTemps details').forEach((d) => { d.open = true; });
     return y;
   });

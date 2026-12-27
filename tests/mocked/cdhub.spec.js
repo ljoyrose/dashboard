@@ -71,7 +71,7 @@ test.describe('CD Hub: sign-in and reading the BLD tables (mocked)', () => {
   test('live pill shows live and read-only, without a table count or a folder name', async ({ page }) => {
     await page.goto('cdhub/');
     await signIn(page);
-    await expect(page.locator('#livepill')).toContainText(/^live · read-only · read \d\d:\d\d/);
+    await expect(page.locator('#livepill')).toContainText(/^live · read-only · read \d{1,2}:\d\d [AP]M/);
     const leak = await page.evaluate(() => {
       const p = document.getElementById('livepill');
       const blob = (p.textContent || '') + ' ' + (p.getAttribute('title') || '');
@@ -144,7 +144,7 @@ test.describe('CD Hub: sign-in and reading the BLD tables (mocked)', () => {
     await Promise.all(waiting.splice(0).map((r) => r.fallback().catch(() => {})));
     await expect(page.locator('#livepill')).toContainText('live');
     await expect(page.locator('#boot')).toHaveCount(0);
-    await expect(page.locator('#nav button[data-go]')).toHaveCount(15);   // Socialisation added under Compliance; Yearly print beside Items; Decide in Main
+    await expect(page.locator('#nav button[data-go]')).toHaveCount(16);   // Rota under People; Socialisation added under Compliance; Yearly print beside Items; Decide in Main
   });
 
   test('a failed Drive read shows the message @regression', async ({ page, guard, allowedConsole }) => {
@@ -219,7 +219,7 @@ test.describe('CD Hub: navigation', () => {
     const more = page.locator('#nav .house-more > [data-slot]');
     expect(await more.evaluateAll((b) => b.map((x) => x.dataset.slot))).toEqual(await more.evaluateAll((b) => b.map((x) => x.dataset.slot).sort()));   // colour order
     const lit = await page.evaluate(() => HubNav.VIEWS.litters.label);   // the species group word
-    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Socialisation', 'Items', 'Yearly print', lit, 'Areas', 'The round', 'SOPs', 'Temps', 'Enquiries']);
+    await expect(page.locator('#nav .house-more > [data-slot] .htl')).toHaveText(['Today', 'Do', 'Decide', 'Socialisation', 'Items', 'Yearly print', lit, 'Areas', 'The round', 'SOPs', 'Temps', 'Rota', 'Enquiries']);
     await expect(page.locator('#nav .house-more a[href="./history.html"]')).toHaveText('Temps');
     await expect(page.locator('#nav button[data-reload], #nav button[data-signout]')).toHaveCount(0);
     await expect(page.locator('header button[data-reload]')).toHaveCount(1);
@@ -627,7 +627,7 @@ test.describe('CD Hub house look', () => {
     await expect(page.locator('header button[data-signout]')).toBeHidden();
     await page.locator('#houseLookBtn').click();
     await expect(page.locator('#houseLook')).toBeVisible();
-    await expect(page.locator('#houseLook [data-house-mread]')).toHaveText(/^Read \d\d:\d\d$/);
+    await expect(page.locator('#houseLook [data-house-mread]')).toHaveText(/^Read \d{1,2}:\d\d [AP]M$/);
     await expect(page.locator('#houseLook').getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#houseLook')).toBeHidden();

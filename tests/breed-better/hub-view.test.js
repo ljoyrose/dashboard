@@ -177,7 +177,7 @@ function pointsTables() {
     'BLD-subject.csv': [{ id: 'a1', name: 'Alpha', dob: '2023-01-15' }, { id: 'a2', name: 'Beta' }]
   });
 }
-const hubDogs = { a1: { id: 'a1', sex: 'Female', breed: 'Example breed', photo: 'PHOTOID12345', chip: '900000000004821', colour: { name: 'Chocolate' }, state: 'Active', littersAsDam: [{}, {}] } };
+const hubDogs = { a1: { id: 'a1', sex: 'Female', breed: 'Example breed', photo: 'PHOTOID12345', chip: '900000000000821', colour: { name: 'Chocolate' }, state: 'Active', littersAsDam: [{}, {}] } };
 
 test('age reads in years and months on the day given', () => {
   assert.equal(View.age('2023-01-15', '2026-08-14'), '3 yrs 6 mths');
@@ -389,7 +389,7 @@ test('the dog page has the Information fold, the verdict box and a star on must-
   const v = { T: pointsTables(), today: '2026-08-14', esc, dogs: hubDogs, photoId: (x) => x };
   const html = View.page(v);
   View.open('');
-  assert.match(html, /Information[\s\S]*Born 15 Jan 2023[\s\S]*Chocolate[\s\S]*Chip \.\.\.4821[\s\S]*2 birth groups/);
+  assert.match(html, /Information[\s\S]*Born 15 Jan 2023[\s\S]*Chocolate[\s\S]*Chip \.\.\.0821[\s\S]*2 birth groups/);
   assert.match(html, /4 earned<\/span><span>5 to prove<\/span><span>0 lost/);
   assert.match(html, /bb-tmark" style="left:66\.6/);
   assert.match(html, /aria-label="Must pass"[\s\S]*Check/);
@@ -761,7 +761,7 @@ test('Checks records score by check type family: every version of a check type (
   assert.deepEqual([run('a1'), run('a2'), run('a3') === 'pass'], ['pass', 'pass', false]);   // old version, new version, not this family
 });
 
-/* D3 (the owner, 18 Nov 2026): the Testing label follows the scheme row's signed_off_on date */
+/* D3: the Testing label follows the scheme row's signed_off_on date */
 test('Testing label: blank, not a date, or a future signed_off_on keeps it; a date on or before today removes it', () => {
   const withSign = (value) => tables({ 'BLD-score_scheme.csv': [{ id: 's1', status: 'active', effective_from: '2026-01-01', signed_off_on: value }] });
   const has = (value, today) => {
