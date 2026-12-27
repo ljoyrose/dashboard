@@ -70,7 +70,7 @@
     dogs: BASE.concat(SITE, ['area_capacity', 'area_access', 'weight', 'links', 'files', 'microchip', 'check_type', 'subject_video']),
     litters: BASE.concat(SITE, ['litter', 'check_type']),
     thermo: BASE.concat(['thermometer', 'requirement', 'area']),
-    items: BASE.concat(['items', 'item_kinds', 'links', 'files']),   /* item cards (print any item, the owner 15 Nov 2026) */
+    items: BASE.concat(['items', 'item_kinds', 'links', 'files', 'requirement']),   /* item cards: every item in use */
     areadogs: BASE.concat(SITE, ['area_capacity', 'area_access', 'weight', 'microchip', 'litter'])   /* Areas and dogs (by cabin), read only */
   };
   /* a save needs the script's status (is saving on?): asked once, only when a code or thermometer is to be saved, never
@@ -393,11 +393,12 @@
     if (/_on$/.test(col)) return dmy(v) || v;
     return v;
   }
-  /* one card per item: the latest row of each item (a correction row, corrects_id, replaces the first); its QR is the first row's */
+  /* one card per item in use today: the latest row of each item (a correction row, corrects_id, stands in for the first); its
+     QR is the first row's */
   function itemList() {
-    var latest = {};
+    var latest = {}, day = BLDNeeds.today();
     (T.items || []).forEach(function (r) { var first = r.corrects_id || r.id; if (first) latest[first] = r; });
-    return Object.keys(latest).map(function (id) { var r = latest[id]; return { id: id, label: r.name || r.item_no || id, r: r }; })
+    return Object.keys(latest).filter(function (id) { return typeof BLDPresence === 'undefined' || BLDPresence.itemOn(T, id, day).state !== 'gone'; }).map(function (id) { var r = latest[id]; return { id: id, label: r.name || r.item_no || id, r: r }; })
       .sort(function (a, b) { return String(a.r.item_no || a.label).localeCompare(String(b.r.item_no || b.label), 'en', { numeric: true }); });
   }
   var itemPick = null;   // columns chosen on this page for this print (null = the owner's rule rows)
