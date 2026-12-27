@@ -11,9 +11,12 @@ assert.equal(H('Seen 3 Dec, fine'), 'Seen 3 Dec, fine');
 assert.equal(H('COVID-19 room shut'), 'COVID-19 room shut');
 assert.equal(H(''), '');
 assert.equal(H(null), '');
-// A dose's note and source are kept for the app only and never shown; the reason shows.
+// A dose's source is never shown; a dose count is an app note, never shown; what a person typed and the reason show.
 assert.equal(H('dose 1 of 2', { table: 'dispense', col: 'note' }), '');
-assert.equal(H('with food', { table: 'dispense', col: 'note' }), '');
+assert.equal(H('2 of 4'), '');
+assert.equal(H('dose 3 of 4', { how: 'tapped' }), '');
+assert.equal(H('with food', { table: 'dispense', col: 'note' }), 'with food');
+assert.equal(H('one of the two pups ate', { how: 'typed' }), 'one of the two pups ate');
 assert.equal(H('Vet record, file', { table: 'dispense', col: 'source' }), '');
 assert.equal(H('routine parasite control', { table: 'dispense', col: 'reason' }), 'routine parasite control');
 // A row an import or a bulk save wrote shows no note.

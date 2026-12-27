@@ -160,7 +160,7 @@
         product: unnamed(r.product, r.ruling_needed) ? '' : str(r.product)
       };
       Object.keys(FROM).forEach(function (k) { line[k] = pick(r, FROM[k]); });
-      if (str(r._from) !== 'job') { line.note = Show.human(clean(line.note)); line.doseNote = true; }   // a dose's own note: in the CSV, never on the print or the screen
+      if (str(r._from) !== 'job') line.note = Show.human(clean(line.note));
       line.reason = Show.human(clean(line.reason)); line.vet = Show.human(clean(line.vet)); line.given_by = who(line.given_by) || named;
       /* 2 Dec 2026 (registers audit): a course dose has only a date of its own; its planned time is its time. A dose given
          late says so with the planned time (and prints the time it was given when the note holds it). An Amend says why. */
@@ -173,7 +173,6 @@
       }
       if (str(r._amended)) extra.push('Amended: ' + clean(r._amended) + '.');
       if (str(r.prescriber)) extra.push('Prescribed by ' + clean(r.prescriber) + '.');
-      if (line.doseNote) line.facts = extra.join(' ');   // the print shows these; the dose's own note stays in the CSV only
       if (extra.length) line.note = extra.concat(line.note ? [line.note] : []).join(' ');
       line.missing = ['date', 'dog', 'product', 'dose'].filter(function (k) { return !line[k]; });
       out.push(line);
@@ -195,7 +194,7 @@
   function screenCell(line, key, iso, raw) {
     if (key === 'date') return line.date ? (iso ? line.date : ymd(line.date)) : NR;
     if (key === 'dog') return line.dog || (line.sid ? 'Dog not on the current list' : NR);
-    if (key === 'note') return Plain.plain((line.doseNote && !iso ? line.facts : line.note) || '');
+    if (key === 'note') return Plain.plain(line.note || '');
     if (key === 'time' && line.noTime) return '';
     if (key === 'time' && line.time && !iso && !raw) return ampm(line.time);   // the CSV keeps 24-hour
     var v = line[key] || '';
