@@ -142,7 +142,7 @@ test('file_add: a photo save reads the files list once and its timing shows each
 test('the starter file rows for a new install let a CSV be kept as proof; a file.types row without text/csv refuses it @regression', () => {
   const fs = require('fs'), path = require('path');
   const t = 'ten-test';
-  const starter = fs.readFileSync(path.join(__dirname, '..', 'docs', 'AA_2026-12-02_STARTER-breeding_rule-file-rows.csv'), 'utf8')
+  const starter = fs.readFileSync(path.join(__dirname, 'fixtures', 'breeding-rule-starter-rows.csv'), 'utf8')
     .trim().split(/\r?\n/).slice(1).map((l) => l.replace('ten-REPLACE-ME', t) + ',');   // + to_date (blank)
   assert.match(starter.join('\n'), /text\/csv/);
   const CSV = Buffer.from('Date,Microchip,Medicine\n01/12/2026,900000000000900,TEST ONLY\n').toString('base64');

@@ -1,6 +1,6 @@
 /* Marketplace "Product ideas" page code. Loaded on demand (only when Ideas is opened) together with ideas.js, so the hub's
  * first load stays small. The hub passes in what it owns (rows, helpers, sign-in); nothing here touches anything else.
- * Items to SELL; not the App Factory. Contract: docs/marketplace-ideas/CONTRACT.md. Cards are made by the engine from ONE
+ * Items to SELL; not the App Factory. Cards are made by the engine from ONE
  * request file the form writes; this page only reads them and writes answer cells. */
 window.MktIdeasPage = function (C) {
   'use strict';

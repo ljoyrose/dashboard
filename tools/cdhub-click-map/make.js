@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SCRIPT. Writes docs/cdhub/CLICK-MAP.md from the click-crawl's own results. Nothing in the map is typed by hand.
+// SCRIPT. Writes test-results/cdhub-click-map.md from the click-crawl's own results. Nothing in the map is typed by hand.
 //
 //   npx playwright test --project=mocked cdhub-crawl     the crawl writes test-results/cdhub-crawl/*.json
 //   node tools/cdhub-click-map/make.js                   this turns them into the map
@@ -12,7 +12,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const IN = path.join(ROOT, 'test-results', 'cdhub-crawl');
-const OUT = path.join(ROOT, 'docs', 'cdhub', 'CLICK-MAP.md');
+const OUT = path.join(ROOT, 'test-results', 'cdhub-click-map.md');
 const SITES = [['hub', 'CD Hub (cdhub/)'], ['temperatures', 'Temperatures page (cdhub/history.html)'], ['staff', 'Staff page (cdhub/staff/)']];
 const FLAGS = ['LOOP', 'DEAD', 'ERROR', 'ESCAPE', 'WORDING'];
 

@@ -10,9 +10,9 @@ const path = require('node:path');
 const { standardEnv, req, save } = require('./harness');
 const fx = require('./fixtures');
 
-const DOCS = path.join(__dirname, '..', 'docs');
-const VIS_FILE = path.join(DOCS, 'AA_2026-10-16_JOB4-PROPOSED-visibility-rows__claude-job4.csv');
-const POL_FILE = path.join(DOCS, 'AA_2026-10-16_JOB4-PROPOSED-table_policy-rows__claude-job4.csv');
+const FIX = path.join(__dirname, 'fixtures');
+const VIS_FILE = path.join(FIX, 'visibility-rows.csv');
+const POL_FILE = path.join(FIX, 'table-policy-rows.csv');
 const rows = (env, title) => env.ctx.csvRecords_(env.text(title)).records;
 const lines = (t) => t.split('\r\n').filter(Boolean);
 

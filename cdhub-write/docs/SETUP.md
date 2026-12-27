@@ -99,7 +99,7 @@ The temperature log, the daily check log and the approvals queue do not exist ye
 - **A wrong entry (staff):** staff cannot edit or delete, and they cannot see past temperatures. The screen says "Wrong entry? Tell the owner - she can fix it." You fix it with section G. For a dog in the wrong room staff move it again.
 - **New staff:** step 6. **Someone leaves:** open your approvals page, **Staff codes**, **Show staff codes**, **Switch this code off**. It stops working at once for reading and saving. The entry stays in the list (nothing is deleted), and one line is added to `BLD-_pending.csv` (`code_revoke`: who switched it off, when, and the code id; never the code). If that file is missing the code is still switched off and the page says the note could not be written.
 - **Dogs that are away:** give a dog the status `off_site_temp` in `BLD-subject_status.csv` and it shows as **Away**, keeps its room and is not asked to move. Sold, owned by a family, Collected and deceased dogs are left off the daily check altogether.
-- **Missing rooms:** the bot fills them once from your register with `tools/backfill-rooms.js`, as new lines only, on a copy first (see `docs/PRACTICE-RUN.md`).
+- **Missing rooms:** the bot fills them once from your register with `tools/backfill-rooms.js`, as new lines only, on a copy first.
 - **If a save ever fails its safety check:** the program puts the exact old text back, tells the person, and writes a line `write_check_failed` in `BLD-_pending.csv`. Open that file and run `adminCheckSetup` before saving again.
 
 ## G. Fixing a wrong entry yourself (owner only, off by default)

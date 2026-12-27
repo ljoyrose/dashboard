@@ -71,7 +71,7 @@ test.describe('Ideas: the board mirror (Infinity) and what stays out', () => {
 });
 
 test.describe('Ideas: the investigator result and the worked example', () => {
-  const example = () => JSON.parse(/```json\n([\s\S]*?)\n```/.exec(fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'marketplace-ideas', 'EXAMPLE-GATE0.md'), 'utf8'))[1]);
+  const example = () => JSON.parse(/```json\n([\s\S]*?)\n```/.exec(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'marketplace-ideas', 'example-gate0.txt'), 'utf8'))[1]);
   const fresh = () => I.newDetail(request());
   test('the worked example is a clean result file and gives a clean Gate 0 card when merged', () => {
     const r = I.mergeResult(fresh(), example());
@@ -94,7 +94,7 @@ test.describe('Ideas: the investigator result and the worked example', () => {
   });
   test('not a result file is refused', () => { expect(I.mergeResult(fresh(), { kind: 'mkt-idea', patch: {} }).ok).toBe(false); expect(I.mergeResult(fresh(), null).ok).toBe(false); });
   test('the saved investigator prompt keeps its key lines word for word', () => {
-    const t = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'marketplace-ideas', 'INVESTIGATOR-PROMPT.md'), 'utf8');
+    const t = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'marketplace-ideas', 'investigator-prompt.txt'), 'utf8');
     ['ROLE: Marketplace product idea investigator for the owner.', 'GATE 0, QUICK SCREEN (every time, then STOP with Go / Maybe / No)', 'OWN AUDIENCE AND RANGE FIT', 'A kill rule: "stop if ... by ..."', 'GATE 3, LAUNCH AND MONITOR', 'Do not buy, list, send or change anything: drafts and recommendations only.', 'End with a one-page Idea Card'].forEach((l) => expect(t).toContain(l));
   });
 });
