@@ -6,12 +6,14 @@ const { SINK } = require('../support/dog-photo-world');
 test('The round on a phone: a dog chip and present / not here share one line, 44px taps @regression @live', async ({ page, guard }) => {
   await page.setViewportSize({ width: 412, height: 900 });
   await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => LOAD.later === 'ok');   // the second batch of records redraws the page when it lands
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
   const row = page.locator('#main .drow').filter({ has: page.locator('[data-dog-open="sub-test-dog-1"]') }).first();
-  const chip = row.locator('.dchip'), here = row.locator('button[data-here]'), not = row.locator('button[data-nothere]');
+  const here = row.locator('button[data-here]');
   await expect(here).toBeVisible();
-  const c = await chip.boundingBox(), h = await here.boundingBox(), n = await not.boundingBox();
+  // all three measured in one step, so a redraw can never land between them
+  const [c, h, n] = await row.evaluate((r) => ['.dchip', 'button[data-here]', 'button[data-nothere]'].map((q) => { const b = r.querySelector(q).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }));
   expect(h.y, 'present beside the chip').toBeLessThan(c.y + c.height);
   expect(Math.abs(h.y - n.y)).toBeLessThan(2);
   for (const b of [c, h, n]) expect(b.height).toBeGreaterThanOrEqual(44);
