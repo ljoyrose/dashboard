@@ -3658,5 +3658,9 @@
  {
   "title": "Compliance Jobs puts each job card under its due group, each with its own Done @regression",
   "ref": 1660
+ },
+ {
+  "title": "nav: the open tab stays marked when the nav is drawn again after a read, while typing, and on a page under a tab @regression",
+  "ref": 1662
  }
 ]
