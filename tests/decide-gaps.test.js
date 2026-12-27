@@ -82,7 +82,7 @@ test('html: each item named with Fill and Not needed (44px buttons, "select" wor
   assert.match(h, /data-gap="dispense:dsp-2"/);
   assert.match(h, /<button type="button" class="btn" data-gap-fill>Fill<\/button>/);
   assert.match(h, /data-gap-nn>Not needed<\/button>/);
-  assert.match(h, /<details[^>]*data-gap-removed><summary>Marked not needed <span class="cnt">1<\/span>/);
+  assert.match(h, /<details[^>]*data-gap-removed><summary>Not needed <span class="cnt">1<\/span>/);
   assert.match(h, /data-gap-undo="req-1"/);
   assert.doesNotMatch(h, /\btap\b|phone|laptop|mobile/i);
   assert.match(G.html(G.split([], []), esc), /No gaps\./);

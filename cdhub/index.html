@@ -7803,7 +7803,7 @@ function sinkCard(){
 function pageDecide(){
  var n=needsToday().filter(function(x){ return x.kind==='record'; });
  var h='<h2>Decide</h2>';
- h+='<div data-gaps-slot><p class="mut">Register gaps: loading\u2026</p></div>'; ypOpen();   /* register gaps: decide-gaps.js, loaded when Decide opens */
+ h+='<div data-gaps-slot><p class="mut">Gaps: loading\u2026</p></div>'; ypOpen();   /* register gaps: decide-gaps.js, loaded when Decide opens */
  if(!(CD.work||[]).length) return h+'<div class="card acc2"><h4>The work list did not load</h4></div>';
  if(!n.length) return h+'<section class="mcard" id="decideCard"><p class="mut">Nothing is waiting on you.</p></section>';
  return h+'<section class="mcard need-card" id="decideCard" style="--hc:var(--ljr-1-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-list-check"/></svg>Waiting on you'+cntPill(n.length,'')+'</h3>'

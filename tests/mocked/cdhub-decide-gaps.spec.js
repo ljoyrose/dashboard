@@ -58,7 +58,7 @@ test('Decide register gaps: each named with Fill and Not needed; Not needed save
   expect(sent.some((b) => /archive/.test(String(b.action)))).toBe(false);
   await expect(gaps(page).locator('h3 .cnt')).toHaveText('1');
   await expect(item(page, 'microchip:mc-1')).toHaveCount(0);
-  await expect(gaps(page).locator('[data-gap-removed] summary')).toContainText('Marked not needed 1');
+  await expect(gaps(page).locator('[data-gap-removed] summary')).toContainText('Not needed 1');
 
   // ...and the yearly print's own list of undated records no longer lists it (the other undated record stays)
   expect(await page.evaluate(() => ypOpen([{ table: 'microchip', id: 'mc-1', label: 'Microchip register', fields: [] }, { table: 'microchip', id: 'mc-9', label: 'Microchip register', fields: [] }]).map((g) => g.id))).toEqual(['mc-9']);

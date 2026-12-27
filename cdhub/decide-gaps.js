@@ -99,12 +99,12 @@
   /** The Decide card. e: the page's HTML escaper. */
   function html(s, e) {
     var open = s.open || [], removed = s.removed || [];
-    return '<section class="mcard" id="decideGaps"><h3>Register gaps <span class="cnt' + (open.length > 99 ? ' wide' : '') + (open.length ? ' need' : '') + '">' + open.length + '</span></h3>'
+    return '<section class="mcard" id="decideGaps"><h3>Gaps <span class="cnt' + (open.length > 99 ? ' wide' : '') + (open.length ? ' need' : '') + '">' + open.length + '</span></h3>'
       + (open.length
         ? '<p class="mut help">Fill adds what is missing. Not needed: it never applied.</p><ul class="gaps">' + open.map(function (x) { return row(x, e, false); }).join('') + '</ul>'
         : '<p class="mut">No gaps.</p>')
       + (removed.length
-        ? '<details class="compfold" data-gap-removed><summary>Marked not needed <span class="cnt">' + removed.length + '</span></summary><ul class="gaps">' + removed.map(function (x) { return row(x, e, true); }).join('') + '</ul></details>'
+        ? '<details class="compfold" data-gap-removed><summary>Not needed <span class="cnt">' + removed.length + '</span></summary><ul class="gaps">' + removed.map(function (x) { return row(x, e, true); }).join('') + '</ul></details>'
         : '')
       + '</section>';
   }
@@ -161,7 +161,7 @@
       el.innerHTML = html(split(items, v.T['BLD-requirement.csv'] || [], v.today), v.esc);
     }
     Promise.all([v.load('yearly-print.js', 'BLDYearlyPrint'), v.load('meds-register.js', 'BLDMedsRegister'), v.load('checks-register.js', 'BLDChecksRegister')]).then(function (L) {
-      if (!L[0] || !L[1] || !L[2]) { el.innerHTML = '<section class="mcard" id="decideGaps"><h3>Register gaps</h3><p class="mut">The registers could not be read. <button type="button" class="btn" data-gap-retry>Try again</button></p></section>'; return; }
+      if (!L[0] || !L[1] || !L[2]) { el.innerHTML = '<section class="mcard" id="decideGaps"><h3>Gaps</h3><p class="mut">The registers could not be read. <button type="button" class="btn" data-gap-retry>Try again</button></p></section>'; return; }
       items = collect(inputFrom(v, L[0], L[1], L[2]));
       draw();
     });
@@ -169,7 +169,7 @@
     el.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-gap-fill],[data-gap-nn],[data-gap-undo],[data-gap-retry]');
       if (!b) return;
-      if (b.hasAttribute('data-gap-retry')) { el.innerHTML = '<p class="mut">Register gaps: loading\u2026</p>'; mount(el, v); return; }
+      if (b.hasAttribute('data-gap-retry')) { el.innerHTML = '<p class="mut">Gaps: loading\u2026</p>'; mount(el, v); return; }
       var li = b.closest('[data-gap]'), key = li && li.getAttribute('data-gap'), msg = li && li.querySelector('[data-gap-msg]');
       var x = (items || []).filter(function (y) { return y.key === key; })[0]; if (!x) return;
       var say = function (t) { if (msg) msg.textContent = t; };
