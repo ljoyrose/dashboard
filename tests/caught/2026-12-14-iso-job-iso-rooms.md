@@ -1,1 +1,0 @@
-| 14 Dec 2026 | An isolation job with no room list was on every dog card as not yet today and on every occupied room | "an isolation job with no room list shows only on a dog in the isolation room" (tests/mocked/cdhub-iso-job-iso-rooms.spec.js) |

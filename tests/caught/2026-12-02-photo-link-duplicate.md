@@ -1,1 +1,0 @@
-| 2 Dec 2026 | A proof photo's link already saved: the save script's DUPLICATE left the photo waiting to send for ever | "the save script says the link is already there (DUPLICATE): the photo counts as linked, nothing waits" (tests/mocked/cdhub-round-photo-saved.spec.js) |

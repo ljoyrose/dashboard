@@ -50,7 +50,7 @@ test('a dog scan shows that dog\'s jobs, groups them, and one tap saves as scann
   await expect(page.locator('[data-job="clean"]')).toHaveCount(0);
   await page.locator('[data-group="Grooming"]').click();
   await page.getByRole('button', { name: 'Done: Nails' }).click();
-  await expect(page.locator('[data-job="nails"] .done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(page.locator('[data-job="nails"] .done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   await expect(page.getByRole('button', { name: 'Done: Nails' })).toHaveClass(/is-done/);
   expect(sent[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-nails', subject_id: 'dog-1', outcome: 'ok', how_recorded: 'scanned' } });
   await expect(page.locator('[data-job="nails"] .ds')).toHaveText(/^Next \d{1,2} [A-Z][a-z]{2} \d{4}$/);   // date: "2 Mar 2026"
@@ -413,7 +413,7 @@ test('a whole-site dog job: every dog starts unticked; Select all skips a dog al
   await expect(card.getByRole('checkbox', { name: 'Pretend B' })).toBeChecked();
   await expect(card.getByRole('checkbox', { name: /Pretend A/ })).not.toBeChecked();
   await expect(card.locator('.dog-done svg')).toHaveCount(1);
-  await expect(card.locator('.dog-at')).toHaveText(/^\d\d:\d\d$/);
+  await expect(card.locator('.dog-at')).toHaveText(/^\d{1,2}:\d\d [AP]M$/);
   await expect(card.locator('.done-line')).toContainText('1 of 2 dogs');
 });
 
@@ -454,7 +454,7 @@ test('every tap shows Saving straight away, with the button off until the reply'
   await expect(bowls.locator('.done-line')).toContainText('Saving...');
   await expect(page.getByRole('button', { name: 'Yes, done: Bowls' })).toBeDisabled();
   release();
-  await expect(bowls.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(bowls.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   expect(sent).toHaveLength(0);
 });
 
@@ -477,7 +477,7 @@ test('a second tap while a save is out says Waiting, 1 ahead, then Saving, then 
   await page.getByRole('button', { name: 'Yes, done: Walk' }).click();
   await expect(walk.locator('.done-line')).toContainText('Waiting, 1 ahead');
   release();
-  await expect(bowls.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(bowls.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   await expect(walk.locator('.done-line')).toContainText('2 of 2 dogs');
 });
 
@@ -503,7 +503,7 @@ test('Note on a job not done yet saves it as done with the note, shown under the
   await ears.getByRole('button', { name: 'Note', exact: true }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ action: 'add', fields: { check_type_id: 'cty-ears', outcome: 'ok', note: 'Pretend explanation' } });
-  await expect(ears.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(ears.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   await expect(ears.locator('.done-note')).toHaveText('Pretend explanation');
   // already done today: a second note is its own row pointing at the done one, never a second done
   await page.getByRole('button', { name: 'Problem: Ears' }).click();
@@ -541,7 +541,7 @@ test('a save refused as a repeat says so once, in plain words', async ({ page })
   await page.getByRole('button', { name: 'Done: Weigh' }).click();
   await weigh.getByLabel('Amount (kg)').fill('21.5');
   await page.getByRole('button', { name: 'Done: Weigh' }).click();
-  await expect(weigh.locator('.done-line.good')).toContainText(/Done \d\d:\d\d/);   // the first save landed: a tick, not only a red line
+  await expect(weigh.locator('.done-line.good')).toContainText(/Done \d{1,2}:\d\d [AP]M/);   // the first save landed: a tick, not only a red line
   await expect(weigh.locator('.done-line .done-note')).toHaveText('Already saved a moment ago, so not saved twice. To add to it, use Note.');
   await expect(weigh.getByText('Already saved a moment ago')).toHaveCount(1);
   await expect(weigh.getByText('Saving...')).toHaveCount(0);
@@ -624,7 +624,7 @@ test('Earlier (late entry) saves the real day and time, ticks the card with that
   expect(f.time_given).toBeUndefined();   // a time was entered
   expect(london(new Date(f.happened_at))).toBe(yesterday);
   expect(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(new Date(f.happened_at))).toBe('07:30');
-  await expect(ears.locator('.done-line.good')).toContainText('07:30');
+  await expect(ears.locator('.done-line.good')).toContainText('7:30 AM');
   await expect(ears.locator('.done-line.good')).toContainText(/\d{1,2} [A-Z][a-z]{2}/);
 });
 
@@ -854,7 +854,7 @@ test('a whole-site dog job: the Done N dogs button by the ticks saves the ticked
   await save.click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ action: 'add_site', fields: { check_type_id: 'cty-walk', dog_ids: 'dog-1|dog-2' } });
-  await expect(page.locator('[data-job="walk"] .done-line')).toContainText(/Done \d\d:\d\d · 2 of 2 dogs/);
+  await expect(page.locator('[data-job="walk"] .done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M · 2 of 2 dogs/);
 });
 
 test('a whole-site dog job: a refused tick save says "Not saved" with the reason on the card', async ({ page }) => {
@@ -882,7 +882,7 @@ test('an as-needed job shows its tick straight after a save', async ({ page }) =
   await expect(card.locator('.ds')).toHaveText('As needed');
   await card.getByRole('button', { name: 'Yes, done: Toys' }).click();
   await expect.poll(() => sent.length).toBe(1);
-  await expect(page.locator('[data-job="toys"] .done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(page.locator('[data-job="toys"] .done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
 });
 
 test('an as-needed job done today stays on the site list with its tick when the screen opens again @regression', async ({ page }) => {
@@ -891,7 +891,7 @@ test('an as-needed job done today stays on the site list with its tick when the 
   await page.goto('cdhub/staff/#s/SITETAG2');
   const card = page.locator('[data-job="toys"]');
   await expect(card).toBeVisible();
-  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d · Pretend Owner/);
+  await expect(card.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M · Pretend Owner/);
 });
 
 test('an as-needed job refused as a repeat shows the tick, not only a red line @regression', async ({ page }) => {
@@ -905,7 +905,7 @@ test('an as-needed job refused as a repeat shows the tick, not only a red line @
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('button', { name: 'Yes, done: Toys' }).click();
   const card = page.locator('[data-job="toys"]');
-  await expect(card.locator('.done-line.good')).toContainText(/Done \d\d:\d\d/);
+  await expect(card.locator('.done-line.good')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   await expect(card.locator('.done-note')).toContainText('Already saved a moment ago');
 });
 
@@ -924,7 +924,7 @@ test('Medicine given on a dog scan asks for the medicine and dose, then saves on
   await page.getByRole('button', { name: 'Done: Medicine given' }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-medicine', subject_id: 'dog-1', item: 'Pretend drops', amount: '1' } });
-  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(card.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
 });
 
 /* Medicine given, item 18 (the owner 29 Nov 2026): optional Batch or lot no., Expiry date and Supplied by, as form rows
@@ -981,14 +981,14 @@ async function oneLineTap(page, key, label) {
     await expect(card.locator('input[type=checkbox]')).toHaveCount(2);
     await expect(card.locator('input[type=checkbox]:checked')).toHaveCount(2);   // every dog on site starts ticked
     await page.getByRole('button', { name: `Yes, done: ${label}` }).click();     // one tap, no dog to tick first
-    await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+    await expect(card.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
     await expect(card.locator('.done-line')).toContainText('2 of 2 dogs');
     const mine = () => sent.filter((b) => b.fields && b.fields.check_type_id === job.id);
     expect(mine()).toHaveLength(1);
     expect(mine()[0]).toMatchObject({ table: 'check_log', action: 'add_site', fields: { dog_ids: 'dog-1|dog-2', how_recorded: 'site_tap' } });
     await expect(page.getByText('Tick a dog.')).toHaveCount(0);
     await page.getByRole('button', { name: `Yes, done: ${label}` }).click();     // done today: a second tap writes nothing
-    await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+    await expect(card.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
     expect(mine()).toHaveLength(1);
   }
 }
@@ -1020,7 +1020,7 @@ test("Health check all dogs: Check one dog opens the hub's health check for the 
   expect(small).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await p.locator('[data-hck-fine]').click();
-  await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{2}:\d{2} · all fine\.$/);
+  await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M · all fine\.$/);
   const s = sent.filter((b) => b.table === 'check_log');
   expect(s.map((b) => [b.action, b.fields])).toEqual([['add_site', { check_type_id: 'cty-health_check_all', outcome: 'ok', how_recorded: 'tapped', dog_ids: 'dog-2' }]]);
 });
@@ -1261,7 +1261,7 @@ test('Earlier, several days: earlier.js is not fetched until pressed; a failed l
   await page.waitForTimeout(300);
   expect(asked.length).toBe(0);   // the Jobs page alone never asks for it
   await page.getByRole('button', { name: 'Earlier: several days' }).click();
-  await expect(page.locator('[data-earlier-fail]')).toHaveText('Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.');
+  await expect(page.locator('[data-earlier-fail]')).toHaveText('Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this device are safe.');
   expect(asked.length).toBe(1);
   fail = false;
   await page.getByRole('button', { name: 'Try again' }).click();
@@ -1312,7 +1312,7 @@ test('job photos: photos.js is not fetched on a screen with no photo job until t
   expect(asked).toHaveLength(0);
   await page.locator('[data-group="Grooming"]').click();
   await page.getByRole('button', { name: 'Done: Nails' }).click();
-  await expect(page.locator('[data-job="nails"] .done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(page.locator('[data-job="nails"] .done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   await expect.poll(() => asked.length).toBe(1);
   await page.waitForTimeout(300);
   expect(asked).toHaveLength(1);
@@ -1412,7 +1412,7 @@ test('@regression a Not needed undone today leaves the job card not done, and Do
   await expect(page.getByRole('button', { name: 'Done: Nails' })).not.toHaveClass(/is-done/);
   await expect(card.locator('.done-line')).toHaveCount(0);
   await page.getByRole('button', { name: 'Done: Nails' }).click();
-  await expect(card.locator('.done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(card.locator('.done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   expect(sent.filter((b) => b.table === 'check_log')).toHaveLength(1);
 });
 

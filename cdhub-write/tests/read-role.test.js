@@ -133,3 +133,13 @@ test('Q3: role_code names the role when audience_id is blank; the person\'s and 
   f.content = f.content.replace('person:X', 'person:' + sid) + `fv-q,${fx.TENANT},area,*,,no,,,t,,t,area-t3-1,STAFF,,,\r\n`;
   assert.deepEqual(Array.from(readArea(p).rows, (x) => x.id), ['area-t1']);
 });
+
+test('a read reply carries the caller\'s own code id (who_id) and no other', () => {
+  const env = standardEnv({ props: { READ_ENABLED: 'true' } });
+  const f = env.file('BLD-field_visibility.csv')[0];
+  f.content = f.content.replace(/\r?\n?$/, '\r\n') + ['aud-admin', 'aud-staff'].flatMap((a) => ['*', 'id', 'name'].map((c) => `fv-x,${fx.TENANT},area,${c},${a},yes,,,t,2026-11-12,t`)).join('\r\n') + '\r\n';
+  const r = (code) => env.ctx.sinkRead_({ v: 1, action: 'read', code, table: 'area' });
+  assert.match(env.ids.staff, /^sc-/);
+  assert.equal(r(env.codes.staff).who_id, env.ids.staff);
+  assert.equal(r(env.codes.owner).who_id, env.ids.owner);
+});

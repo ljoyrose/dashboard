@@ -1,7 +1,7 @@
 // Compliance jobs as cards. One card per job at a phone width
 // (390px) and at an unfolded phone (860px): heading, one facts line, the day + Done + "+ Photo" on one row, no sideways
 // scroll. Invented jobs and rows only.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 
 const addTable = (world, name, content) => {
@@ -24,6 +24,7 @@ for (const width of [390, 860]) {
     addTable(guard.world, 'BLD-check_log.csv', csv(LOG_H, []));
     await HUBS.cdhub.open(page, guard);
     await tabClick(page, '#nav button[data-go="compliance"]');
+    await compOpen(page, 'compJobs');   // its sections sit on Compliance tabs
     const cards = page.locator('#compJobs .jcard');
     await expect(cards).toHaveCount(3);
     await expect(page.locator('#compJobs table:has(.jcard), #compJobs tr[data-job]')).toHaveCount(0);   // no table for jobs

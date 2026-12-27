@@ -1,1 +1,0 @@
-| 14 Dec 2026 | The owner pressed Present four times for one past day and each was refused with a new id; Send again must save one row, not four | "Send again on four refused Presents for one past day saves one row" (tests/mocked/cdhub-outbox-send-again.spec.js) |
