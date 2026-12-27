@@ -213,7 +213,7 @@ test.describe('CD Hub dog photos', () => {
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toMatchObject({ action: 'dog_photo', fields: { subject_id: 'sub-x1', remove: 'yes' } });
     await expect(card(page, 'Pretend One').locator('img.dogphoto')).toHaveCount(0);
-    await expect(card(page, 'Pretend One').locator('[data-photo-msg]')).toHaveText('Photo removed');
+    await expect(card(page, 'Pretend One').locator('[data-photo-msg]')).toHaveText('Photo removed.');
     expect(bodies.some((b) => b.action === 'file_delete' || /delete|trash/i.test(JSON.stringify(b)))).toBe(false);
   });
 

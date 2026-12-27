@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A staff temperature photo was kept only on a Keep tap; the owner found one not saved anywhere while the screen said saved | tests/mocked/staff-temperature-keep-photo.spec.js: a photo the numbers were read from is kept and linked with no tap, and says saved only once its link is saved @regression @live |

@@ -106,12 +106,12 @@
     if (S.open === 're:' + r.id) {
       h += '<div class="filt">' + setting(v.rules, 'work.reassign.to', v.today).filter(function (w) { return w !== r.owner && !isHelper(w) && !(isOwner(w, v.rules, v.today) && isOwner(r.owner, v.rules, v.today)); }).map(function (w) {
         return '<button type="button" class="btn" data-wk-to="' + v.esc(w) + '" data-wk-id="' + id + '">' + v.esc(w) + '</button>';
-      }).join(' ') + ' <button type="button" class="btn" data-wk-open="">Cancel</button></div>';
+      }).join(' ') + ' <button type="button" class="btn" data-wk-open="">Close</button></div>';
     }
     if (S.open === 'sn:' + r.id) {
       h += '<div class="filt">' + setting(v.rules, 'work.snooze.days', v.today).filter(function (d) { return /^\d+$/.test(d) && +d > 0; }).map(function (d) {
         return '<button type="button" class="btn" data-wk-days="' + v.esc(d) + '" data-wk-id="' + id + '">' + (d === '1' ? '1 day' : v.esc(d) + ' days') + '</button>';
-      }).join(' ') + ' <button type="button" class="btn" data-wk-open="">Cancel</button></div>';
+      }).join(' ') + ' <button type="button" class="btn" data-wk-open="">Close</button></div>';
     }
     if (m) h += '<p role="status" data-wk-msg>' + v.saveHtml(m) + '</p>';
     return h + '</div>';

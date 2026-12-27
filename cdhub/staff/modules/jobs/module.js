@@ -580,7 +580,7 @@
             /* a row waiting for approval: the photo waits for it in this page's photo outbox, which joins it once approved
                (Bugbot, PR 1444: this sender linked at once with no row id); resolves the box's job (j.mem: memory only) */
             if (o.awaits && o.awaits.length) return window.BLDStaffPhotoBox ? BLDStaffPhotoBox().then(function (PO) {
-              return PO ? PO.add({ fromTable: o.fromTable, awaits: o.awaits.map(function (id) { return { table: o.fromTable, id: id, day: o.date }; }), date: o.date, file: o.file, label: 'Health check' }) : null;
+              return PO ? PO.add({ id: o.id, fromTable: o.fromTable, awaits: o.awaits.map(function (id) { return { table: o.fromTable, id: id, day: o.date }; }), date: o.date, file: o.file, label: 'Health check' }) : null;
             }) : Promise.resolve(null);
             if (!send) return;
             send.fileAdd(o.file).then(function (f) { if (f && f.ok && f.id) send.linkAdd({ from_table: o.fromTable, from_id: o.fromId, role: 'evidence', to_table: 'files', to_id: f.id, from_date: o.date }); });
@@ -624,7 +624,7 @@
             byFrequency: byFrequency, DUE_BATCH: DUE_BATCH, sendBatches: sendBatches, BULK_HOW: BULK_HOW, logs: function () { return logs; }, addLog: function (x) { logs = logs.concat([x]); } }); return; }
           list.textContent = '';
           list.appendChild(h('button', { class: 'back', type: 'button', text: '← All jobs', onclick: function () { draw(); } }));
-          list.appendChild(h('p', { class: 'msg bad', role: 'status', 'data-earlier-fail': '1', text: 'Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this phone are safe.' }));
+          list.appendChild(h('p', { class: 'msg bad', role: 'status', 'data-earlier-fail': '1', text: 'Earlier could not load. Check signal and try again. Jobs saved today and anything waiting on this device are safe.' }));
           list.appendChild(h('button', { class: 'btn', type: 'button', text: 'Try again', onclick: catchUp }));
         });
       }
@@ -858,7 +858,7 @@
               logs = logs.concat([Object.assign({}, it.fields, { id: res.id || 'due-' + it.requestId, taken_at: res.at || new Date().toISOString(), taken_by: res.who || '' })]);
               return;
             }
-            if (res.kept) { kept++; settled(s, 'Kept on this phone', 'wait'); return; }   // the outbox sends it again by itself
+            if (res.kept) { kept++; settled(s, 'Kept on this device', 'wait'); return; }   // the outbox sends it again by itself
             var fe = res.fields && Object.keys(res.fields)[0];
             fails.push(s.label + ' (' + (fe ? res.fields[fe] : (res.message || 'try again')) + ')');
             rowSays(s, 'Not saved', 'bad');
@@ -867,7 +867,7 @@
             busy = false; count();
             msg.className = 'msg ' + (fails.length || kept || queued || skipped ? 'warn' : 'good');
             msg.textContent = 'Saved ' + saved + ' of ' + items.length + '.' + (dup ? ' ' + dup + ' already in the records.' : '') + (queued ? ' ' + queued + ' waiting for approval.' : '')
-              + (kept ? ' ' + kept + ' kept on this phone. They send by themselves.' : '') + (fails.length ? ' Not saved: ' + fails.join('; ') + '.' : '') + skipped;
+              + (kept ? ' ' + kept + ' kept on this device. They send by themselves.' : '') + (fails.length ? ' Not saved: ' + fails.join('; ') + '.' : '') + skipped;
             var now = dueRows(dueTargetsNow()).filter(function (x) { return x.type_key === r.type_key; })[0];
             ds.textContent = dueWords(now); head.setAttribute('aria-label', r.label + ': ' + dueWords(now));
             card.className = 'card due-job s-' + (!now ? 'ok' : now.late ? 'late' : 'today');
@@ -925,6 +925,7 @@
         c.save.submit('check_log', f, { requestId: rid, onTurn: function (n) { msg.textContent = BLDDone.turn(n); } }).then(function (r) {
           btn.disabled = false;
           if (r.ok) { rid = null; note.value = ''; msg.className = 'msg good'; msg.textContent = r.status === 'queued' ? r.message : '✓ Sent'; reportPhoto(r, sentAs); return; }
+          if (r.code === 'DUPLICATE') { rid = null; note.value = ''; msg.className = 'msg good'; msg.textContent = '\u2713 Sent'; return; }   // a repeat: the first save is in the records
           msg.className = 'msg bad'; msg.textContent = r.message;
           if (r.code !== 'NETWORK') rid = null;
         });

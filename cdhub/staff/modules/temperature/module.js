@@ -294,7 +294,7 @@
       status(r.ok ? 'Reading...' : (WORDS[r.reason] || 'Hold still, square on.'));
       if (Date.now() - started > GIVE_UP_MS) { stop(); fail('The camera could not read it. Type the numbers.'); }
     }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { stop(); fail('This phone cannot use the camera here. Type the numbers.'); return stop; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { stop(); fail('This device cannot use the camera here. Type the numbers.'); return stop; }
     navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } })
       .then(function (s) {
         if (stopped) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
@@ -318,7 +318,7 @@
   /* who saved it and when, from the save reply */
   function whoWhen(r) {
     var at = r && r.at ? new Date(r.at) : null, t = '';
-    if (at && !isNaN(at.getTime())) t = at.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hour12: false });
+    if (at && !isNaN(at.getTime())) t = at.toLocaleTimeString('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true });
     return (r && r.who ? ' · ' + r.who : '') + (t ? ' · ' + t : '');
   }
   function capWord(save, d) {
@@ -331,7 +331,7 @@
     var slot = o.slot || slotNow(), past = !!slot.past, table = o.table || 'area_reading', lim = o.limit || {};
     host.textContent = '';
     host.appendChild(h('h2', { text: o.area.label }));
-    host.appendChild(h('p', { class: 'sub', text: (past ? 'Earlier reading · ' + dayWords(slot.date) + ' ' + slot.label : slot.label + ' reading') + (lim.min != null ? ' · Limit ' + lim.min.toFixed(1) + ' to ' + lim.max.toFixed(1) + ' C' + (lim.label ? ' (' + lim.label + ')' : '') : '') }));
+    host.appendChild(h('p', { class: 'sub', text: (past ? 'Earlier reading · ' + dayWords(slot.date) + ' ' + slot.label : slot.label + ' reading') + (lim.min != null ? ' · Limit ' + lim.min.toFixed(1) + ' to ' + lim.max.toFixed(1) + ' \u00b0C' + (lim.label ? ' (' + lim.label + ')' : '') : '') }));
     var banner = o.save.banner(table);
     var bannerEl = say(banner.canSave ? '' : banner.text, banner.canSave ? '' : 'warn');
     host.appendChild(bannerEl);
@@ -354,6 +354,7 @@
           var pick = E.chooser(R, function (res) {
             if (res.error) { setMsg(camMsg, res.error + ' Type the numbers.', 'warn'); form.hidden = false; return; }
             stopNow(); held = res.photo; fromPhoto = true; form.hidden = false;
+            if (res.read && (maxIn.value || minIn.value)) { check(); return; }   // numbers typed while it was read stay as typed
             if (res.read) {
               cam = res.read; maxIn.value = res.read.max; minIn.value = res.read.min;
               setMsg(camMsg, 'Photo read MAX ' + res.read.max + ', MIN ' + res.read.min + '. Check them against the photo. The photo is kept with the reading.', 'good');
@@ -362,7 +363,7 @@
               setMsg(camMsg, 'The photo could not be read. Type the numbers. The photo is kept with the reading.', 'warn'); minIn.focus();
             }
             check();
-          });
+          }, function (photo) { stopNow(); held = photo; fromPhoto = true; form.hidden = false; });   // kept before the read, so a Save meanwhile keeps it
           camRow.appendChild(pick.button); camRow.appendChild(pick.input);
         });
       });
@@ -988,7 +989,7 @@
       }
       var wEnd = widest(endDay), lo = wEnd.lo, hi = wEnd.hi;
       out.appendChild(h('h3', { text: a.label + ' · ' + year.value }));
-      out.appendChild(h('p', { class: 'sub', text: (lim.min != null && !(bands || []).some(function (b) { return num(b.age_from_days) !== null; }) ? 'Limit ' + lim.min.toFixed(1) + ' to ' + lim.max.toFixed(1) + ' C. ' : (lo !== null ? 'Limits by age, ' + lo.toFixed(1) + ' to ' + hi.toFixed(1) + ' C across the rows. ' : 'No limit rows. ')) + rows.length + ' rows.' }));
+      out.appendChild(h('p', { class: 'sub', text: (lim.min != null && !(bands || []).some(function (b) { return num(b.age_from_days) !== null; }) ? 'Limit ' + lim.min.toFixed(1) + ' to ' + lim.max.toFixed(1) + ' \u00b0C. ' : (lo !== null ? 'Limits by age, ' + lo.toFixed(1) + ' to ' + hi.toFixed(1) + ' \u00b0C across the rows. ' : 'No limit rows. ')) + rows.length + ' rows.' }));
       if (!rows.length) { out.appendChild(say('No readings for this room in ' + year.value + '.')); return; }
       rows.forEach(function (r) { var w = widest(r.date); rowBreach(r, w.lo, w.hi); });
       // by month
@@ -1154,7 +1155,7 @@
       function asOf() {
         var at = c.listsAt ? c.listsAt(LISTS) : 0;
         if (!at) return null;
-        var t = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+        var t = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' });
         return h0('p', { class: 'mut', 'data-lists-asof': '1', 'data-meta': '', style: 'margin:12px 0 0' }, ['Rooms and ' + capWord(c.save, 'dogs').toLowerCase() + ' as of ' + t + ' ',
           h0('button', { class: 'btn quiet', type: 'button', 'data-lists-refresh': '1', text: 'Refresh', onclick: function () { if (stop) stop(); stop = null; host.textContent = 'Loading...'; c.refresh().then(function () { openStaff(host, c); }); } })]);
       }

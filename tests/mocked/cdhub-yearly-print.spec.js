@@ -2,7 +2,7 @@
 // Read only. Invented rows only.
 const fs = require('fs');
 const { test, expect } = require('../support/test');
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { IDS } = require('../support/world');
 const Y = require('../../cdhub/yearly-print.js');
 
@@ -31,6 +31,7 @@ test('Print / PDF on the daily calendars and the checks register opens Yearly pr
   await signIn(page);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   await expect(page.locator('#jobCals [data-yp="cal"]')).toHaveText('Print / PDF');
   await expect(page.locator('#ckrYear')).toHaveText('Print / PDF');
   await page.locator('#jobCals [data-yp="cal"]').click();
@@ -419,7 +420,7 @@ test('yearly print names staff in full, never by initials, and a record with no 
     areaName: (id) => (areas.find((a) => a.id === id) || {}).name || ''
   };
   const built = YPrint.build({ period: 'year', year: 2026, ids: ['check:health_check_all', 'occupancy'], today }, ctx);
-  expect(built.html).toContain('Sample Staff 09:00');
+  expect(built.html).toContain('Sample Staff 9:00 AM');
   expect(built.html).not.toMatch(/\bSS\b/);
   expect(built.html).not.toContain('No date on the record');
   expect(built.pages.map((p) => p.month)).not.toContain('undated');

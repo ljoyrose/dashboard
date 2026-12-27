@@ -1,1 +1,0 @@
-| 17 Dec 2026 | Ending a visit with no reason switched its code off but logged it as "staff code switched off", so the record named the wrong kind of code | node test in cdhub-write/tests/visit.test.js: @regression grant_end with no reason: saves, and the code switch-off is logged as a visit end, never as a staff code |
