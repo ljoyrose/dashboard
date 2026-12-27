@@ -30,7 +30,7 @@ test('status chips with a count open the place to fix it: SOP late/due jump to t
   for (const v of ['compliance', 'map', 'today', 'litters']) {
     await page.evaluate((i) => { history.replaceState(null, '', '#/' + i); go(i, false); }, v);
     await page.waitForTimeout(200);
-    await page.evaluate(() => document.querySelectorAll('#main details').forEach((d) => { d.open = true; }));
+    await page.evaluate(() => { document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); document.querySelectorAll('#main [data-ctab-panel]').forEach((p) => { p.hidden = false; }); });   // every fold and every Compliance tab shown
     expect(await dead(), v).toEqual([]);
     // every jump lands on something that is there
     const lost = await page.evaluate(() => Array.from(document.querySelectorAll('#main [data-goto]')).map((b) => b.getAttribute('data-goto')).filter((s) => !document.querySelector(s)));

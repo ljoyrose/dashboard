@@ -47,7 +47,7 @@ test('a room scan: Done on Room clean saves one check_log row for that room and 
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/ROOMTAG2');
   await page.getByRole('button', { name: 'Done: Room clean' }).click();
-  await expect(page.locator('[data-job="clean"] .done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(page.locator('[data-job="clean"] .done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-clean', area_id: 'area-1', outcome: 'ok' } });
   expect(sent[0].fields.subject_id || '').toBe('');
@@ -58,7 +58,7 @@ test('a dog scan: Done on Feeding saves one check_log row for that dog and ticks
   const sent = await setup(page, { breeding_rule: [R('job.times_per_day.feeding', '2')] });
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   await page.getByRole('button', { name: 'Done: Feeding' }).click();
-  await expect(page.locator('[data-job="feeding"] .done-line')).toContainText(/Done \d\d:\d\d/);
+  await expect(page.locator('[data-job="feeding"] .done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ table: 'check_log', action: 'add', fields: { check_type_id: 'cty-feeding', subject_id: 'dog-1', outcome: 'ok' } });
 });

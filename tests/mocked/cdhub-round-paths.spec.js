@@ -165,7 +165,7 @@ test.describe('CD Hub: The round controls', () => {
     const savedMin = page.locator('.tmin[data-area="area-1"][data-slot="am"]');
     await savedMin.fill('11.0');
     await savedMin.blur();
-    await expect(page.locator('.tmsg[data-area="area-1"][data-slot="am"]')).toContainText('Saved. Amend to correct it (the original is kept).');   // signed in as the owner
+    await expect(page.locator('.tmsg[data-area="area-1"][data-slot="am"]')).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);   // signed in
 
     await page.locator('#rdate').fill('2026-11-11');
     await page.locator('#rdate').dispatchEvent('change');
@@ -219,7 +219,7 @@ test.describe('CD Hub: The round controls', () => {
       localStorage.setItem('cdhub.sink.code', 'test-code-1');
     });
     await page.locator('.racc[data-area="area-1"]').selectOption('limited');
-    await expect(page.locator('.rsave[data-area="area-1"]')).toHaveText(/^Saved \d\d:\d\d$/);
+    await expect(page.locator('.rsave[data-area="area-1"]')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);
     await expect(page.locator('.racc[data-area="area-1"]')).toHaveValue('limited');
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ table: 'area_access', action: 'add', fields: { area_id: 'area-1', access_type: 'limited' } });

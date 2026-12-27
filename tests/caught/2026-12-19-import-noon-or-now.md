@@ -1,1 +1,0 @@
-| 19 Dec 2026 | Live 11:04: Import missing records stamped every row at noon, so 32 rows dated today imported before noon were refused as "happened_at: That time is in the future." | "Import missing records, Daily jobs and Presence: a row dated today before noon is sent at now, never a time still to come" (tests/mocked/cdhub-gaps-import.spec.js) |

@@ -76,18 +76,22 @@ for (const where of ['Photos', 'card picture']) {
 
 test('the crop window scrolls on a short phone screen, so Save can always be reached', async ({ page, guard }) => {
   await setUp(page, guard);
+  await page.waitForFunction(() => LOAD.later === 'ok');   // the second batch of records redraws the page when it lands
   await page.setViewportSize({ width: 360, height: 520 });
   await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; photoCrop(c, '3 MB'); });
   const save = page.locator('.pcrop[role="dialog"] [data-crop-use]');
-  await save.scrollIntoViewIfNeeded();
-  const b = await save.boundingBox();
-  expect(b.y + b.height).toBeLessThanOrEqual(520);
-  expect(b.y).toBeGreaterThanOrEqual(0);
+  // scrolled to and measured together until the window has finished laying out (under load it can still grow after one scroll)
+  await expect(async () => {
+    await save.scrollIntoViewIfNeeded();
+    const b = await save.boundingBox();
+    expect(b.y + b.height).toBeLessThanOrEqual(520);
+    expect(b.y).toBeGreaterThanOrEqual(0);
+  }).toPass({ timeout: 5000 });
 });
 
 test('a page Android closed while the camera was open says the photo did not arrive, instead of nothing @live', async ({ page, guard }) => {
   await setUp(page, guard, 'sub-p1', 'sub-p1');   // the page opens with the note a closed page left behind
-  await expect(page.locator('.dc[data-dog="sub-p1"] [data-photo-msg]')).toContainText('Not saved: the phone closed this page');
+  await expect(page.locator('.dc[data-dog="sub-p1"] [data-photo-msg]')).toContainText('Not saved: the page closed while the camera or photo picker was open');
   expect(await page.evaluate(() => sessionStorage.getItem('cdhub.photo.pending'))).toBeNull();
 });
 

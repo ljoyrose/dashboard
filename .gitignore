@@ -38,7 +38,7 @@ playwright-report/
 # Cloudflare Pages build output (tools/build-site)
 _site/
 
-# PR autopilot standing approval (Lisa-owned, no data)
+# PR autopilot standing approval (owner-maintained, no data)
 !merge-policy.json
 __pycache__/
 
@@ -47,3 +47,4 @@ __pycache__/
 
 # CI rest-lane parts by measured time (spec file names and part numbers only; tests/support/lanes.js)
 !tests/support/lane-plan.json
+!tests/regression-index.json

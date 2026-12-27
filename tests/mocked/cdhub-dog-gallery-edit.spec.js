@@ -59,12 +59,15 @@ test('Remove takes a bad photo out of the gallery at once; the card does not lis
   await expect(g2.locator('details[data-k="ended"]')).toHaveCount(0);
 });
 
-test('a photo added today is removed at once too (end date today, marked removed)', async ({ page, guard }) => {
+// A link may end the day before it starts (never in force), so a photo added today and removed today
+// ends yesterday and no day shows it (before: it ended today, so it still showed for today).
+test('a photo added today is removed at once too (end date yesterday: never in force, marked removed)', async ({ page, guard }) => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
   const { sent, gal } = await setUp(page, guard, today);
   await gal.locator('.gi[data-file="fil-3"] [data-gal-end]').click();
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0].fields).toMatchObject({ id: 'l3', to_date: today, reason: 'Removed from gallery' });
+  const yesterday = new Date(Date.parse(today + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
+  expect(sent[0].fields).toMatchObject({ id: 'l3', to_date: yesterday, reason: 'Removed from gallery' });
   await expect(page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"] > summary')).toHaveText('Photos (2)');
 });
 
@@ -234,7 +237,7 @@ test('a photo with no answer says Not saved and too big to keep; nothing is left
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html>pretend no answer</html>' }));
   const big = await page.evaluate(() => sinkSend({ action: 'file_add', fields: { kind: 'photo', mime: 'image/jpeg', data_base64: 'A'.repeat(200000), name: 'p.jpg', taken_on: '2026-11-29' } }));
   expect(big).toMatchObject({ ok: false, kept: false });
-  expect(big.message).toContain('too big to keep on this phone');
+  expect(big.message).toContain('too big to keep on this device');
   expect(big.message).not.toMatch(/Kept on this (phone|device)|will retry/i);
   expect(await page.evaluate((r) => sinkMsg(r), big)).toMatch(/^Not saved: no answer .*too big to keep/);
   const box = await page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]'));
@@ -254,7 +257,7 @@ test('Photos: Choose photo with no answer says Not saved once, too big to keep',
   await gal.locator('input[data-gal-add][data-photo-src="upload"]').setInputFiles(big.file);
   await page.locator('.pcrop[role="dialog"] [data-crop-use]').click();
   const msg = page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"] [data-gal-msg]');
-  await expect(msg).toContainText('too big to keep on this phone');
+  await expect(msg).toContainText('too big to keep on this device');
   expect((await msg.textContent()).match(/Not saved/g)).toHaveLength(1);
   await expect(msg).not.toContainText(/Kept on this (phone|device)|will retry/i);
 });

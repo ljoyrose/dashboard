@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A health check that waited on the device linked its kept photo to a row that came back queued, a link the script refuses; then (18 Dec) it deleted the kept photo without keeping it anywhere | "health check: a save kept on the device and delivered as queued keeps its photo waiting" (tests/mocked/owner-health-photos.spec.js) |
