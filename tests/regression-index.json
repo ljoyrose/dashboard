@@ -3524,7 +3524,7 @@
   "ref": 1653
  },
  {
-  "title": "Round Jobs today: no calendars chosen, no card @regression",
+  "title": "Round Jobs today: no daily job in force and no calendars chosen, no card @regression",
   "ref": 1653
  },
  {
@@ -3690,5 +3690,13 @@
  {
   "title": "In use saves a one-day row on the last empty day; the room jobs of an empty room are not listed on Compliance Jobs @regression",
   "ref": 1692
+ },
+ {
+  "title": "All done today sends every daily job in force, and a job that needs a note is named, not sent @regression",
+  "ref": 1699
+ },
+ {
+  "title": "Round Jobs today: a daily job in force that is on no calendar is still listed with its Done today @regression",
+  "ref": 1699
  }
 ]
