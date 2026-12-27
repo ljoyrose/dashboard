@@ -1,5 +1,6 @@
 // Main dashboard: https://dashboard-eyo.pages.dev/
 const { test, expect, buildWorld } = require('../support/test');
+const OWNER = require('../support/owner');
 const { tabClick } = require('../support/tabs');
 const { at } = require('../support/site');
 
@@ -56,8 +57,9 @@ test.describe('Main dashboard: sign-in (mocked)', () => {
   test('keeps only the shared sign-in, one key in this browser (no cookies, no refresh token)', async ({ page, context }) => {
     await page.goto('./');
     await signIn(page);
-    const stores = await page.evaluate(() => ({ local: Object.keys(localStorage), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)) }));
-    expect(stores.local).toEqual([stores.key]);
+    const stores = await page.evaluate((k) => ({ local: Object.keys(localStorage).sort(), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)), kept: JSON.parse(localStorage.getItem(k)) }), OWNER.STORE_KEY);
+    expect(stores.local).toEqual([stores.key, OWNER.STORE_KEY].sort());
+    expect(stores.kept.values).toEqual({ money: { owner: OWNER.EMAIL } }); // the settings loader keeps only checked values
     expect(stores.session).toBe(0);
     expect(Object.keys(stores.saved).sort()).toEqual(['access_token', 'expires_at', 'scope']); // no refresh token, no secret
     expect(await context.cookies()).toEqual([]);

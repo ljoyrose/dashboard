@@ -28,6 +28,7 @@
 (function (root) {
   'use strict';
   var FILES = 'https://www.googleapis.com/drive/v3/files';
+  var OWN = root.DashOwner ? root.DashOwner.key() : ''; // owner key from config.js: tags who-<key> and <key>-done
   var SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   var DAY = 864e5;
 
@@ -202,7 +203,7 @@
       });
       var sendIds = Object.keys(next).map(function (k) { return next[k].t.id; });
       var mine = [].concat(L.work || [], L.sends || [], L.incidents || []).filter(function (t) {
-        return isOpen(t) && !test(t) && tags(t).indexOf('lisa-done') < 0 && tags(t).indexOf('queued') < 0 && (tags(t).indexOf('who-lisa') >= 0 || sendIds.indexOf(t.id) >= 0);
+        return isOpen(t) && !test(t) && (!OWN || tags(t).indexOf(OWN + '-done') < 0) && tags(t).indexOf('queued') < 0 && ((OWN && tags(t).indexOf('who-' + OWN) >= 0) || sendIds.indexOf(t.id) >= 0);
       });
       var stage = function (a) { var m = String(a.status || '').match(/^(\d)/); return m ? +m[1] : /^(rescue|operate)$/i.test(a.status) ? 8 : -1; };
       var probe = (S.health || []).filter(function (h) { return h.job === 'leakProbe'; })[0];
@@ -754,6 +755,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
 
   // ---- Settings (none of these are secrets). Ids and addresses live in config.js. ----
   var CFG = window.DASH_CONFIG, KIT = window.DashKit;
+  var OWNC = window.DashOwner ? window.DashOwner.name() : ''; // owner display name from config.js
   var CLIENT_ID = CFG.clientId;
   var SCOPE = CFG.scopes.read;
   // Full Drive scope: asked for only when the Bin actions are used (incremental consent).
@@ -1454,7 +1456,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
       var st = col(r, 'project_status'), owner = col(r, 'owner_tag');
       if (st === 'Done' || st === 'Parked') return;
       out.open++;
-      if (st === 'Waiting on Lisa') out.waiting++;
+      if (OWNC && st === 'Waiting on ' + OWNC) out.waiting++;
       else if (st === 'Blocked' || !owner || /^no owner$/i.test(owner)) out.stuck++;
       if (st === 'Running') out.running++;
     });
@@ -2011,14 +2013,14 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     });
   }
 
-  // ---- PC-Personal / lisah Personal: files in MY Drive that already exist, byte for byte (MD5 + size), in a shared drive ----
+  // ---- PC-Personal / <owner key>h Personal: files in MY Drive that already exist, byte for byte (MD5 + size), in a shared drive ----
   var PCP_PREFIX = 'ZZ_DELETE_DRIVE_';
   function pcpFresh(status, log) {
     return { status: status, log: log, email: '', mine: 0, matches: [], matchBytes: 0, marked: null, binned: null, error: '', candidates: [], binStatus: 'idle', ledgerOk: true, ledgerNote: '', stats: emptyKeeperStats(), failedDrives: [], keeper: null, skippedMarked: 0, personalUnsure: 0, personalNoChecksum: 0 };
   }
   var P = pcpFresh('idle', '');
   function pcpLabel() {
-    return P.email && P.email === ((CFG.money || {}).owner || '') ? 'PC-Personal' : /@(gmail|googlemail)\.com$/i.test(P.email || '') ? 'lisah Personal' : (P.email || 'Personal drive');   // by account type: the business account (config.js) or a personal Gmail
+    return P.email && P.email === ((CFG.money || {}).owner || '') ? 'PC-Personal' : /@(gmail|googlemail)\.com$/i.test(P.email || '') ? DashOwner.key() + 'h Personal' : (P.email || 'Personal drive');   // by account type: the business account (config.js) or a personal Gmail
   }
   function pcpAllPages(params, each, tok) {
     var n = 0;
@@ -3425,7 +3427,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     if (!window.confirm('Write ' + items.length + ' ledger row' + (items.length === 1 ? '' : 's') + ' for these Canva designs? Nothing moves yet. The rows record the last-modified time and page count the tidy bot checks before any move.')) return;
     var now = Date.now(), day = ukNameStamp(now).slice(0, 10);
     var text = 'date,old_name,file_id,merged_into,agent,surface\n' + items.map(function (f) {
-      return [day, f.name, f.id, 'Canva ZZ_BIN (bot move), then Canva trash by Lisa (30 days); ' + canvaCheckText(f), 'dashboard Canva card', 'canva-' + f.account].map(csvCell).join(',');
+      return [day, f.name, f.id, 'Canva ZZ_BIN (bot move), then Canva trash by ' + (DashOwner.name() || 'the owner') + ' (30 days); ' + canvaCheckText(f), 'dashboard Canva card', 'canva-' + f.account].map(csvCell).join(',');
     }).join('\n') + '\n';
     busy = true; render();
     driveUpload(SLIP_PREFIX + ukNameStamp(now) + '_01.csv', 'text/csv', text).then(function () {
