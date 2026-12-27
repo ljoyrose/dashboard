@@ -21,11 +21,11 @@ test('stale forecast: "Forecast updated" with days left, "No forecast since" wit
     return { stale, none, fresh, old, empty };
   });
   expect(r.stale).toContain('class="wk"');
-  expect(r.stale).toContain('Forecast updated: Mon 21 Dec');
+  expect(r.stale).toContain('Forecast updated Mon 21 Dec.');
   expect(r.none).not.toContain('class="wk"');
-  expect(r.none).toContain('No forecast since Mon 21 Dec');
+  expect(r.none).toContain('No forecast since Mon 21 Dec.');
   expect(r.fresh).toBe('');
-  expect(r.old).toContain('Forecast updated: Mon 21 Dec');
+  expect(r.old).toContain('Forecast updated Mon 21 Dec.');
   expect(r.empty).toBe('');
 });
 
@@ -44,7 +44,7 @@ test('the MET Norway credit shows under the strip only when a shown forecast day
     CD.outdoor = keep;
     return { met, other };
   });
-  expect(r.met).toContain('Weather data: MET Norway');
+  expect(r.met).toContain('Weather: MET Norway.');
   expect(r.met).not.toContain('data-outdoor-stale');
-  expect(r.other).not.toContain('Weather data');
+  expect(r.other).not.toContain('MET Norway');
 });

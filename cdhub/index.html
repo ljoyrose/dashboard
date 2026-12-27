@@ -2759,9 +2759,9 @@ function outdoorNewest(){ var best=null;
 function outdoorStaleLine(hasDays,now){ var t=outdoorNewest(); now=now||new Date();
  if(!t||now-t<6*3600000) return '';
  var w=t.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/London'});
- return '<p class="mut wkold" data-outdoor-stale>'+esc(hasDays?'Forecast updated: '+w:'No forecast since '+w)+'</p>'; }
+ return '<p class="mut wkold" data-outdoor-stale>'+esc(hasDays?'Forecast updated '+w+'.':'No forecast since '+w+'.')+'</p>'; }
 /* The source credit under the strip when a shown forecast day came from MET Norway (CC BY 4.0 asks for it). */
-function outdoorCredit(days){ return (days||[]).some(function(d){ return /^MET Norway/.test(String(d.row.src||'')); })?'<p class="mut wkold" data-outdoor-credit>Weather data: MET Norway</p>':''; }
+function outdoorCredit(days){ return (days||[]).some(function(d){ return /^MET Norway/.test(String(d.row.src||'')); })?'<p class="mut wkold" data-outdoor-credit>Weather: MET Norway.</p>':''; }
 function outdoorStrip(date){
  var days=outdoorWeek(date);
  if(!days.length) return outdoorStaleLine(false);
