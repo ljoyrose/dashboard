@@ -147,7 +147,7 @@
       + '<button type="button" class="btn" id="dlPrint">Print due list</button> <span class="mut" id="dlMsg" aria-live="polite"></span></div>';
   }
   /* Printing is inside the page, like the checks register; nothing is written. It reads the hub's own helpers (compJobsV,
-     kennelNow, esc, dmy, todayISO, hhmmNow) and the species words (spW, spG, spGs, dogWord, capFirst). */
+     kennelNow, esc, dmy, todayISO, clockNow) and the species words (spW, spG, spGs, dogWord, capFirst). */
   function printFromPage(g, doc) {
     var s = doc.getElementById('dlSpan'), msg = doc.getElementById('dlMsg');
     if (!doc.getElementById('dlCss')) { var st = doc.createElement('style'); st.id = 'dlCss'; st.textContent = DUE_LIST_CSS; doc.head.appendChild(st); }
@@ -156,7 +156,7 @@
     var list = dueList(g.compJobsV(), { span: s && s.value === 'week' ? 'week' : 'today', words: words });
     if (!list.groups.length && !list.coming.length) { if (msg) msg.textContent = 'Nothing due or late ' + (list.span === 'week' ? 'this week' : 'today') + '. Nothing printed.'; return; }   /* never an empty sheet (owner print rules) */
     var wd = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short' }).format(new Date());
-    box.innerHTML = dueListHtml({ kennel: g.kennelNow(), printed: wd + ' ' + g.dmy(g.todayISO()) + ', ' + g.hhmmNow(), esc: g.esc }, list);
+    box.innerHTML = dueListHtml({ kennel: g.kennelNow(), printed: wd + ' ' + g.dmy(g.todayISO()) + ', ' + g.clockNow(), esc: g.esc }, list);
     doc.body.classList.add('dl-printing'); if (msg) msg.textContent = 'Printing ' + (list.late + list.due) + ' due (' + list.late + ' late). Choose \u201cSave as PDF\u201d to keep a copy.';
     g.print();
   }

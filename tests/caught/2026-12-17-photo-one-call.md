@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A proof photo took two round trips (file_add, then link_add): 18.4 s end to end on the TEST drill | "a 1.5.93 script: the photo is kept and linked with one file_add_link" (tests/mocked/cdhub-photo-one-call.spec.js) |

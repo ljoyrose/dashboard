@@ -1,1 +1,0 @@
-| 17 Dec 2026 | An amended reading showed no photo: the evidence link stayed on the reading it corrected | node test in cdhub-write/tests/correction-keeps-original.test.js: @regression an owner correction copies the original's open file links, same role, to the correction; nothing is re-pointed |

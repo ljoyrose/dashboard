@@ -1,1 +1,0 @@
-| 14 Dec 2026 | A part the page loads later (dog card jobs) could be an older cached copy than the page itself after a publish, so the dog card showed last publish's order | "each lazy part carries the page build id (its own Last-Modified)" (tests/mocked/cdhub-lazy-load.spec.js) |

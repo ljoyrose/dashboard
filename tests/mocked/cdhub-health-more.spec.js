@@ -2,7 +2,7 @@
 // "Health check" button in each dog line's right-hand group, next to present / not here. Compliance › Daily records: "Check
 // one dog…" on the Health check card, then a dog from the round's list and Open. Both open the same panel through the one
 // [data-hc-open] listener. Neither is printed. Invented rooms, dogs and rows; pretend save script and Drive.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 const { usabilityInPage } = require('../support/usability-guard');
 
@@ -53,6 +53,7 @@ test('Compliance › Daily records: Check one dog… picks a dog from the round�
   await tabClick(page, '#nav button[data-go="round"]');
   const ids = await page.locator('.drow .herebtns [data-hc-open]').evaluateAll((b) => b.map((x) => x.getAttribute('data-hc-open')));   // the round's dog lines
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await compOpen(page, 'jobCals');   // its sections sit on Compliance tabs
   const card = page.locator('#jobCals [data-jcal="health_check_all"]');
   await expect(card.locator('[data-jcal-done="health_check_all"]')).toBeVisible();   // the one-tap all-dogs Done stays
   const pick = card.getByRole('button', { name: 'Check one dog…' });
@@ -85,6 +86,7 @@ test('neither new control is printed: the round’s Health check and Compliance�
   await expect(page.locator('.drow [data-hc-open]').first()).toBeHidden();
   await page.emulateMedia({ media: 'screen' });
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await compOpen(page, 'jobCals');   // its sections sit on Compliance tabs
   await expect(page.locator('[data-hc-pickbox]')).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('[data-hc-pickbox]')).toBeHidden();
@@ -104,6 +106,7 @@ for (const run of RUNS) {
       let bad = (await page.evaluate(`(${U})('#main')`)).map((o) => `round: ${o.rule}: ${o.el} "${o.text}": ${o.got}`);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
       await tabClick(page, '#nav button[data-go="compliance"]');
+      await compOpen(page, 'jobCals');   // its sections sit on Compliance tabs
       await page.locator('[data-hc-pick]').click();
       await expect(page.locator('[data-hc-who]')).toBeVisible();
       bad = bad.concat((await page.evaluate(`(${U})('#jobCals')`)).map((o) => `compliance: ${o.rule}: ${o.el} "${o.text}": ${o.got}`));
