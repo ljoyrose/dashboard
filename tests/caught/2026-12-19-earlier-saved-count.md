@@ -1,1 +1,0 @@
-| 19 Dec 2026 | Live 11:05: in the same Done all, the line under the rows counted every answer, so refused rows were counted as Saved while each row showed red | "Earlier, several days: Done all counts only confirmed saves as Saved; a refused row stays red with its Done button" (tests/mocked/staff-jobs.spec.js) |

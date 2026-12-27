@@ -88,6 +88,21 @@ jobs:
       - name: Keep the live-smoke results (the next run clears test-results)
         if: always()
         run: cp test-results/results.json smoke-results.json || true
+      - name: Wait until the live hub answers (3 straight 200s, at most 2 minutes)
+        # Pages can answer 503 for a short while after a deploy; the feature check starts once the hub and its
+        # service worker load three times in a row. Never fails the job: the feature check still runs after 2 minutes.
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        run: |
+          base="${LIVE_URL:-https://ljoyrose.github.io/dashboard/}"
+          ok=0; end=$((SECONDS + 120))
+          while [ "$SECONDS" -lt "$end" ]; do
+            if curl -fsS -o /dev/null --max-time 15 "${base}cdhub/index.html?warm=$SECONDS" \
+              && curl -fsS -o /dev/null --max-time 15 "${base}sw.js?warm=$SECONDS"; then ok=$((ok + 1)); else ok=0; fi
+            if [ "$ok" -ge 3 ]; then echo "Live hub answered 200 three times in a row."; exit 0; fi
+            sleep 5
+          done
+          echo "Live hub did not answer 200 three times in a row within 2 minutes." | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Live feature check (@live tests against the deployed pages, pretend Google and Drive)
         id: features
         if: ${{ !cancelled() }}

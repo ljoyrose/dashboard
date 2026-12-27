@@ -1,1 +1,0 @@
-| 20 Dec 2026 | A kept certificate or scan opened in Drive in a new tab, so a phone left the hub for the Drive app or sign-in; the first version of the over-the-page viewer was also hidden behind the hub's signed-out lock | "a picture opens over the page, Close and Escape remove it and give focus back" (tests/mocked/file-view.spec.js) |

@@ -1,1 +1,0 @@
-| 18 Dec 2026 | A hub job photo whose save the records refused was deleted (the owner 17 Dec: nothing lost silently) | "@regression a job photo whose save the records refused is kept aside as not sent, never deleted" (tests/mocked/cdhub-job-photo-no-row.spec.js) |

@@ -62,7 +62,7 @@ test.describe('CD Hub Main: the home each person builds', () => {
     await expect(page.locator('#homeEdit .hlist li span')).toHaveText(['Not placed', 'Needs you', 'Litters', 'Dogs here']);
     await page.locator('[data-home-save]').click();
     await expect.poll(() => ids(page)).toEqual(['unplaced', 'needs', 'litters', 'dogs']);
-    await expect(page.locator('.hm-go .sv-line[data-saved="good"]')).toContainText(/^Saved \d\d:\d\d$/);
+    await expect(page.locator('.hm-go .sv-line[data-saved="good"]')).toContainText(/^Saved \d{1,2}:\d\d [AP]M$/);
     const today = await page.evaluate(() => todayISO());
     const got = {};
     bodies.forEach((b) => { expect(b.table).toBe('breeding_rule'); expect(b.fields.effective_from).toBe(today); expect(b.fields.source).toBe('App, Arrange Main'); got[b.fields.rule_key] = b.fields.value; });

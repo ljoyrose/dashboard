@@ -7,8 +7,10 @@ test('empty rules, kept photos and videos each offer the way to add one @regress
   await HUBS.cdhub.open(page, guard);
   await partsFor(page, 'compliance');   // Compliance's on-demand parts, so the page is drawn at once
   await page.evaluate(() => { T['BLD-breeding_rule.csv'] = []; go('compliance', false); document.querySelectorAll('#main details').forEach((d) => { d.open = true; }); });
+  await page.locator('[data-ctab="rec"]').click();
   await expect(page.locator('[data-pr-empty] a[href="#/round"]')).toHaveText('Open The round');
   await page.evaluate(() => { document.querySelector('#compAdd details').open = false; });
+  await page.locator('[data-ctab="rules"]').click();
   await page.locator('[data-rules-empty] a', { hasText: 'Add a rule' }).click();
   await expect(page.locator('#compAdd details')).toHaveAttribute('open', '');
   await expect(page.locator('#brVal')).toBeFocused();
