@@ -7891,7 +7891,7 @@ function tickPick(el){ var p={kind:el.getAttribute('data-kind')||'',id:el.value|
 /* a ticked one with no amount stops the whole save: named, ticks kept */
 function skippedWords(root, ids){
  if(!ids||!ids.length) return '';
- return 'Not saved: no amount typed for '+ids.map(function(id){ var b=root&&root.querySelector('.job-amt[data-for="'+CSS.escape(id)+'"]'); return (b&&b.getAttribute('data-label'))||id||'one'; }).join(', ')+'. Nothing was sent.';
+ return 'Not saved: no amount for '+ids.map(function(id){ var b=root&&root.querySelector('.job-amt[data-for="'+CSS.escape(id)+'"]'); return (b&&b.getAttribute('data-label'))||id||'one'; }).join(', ')+'.';
 }
 function readExtra(root, prefix){
  var extra={}, item=root.querySelector('[data-'+prefix+'-item]'), amount=root.querySelector('[data-'+prefix+'-amount]'), note=root.querySelector('[data-'+prefix+'-note]');

@@ -60,7 +60,7 @@ test('two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a bla
   const blankName = await amt(ids[1]).getAttribute('data-label');
   await row.getByRole('button', { name: 'Done: Pretend weight' }).click();
   const bad = msg.locator('[data-saved="bad"]');
-  await expect(bad).toHaveText('Not saved: no amount typed for ' + blankName + '. Nothing was sent.');
+  await expect(bad).toHaveText('Not saved: no amount for ' + blankName + '.');
   await expect(msg).not.toContainText('Saved');
   await page.waitForTimeout(300);
   expect(sent).toHaveLength(2);   // nothing sent at all, not even the typed one

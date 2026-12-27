@@ -554,7 +554,7 @@
         if (String(p.amount == null ? '' : p.amount).trim()) return true;
         skipped.push(p.id || ''); return false;
       });
-      if (skipped.length) return { error: 'Not saved: type an amount for each ticked one. Nothing was sent.', skipped: skipped };
+      if (skipped.length) return { error: 'Not saved: add an amount for each ticked one.', skipped: skipped };
       var all = [];
       var groups = {}, order = [];
       picked.forEach(function (p) { var a = String(p.amount).trim(), g = (Due.perDogRoom(t) ? (p.area_id || '') : '') + '\u0000' + a; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(p); });
