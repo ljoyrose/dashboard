@@ -1468,7 +1468,7 @@
   "ref": 1350
  },
  {
-  "title": "grouped is the default: every day groups with a 14-day strip, repeating groups by job group with late and due in the folded line @regression @live",
+  "title": "grouped is the default: every day groups with a 14-day strip; repeating jobs fold to one line, then Late, Due and Done @regression @live",
   "ref": 1084
  },
  {

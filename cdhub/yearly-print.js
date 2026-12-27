@@ -588,6 +588,12 @@
         var required = byId[id].expected && !born && !away && iso <= today && !!first && iso >= first && inForce[iso]
           && !(axis === 'dogs' && youngOn(type, byId[id], iso, ctx));
         var mark = markOf(hit, required);
+        /* a whole-site job done n times a day is part done until it has n rows that day */
+        if (axis === 'site' && mark === 'tick' && Due && Due.timesPerDay) {
+          var times = Due.timesPerDay((ctx.rules || (ctx.tables || {})['BLD-breeding_rule.csv']) || [], str(type.type_key), iso, {});
+          var done = hit.filter(function (l) { return l.outcome === 'ok' || l.outcome === 'done' || l.outcome === 'recorded' || l.outcome === ''; }).length;
+          if (times > 1 && done < times) mark = 'part';
+        }
         marks[id][iso] = mark;
         hit.forEach(function (l) {
           var whoBits = [who(l.row.taken_by), l.time ? ampm(l.time) : ''].filter(Boolean).join(' ');   // the full name, never initials (Steward, 9 Dec 2026)

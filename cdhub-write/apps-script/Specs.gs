@@ -1633,7 +1633,7 @@ var TABLES = {
     lookups: [{ name: 'subject', file: 'BLD-subject.csv', idCol: 'id' }],
     perms: { add: ['OWNER', 'STAFF'], correct: [] },
     noCorrect: true,
-    alwaysPending: true,
+    alwaysPending: true,   // staff rows wait; an OWNER row is written at once (ownerLeaveDirect_ in Sink.gs)
     defaultMode: 'pending',
     input: {
       subject_id:          { type: 'ref', lookup: 'subject', required: true },
