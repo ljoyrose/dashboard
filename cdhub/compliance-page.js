@@ -164,7 +164,7 @@ function compCredentials(iso){
 }
 function compStateHtml(iso){ var c=compCredentials(iso), n={ok:0,soon:0,late:0,none:0};
  c.items.forEach(function(x){ n[x.state]++; });
- var word={ok:'In date',soon:'Due soon',late:'Overdue',none:'Expiry not stated'}, pc={ok:'ok',soon:'w',late:'no',none:''};
+ var word={ok:'In date',soon:'Due soon',late:'Overdue',none:'No expiry'}, pc={ok:'ok',soon:'w',late:'no',none:''};
  var by={}; c.items.forEach(function(x){ (by[x.areaLabel]=by[x.areaLabel]||[]).push(x); });
  var body=!c.on?'<p class="mut" id="stateOff">Not set up yet. External requirements (services, certificates, licence) will show here once their list exists.</p>'
   :'<ul class="ctemps" id="stateSum"><li data-k="ok"><span class="pill ok">'+n.ok+'</span> in date</li>'

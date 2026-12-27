@@ -38,7 +38,7 @@ const GIVEN = [
 
 test('Start a course: twice a day for 7 days saves one plan row, not doses @regression @live', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard);
-  await meds.getByRole('button', { name: 'Start a course' }).click();
+  await meds.locator('[data-med-act="course"]').click();
   const f = meds.locator('form.med-cform');
   await expect(f).toBeVisible();
   await f.locator('input[name=product]').fill('Pretend tablet');
@@ -91,10 +91,10 @@ test('Due today: Given late asks the time it was given, then saves the dose as l
   await expect(due).toHaveCount(2);
   await due.nth(0).getByRole('button', { name: 'Given late' }).click();
   const f = due.nth(0).locator('form.med-sform');
-  await expect(f.getByRole('button', { name: 'Save given late' })).toBeVisible();
+  await expect(f.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   expect(st.bodies).toHaveLength(0);                                   // nothing goes until Save
   await f.locator('input[name=at]').fill('09:05');
-  await f.getByRole('button', { name: 'Save given late' }).click();
+  await f.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => st.bodies.length).toBe(1);
   expect(st.bodies[0].table).toBe('dispense');
   expect(st.bodies[0].fields).toMatchObject({ course_id: 'mcr-1', planned_at: '2026-12-01T08:00', outcome: 'late', note: 'Given at 09:05', product: 'Pretend tablet', given_on: '2026-12-01' });
@@ -109,7 +109,7 @@ test('Amend course with no reason typed saves, with a blank change_reason (the s
   const f = meds.locator('form.med-cform');
   await f.locator('input[name=days]').fill('10');
   await expect(f.locator('input[name=why]')).toHaveValue('');
-  await f.getByRole('button', { name: 'Save change' }).click();
+  await f.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => st.bodies.length).toBe(1);
   expect(st.bodies[0].fields).toMatchObject({ corrects_id: 'mcr-1', change_reason: '', days: '10' });
 });
@@ -121,7 +121,7 @@ test('Amend course sends a new row with corrects_id and why; Stop early sends en
   await expect(f.locator('input[name=product]')).toHaveValue('Pretend tablet');
   await f.locator('input[name=days]').fill('10');
   await f.locator('input[name=why]').fill('vet extended it');
-  await f.getByRole('button', { name: 'Save change' }).click();
+  await f.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => st.bodies.length).toBe(1);
   expect(st.bodies[0].fields).toMatchObject({ corrects_id: 'mcr-1', change_reason: 'vet extended it', days: '10', times: '08:00|18:00' });
   await expect(meds.locator('[data-k="med-course"] [data-k="med-progress"]')).toContainText('of 20 given');
@@ -145,7 +145,7 @@ test('Amend course sends a new row with corrects_id and why; Stop early sends en
 test('Start a course every 3 days: saves the repeat with the plan; the list says so and shows the right due days @regression @live', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard);
   expect(await page.evaluate(() => typeof medCourseOpen)).toBe('undefined');   // the form code is not loaded on first open
-  await meds.getByRole('button', { name: 'Start a course' }).click();
+  await meds.locator('[data-med-act="course"]').click();
   const f = meds.locator('form.med-cform');
   await f.locator('input[name=product]').fill('Pretend tablet');
   await f.locator('input[name=dose]').fill('1 tablet');
@@ -166,7 +166,7 @@ test('Start a course every 3 days: saves the repeat with the plan; the list says
 
 test('Start a course once a month by number of doses: 1st Tuesday, 3 doses, no number of days sent @regression @live', async ({ page, guard }) => {
   const { st, meds } = await open(page, guard);
-  await meds.getByRole('button', { name: 'Start a course' }).click();
+  await meds.locator('[data-med-act="course"]').click();
   const f = meds.locator('form.med-cform');
   await f.locator('input[name=product]').fill('Pretend drops');
   await f.locator('input[name=dose]').fill('1 pipette');
