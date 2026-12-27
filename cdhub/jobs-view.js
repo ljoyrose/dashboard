@@ -123,11 +123,11 @@
     return Object.keys(m).sort().map(function (k) { return m[k]; });
   }
 
-  /** The owner's name for a part of the day (row job.day_part.<code>.label in force that day); no row = the code. */
+  /** The name for a part of the day (row job.day_part.<code>.label in force that day); no row = blank, never the code. */
   function partLabel(v, code, day) {
     var best = null;
     (v.rules || []).forEach(function (r) { if (r.rule_key === 'job.day_part.' + code + '.label' && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from >= best.effective_from)) best = r; });
-    return (best && String(best.value || '').trim()) || code;
+    return (best && String(best.value || '').trim()) || '';
   }
 
   /** How a record was made, in the owner's words (the owner 17 Nov 2026: "is that not for the app user to decide?"). Row
