@@ -7,7 +7,7 @@
 
   function short(d) { var p = String(d).split('-'); return DAY[root.BLDRota.dow(d)] + ' ' + (+p[2]) + ' ' + MON[+p[1] - 1]; }
 
-  /** One line per day of the week holding anyDay: 'Day', 'Overnight (key holder)', 'Off', 'Holiday' or ''. */
+  /** One line per day of the week holding anyDay: 'Day', 'Overnight', 'Off', 'Holiday' or ''. */
   function week(R, me, anyDay, ctx) {
     var mon = R.weekStart(anyDay), out = [];
     var mine = { rules: ctx.rules, duties: ctx.duties, leave: [] };   // the plan alone: a day-off row or holiday shows as Off
@@ -19,7 +19,7 @@
       });
       var away = R.awayOn(me, d, ctx.leave);
       var text = away ? (away.leave_type === 'holiday' ? 'Holiday' : 'Off')
-        : on.length ? on.map(function (s) { return s === R.KEY_HOLDER_SHIFT ? 'Overnight (key holder)' : 'Day'; }).join(' and ')
+        : on.length ? on.map(function (s) { return s === R.KEY_HOLDER_SHIFT ? 'Overnight' : 'Day'; }).join(' and ')
         : planned ? 'Off' : '';
       out.push({ date: d, text: text });
     }

@@ -14,7 +14,7 @@ const duties = [
   { id: 'd5', person_id: ME, shift_code: 'OVERNIGHT', on_date: '2026-12-23', status: 'off' }
 ];
 
-test('the week shows only this person: Day, Overnight (key holder), a one-day shift, and Off for a day-off row', () => {
+test('the week shows only this person: Day, Overnight, a one-day shift, and Off for a day-off row', () => {
   const w = M.week(R, ME, '2026-12-23', { rules: [], duties, leave: [] });
   assert.deepEqual(w.map((d) => d.text), ['Day', '', 'Off', '', 'Day', '', '']);
   assert.equal(w[0].date, '2026-12-21');
