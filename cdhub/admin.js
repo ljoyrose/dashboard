@@ -12,7 +12,7 @@ var AdminView = (function () {
   /* species words from the hub page (spW, spMany in index.html); neutral words without them */
   function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
     return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
-  var FILES = ['BLD-field_visibility.csv', 'BLD-audience.csv', 'BLD-inspect_link.csv', 'BLD-retention_setting.csv', 'BLD-code_register.csv', 'BLD-grant_type.csv', 'BLD-qr_tag.csv', 'BLD-delegation.csv', 'BLD-person_role.csv', 'BLD-grant_right.csv', 'BLD-check_type.csv', 'BLD-check_setting.csv'];
+  var FILES = ['BLD-field_visibility.csv', 'BLD-audience.csv', 'BLD-inspect_link.csv', 'BLD-retention_setting.csv', 'BLD-code_register.csv', 'BLD-grant_type.csv', 'BLD-qr_tag.csv', 'BLD-delegation.csv', 'BLD-person_role.csv', 'BLD-grant_right.csv', 'BLD-check_type.csv', 'BLD-check_setting.csv', 'BLD-breeding_rule.csv'];
   var S = { open: '', aud: '', cell: '', futureAll: false, future: null, futureErr: '', qr: false };
   var I = {   // Tabler outline paths, ours
     qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',
@@ -41,7 +41,7 @@ var AdminView = (function () {
     ['codes', 'Codes', 'key', 2, 'Codes'],
     ['phone', 'Set up a device', 'qr', 5, 'Devices'], ['saving', 'This device', 'save', 5, 'Devices'],
     ['visits', 'Visits', 'inspect', 7, 'People'], ['staff', 'Add staff', 'staff', 5, 'People'], ['visitor', 'Add visitor', 'visitor', 6, 'People'],
-    ['inspect', 'Inspector links', 'inspect', 7, 'People'], ['lost', 'Lost device / code', 'lost', 2, 'People'],
+    ['inspect', 'Inspector links', 'inspect', 7, 'People'], ['lost', 'Lost device / code', 'lost', 2, 'People'], ['rota', 'Rota', 'future', 5, 'People'],
     ['print', 'Print', 'print', 4, 'Tools'], ['rules', 'Rules & limits', 'rules', 3, 'Tools'],
     ['records', 'Records kept', 'records', 0, 'Tools'], ['checks', 'Check settings', 'check', 3, 'Tools'],
     ['health', 'System health', 'health', 5, 'Tools'], ['features', 'Features on/off', 'toggle', 3, 'Tools'],
@@ -308,14 +308,30 @@ var AdminView = (function () {
     }
     return false;
   }
+  /* Rota: its code loads only when the card opens */
+  var rotaLoading = false;
+  function rota(v) {
+    if (typeof BLDRotaSettings !== 'undefined') { BLDRotaSettings.bind(v); return true; }
+    if (!rotaLoading && typeof document !== 'undefined') {
+      rotaLoading = true;
+      var sc = document.createElement('script'); sc.src = 'rota-settings.js';
+      sc.onload = function () { v.rerender(true); };
+      sc.onerror = function () { rotaLoading = false; S.rotaErr = 'Rota did not load. Try again.'; v.rerender(true); };
+      document.head.appendChild(sc);
+    }
+    return false;
+  }
   /* #/admin?visit_tag=<tag>: the owner rescanned a visitor card while signed in here */
   function query(q) {
+    var o = /(?:^|&)open=([a-z]+)(?:&|$)/.exec(q || '');
+    if (o && CARDS.some(function (c) { return c[0] === o[1]; })) { S.open = o[1]; return; }
     var m = /(?:^|&)visit_tag=([^&]+)/.exec(q || ''); if (!m) return;
     try { S.tag = decodeURIComponent(m[1]); } catch (e) { S.tag = m[1]; }
     S.open = 'visits';
   }
   function body(v, id) {
     if (id === 'visits') return visits(v) ? VisitView.body(v) : '<p class="mut">' + (S.visErr || 'Loading…') + '</p>';
+    if (id === 'rota') return rota(v) ? BLDRotaSettings.body(v) : '<p class="mut">' + (S.rotaErr || 'Loading…') + '</p>';
     var T = v.T, u = scriptUrl(), host = location.host, qrHost = hostOf(qrBase(T, v.today));
     if (id === 'codes') {
       var C = rows(T, 'BLD-code_register.csv').filter(function (r) { return r.code_id; }), byCode = {};
@@ -456,6 +472,7 @@ var AdminView = (function () {
     if (id === 'phone') return u ? 'Show QR · ' + v.esc(hostOf(qrBase(v.T, v.today))) : 'Needs a save address';
     if (id === 'saving') return v.sinkOn() ? 'Saving on ✓' : 'Saving off';
     if (id === 'staff') { var n = rows(v.T, 'BLD-role.csv').filter(function (r) { return r.code; }).length; return n ? n + ' roles' : 'Steps'; }
+    if (id === 'rota') return typeof BLDRotaSettings !== 'undefined' ? BLDRotaSettings.sub(v) : 'Set up';
     if (id === 'visits') return typeof VisitView !== 'undefined' ? VisitView.sub(v) : (v.hasTable('BLD-inspect_link.csv') ? 'Who is here' : 'Not set up');
     if (id === 'visitor') return 'Ends by itself';
     if (id === 'inspect') { var o = rows(v.T, 'BLD-inspect_link.csv').filter(function (r) { return String(r.ends || '').slice(0, 10) >= v.today; }).length; return o ? o + ' open' : 'None open'; }
@@ -487,7 +504,17 @@ var AdminView = (function () {
       + '<p class="mut">Most often first. Laws to check are on each job’s card when it is built.</p></details></section>';
   }
 
+  /* #/admin?open=<card> opens that card once per address (a link from another page, before this file loaded) */
+  var openSeen = '';
+  function openFromHash() {
+    var h = typeof location !== 'undefined' ? String(location.hash || '') : '';
+    if (h === openSeen) return;
+    openSeen = h;
+    var o = /[?&]open=([a-z]+)(?:&|$)/.exec(h);
+    if (o && CARDS.some(function (c) { return c[0] === o[1]; })) S.open = o[1];
+  }
   function page(v) {
+    openFromHash();
     if (!on(v.T)) return '<h2>Settings</h2><div class="card"><p class="mut">Only the owner sees Settings.</p></div>';
     var groups = [], seen = {};
     CARDS.forEach(function (c) { if (!seen[c[4]]) { seen[c[4]] = 1; groups.push(c[4]); } });

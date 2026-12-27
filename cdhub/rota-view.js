@@ -54,10 +54,20 @@
   function nameOf(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].name; return id; }
 
   /** What is still to set up before the page can save, in set-up order. Empty when ready. */
+  /* the set-up items done in Settings > Rota: shown as links there */
+  var GO = { on: 'Turn on Rota and Leave', managers: 'Choose managers', share: 'Share rota' }, LINKED = {};
+  LINKED[GO.on] = LINKED[GO.managers] = LINKED[GO.share] = true;
+  /** Do staff have a rota read rule? Unknown (true) when the permissions list is not loaded here. */
+  function shared(v) {
+    var vis = v.T && v.T['BLD-field_visibility.csv'];
+    if (!Array.isArray(vis)) return true;
+    return vis.some(function (r) { return r.table_name === 'duty_assignment' && r.field_name === '*' && r.audience_id === 'aud-staff' && String(r.visible || '').toLowerCase() === 'yes'; });
+  }
   function setupGaps(v) {
     var gaps = [];
-    if (v.has && (!v.has(DUTY) || !v.has(LEAVE))) gaps.push('Owner page > Features on/off > Set up: Staff rota, and Holiday and sickness.');
-    if (!Object.keys(managers(v)).length) gaps.push('Set the rota managers.');
+    if (v.has && (!v.has(DUTY) || !v.has(LEAVE))) gaps.push(GO.on);
+    if (!Object.keys(managers(v)).length) gaps.push(GO.managers);
+    else if (!shared(v)) gaps.push(GO.share);
     if (R.rule(rows(v, RULES), 'rota.repeat', v.today) === 'fortnightly' && !R.rule(rows(v, RULES), 'rota.week_a_starts', v.today)) gaps.push('Set which Monday is week A.');
     if (!people(v).length) gaps.push('Give each person a staff code.');
     return gaps;
@@ -87,7 +97,7 @@
     var gaps = setupGaps(v), h = [];
     h.push('<section class="card" data-rota style="margin-top:16px"><h2 class="hx5">Rota</h2>');
     if (gaps.length) h.push('<div class="card acc4" role="status" data-rota-setup><p style="margin:0 0 6px">To do:</p><ol style="margin:0">'
-      + gaps.map(function (g) { return '<li>' + esc(g).replace(/\b(rota\.[a-z_.]+)/g, '<code>$1</code>') + '</li>'; }).join('') + '</ol></div>');
+      + gaps.map(function (g) { return '<li>' + (LINKED[g] ? '<a href="#/admin?open=rota" data-rota-go>' + esc(g) + '</a>' : esc(g)) + '</li>'; }).join('') + '</ol></div>');
     h.push('<p class="rota-week" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
       + '<button type="button" class="btn" data-rota-week="-7" aria-label="Previous week">\u2039</button>'
       + '<strong>' + esc(short(mon)) + ' \u2013 ' + esc(short(sun)) + '</strong>'

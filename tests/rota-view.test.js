@@ -44,8 +44,8 @@ test('set-up gaps are listed in plain words', () => {
   const gaps = V.setupGaps(v);
   // a weekly rota (the default) needs no week A
   assert.equal(gaps.length, 2);
-  assert.match(gaps[0], /Features on\/off > Set up/);
-  assert.match(gaps[1], /rota managers/);
+  assert.equal(gaps[0], 'Turn on Rota and Leave');
+  assert.equal(gaps[1], 'Choose managers');
   assert.match(V.page(v), /data-rota-setup/);
 });
 
