@@ -394,7 +394,7 @@ function rotaStaffSettingsRule_(records, day) {
   });
   return hit;
 }
-function rotaReadRules_(now) {
+function rotaReadRules_(now, byId) {
   return withLock_(function () {
     var a = editAuditEnsure_();
     var title = BLD.VISIBILITY_FILE, day = todayLondon_(now), tenant = prop_(BLD.PROP.TENANT_ID);
@@ -426,7 +426,7 @@ function rotaReadRules_(now) {
     var message = rotaReadMessage_(add.length - (ends ? 1 : 0), managers.length, settings);
     if (!add.length) return { added: 0, managers: managers.length, settings: settings, message: message };
 
-    var eol = csvEol_(text), ids = {}, rows = [], by = ownerGoId_(adminEmail_());
+    var eol = csvEol_(text), ids = {}, rows = [], by = byId || ownerGoId_(adminEmail_());
     parsed.records.forEach(function (r) { ids[r.id] = 1; });
     add.forEach(function (w) {
       var id = newId_('fv'); while (ids[id]) id = newId_('fv'); ids[id] = 1;
@@ -475,4 +475,51 @@ function rotaReadMessage_(n, managers, settings) {
 function ui_rotaReadRules() {
   try { requireAdmin_(); return { ok: true, result: rotaReadRules_(new Date()) }; }
   catch (ex) { return errorBody_(ex); }
+}
+
+/**
+ * ROTA SETTINGS FROM THE HUB. Two web actions for an OWNER caller only (Google sign-in or an owner code):
+ *   rota_switch  fields.op = 'list'  -> the two rota switches with on and ready;
+ *                fields.op = 'set'   -> fields.key ('duty_assignment' | 'leave'), fields.on (true | false), through switchSet_;
+ *                fields.op = 'setup' -> fields.key, through tableSetup_.
+ *   rota_share   the rota read rules (rotaReadRules_), stamped with the caller's id.
+ * No other switch can be listed or changed here.
+ */
+var ROTA_SWITCH_KEYS_ = ['duty_assignment', 'leave'];
+function rotaOwnerEntry_(req) {
+  if (!saveEnabled_()) throw err_('SAVE_OFF', 'Saving is switched off.');
+  if (!req || typeof req !== 'object') throw err_('BAD_REQUEST', 'That request was not understood.');
+  var who = authSaver_(req);
+  if (who.role !== 'OWNER') throw err_('NOT_OWNER', 'Only the owner can do this.');
+  return who;
+}
+function rotaSwitchState_() {
+  return ROTA_SWITCH_KEYS_.map(function (k) {
+    var key = BLD.PROP.TABLE_ON_PREFIX + k;
+    return { key: k, on: prop_(key) === 'true', ready: !switchMissing_(key).length };
+  });
+}
+function sinkRotaSwitch_(req) {
+  rotaOwnerEntry_(req);
+  var f = req.fields && typeof req.fields === 'object' ? req.fields : {};
+  var op = String(f.op || 'list');
+  if (op === 'list') return { switches: rotaSwitchState_() };
+  var k = String(f.key || '');
+  if (ROTA_SWITCH_KEYS_.indexOf(k) < 0) throw err_('INVALID', 'That is not a rota switch.');
+  var key = BLD.PROP.TABLE_ON_PREFIX + k, now = new Date(), r;
+  if (op === 'set') {
+    var on = f.on === true || f.on === 'true' ? 'true' : (f.on === false || f.on === 'false' ? 'false' : '');
+    if (!on) throw err_('INVALID', 'A switch can only be on or off.');
+    r = switchSet_(key, on, now);
+    return { key: k, on: r.on, changed: r.changed, switches: rotaSwitchState_() };
+  }
+  if (op === 'setup') {
+    r = tableSetup_(key, now);
+    return { key: k, ready: r.ready, message: r.message, switches: rotaSwitchState_() };
+  }
+  throw err_('INVALID', 'That request was not understood.');
+}
+function sinkRotaShare_(req) {
+  var who = rotaOwnerEntry_(req);
+  return rotaReadRules_(new Date(), who.id || '');
 }

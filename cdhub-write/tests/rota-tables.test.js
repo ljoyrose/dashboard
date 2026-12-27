@@ -371,3 +371,50 @@ test('Add read rules: owner only; no managers set says so; an unexpected file ch
   assert.equal(odd.file('BLD-field_visibility.csv')[0].content, 'id,table_name\r\nx,y\r\n');
   assert.equal(odd.copies.length, 0);
 });
+
+/* ---------- hub actions: rota_switch and rota_share ---------- */
+const post = (env, body) => JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+
+test('rota_switch lists the two rota switches only, for the owner; staff are refused @regression', () => {
+  const env = rulesWorld();
+  const r = post(env, { v: 1, action: 'rota_switch', code: env.codes.owner, fields: { op: 'list' } });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.result.switches.map((s) => [s.key, s.on]), [['duty_assignment', true], ['leave', true]]);
+  const s = post(env, { v: 1, action: 'rota_switch', code: env.codes.staff, fields: { op: 'list' } });
+  assert.equal(s.ok, false);
+  assert.equal(s.code, 'NOT_OWNER');
+  const m = post(env, { v: 1, action: 'rota_switch', code: env.codes.mgr, fields: { op: 'set', key: 'leave', on: false } });
+  assert.equal(m.code, 'NOT_OWNER');
+  assert.equal(env.props.TABLE_ON_leave, 'true');
+});
+
+test('rota_switch turns a rota switch off and on, logged; any other key is refused', () => {
+  const env = rulesWorld();
+  const off = post(env, { v: 1, action: 'rota_switch', code: env.codes.owner, fields: { op: 'set', key: 'leave', on: false } });
+  assert.equal(off.ok, true, JSON.stringify(off));
+  assert.equal(off.result.on, false);
+  assert.equal(env.props.TABLE_ON_leave, 'false');
+  const on = post(env, { v: 1, action: 'rota_switch', code: env.codes.owner, fields: { op: 'set', key: 'leave', on: true } });
+  assert.equal(on.result.on, true);
+  const audit = env.ctx.csvRecords_(env.file('BLD-audit_log.csv')[0].content).records;
+  assert.equal(audit.filter((a) => a.action === 'switch').length, 2);
+  for (const key of ['area_reading', 'TABLE_ON_leave', '', 'field_visibility']) {
+    const bad = post(env, { v: 1, action: 'rota_switch', code: env.codes.owner, fields: { op: 'set', key, on: true } });
+    assert.equal(bad.code, 'INVALID', key);
+  }
+});
+
+test('rota_share adds the read rules stamped with the caller id; a second run adds nothing; staff are refused @regression', () => {
+  const env = rulesWorld();
+  const s = post(env, { v: 1, action: 'rota_share', code: env.codes.staff });
+  assert.equal(s.code, 'NOT_OWNER');
+  const r = post(env, { v: 1, action: 'rota_share', code: env.codes.owner });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(r.result.added > 0);
+  const added = env.ctx.csvRecords_(visText(env)).records.filter((x) => x.table_name === 'leave');
+  added.forEach((x) => assert.equal(x.set_by, env.ids.owner));
+  const again = post(env, { v: 1, action: 'rota_share', code: env.codes.owner });
+  assert.equal(again.result.added, 0);
+  assert.equal(again.result.message, 'Staff can already see the rota.');
+  assert.equal(read(env, 'staff', 'duty_assignment').ok, true);
+});
