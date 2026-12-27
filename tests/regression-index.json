@@ -3666,5 +3666,13 @@
  {
   "title": "Yearly print: opened before its code has loaded, it shows the usual wait card, then the page with a card under its heading @regression",
   "ref": 1664
+ },
+ {
+  "title": "three photos become one three-page PDF inside the size cap, and a cap too small says too big @regression",
+  "ref": 1614
+ },
+ {
+  "title": "choosing several photos keeps one PDF file; a PDF over the cap is refused with its size and the way round @regression",
+  "ref": 1614
  }
 ]
