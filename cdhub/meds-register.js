@@ -184,15 +184,18 @@
    *  iso: the date as YYYY-MM-DD (the CSV), so a spreadsheet in any country reads it the same. */
   /* paper (the print and the CSV) shows only what is recorded: a gap is a blank cell, never placeholder wording (Steward, 9 Dec 2026).
      The screen list keeps the wording, so the owner sees each gap to fix. */
-  function cell(line, key, iso, paper) {
-    var v = screenCell(line, key, iso);
+  /* "14:05" as people read it: "2:05 PM". Anything else is returned as it is. */
+  function ampm(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); if (!m) return t; var h = +m[1]; return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); }
+  function cell(line, key, iso, paper, raw) {
+    var v = screenCell(line, key, iso, raw);
     return paper && (v === NR || v === 'Dog not on the current list') ? '' : v;
   }
-  function screenCell(line, key, iso) {
+  function screenCell(line, key, iso, raw) {
     if (key === 'date') return line.date ? (iso ? line.date : ymd(line.date)) : NR;
     if (key === 'dog') return line.dog || (line.sid ? 'Dog not on the current list' : NR);
     if (key === 'note') return Plain.plain(line.note || '');
     if (key === 'time' && line.noTime) return '';
+    if (key === 'time' && line.time && !iso && !raw) return ampm(line.time);   // the CSV keeps 24-hour
     var v = line[key] || '';
     if (v) return Plain.plain(v);
     return REQUIRED[key] ? NR : '';

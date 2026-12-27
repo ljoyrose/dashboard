@@ -301,7 +301,7 @@
     var st = document.createElement('style'); st.id = 'itm-css';
     st.textContent = [
       '.itm-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.itm-bar input[type=search]{flex:1;min-width:160px;min-height:40px}',
-      '.itm-f{all:unset;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font-size:var(--fs-small)}#main .itm-f:hover{background:var(--hov)}.itm-f[aria-pressed=true]{border-color:var(--sel-bd);font-weight:600}',
+      '.itm-f{all:unset;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font-size:var(--fs-small)}#main .itm-f:hover{background:var(--hov)}.itm-f[aria-pressed=true]{font-weight:600;background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;box-shadow:inset var(--sel-side-w) 0 0 var(--hc-bar)}',
       '.itm-row{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:8px;align-items:center;width:100%;padding:8px 10px;border-left:3px solid var(--ljr-2-icon);border-bottom:1px solid var(--line)}#main .itm-row:hover{background:var(--hov)}',
       '.itm-row b{min-width:56px}.itm-row span.mut{flex:1}.ti{width:20px;height:20px;flex:none}.ti.c2{color:var(--ljr-2-icon)}',
       '.itm-btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.itm-btns .btn{display:inline-flex;gap:6px;align-items:center}',
@@ -313,7 +313,7 @@
       '.itm-proof{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.itm-proof legend{padding:0;margin-bottom:2px;font-size:var(--fs-small);color:var(--muted)}',
       '.itm-li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding-left:6px}.itm-li .itm-row{border-bottom:0;flex:1 1 auto;min-width:0}',
       '.itm-gal{padding:0 10px 8px}.itm-head{display:flex;gap:10px;align-items:center}',
-      '.itm-form .itm-proof label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink);cursor:pointer}.itm-proof label.btn:focus-within{outline:2px solid var(--sel-bd)}'
+      '.itm-form .itm-proof label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink);cursor:pointer}.itm-proof label.btn:focus-within{outline:2px solid var(--ink)}'
     ].join('\n');
     document.head.appendChild(st);
   }());

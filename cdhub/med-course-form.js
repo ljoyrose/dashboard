@@ -1,7 +1,7 @@
 /* CD Hub: the Start a course / Amend course form on a dog's Medicines (moved out of index.html, 1.5.54 repeats).
    LOADS ON DEMAND: index.html fetches this file the first time Start a course or Amend course is tapped, never on first
    open. It uses the hub's own helpers (esc, todayLondon, londonNow, dmyShort, medSlotWords, medRxFor, medSend, medMsg,
-   medRedraw, medCourseRow, showSave, hhmmNow, CD, T). BLDMedCourse (med-course.js) works the plan out.
+   medRedraw, medCourseRow, showSave, clockNow, CD, T). BLDMedCourse (med-course.js) works the plan out.
    Repeats: every day (sent as nothing, as before), every N days, or the Nth weekday of each month. Length: a number of
    days, an end date or a number of doses; the first filled of doses, end date, days is the one sent. */
 var MED_WDAYS=[['mon','Monday'],['tue','Tuesday'],['wed','Wednesday'],['thu','Thursday'],['fri','Friday'],['sat','Saturday'],['sun','Sunday']];
@@ -49,7 +49,7 @@ document.addEventListener('submit',async function(e){
  if(!times.length){ showSave(msg,'Not saved: give at least one time of day'); return; }
  var id=await medSend('med_course',fields,btn,msg); if(!id) return;
  (T['BLD-med_course.csv']||(T['BLD-med_course.csv']=[])).push(Object.assign({id:id},fields));
- medRedraw(box,dogId,(cur?'Course changed ':'Course started ')+hhmmNow());
+ medRedraw(box,dogId,(cur?'Course changed ':'Course started ')+clockNow());
 });
 document.addEventListener('change',function(e){ var f=e.target.form; if(f&&f.matches&&f.matches('form.med-cform')) medPlanWords(f); });
 document.addEventListener('input',function(e){ var f=e.target.form; if(f&&f.matches&&f.matches('form.med-cform')&&e.target.type!=='text') medPlanWords(f); });

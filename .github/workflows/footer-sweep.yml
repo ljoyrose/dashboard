@@ -1,0 +1,46 @@
+name: Footer sweep
+# One-off, run by hand: removes the tool footer from existing issue and PR descriptions, issue comments,
+# PR review comments and review bodies whose text is otherwise "ref <number>" (plus commit ids).
+# Nothing else is changed. Safe to run again. Logs counts only (tools/privacy-guard/footer_sweep.py).
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "true = count only, false = write"
+        default: "true"
+        required: true
+      max_writes:
+        description: "stop after this many writes (0 = no limit)"
+        default: "0"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: footer-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Footer sweep
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write # issue and PR descriptions, issue comments
+      pull-requests: write # PR review comments and review bodies
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Self-test
+        run: python3 tools/privacy-guard/test_footer_sweep.py
+
+      - name: Sweep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          MAX_WRITES: ${{ inputs.max_writes }}
+          WRITE_DELAY: "1"
+        run: python3 tools/privacy-guard/footer_sweep.py

@@ -49,8 +49,9 @@
       '.mxp-b{display:flex;flex-direction:column;gap:20px;padding:16px}',
       '.mxp fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-width:0}.mxp legend{font-weight:600;margin-bottom:8px;padding:0}',
       '.mxp-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mxp-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}',
-      '.mxp-opt{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:var(--radius);font-size:var(--fs-small);cursor:pointer;min-width:0}',
-      '.mxp-opt:has(input:checked){border-color:var(--sel-bd,var(--ink));background:var(--sel-fill,var(--hov))}',
+      '.mxp-opt{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:var(--radius);font-size:var(--fs-small);cursor:pointer;min-width:0}',
+      '.mxp-opt:has(input:checked){background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px}',
+      '.mxp-opt:has(input:checked)::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--sel-side-w,3px);background:var(--hc-bar);border-radius:var(--radius) 0 0 var(--radius);pointer-events:none}',
       '.mxp-chips{display:flex;flex-wrap:wrap;gap:8px}.mxp-chip[aria-pressed="true"]{border-color:var(--sel-bd,var(--ink));background:var(--sel-fill,var(--hov));font-weight:600}',
       '.mxp-chips .btn,.mxp-out .btn,.mxp-h .btn{min-height:44px}',
       '.mxp-date{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-small);color:var(--muted)}.mxp-date input,.mxp select{min-height:44px;font-size:var(--fs-input,16px);color:var(--ink)}',
@@ -230,7 +231,7 @@
   function reportHtml(sel, fl, nm, imgs, forPack, now) {
     var c = ctx(), oneDog = S.scope === 'dog' && S.dog, dogN = oneDog ? dogName(S.dog) : '', chip = oneDog ? chipOf(S.dog, sel.doses[0] && sel.doses[0].chip) : '';
     var n = sel.counts, given = (n.given || 0) + (n.imported || 0), made = now || new Date();
-    var madeAt = S.E.londonDay(made) ? dmy(S.E.londonDay(made)) + ' ' + new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(made) : '';
+    var madeAt = S.E.londonDay(made) ? dmy(S.E.londonDay(made)) + ' ' + new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(made) : '';
     var attRef = {}; fl.atts.forEach(function (x, i) { (attRef[x.for + x.id] = attRef[x.for + x.id] || []).push('A' + (i + 1)); });
     var drive = function (f) { return f.drive_file_id ? 'https://drive.google.com/file/d/' + encodeURIComponent(f.drive_file_id) + '/view' : (/^https:\/\//.test(f.url) ? f.url : ''); };
     var tile = function (num, word) { return '<div class="tile"><b>' + num + '</b><span>' + esc(word) + '</span></div>'; };

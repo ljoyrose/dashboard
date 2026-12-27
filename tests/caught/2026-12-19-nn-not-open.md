@@ -1,1 +1,0 @@
-| 19 Dec 2026 | A job covered by a not needed had its date cleared, so the hub Jobs view read it as never recorded and listed it as open (Bugbot on #1470) | node test in tests/not-needed/readers.test.js: @regression an as-needed job marked not needed is never listed as still needing a record on the hub Jobs view |

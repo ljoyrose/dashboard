@@ -1,1 +1,0 @@
-| 20 Dec 2026 | If the viewer could not read the file (no token or no connection) View could do nothing | "when the viewer cannot read the file (no token, no connection) View opens the Drive address in a new tab, as before" (tests/mocked/bb-cert-fallback.spec.js) |
