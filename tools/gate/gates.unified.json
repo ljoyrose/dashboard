@@ -198,7 +198,7 @@
     { "id": "2->3", "label": "Base -> Features", "requires": ["BASE"], "who_moves": "Claude", "source": "STAGE-TRANSITIONS table row 2->3" },
     { "id": "3->4", "label": "Features -> Schema", "requires": ["LOCK"], "who_moves": "The owner agrees the scope; Claude records", "source": "STAGE-TRANSITIONS table row 3->4" },
     { "id": "4->5", "label": "Schema -> Data", "requires": ["SCHEMA"], "who_moves": "Claude", "source": "STAGE-TRANSITIONS table row 4->5" },
-    { "id": "5->6", "label": "Data -> Prompts", "requires": ["INVEST", "SLOT", "LEAK:DESIGN"], "who_moves": "Claude prepares; the owner sets the ceiling", "source": "STAGE-TRANSITIONS table row 5->6; SLOT and LEAK:DESIGN at 5->6 by the owner/Steward 16 Oct 2026" },
+    { "id": "5->6", "label": "Data -> Prompts", "requires": ["INVEST", "SLOT", "LEAK:DESIGN"], "who_moves": "Claude prepares; the owner sets the ceiling", "source": "STAGE-TRANSITIONS table row 5->6; SLOT and LEAK:DESIGN at 5->6" },
     { "id": "6->7", "label": "Prompts -> Launch", "requires": ["LAUNCH"], "who_moves": "The owner gives qssend; Claude sends, verifies, records", "source": "STAGE-TRANSITIONS table row 6->7" },
     { "id": "7->8", "label": "Launch -> Operate", "requires": ["LEAK:MONITOR", "LEAK:POST", "LIVE"], "who_moves": "Claude proves it; the owner confirms the first real transaction", "source": "STAGE-TRANSITIONS table row 7->8" },
     { "id": "8->rescue", "label": "Operate -> Rescue (Trouble gate)", "requires": ["TROUBLE"], "who_moves": "the check that found it", "source": "STAGE-TRANSITIONS after stage 8" },
