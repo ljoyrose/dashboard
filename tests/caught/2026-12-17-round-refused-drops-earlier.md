@@ -1,1 +1,0 @@
-| 17 Dec 2026 | Review of #1433: a box retyped as a whole number kept its earlier number, so blurring the other box could save it | "a box retyped as a whole number drops its earlier number: blurring the other box does not save the old one" (tests/mocked/cdhub-round-saved-stays.spec.js) |

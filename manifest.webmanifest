@@ -1,7 +1,7 @@
 {
-  "name": "Lisa Dashboard",
+  "name": "Dashboard",
   "short_name": "Dashboard",
-  "description": "Lisa's shared drives, Money Hub and CD Hub. Read-only until you use the Bin.",
+  "description": "Shared drives, Money Hub and CD Hub. Read-only until you use the Bin.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

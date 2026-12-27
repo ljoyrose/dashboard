@@ -1,1 +1,0 @@
-| 16 Dec 2026 | Switching away from the hub during an Import sent the import rows a second time, so 20 rows were refused as already saved in 13 s and one lone check waited 8.9 s for its turn | "an import row still in the import lane is not sent again on hide" (tests/mocked/cdhub-hide-skip-import.spec.js) |

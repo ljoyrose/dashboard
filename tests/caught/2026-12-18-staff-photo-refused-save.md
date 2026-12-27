@@ -1,1 +1,0 @@
-| 18 Dec 2026 | A staff reading photo whose save was refused or removed could be joined by its fields to another reading of the same slot (Bugbot, PR 1499) | cdhub/staff/lib/test/photo-outbox.test.mjs: a reading save refused or removed in the save outbox: its photo is kept aside, never joined to another reading of that slot, and goes on if that save is sent again @regression |

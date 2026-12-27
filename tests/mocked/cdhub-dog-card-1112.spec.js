@@ -86,7 +86,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(med).toContainText('label or the vet');
     await expect(med.getByRole('button', { name: 'Take photo' })).toBeVisible();
     await expect(med.getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
-    await expect(m.locator('[data-med-msg] [data-saved="good"]')).toContainText(/^Saved \d\d:\d\d$/);   // its own line, in the hub's words (1 Dec 2026)
+    await expect(m.locator('[data-med-msg] [data-saved="good"]')).toContainText(/^Saved \d{1,2}:\d\d [AP]M$/);   // its own line, in the hub's words (1 Dec 2026)
     expect(bodies.find((b) => b.table === 'dispense')).toMatchObject({ action: 'add', fields: { product: 'Pretend wormer', subject_id: 'sub-x1' } });
     const id = 'dsp-new';
     await med.locator('input[type=file]').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
@@ -312,7 +312,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(page.locator('#sinkcard')).toContainText('Saving on this device: on');
     await page.locator('#sinkoff').click();
     expect(await page.evaluate(() => sinkOn())).toBe(false);   // switching off here wins over the staff page's set-up
-    await expect(page.locator('#sinkcard')).toContainText('The save address is already on this phone');
+    await expect(page.locator('#sinkcard')).toContainText('The save address is already on this device');
     await expect(page.locator('#sinkurl')).toBeHidden();
     await page.locator('#sinkcode').fill('pretend-code-2');
     await page.locator('#sinkon').click();
@@ -487,7 +487,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(bodies[0].fields.area_id).toBeUndefined();
     expect(bodies[0].fields.subject_id).toBeUndefined();
     expect(bodies[0].fields.item).toBeUndefined();
-    await expect(line.locator('[data-saved="good"]')).toContainText(/^Saved \d\d:\d\d$/);
+    await expect(line.locator('[data-saved="good"]')).toContainText(/^Saved \d{1,2}:\d\d [AP]M$/);
     await here.click();   // a second tap on the saved button sends nothing
     await page.waitForTimeout(200); expect(bodies.length).toBe(1);
     await not.click();   // already saved today: the other button does not write another row
@@ -718,7 +718,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(line).toContainText('Saving\u2026 (can take up to a minute)');
     await expect(line).not.toContainText('Not saved');
     release();
-    await expect(line).toContainText(/Saved \d\d:\d\d/);
+    await expect(line).toContainText(/Saved \d{1,2}:\d\d [AP]M/);
     dup = true;   // a reading the records already hold, with the same numbers, is answered DUPLICATE: it is saved (H8: other numbers say Not saved)
     await page.evaluate((a) => { (T['BLD-area_reading.csv'] = T['BLD-area_reading.csv'] || []).push({ id: 'ar-pm-rec', area_id: a, period_start: '2026-11-11T12:00:00Z', min_c: '12.0', max_c: '14.0', room_empty: '' }); }, area);
     await page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`).fill('12.0');
@@ -726,7 +726,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).fill('14.0');
     await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).blur();
     await expect.poll(() => bodies.length).toBe(2);
-    await expect(line).toHaveText(/pm.*Saved/);
+    await expect(line).toHaveText(/PM.*Saved/);
     await expect(line).not.toContainText('Not saved');
   });
 

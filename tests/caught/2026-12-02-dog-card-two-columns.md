@@ -1,1 +1,0 @@
-| 2 Dec 2026 | Fold or tablet with dog cards two a row: at 673px each card was 307px wide and the 160px photo left the dog name 24px wide, cut to two lines of a few letters (still cut at 820px) | "two dog cards a row (673 and 820px): the name, the daily lines and the card are never cut or scroll sideways @regression" (tests/mocked/cdhub-dog-card-two-columns.spec.js) |

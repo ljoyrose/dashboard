@@ -1,1 +1,0 @@
-| 17 Dec 2026 | Medicine courses: a dose recorded as not given (a decision) was counted in "N missed" and listed with the doses that had no record, so the count overstated real misses | node test in cdhub-write/tests/med-course.test.js: a dose recorded as not given was decided, so it is not counted as missed; only a slot with no record is @regression |

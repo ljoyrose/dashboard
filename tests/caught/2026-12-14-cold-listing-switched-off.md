@@ -1,1 +1,0 @@
-| 14 Dec 2026 | The one listing a cold save used (1.5.77) is the folder search that took 22.1 s at 16:03 while single-file calls were 0.1 s, so it could make a cold save slower; switched off until a guard picks the path | cold-save-one-listing.test.js |

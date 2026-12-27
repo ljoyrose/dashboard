@@ -1,1 +1,0 @@
-| 18 Dec 2026 | Send again under a newer same-day id took a photo the person removed, because every photo whose ids moved lost its aside reason too (Bugbot, PR 1507) | "Send again under a newer same-day id keeps a photo the person removed aside as removed" (tests/mocked/cdhub-send-again-photo.spec.js) |

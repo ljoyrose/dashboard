@@ -94,14 +94,14 @@ test('cover warnings: Day 1 of 2, no key holder overnight, too many dogs, and re
     { id: 'l3', person_id: 'p-a', leave_type: 'holiday', from_date: '2027-01-11', to_date: '2027-01-11', hours: '9', status: 'requested' }
   ];
   const w = R.warnings('2026-12-21', ctx({ leave }), 3);
-  assert.deepEqual(w[0], { kind: 'no_key_holder', date: '2026-12-21', level: 'late', have: 0, need: 1, cause: 'leave' });
+  assert.deepEqual(w[0], { kind: 'no_key_holder', date: '2026-12-21', level: 'late', have: 0, need: 1, cause: 'leave', away: 1 });
   const short = w.find((x) => x.kind === 'day_short');
-  assert.deepEqual(short, { kind: 'day_short', date: '2026-12-23', level: 'soon', have: 1, need: 2, cause: 'leave' });
+  assert.deepEqual(short, { kind: 'day_short', date: '2026-12-23', level: 'soon', have: 1, need: 2, cause: 'leave', away: 1 });
   assert.equal(w.filter((x) => x.kind === 'requests').length, 1);
   assert.equal(w.some((x) => x.kind === 'ratio'), false);   // 23 dogs needs 2, which day_short already says
 
   const many = R.warnings('2026-12-21', ctx({ dogsOn: () => 45 }), 1);
-  assert.deepEqual(many.find((x) => x.kind === 'ratio'), { kind: 'ratio', date: '2026-12-21', level: 'late', have: 2, need: 3, dogs: 45, cause: '' });
+  assert.deepEqual(many.find((x) => x.kind === 'ratio'), { kind: 'ratio', date: '2026-12-21', level: 'late', have: 2, need: 3, dogs: 45, cause: '', away: 0 });
   assert.deepEqual(R.warnings('2026-12-21', ctx({ dogsOn: () => 40 }), 1), []);   // 40 dogs, 2 on: exactly 20 each
   assert.equal(R.keyHolder('2026-12-22', ctx()), 'p-own');
 });
@@ -182,4 +182,16 @@ test('the staff phone sees its own week only, and a sick day reads as off with n
   assert.deepEqual(w.requests, [{ from_date: '2027-01-04', to_date: '2027-01-08', hours: '45', status: 'requested' }]);
   const text = JSON.stringify(w);
   assert.equal(/sick|private|p-b/.test(text), false);
+});
+
+test('a day-off row with an approved leave row the reader can see keeps the person planned and away; without it they are dropped', () => {
+  const duties = [
+    { id: 'd1', person_id: 'sc-a', shift_code: 'DAY', dow: '1', status: 'on' },
+    { id: 'd2', person_id: 'sc-a', shift_code: 'DAY', on_date: '2026-12-21', status: 'off' }
+  ];
+  const sick = [{ id: 'l1', person_id: 'sc-a', leave_type: 'sick', from_date: '2026-12-21', to_date: '2026-12-21', hours: '9', status: 'approved' }];
+  const seen = R.onShift('2026-12-21', 'DAY', { rules: [], duties, leave: sick });
+  assert.deepEqual(seen.planned, ['sc-a']);
+  assert.deepEqual(seen.away, [{ person_id: 'sc-a', leave_type: 'sick' }]);
+  assert.deepEqual(R.onShift('2026-12-21', 'DAY', { rules: [], duties, leave: [] }).planned, []);
 });

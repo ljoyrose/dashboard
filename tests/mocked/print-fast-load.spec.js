@@ -31,7 +31,7 @@ test('the buttons show before any read; Room cards reads only its lists, several
   expect(reads).not.toContain('links');          // dog-card lists are not read for room cards
   expect(most).toBeGreaterThan(1);
   expect(most).toBeLessThanOrEqual(16);
-  await expect(page.locator('[data-print-asof]')).toContainText(/Lists as of \d\d:\d\d/);
+  await expect(page.locator('[data-print-asof]')).toContainText(/Lists as of \d{1,2}:\d\d [AP]M/);
 
   reads.length = 0;
   await page.getByRole('button', { name: 'Room cards' }).click();
