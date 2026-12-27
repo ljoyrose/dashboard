@@ -7155,13 +7155,14 @@ async function sinkSend(body){
 /* A LIST SAVE HOLDS THE SCRIPT: while sinkSendMany has a list on its way the outbox does not send; it goes once the lists end */
 var sinkManyLive=0, sinkManyWait=[];
 function sinkManyIdle(){ return sinkManyLive?new Promise(function(r){ sinkManyWait.push(r); }):Promise.resolve(); }
-function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|'), h=5381, h2=52711;
+function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|')+(f.time_given?'|'+f.time_given:''), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
  return 'jd'+String(day||'').replace(/-/g,'')+'-'+(h>>>0).toString(36)+(h2>>>0).toString(36); }
 /** The check_log rows a saved job tap adds to this page: one per dog for a site tap without a session, else one.
     r is its answer (ok, or DUPLICATE: already in the records); at is the time to show when the answer has none. */
 function jcalRows(b,r,at){ var res=(r&&r.ok&&r.result)||{}, f=(b&&b.fields)||{}, when=res.at||at||new Date().toISOString(), who=res.who||'', out=[];
- var row=function(id,dog){ var x={id:id,check_type_id:f.check_type_id,subject_id:dog,outcome:f.outcome,how_recorded:f.how_recorded||'site_tap',taken_at:when,taken_by:who}; if(f.area_id) x.area_id=f.area_id; return x; };
+ var row=function(id,dog){ var x={id:id,check_type_id:f.check_type_id,subject_id:dog,outcome:f.outcome,how_recorded:f.how_recorded||'site_tap',taken_at:when,taken_by:who}; if(f.area_id) x.area_id=f.area_id; if(f.time_given) x.time_given=f.time_given; return x; };
+ if(r&&r.ok===false&&r.code==='DUPLICATE'&&r.duplicate_of){ var have=(T['BLD-check_log.csv']||[]).some(function(x){ return x.id===r.duplicate_of; }); if(have) return []; if(b.action!=='add_site'||!f.dog_ids) return [row(r.duplicate_of,f.subject_id||'')]; }   /* a repeat is the row already there: never a second one on this page */
  if(b.action==='add_site'){ var ids=f.dog_ids?f.dog_ids.split('|'):[''];
   if(res.session){ var s0=row(res.id||'',''); s0.covered_ids=res.covered_ids||f.dog_ids||''; s0.exceptions=f.exceptions||''; out.push(s0); }
   else ids.forEach(function(d,k){ out.push(row((res.ids&&res.ids[k])||((res.id||'jcal')+'-'+k),d)); }); }
@@ -7173,7 +7174,7 @@ function jcalDelivered(item,j){ var b=item&&item.body; if(!b||b.table!=='check_l
  if(!(j&&(j.ok||j.code==='DUPLICATE'))) return;
  var rows=T['BLD-check_log.csv']=T['BLD-check_log.csv']||[], add=jcalRows(b,j,f.happened_at||item.at), day=String(add[0]&&add[0].taken_at||'').slice(0,10);
  var real=!!(j.ok&&j.result&&(j.result.id||(j.result.ids&&j.result.ids.length)));   /* the script's own ids: only those rows; none: one per job, dog and day */
- var have=function(x){ return rows.some(function(r){ return real?r.id===x.id:(r.check_type_id===x.check_type_id&&(r.subject_id||'')===(x.subject_id||'')&&(r.covered_ids||'')===(x.covered_ids||'')&&String(r.taken_at||'').slice(0,10)===day); }); };
+ var have=function(x){ return rows.some(function(r){ return real?r.id===x.id:(r.check_type_id===x.check_type_id&&(r.subject_id||'')===(x.subject_id||'')&&(r.covered_ids||'')===(x.covered_ids||'')&&(r.time_given||'')===(x.time_given||'')&&String(r.taken_at||'').slice(0,10)===day); }); };
  add=add.filter(function(x){ return !have(x); }); if(!add.length) return;
  if(j.ok&&j.result&&j.result.status==='queued') add.forEach(function(x){ x._queued=1; });
  Array.prototype.push.apply(rows,add); try{ jobsRedraw(); }catch(e){} }
@@ -7195,7 +7196,7 @@ async function sinkSendMany(bodies,onPart){
  sinkManyLive++;
  /* one item's answer from its list's answer; settled (left the box) or kept */
  var answer=function(b,i,j,x){ var rid=b.request_id;
-  var a=j&&j.ok?(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields}):(j||{ok:false,code:'NETWORK'});
+  var a=j&&j.ok?(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields,duplicate_of:x.duplicate_of}):(j||{ok:false,code:'NETWORK'});
   a=hubAnswer(rid,a,b); hubUnsure(rid,a);
   if(sinkNoteOff(b,a)){ return sinkHeldAnswer(b,held[i]&&hubHold(rid)); }
   var settled=hubSettle(rid,a,auth);
