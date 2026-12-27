@@ -182,8 +182,7 @@ function authOwnerGoogle_(token) {
         var u = (JSON.parse(about.getContentText() || '{}').user) || {};
         var email = String(u.emailAddress || '').trim().toLowerCase();
         if (email && authOwnerList_().indexOf(email) >= 0) {
-          var hid = hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'owner:' + email, Utilities.Charset.UTF_8)).slice(0, 6);
-          who = { who: String(u.displayName || '').trim() || 'Owner', role: 'OWNER', id: 'go-' + hid, via: 'google' };
+          who = { who: String(u.displayName || '').trim() || 'Owner', role: 'OWNER', id: ownerGoId_(email), via: 'google' };
         }
       }
     }
@@ -233,6 +232,11 @@ function isAdminSession_() {
   if (!email) return false;
   var list = prop_(BLD.PROP.ADMIN_EMAILS).split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(String);
   return list.indexOf(email.toLowerCase()) >= 0;
+}
+
+/** The person id of an owner's Google sign-in: go- and 6 hex characters of a hash of the lower-case email. */
+function ownerGoId_(email) {
+  return 'go-' + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'owner:' + String(email || '').trim().toLowerCase(), Utilities.Charset.UTF_8)).slice(0, 6);
 }
 
 function adminEmail_() {

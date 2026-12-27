@@ -426,12 +426,12 @@ function rotaReadRules_(now) {
     var message = rotaReadMessage_(add.length - (ends ? 1 : 0), managers.length, settings);
     if (!add.length) return { added: 0, managers: managers.length, settings: settings, message: message };
 
-    var eol = csvEol_(text), ids = {}, rows = [];
+    var eol = csvEol_(text), ids = {}, rows = [], by = ownerGoId_(adminEmail_());
     parsed.records.forEach(function (r) { ids[r.id] = 1; });
     add.forEach(function (w) {
       var id = newId_('fv'); while (ids[id]) id = newId_('fv'); ids[id] = 1;
       var o = { id: id, tenant_id: tenant, table_name: w.table_name, field_name: w.field_name, audience_id: w.audience_id,
-        visible: 'yes', condition: w.condition, redaction: '', set_by: 'owner', set_on: day, from_date: w.from_date || '', source: 'rota read rules' };
+        visible: 'yes', condition: w.condition, redaction: '', set_by: by, set_on: day, from_date: w.from_date || '' };
       rows.push(csvLine_(head.map(function (c) { return c && Object.prototype.hasOwnProperty.call(o, c) ? o[c] : ''; })));
     });
     var next = text;
@@ -456,7 +456,7 @@ function rotaReadRules_(now) {
       throw err_('NOT_SAVED', 'The change did not read back the same, so the old rules were put back.');
     }
     try {
-      switchAudit_(a, 'field_visibility', 'rota_read_rules', parsed.records.length + ' rows', '+' + rows.length + ' rows' + (ends ? ', 1 ended' : ''), 'copy ' + bak, now);
+      switchAudit_(a, 'field_visibility', 'rota_read_rules', parsed.records.length + ' rows', '+' + rows.length + ' rows' + (ends ? ', 1 ended' : ''), '', now);
     } catch (e) {
       file.setContent(text);
       throw err_('NOT_SAVED', 'The change could not be written to the change log, so the old rules were put back.');

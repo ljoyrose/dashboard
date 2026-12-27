@@ -312,6 +312,12 @@ test('Add read rules: a copy first, then staff read their own shifts and holiday
   const audit = env.ctx.csvRecords_(env.file('BLD-audit_log.csv')[0].content).records;
   assert.equal(audit.length, 1);
   assert.equal(audit[0].action, 'rota_read_rules');
+  assert.equal(audit[0].reason, '');
+  const added = env.ctx.csvRecords_(visText(env)).records.filter((x) => !/^fv-(s\d|t\d)/.test(x.id) && (x.table_name === 'duty_assignment' || x.table_name === 'leave'));
+  assert.ok(added.length > 0);
+  const goId = env.ctx.ownerGoId_('owner@example.test');
+  assert.match(goId, /^go-[0-9a-f]{6}$/);
+  added.forEach((x) => { assert.equal(x.set_by, goId); assert.equal(x.source, ''); assert.equal(x.reason, ''); });
 });
 
 test('Add read rules: the staff settings rule ends yesterday and a new one with rota. starts today, so staff read rota rows', () => {
