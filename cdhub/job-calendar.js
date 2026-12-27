@@ -392,7 +392,7 @@
       var doneToday = today && today.state === 'done';
       return '<div class="jcal" data-jcal="' + e(k) + '"><div class="jcal-t"><b>' + e(c.label) + '</b>'
         + (today ? (doneToday ? '<span class="jcal-ok">' + TICK + ' Done today</span>'
-          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (today.state === 'part' ? 'Mark all done' : 'Done today') + '</button>' : '') : '')
+          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + doneWord(c, today) + '</button>' : '') : '')
         + '</div>' + (c.daily ? '' : (function (a) { return a ? '<p class="mut jcal-due" data-jcal-due="' + e(k) + '">' + e(a.text) + '</p>' : ''; }(apart(v, k))))
         + (today && !doneToday && canSave && v.evPick ? v.evPick(k) : '') + '<div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('')
         + c.cells.map(function (x) {
@@ -411,6 +411,13 @@
     }).join('') + '</div>';
     return h + '</section>';
   }
+  /** The word on a job's Done button for today: a job done n times a day (one line) names the part it records,
+      "Done (2 of 2)"; a per-dog job part done says Mark all done; otherwise Done today. */
+  function doneWord(c, today) {
+    if (!today || today.state !== 'part') return 'Done today';
+    if (!c.perDog && today.need > 1) return 'Done (' + Math.min((today.got || 0) + 1, today.need) + ' of ' + today.need + ')';
+    return 'Mark all done';
+  }
   /** The Round's "Jobs today" card: today's chosen jobs not yet done, each with its Done today; one All done today with the
       same box, buttons and message as Daily records, so the page's one save path handles both. A job that needs a note, an
       amount or a photo links to Daily records instead. No calendars chosen: nothing. */
@@ -427,7 +434,7 @@
       var a = c.daily ? null : apart(v, k);
       if (!c.daily && !a) return;
       var status = c.daily ? (each && !needsInput(t0, v) ? (left ? 'today' : 'ok') : (today.state === 'due' || today.state === 'part' ? 'today' : 'ok')) : a.status;
-      info[k] = { c: c, part: each ? left > 0 && todayRows(v, k).length > 0 : today.state === 'part', text: a ? a.text : '', each: each };
+      info[k] = { c: c, today: today, part: each ? left > 0 && todayRows(v, k).length > 0 : today.state === 'part', text: a ? a.text : '', each: each };
       jobs.push({ type_key: k, label: c.label, every_days: c.daily ? 1 : a.asNeeded ? null : a.every, status: status,
         next_due: a ? a.next : '', last_done: a ? a.last : '', days_late: a ? a.daysLate || 0 : 0, never: status === 'never' });
     });
@@ -439,8 +446,8 @@
       return '<li class="jt-row" data-jcal-row="' + e(k) + '"' + (daily ? '' : ' data-jcal-apart') + '><span>' + e(c.label)
         + (text ? ' <span class="mut" data-jcal-due="' + e(k) + '">' + e(text) + '</span>' : '') + '</span>'
         + (t && needsInput(t, v) ? '<a class="cb" href="#/compliance/jobCals">Tick each one</a>'
-          : canSave && info[k].each ? '<span data-jcal-all-box data-jcal-only="' + e(k) + '"><button class="btn" type="button" data-jcal-all>' + (info[k].part ? 'Mark all done' : 'Done today') + '</button><span class="mut" data-jcal-all-msg role="status" aria-live="polite"></span></span>'
-          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (info[k].part ? 'Mark all done' : 'Done today') + '</button>' : '') + '</li>';
+          : canSave && info[k].each ? '<span data-jcal-all-box data-jcal-only="' + e(k) + '"><button class="btn" type="button" data-jcal-all>' + (info[k].each ? (info[k].part ? 'Mark all done' : 'Done today') : doneWord(c, info[k].today)) + '</button><span class="mut" data-jcal-all-msg role="status" aria-live="polite"></span></span>'
+          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (info[k].each ? (info[k].part ? 'Mark all done' : 'Done today') : doneWord(c, info[k].today)) + '</button>' : '') + '</li>';
     }
     var rows = g.today.filter(function (x) { return x.daily; }).map(row), other = g.today.filter(function (x) { return !x.daily; }).map(row);
     var more = g.week.length || g.needed.length || g.whenNeeded.length;
