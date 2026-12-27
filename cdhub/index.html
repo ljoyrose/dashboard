@@ -25,6 +25,7 @@
 <script src="staff/lib/detail-head.js"></script>
 <script src="staff/lib/area-temp-line.js"></script>
 <script src="staff/lib/due.js"></script>
+<script src="due-groups.js"></script>
 <script src="staff/lib/show-note.js"></script>
 <script src="staff/lib/kept-check.js"></script>
 <script src="meds-rows.js"></script>
@@ -496,6 +497,8 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 @media screen{.drow>.dchip:first-child{flex:1 1 9em;min-width:0;white-space:normal;text-align:left;flex-wrap:wrap}}
 /* A line that also carries the Health check icon gives the chip a smaller start, so all three buttons still fit beside it on a phone. */
 @media screen{.drow:has(>.herebtns .hcib)>.dchip:first-child{flex-basis:6em}}
+/* Collected… sits under present / not here; its form opens on that line. A faint rule above keeps its space the same whatever the name's length. */
+.drow>.colrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;border-top:1px dotted var(--line);padding-top:4px}.drow>.colrow>[data-collect-slot]:not(:empty){flex:1 1 100%}.col-form{text-align:left}.col-form>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}.col-form [data-collected-q]{flex:1 1 100%}.col-form [data-collected-msg]:empty{display:none}
 .dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}.dedit-form h4+.dcs-row{display:grid;align-items:start}@media(min-width:768px){.dedit-form h4+.dcs-row{grid-template-columns:1fr 1fr}}
 .lbar .lbhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}.lbok{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);font-size:var(--fs-small)}
 .lbtrack{display:flex;gap:4px;width:100%}.lbseg{min-width:0;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);padding:0 8px;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
@@ -869,7 +872,7 @@ body{padding:10mm!important;-webkit-box-decoration-break:clone;box-decoration-br
 h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 #main h2{margin:0 0 3mm}
 #main[data-view="round"]{font-size:9pt;line-height:1.25}
-#main[data-view="round"] .filt>a.btn,#main[data-view="round"] .radd,#main[data-view="round"] .racc,#main[data-view="round"] .herebtns,#main[data-view="round"] .rempty,#main[data-view="round"] [data-over-move],#main[data-view="round"] [data-unshow]{display:none!important}
+#main[data-view="round"] .filt>a.btn,#main[data-view="round"] .radd,#main[data-view="round"] .racc,#main[data-view="round"] .herebtns,#main[data-view="round"] .colrow,#main[data-view="round"] [data-collect-many],#main[data-view="round"] [data-collect-many-slot],#main[data-view="round"] .rempty,#main[data-view="round"] [data-over-move],#main[data-view="round"] [data-unshow]{display:none!important}
 #main[data-view="round"] #rdate{border:0;padding:0;height:auto;min-height:0;background:none;font:inherit;font-weight:600;width:auto}
 #main[data-view="round"] #rdate::-webkit-calendar-picker-indicator{display:none}
 #main[data-view="round"] .card{padding:2mm 2.5mm;margin:0 0 2.5mm;border:1px solid var(--ljr-0-icon)}
@@ -1569,7 +1572,7 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()){ document.getElementById('nav').innerHTML=navHtml(); pill(); dietPaint(); return; }
+function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()){ navPatch(); pill(); dietPaint(); return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
@@ -5592,6 +5595,8 @@ document.addEventListener('visibilitychange',function(){ if(document.hidden) pre
 document.addEventListener('input',function(e){ var el=e.target; if(el&&el.hasAttribute&&el.hasAttribute('data-pwhy')) presentWhySet(CD._roundDate||todayISO(), el.getAttribute('data-pwhy'), el.value); });
 window.addEventListener('pagehide',presentSendAll);
 window.addEventListener('load',function(){ setTimeout(presentSendAll,3000); });
+function notHereDrop(sid,day){ var ids=presenceIdSet();
+ hubList(HUB_BOX).forEach(function(x){ var b=x&&x.body, f=b&&b.fields||{}; if(b&&b.table==='check_log'&&ids[f.check_type_id]&&f.subject_id===sid&&f.item==='not here'&&londonDayOf(f.happened_at)===day&&!hubInFlight[x.id]) hubDrop(x.id); }); }
 async function presenceSave(areaId,sid,state,date,pt,m,correctsId){
  if(m) m.textContent=SAVING_MSG;
  var at=date===todayISO()?new Date().toISOString():isoAt(date,'12');
@@ -5624,15 +5629,22 @@ async function accessSave(aid,mode,msgEl){
  go('areas',false);
 }
 
+/* gone on `date`: the status in force that day is Collected, Sold or Deceased (latest from_date on or before it), or died by then */
+var GONE={k:'',m:{}};
+function goneOn(sid,date){ var d=CD._byId&&CD._byId[sid]; if(d&&d.dod&&String(d.dod).slice(0,10)<=date) return true;
+ var rows=T['BLD-subject_status.csv']||[], k=date+'|'+rows.length+'|'+CD._built;
+ if(GONE.k!==k){ var best={}; rows.forEach(function(r){ var f=String(r.from_date||'').slice(0,10), b=best[r.subject_id]; if(f&&f<=date&&(!b||f>=b.f)) best[r.subject_id]={f:f,s:r.state}; });
+  GONE={k:k,m:best}; }
+ var b=GONE.m[sid]; return !!b&&/^(collected|sold|deceased)$/i.test(String(b.s||'').trim()); }
 function inCabin(aid,date){
  date=date||todayISO();
  var occ=T['BLD-occupancy.csv']||[];
- if(window.BLDOccupancy&&BLDOccupancy.inArea) return BLDOccupancy.inArea(occ,aid,date);
+ if(window.BLDOccupancy&&BLDOccupancy.inArea) return BLDOccupancy.inArea(occ,aid,date).filter(function(sid){ return !goneOn(sid,date); });
  return (CD.dogs||[]).filter(function(d){
   if(d.off) return false;
   var st=typeof statusOf==='function'?statusOf(d).code:'';
   if(st==='CL'||st==='DE') return false;
-  return d.area_id===aid;
+  return d.area_id===aid&&!goneOn(d.id,date);
  }).map(function(d){ return d.id; }); }
 
 /* Room card: today's temperature (TEMPS helper BLDAreaTempLine; same words as The round; colour as a ring, never a fill).
@@ -6179,7 +6191,7 @@ function pageRound(){
  var placed={};
  w.forEach(function(c){ inCabin(c.area.id, date).forEach(function(sid){ placed[sid]=c.area.id; }); });
  var unplaced=dogs.filter(function(d){ return !placed[d.id]; });
- var flash=CD._roundMsg; CD._roundMsg=null;
+ var flash=CD._roundMsg, own=actingRole()==='owner'; CD._roundMsg=null;   /* saving on or off (off: a save says so) */
  var h='<h2>The round</h2>'
  +'<div class="filt"><span class="rdate-out"><label class="mut" for="rdate">Date</label><input id="rdate" type="date" value="'+date+'">'
  +roundOutdoorHtml(date)+'</span>'
@@ -6227,8 +6239,10 @@ function pageRound(){
         +'<button type="button" class="cb" data-nothere="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='not')+'">not here</button>'
         +'<button type="button" class="btn cb hcib" data-hc-open="'+esc(sid)+'" aria-label="Health check: '+esc(shownDogName(d)||sid)+'" title="Health check"><svg class="ti" aria-hidden="true"><use href="#i-stethoscope"/></svg></button>'
         +'</span><input class="inp" type="text" maxlength="200" data-pwhy="'+esc(sid)+'" aria-label="Why not here (optional)" placeholder="Why not here (optional)" hidden style="display:none;max-width:16em">'
-        +'<span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Amend</button>':'')+'</span></span>'; }).join('')
-     :'<span class="mut">empty</span>')+(sel.length?' <button type="button" class="btn quiet" data-over-move="'+esc(aid)+'">Move\u2026</button>':'')+'</div>'+medDueHtml(sel,{k:'round-med',title:'Medicines due',names:true})+(sel.length&&presenceSessionOn(presenceType(date),date)?'<div class="filt" style="margin:2px 0 6px"><button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present in this room</button></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
+        +(own?'<span class="colrow"><button type="button" class="cb quiet" data-collect="'+esc(sid)+'" data-area="'+aid+'">Collected\u2026</button><span data-collect-slot="'+esc(sid)+'"></span></span>':'')+'<span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Amend</button>':'')+'</span></span>'; }).join('')
+     :'<span class="mut">empty</span>')+(sel.length?' <button type="button" class="btn quiet" data-over-move="'+esc(aid)+'">Move\u2026</button>':'')
+     +(own&&roomLitterPups(sel).length>1?' <button type="button" class="btn quiet" data-collect-many="'+esc(aid)+'">Collected (several)\u2026</button>':'')+'</div>'
+     +(own?'<div data-collect-many-slot="'+esc(aid)+'"></div>':'')+medDueHtml(sel,{k:'round-med',title:'Medicines due',names:true})+(sel.length&&presenceSessionOn(presenceType(date),date)?'<div class="filt" style="margin:2px 0 6px"><button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present in this room</button></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
    +(function(){ var bd=bandFor(sel,date);
        if(!bd) return sel.length?'<div class="mut">no date of birth for anyone in here \u2014 no band can be set</div>':'';
        return '<div class="mut"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
@@ -6406,9 +6420,10 @@ function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!
    the device is acting as, and acknowledge every switch"). No personal name: a staff code shows as "Staff (staff code)".
    Every change of state shows one short confirmation next to it; nothing switches in silence. */
 var ACTING_LAST=null, ACTING_WHY='', ACTING_TIMER=0;
-function actingState(){
- if(offHere()) return 'off';
- if(hubOwnerDevice()) return sinkGoogle()?'owner':'owner-ended';
+function actingState(){ return offHere()?'off':actingRole(); }
+/* Who this device saves as, leaving the saving on / off switch aside. */
+function actingRole(){
+ if(!SINK_GOOGLE_NO&&(hubGoogleOk()||!!TOKEN)) return TOKEN&&Date.now()<TOKEN_EXP?'owner':'owner-ended';   /* sinkGoogle, the switch aside */
  return staffCodeNow()?'staff':'none';
 }
 var ACTING_TEXT={off:'Acting as: no one (saving is switched off on this device)',owner:'Acting as: Owner','owner-ended':'Acting as: Owner (sign in again to save)',
@@ -8238,6 +8253,18 @@ function loadCalPhotos(){
    .catch(function(){ img.remove(); });
  });
 }
+/* Collected on the Round (collected.js, loaded when first selected): one dog in its row, or one litter's pups in the room card.
+   A full save draws the Round again from the page's copy, its line on that room's card. */
+function roomLitterPups(sel){ var pups=sel.map(function(id){ return CD._byId[id]; }).filter(function(d){ return d&&pupOnSite(d); }), l=pups.length&&pups[0].birthLitter;
+ return l&&pups.every(function(d){ return d.birthLitter===l; })?pups:[]; }
+function collectedRound(aid){ return function(id,m){ build(); CD._pups=null; CD._cnt=null; if(m) CD._roundMsg={area:aid,text:m}; if(SHOWN==='round') go('round',false); }; }
+document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-collect],[data-collect-many]'); if(!b) return;
+ var aid=b.getAttribute('data-area')||b.getAttribute('data-collect-many'), sid=b.getAttribute('data-collect');
+ var slot=document.querySelector(sid?'[data-collect-slot="'+CSS.escape(sid)+'"]':'[data-collect-many-slot="'+CSS.escape(aid)+'"]'); if(!slot) return;
+ if(slot.firstChild){ slot.innerHTML=''; return; }
+ BLDLazy.load(['collected.js']).then(function(){ var o={redraw:collectedRound(aid)}, many=function(s,x){ BLDCollected.mountMany(s,roomLitterPups(inCabin(aid,CD._roundDate||todayISO())),Object.assign({},o,x)); };
+  o.reopen=function(ids,on,m){ var s=document.querySelector('[data-collect-many-slot="'+CSS.escape(aid)+'"]'); if(s) many(s,{ticked:ids,day:on,msg:m}); };
+  if(sid) BLDCollected.mountOne(slot,CD._byId[sid],o); else many(slot,{}); },function(){ slot.textContent='Could not open. Try again.'; }); });
 /* The Round's Jobs today card (job-calendar.js todayHtml): today only; the calendar code loads after the page and the
    empty slot is filled once it is in. jobsRedraw draws both places a job save shows: Daily records and this card. */
 var RJ_LOADING=0;
@@ -9124,9 +9151,10 @@ function navPatch(){ var nav=document.getElementById('nav'), t=document.createEl
  var old=nav.children, neu=Array.prototype.slice.call(t.children), put=function(n,o){ n._src=n.outerHTML; if(o) nav.replaceChild(n,o); else nav.appendChild(n); };
  if(old.length!==neu.length){ nav.innerHTML=''; neu.forEach(function(n){ put(n); }); }
  else neu.forEach(function(n,i){ if(old[i]._src!==n.outerHTML) put(n,old[i]); });
- navCurrent(SHOWN); }
+ navCurrent(NAV_CUR||SHOWN); }
+var NAV_CUR='';   /* the tab go() last marked: a later nav redraw marks the same one */
 function navCurrent(id){
- var sec=HubNav.sectionOf(id);
+ NAV_CUR=id; var sec=HubNav.sectionOf(id);
  Array.prototype.forEach.call(document.querySelectorAll('#nav [data-go]'),function(b){
   var on=b.dataset.section?(sec&&b.dataset.section===sec.id):b.dataset.go===id;
   if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
@@ -9187,7 +9215,7 @@ function goBody(id,push){
  if(id==='breed'&&sub&&typeof BBHubView!=='undefined') BBHubView.open(sub);   /* #/breed/<dog id> opens that dog */
  if(id==='enquiries'&&typeof CDEnquiries!=='undefined') CDEnquiries.open(sub||'home');
  /* A read up to COMP_FRESH_MS old is shown at once with its time; an older one is read again first. */
- if(LIVE_PAGES[id]&&!LOAD.copy&&!READING&&readAgeMs()>COMP_FRESH_MS&&TOKEN&&Date.now()<TOKEN_EXP){ navPatch(); load(); return; }
+ if(LIVE_PAGES[id]&&!LOAD.copy&&!READING&&readAgeMs()>COMP_FRESH_MS&&TOKEN&&Date.now()<TOKEN_EXP){ navPatch(); navCurrent(id); load(); return; }
  var wait=LIVE_PAGES[id]&&LOAD.copy&&readAgeMs()>COMP_FRESH_MS?'live':(LATER_PAGES[id]&&LOAD.later!=='ok'?LOAD.later:'');
  var lzErr='';
  if(!wait){ var lz=lazyWait(id); if(lz&&lz.err){ wait='err'; lzErr='This page could not load: '+lz.err; } else if(lz) wait='loading'; }

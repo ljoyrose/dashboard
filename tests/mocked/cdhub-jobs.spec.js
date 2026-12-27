@@ -3,6 +3,7 @@ const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 
 const tab = async (page, id) => {
+  await page.waitForFunction(() => window.LOAD && LOAD.later !== 'wait');   // the second records batch redraws the nav
   await tabClick(page, `#nav button[data-go="${id}"]`);
   await expect(page.locator(`#nav button[data-go="${id}"]`)).toHaveAttribute('aria-current', 'page');
 };

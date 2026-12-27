@@ -52,3 +52,12 @@ test('printed registers show h:mm AM/PM; their CSV keeps 24-hour', () => {
   assert.equal(M.cell(m, 'time', true, true), '09:30');
   assert.equal(M.cell(m, 'time', false, false, true), '09:30');   // the yearly CSV
 });
+
+test('register correction and later-note stamps: print and screen h:mm AM/PM, CSV 24-hour', () => {
+  const C = require('../../cdhub/checks-register.js');
+  const l = { action: 'At the time: x | Later, 3 Feb 2026 15:30, by B: y', correction: 'Corrected on 5 Feb 2026 08:00 by A' };
+  assert.equal(C.cell(l, 'action', false, true), 'At the time: x | Later, 3 Feb 2026 3:30 PM, by B: y');
+  assert.equal(C.cell(l, 'correction', false, true), 'Corrected on 5 Feb 2026 8:00 AM by A');
+  assert.equal(C.cell(l, 'action', true, true), 'At the time: x | Later, 3 Feb 2026 15:30, by B: y');
+  assert.equal(C.cell(l, 'correction', true, true), 'Corrected on 5 Feb 2026 08:00 by A');
+});
