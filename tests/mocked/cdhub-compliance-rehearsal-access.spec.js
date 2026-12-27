@@ -1,5 +1,5 @@
 // Compliance mock-up gaps (7 Nov 2026): rehearsal and access. Invented rows only.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 
 const tab = async (page, id) => {
@@ -12,6 +12,7 @@ test.describe('CD Hub: Compliance rehearsal and access', () => {
   test('rehearsal: notes show while it runs, then End leaves no trace', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    await compOpen(page, 'compRehearsal');
     const store = () => page.evaluate(() => JSON.stringify([Object.keys(localStorage).map((k) => localStorage.getItem(k)), Object.keys(sessionStorage).map((k) => sessionStorage.getItem(k))]));
     const before = await store();
     await page.locator('#rhStart').click();
@@ -29,6 +30,7 @@ test.describe('CD Hub: Compliance rehearsal and access', () => {
   test('rehearsal: leaving Compliance discards it', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    await compOpen(page, 'compRehearsal');
     await page.locator('#rhStart').click();
     await page.locator('#rhNote').fill('Pretend practice note');
     await page.locator('#rhAdd').click();
@@ -41,6 +43,7 @@ test.describe('CD Hub: Compliance rehearsal and access', () => {
   test('access: links to the owner page from its own address; says so when none is set', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'compliance');
+    await compOpen(page, 'compAccess');
     await expect(page.locator('#accOff')).toBeVisible();
     await page.evaluate(() => { localStorage.setItem('cdhub.sink.url', 'https://script.google.com/macros/s/SAMPLE-fake-address/exec'); go('compliance', false); });
     await expect(page.locator('#accOff')).toContainText('Owner page link not set up yet');   // the save address is not the owner page

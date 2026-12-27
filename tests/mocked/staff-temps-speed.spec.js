@@ -47,7 +47,7 @@ test('Temps: reopening within 2 minutes reads nothing, later only the readings; 
   for (const t of ['area', 'subject', 'thermometer', 'temperature_band']) expect(count(reads, t)).toBe(1);
   // the round reads readings from yesterday on only
   expect(reads.find((r) => r.table === 'area_reading').filter).toEqual({ from: '2026-11-11', to: '2026-11-13' });
-  await expect(page.locator('[data-lists-asof]')).toContainText(/^Rooms and dogs as of \d\d:\d\d/);
+  await expect(page.locator('[data-lists-asof]')).toContainText(/^Rooms and dogs as of \d{1,2}:\d\d [AP]M/);
   await page.evaluate(() => { location.hash = '#home'; });
   await page.evaluate(() => { location.hash = '#m/temperature'; });
   await expect(page.locator('.cards .card .nm')).toHaveText(['3A.1/2']);

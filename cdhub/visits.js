@@ -46,8 +46,10 @@ var VisitView = (function () {
       '.vis-ticks{display:flex;flex-wrap:wrap;gap:4px 12px}.vis-ticks label{flex-direction:row;align-items:center;gap:6px;min-height:44px;font-size:inherit}',
       '.vis-ticks input{width:20px;height:20px}.vis-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
       '.vis-chips{display:flex;flex-wrap:wrap;gap:6px}.vis-chips label{flex-direction:row;align-items:center;gap:6px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:999px;font-size:inherit}',
-      '#main .vis-chips label:hover{background:var(--hov)}.vis-chips label:has(input:checked){background:var(--hov);border-color:var(--sel-bd)}',
-      '.vis-url{word-break:break-all;background:var(--hov);padding:8px;border-radius:6px}.vis-bad{color:var(--ink);font-weight:600}',
+      '@media (hover:hover){#main .vis-chips label:hover{outline:1px solid var(--hov-line);outline-offset:-1px}}#main .vis-chips label:hover {background:var(--hov)}',
+      '.vis-chips label:has(input:checked){background:var(--sel-fill);border-color:var(--hc,var(--ink))}',
+      '.vis-chips label:has(input:checked) {border-color:var(--sel-bd)}',
+      '.vis-url{word-break:break-all;background:var(--hov-grey);padding:8px;border-radius:6px}.vis-bad{color:var(--ink);font-weight:600}',
       '.vis-fields{margin-left:26px}'
     ].join('\n');
     document.head.appendChild(st);
@@ -58,7 +60,8 @@ var VisitView = (function () {
   function has(list, x) { return list.indexOf(x) >= 0; }
   function p2(n) { return ('0' + n).slice(-2); }
   /* a time this device can show; the server's own clock decides open/ended */
-  function when(iso) { var d = new Date(iso); if (isNaN(d)) return ''; return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function when(iso) { var d = new Date(iso); if (isNaN(d)) return ''; return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2) + ' ' + clock(iso); }
+  function clock(iso) { try { return new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)); } catch (e) { return ''; } }   // shown: "6:42 PM"
   function hm(iso) { var d = new Date(iso); return isNaN(d) ? '' : p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   /* datetime is stored in UTC (STANDARD S4.2), e.g. 2026-11-13T14:30:00Z */
   function iso(d) { return d.toISOString().replace(/\.\d{3}Z$/, 'Z'); }
@@ -163,7 +166,7 @@ var VisitView = (function () {
     var T = types(v.T, v.today), C = cards(v.T);
     return L.map(function (r) {
       var w = win(r), t = byId(T, r.grant_type_id), c = byId(C, r.card_tag_id), ok = S.ok === r.id ? ' <span class="adm-ok" aria-label="saved">✓</span>' : '';
-      var span = kind === 'live' ? 'until ' + (new Date(w.e).toDateString() === new Date(now).toDateString() ? hm(w.e) : when(w.e)) : when(w.s) + ' to ' + when(w.e);
+      var span = kind === 'live' ? 'until ' + (new Date(w.e).toDateString() === new Date(now).toDateString() ? clock(w.e) : when(w.e)) : when(w.s) + ' to ' + when(w.e);
       var h = '<div class="vis-row" data-vis-link="' + v.esc(r.id) + '"><b>' + v.esc(r.visitor_name ? r.visitor_name + (r.organisation ? ', ' + r.organisation : '') : (r.label || r.id)) + ok + '</b><span class="vis-when">' + v.esc(span)
         + (t ? ' · ' + v.esc(t.name) : '') + (by(r.issued_by) ? ' · by ' + v.esc(person(v.T, r.issued_by)) : '') + (c ? ' · ' + v.esc(c.ref_id || c.tag) : (r.card_tag_id ? '' : ' · link')) + '</span>'
         + '<button type="button" class="cb" data-vis-ext="' + v.esc(r.id) + '">Extend</button><button type="button" class="cb" data-vis-end="' + v.esc(r.id) + '">' + (kind === 'live' ? 'End now' : 'Cancel') + '</button></div>';
@@ -327,7 +330,7 @@ var VisitView = (function () {
      visits (inspect_link.issued_by = the giver's code_id or 'owner'), codes (code_register.issued_by when the column exists, else the owner),
      roles (person_role.granted_by). Blank issuer = the owner ("You"). */
   var KINDS = [['', 'All'], ['visit', 'Visits'], ['code', 'Codes'], ['role', 'Roles'], ['power', 'Powers']];
-  var POWER = { give_visit: 'Give visits', issue_code: 'Give codes', issue_device: 'Set up phones', give_role: 'Give roles' };
+  var POWER = { give_visit: 'Give visits', issue_code: 'Give codes', issue_device: 'Set up devices', give_role: 'Give roles' };
   function chain(v, r) {
     var D = rows(v.T, 'BLD-delegation.csv'), out = [person(v.T, hk(r))], seen = {};
     for (var p = byId(D, r.parent_id); p && !seen[p.id]; p = byId(D, p.parent_id)) { seen[p.id] = 1; out.unshift(person(v.T, hk(p))); }
@@ -374,7 +377,7 @@ var VisitView = (function () {
       }).join('');
       h += '</div>';
     });
-    return h + '<p class="mut">Phones set up: coming. Only you see this page.</p><p><button type="button" class="cb" data-vis-mode="">Back</button></p>';
+    return h + '<p class="mut">Devices set up: coming. Only you see this page.</p><p><button type="button" class="cb" data-vis-mode="">Back</button></p>';
   }
 
   function body(v) {

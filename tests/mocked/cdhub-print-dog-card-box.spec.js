@@ -163,7 +163,7 @@ test('dog card photo is a loaded square in every layout and in print @regression
 test('every print QR uses the staff rule or the staff page @regression @live', async ({ page }) => {
   await open(page);
   await page.goto('cdhub/staff/print/');
-  const kinds = ['Whole-site code', 'Room cards', 'Dog cards', 'Litter cards', 'Item cards', 'Thermometer cards', 'Phone set-up QR'];
+  const kinds = ['Whole-site code', 'Room cards', 'Dog cards', 'Litter cards', 'Item cards', 'Thermometer cards', 'Device set-up QR'];
   for (const name of kinds) {
     await page.getByRole('button', { name: name, exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__qr.length)).toBeGreaterThan(0);

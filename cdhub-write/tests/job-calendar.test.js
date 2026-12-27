@@ -6,9 +6,9 @@ const assert = require('node:assert/strict');
 const C = require('../../cdhub/job-calendar.js');
 
 const types = [
-  { id: 'cty-hc', type_key: 'health_check_all', label: 'Health check: all dogs', target: 'none', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01', not_in_areas: 'iso' },
-  { id: 'cty-fb', type_key: 'food_bowls', label: 'Food bowls washed', target: 'none', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
-  { id: 'cty-ws', type_key: 'whole_site_clean', label: 'Whole site cleaned', target: 'none', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' }
+  { id: 'cty-hc', type_key: 'health_check_all', label: 'Health check: all dogs', target: 'none', every_days: '1', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01', not_in_areas: 'iso' },
+  { id: 'cty-fb', type_key: 'food_bowls', label: 'Food bowls washed', target: 'none', every_days: '1', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
+  { id: 'cty-ws', type_key: 'whole_site_clean', label: 'Whole site cleaned', target: 'none', every_days: '1', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' }
 ];
 const dogs = [{ id: 'd1', area_id: 'a1' }, { id: 'd2', area_id: 'a2' }, { id: 'd3', area_id: 'iso' }];
 const log = (id, type, day, dog, extra) => Object.assign({ id, check_type_id: type, outcome: 'ok', taken_at: day + 'T10:00:00Z', subject_id: dog || '', taken_by: 'Pretend' }, extra || {});
@@ -88,7 +88,7 @@ test('a day with records opens who and when, notes, and its photos; a day with a
   assert.match(html, /<button type="button" class="jd done" data-day="2026-11-12"/);   // records, no photo: opens, no camera
   assert.match(html, /<span class="jd missed" data-day="2026-11-11"/);                  // nothing recorded: not a button
   assert.match(html, /data-jcal-detail="2026-11-10"/);
-  assert.match(html, /<li>Pat · \d\d:\d\d<\/li>/);
+  assert.match(html, /<li>Pat · \d{1,2}:\d\d [AP]M<\/li>/);
   assert.match(html, /Diary page 12/);
   assert.match(html, /href="https:\/\/drive\.google\.com\/file\/d\/1FAKEDIARYPAGEIDFORTESTS000000aa\/view"[^>]*data-jcal-photo[^>]*><img data-cal-photo-id="1FAKEDIARYPAGEIDFORTESTS000000aa"/);
   assert.match(html, /1FAKEPDFIDFORTESTS0000000000000b\/view"[^>]*data-jcal-photo[^>]*><span>certificate<\/span>/);   // a PDF: a link, no picture
@@ -115,7 +115,7 @@ test('a vet visit shows on the per-dog calendar day (marker and details), not on
 // Report 25 Nov 2026: Health check was red for all of September because a June paper row started the clock.
 // The other cards start in October, so September is not tracked. A vet dot belongs on Health only.
 test('September before the daily run is not tracked, and a vet dot is only on Health @regression', () => {
-  const extra = { id: 'cty-ex', type_key: 'exercise_all', label: 'Exercise and play: all dogs', target: 'none', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01', not_in_areas: 'iso' };
+  const extra = { id: 'cty-ex', type_key: 'exercise_all', label: 'Exercise and play: all dogs', target: 'none', every_days: '1', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01', not_in_areas: 'iso' };
   const v = Object.assign(base([
     log('h1', 'cty-hc', '2026-06-02', 'd1'), log('h2', 'cty-hc', '2026-06-02', 'd2'),
     log('h3', 'cty-hc', '2026-10-01', 'd1'), log('h4', 'cty-hc', '2026-10-01', 'd2'),
@@ -150,7 +150,7 @@ test('September before the daily run is not tracked, and a vet dot is only on He
 });
 
 test('exercise counts the adult dogs only and hides a backfill note @regression', () => {
-  const ex = { id: 'cty-ex', type_key: 'exercise_all', label: 'Exercise and play: all dogs', target: 'none', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01', not_in_areas: 'iso' };
+  const ex = { id: 'cty-ex', type_key: 'exercise_all', label: 'Exercise and play: all dogs', target: 'none', every_days: '1', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01', not_in_areas: 'iso' };
   const dogs = [
     { id: 'd1', area_id: 'a1', name: 'Dog A', kind: 'Breeding Female', dob: '2020-01-01' },
     { id: 'd2', area_id: 'a2', name: 'Dog B', kind: 'Stud', dob: '2020-01-01' },
@@ -175,7 +175,7 @@ test('exercise counts the adult dogs only and hides a backfill note @regression'
 });
 
 test('a vet visit stays on the health-check calendar and is not shown on Exercise and play @regression', () => {
-  const exercise = { id: 'cty-ex', type_key: 'exercise_all', label: 'Exercise and play: all dogs', target: 'none', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01', not_in_areas: 'iso' };
+  const exercise = { id: 'cty-ex', type_key: 'exercise_all', label: 'Exercise and play: all dogs', target: 'none', every_days: '1', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01', not_in_areas: 'iso' };
   const shared = {
     types: types.concat([exercise]),
     dmy: (s) => s, dogNames: { d1: 'Dog E' },
@@ -305,7 +305,7 @@ test('the calendar counts subjects on site that day, and can leave juveniles out
 test('a past day uses the feeding band in force that day, and mixed ages take the highest', () => {
   const types2 = types.concat([
     { id: 'cty-feed', type_key: 'feeding', label: 'Feeding', target: 'dog', every_days: '1', active: 'true', effective_from: '2026-01-01' },
-    { id: 'cty-wb', type_key: 'water_bowls', label: 'Water bowls', target: 'none', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' }
+    { id: 'cty-wb', type_key: 'water_bowls', label: 'Water bowls', target: 'none', every_days: '1', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' }
   ]);
   const dogs2 = [{ id: 'sub-test-a', dob: '2026-11-01', area_id: 'a1' }, { id: 'sub-test-b', dob: '2020-01-01', area_id: 'a1' }];
   const rules = [
@@ -322,8 +322,8 @@ test('a past day uses the feeding band in force that day, and mixed ages take th
 
 test('a copied water bowls row paints on the water bowls calendar, and Done today uses the original id', () => {
   const extra = types.concat([
-    { id: 'cty-water_bowls-1', type_key: 'water_bowls', label: 'Water bowls washed', target: 'none', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
-    { id: 'cty-water_bowls-2', type_key: 'water_bowls_2', label: 'Water bowls washed', target: 'none', site_scope: 'one_line', active: 'true', effective_from: '2026-11-22' },
+    { id: 'cty-water_bowls-1', type_key: 'water_bowls', label: 'Water bowls washed', target: 'none', every_days: '1', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
+    { id: 'cty-water_bowls-2', type_key: 'water_bowls_2', label: 'Water bowls washed', target: 'none', every_days: '1', site_scope: 'one_line', active: 'true', effective_from: '2026-11-22' },
     { id: 'cty-bedding-1', type_key: 'bedding', label: 'Bedding', target: 'none', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
     { id: 'cty-toys-1', type_key: 'toys', label: 'Toys', target: 'none', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' }
   ]);
@@ -370,4 +370,84 @@ test('job.count_pups.<job>: litter puppies on site count on that card; dams coun
   assert.equal(cell(v([onSiteFrom, pups]), '2026-11-12').need, 2);       // pup gone after its stay, dam still here
   const all = [log('1', 'cty-hc', '2026-10-05', '', { covered_ids: 'sub-test-a|sub-test-m|sub-test-p' })];
   assert.equal(cell(v([onSiteFrom, pups], all), '2026-10-05').state, 'done');
+});
+
+const apartTypes = types.concat([
+  { id: 'cty-bd', type_key: 'bedding', label: 'Bedding washed', target: 'none', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
+  { id: 'cty-ty', type_key: 'toys', label: 'Toys washed', target: 'none', every_days: '7', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' }
+]);
+const apartRules = [
+  { rule_key: 'compliance.calendar.food_bowls', value: '1', effective_from: '2026-01-01' },
+  { rule_key: 'compliance.calendar.bedding', value: '2', effective_from: '2026-01-01' },
+  { rule_key: 'compliance.calendar.toys', value: '3', effective_from: '2026-01-01' }
+];
+
+test('All done today holds daily jobs only: an as-needed and a weekly job are never in it @regression', () => {
+  const v = Object.assign(base([log('t1', 'cty-ty', '2026-11-10'), log('b1', 'cty-bd', '2026-11-09')], apartRules), { types: apartTypes });
+  const plan = C.allDoneToday(v);
+  assert.deepEqual(plan.jobs, ['food_bowls']);
+  assert.equal(plan.items.some((it) => it.fields.check_type_id === 'cty-bd' || it.fields.check_type_id === 'cty-ty'), false);
+  assert.match(C.html(v, '2026-11', true), /All done today \(1\)/);
+});
+
+test('a job that is not daily is never missed on a day with no record, and says when it is due or last done @regression', () => {
+  const v = Object.assign(base([log('t1', 'cty-ty', '2026-11-10'), log('b1', 'cty-bd', '2026-11-09'), log('b2', 'cty-bd', '2026-11-12')], apartRules), { types: apartTypes });
+  const st = (key, iso) => C.month(v, key, '2026-11').cells.find((c) => c.iso === iso).state;
+  assert.equal(st('toys', '2026-11-12'), 'off');
+  assert.equal(st('toys', '2026-11-17'), 'off');
+  assert.equal(st('bedding', '2026-11-11'), 'off');
+  assert.equal(st('bedding', '2026-11-12'), 'done');
+  assert.equal(st('food_bowls', '2026-11-17'), 'due');
+  const html = C.html(v, '2026-11', true);
+  assert.match(html, /data-jcal-due="toys">Due today</);
+  assert.match(html, /data-jcal-due="bedding">as needed · last 12 Nov</);
+  assert.doesNotMatch(html.slice(html.indexOf('data-jcal="toys"')), /class="jd missed/);
+  assert.match(html.slice(html.indexOf('data-jcal="toys"')), /data-jcal-done="toys"/);   // its own one tap
+  const late = Object.assign({}, v, { today: '2026-11-20' });
+  assert.match(C.html(late, '2026-11', true), /data-jcal-due="toys">Late by 3 days</);
+  assert.match(C.html(Object.assign({}, v, { today: '2026-11-18' }), '2026-11', true), /data-jcal-due="toys">Late by 1 day</);
+});
+
+test('Jobs today lists a weekly job only when due, and All jobs done today counts the daily jobs @regression', () => {
+  const v = Object.assign(base([log('f1', 'cty-fb', '2026-11-17'), log('t1', 'cty-ty', '2026-11-10'), log('b1', 'cty-bd', '2026-11-09')], apartRules), { types: apartTypes });
+  const h = C.todayHtml(v, true);
+  assert.match(h, /data-jobs-all-done/);
+  assert.match(h, /data-jcal-row="toys" data-jcal-apart><span>Toys washed <span class="mut" data-jcal-due="toys">Due today/);
+  assert.match(h, /data-jcal-when><summary>When needed \(1\)<\/summary><ul class="jt-list"><li class="jt-row" data-jcal-row="bedding" data-jcal-apart>.*last 9 Nov.*data-jcal-done="bedding"/);
+  assert.doesNotMatch(h, /data-jcal-all>/);
+  const notDue = C.todayHtml(Object.assign({}, v, { logs: v.logs.concat([log('t2', 'cty-ty', '2026-11-15')]) }), true);
+  assert.doesNotMatch(notDue, /data-jcal-others/, 'recorded this week: not in Today');
+  assert.match(notDue, /<h4 data-jcal-head="week">This week<\/h4><ul class="jt-list" data-jcal-week><li class="jt-row" data-jcal-row="toys" data-jcal-apart><span>Toys washed <span class="mut" data-jcal-due="toys">due by Sun 22 Nov<\/span><\/span><button class="btn" type="button" data-jcal-done="toys">Done today/);
+  const later = C.todayHtml(Object.assign({}, v, { logs: v.logs.concat([log('t3', 'cty-ty', '2026-11-17')]) }), true);
+  assert.doesNotMatch(later, /data-jcal-row="toys"/, 'next due more than 6 days ahead: not listed');
+});
+
+test('Jobs today: an as-needed job is Needed now once a dog leaves a room after its last record, each row with its own Done today @regression', () => {
+  const rules = apartRules.concat([{ rule_key: 'job.needed_when.bedding', value: 'room_left', effective_from: '2026-01-01' }]);
+  const v = Object.assign(base([log('f1', 'cty-fb', '2026-11-17'), log('t1', 'cty-ty', '2026-11-16'), log('b1', 'cty-bd', '2026-11-09')], rules),
+    { types: apartTypes, occupancy: [{ subject_id: 'sub-1', area_id: 'area-1', moved_in: '2026-11-01', moved_out: '2026-11-14' }] });
+  const h = C.todayHtml(v, true);
+  assert.match(h, /<h4 data-jcal-head="needed">Needed now<\/h4><ul class="jt-list" data-jcal-needed><li class="jt-row" data-jcal-row="bedding" data-jcal-apart><span>Bedding washed <span class="mut" data-jcal-due="bedding">room left 14 Nov<\/span><\/span><button class="btn" type="button" data-jcal-done="bedding">Done today/);
+  assert.doesNotMatch(h, /data-jcal-when/);
+  const after = C.todayHtml(Object.assign({}, v, { logs: v.logs.concat([log('b2', 'cty-bd', '2026-11-15')]) }), true);
+  assert.doesNotMatch(after, /data-jcal-needed/, 'recorded after the dog left');
+  assert.match(after, /data-jcal-when>.*data-jcal-done="bedding"/);
+});
+
+test('a site row ticks an included job on the dog card, except for a dog in a room the covering job leaves out @regression', () => {
+  const wsc = { id: 'cty-wsc', type_key: 'whole_site_clean', label: 'Whole site cleaned', target: 'none', every_days: '1', site_scope: 'one_line', includes: 'room_clean', not_in_areas: 'iso', active: 'true', effective_from: '2026-01-01' };
+  const rc = { id: 'cty-rc', type_key: 'room_clean', label: 'Room clean', target: 'area', every_days: '1', active: 'true', effective_from: '2026-01-01' };
+  const occupancy = [
+    { subject_id: 'd1', area_id: 'a1', moved_in: '2026-11-01' },
+    { subject_id: 'd3', area_id: 'a1', moved_in: '2026-11-01' },
+    { subject_id: 'd3', area_id: 'iso', moved_in: '2026-11-15' }
+  ];
+  const logs = [log('r1', 'cty-rc', '2026-11-10', 'd1'), log('r2', 'cty-rc', '2026-11-10', 'd3'), log('w1', 'cty-wsc', '2026-11-12'), log('w2', 'cty-wsc', '2026-11-16')];
+  const v = Object.assign(base(logs), { types: [wsc, rc], occupancy: occupancy, subjects: dogs });
+  const line = (id) => C.dogSummary(v, id).lines.find((l) => l.label === 'Room clean');
+  const strip = (id, iso) => line(id).strip.find((x) => x.iso === iso).st;
+  assert.equal(strip('d1', '2026-11-12'), 'done');
+  assert.equal(strip('d1', '2026-11-16'), 'done');
+  assert.equal(strip('d3', '2026-11-12'), 'done');      // in a1 that day: covered
+  assert.notEqual(strip('d3', '2026-11-16'), 'done');   // in the isolation room that day: not covered
 });

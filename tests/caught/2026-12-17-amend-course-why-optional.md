@@ -1,1 +1,0 @@
-| 17 Dec 2026 | Medicines: Amend course refused to save with no reason typed (the field was required, 3 letters), though the save script takes a blank reason from 1.5.87 and the owner made every reason optional | "Amend course with no reason typed saves, with a blank change_reason (the save script takes it from 1.5.87) @regression" |

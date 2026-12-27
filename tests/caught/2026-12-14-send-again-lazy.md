@@ -1,1 +1,0 @@
-| 14 Dec 2026 | The Send again code (about 1.3 KB) was in every page first load though few ever select it; it now loads on first use, and a failed load must not leave a dead button | "Send again code is fetched only when first selected; a failed load says so" (tests/mocked/cdhub-outbox-send-again.spec.js) |

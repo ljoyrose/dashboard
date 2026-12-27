@@ -657,7 +657,7 @@
     var counts = { '': c.results.length };
     c.results.forEach(function (r) { counts[verdictOf(r)] = (counts[verdictOf(r)] || 0) + 1; });
     var h = '<div class="bb-filt" role="group" aria-label="Filter by verdict">' + [''].concat(ORDER).map(function (k) {
-      return '<button type="button" class="bb-f" data-bb-filter="' + k + '"' + (k ? ' style="--hc:var(' + VTEXT[k] + ')"' : '') + ' aria-pressed="' + (f === k) + '">' + (words[k] || 'All') + ' <span class="cnt">' + (counts[k] || 0) + '</span></button>';
+      return '<button type="button" class="bb-f" data-bb-filter="' + k + '"' + (k ? ' style="--bb-hc:var(' + VTEXT[k] + ')"' : '') + ' aria-pressed="' + (f === k) + '">' + (words[k] || 'All') + ' <span class="cnt">' + (counts[k] || 0) + '</span></button>';
     }).join('') + '</div>';
     var tools = '<div class="bb-tools"><label class="bb-lab">' + esc(spWords(v).find) + '<input type="search" id="bbSearch" data-bb-search="1" placeholder="Name" autocomplete="off" value="' + esc(state.q) + '"></label>'
       + '<label class="bb-lab">Sort<select id="bbSort" data-bb-sort="1">' + SORTS.map(function (o) {
@@ -1941,9 +1941,9 @@
       /* the house selected look (the owner, 15 Nov 2026). #main #bbRoot outranks the hub's own grey button hover, which still fills */
       '.bb-f:hover,.bb-dog:hover,.bb-src:hover,.bb-chip:hover,.bb-f:active,.bb-dog:active,.bb-src:active,.bb-chip:active,'
         + '#main #bbRoot .bb-f:hover,#main #bbRoot .bb-dog:hover,#main #bbRoot .bb-src:hover,#main #bbRoot .bb-tab:hover,#main #bbRoot .bb-f:active,#main #bbRoot .bb-dog:active'
-        + '{background:var(--card);outline:1px solid var(--hc,var(--v,var(--ink)));outline-offset:-1px}',
+        + '{background:var(--card);outline:1px solid var(--bb-hc,var(--v,var(--ink)));outline-offset:-1px}',
       '#main #bbRoot .bb-f:disabled,#main #bbRoot .bb-f:disabled:hover{background:var(--card);outline:none}',
-      '.bb-f[aria-pressed=true],.bb-tab[aria-current=page],#main #bbRoot .bb-f[aria-pressed=true],#main #bbRoot .bb-tab[aria-current=page]{background:var(--card);box-shadow:inset 3px 0 0 var(--hc,var(--ink))}.bb-f[aria-pressed=true]::before,.bb-tab[aria-current=page]>span::after{content:"\\2713";font-weight:600;color:var(--hc,var(--ink))}',
+      '.bb-f[aria-pressed=true],.bb-tab[aria-current=page],#main #bbRoot .bb-f[aria-pressed=true],#main #bbRoot .bb-tab[aria-current=page]{background:var(--card);box-shadow:inset 3px 0 0 var(--bb-hc,var(--ink))}.bb-f[aria-pressed=true]::before,.bb-tab[aria-current=page]>span::after{content:"\\2713";font-weight:600;color:var(--bb-hc,var(--ink))}',
       '.bb-tab[aria-current=page]>span{position:relative}.bb-tab[aria-current=page]>span::after{position:absolute;right:-4px;top:-4px;font-size:var(--fs-small)}',
       '.bb-f:disabled{opacity:.45;cursor:default;outline:none}.bb-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.bb-pn{display:inline-flex;align-items:center;gap:8px}',
       '.bb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bb-top:focus-visible{border-radius:var(--radius)}.bb-top .bb-logo{width:40px;height:40px}',
@@ -1955,7 +1955,7 @@
       '.bb-name{font-weight:600;flex:1 1 auto}.bb-pts,.bb-why{color:var(--muted);font-size:var(--fs-small);font-weight:400}',
       '.bb-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.bb-head h3{margin:0;font-weight:500}',
       '.bb-band{border-left:3px solid var(--bb,var(--line))}.bb-band summary{cursor:pointer;font-weight:500;display:flex;align-items:center;gap:8px;min-height:44px}',
-      '.bb-band{--hc:var(--bb,var(--ink))}.bb-band>summary,.bb-infobox>summary{border-radius:inherit}.bb-showdone>summary{border-radius:var(--radius)}.bb-band>summary:hover,.bb-band>summary:focus-visible,.bb-band>summary:active{outline:1px solid var(--hc);outline-offset:-1px}.bb-band summary .cnt{margin-left:auto}.bb-band summary::-webkit-details-marker{display:none}.bb-band summary{list-style:none}',
+      '.bb-band{--bb-hc:var(--bb,var(--ink))}.bb-band>summary,.bb-infobox>summary{border-radius:inherit}.bb-showdone>summary{border-radius:var(--radius)}.bb-band>summary:hover,.bb-band>summary:focus-visible,.bb-band>summary:active{outline:1px solid var(--bb-hc);outline-offset:-1px}.bb-band summary .cnt{margin-left:auto}.bb-band summary::-webkit-details-marker{display:none}.bb-band summary{list-style:none}',
       '.bb-sic{width:30px;height:30px;flex:none;border:1px solid var(--line);border-radius:50%;display:inline-grid;place-items:center}',
       '.bb-res{display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-small);font-weight:500}',
       '.bb-secs{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 100%}.bb-secs i{width:26px;height:26px;border:1px solid var(--line);border-radius:50%;display:inline-grid;place-items:center}',
@@ -2002,7 +2002,7 @@
       '.bb-arch{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}',
       '.bb-sec{border-top:1px solid var(--line);padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}',
       '.bb-sec .bb-sechd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;width:100%;min-height:44px;padding:6px 8px;margin:0;border:1px solid var(--line);border-radius:8px;text-align:left;cursor:pointer;list-style:none}',
-      '.bb-sec .bb-sechd::-webkit-details-marker{display:none}.bb-sec .bb-sechd:hover{background:none;outline:1px solid var(--hc,var(--ink));outline-offset:-1px}',
+      '.bb-sec .bb-sechd::-webkit-details-marker{display:none}.bb-sec .bb-sechd:hover{background:none;outline:1px solid var(--bb-hc,var(--ink));outline-offset:-1px}',
       '.bb-secf>.bb-sechd>svg:last-child{transition:transform .15s}.bb-secf:not([open])>.bb-sechd>svg:last-child{transform:rotate(-90deg)}',
       '.bb-auto{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0}',
       '.bb-done{display:flex;align-items:center;gap:6px;margin:0;font-size:var(--fs-small)}.bb-err{margin:0}.bb-saved{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0}',
@@ -2196,7 +2196,7 @@
       : '<p class="bb-err" role="alert" data-bb-enrol-msg>' + last.esc(m.text) + '</p>';
   }
   function refresh() { memo = null; if (last && typeof last.refresh === 'function') last.refresh(); else redraw(); }
-  function hhmm() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function hhmm() { try { return new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date()); } catch (e) { return ''; } }
   /* un-enrol ends the enrolment yesterday, so today it is already out; an enrolment that began today ends today */
   function endDay(e, today) { var y = addDays(today, -1); return e.from && y < e.from ? today : y; }
   /* Amend names the newest saved row for that id: the original, or the last row that fixed it (S1 refuses a second fix of
@@ -2257,7 +2257,7 @@
   function ftbSubmit(f) {
     var v = last, msg = f.querySelector('[data-bb-edit-msg]');
     function say(text, bad) { if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
-    if (!v || !v.saveFtb || !(v.canWrite && v.canWrite())) { say('Saving needs the save address on this phone.', true); return; }
+    if (!v || !v.saveFtb || !(v.canWrite && v.canWrite())) { say('Saving needs the save address on this device.', true); return; }
     var on = t(f.on && f.on.value), answer = t(f.answer && f.answer.value), field = f.getAttribute('data-bb-ftb-field');
     if (!on || !answer) { say('Pick the date and the result.', true); return; }
     var fields = { subject_id: f.getAttribute('data-bb-subject'), assessed_on: on }; fields[field] = answer;
@@ -2293,7 +2293,7 @@
     var v = last, critId = f.getAttribute('data-bb-many-form'), msg = f.querySelector('[data-bb-many-msg]');
     function say(text, bad) { manyMsg = { text: text, bad: !!bad }; if (msg) { msg.textContent = text; msg.className = bad ? 'bb-err' : 'bb-pts'; } }
     var crit = v && (v.T['BLD-score_criterion.csv'] || []).filter(function (x) { return x.id === critId; })[0], target = saveTarget(crit);
-    if (!target || !(v.canWrite && v.canWrite()) || !(target.kind === 'check' ? v.saveCheck : v.saveFtb)) { say('Saving needs the save address on this phone.', true); return; }
+    if (!target || !(v.canWrite && v.canWrite()) || !(target.kind === 'check' ? v.saveCheck : v.saveFtb)) { say('Saving needs the save address on this device.', true); return; }
     var on = t(f.on && f.on.value), ids = Array.prototype.filter.call(f.querySelectorAll('input[name=dog]'), function (x) { return x.checked; }).map(function (x) { return x.value; });
     var outcome = f.outcome ? t(f.outcome.value) : '', note = f.note ? t(f.note.value) : '', answer = f.answer ? t(f.answer.value) : '';
     if (!on) { say('Pick the date.', true); return; }
@@ -2306,7 +2306,7 @@
     function one(i) {
       if (i >= ids.length) {
         var off = held && v.tableOff ? v.tableOff(target.kind === 'check' ? 'check_log' : 'fit_to_breed') : '';
-        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this phone ' + held + '.' + (off ? ' ' + off + '.' : '') : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
+        say('Saved ' + done + ' of ' + ids.length + '.' + (held ? ' Kept on this device ' + held + '.' + (off ? ' ' + off + '.' : '') : '') + (failed.length ? ' Not saved: ' + failed.join('; ') + '.' : ''), failed.length > 0 || held > 0);
         refresh(); return;
       }
       say('Saving ' + (i + 1) + ' of ' + ids.length + '…');
@@ -2767,7 +2767,7 @@
         ownSubmit(f, v, say); return;
       }
       if (!ctype || !v || !v.saveCheck || !(v.canWrite && v.canWrite())) {
-        say(ctype ? 'Saving needs the save address on this phone.' : 'Saving this check from here is not set up yet. Record it where the result is kept.', true);
+        say(ctype ? 'Saving needs the save address on this device.' : 'Saving this check from here is not set up yet. Record it where the result is kept.', true);
         return;
       }
       var on = t(f.on && f.on.value), outcome = t(f.outcome && f.outcome.value), note = t(f.note && f.note.value);

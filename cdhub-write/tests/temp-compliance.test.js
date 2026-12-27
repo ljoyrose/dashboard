@@ -92,6 +92,18 @@ test('the owner editing a reading judges it again, and the changed columns are i
   assert.deepEqual(cols(rows(env).filter((x) => x.id === saved.id)[0]), ['tb-adult', 'N', 'N', 'Y']);
 });
 
+test('an owner edit in place (owner page) judges the reading again, so the breach mark is never stale @regression', () => {
+  const env = envT({ props: { OWNER_EDIT_ENABLED: 'true' } });
+  const saved = add(env, { area_id: 'area-t2', min_c: '11.0', max_c: '14.2' });
+  assert.deepEqual(cols(saved), ['tb-adult', 'Y', 'Y', 'N']);
+  const out = env.ctx.sinkOwnerEdit_('area_reading', saved.id, { min_c: '9.0' }, 'owner@example.test');
+  assert.equal(out.status, 'edited');
+  assert.ok(out.changed.includes('compliant'), JSON.stringify(out));
+  assert.deepEqual(cols(rows(env).filter((x) => x.id === saved.id)[0]), ['tb-adult', 'N', 'N', 'Y']);
+  env.ctx.sinkOwnerEdit_('area_reading', saved.id, { min_c: '11.0' }, 'owner@example.test');
+  assert.deepEqual(cols(rows(env).filter((x) => x.id === saved.id)[0]), ['tb-adult', 'Y', 'Y', 'N'], 'put back in band: no longer a breach');
+});
+
 test('the script judges exactly as the staff page (temp-judge.js) on every combination', () => {
   const env = standardEnv();
   const vals = ['', '9.9', '10', '10.1', '25.9', '26', '26.1', '27', '28', '28.1', 'x'];

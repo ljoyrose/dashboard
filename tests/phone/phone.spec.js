@@ -65,7 +65,7 @@ test.describe('Phone: CD Hub house look', () => {
       expect(short, id + ': controls under 44px').toEqual([]);
     }
     const rows = await page.evaluate(() => new Set([...document.querySelectorAll('#nav .ht')].map((b) => Math.round(b.getBoundingClientRect().top))).size);
-    expect(rows, 'bottom tabs: one row (Lisa\'s tab picks, 2 Nov)').toBe(1);
+    expect(rows, 'bottom tabs: one row').toBe(1);
     expect(Math.round((await page.locator('header').boundingBox()).height), 'top bar height').toBe(56);
     await expect(page.locator('#moreBtn')).toHaveCount(0);
     await expect(page.locator('#backHome')).toBeVisible();
