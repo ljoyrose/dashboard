@@ -76,7 +76,7 @@ async function applyDogMove(dogId, toId, msgEl, undo){
  var r=await sinkPost('occupancy',{subject_id:dogId,area_id:toId}), said=sinkMsg(r,'move');
  if(!sinkQueued(r,'saved')){ if(msgEl) showSave(msgEl,said); if(moveWaits(r)){ moveWaiting(dogId,msgEl,from,said,pg0); return 'sent'; } return ''; }   /* the list closes: no second tap */
  var a=(CD.allAreas||CD.areas||[]).filter(function(x){ return x.id===toId; })[0];
- said='Moved to '+(a?a.code:toId)+' '+hhmmNow();
+ said='Moved to '+(a?a.code:toId)+' '+clockNow();
  if(d){ d.area_id=toId; d.room=toId; d.where=a?a.code:toId; d.off=''; }
  var date=CD._roundDate||todayISO(), occ=T['BLD-occupancy.csv']||(T['BLD-occupancy.csv']=[]), prev=window.BLDOccupancy&&BLDOccupancy.latestRow?BLDOccupancy.latestRow(occ,dogId):null;
  occ.push({id:r.result.id||'',subject_id:dogId,area_id:toId,moved_in:date,moved_out:'',classification:(prev&&prev.classification)||'',off_site_kind:''});   /* rooms list dogs from these rows: shown in its new room at once, as The round does */ k=roundKey(date,toId), cur=ROUND[k]||(ROUND[k]={areaId:toId,date:date,access:''});

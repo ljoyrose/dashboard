@@ -1,1 +1,0 @@
-| 17 Dec 2026 | One removal after Close said 2 removed: the line counted every item kept aside in 8 days once any was new | tests/mocked/cdhub-outbox-remove-safe.spec.js: after Close, one new removal says 1 removed and names it; Undo puts back only that one @regression |

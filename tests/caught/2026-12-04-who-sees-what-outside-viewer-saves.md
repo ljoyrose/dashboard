@@ -1,1 +1,0 @@
-| 4 Dec 2026 | The owner could not set what an outside viewer sees of Breed Better from the app | node test in cdhub-write/tests/who-sees-what-save.test.js: an outside viewer row saves once the switch is on, owner only, dated, with set_on in UTC @regression |
