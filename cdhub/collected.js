@@ -30,8 +30,8 @@
   }
   function day(s, today) { s = String(s || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) && s <= today ? s : ''; }
   function ok(r) { return !!(r && r.ok && r.result && (r.result.status === 'saved' || r.result.status === 'queued')) || !!(r && r.ok === false && r.code === 'DUPLICATE'); }
-  function queued(r) { return !!(r && r.ok && r.result && r.result.status === 'queued'); }
-  function saved(r) { return !!(r && r.ok && r.result && r.result.status === 'saved'); }
+  /* the saved row's id; false for a repeat (DUPLICATE), whose first save is already in the records */
+  function rowId(r) { return r && r.ok && r.result ? (r.result.id || '') : false; }
   /* a refusal in plain words: the script's own field words, never a code */
   function why(r) {
     var f = r && r.fields ? Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' ') : '';
@@ -50,7 +50,7 @@
   }
 
   /** One dog collected on `on`: the leaving row, then the status row. opts: v (page helpers), redraw(id, words) after a
-      full save, say(words) while saving. Answers {ok, queued, msg}; a refused or kept save leaves the page as it was. */
+      full save, say(words) while saving. Answers {ok, msg}; a refused or kept save leaves the page as it was. */
   async function save(d, on, opts) {
     opts = opts || {}; var v = opts.v || page(), say = opts.say || function () {}, redraw = opts.redraw || v.redraw;
     say(v.savingMsg);
@@ -59,13 +59,7 @@
     var spell = word(v.T['BLD-subject_status.csv']);
     var st = await v.post('subject_status', { subject_id: d.id, state: spell, from_date: on });
     if (!ok(st)) return { ok: false, msg: 'The leaving record went; the status did not. ' + why(st) };
-    if (queued(out)) {
-      if (v.wait) { v.wait('occupancy_out', { subject_id: d.id, area_id: '', off_site_kind: 'sold', classification: 'Collected', moved_in: on }); v.wait('subject_status', { subject_id: d.id, state: spell, from_date: on }); }
-      var mq = v.wait ? 'Waiting for approval. ' + v.name(d) + ' is off the lists.' : 'Sent, waiting for approval. ' + v.name(d) + ' stays on the lists until it is approved.';
-      if (v.wait) redraw(d.id, mq);
-      return { ok: true, queued: true, msg: mq };
-    }
-    keep(v, d.id, on, spell, saved(out) && out.result.id, saved(st) && st.result.id);
+    keep(v, d.id, on, spell, rowId(out), rowId(st));
     var m = 'Saved: collected on ' + v.dmy(on); redraw(d.id, m); return { ok: true, msg: m };
   }
   /* the two saved rows in the page's copy, and any Not present mark for that dog that day not sent yet dropped */
@@ -92,8 +86,7 @@
       var o = ans[2 * i], st = ans[2 * i + 1];
       if (!ok(o) || !ok(st)) { failed.push(d); return; }
       good++;
-      if (!queued(o)) keep(v, d.id, on, spell, saved(o) && o.result.id, saved(st) && st.result.id);
-      else if (v.wait) { v.wait('occupancy_out', bodies[2 * i].fields); v.wait('subject_status', bodies[2 * i + 1].fields); }
+      keep(v, d.id, on, spell, rowId(o), rowId(st));
     });
     var m = failed.length ? 'Not saved: ' + failed.map(function (d) { return v.name(d); }).join(', ') + '. ' + why(ans.filter(function (r) { return !ok(r); })[0] || {})
       : 'Saved: collected on ' + v.dmy(on);
@@ -123,7 +116,7 @@
       var on = ask(); if (!on) return;
       var bs = box.querySelectorAll('button'); Array.prototype.forEach.call(bs, function (b) { b.disabled = true; });
       var r = await save(d, on, { v: v, redraw: opts.redraw, say: function (w) { v.showSave(msg, w); } });
-      if (!r.ok || r.queued) { v.showSave(msg, r.msg); if (!r.queued) Array.prototype.forEach.call(bs, function (b) { b.disabled = false; }); }
+      if (!r.ok) { v.showSave(msg, r.msg); Array.prototype.forEach.call(bs, function (b) { b.disabled = false; }); }
     });
     return box;
   }
@@ -157,7 +150,7 @@
     var buttons = box.querySelectorAll('button'); function lock(x) { Array.prototype.forEach.call(buttons, function (b) { b.disabled = x; }); }
     lock(true);
     var r = await save(d, on, { v: v, say: function (w) { v.showSave(msg, w); } });
-    if (!r.ok) { lock(false); v.showSave(msg, r.msg); } else if (r.queued) v.showSave(msg, r.msg);
+    if (!r.ok) { lock(false); v.showSave(msg, r.msg); }
   }
   /* put the control in `slot` (inside the Amend panel) when it is offered; clicks are handled here */
   function mount(slot, d, v) {
@@ -181,7 +174,7 @@
   function page() {
     var w = root;
     return { get T() { return w.T; }, acting: w.actingState, statusOf: w.statusOf, esc: w.esc, today: w.todayLondon, dmy: w.dmy, showSave: w.showSave,
-      savingMsg: w.SAVING_MSG, post: w.sinkPost, wait: w.presWait, young: function () { return String((typeof w.spW === 'function' && w.spW('young_word', 'young')) || 'young').toLowerCase(); }, sendMany: w.sinkSendMany, name: w.shownDogName, dropNotHere: w.notHereDrop,
+      savingMsg: w.SAVING_MSG, post: w.sinkPost, young: function () { return String((typeof w.spW === 'function' && w.spW('young_word', 'young')) || 'young').toLowerCase(); }, sendMany: w.sinkSendMany, name: w.shownDogName, dropNotHere: w.notHereDrop,
       redraw: function (id, m) {
         w.build(); w.CD._pups = null; w.CD._cnt = null; var y = w.scrollY; w.drawDogs(); w.scrollTo(0, y);
         var note = '<p class="mut" role="status" data-collected-done>' + w.saveHtml(m) + '</p>';
