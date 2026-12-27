@@ -33,7 +33,7 @@ const IDS = {
   dbxName: CONF.home.dbxTotalsName,
   bld: CONF.cdhub.folderId,
   moneyDrive: MC.CFG.driveId,
-  moneyOwner: require('./owner').EMAIL,
+  moneyOwner: MC.CFG.owner,
   moneyFolders: MC.CFG.folders,
   clientId: CONF.clientId,
   ledger: CONF.home.ledgerFileId,

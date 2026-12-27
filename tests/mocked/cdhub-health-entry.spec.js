@@ -33,7 +33,7 @@ test('the dog card shows Check this dog under the Health check line; it opens th
   await expect(p.getByRole('heading', { name: 'Dog A: health check' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await p.locator('[data-hck-fine]').click();
-  await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{2}:\d{2} · all fine\.$/);
+  await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M · all fine\.$/);
   expect(state.sent.filter((b) => b.table === 'check_log').map((b) => [b.action, b.fields])).toEqual([['add_site', { check_type_id: 'ct-h', outcome: 'ok', how_recorded: 'tapped', dog_ids: 'sub-g1' }]]);
 });
 

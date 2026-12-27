@@ -23,7 +23,7 @@
     // Optional: timeoutMs = how long to wait for Drive before carrying on without the file (8 seconds when not set).
     privateConfig: {
       enabled: true,
-      dryRun: false,
+      dryRun: true,
       fileName: 'DASH_CONFIG.json'
     },
     // Ids only, derived from cleanup.excludedDrives. Kept so older checks still find them.
@@ -191,7 +191,7 @@
       webAppUrl: 'https://script.google.com/a/macros/puppyclassroom.com/s/AKfycbx42JNrRiolxbf5JJEqnOwXy_GgYelx-6GKhQaNuQMyUsTW5e89P2VZBANP_yGSOxgj/exec'
     },
     money: {
-      owner: '', // from the private settings file
+      owner: 'lisa@puppyclassroom.com',
       driveId: '0AE4lOsGSf-cXUk9PVA',
       folders: {
         index: '1wB3t6ScV6mnbKpXU6UBjnMvToUt_A7rj', // 0.1 - Index
@@ -495,12 +495,4 @@
     function go() { refresh(false).then(done); }
     if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', go); else go();
   });
-})(typeof window !== 'undefined' ? window : this);
-
-(function (root) {
-  'use strict';
-  function email() { return String(((root.DASH_CONFIG || {}).money || {}).owner || '').trim(); }
-  function key() { return email().split('@')[0].toLowerCase(); }
-  function name() { var k = key(); return k.charAt(0).toUpperCase() + k.slice(1); }
-  root.DashOwner = { email: email, key: key, name: name };
 })(typeof window !== 'undefined' ? window : this);

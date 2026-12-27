@@ -420,7 +420,7 @@ test('yearly print names staff in full, never by initials, and a record with no 
     areaName: (id) => (areas.find((a) => a.id === id) || {}).name || ''
   };
   const built = YPrint.build({ period: 'year', year: 2026, ids: ['check:health_check_all', 'occupancy'], today }, ctx);
-  expect(built.html).toContain('Sample Staff 09:00');
+  expect(built.html).toContain('Sample Staff 9:00 AM');
   expect(built.html).not.toMatch(/\bSS\b/);
   expect(built.html).not.toContain('No date on the record');
   expect(built.pages.map((p) => p.month)).not.toContain('undated');

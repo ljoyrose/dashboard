@@ -125,7 +125,7 @@ test('Amend with an empty Why sends a correcting row with corrects_id and says w
   await msg.getByRole('button', { name: 'Amend' }).click();
   await msg.locator('.tc-max').fill('19.3');
   await msg.getByRole('button', { name: 'Send amendment' }).click();   // no Why typed
-  await expect(msg.locator('.tc-hist')).toContainText(/Amended: max 19\.0 \u2192 19\.3 at \d\d:\d\d/);
+  await expect(msg.locator('.tc-hist')).toContainText(/Amended: max 19\.0 \u2192 19\.3 at \d{1,2}:\d\d [AP]M/);
   const c = sent.find((b) => b.action === 'correct');
   expect(c).toMatchObject({ table: 'area_reading', corrects_id: 'rd-' + (sent.indexOf(saved) + 1), reason: '' });
   expect(c.fields).toMatchObject({ min_c: '16.8', max_c: '19.3' });

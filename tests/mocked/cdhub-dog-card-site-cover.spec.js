@@ -55,7 +55,7 @@ test('Done on a room job from the dog card uses the dog\'s room and shows Saved 
   await c.locator('[data-ddue="enrichment"]').getByRole('button', { name: 'Done: Enrichment' }).click();
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0].fields).toMatchObject({ check_type_id: 'ct-en', subject_id: 'sub-c1', area_id: 'area-1' });
-  await expect(c.locator('[data-djob="enrichment"] [data-ddue-rmsg]')).toContainText(/Saved \d\d:\d\d/);
+  await expect(c.locator('[data-djob="enrichment"] [data-ddue-rmsg]')).toContainText(/Saved \d{1,2}:\d\d [AP]M/);
   await expect(c.locator('[data-djob="enrichment"] .dj-s')).toContainText('next');
   await expect(c.locator('[data-ddue-msg]')).toHaveText('');
 });

@@ -15,10 +15,9 @@
   function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
     return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
+  var Groups = (typeof module === 'object' && module.exports) ? require('./due-groups.js') : ((typeof self !== 'undefined' && self.BLDDueGroups) || null);
   var Plain = (typeof module === 'object' && module.exports) ? require('./staff/lib/plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
 
-  /* the stop-gap until the owner has calendar rows (the owner 17 Nov 2026: health checks, bowls washed, site cleaned) */
-  var STARTER = ['health_check_all', 'food_bowls', 'water_bowls', 'whole_site_clean'];
   /* the stop-gap until the owner has calendar rows (17 Nov 2026: health checks, bowls washed, site cleaned).
      Bedding and Toys stay on the list even when the owner has chosen the other cards, unless a row turns them off. */
   var STARTER = ['health_check_all', 'food_bowls', 'water_bowls', 'whole_site_clean', 'bedding', 'toys'];
@@ -64,6 +63,38 @@
     var best = null;
     (v.types || []).forEach(function (r) { if (r.type_key === key && r.effective_from && r.effective_from <= v.today && (!best || r.effective_from > best.effective_from)) best = r; });
     return best && String(best.active).toLowerCase() !== 'false' ? best : null;
+  }
+  /* the newest row of a key in force today: its every_days is the job's interval now */
+  function newestOf(v, key) {
+    var best = null;
+    (v.types || []).forEach(function (r) { if (r.type_key === key && r.effective_from && r.effective_from <= v.today && (!best || r.effective_from >= best.effective_from)) best = r; });
+    return best || typeOf(v, key);
+  }
+  /** A job counted every day: every_days 1, a job of The round, or its own job.times_per_day.<key> rule above 1.
+      Any other job (weekly, monthly, as needed) is never in All done and never missed on a day with no record. */
+  function isDaily(v, key) {
+    var t = newestOf(v, key); if (!t) return false;
+    if (Due.everyDays(t.every_days) === 1 || Due.isRound(t.type_key)) return true;
+    return parseInt(Due.ruleValue(v.rules || [], 'job.times_per_day.' + key, v.today), 10) > 1;
+  }
+  var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  /* day and short month, with the year when it is not this year */
+  function shortDay(iso, today) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return '';
+    return (+m[3]) + ' ' + MON3[+m[2] - 1] + (m[1] !== String(today || '').slice(0, 4) ? ' ' + m[1] : '');
+  }
+  /** A job that is not daily: {asNeeded, status (late, today, never, ok, as_needed), last, next, text}. */
+  function apart(v, key) {
+    var t = newestOf(v, key); if (!t) return null;
+    var every = Due.everyDays(t.every_days), d = days(v, key), last = '';
+    Object.keys(d).forEach(function (iso) { if (iso <= v.today && iso > last) last = iso; });
+    if (!every) return { asNeeded: true, status: 'as_needed', last: last, next: '', text: 'as needed · ' + (last ? 'last ' + shortDay(last, v.today) : 'none recorded') };
+    var next = last ? addDays(last, every) : '';
+    var status = !last ? 'never' : next < v.today ? 'late' : next === v.today ? 'today' : 'ok';
+    var late = status === 'late' ? Math.round((Date.parse(v.today + 'T12:00:00Z') - Date.parse(next + 'T12:00:00Z')) / 86400000) : 0;
+    var text = status === 'never' ? 'Never recorded' : status === 'today' ? 'Due today'
+      : status === 'late' ? Due.lateText({ status: 'late', days_late: late, next_due: next, last_done: last }, v.today) : 'next ' + shortDay(next, v.today);
+    return { asNeeded: false, status: status, last: last, next: next, text: text, every: every, daysLate: late };
   }
 
   /** London day -> {dogs:{id:1}, n, lines:[{by, at}]} for every done record of this job (all its versions and copies).
@@ -170,6 +201,7 @@
       missed, due (today, not yet), future, before (before this job's daily run: not tracked here), blank (padding). */
   function month(v, key, ym) {
     var t = typeOf(v, key); if (!t) return null;
+    var daily = isDaily(v, key);
     var perDog = Due.perDogSite(t), need = perDog ? dogsOn(v, t, v.today).length : 1;
     var d = days(v, key), first = trackedFrom(d);
     var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10);
@@ -187,9 +219,10 @@
       var full = perDog ? (want > 0 && got >= want) : got >= 1;
       var noneHere = perDog && v.occupancy && want === 0;
       var state = iso > v.today ? 'future' : noneHere ? ((!first || iso < first) ? 'before' : 'done') : full ? 'done' : (got || (perDog && times > 1 && x && x.n)) ? 'part' : iso === v.today ? 'due' : (!first || iso < first) ? 'before' : 'missed';
+      if (!daily && (state === 'due' || state === 'missed')) state = 'off';   // not daily: a day with no record is not a miss
       cells.push({ iso: iso, day: dd, state: state, got: got, need: perDog ? want : (times > 1 ? times : 0), lines: x ? x.lines : [] });
     }
-    return { key: key, label: t.label || key, ym: ym, first: first, perDog: perDog, vetCal: showsVet(t), need: need, typeId: t.id, cells: cells };
+    return { key: key, label: t.label || key, ym: ym, first: first, perDog: perDog, daily: daily, vetCal: showsVet(t), need: need, typeId: t.id, cells: cells };
   }
 
   /** Dogs and litters in scope on one day, so a past day uses the band in force then. */
@@ -226,7 +259,7 @@
     var e = v.esc, c = month(v, key, iso.slice(0, 7)); if (!c) return '';
     var x = c.cells.filter(function (y) { return y.iso === iso; })[0]; if (!x) return '';
     docs = docs || filesByLog(v);
-    var hm = function (at) { var d = new Date(at); return isNaN(d) ? '' : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }); };
+    var hm = function (at) { var d = new Date(at); return isNaN(d) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' }); };
     var by = {}, order = [], notes = [], pics = [];
     x.lines.forEach(function (l) {
       var k = l.by || 'Not named'; if (!by[k]) { by[k] = []; order.push(k); } by[k].push(hm(l.at));
@@ -267,7 +300,7 @@
 
   var VET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   var CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
-  var WORD = { done: 'done', part: 'part done', missed: 'missed', due: 'due today', future: '', before: 'not tracked yet' };
+  var WORD = { done: 'done', part: 'part done', missed: 'missed', due: 'due today', future: '', before: 'not tracked yet', off: '' };
   var TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>';
 
   /** The calendars for one month, with a "Done today" button on each job not yet done today (when the page can save). */
@@ -294,7 +327,8 @@
       return '<div class="jcal" data-jcal="' + e(k) + '"><div class="jcal-t"><b>' + e(c.label) + '</b>'
         + (today ? (doneToday ? '<span class="jcal-ok">' + TICK + ' Done today</span>'
           : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (today.state === 'part' ? 'Mark all done' : 'Done today') + '</button>' : '') : '')
-        + '</div>' + (today && !doneToday && canSave && v.evPick ? v.evPick(k) : '') + '<div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('')
+        + '</div>' + (c.daily ? '' : (function (a) { return a ? '<p class="mut jcal-due" data-jcal-due="' + e(k) + '">' + e(a.text) + '</p>' : ''; }(apart(v, k))))
+        + (today && !doneToday && canSave && v.evPick ? v.evPick(k) : '') + '<div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('')
         + c.cells.map(function (x) {
           if (x.state === 'blank') return '<span class="jd blank"></span>';
           var ph = x.lines.some(function (l) { return (docs[l.id] || []).length; }), vn = c.vetCal && vets[x.iso] ? vets[x.iso].length : 0;
@@ -316,24 +350,42 @@
       amount or a photo links to Daily records instead. No calendars chosen: nothing. */
   function todayHtml(v, canSave) {
     var e = v.esc, keys = chosen(v); if (!keys.length) return '';
-    var rows = [], any = false;
+    var jobs = [], info = {}, any = false;
     keys.forEach(function (k) {
       var c = month(v, k, v.today.slice(0, 7)); if (!c) return;
       var today = c.cells.filter(function (x) { return x.iso === v.today; })[0]; if (!today) return;
-      any = true; if (today.state !== 'due' && today.state !== 'part') return;
-      var t = typeOf(v, k);
-      rows.push('<li class="jt-row" data-jcal-row="' + e(k) + '"><span>' + e(c.label) + '</span>'
-        + (t && needsInput(t) ? '<a class="cb" href="#/compliance/jobCals">Tick each one</a>'
-          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (today.state === 'part' ? 'Mark all done' : 'Done today') + '</button>' : '') + '</li>');
+      any = true;
+      var a = c.daily ? null : apart(v, k);
+      if (!c.daily && !a) return;
+      var status = c.daily ? (today.state === 'due' || today.state === 'part' ? 'today' : 'ok') : a.status;
+      info[k] = { c: c, part: today.state === 'part', text: a ? a.text : '' };
+      jobs.push({ type_key: k, label: c.label, every_days: c.daily ? 1 : a.asNeeded ? null : a.every, status: status,
+        next_due: a ? a.next : '', last_done: a ? a.last : '', days_late: a ? a.daysLate || 0 : 0, never: status === 'never' });
     });
     if (!any) return '';
+    var g = Groups ? Groups.group(jobs, { today: v.today, rules: v.rules, occupancy: v.occupancy, daily: function (j) { return info[j.type_key].c.daily; } })
+      : { today: jobs.filter(function (j) { return j.status !== 'ok' && j.status !== 'as_needed'; }).map(function (j) { return { key: j.type_key, daily: info[j.type_key].c.daily, text: info[j.type_key].text }; }), week: [], needed: [], whenNeeded: [] };
+    function row(x) {
+      var k = x.key, c = info[k].c, t = typeOf(v, k), daily = c.daily, text = daily ? '' : (x.text || info[k].text);
+      return '<li class="jt-row" data-jcal-row="' + e(k) + '"' + (daily ? '' : ' data-jcal-apart') + '><span>' + e(c.label)
+        + (text ? ' <span class="mut" data-jcal-due="' + e(k) + '">' + e(text) + '</span>' : '') + '</span>'
+        + (t && needsInput(t) ? '<a class="cb" href="#/compliance/jobCals">Tick each one</a>'
+          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (info[k].part ? 'Mark all done' : 'Done today') + '</button>' : '') + '</li>';
+    }
+    var rows = g.today.filter(function (x) { return x.daily; }).map(row), other = g.today.filter(function (x) { return !x.daily; }).map(row);
+    var more = g.week.length || g.needed.length || g.whenNeeded.length;
+    var rest = (other.length ? '<ul class="jt-list" data-jcal-others>' + other.join('') + '</ul>' : '')
+      + (g.week.length ? '<h4 data-jcal-head="week">This week</h4><ul class="jt-list" data-jcal-week>' + g.week.map(row).join('') + '</ul>' : '')
+      + (g.needed.length ? '<h4 data-jcal-head="needed">Needed now</h4><ul class="jt-list" data-jcal-needed>' + g.needed.map(row).join('') + '</ul>' : '')
+      + (g.whenNeeded.length ? '<details class="jt-when" data-jcal-when><summary>When needed (' + g.whenNeeded.length + ')</summary><ul class="jt-list">' + g.whenNeeded.map(row).join('') + '</ul></details>' : '');
     var all = canSave ? allDoneToday(v) : null;
     var h = '<section class="card" id="roundJobs" data-jobs-today><h3>Jobs today</h3>';
+    var head = more && (rows.length || other.length) ? '<h4 data-jcal-head="today">Today</h4>' : '';
     if (!rows.length) return h + '<p class="jcal-ok" data-jobs-all-done>' + TICK + ' All jobs done today</p>'
-      + (canSave ? '<div data-jcal-all-box><p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>' : '') + '</section>';
+      + (canSave ? '<div data-jcal-all-box><p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>' : '') + (other.length ? head : '') + rest + '</section>';
     if (canSave) h += '<div class="jcal-all" data-jcal-all-box>' + (all && all.jobs.length ? '<button class="btn" type="button" data-jcal-all>' + TICK + '<span>All done today (' + all.jobs.length + ')</span></button>' : '')
       + '<p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>';
-    return h + '<ul class="jt-list">' + rows.join('') + '</ul></section>';
+    return h + head + '<ul class="jt-list">' + rows.join('') + '</ul>' + rest + '</section>';
   }
   function shift(ym, n) { var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + (m < 9 ? '0' : '') + (m + 1); }
 
@@ -342,13 +394,11 @@
     var t = typeOf(v, key); if (!t) return null;
     // happened_at is the real time (8 Dec 2026, live: these rows were saved with a blank happened_at)
     var f = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', how_recorded: 'site_tap', happened_at: v.nowIso || new Date().toISOString() };
-    if (Due.perDogSite(t)) f.dog_ids = Due.subjectsFor(t, v.subjects || v.dogs || [], v.today, { occupancy: v.occupancy, statuses: v.statuses, rules: v.rules, settings: v.settings }).map(function (d) { return d.id; }).join('|');
     if (Due.perDogSite(t)) f.dog_ids = dogsOn(v, t, v.today).map(function (d) { return d.id; }).join('|');
     return f;
   }
 
-  /** "All done today" (3 Dec 2026, the owner: each Done today was its own save; 8 sat in the outbox). Every chosen job not
-      yet done today, as save items for ONE list save: a whole-site job is one add_site (as its Done today button sends);
+  /** "All done today": every chosen daily job (isDaily) not yet done today, as save items for ONE list save: a whole-site job is one add_site (as its Done today button sends);
       a per-dog job is one plain add per dog not yet done today. A job that asks for a note, an item or an amount is left
       out (it keeps its own Done today) and named in skipped. Returns {jobs:[keys], items:[{key, action, fields}], skipped:[labels]}. */
   function needsInput(t) {
@@ -358,6 +408,7 @@
   function allDoneToday(v) {
     var out = { jobs: [], items: [], skipped: [] };
     chosen(v).forEach(function (k) {
+      if (!isDaily(v, k)) return;   // weekly, monthly or as needed: its own Done today, never All done
       var c = month(v, k, v.today.slice(0, 7)); if (!c) return;
       var today = c.cells.filter(function (x) { return x.iso === v.today; })[0];
       if (!today || (today.state !== 'due' && today.state !== 'part')) return;   // done, or no dogs here today
@@ -375,10 +426,10 @@
     return out;
   }
 
-  var CSS = '.jt-list{list-style:none;margin:0;padding:0}.jt-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;flex-wrap:wrap}.jt-row+.jt-row{border-top:1px solid var(--line)}'
+  var CSS = '.jt-list{list-style:none;margin:0;padding:0}#roundJobs>h3{margin-top:0}.jt-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;flex-wrap:wrap;padding:6px 0}.jt-row+.jt-row{border-top:1px solid var(--line)}'
     + '.jcal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}.jcal-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:100%}'
     + '.jcal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.jcal{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card)}'
-    + '@media screen{.jcal-all{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.jcal-all .btn svg{width:18px;height:18px}.jcal-all p{margin:0}}'
+    + '@media screen{.jcal-all{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.jcal-all .btn svg{width:18px;height:18px}.jcal-all p{margin:0;flex:1 1 16em}}'
     + '.jcal-t{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-bottom:6px}.jcal-ok{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:700}'
     + '.jcal-ok svg,.jd svg{width:16px;height:16px}.jdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:10px}.jdh{font-size:10px;color:var(--muted);text-align:center}'
     + '.jd{aspect-ratio:1;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:10px;color:var(--ink)}'
@@ -529,7 +580,7 @@
   function dogIndex(v) {
     var logs = withDoses(v);
     if (DIDX.logs === logs && DIDX.n === logs.length && DIDX.types === v.types) return DIDX.out;
-    var keyOf = {}, label = {}, every = {}, round = {}, group = {}, since = {}, replaced = {}, dogs = {}, any = {}, site = {}, rowOf = {}, tgt = {}, incl = {};
+    var keyOf = {}, label = {}, every = {}, round = {}, group = {}, since = {}, replaced = {}, dogs = {}, any = {}, site = {}, siteNot = {}, rowOf = {}, tgt = {}, incl = {};
     (v.types || []).forEach(function (t) {
       if (!t || !t.id) return;
       var k = Due.canonKey(t.type_key || t.id); if (NOTE_TYPES[k]) return;
@@ -547,7 +598,11 @@
       var inc = Due.includesOn ? Due.includesOn(v.types, rowOf[l.check_type_id], d).map(Due.canonKey).filter(function (x) { return x && x !== k && !NOTE_TYPES[x]; }) : [];
       if (inc.length && SKIP[l.outcome]) inc = [];
       inc.forEach(function (x) { (any[x] = any[x] || {})[d] = 1; });
-      if (inc.length && Due.siteWide(l) && String((rowOf[l.check_type_id] || {}).target || '') === 'none') { inc.forEach(function (x) { (site[x] = site[x] || {})[d] = k; }); return; }
+      if (inc.length && Due.siteWide(l) && String((rowOf[l.check_type_id] || {}).target || '') === 'none') {
+        /* the rooms the covering job leaves out (not_in_areas): one list per site row that day */
+        var never = String((rowOf[l.check_type_id] || {}).not_in_areas || '').split('|').map(function (a) { return a.trim(); }).filter(Boolean);
+        inc.forEach(function (x) { (site[x] = site[x] || {})[d] = k; var n = (siteNot[x] = siteNot[x] || {}); (n[d] = n[d] || []).push(never); });
+        return; }
       var ex = {}, line = { by: Plain.plain(l.taken_by || ''), at: l.happened_at || l.taken_at || '', note: Show.human(l.note) };
       String(l.exceptions || '').split('|').forEach(function (p) {
         var b = String(p).split(':'), id = String(b[0] || '').trim();
@@ -583,7 +638,7 @@
       Object.keys(ex).forEach(function (id) { if (!seen[id]) { seen[id] = 1; mark(id, false); } });
       if (l.subject_id && !seen[l.subject_id]) mark(l.subject_id, true);
     });
-    DIDX = { logs: logs, n: logs.length, types: v.types, out: { dogs: dogs, any: any, site: site, label: label, every: every, round: round, group: group, tgt: tgt, incl: incl } };
+    DIDX = { logs: logs, n: logs.length, types: v.types, out: { dogs: dogs, any: any, site: site, siteNot: siteNot, label: label, every: every, round: round, group: group, tgt: tgt, incl: incl } };
     return DIDX.out;
   }
   function addDays(iso, n) { var t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
@@ -594,11 +649,19 @@
    */
   function dogSlots(ix, v, dogId) {
     var mine = ix.dogs[dogId] || {}, out = {}, away = {}, from = realDay((v.since || {})[dogId]);
+    var stays = (v.occupancy || []).filter(function (r) { return r.subject_id === dogId; }), self = (v.subjects || v.dogs || []).filter(function (x) { return x.id === dogId; })[0];
+    /* covered by a site row that day unless every such row leaves out the room the dog was in */
+    function covered(k, d) {
+      var lists = ((ix.siteNot || {})[k] || {})[d] || [];
+      if (!lists.some(function (n) { return n.length; })) return true;
+      var room = stays.length ? roomOn(stays, d) : String((self && self.area_id) || '');
+      return lists.some(function (n) { return !room || n.indexOf(room) < 0; });
+    }
     Object.keys(mine).forEach(function (k) { out[k] = mine[k]; Object.keys(mine[k].away).forEach(function (d) { away[d] = 1; }); });
     Object.keys(ix.site || {}).forEach(function (k) {
       var s0 = mine[k], s = { days: Object.assign({}, s0 && s0.days), via: Object.assign({}, s0 && s0.via), own: s0 ? s0.own || {} : {}, away: s0 ? s0.away : {}, flag: s0 ? s0.flag : {}, lines: s0 ? s0.lines : {}, notes: s0 ? s0.notes : [], first: s0 ? s0.first : '', last: s0 ? s0.last : '' }, n = 0;
       Object.keys(ix.site[k]).forEach(function (d) {
-        if (away[d] || (from && d < from) || d > v.today) return;
+        if (away[d] || (from && d < from) || d > v.today || !covered(k, d)) return;
         s.days[d] = 1; if (!s.own[d]) s.via[d] = ix.site[k][d]; n++;
         if (!s.first || d < s.first) s.first = d;
         if (d > s.last) s.last = d;
@@ -606,6 +669,14 @@
       if (n || s0) out[k] = s;
     });
     return out;
+  }
+  /** The room of one dog's stays (its occupancy rows) on a day: the latest row moved in by then; '' when it had left. */
+  function roomOn(stays, day) {
+    var best = null, key = '', at = -1;
+    stays.forEach(function (r, i) { var mi = String(r.moved_in || '').slice(0, 10); if (mi && mi > day) return; if (best === null || mi > key || (mi === key && i >= at)) { best = r; key = mi; at = i; } });
+    if (!best) return '';
+    var mo = String(best.moved_out || '').slice(0, 10);
+    return mo && mo < day ? '' : String(best.area_id || '');
   }
   function realDay(x) { x = String(x || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(x) && x > '1970-01-01' ? x : ''; }
   /** A day for one dog and one job: done (this dog was recorded, a concern included), away (marked not here: not a miss),
@@ -705,7 +776,7 @@
         ? '<button type="button" class="' + cls + '" data-dday-day="' + iso + '" title="' + e(label) + '" aria-label="' + e(label + '. Open') + '">' + face + '</button>'
         : '<span class="' + cls + '" title="' + e(label) + '" aria-label="' + e(label) + '" role="img">' + face + '</span>';
     }
-    var hm = function (at) { var t = new Date(at); return isNaN(t) ? '' : t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }); };
+    var hm = function (at) { var t = new Date(at); return isNaN(t) ? '' : t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London' }); };
     var day = openIso && openIso.slice(0, 7) === ym ? (s.lines[openIso] || []) : [];
     return '<div class="jcal dday-cal" data-dday-cal="' + e(dogId) + '" data-dday-key="' + e(key) + '" data-dday-ym="' + e(ym) + '">'
       + '<div class="jcal-t"><b>' + e(ix.label[key] || key) + '</b><span class="jcal-nav">'

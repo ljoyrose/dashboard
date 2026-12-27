@@ -1,5 +1,4 @@
 const { test, expect, buildWorld } = require('../support/test');
-const OWNER = require('../support/owner');
 const { tabClick, tabTo, openView } = require('../support/tabs');
 const { IDS, WANT_BLD, FIX } = require('../support/world');
 const fs = require('fs');
@@ -36,9 +35,8 @@ test.describe('CD Hub: loads', () => {
     await expect(page.locator('#main')).toContainText('Read-only. One sign-in for the whole site.');
     await expect(page.locator('#main')).not.toContainText(/from Drive|live from/i);
     await signIn(page);
-    const stores = await page.evaluate((k) => ({ local: Object.keys(localStorage).sort(), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)), kept: JSON.parse(localStorage.getItem(k)) }), OWNER.STORE_KEY);
-    expect(stores.local).toEqual([stores.key, OWNER.STORE_KEY].sort());
-    expect(stores.kept.values).toEqual({ money: { owner: OWNER.EMAIL } }); // the settings loader keeps only checked values
+    const stores = await page.evaluate(() => ({ local: Object.keys(localStorage), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)) }));
+    expect(stores.local).toEqual([stores.key]);
     expect(stores.session).toBe(0);
     expect(Object.keys(stores.saved).sort()).toEqual(['access_token', 'expires_at', 'scope']); // no refresh token, no secret
     expect(await context.cookies()).toEqual([]);
@@ -73,7 +71,7 @@ test.describe('CD Hub: sign-in and reading the BLD tables (mocked)', () => {
   test('live pill shows live and read-only, without a table count or a folder name', async ({ page }) => {
     await page.goto('cdhub/');
     await signIn(page);
-    await expect(page.locator('#livepill')).toContainText(/^live · read-only · read \d\d:\d\d/);
+    await expect(page.locator('#livepill')).toContainText(/^live · read-only · read \d{1,2}:\d\d [AP]M/);
     const leak = await page.evaluate(() => {
       const p = document.getElementById('livepill');
       const blob = (p.textContent || '') + ' ' + (p.getAttribute('title') || '');
@@ -629,7 +627,7 @@ test.describe('CD Hub house look', () => {
     await expect(page.locator('header button[data-signout]')).toBeHidden();
     await page.locator('#houseLookBtn').click();
     await expect(page.locator('#houseLook')).toBeVisible();
-    await expect(page.locator('#houseLook [data-house-mread]')).toHaveText(/^Read \d\d:\d\d$/);
+    await expect(page.locator('#houseLook [data-house-mread]')).toHaveText(/^Read \d{1,2}:\d\d [AP]M$/);
     await expect(page.locator('#houseLook').getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#houseLook')).toBeHidden();

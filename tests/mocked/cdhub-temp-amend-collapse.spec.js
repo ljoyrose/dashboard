@@ -50,7 +50,7 @@ for (const width of [412, 780]) {
   test(`a saved amend closes the form: the numbers show once, then Saved, what changed and the reason, then Amend (${width}px) @regression`, async ({ page, guard }) => {
     const { sent, r } = await openRound(page, guard, width, saved());
     await amend(r);
-    await expect(r.msg.locator('.tc-hist')).toHaveText(/^Amended: min 15\.9 \u2192 16\.8, max 16\.8 \u2192 19\.3 at \d\d:\d\d \u00b7 Misread the thermometer$/);
+    await expect(r.msg.locator('.tc-hist')).toHaveText(/^Amended: min 15\.9 \u2192 16\.8, max 16\.8 \u2192 19\.3 at \d{1,2}:\d\d [AP]M \u00b7 Misread the thermometer$/);
     await expect(r.msg.locator('[data-saved="good"]')).toHaveText('Saved');
     await expect(r.msg.locator('.tcorr-form, .tc-min, .tc-max, .tc-pick, .tc-why, .tc-send')).toHaveCount(0);
     await expect(r.mn).toHaveValue('16.8');
