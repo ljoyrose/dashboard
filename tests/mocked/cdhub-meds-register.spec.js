@@ -59,7 +59,8 @@ test.describe('Medicines register: the rules', () => {
     expect(R.cell(one, 'product')).toBe('Med C');
     expect(R.cell(one, 'dose')).toBe('1 tablet');
     expect(R.cell(one, 'reason')).toBe('routine');
-    expect(R.cell(one, 'note')).toBe('with food');
+    expect(R.cell(one, 'note')).toBe('');   // a dose's own note is never on the print
+    expect(R.cell(one, 'note', true)).toBe('with food');   // the CSV keeps it
     // Dose is required. A blank name shows the default name passed in. Time, batch, expiry and the vet note are left blank.
     expect(R.cell(one, 'given_by')).toBe('Owner A');
     ['time', 'batch', 'expiry', 'vet'].forEach((k) => expect(R.cell(one, k)).toBe(''));
@@ -345,7 +346,8 @@ test('a dose copied from a staff job prints once whether the job id is in its no
   ];
   const lines = R.build(R.combine(dispense, logs, types, '2026-12-08'), { month: '2026-12', dog });
   expect(lines.map((l) => l.id)).toEqual(['dsp-src', 'dsp-note']);   // each dose once, the dog-card row kept
-  expect(R.cell(lines[0], 'note')).toBe('dose 1 of 4');
+  expect(R.cell(lines[0], 'note')).toBe('');
+  expect(R.cell(lines[0], 'note', true)).toBe('dose 1 of 4');
   expect(R.counts(R.combine(dispense, logs, types, '2026-12-08'))['2026-12']).toBe(2);
   const Due = require('../../cdhub/staff/lib/due.js');
   const plain = { id: 'dsp-own', subject_id: 'sub-test-dog-1', given_on: '2026-12-03', product: 'Sample Drops', note: 'dose 3 of 4', source: 'staff phone' };
@@ -358,7 +360,8 @@ test('a parenthesised authorship suffix is left off the medicines print, the CSV
     { id: 'v', subject_id: 'sub-test-dog-1', given_on: '2026-02-04', product: 'Med C', dose_volume: '1 tablet', given_by: 'visit:lnk-1' }
   ], { month: '2026-02', dog });
   expect(named.given_by).toBe('Sample Person');
-  expect(R.cell(named, 'note')).toBe('with food');
+  expect(R.cell(named, 'note')).toBe('');
+  expect(R.cell(named, 'note', true)).toBe('with food');
   expect(visit.given_by).toBe('Visitor (shared link)');
   const head = { kennel: 'Sample Kennel', month: '2026-02', printed: '2 Dec 2026' };
   const html = R.toHtml(head, [named, visit]);
@@ -408,7 +411,8 @@ test.describe('Medicines register: no internal codes, nothing counted twice', ()
     expect(lines.map((l) => l.id)).toEqual(['dsp-a1', 'dsp-a2', 'clg-20261120-090000-ab12']);   // the copied job row is not repeated
     expect(R.cell(lines[0], 'note')).toBe('');
     expect(R.cell(lines[0], 'source')).toBe('dog card');
-    expect(R.cell(lines[1], 'note')).toBe('with food');
+    expect(R.cell(lines[1], 'note')).toBe('');
+    expect(R.cell(lines[1], 'note', true)).toBe('with food');
     expect(R.cell(lines[1], 'dog')).toBe('Dog not on the current list');
     expect(R.cell(lines[2], 'given_by')).toBe('Visitor (shared link)');
     expect(R.cell(lines[2], 'source')).toBe('staff job');
@@ -482,7 +486,7 @@ test('medicines print, CSV and the dog card leave off an authorship suffix', asy
   await expect(page).toHaveURL(/#\/dogs\/sub-test-dog-1/);
   const dose = page.locator('[data-k="dose"]');
   await expect(dose).toContainText('Sample Person');
-  await expect(dose).toContainText('with food');
+  await expect(dose).not.toContainText('with food');   // a dose's own note stays in the record
   await expect(dose).not.toContainText('written by');
   await expect(dose).not.toContainText('imported by');
 });

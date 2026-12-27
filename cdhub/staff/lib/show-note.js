@@ -2,8 +2,8 @@
  * BLDShowNote - what a person should see of a record's free text (note, reason, source and the like).
  * Screens show what a person typed and nothing else: text a script, import or job wrote (rule wording, where a row came
  * from, record ids, "Added by", "Scheduled by", a name-and-date stamp) stays in the sheet and the CSV and is not shown.
- * human(text) drops system clauses and keeps the rest. human(text, {table, col, how}) also: a dose's source is never
- * shown; a row recorded by an import or in bulk shows no note; a note with any system mark that a person did
+ * human(text) drops system clauses and keeps the rest. human(text, {table, col, how}) also: a dose's note and source
+ * are kept for the app only and never shown; a row recorded by an import or in bulk shows no note; a note with any system mark that a person did
  * not record (how not tapped, typed, scanned, paper or owner_note) is hidden whole.
  */
 (function (root, factory) {
@@ -24,7 +24,7 @@
     /\(\s*[A-Z][a-z]+,? \d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?: \d{4})?[^)]*\)|,\s*[A-Z][a-z]+ \d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?: \d{4})?\s*$/
   ];
   var PERSON = { tapped: 1, typed: 1, scanned: 1, paper: 1, owner_note: 1 };
-  var NEVER = { 'dispense.source': 1 };
+  var NEVER = { 'dispense.note': 1, 'dispense.source': 1 };
   function marked(p) { for (var i = 0; i < MARK.length; i++) if (MARK[i].test(p)) return true; return false; }
 
   var DATE = /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?(?:\s+\d{2,4})?|\d{4}-\d{2}-\d{2})\b/ig;

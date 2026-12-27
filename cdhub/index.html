@@ -1752,7 +1752,7 @@ function build(){
     if(k&&seenDose[k]) return; if(k) seenDose[k]=1;
     (DSP[r.subject_id]=DSP[r.subject_id]||[]).push({on:doseOn(r.given_on||r.given_at),product:r.product,pres:r.presentation,
       dose:r.dose_volume,band:r.weight_band,kg:r.weight_kg_used,basis:r.dosage_basis,route:r.route,
-      reason:r.reason,src:hn(r.source,{table:'dispense',col:'source'}),need:hn(r.ruling_needed),who:String(r.given_by||'').trim(),note:hn(r.note),
+      reason:r.reason,src:hn(r.source,{table:'dispense',col:'source'}),need:hn(r.ruling_needed),who:String(r.given_by||'').trim(),note:hn(r.note,{table:'dispense',col:'note'}),
       id:r.id||'',fix:r.corrects_id||'',batch:r.batch||'',useBy:r.batch_use_by||'',dsp:1}); });
   var medType={}; (T['BLD-check_type.csv']||[]).forEach(function(t){ if(window.BLDMedRows&&BLDMedRows.isMedCheck(t)) medType[t.id]=t; });
   (T['BLD-check_log.csv']||[]).forEach(function(r){
@@ -3146,7 +3146,7 @@ function medDoseHtml(t){
    +(rt?'<span class="pill">'+esc(rt)+'</span>':'')
    +(t.fix?'<span class="pill" data-k="amended">Amended</span>':'')
    +(t.who?'<span class="mut" data-k="given">'+esc(t.who)+'</span>':'')+'</div>'
-  +(function(){ var nt=hn(t.note); return extra||nt?'<div class="mut med-sub">'+extra+(nt?(extra?' · ':'')+esc(nt):'')+'</div>':''; })()
+  +(function(){ var nt=hn(t.note,t.dsp?{table:'dispense',col:'note'}:{}); return extra||nt?'<div class="mut med-sub">'+extra+(nt?(extra?' · ':'')+esc(nt):'')+'</div>':''; })()
   +(t.dsp&&t.id?'<div class="med-acts"><button type="button" class="cb" data-med-act="amend">Amend</button><button type="button" class="cb med-rm" data-med-act="remove">Remove</button><button type="button" class="cb" data-med-act="proof">Add proof</button></div>':'')
  +'</div>';
 }
