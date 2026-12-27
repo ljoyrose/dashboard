@@ -5637,8 +5637,8 @@ async function accessSave(aid,mode,msgEl){
 
 /* gone on `date`: the status in force that day is Collected, Sold or Deceased (latest from_date on or before it), or died by then */
 var GONE={k:'',m:{}};
-/* Presence (BLDPresence): one rule for every working view. The owner's own waiting rows count at once: rows queued for
-   approval (PRES_WAIT, dropped once the read holds the same row, or after PRES_WAIT_DAYS) and rows kept on this device
+/* Presence (BLDPresence): one rule for every working view. Waiting rows sent from this page (acting as owner) count at
+   once: rows queued for approval (PRES_WAIT, dropped once the read holds the same row, or after PRES_WAIT_DAYS) and rows kept on this device
    (the outbox). */
 var PRES_WAIT='cdhub.presence.waiting', PRES_WAIT_DAYS=30, PRES_TABLES={occupancy:1,occupancy_out:1,subject_status:1};
 function presSame(a,b){ return a.subject_id===b.subject_id&&String(a.moved_in||a.from_date||'').slice(0,10)===String(b.moved_in||b.from_date||'').slice(0,10)

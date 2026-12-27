@@ -1,4 +1,4 @@
-// One record per kind of "not here" (tests/fixtures/not-here.js) on the owner page: gone records are left out of the
+// One record per kind of "not here" (tests/fixtures/not-here.js) on the hub page: gone records are left out of the
 // Round, the room lists, the add list, the Dogs list and the counts; the rows stay in the tables for history.
 // Invented records only.
 const { test, expect, HUBS } = require('../fixtures/job34/load');

@@ -115,7 +115,7 @@ test('a queued Off-site closes the list, and the waiting line stays when Areas r
   const note = page.locator('#main [data-room="area-1"] [data-move-note]');
   await expect(note).toHaveText('Sent, waiting for approval');
   await expect(page.locator('#main [data-move-panel]')).toHaveCount(0);                  // no second tap
-  await expect(row(page, 'area-1', 'sub-test-dog-1')).toHaveCount(0);                   // the owner's change shows at once
+  await expect(row(page, 'area-1', 'sub-test-dog-1')).toHaveCount(0);                   // the change shows at once
   await page.evaluate(() => go('areas', false));                                          // a redraw keeps it
   await expect(note).toHaveText('Sent, waiting for approval');
   await page.evaluate(() => go('areas', false));
