@@ -1,1 +1,0 @@
-| 19 Dec 2026 | A Round keep-offer photo that was stored could say the device could not store it, because an older removed photo for the slot had failed (Bugbot, PR 1530) | tests/mocked/cdhub-photo-kept-after-store.spec.js: a Round keep offer photo that was stored says kept, whatever an older removed photo did @regression |

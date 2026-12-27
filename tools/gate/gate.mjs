@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // gate.mjs - App Factory gate checker (E16 rebuild). Node >= 18, no dependencies.
 //
-//   node tools/gate/gate.mjs --card <card.json> --to <transition>   PASS / FAIL / WAITS-LISA per required gate
+//   node tools/gate/gate.mjs --card <card.json> --to <transition>   PASS / FAIL / WAITS-OWNER per required gate
 //   node tools/gate/gate.mjs --list                                 print the unified gate list and open conflicts
 //   node tools/gate/gate.mjs --selftest                             run the built-in control cases
 //   node tools/gate/gate.mjs --dry-run ...                          same output, but always exits 0
 //   optional: --data <gates.json>  --json
 //
-// Exit code: 0 only when every required gate is PASS. Anything else (FAIL, WAITS-LISA, bad input) exits 1.
-// A gate with an OPEN conflict reports WAITS-LISA and is never auto-passed. Only data (a conflict's status) changes that.
+// Exit code: 0 only when every required gate is PASS. Anything else (FAIL, WAITS-OWNER, bad input) exits 1.
+// A gate with an OPEN conflict reports WAITS-OWNER and is never auto-passed. Only data (a conflict's status) changes that.
 // A transition may require a whole gate ("LOCK") or one phase of a phased gate ("LEAK:DESIGN"). A gate with "required": false
 // is not a gate yet and is never evaluated. A verdict outside a gate's set, or in its invalid_verdicts, is FAIL.
 // The card is a JSON file with invented or real card data. Nothing here reads or writes any register.
@@ -70,12 +70,12 @@ function isOpen(id, data) {
   return !!c && c.status === 'OPEN';
 }
 
-// Evaluate one gate for one card. Returns { gate, status: PASS|FAIL|WAITS-LISA, reasons: [] }.
+// Evaluate one gate for one card. Returns { gate, status: PASS|FAIL|WAITS-OWNER, reasons: [] }.
 export function evalGate(gate, entry, data) {
   const out = (status, ...reasons) => ({ gate: gate.id, status, reasons });
   if (gate.phased_error) return out('FAIL', 'requirement names a phased gate without a valid phase');
   const open = openConflictsFor(gate, data);
-  if (open.length) return out('WAITS-LISA', `open conflict ${open.join(', ')} - Lisa must rule before this gate can pass`);
+  if (open.length) return out('WAITS-OWNER', `open conflict ${open.join(', ')} - the owner must rule before this gate can pass`);
   if (!entry || typeof entry !== 'object') return out('FAIL', 'no verdict recorded on the card for this gate');
   const verdict = typeof entry.verdict === 'string' ? entry.verdict.trim() : '';
   if (!verdict) return out('FAIL', 'verdict missing');
@@ -84,7 +84,7 @@ export function evalGate(gate, entry, data) {
   }
   const waits = gate.waits_verdicts && Object.keys(gate.waits_verdicts).find((k) => norm(k) === norm(verdict));
   if (waits && gate.waits_verdicts[waits].some((id) => isOpen(id, data))) {
-    return out('WAITS-LISA', `verdict "${verdict}" is outside the agreed set (conflict ${gate.waits_verdicts[waits].join(', ')})`);
+    return out('WAITS-OWNER', `verdict "${verdict}" is outside the agreed set (conflict ${gate.waits_verdicts[waits].join(', ')})`);
   }
   // SCREEN-style verdicts may carry codes: "FAIL:CODE1,CODE2"
   const base = verdict.split(':')[0].trim();
@@ -97,9 +97,12 @@ export function evalGate(gate, entry, data) {
       return out('FAIL', 'GO WITH CONDITIONS needs a dated entry in the Conditions Register (conditions missing)');
     }
   }
-  if (gate.guard_type === 'Lisa stamp') {
-    const by = norm(entry.stamped_by || '');
-    const allowed = ['lisa', gate.stamp_exception].filter(Boolean);
+  if (gate.guard_type === 'Owner stamp') {
+    // Stored cards may carry an earlier stamper id: read it as its current id (read old, write new).
+    const legacy = (data && data._header && data._header.legacy_stamper_ids) || {};
+    const raw = norm(entry.stamped_by || '');
+    const by = Object.prototype.hasOwnProperty.call(legacy, raw) ? norm(legacy[raw]) : raw;
+    const allowed = ['owner', gate.stamp_exception].filter(Boolean);
     if (!allowed.includes(by)) return out('FAIL', `a ${gate.id} stamp must be given by ${allowed.join(' or ')}, not "${entry.stamped_by ?? 'nobody'}"`);
   }
   return out('PASS', `verdict ${match}`);
@@ -136,7 +139,7 @@ export function evalCard(card, toRaw, data) {
     return { gate: u.id, status: 'PASS', reasons: ['0 outstanding'] };
   });
   const all = [...rows, ...universal];
-  const result = all.some((r) => r.status === 'FAIL') ? 'FAIL' : all.some((r) => r.status === 'WAITS-LISA') ? 'WAITS-LISA' : 'PASS';
+  const result = all.some((r) => r.status === 'FAIL') ? 'FAIL' : all.some((r) => r.status === 'WAITS-OWNER') ? 'WAITS-OWNER' : 'PASS';
   return { transition: t.id, label: t.label, result, rows, universal };
 }
 
@@ -153,14 +156,14 @@ export function formatList(data) {
   const lines = [`${data.gates.length} gates, ${data.transitions.length} transitions, ${data.conflicts.length} conflicts`, ''];
   for (const g of data.gates) {
     const open = openConflictsFor(g, data);
-    lines.push(`${g.id.padEnd(8)} ${g.guard_type.padEnd(11)} ${String(g.transition).slice(0, 28).padEnd(28)} ${g.confidence.padEnd(4)} ${open.length ? 'WAITS-LISA ' + open.join(',') : ''}`.trimEnd());
+    lines.push(`${g.id.padEnd(8)} ${g.guard_type.padEnd(11)} ${String(g.transition).slice(0, 28).padEnd(28)} ${g.confidence.padEnd(4)} ${open.length ? 'WAITS-OWNER ' + open.join(',') : ''}`.trimEnd());
   }
   lines.push('', 'Open conflicts:');
   for (const c of data.conflicts.filter((x) => x.status === 'OPEN')) lines.push(`  ${c.id}  ${c.title}`);
   return lines.join('\n');
 }
 
-// A copy of the data with one synthetic OPEN conflict (CX) holding BASE. Used to keep the WAITS-LISA path tested.
+// A copy of the data with one synthetic OPEN conflict (CX) holding BASE. Used to keep the WAITS-OWNER path tested.
 export function withOpenConflict(data) {
   const d = structuredClone(data);
   d.conflicts.push({ id: 'CX', status: 'OPEN', title: 'synthetic open conflict (test only)', blocks_gates: ['BASE'] });
@@ -173,14 +176,14 @@ export function selftest(data) {
   const good = {
     ck45_pending: 0,
     ck50_open_obligations: 0,
-    gates: { Lock: { verdict: 'GO', stamped_by: 'lisa' } },
+    gates: { Lock: { verdict: 'GO', stamped_by: 'owner' } },
   };
   const cases = [
     ['clean card passes LOCK', () => evalCard(good, '3->4', data).result === 'PASS'],
     ['dirty card (no verdict) FAILS', () => evalCard({ ...good, gates: {} }, '3->4', data).result === 'FAIL'],
     ['wrong stamper FAILS', () => evalCard({ ...good, gates: { Lock: { verdict: 'GO', stamped_by: 'claude' } } }, '3->4', data).result === 'FAIL'],
     ['outstanding CK45 FAILS', () => evalCard({ ...good, ck45_pending: 2 }, '3->4', data).result === 'FAIL'],
-    ['open conflict WAITS, never passes (synthetic conflict on BASE)', () => evalCard({ ...good, gates: { 'Base 2->3': { verdict: 'GO', stamped_by: 'lisa' } } }, '2->3', withOpenConflict(data)).result === 'WAITS-LISA'],
+    ['open conflict WAITS, never passes (synthetic conflict on BASE)', () => evalCard({ ...good, gates: { 'Base 2->3': { verdict: 'GO', stamped_by: 'owner' } } }, '2->3', withOpenConflict(data)).result === 'WAITS-OWNER'],
     ['leak POST FAIL stops 7->8', () => evalCard({ ...good, gates: { Leak_monitor: { verdict: 'CLEAR' }, Leak_post: { verdict: 'FAIL' }, Live: { verdict: 'PASS' } } }, '7->8', data).result === 'FAIL'],
     ['all three leak phases + Live let 7->8 pass', () => evalCard({ ...good, gates: { Leak_monitor: { verdict: 'CLEAR' }, Leak_post: { verdict: 'PASS' }, Live: { verdict: 'PASS' } } }, '7->8', data).result === 'PASS'],
     ['unknown transition is rejected', () => { try { evalCard(good, '9->10', data); return false; } catch (e) { return e.code === 'BAD_TRANSITION'; } }],

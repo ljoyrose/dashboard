@@ -3,7 +3,7 @@
  *   BLDDone.mark(el, {outcome, at, who, extra, note})  a tick line on the card: "Done 14:32 · Sam" (or "Concern noted", "Not done noted"),
  *                                                 and the card's main button greys (it still works, for a second time that day)
  *   BLDDone.saving(el)                            straight after the tap: "Saving..." and the button is off until the reply
- *   BLDDone.turn(n)                               "Waiting, n ahead" while other saves on this phone go first, then "Saving..."
+ *   BLDDone.turn(n)                               "Waiting, n ahead" while other saves on this device go first, then "Saving..."
  *   BLDDone.wait(el, text)                        sent but not received yet (no signal): a clock, never a tick
  *   BLDDone.fail(el, text)                        a red line; the button stays as it was
  *   BLDDone.clear(el)
@@ -25,9 +25,9 @@
   function hhmm(at) {
     var d = at ? new Date(at) : new Date();
     if (isNaN(d.getTime())) return '';
-    return new Intl.DateTimeFormat('en-GB', { timeZone: ((typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London'), hour: '2-digit', minute: '2-digit' }).format(d);
+    return new Intl.DateTimeFormat('en-US', { timeZone: ((typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London'), hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
   }
-  /** "Done 14:32 · Sam" */
+  /** "Done 2:32 PM · Sam" */
   function text(s) {
     s = s || {};
     return [(WORD[s.outcome] || 'Done') + ' ' + hhmm(s.at), Plain.plain(s.who), Plain.plain(s.extra)].filter(function (x) { return x && String(x).trim(); }).join(' · ');

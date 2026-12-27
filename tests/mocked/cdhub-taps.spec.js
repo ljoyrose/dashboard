@@ -1,7 +1,7 @@
 // CD Hub: small controls that used to do nothing when tapped (found by the click-crawl, 13 Nov 2026).
 // Invented sample rows only. Nothing is saved anywhere.
 const { test, expect } = require('../support/test');
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 
 const signIn = async (page) => {
   await page.goto('cdhub/');
@@ -131,6 +131,7 @@ test.describe('CD Hub: every small control answers a tap', () => {
 test('Compliance: the "choose a rule" list shows the pale grey fill and the thin grey line on hover', async ({ page }) => {
   await signIn(page);
   await open(page, 'compliance');
+  await compOpen(page, 'compAdd');
   const list = page.locator('#brKey');
   await expect(list).toBeVisible({ timeout: 15000 });
   const grey = await page.evaluate(() => { const p = document.createElement('i'); p.style.cssText = 'position:absolute;left:-99px;background:var(--hov);color:var(--hov-line)'; document.getElementById('main').appendChild(p); const c = [getComputedStyle(p).backgroundColor, getComputedStyle(p).color]; p.remove(); return c; });

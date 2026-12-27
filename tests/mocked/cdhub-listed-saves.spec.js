@@ -47,7 +47,7 @@ function runSave(page, which) {
   return page.evaluate(async (which) => {
     const btn = document.createElement('button');
     document.body.appendChild(btn);
-    if (which === 'chip') await saveChip('sub-test-dog-1', 'sub-test-dog-1', '123456789012345', btn);
+    if (which === 'chip') await saveChip('sub-test-dog-1', 'sub-test-dog-1', '900000000000345', btn);
     else await saveArea('sub-test-dog-1', 'sub-test-dog-1', 'area-1', btn);
     return { text: btn.textContent, disabled: btn.disabled };
   }, which);
@@ -72,19 +72,19 @@ test('saveChip and saveArea write the folder file and refuse when it is missing 
 
   const chipMark = guard.world.calls.length;
   const chip = await runSave(page, 'chip');
-  expect(chip.text).toMatch(/^Saved \d\d:\d\d$/); expect(chip.disabled).toBe(true);
+  expect(chip.text).toMatch(/^Saved \d{1,2}:\d\d [AP]M$/); expect(chip.disabled).toBe(true);
   expect(writes).toHaveLength(1);
   expect(writes[0].kind).toBe('sheet');
   expect(writes[0].url).toContain('/spreadsheets/bld-chip-live/values/A1:append');
   expect(writes[0].url).not.toContain('SENTINEL');
-  expect(JSON.parse(writes[0].body).values).toEqual([['mc-test-dog-1', 'sub-test-dog-1', '123456789012345', 'App, Microchips']]);
+  expect(JSON.parse(writes[0].body).values).toEqual([['mc-test-dog-1', 'sub-test-dog-1', '900000000000345', 'App, Microchips']]);
   const chipReads = guard.world.calls.slice(chipMark).filter((c) => c.path.indexOf('/files/bld-chip-live') === 0);
   expect(chipReads.some((c) => c.path === '/files/bld-chip-live/export')).toBe(true);
   expect(chipReads.some((c) => /alt=media/.test(c.url))).toBe(false);
 
   const areaMark = guard.world.calls.length;
   const area = await runSave(page, 'area');
-  expect(area.text).toMatch(/^Saved \d\d:\d\d$/); expect(area.disabled).toBe(true);
+  expect(area.text).toMatch(/^Saved \d{1,2}:\d\d [AP]M$/); expect(area.disabled).toBe(true);
   expect(writes).toHaveLength(2);
   expect(writes[1].kind).toBe('sheet');
   expect(writes[1].url).toContain('/spreadsheets/' + occ.id + '/values/A1:append');
@@ -99,7 +99,7 @@ test('saveChip and saveArea write the folder file and refuse when it is missing 
     window._driveFiles = window._driveFiles.filter((f) => f.name !== 'BLD-microchip.csv' && f.name !== 'BLD-occupancy.csv');
     const chipBtn = document.createElement('button');
     const areaBtn = document.createElement('button');
-    await saveChip('sub-test-dog-1', 'sub-test-dog-1', '123456789012345', chipBtn);
+    await saveChip('sub-test-dog-1', 'sub-test-dog-1', '900000000000345', chipBtn);
     await saveArea('sub-test-dog-1', 'sub-test-dog-1', 'area-9', areaBtn);
     return {
       chip: chipBtn.textContent,
@@ -155,7 +155,7 @@ test('a csv occupancy file is updated at the id the folder listed', async ({ pag
   await plantSentinels(page);
   const mark = guard.world.calls.length;
   const area = await runSave(page, 'area');
-  expect(area.text).toMatch(/^Saved \d\d:\d\d$/); expect(area.disabled).toBe(true);
+  expect(area.text).toMatch(/^Saved \d{1,2}:\d\d [AP]M$/); expect(area.disabled).toBe(true);
   expect(writes).toHaveLength(1);
   expect(writes[0].kind).toBe('upload');
   expect(writes[0].url).toContain('/files/' + encodeURIComponent(occ.id) + '?uploadType=multipart');
