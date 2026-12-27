@@ -343,6 +343,20 @@
           entry.confirm_unusual = 'yes';   // the day was picked on purpose, so an older day is not a slip
           if (noteFor) { noteFor = null; delete entry.note_for_id; }   // a note on today's done row does not belong to an earlier day
         }
+        if (!paper && !entry.note_for_id && !entry.time_given && BLDDue.timesPerDay) {   // a job done n times a day: this press is the next part, never a repeat of the last
+          var times = BLDDue.timesPerDay(rules, t.type_key, today, null);
+          if (times > 1) {
+            var mine = todays(t.type_key).filter(function (l) {
+              return l.outcome !== 'note' && l.outcome !== 'not_done' && ['subject_id', 'area_id', 'litter_id'].every(function (k) { return String(l[k] || '') === String(entry[k] || ''); });
+            });
+            var used = {};
+            mine.forEach(function (l) { var m = /^part:([a-z0-9_]{1,40})$/i.exec(String(l.time_given || '')); if (m) used[m[1].toLowerCase()] = 1; });
+            var named = dayParts(t.type_key, today).map(function (x) { return String(x.code).toLowerCase(); }), codes = [];
+            if (named.length >= times) codes = named.slice(0, times); else for (var ci = 1; ci <= times; ci++) codes.push(String(ci));
+            var next = codes.filter(function (x) { return !used[x]; })[0] || String(mine.length + 1);
+            entry.time_given = 'part:' + next;
+          }
+        }
         var check = Object.assign({}, entry);
         delete check.confirm_unusual;
         if (t.target === 'none') delete check.area_id;

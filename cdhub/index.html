@@ -727,6 +727,8 @@ details.dj-grp>summary{list-style:none;cursor:pointer;min-height:48px;padding:8p
 details.dj-grp>summary::-webkit-details-marker{display:none}
 details.dj-grp>summary::after{content:"\203A";margin-left:auto;color:var(--muted)}
 details.dj-grp[open]>summary::after{transform:rotate(90deg)}
+.dj-glab{font-size:var(--fs-small);margin-right:6px}details.dj-rpart{margin:6px 0}details.dj-rpart[open] .dj-tg-show,details.dj-rpart:not([open]) .dj-tg-hide{display:none}.dj-tg{color:var(--muted);font-size:var(--fs-small)}
+@media print{.dj-tg{display:none!important}}
 .dj-gname{font-weight:600}.dj-pill{width:auto;white-space:nowrap}.dj-ny{white-space:normal;height:auto;min-height:24px}.pill.dj-okp{border-color:var(--ljr-5-text)}
 .dj-body{border-top:1px solid var(--press);padding:4px 12px 8px;display:flex;flex-direction:column;min-width:0}
 .dj-row{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--press);min-width:0}
@@ -2042,13 +2044,26 @@ function isISODate(v){
 function isISOStamp(v){ return /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v); }
 /* year-month (2023-03) is ISO 8601 too: batch use-by dates are month-only in any trade (the owner 18 Nov 2026, "resolve"). Never given a day here. */
 function isISOMonth(v){ return /^\d{4}-(0[1-9]|1[0-2])$/.test(v); }
+/* A batch use-by as year-month (YYYY-MM) from YYYY-MM, MM/YYYY or MM/YY; '' for anything else. */
+function useByMonth(v){ var s=String(v||'').trim(), m;
+ if(isISOMonth(s)) return s;
+ m=/^(0?[1-9]|1[0-2])\/(\d{4}|\d{2})$/.exec(s);
+ return m?(m[2].length===2?'20'+m[2]:m[2])+'-'+('0'+m[1]).slice(-2):''; }
+/* A use-by for the screen: month and year when it is month-only, else the long date. */
+function useByWords(v){ var ym=useByMonth(v); return ym?BLDDates.month(+ym.slice(5))+' '+ym.slice(0,4):dmyShort(v); }
 
+/* Parent columns: a parent with no dog row is an outside parent, not a broken join. */
+var REF_PARENT={dam_id:1,sire_id:1,dam_subject_id:1,sire_subject_id:1};
+/* Person columns may hold a role word instead of a person id (rows written from the script editor). */
+var REF_PERSON={person_id:1,staff_id:1}, REF_ROLE_WORD=/^(owner|admin|staff|vet|guest|inspector)$/i;
+/* A Drive file id, as a document_id may hold one directly. */
+var DRIVE_ID_RE=/^[A-Za-z0-9_-]{25,}$/;
 var REFMAP={subject_id:'BLD-subject.csv',dam_subject_id:'BLD-subject.csv',sire_subject_id:'BLD-subject.csv',
  dam_id:'BLD-subject.csv',sire_id:'BLD-subject.csv',birth_litter_id:'BLD-litter.csv',litter_id:'BLD-litter.csv',
  area_id:'BLD-area.csv',coat_colour_id:'BLD-coat_colour.csv',coat_pattern_id:'BLD-coat_pattern.csv',
  nose_pigment_id:'BLD-nose_pigment.csv',
 
- person_id:'BLD-person.csv',client_id:'BLD-person.csv',document_id:'BLD-document.csv',
+ person_id:'BLD-person.csv',client_id:'BLD-person.csv',document_id:'BLD-files.csv',
  media_id:'BLD-media.csv',staff_id:'BLD-person.csv',sop_version_id:'BLD-sop_version.csv',
  supplier_id:'BLD-supplier.csv',prescription_id:'BLD-prescription.csv'};
 function refAudit(){
@@ -2058,12 +2073,12 @@ function refAudit(){
   if(idsOf[f]||absent[f]) return;
   var rows=T[f];
   if(!rows||!rows.length){ absent[f]=1; return; }
-  var s={}; rows.forEach(function(r){ if(r.id) s[r.id]=1; }); idsOf[f]=s; });
+  var s={}; rows.forEach(function(r){ if(r.id) s[r.id]=1; if(r.drive_file_id) s[r.drive_file_id]=1; }); idsOf[f]=s; });
  /* Joins A: a record of an archived dog resolves (it is history, not an error); counted separately */
  /* Any table's "<name>-Archive.csv" (dogs, litters, 17 Nov 2026) holds history: a record pointing there resolves. */
  var arch={}; Object.keys(idsOf).forEach(function(f){ var a=f.replace(/\.csv$/,'-Archive.csv'), s=arch[f]={};
   (T[a]||[]).forEach(function(r){ if(r.id&&!idsOf[f][r.id]) s[r.id]=1; }); });
- var archived=0;
+ var archived=0, outside=0;
  var seen={};
  Object.keys(T||{}).forEach(function(f){
   var rows=T[f]; if(!rows||!rows.length) return;
@@ -2071,7 +2086,7 @@ function refAudit(){
    var tgt=REFMAP[c]; if(!tgt) return;
 
    if(absent[tgt]){
-    var used=0; for(var z=0;z<rows.length;z++){ if((rows[z][c]||'').trim()) used++; }
+    var used=0; for(var z=0;z<rows.length;z++){ var u=(rows[z][c]||'').trim(); if(u&&!(c==='document_id'&&DRIVE_ID_RE.test(u))&&!(REF_PERSON[c]&&REF_ROLE_WORD.test(u))) used++; }
     if(used){ var kk=f.replace(/^BLD-|\.csv$/g,'')+'.'+c;
       if(!seen[kk]){ seen[kk]=1; n+=used;
         bad.push(kk+' \u2192 '+tgt.replace(/^BLD-|\.csv$/g,'')+' TABLE DOES NOT EXIST ('+used+' rows point at nothing)'); } }
@@ -2079,14 +2094,18 @@ function refAudit(){
    var miss=0, eg='';
    for(var i=0;i<rows.length;i++){
     var v=(rows[i][c]||'').trim(); if(!v) continue;
+    if(REF_PERSON[c]&&REF_ROLE_WORD.test(v)) continue;
     checked++;
-    if(!idsOf[tgt][v]){ if(arch[tgt]&&arch[tgt][v]){ archived++; continue; } miss++; n++; if(!eg) eg=v; }
+    if(!idsOf[tgt][v]){ if(arch[tgt]&&arch[tgt][v]){ archived++; continue; }
+     if(REF_PARENT[c]){ outside++; continue; }
+     if(c==='document_id'&&DRIVE_ID_RE.test(v)) continue;
+     miss++; n++; if(!eg) eg=v; }
    }
    if(miss){ var k=f.replace(/^BLD-|\.csv$/g,'')+'.'+c;
      if(!seen[k]){ seen[k]=1; bad.push(ruleWord(k)+' ('+miss+', e.g. '+eg+')'); } }
   });
  });
- return {bad:bad,n:n,checked:checked,archived:archived};
+ return {bad:bad,n:n,checked:checked,archived:archived,outside:outside};
 }
 
 /* a rule's key in plain words for the line (4 Dec 2026: no internal keys on screen): sample.declaration -> Sample declaration */
@@ -2151,7 +2170,7 @@ function dateAudit(){
    var offenders=0, sample='';
    for(var i=0;i<rows.length;i++){
     var v=(rows[i][c]||'').trim(); if(!v) continue;
-    if(!isISODate(v) && !isISOStamp(v) && !isISOMonth(v)){ offenders++; if(!sample) sample=v; }
+    if(!isISODate(v) && !isISOStamp(v) && !isISOMonth(v) && !(c==='batch_use_by'&&useByMonth(v))){ offenders++; if(!sample) sample=v; }
    }
    if(offenders) bad.push(f.replace(/^BLD-|\.csv$/g,'')+'.'+c+' ('+offenders+', e.g. '+sample+')');
   });
@@ -2369,7 +2388,7 @@ function checks(){
  var rc=refAudit();
  out.push({k:'joins',ok:!rc.bad.length,
    msg:rc.bad.length? plural(rc.n,'reference')+(rc.n===1?' does':' do')+' not resolve: '+rc.bad.slice(0,5).join(', ')+(rc.bad.length>5?' \u2026':'')
-     :plural(rc.checked,'reference')+' checked, all resolve'+(rc.archived?' ('+rc.archived+' point at archived records, kept as history)':'')});
+     :plural(rc.checked,'reference')+' checked, all resolve'+(rc.archived?' ('+rc.archived+' point at archived records, kept as history)':'')+(rc.outside?' ('+plural(rc.outside,'parent')+' not listed)':'')});
  var dc=dateAudit();
  out.push({k:'dates',ok:!dc.bad.length,
    msg:dc.bad.length? plural(dc.bad.length,'date column')+(dc.bad.length===1?' is':' are')+' not written as year-month-day (2026-03-02) or year-month (2026-03): '+dc.bad.slice(0,6).join(', ')+(dc.bad.length>6?' \u2026':'')
@@ -3139,7 +3158,7 @@ function medMonthName(iso){ var m=/^(\d{4})-(\d{2})/.exec(iso||''); return m?['J
 function medName(t){ return medUnnamed(t.product,t.need)?'Not named':(t.product||'Not named'); }
 function medDoseHtml(t){
  var nm=medName(t), rt=capFirst(t.route), sub=[t.dose,rt].filter(Boolean).map(esc).join(' · ');   /* rows hold oral or Oral: shown Oral */
- var extra=(t.batch?'batch '+esc(t.batch):'')+(t.useBy?(t.batch?' · ':'')+'use by '+esc(dmyShort(t.useBy)):'');
+ var extra=(t.batch?'batch '+esc(t.batch):'')+(t.useBy?(t.batch?' · ':'')+'use by '+esc(useByWords(t.useBy)):'');
  return '<div class="med-dose" data-k="dose" data-id="'+esc(t.id||'')+'" data-q="'+esc((nm+' '+(t.batch||'')+' '+(t.note||'')).toLowerCase())+'" data-p="'+esc(nm.toLowerCase())+'">'
   +'<div class="dcs-row"><span class="mut">'+esc(dmy(t.on))+'</span><b>'+esc(nm)+'</b>'+(sub?'<span class="mut">'+sub+'</span>':'')
    +(rt?'<span class="pill">'+esc(rt)+'</span>':'')
@@ -3215,7 +3234,7 @@ function medChangeForm(row,dogId,t,kind){
    +'<p class="mut">The dose stays on the record, marked removed with the reason. Nothing is deleted.</p><button type="submit">Remove dose</button>'
   :'<div class="dcs-row"><label>Date<input type="date" name="on" value="'+esc(t.on)+'" max="'+todayLondon()+'"></label><label style="flex:2">Product<input type="text" name="product" value="'+esc(t.product||'')+'" required></label></div>'
    +'<div class="dcs-row"><label>Dose<input type="text" name="dose" value="'+esc(t.dose||'')+'" required></label><label>Route<input type="text" name="route" value="'+esc(t.route||'')+'"></label></div>'
-   +'<div class="dcs-row"><label>Batch<input type="text" name="batch" value="'+esc(t.batch||'')+'"></label><label>Use by<input type="date" name="use_by" value="'+esc(t.useBy||'')+'"></label></div>'
+   +'<div class="dcs-row"><label>Batch<input type="text" name="batch" value="'+esc(t.batch||'')+'"></label><label>Use by<input type="'+(useByMonth(t.useBy)?'month':'date')+'" name="use_by" value="'+esc(useByMonth(t.useBy)||t.useBy||'')+'"></label></div>'
    +'<label>Why amend it (optional)<input type="text" name="why" placeholder="e.g. wrong dose typed"></label>'
    +'<p class="mut">Saves a new row; the old one is kept on the record.</p><button type="submit">Save amendment</button>';
  f.addEventListener('submit',function(e){ e.preventDefault(); saveMedChange(f,dogId,t,kind); });
@@ -7189,13 +7208,14 @@ async function sinkSend(body){
 /* A LIST SAVE HOLDS THE SCRIPT: while sinkSendMany has a list on its way the outbox does not send; it goes once the lists end */
 var sinkManyLive=0, sinkManyWait=[];
 function sinkManyIdle(){ return sinkManyLive?new Promise(function(r){ sinkManyWait.push(r); }):Promise.resolve(); }
-function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|'), h=5381, h2=52711;
+function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|')+(f.time_given?'|'+f.time_given:''), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
  return 'jd'+String(day||'').replace(/-/g,'')+'-'+(h>>>0).toString(36)+(h2>>>0).toString(36); }
 /** The check_log rows a saved job tap adds to this page: one per dog for a site tap without a session, else one.
     r is its answer (ok, or DUPLICATE: already in the records); at is the time to show when the answer has none. */
 function jcalRows(b,r,at){ var res=(r&&r.ok&&r.result)||{}, f=(b&&b.fields)||{}, when=res.at||at||new Date().toISOString(), who=res.who||'', out=[];
- var row=function(id,dog){ var x={id:id,check_type_id:f.check_type_id,subject_id:dog,outcome:f.outcome,how_recorded:f.how_recorded||'site_tap',taken_at:when,taken_by:who}; if(f.area_id) x.area_id=f.area_id; return x; };
+ var row=function(id,dog){ var x={id:id,check_type_id:f.check_type_id,subject_id:dog,outcome:f.outcome,how_recorded:f.how_recorded||'site_tap',taken_at:when,taken_by:who}; if(f.area_id) x.area_id=f.area_id; if(f.time_given) x.time_given=f.time_given; return x; };
+ if(r&&r.ok===false&&r.code==='DUPLICATE'&&r.duplicate_of){ var have=(T['BLD-check_log.csv']||[]).some(function(x){ return x.id===r.duplicate_of; }); if(have) return []; if(b.action!=='add_site'||!f.dog_ids) return [row(r.duplicate_of,f.subject_id||'')]; }   /* a repeat is the row already there: never a second one on this page */
  if(b.action==='add_site'){ var ids=f.dog_ids?f.dog_ids.split('|'):[''];
   if(res.session){ var s0=row(res.id||'',''); s0.covered_ids=res.covered_ids||f.dog_ids||''; s0.exceptions=f.exceptions||''; out.push(s0); }
   else ids.forEach(function(d,k){ out.push(row((res.ids&&res.ids[k])||((res.id||'jcal')+'-'+k),d)); }); }
@@ -7207,7 +7227,7 @@ function jcalDelivered(item,j){ var b=item&&item.body; if(!b||b.table!=='check_l
  if(!(j&&(j.ok||j.code==='DUPLICATE'))) return;
  var rows=T['BLD-check_log.csv']=T['BLD-check_log.csv']||[], add=jcalRows(b,j,f.happened_at||item.at), day=String(add[0]&&add[0].taken_at||'').slice(0,10);
  var real=!!(j.ok&&j.result&&(j.result.id||(j.result.ids&&j.result.ids.length)));   /* the script's own ids: only those rows; none: one per job, dog and day */
- var have=function(x){ return rows.some(function(r){ return real?r.id===x.id:(r.check_type_id===x.check_type_id&&(r.subject_id||'')===(x.subject_id||'')&&(r.covered_ids||'')===(x.covered_ids||'')&&String(r.taken_at||'').slice(0,10)===day); }); };
+ var have=function(x){ return rows.some(function(r){ return real?r.id===x.id:(r.check_type_id===x.check_type_id&&(r.subject_id||'')===(x.subject_id||'')&&(r.covered_ids||'')===(x.covered_ids||'')&&(r.time_given||'')===(x.time_given||'')&&String(r.taken_at||'').slice(0,10)===day); }); };
  add=add.filter(function(x){ return !have(x); }); if(!add.length) return;
  if(j.ok&&j.result&&j.result.status==='queued') add.forEach(function(x){ x._queued=1; });
  Array.prototype.push.apply(rows,add); try{ jobsRedraw(); }catch(e){} }
@@ -7229,7 +7249,7 @@ async function sinkSendMany(bodies,onPart){
  sinkManyLive++;
  /* one item's answer from its list's answer; settled (left the box) or kept */
  var answer=function(b,i,j,x){ var rid=b.request_id;
-  var a=j&&j.ok?(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields}):(j||{ok:false,code:'NETWORK'});
+  var a=j&&j.ok?(!x?{ok:false,code:'NETWORK'}:x.ok?{ok:true,result:x.result}:{ok:false,code:x.code,message:x.message,fields:x.fields,duplicate_of:x.duplicate_of}):(j||{ok:false,code:'NETWORK'});
   a=hubAnswer(rid,a,b); hubUnsure(rid,a);
   if(sinkNoteOff(b,a)){ return sinkHeldAnswer(b,held[i]&&hubHold(rid)); }
   var settled=hubSettle(rid,a,auth);

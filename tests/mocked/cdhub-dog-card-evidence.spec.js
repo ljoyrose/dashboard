@@ -36,6 +36,11 @@ async function card(page, id) {
   await page.evaluate((d) => go('dogs/' + d), id);
   const c = page.locator('#rows article.dc[data-dog="' + id + '"]');
   await expect(c).toBeVisible();
+  const rep = c.locator('details.dj-rep');   // repeating jobs start closed; opened here to reach their rows
+  if (await rep.count() && !(await rep.evaluate((d) => d.open))) {
+    await rep.locator(':scope > summary').click();
+    await expect(rep).toHaveAttribute('open', '');
+  }
   return c;
 }
 const flat = (sent) => sent.flatMap((b) => (b.action === 'add_many' ? b.items : [b]));

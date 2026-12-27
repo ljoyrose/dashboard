@@ -128,15 +128,37 @@
     logs.forEach(function (l) {
       if (!ids[l.check_type_id] || replaced[l.id] || SKIP[l.outcome] || String(l.how_recorded || '') === 'owner_note') return;
       var d = Due.londonDate(l.happened_at || l.taken_at); if (!d) return;
-      var x = out[d] = out[d] || { dogs: {}, dogN: {}, n: 0, lines: [] };
-      var skip = {};
-      function hit(id) { id = String(id || '').trim(); if (!id || skip[id]) return; x.dogs[id] = 1; x.dogN[id] = (x.dogN[id] || 0) + 1; }
+      var x = out[d] = out[d] || { dogs: {}, dogN: {}, n: 0, lines: [], parts: {}, dogParts: {} };
+      var skip = {}, part = partOf(l);
+      function hit(id) { id = String(id || '').trim(); if (!id || skip[id]) return; x.dogs[id] = 1; x.dogN[id] = (x.dogN[id] || 0) + 1; if (part) (x.dogParts[id] = x.dogParts[id] || {})[part] = 1; }
       String(l.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) skip[id] = 1; });
       String(l.covered_ids || '').split('|').forEach(hit);
       if (l.subject_id) hit(l.subject_id);
+      if (part) x.parts[part] = 1;
       x.n++; x.lines.push({ id: l.id || '', by: Plain.plain(l.taken_by || ''), at: l.happened_at || l.taken_at || '', note: Show.human(l.note) });
     });
     return out;
+  }
+
+  /** The part of the day a row is for (time_given part:<code>), or ''. */
+  function partOf(l) { var m = /^part:([a-z0-9_]{1,40})$/i.exec(String((l && l.time_given) || '').trim()); return m ? m[1].toLowerCase() : ''; }
+  /** The n part codes of a job done n times a day: the parts of the day (job.day_part.<code>.at, in .sort order) when
+      there are n or more, else 1..n. */
+  function partCodes(v, key, iso, n) {
+    var codes = {}, rules = v.rules || [];
+    rules.forEach(function (r) { var m = /^job\.day_part\.([a-z0-9_]{1,40})\.at$/i.exec(String(r.rule_key || '')); if (m) codes[m[1].toLowerCase()] = 1; });
+    var val = function (k) { return String(Due.ruleValue(rules, k + '.' + key, iso) || Due.ruleValue(rules, k, iso) || '').trim(); };
+    var named = Object.keys(codes).filter(function (c) { return /^\d{1,2}:\d{2}$/.test(val('job.day_part.' + c + '.at')); }).map(function (c) {
+      return { c: c, sort: parseFloat(val('job.day_part.' + c + '.sort')) };
+    }).sort(function (a, b) { return ((isNaN(a.sort) ? 1e9 : a.sort) - (isNaN(b.sort) ? 1e9 : b.sort)) || a.c.localeCompare(b.c); }).map(function (x) { return x.c; });
+    if (named.length >= n) return named.slice(0, n);
+    var out = []; for (var i = 1; i <= n; i++) out.push(String(i));
+    return out;
+  }
+  /** The parts still to do: n minus the rows already there, skipping the parts already given. */
+  function partsLeft(codes, have, done) {
+    var left = codes.length - done; if (left <= 0) return [];
+    return codes.filter(function (c) { return !have[c]; }).slice(0, left);
   }
 
   /** The day the daily run starts. A gap of more than 60 days means the earlier entries did not start it
@@ -227,9 +249,9 @@
       mine.forEach(function (s) { allow[s.id] = 1; });
       if (x) {
         if (!perDog) got = x.n;
-        else Object.keys(x.dogs).forEach(function (id) { if (allow[id]) got++; });
+        else Object.keys(x.dogs).forEach(function (id) { if (allow[id] && x.dogN[id] >= times) got++; });
       }
-      var full = perDog ? (want > 0 && got >= want) : got >= 1;
+      var full = want > 0 && got >= want;   // a job done n times a day is done at n rows (per dog: n rows each)
       var noneHere = perDog && v.occupancy && want === 0;
       var state = iso > v.today ? 'future' : noneHere ? ((!first || iso < first) ? 'before' : 'done') : full ? 'done' : (got || (perDog && times > 1 && x && x.n)) ? 'part' : iso === v.today ? 'due' : (!first || iso < first) ? 'before' : 'missed';
       if (!daily && (state === 'due' || state === 'missed')) state = 'off';   // not daily: a day with no record is not a miss
@@ -408,12 +430,25 @@
     var t = typeOf(v, key); if (!t) return null;
     // happened_at is the real time (8 Dec 2026, live: these rows were saved with a blank happened_at)
     var f = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', how_recorded: 'site_tap', happened_at: v.nowIso || new Date().toISOString() };
-    if (Due.perDogSite(t)) f.dog_ids = dogsOn(v, t, v.today).map(function (d) { return d.id; }).join('|');
+    var times = Due.timesPerDay(v.rules || [], key, v.today, dayScope(v, t, v.today)), x = days(v, key)[v.today] || { n: 0, parts: {}, dogN: {}, dogParts: {} };
+    if (Due.perDogSite(t)) {
+      var dogs = dogsOn(v, t, v.today);
+      if (times > 1) {   // the next part some dog still needs, for the dogs that need it
+        var codes = partCodes(v, key, v.today, times), next = '';
+        codes.some(function (c) { next = dogs.some(function (d) { return (x.dogN[d.id] || 0) < times && !((x.dogParts[d.id] || {})[c]); }) ? c : ''; return !!next; });
+        if (next) { f.time_given = 'part:' + next; dogs = dogs.filter(function (d) { return (x.dogN[d.id] || 0) < times && !((x.dogParts[d.id] || {})[next]); }); }
+      }
+      f.dog_ids = dogs.map(function (d) { return d.id; }).join('|');
+    } else if (times > 1) {
+      var left = partsLeft(partCodes(v, key, v.today, times), x.parts, x.n);
+      if (left.length) f.time_given = 'part:' + left[0];
+    }
     return f;
   }
 
   /** "All done today": every chosen daily job (isDaily) not yet done today, as save items for ONE list save: a whole-site job is one add_site (as its Done today button sends);
-      a per-dog job is one plain add per dog not yet done today. A job that asks for a note, an item or an amount is left
+      a per-dog job is one plain add per dog not yet done today. A job done n times a day (job.times_per_day) sends one row for each
+      part still to do, each with its own time_given part:<code>, so the parts are never repeats of each other. A job that asks for a note, an item or an amount is left
       out (it keeps its own Done today) and named in skipped. Returns {jobs:[keys], items:[{key, action, fields}], skipped:[labels]}. */
   function needsInput(t) {
     var yes = function (x) { return /^(true|yes|1)$/i.test(String(x == null ? '' : x).trim()); };
@@ -429,12 +464,19 @@
       var t = typeOf(v, k); if (!t) return;
       if (needsInput(t)) { out.skipped.push(c.label); return; }
       var f = doneFields(v, k); if (!f) return;
+      var times = Due.timesPerDay(v.rules || [], k, v.today, dayScope(v, t, v.today)), codes = times > 1 ? partCodes(v, k, v.today, times) : [''];
+      var x = days(v, k)[v.today] || { n: 0, dogs: {}, dogN: {}, parts: {}, dogParts: {} }, n0 = out.items.length;
+      var base = function (part) { var o = { check_type_id: f.check_type_id, outcome: f.outcome, how_recorded: f.how_recorded, happened_at: f.happened_at }; if (part) o.time_given = 'part:' + part; return o; };
       if (Due.perDogSite(t)) {
-        var got = (days(v, k)[v.today] || { dogs: {} }).dogs;
-        var left = dogsOn(v, t, v.today).filter(function (d) { return !got[d.id]; });
-        if (!left.length) return;
-        left.forEach(function (d) { out.items.push({ key: k, action: 'add', fields: { check_type_id: f.check_type_id, outcome: f.outcome, how_recorded: f.how_recorded, happened_at: f.happened_at, subject_id: d.id } }); });
-      } else out.items.push({ key: k, action: 'add_site', fields: f });
+        dogsOn(v, t, v.today).forEach(function (d) {
+          var left = times > 1 ? partsLeft(codes, x.dogParts[d.id] || {}, x.dogN[d.id] || 0) : (x.dogs[d.id] ? [] : ['']);
+          left.forEach(function (p) { out.items.push({ key: k, action: 'add', fields: Object.assign(base(p), { subject_id: d.id }) }); });
+        });
+      } else {
+        var site = times > 1 ? partsLeft(codes, x.parts, x.n) : [''];
+        site.forEach(function (p) { var o = JSON.parse(JSON.stringify(f)); delete o.time_given; if (p) o.time_given = 'part:' + p; out.items.push({ key: k, action: 'add_site', fields: o }); });
+      }
+      if (out.items.length === n0) return;
       out.jobs.push(k);
     });
     return out;
@@ -496,7 +538,7 @@
 
   /** Checks every row: [{line, iso, key, label, outcome, note, ok, why}]. Nothing is saved here. */
   function parseImport(v, text) {
-    var types = siteTypes(v), byName = {}, doneMemo = {};
+    var types = siteTypes(v), byName = {}, doneMemo = {}, dayMemo = {};
     // a day already fully done (every dog, or the one line) is skipped; a part-done day can still be imported.
     // One month calendar per job and month, not one per row (29 Nov 2026: a file of several months rebuilt it every row)
     var fullyDone = function (key, iso) {
@@ -506,6 +548,7 @@
     };
     Object.keys(types).forEach(function (k) { byName[k.toLowerCase()] = k; byName[String(types[k].label || '').toLowerCase()] = k; });
     var rows = csvRows(text), out = [], seen = {};
+    var timesOn = function (key, iso) { var t = types[key]; return t && !Due.perDogSite(t) ? Due.timesPerDay(v.rules || [], key, iso, dayScope(v, t, iso)) : 1; };
     // The heading row (date, job, ...) may sit under a title line: Numbers puts the table name above it ("daily-records",
     // "Csv"; the owner 22 Nov 2026). Everything above the heading row is left out; no heading row = every row is data.
     for (var h = 0; h < Math.min(rows.length, 5); h++) {
@@ -519,6 +562,14 @@
       else if (iso > v.today) x.why = 'a future date';
       else if (!key) x.why = 'job not found: use its name as on the calendar';
       else if (!oc) x.why = 'outcome not understood (done, concern or not done)';
+      else if (timesOn(key, iso) > 1) {
+        /* a whole-site job done n times a day: up to n rows a day, each the next part still to do (time_given part:<code>) */
+        var n = timesOn(key, iso), d = (dayMemo[key] = dayMemo[key] || days(v, key))[iso] || { n: 0, parts: {} }, used = seen[key + '|' + iso] || [], have = {};
+        Object.keys(d.parts || {}).concat(used).forEach(function (p) { have[p] = 1; });
+        var codes = partCodes(v, key, iso, n), left = partsLeft(codes, have, (d.n || 0) + used.length);
+        if (!left.length) x.why = used.length ? 'repeated in this file' : 'already recorded';
+        else { x.ok = true; x.part = left[0]; x.partAt = codes.length - 1 - codes.indexOf(left[0]); seen[key + '|' + iso] = used.concat([left[0]]); }
+      }
       else if (seen[key + '|' + iso]) x.why = 'repeated in this file';
       else if (oc === 'ok' && fullyDone(key, iso)) x.why = 'already recorded';
       else { x.ok = true; seen[key + '|' + iso] = 1; }
@@ -537,7 +588,10 @@
   /** What one imported row sends: a whole-site record for that day, marked import; a per-dog job lists its dogs. */
   function importFields(v, x) {
     var t = siteTypes(v)[x.key]; if (!t) return null;
-    var f = { check_type_id: t.id, outcome: x.outcome, how_recorded: 'import', happened_at: noonOrNow(v, x.iso) };
+    var at = noonOrNow(v, x.iso);
+    if (x.part && x.partAt) at = new Date(Date.parse(at) - x.partAt * 60000).toISOString().replace('.000Z', 'Z');   // each part its own time, the last at noon (or now), never later
+    var f = { check_type_id: t.id, outcome: x.outcome, how_recorded: 'import', happened_at: at };
+    if (x.part) f.time_given = 'part:' + x.part;
     if (x.note) f.note = x.note;
     if (x.old) f.confirm_unusual = 'yes';
     if (Due.perDogSite(t)) f.dog_ids = dogsOn(v, t, x.iso).map(function (d) { return d.id; }).join('|');
