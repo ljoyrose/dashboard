@@ -389,7 +389,7 @@ function sinkRead_(req) {
   });
   step('filter');
   var res = {
-    table: key, fields: fields, rows: rows, count: rows.length, truncated: truncated, role: who.role, name: who.who,   // the caller's own role and name (Welcome line, buttons); never anyone else's
+    table: key, fields: fields, rows: rows, count: rows.length, truncated: truncated, role: who.role, name: who.who, who_id: who.id || '',   // the caller's own role, name and code id (Welcome line, buttons, own rows); never anyone else's
     scope: sc.kind === 'all' ? 'all rows' : sc.kind === 'prefix' ? 'the ' + sc.prefixes.join('*, ') + '* rows' : sc.kind === 'exact' ? 'the ' + sc.values.join(', ') + ' rows' : sc.kind === 'self' ? 'your own rows' : (sc.kind === 'own' ? 'your own rows from the last ' + sc.days + ' days' : 'rows from the last ' + sc.days + ' days'),
     as_of: londonIso_(now)
   };

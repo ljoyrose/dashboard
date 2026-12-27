@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A second picture chosen before the reading saved joined the reading too: two evidence photos for one reading | "@regression a second picture before the reading is saved replaces the one waiting: one photo, one link" (tests/mocked/cdhub-round-photo-auto-keep.spec.js) |

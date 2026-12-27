@@ -20,7 +20,8 @@ const CTX = {
     subject: lookup([]), litter: lookup([]), check_log_item: lookup([])
   }
 };
-const fill = (key, lines) => E.template(S, key).text + lines.join('\r\n') + '\r\n';
+// the plain template (no example row), so the line numbers below stay the spreadsheet's; the example row has its own test
+const fill = (key, lines) => E.template(S, key).base + lines.join('\r\n') + '\r\n';
 
 test('every table in the specs is classified on purpose; the import list is pinned', () => {
   const all = [].concat(E.CLASS.IMPORT, E.CLASS.IMPORT_PENDING, E.CLASS.HOLD, E.CLASS.NEVER);
@@ -48,7 +49,10 @@ test('every importable table has a template: rule line, then headings', () => {
   for (const key of E.kinds(S)) {
     const t = E.template(S, key);
     const rows = E.csvRows(t.text);
-    assert.equal(rows.length, 2, key);
+    // the download has one EXAMPLE row; the plain base has none
+    assert.equal(rows.length, 3, key);
+    assert.match(rows[2][0], /^EXAMPLE\b/, key);
+    assert.equal(E.csvRows(t.base).length, 2, key);
     assert.match(rows[0][0], new RegExp('^' + key + ': one row per record'));
     assert.deepEqual(rows[1], E.headings(S.tables[key]), key);
     assert.ok(!rows[1].includes('corrects_id') && !rows[1].includes('id') && !rows[1].includes('tenant_id'), key);
@@ -310,6 +314,28 @@ test('sales export reads back with 0 to save', () => {
   assert.deepEqual(E.counts(back), { ready: 0, have: 1, blank: 0, bad: 0, held: 0 });
 });
 
+
+// data_check and bb_check need no check_type row in the save script; the import check agrees.
+test('@regression import: a built-in check kind (data_check, bb_check) is accepted with no check_type row; any other unknown id is still not found', () => {
+  const p = E.check(S, 'check_log', fill('check_log', [
+    rowOf('check_log', { check_type_id: 'data_check', item: 'microchip', outcome: 'not_needed', happened_at: '2026-12-01' }),
+    rowOf('check_log', { check_type_id: 'bb_check', item: 'scc-a1b2c3d4', outcome: 'ok', happened_at: '2026-12-01' }),
+    rowOf('check_log', { check_type_id: 'other_check', outcome: 'ok', happened_at: '2026-12-01' })
+  ]), CTX);
+  assert.deepEqual(p.rows.map((r) => r.state === 'bad' ? 'bad' : 'ok'), ['ok', 'ok', 'bad']);
+  assert.equal(p.rows[0].fields.check_type_id, 'data_check');
+  assert.match(p.rows[2].why, /not found/);
+});
+
+// The check_type name column, with the id blank, is the usual way to fill a check_log template.
+test('@regression import: a built-in check kind named in the check_type column (id blank) is accepted as its id', () => {
+  const p = E.check(S, 'check_log', fill('check_log', [
+    rowOf('check_log', { check_type: 'bb_check', item: 'hips', outcome: 'not_needed', happened_at: '2026-12-01' }),
+    rowOf('check_log', { check_type: 'no_such_check', outcome: 'ok', happened_at: '2026-12-01' })
+  ]), CTX);
+  assert.deepEqual(p.rows.map((r) => r.state === 'bad' ? 'bad' : 'ok'), ['ok', 'bad']);
+  assert.equal(p.rows[0].fields.check_type_id, 'bb_check');
+});
 
 test('a time on today never goes ahead of now: a day alone before noon goes at now; a full time still to come is a problem @regression', () => {
   // live 19 Dec 2026: rows dated today, imported at 11:04, went at 12:00 and were refused "That time is in the future."

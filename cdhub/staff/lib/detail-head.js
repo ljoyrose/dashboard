@@ -35,7 +35,7 @@
 
   var CSS = '@media screen{.dhead{display:flex;align-items:center;gap:12px;margin:0 0 var(--house-head-gap,16px);min-width:0}'
     + '.dhead-back{flex:none;min-height:44px}'
-    + '.dhead-pic{flex:none;width:48px;height:48px;border-radius:var(--radius);overflow:hidden;background:var(--hov);border:1px solid var(--line);box-sizing:border-box;display:grid;place-items:center}'
+    + '.dhead-pic{flex:none;width:48px;height:48px;border-radius:var(--radius);overflow:hidden;background:var(--hov-grey);border:1px solid var(--line);box-sizing:border-box;display:grid;place-items:center}'
     + '.dhead-pic img{width:100%;height:100%;object-fit:cover;display:block}'
     + '.dhead-t{min-width:0;flex:1 1 auto}'
     + 'h3.dhead-name,.dhead-name{margin:0;font-size:var(--fs-head);font-weight:600;line-height:1.3;overflow-wrap:anywhere}'

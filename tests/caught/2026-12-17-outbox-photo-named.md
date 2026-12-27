@@ -1,1 +1,0 @@
-| 17 Dec 2026 | The outbox line said 1 photo waiting with no room, time or day, and no way to it or out of it | tests/mocked/cdhub-outbox-photos.spec.js: each waiting photo is named by room, morning or evening and day; Open goes to that room on the Round; Remove keeps it aside and Undo brings it back @regression @live |

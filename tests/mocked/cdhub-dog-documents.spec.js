@@ -1,4 +1,4 @@
-// CD Hub dog card Documents (the owner 17 Nov 2026): files linked from the dog show under More, labelled by BLD-doc_type rows,
+// CD Hub dog card Documents: files linked from the dog show under More, labelled by BLD-doc_type rows,
 // newest first, each opening in Drive. Photos stay in the gallery. Invented rows only. Dates as "2 Mar 2026".
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 
@@ -7,14 +7,14 @@ const ID = (n) => '1FAKEDOCFILEIDFORTESTS0000000000' + n;
 const SUBJECT = csv('id,tenant_id,name,sex,dob,kind,neuter_status,size_band', ['sub-x1,t,Pretend Dam One,Female,2021-01-01,Breeding Female,entire,']);
 const STATUS = csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active']);
 const FILES = csv('id,tenant_id,kind,drive_file_id,url,mime,name,size_bytes,taken_on,sha256,source,set_by,set_on', [
-  `fil-1,t,upload,${ID('a')},,application/pdf,pedigree.pdf,1,2024-05-01,,Pretend,lisa,2026-11-17`,
-  `fil-2,t,upload,${ID('b')},,application/pdf,hips.pdf,1,2026-02-10,,Pretend,lisa,2026-11-17`,
-  `fil-3,t,photo,${ID('c')},,image/jpeg,dog.jpg,1,,,Pretend,lisa,2026-11-17`,
+  `fil-1,t,upload,${ID('a')},,application/pdf,pedigree.pdf,1,2024-05-01,,Pretend,staff-a,2026-11-17`,
+  `fil-2,t,upload,${ID('b')},,application/pdf,hips.pdf,1,2026-02-10,,Pretend,staff-a,2026-11-17`,
+  `fil-3,t,photo,${ID('c')},,image/jpeg,dog.jpg,1,,,Pretend,staff-a,2026-11-17`,
 ]);
 const LINKS = csv('id,tenant_id,from_table,from_id,role,to_table,to_id,from_date,to_date,source,set_by,set_on', [
-  'lnk-1,t,subjects,sub-x1,pedigree,files,fil-1,2026-01-01,,Pretend,lisa,2026-11-17',
-  'lnk-2,t,subjects,sub-x1,ofa-hips,files,fil-2,2026-01-01,,Pretend,lisa,2026-11-17',
-  'lnk-3,t,subjects,sub-x1,gallery,files,fil-3,2026-01-01,,Pretend,lisa,2026-11-17',
+  'lnk-1,t,subjects,sub-x1,pedigree,files,fil-1,2026-01-01,,Pretend,staff-a,2026-11-17',
+  'lnk-2,t,subjects,sub-x1,ofa-hips,files,fil-2,2026-01-01,,Pretend,staff-a,2026-11-17',
+  'lnk-3,t,subjects,sub-x1,gallery,files,fil-3,2026-01-01,,Pretend,staff-a,2026-11-17',
 ]);
 const RULE_ON = csv('id,tenant_id,rule_key,value,effective_from,effective_to', ['brl-1,t,link_kind.document,Document,2026-01-01,']);
 const DOCTYPE = csv('id,tenant_id,code,label,owner_kind', ['dt-1,t,pedigree,Pedigree,subject', 'dt-2,t,ofa-hips,OFA Hips certificate,subject']);
@@ -48,7 +48,7 @@ test.describe('CD Hub dog card documents', () => {
     await expect(docs.locator('a[data-doc="gallery"]')).toHaveCount(0);
   });
 
-  // the owner 29 Nov 2026: "take image as well as upload ... for all items needing verification": a pedigree or a health
+  // a pedigree or a health
   // certificate could only be read here, never added.
   test('a document can be added on the dog card: choose the type, then Take photo or Choose photo or PDF; it joins the dog with the type as its role @regression @live', async ({ page, guard }) => {
     const w = guard.world;
@@ -84,7 +84,7 @@ test.describe('CD Hub dog card documents', () => {
     expect(sent[1].fields).toMatchObject({ from_table: 'subjects', from_id: 'sub-x1', role: 'document', source: 'doc_type:ofa-hips', to_table: 'files', to_id: 'fil-new' });
   });
 
-  // the owner 29 Nov 2026: who may add and which files come from Settings rows, never fixed in code; any number of
+  // who may add and which files come from Settings rows, never fixed in code; any number of
   // documents per type; an iPhone HEIC must save even where the browser cannot draw it.
   test('adding documents follows the Settings rows: file types and size, who may add; a HEIC is kept as it is; two of the same type both save @regression', async ({ page, guard }) => {
     const w = guard.world;
@@ -127,7 +127,7 @@ test.describe('CD Hub dog card documents', () => {
     expect(sent.filter((b) => b.action === 'link_add').map((b) => [b.fields.role, b.fields.source])).toEqual([['document', 'doc_type:pedigree'], ['document', 'doc_type:pedigree']]);
   });
 
-  // the owner 29 Nov 2026 (06:24): Word and Excel files are allowed in file.types; Choose file takes them as they are
+  // Word and Excel files are allowed in file.types; Choose file takes them as they are
   test('a Word document allowed in Settings is chosen and kept as it is; the camera stays photos only', async ({ page, guard }) => {
     const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     const w = guard.world;
@@ -178,7 +178,7 @@ test.describe('CD Hub dog card documents', () => {
     const w = guard.world;
     put(w, 'BLD-subject.csv', SUBJECT); put(w, 'BLD-subject_status.csv', STATUS);
     put(w, 'BLD-files.csv', FILES); put(w, 'BLD-doc_type.csv', DOCTYPE);
-    put(w, 'BLD-links.csv', LINKS + 'lnk-9,t,subjects,sub-x1,document,files,fil-1,2026-01-01,,doc_type:ofa-hips,lisa,2026-11-29\r\n');
+    put(w, 'BLD-links.csv', LINKS + 'lnk-9,t,subjects,sub-x1,document,files,fil-1,2026-01-01,,doc_type:ofa-hips,staff-a,2026-11-29\r\n');
     await HUBS.cdhub.open(page, guard);
     await page.evaluate(() => go('dogs/sub-x1'));
     const card = page.locator('#rows article.dc');

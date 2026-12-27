@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A health check already in the records said Saved and dropped its photo | "health check: already in the records links the photo only to the record the script names" (tests/mocked/owner-health-photos.spec.js) |

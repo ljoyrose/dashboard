@@ -1,1 +1,0 @@
-| 19 Dec 2026 | house-lines failed about 1 in 4 on CD Hub: the fold code re-made a.house-open between finding it and reading it, so the after-hover read came from a removed element (all blank) and looked like a hover fault | "hover check: a read from a control removed mid-read is not used; a fresh one of its kind is read" (tests/mocked/hover-read.spec.js) |

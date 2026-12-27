@@ -1,1 +1,0 @@
-| 14 Dec 2026 | Main "Needs you" said "Nails ears teeth: 3 dogs late" without saying which dogs, and took two selects (Compliance, then the job) to find them | "a late job line names exactly the N dogs or rooms its count says" (tests/mocked/cdhub-home-late-jobs.spec.js) |

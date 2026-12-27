@@ -1,1 +1,0 @@
-| 17 Dec 2026 | A staff photo waiting on the device had no way out of the outbox | tests/mocked/staff-temperature-keep-photo.spec.js: a waiting photo: Remove keeps it aside and sends nothing; Undo puts it back and it is sent @regression |

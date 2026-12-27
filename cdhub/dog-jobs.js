@@ -7,9 +7,9 @@
  * Reads and draws only: saving stays with the hub (data-ddue-done, data-dday-key). No names in here.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./staff/lib/due.js'));
-  else root.BLDDogJobs = factory(root.BLDDue);
-}(typeof self !== 'undefined' ? self : this, function (Due) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./staff/lib/due.js'), require('./due-groups.js'));
+  else root.BLDDogJobs = factory(root.BLDDue, root.BLDDueGroups);
+}(typeof self !== 'undefined' ? self : this, function (Due, Groups) {
   'use strict';
   var DAILY_GROUP = 'Daily checks', OTHER_GROUP = 'Other jobs';
   var NOTES = { dognote: 1, litternote: 1 };
@@ -73,6 +73,7 @@
         asksItem: yes(t.asks_item), itemLabel: t.item_label || '', asksAmount: yes(t.asks_amount), unit: t.amount_unit || '', asksNote: yes(t.note_required), noteLabel: t.note_label || '',
         hasDays: !!lastAsn[k] };
       r.text = asn ? 'as needed · ' + (r.last ? 'last ' + day(r.last, today) : 'none recorded')
+        : Groups ? Groups.words(j, today) + (j.status === 'ok' && r.includes.length ? ' · covers ' + r.includes.join(', ') : '')
         : j.status === 'late' ? Due.lateText(j, today)
         : j.status === 'today' ? 'Due today'
         : j.status === 'never' ? 'Never recorded'
