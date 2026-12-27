@@ -3,7 +3,7 @@
  *   Switches: Rota (duty_assignment) and Leave (leave) on or off, Set up when their lists are missing (save script rota_switch).
  *   Managers: a tick list of staff from the code list; Save writes one rule row rota.managers = person:<id>|... (table save).
  *   Year start: leave.year_start as MM-DD (table save).
- *   Hours left: one leave.allowance_hours.person.<id> rule row per person (table save).
+ *   Allowance: one leave.allowance_hours.person.<id> rule row per person, in hours (table save).
  *   Share rota: the read rules staff and managers need (save script rota_share).
  * A save script without rota_switch / rota_share shows "Not available yet." for those parts; the rule rows still save.
  */
@@ -86,7 +86,7 @@ var BLDRotaSettings = (function () {
   function hoursHtml(v) {
     var list = people(v);
     if (!list.length) return '';
-    return '<h4>Hours left</h4><div data-rs-hours>' + list.map(function (p) {
+    return '<h4>Allowance</h4><div data-rs-hours>' + list.map(function (p) {
       var h = rule(v, 'leave.allowance_hours.person.' + p.id);
       return '<label class="rs-hours">' + v.esc(p.name) + ' <input class="inp" type="number" min="0" step="0.25" inputmode="decimal" data-rs-person="' + v.esc(p.id) + '" value="' + v.esc(h) + '"></label>';
     }).join('') + '</div><p><button type="button" class="btn" data-rs-save="hours">Save</button> ' + msg('hours') + '</p>';

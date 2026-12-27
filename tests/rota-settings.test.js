@@ -36,6 +36,7 @@ test('the panel ticks the current managers and fills hours left and the year sta
   const html = RS.body(view());
   assert.match(html, /value="sc-aaa111" checked/);
   assert.doesNotMatch(html, /value="sc-bbb222" checked/);
+  assert.match(html, /<h4>Allowance<\/h4>/);
   assert.match(html, /data-rs-person="sc-bbb222" value="27"/);
   assert.match(html, /<option value="04" selected>Apr<\/option>/);
   assert.match(html, /<option value="01" selected>1<\/option>/);
