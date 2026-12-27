@@ -495,12 +495,14 @@
     });
   }
   function listOf(x) { return String(x || '').split('|').map(function (y) { return y.trim(); }).filter(Boolean); }
+  function notRoom(x) { return /^(fields?|corridors?)$/.test(String(x || '').toLowerCase().replace(/[\s_-]+/g, '')); }
   /** The rooms a room job is done in today: in use (not retired), taking dogs, not marked empty (room.empty), in its own rooms. */
   function roomsToday(v, t) {
     var only = roomsOf(v, t), never = listOf(t.not_in_areas), iso = /^iso(lation)?_/.test(String(t.type_key || ''));
     return (v.areas || []).filter(function (a) {
       if (!a || !a.id || a.retired || a.noDogs || a.empty) return false;
       if ((only.length || iso) && only.indexOf(a.id) < 0) return false;
+      if (!only.length && [a.kind, a.use, a.grouping].some(notRoom)) return false;   // a field or corridor only when the job lists it
       return never.indexOf(a.id) < 0;
     });
   }

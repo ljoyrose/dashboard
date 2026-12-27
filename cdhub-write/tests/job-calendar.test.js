@@ -534,3 +534,16 @@ test('Pups on: the litter puppies on site count for the all-dogs exercise job, a
   assert.deepEqual(ids([]), ['d1']);
   assert.deepEqual(ids([{ rule_key: 'job.count_pups.exercise_all', value: 'on', effective_from: '2026-11-01' }]), ['d1', 'pup-1', 'pup-2', 'pup-3', 'pup-4']);
 });
+
+test('daily room clean: every room in use, day pens and a playroom too; never a field, a corridor, a site area out of use, a retired or an empty room @regression', () => {
+  const ty = [{ id: 'ct-rc', type_key: 'daily_clean', label: 'Room clean', target: 'area', every_days: '1', active: 'true', effective_from: '2026-01-01' }];
+  const areas = [
+    { id: 'area-pen', code: 'P1' }, { id: 'area-day', code: 'P2' }, { id: 'area-play', code: 'P3', use: 'playroom' },
+    { id: 'area-fld', code: 'F1', use: 'Fields' }, { id: 'area-cor', code: 'C1', noDogs: true }, { id: 'area-site', code: 'S1', retired: true },
+    { id: 'area-old', code: 'ZZ_1', retired: true }, { id: 'area-iso', code: 'I1', use: 'isolation', empty: true }
+  ];
+  const plan = C.allDoneToday({ today: '2026-11-17', types: ty, dogs: [], logs: [], rules: [], areas, litters: [], esc: String });
+  assert.equal(plan.items.map((x) => x.fields.area_id).join(','), 'area-pen,area-day,area-play', 'no dog placed anywhere: still due in each room in use');
+  const listed = C.allDoneToday({ today: '2026-11-17', types: [Object.assign({}, ty[0], { only_in_areas: 'area-fld' })], dogs: [], logs: [], rules: [], areas, litters: [], esc: String });
+  assert.equal(listed.items.map((x) => x.fields.area_id).join(','), 'area-fld', 'a field the job lists');
+});
