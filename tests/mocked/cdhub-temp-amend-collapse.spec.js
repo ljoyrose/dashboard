@@ -28,13 +28,14 @@ async function openRound(page, guard, width, answer) {
   const r = {
     mn: page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`),
     mx: page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`),
-    msg: page.locator(`.tmsg[data-area="${area}"][data-slot="pm"]`)
+    msg: page.locator(`.tmsg[data-area="${area}"][data-slot="pm"]`),
+    am: page.locator(`.tamend[data-area="${area}"][data-slot="pm"]`)
   };
   await r.mn.fill('15.9'); await r.mn.blur();
   await r.mx.fill('16.8'); await r.mx.blur();
-  await expect(r.msg).toContainText('Saved');
+  await expect(r.msg.locator('[data-saved="good"]')).toBeVisible();
   await page.evaluate(() => go('round', false));   // the Round drawn again, as when it is opened later: every saved line offers Amend
-  await r.msg.getByRole('button', { name: 'Amend' }).click();
+  await r.am.getByRole('button', { name: 'Amend' }).click();
   await expect(r.msg.locator('.tc-min')).toBeVisible();
   return { sent, r };
 }
@@ -57,7 +58,7 @@ for (const width of [412, 780]) {
     await expect(r.mx).toHaveValue('19.3');
     const shown = await page.locator(`input:visible`).evaluateAll((els) => els.filter((e) => e.value === '19.3').length);
     expect(shown, '19.3 shows once, in the reading box').toBe(1);
-    await expect(r.msg.getByRole('button', { name: 'Amend' })).toBeVisible();
+    await expect(r.am.getByRole('button', { name: 'Amend' })).toBeVisible();
     expect(sent.filter((b) => b.action === 'correct')).toHaveLength(1);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(over, 'no sideways scroll').toBeLessThanOrEqual(0);
@@ -82,8 +83,9 @@ test('Cancel closes the amend form, sends nothing, and puts the saved line and A
   const before = sent.length;
   await r.msg.getByRole('button', { name: 'Cancel' }).click();
   await expect(r.msg.locator('.tcorr-form')).toHaveCount(0);
-  await expect(r.msg).toContainText(/saved/i);
-  await expect(r.msg.getByRole('button', { name: 'Amend' })).toBeVisible();
+  await expect(r.msg.locator('[data-saved="good"]')).toBeVisible();
+  await expect(r.msg.locator('.sv-line')).toHaveText(/^\d{1,2}:\d\d [AP]M$/);
+  await expect(r.am.getByRole('button', { name: 'Amend' })).toBeVisible();
   expect(sent.length, 'nothing sent').toBe(before);
   await expect(r.mn).toHaveValue('15.9');
   await expect(r.mx).toHaveValue('16.8');
@@ -95,7 +97,7 @@ test('the save script\'s photo_note shows under what changed; with none, no line
   const a = await openRound(page, guard, 412, (route, b) => (n++ ? saved() : saved({ photo_note: note }))(route, b));
   await amend(a.r);
   await expect(a.r.msg.locator('.tc-pnote')).toHaveText(note);
-  await a.r.msg.getByRole('button', { name: 'Amend' }).click();
+  await a.r.am.getByRole('button', { name: 'Amend' }).click();
   await a.r.msg.locator('.tc-max').fill('19.4');
   await a.r.msg.getByRole('button', { name: 'Send amendment' }).click();
   await expect(a.r.msg.locator('.tc-hist')).toBeVisible();
@@ -107,13 +109,24 @@ for (const width of [780, 1000, 1440]) {
     const { r } = await openRound(page, guard, width, saved());
     await r.msg.getByRole('button', { name: 'Cancel' }).click();
     await page.evaluate(() => { T['BLD-breeding_rule.csv'] = [{ id: 'r-1', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' }]; go('round', false); });
-    const amend = r.msg.getByRole('button', { name: 'Amend' });
-    const photo = page.locator(`.tphoto[data-area="${await r.mn.getAttribute('data-area')}"][data-slot="pm"] .btn`);
+    const area = await r.mn.getAttribute('data-area');
+    const amend = r.am.getByRole('button', { name: 'Amend' });
+    const photo = page.locator(`.tphoto[data-area="${area}"][data-slot="pm"] .btn`);
     await expect(amend).toBeVisible(); await expect(photo).toBeVisible();
-    const a = await amend.boundingBox(), p = await photo.boundingBox(), m = await r.msg.boundingBox(), line = await r.msg.evaluate((el) => el.parentNode.getBoundingClientRect().right);
-    expect(p.x - (m.x + m.width), 'photo right after the line\'s message column').toBeLessThanOrEqual(24);
+    const a = await amend.boundingBox(), p = await photo.boundingBox(), line = await r.am.evaluate((el) => el.parentNode.getBoundingClientRect().right);
+    expect(p.x - (a.x + a.width), 'photo right after Amend').toBeLessThanOrEqual(24);
+    expect(p.x, 'photo after Amend, not before it').toBeGreaterThanOrEqual(a.x + a.width);
     expect(line - (p.x + p.width), 'not at the far edge').toBeGreaterThan(8);
-    expect(Math.abs(p.y - a.y), 'same row').toBeLessThanOrEqual(24);
+    expect(Math.abs(p.y - a.y), 'Amend and the photo button share one baseline').toBeLessThanOrEqual(2);
+    // nothing in the row moves when a reading saves: the am slot of the same row, before and after its save
+    const cells = ['.tmin', '.tmax', '.tamend', '.tphoto'].map((c) => page.locator(`${c}[data-area="${area}"][data-slot="am"]`));
+    const boxes = async () => Promise.all(cells.map((c) => c.boundingBox()));
+    const before = await boxes();
+    await cells[0].fill('15.9'); await cells[0].blur();
+    await cells[1].fill('16.8'); await cells[1].blur();
+    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"] [data-saved="good"]`)).toBeVisible();
+    await expect(page.locator(`.tamend[data-area="${area}"][data-slot="am"]`).getByRole('button', { name: 'Amend' })).toBeVisible();
+    expect(await boxes(), 'min, max, Amend and photo stay put after the save').toEqual(before);
   });
 }
 

@@ -77,7 +77,7 @@ test('@regression the photo status never says saved before link_add has answered
   await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
   await expect(ctl).toContainText('Photo saving\u2026');
   await expect(ctl).not.toContainText(/saved/);
-  await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`)).toContainText(/saved/i);   // the reading itself is saved
+  await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"] [data-saved="good"]`)).toBeVisible();   // the reading itself is saved
   release();
   await expect(ctl).toContainText('\u2713 Photo saved');
 });
@@ -122,7 +122,7 @@ test('@regression Remove photo ends the link the day before it was kept, and Und
   await ov.getByRole('button', { name: 'Remove photo' }).click();
   await expect(ov.locator('[data-pe-msg]')).toContainText('Photo removed from the reading.');
   expect(sent.find((b) => b.action === 'link_end').fields).toMatchObject({ to_date: '2026-11-10', reason: 'Photo removed from the reading' });
-  await expect(ctl).toContainText('Add photo');
+  await expect(ctl.locator('.rphoto')).toHaveAccessibleName('Add photo');
   await ov.getByRole('button', { name: 'Undo' }).click();
   await expect(ov.locator('[data-pe-msg]')).toContainText('\u2713 Photo put back.');
   expect(sent.filter((b) => b.action === 'link_add').pop().fields).toMatchObject({ from_id: 'ar-1', role: 'evidence', to_id: 'fil-1', from_date: '2026-11-11' });
@@ -138,7 +138,7 @@ test('@regression an Undo answered DUPLICATE says Not put back, never saved', as
   await ov.getByRole('button', { name: 'Remove photo' }).click();
   await ov.getByRole('button', { name: 'Undo' }).click();
   await expect(ov.locator('[data-pe-msg]')).toContainText('Not put back: That link is already there.');
-  await expect(ctl).toContainText('Add photo');
+  await expect(ctl.locator('.rphoto')).toHaveAccessibleName('Add photo');
 });
 
 // Bugbot on #1501: a second picture chosen before the reading saved joined the reading too (two evidence photos for one

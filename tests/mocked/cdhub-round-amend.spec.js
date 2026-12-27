@@ -27,16 +27,17 @@ async function openRound(page, guard, width, signedIn = true) {
   const row = (slot) => ({
     mn: page.locator(`.tmin[data-area="${area}"][data-slot="${slot}"]`),
     mx: page.locator(`.tmax[data-area="${area}"][data-slot="${slot}"]`),
-    msg: page.locator(`.tmsg[data-area="${area}"][data-slot="${slot}"]`)
+    msg: page.locator(`.tmsg[data-area="${area}"][data-slot="${slot}"]`),
+    am: page.locator(`.tamend[data-area="${area}"][data-slot="${slot}"]`)
   });
   return { sent, area, row };
 }
 async function saveAndOpenAmend(r, min, max) {
   await r.mn.fill(min); await r.mn.blur();
   await r.mx.fill(max); await r.mx.blur();
-  await expect(r.msg).toContainText('Saved');
+  await expect(r.msg.locator('[data-saved="good"]')).toBeVisible();
   await r.mx.fill('19.0'); await r.mx.blur();   // typing over a saved box: the owner is offered Amend
-  await r.msg.getByRole('button', { name: 'Amend' }).click();
+  await r.am.getByRole('button', { name: 'Amend' }).click();
 }
 
 for (const width of [360, 412, 600, 768, 860, 1440]) {
@@ -46,11 +47,11 @@ for (const width of [360, 412, 600, 768, 860, 1440]) {
       const r = row(slot);
       await r.mn.fill('11.2'); await r.mn.blur();
       await r.mx.fill('12.5'); await r.mx.blur();
-      await expect(r.msg).toContainText('Saved');
+      await expect(r.msg.locator('[data-saved="good"]')).toBeVisible();
       const saved = sent.find((b) => b.table === 'area_reading' && b.action === 'add');
       const before = { mn: await r.mn.boundingBox(), mx: await r.mx.boundingBox() };
       await r.mx.fill('13.0'); await r.mx.blur();
-      await r.msg.getByRole('button', { name: 'Amend' }).click();
+      await r.am.getByRole('button', { name: 'Amend' }).click();
       const fmn = r.msg.locator('.tc-min'), fmx = r.msg.locator('.tc-max');
       await expect(fmn).toBeEditable(); await expect(fmx).toBeEditable();
       const card = await r.msg.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," tmp ")][1]').boundingBox();
@@ -112,13 +113,14 @@ test('signed in as the owner, a saved line says Amend, never Tell; staff keep th
   const r = row('am');
   await r.mn.fill('11.2'); await r.mn.blur();
   await r.mx.fill('12.5'); await r.mx.blur();
-  await expect(r.msg).toContainText('Saved');
+  await expect(r.msg.locator('[data-saved="good"]')).toBeVisible();
   await r.mn.fill('11.9'); await r.mn.blur();
-  await expect(r.msg).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);
-  await expect(r.msg).not.toContainText('Tell');
+  const toast = page.locator('#house-toast .ht-t');
+  await expect(toast).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);
+  await expect(toast).not.toContainText('Tell');
   await page.evaluate(() => { window.TOKEN = ''; });
   await r.mn.fill('11.8'); await r.mn.blur();
-  await expect(r.msg).toContainText('Already saved. Wrong? Tell');
+  await expect(toast).toContainText('Already saved. Wrong? Tell');
 });
 
 test('signed in as the owner, every saved reading line shows Amend without typing over it; staff lines do not @regression', async ({ page, guard }) => {
@@ -127,16 +129,16 @@ test('signed in as the owner, every saved reading line shows Amend without typin
     const r = row(slot);
     await r.mn.fill('11.2'); await r.mn.blur();
     await r.mx.fill('12.5'); await r.mx.blur();
-    await expect(r.msg).toContainText('Saved');
+    await expect(r.msg.locator('[data-saved="good"]')).toBeVisible();
   }
   await page.evaluate(() => go('round', false));   // the Round drawn again, as when it is opened later
   for (const slot of ['am', 'pm']) {
-    const amend = row(slot).msg.getByRole('button', { name: 'Amend' });
+    const amend = row(slot).am.getByRole('button', { name: 'Amend' });
     await expect(amend).toBeVisible();
     const b = await amend.boundingBox();
     expect(b.height).toBeGreaterThanOrEqual(36);
   }
-  await row('pm').msg.getByRole('button', { name: 'Amend' }).click();
+  await row('pm').am.getByRole('button', { name: 'Amend' }).click();
   await expect(row('pm').msg.locator('.tc-max')).toHaveValue('12.5');
   await row('pm').msg.locator('.tc-max').fill('14.0');
   await row('pm').msg.locator('.tc-why').fill('max typed wrong');
@@ -145,6 +147,7 @@ test('signed in as the owner, every saved reading line shows Amend without typin
   const pmSaved = sent.filter((b) => b.table === 'area_reading' && b.action === 'add')[1];
   expect(sent.find((b) => b.action === 'correct').corrects_id).toBe('rd-' + (sent.indexOf(pmSaved) + 1));
   await page.evaluate(() => { window.TOKEN = ''; go('round', false); });   // staff on the same phone
-  await expect(row('am').msg).toContainText('saved');
-  await expect(row('am').msg.getByRole('button', { name: 'Amend' })).toHaveCount(0);
+  await expect(row('am').msg.locator('[data-saved="good"]')).toBeVisible();
+  await expect(row('am').msg.locator('.sv-line')).toHaveText(/^\d{1,2}:\d\d [AP]M$/);
+  await expect(row('am').am.getByRole('button', { name: 'Amend' })).toHaveCount(0);
 });

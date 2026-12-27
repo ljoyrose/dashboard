@@ -26,12 +26,19 @@ async function typeReading(page, area) {
   await mn.fill('11.2'); await mn.blur(); await mx.fill('21.5'); await mx.blur();
 }
 const msg = (page, area) => page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`).first();
+const toast = (page) => page.locator('#house-toast .ht-t');
+async function refused(page, area, text) {   // the refusal is said in the house toast, marked bad; the line never claims saved
+  await expect(toast(page)).toContainText(text);
+  await expect(page.locator('#house-toast')).toHaveClass(/\bbad\b/);
+  await expect(msg(page, area).locator('[data-saved="good"]')).toHaveCount(0);
+}
 
 test('a reading answered already saved, where the record holds other numbers, says Not saved: already recorded as x–y @regression', async ({ page, guard }) => {
   const { sent, area } = await open(page, guard, { min_c: '9.0', max_c: '19.5' });
   await typeReading(page, area);
   await expect.poll(() => sent.length).toBe(1);
-  await expect(msg(page, area)).toContainText('Not saved: already recorded as 9.0\u201319.5');
+  await refused(page, area, 'Not saved: already recorded as 9.0\u201319.5');
+  await expect(toast(page)).not.toContainText('Saved (already');
   await expect(msg(page, area)).not.toContainText('Saved (already');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox.refused') || '[]').length)).toBe(1);   // listed as Not saved
 });
@@ -39,7 +46,8 @@ test('a reading answered already saved, where the record holds other numbers, sa
 test('a reading answered already saved, where the record holds the same numbers, is saved @live', async ({ page, guard }) => {
   const { area } = await open(page, guard, { min_c: '11.2', max_c: '21.5' });
   await typeReading(page, area);
-  await expect(msg(page, area)).toContainText('Saved');
+  await expect(msg(page, area).locator('[data-saved="good"]')).toBeVisible();
+  await expect(toast(page)).not.toContainText('Not saved');
   await expect(msg(page, area)).not.toContainText('Not saved');
 });
 
@@ -47,23 +55,27 @@ test('a kept reading answered later with other recorded numbers says Not saved o
   allowedConsole.push(/ERR_FAILED/);   // the first try has no answer, on purpose
   const { sent, area } = await open(page, guard, { min_c: '9.0', max_c: '19.5' }, true);
   await typeReading(page, area);
-  await expect(msg(page, area)).toContainText('Not sent yet');
+  await expect(msg(page, area).locator('[data-saved="wait"]')).toHaveText('Kept');
+  await expect(toast(page)).toContainText('Not sent yet');
   await page.evaluate(() => hubFlush());
   await expect.poll(() => sent.length).toBe(2);
-  await expect(msg(page, area)).toContainText('Not saved: already recorded as 9.0\u201319.5');
+  await expect(toast(page)).toContainText('Not saved: already recorded as 9.0\u201319.5');   // the later answer: words in the toast
+  await expect(page.locator('#house-toast')).toHaveClass(/bad/);
+  await expect(msg(page, area).locator('[data-saved]')).toHaveCount(0);   // the slot drops Kept
 });
 
 test('a reading shown as Room empty by a rule is never taken as the same numbers or other numbers @regression', async ({ page, guard }) => {
   const { area } = await open(page, guard, { min_c: '', max_c: '', room_empty: 'yes', empty_by_rule: 'yes' });
   await typeReading(page, area);
-  await expect(msg(page, area)).toContainText('Not saved: this slot already has a reading in the records. Refresh to see it.');
+  await refused(page, area, 'Not saved: this slot already has a reading in the records. Refresh to see it.');
 });
 
 test('a reading that could not be kept on this device and is answered already saved with other numbers still says Not saved @regression', async ({ page, guard }) => {
   const { area } = await open(page, guard, { min_c: '9.0', max_c: '19.5' });
   await page.evaluate(() => { window.hubKeep = function () { return false; }; });   // the device store refuses it (full)
   await typeReading(page, area);
-  await expect(msg(page, area)).toContainText('Not saved: already recorded as 9.0\u201319.5');
+  await refused(page, area, 'Not saved: already recorded as 9.0\u201319.5');
+  await expect(toast(page)).not.toContainText('Saved (already');
   await expect(msg(page, area)).not.toContainText('Saved (already');
 });
 

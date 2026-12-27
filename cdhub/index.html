@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#2C2C2A">
 <script src="../config.js"></script>
 <script src="../toolkit.js"></script>
+<script src="toast.js"></script>
 <script src="hub-nav.js"></script>
 <script src="../auth.js"></script>
 <script src="staff/lib/needs.js"></script>
@@ -565,28 +566,32 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
 .tmp .msg.swapalert{font-weight:600;border:1px solid var(--ljr-2);background:var(--ljr-2-tint);border-radius:6px;padding:2px 6px}
 .tmp .hd2{font-size:var(--fs-small);color:var(--muted);text-align:right}
 .tmp .msg{font-size:var(--fs-small);color:var(--muted);min-width:54px}
-@media (max-width:544px){.tmp .msg{grid-column:1/-1}}
+@media (max-width:544px){.tmp .msg:not(.tmsg){grid-column:1/-1}}
 /* ROOM CARD TEMPERATURE ROWS STAY PUT (the owner 2 Dec 2026, a folding phone: the pm max box ran off the card, "Add photo"
    sat before "pm", am and pm started at different places). Each slot is label, min, max, status, photo: every cell has its
    own column, so am and pm line up and a missing photo button moves nothing. Screen only: print keeps its own rules. */
 @media screen{
- .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) fit-content(24em) minmax(0,8.5em) 1fr;column-gap:8px;row-gap:8px}   /* photo beside Amend */
+ .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) 7.5em 44px minmax(44px,max-content) minmax(0,1fr);grid-auto-flow:row dense;column-gap:8px;row-gap:8px}   /* fixed: nothing moves when the words change */
  .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
- .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
+ .tmp>.tmsg{grid-column:4;min-width:0;min-height:44px;display:flex;align-items:center;white-space:nowrap;overflow:hidden}.tmp>.tamend{grid-column:5;min-height:44px;display:flex;align-items:center}.tmp>.tphoto{grid-column:6;min-width:0}.tmp>.tnote{grid-column:7;min-width:0}
+ .tmp>.tnote:empty{display:none}
 }
 /* narrow (a phone, a folding phone closed, or its inner screen up to 719px): the label on its own line, min and max side by
    side, then status and photo. 2 Dec 2026: at 600px the one-line row left the status about 24px and Empty stood 43px wide. */
 @media screen and (max-width:719px){
- .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
- .tmp>.sl{grid-column:1/-1}.tmp>.tmin{grid-column:1}.tmp>.tmax{grid-column:2}
- .tmp>.tmsg{grid-column:1}.tmp>.tphoto{grid-column:2;justify-self:start}
+ .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px 44px;grid-auto-flow:row}
+ .tmp>.sl{grid-column:1/-1}.tmp>.tmin{grid-column:1}.tmp>.tmax{grid-column:2}.tmp>.tamend{grid-column:3}.tmp>.tphoto{grid-column:4;justify-self:start}
+ .tmp>.tmsg{grid-column:1/-1}.tmp>.tnote{grid-column:1/-1}
+ .tmp>.tphoto .tp-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ .tmp>.tphoto .rpview{padding:0;min-width:44px;justify-content:center}
 }
+@media screen{ .tmp>.tphoto .tp-s{display:inline-flex;align-items:center;gap:6px;min-height:44px}.tmp>.tphoto .tp-s>svg{width:18px;height:18px;flex:none} }
 /* AMEND HAS THE WHOLE ROW (the owner 2 Dec 2026, a folding phone: after Amend the max box was a sliver at the card edge and
    could not be typed in). The form drops under the reading, across the card: min and max side by side at full width, then
    why, then Send. The reading's own boxes do not move. Screen only. */
 @media screen{
  .tmp>.tmsg.tmsg-amend{grid-column:1/-1}
- #main .tmsg:has(>.tcorr){display:flex;flex-direction:column;align-items:flex-start;gap:4px}   /* with Amend: the words, any hint, then Amend; Amend never sits over the hint */
+ .tmp>.tmsg.tmsg-amend{white-space:normal;overflow:visible}
 }
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
 .rdel{margin-left:4px}
@@ -6194,8 +6199,10 @@ function roundTempHtml(aid,label,sel,date,k){
       return '<span class="sl">'+slot.toUpperCase()+'</span>'
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
-       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+(hold?' data-rid="'+esc(hold.rid)+'"':'')+'>'+(t.at?(t.empty?'empty, saved':'saved'):hold?esc(HUB_KEPT_MSG):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>'+(wait&&wait.asked?tReask(aid,slot,th):'')+(!wait&&tempDue(date,slot)?' <span class="tnone" data-tnone>'+SV_CLOCK+'No reading yet</span>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
-       +roundPhotoCtl(aid,slot,th,date,t); }).join('')
+       +'<span class="tamend" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at&&!t.empty&&t.id&&sinkGoogle()?tAmendBtn(aid,slot,thA):'')+'</span>'
+       +roundPhotoCtl(aid,slot,th,date,t)
+       +'<span class="msg tmsg" role="status" data-area="'+aid+'" data-slot="'+slot+'"'+thA+(hold?' data-rid="'+esc(hold.rid)+'"':'')+'>'+(t.at?tSavedHtml(t):hold?tKeptHtml():'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>'+(wait&&wait.asked?tReask(aid,slot,th):''))+'</span>'
+       +'<span class="tnote" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(!t.at&&!hold&&!wait&&tempDue(date,slot)?'<span class="tnone" data-tnone>'+SV_CLOCK+'No reading yet</span>':'')+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+'</span>'; }).join('')
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
    their own temperature-only cards at the end of the round, so every needed thermometer can be read here. */
@@ -7268,15 +7275,23 @@ function saveHtml(text,k0){ text=String(text||''); if(!text) return '';
  var k=k0!=null?k0:/^(Saved|Corrected|Moved|Removed|Archived|Deleted|Done today)\b/.test(text)&&!/still waiting/.test(text)?'good':/^Not sent yet/.test(text)?'wait':/^Not saved/.test(text)?'bad':/waiting/i.test(text)?'wait':'';
  if(!k) return esc(text);
  return '<span class="sv-line '+k+'" data-saved="'+k+'"><span class="sv-ic">'+(k==='good'?SV_TICK:k==='wait'?SV_CLOCK:'')+'</span><span>'+esc(text)+'</span></span>'; }
-function showSave(el,text){ if(el) el.innerHTML=saveHtml(text); }
+function showSave(el,text){ if(!el) return; if(el.classList&&el.classList.contains('tmsg')){ var ok=/^Saved/.test(text||''); el.innerHTML=ok?tSavedHtml({at:new Date().toISOString()}):''; if(ok) tNoneOff(el); else if(text) tToast(text,/^Not saved/.test(text)?'bad':''); return; } el.innerHTML=saveHtml(text); }
+/* THE TEMPERATURE LINE NEVER MOVES (LY-30): the status slot holds a short state only (Empty, Saving…, a tick and the time, Kept);
+   whole sentences go to the house toast. Amend has its own place beside the photo button, empty until there is a reading. */
+var SV_PEN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4M13.5 6.5l4 4"/></svg>',
+    SV_CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h1a2 2 0 0 0 2-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2"/><path d="M12 13m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>';
+function tSavedHtml(t){ return '<span class="sv-line good" data-saved="good"><span class="sv-ic">'+SV_TICK+'</span><span>'+(t.empty?'Empty':esc(clockOf(t.at)))+'</span></span>'; }
+function tKeptHtml(){ return '<span class="sv-line wait" data-saved="wait" title="'+esc(HUB_KEPT_MSG)+'"><span class="sv-ic">'+SV_CLOCK+'</span><span>Kept</span></span>'; }
+function tAmendBtn(aid,slot,thA){ return '<button type="button" class="btn quiet hcib tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+' aria-label="Amend" title="Amend">'+SV_PEN+'</button>'; }
+function tToast(text,kind){ if(window.HouseToast&&text) HouseToast.show(text,{kind:kind||''}); }
 /* a time on the round's date, with this device's offset, e.g. 2026-11-07T12:00:00+00:00 */
 function isoAt(dateISO,hh){ var d=new Date(dateISO+'T'+hh+':00:00'), off=-d.getTimezoneOffset(), sg=off<0?'-':'+'; off=Math.abs(off);
  return dateISO+'T'+hh+':00:00'+sg+('0'+Math.floor(off/60)).slice(-2)+':'+('0'+(off%60)).slice(-2); }
 /* a temps slot keeps Empty; saving sets it aside, a refused save puts it back to retry (15 Dec 2026) */
-function tGo(m,rid){var b=m&&m.querySelector('.rempty');if(m){m.textContent=SAVING_MSG;m.setAttribute('data-rid',rid)}return b}
-function tDone(m,b,r){showSave(m,sinkMsg(r));var k=r.ok&&r.result&&/^(saved|queued)$/.test(r.result.status);if(b&&!k&&!r.kept&&r.code!=='DUPLICATE')m.prepend(b,' ');return k}
-function tLine(m,s){var b=m.querySelector('.tcorr');if(!b){m.textContent=s;return}Array.prototype.slice.call(m.childNodes).forEach(function(n){if(n!==b)m.removeChild(n)});m.insertBefore(document.createTextNode(s+' '),b)}   /* keeps the Amend node */
-function tSay(m,s){if(!m)return;var b=m.querySelector('.rempty'),x=document.createElement('span');x.className='tsay';x.textContent=s;m.textContent='';if(b)m.append(b,' ');if(s)m.append(x)}
+function tGo(m,rid){var b=m&&m.querySelector('.rempty');if(m){m.textContent='Saving\u2026';m.setAttribute('data-rid',rid)}return b}
+function tDone(m,b,r){var k=r.ok&&r.result&&/^(saved|queued)$/.test(r.result.status),w=sinkMsg(r);if(m){if(k){m.innerHTML=tSavedHtml({at:r.result.at||new Date().toISOString()});tNoneOff(m);}else if(r.kept)m.innerHTML=tKeptHtml();else m.textContent=''}if(!k)tToast(w,r.kept?'':'bad');if(b&&!k&&!r.kept&&r.code!=='DUPLICATE'&&m)m.prepend(b);return k}
+function tLine(m,s){tToast(s)}   /* a sentence about the saved reading: the toast; the slot keeps its tick and time */
+function tSay(m,s){if(!m)return;tToast(s,/^(Min|Max):|lower than|wrong way/i.test(s)?'bad':'')}   /* hints and refusals: the toast; the slot (Empty) stays */
 function d1(v){ v=String(v==null?'':v).replace(',','.'); return v===''||isNaN(+v)?v:(+v).toFixed(1); }   /* a stored 11 shows as 11.0, so Amend passes the 1 dp rule */
 function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) return {ok:true,val:''};   /* "25,3" = 25.3 (OV11 15 Nov 2026) */
  if(!/^-?\d+(\.\d+)?$/.test(v)) return {ok:false,nan:true};
@@ -7365,13 +7380,15 @@ document.addEventListener('mousedown',function(e){ if(e.target&&e.target.closest
 document.addEventListener('input',function(e){ var t=e.target; if(t&&t.matches&&t.matches('.tmin,.tmax')) t._typed=1; });   /* typed by hand since the page last set it */   /* Amend keeps the box's focus: its line does not change under the pointer */
 document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-tcorr]'):null; if(!b) return;
  var area=b.getAttribute('data-area'), slot=b.getAttribute('data-slot'), th=b.getAttribute('data-th')||'', date=(CD._roundDate||todayISO());
- var have=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,roundThermos(area,date).length>1)]; var msgEl=b.closest('.tmsg');
+ var have=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,roundThermos(area,date).length>1)]; var g=b.closest('.tmp'), msgEl=g&&g.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+(th?'[data-th="'+th+'"]':''));
  if(have&&have.id&&msgEl) tempCorrectForm(msgEl,area,slot,th,have,date); });
+function tNoteCell(msgEl){ var g=msgEl&&msgEl.parentNode; if(!g) return null; var q='.tnote[data-area="'+msgEl.getAttribute('data-area')+'"][data-slot="'+msgEl.getAttribute('data-slot')+'"]'+(msgEl.getAttribute('data-th')?'[data-th="'+msgEl.getAttribute('data-th')+'"]':''); return g.querySelector(q); }
+function tNoneOff(msgEl){ var n=tNoteCell(msgEl), x=n&&n.querySelector('[data-tnone]'); if(x) x.remove(); }
+function tAmendCell(msgEl){ var g=msgEl&&msgEl.parentNode; if(!g) return null; var q='.tamend[data-area="'+msgEl.getAttribute('data-area')+'"][data-slot="'+msgEl.getAttribute('data-slot')+'"]'+(msgEl.getAttribute('data-th')?'[data-th="'+msgEl.getAttribute('data-th')+'"]':''); return g.querySelector(q); }
 function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
- if(!sinkGoogle()||!have.id||msgEl.querySelector('.tcorr,.tcorr-form')) return;
- var b=document.createElement('button'); b.type='button'; b.className='btn tcorr'; b.textContent='Amend';  /* the owner 30 Nov: "Amend", not "Correct", on every change button */
- b.addEventListener('click',function(){ tempCorrectForm(msgEl,areaId,slot,th,have,date); });
- msgEl.appendChild(document.createTextNode(' ')); msgEl.appendChild(b);
+ var cell=tAmendCell(msgEl);
+ if(!sinkGoogle()||!have.id||!cell||cell.querySelector('.tcorr')||msgEl.querySelector('.tcorr-form')) return;
+ cell.innerHTML=tAmendBtn(areaId,slot,th?' data-th="'+esc(th)+'"':'');
 }
 function tempCorrectForm(m,a,s,t,h,d){ BLDLazy.load(['temp-amend.js']).then(function(){ BLDTempAmend(m,a,s,t,h,d); },function(){ if(m) m.textContent='Amend could not load. Check the connection, then select Amend again.'; }); }   /* the form is in temp-amend.js, loaded on first use */
 /* After a save (the owner 12 Nov 2026: "0 with a temperature" and "No readings" right after an H1 reading that HAD saved):
@@ -7517,10 +7534,10 @@ function roundPhotoCtl(aid,slot,th,date,t){
  var job=pqFor(aid,slot,th,date);
  /* the owner 17 Dec 2026: the photo has its own words; Photo saved only once link_add answered */
  /* kept only once stored: until its write has finished it says Photo saving (19 Dec 2026) */
- var inner=job?((PQ_SENDING[job.id]||job.mem==null)&&!job.err?'<span class="mut" data-photo-saving>Photo saving\u2026</span>':'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):'')+(job.mem?' (keep this page open: this device could not store it)':job.err?'':' (kept on this device)')+'</span>')
-  :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
-  :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="44" height="44" src="'+PQ_PIC[t.id]+'"> ':'<span aria-hidden="true">\ud83d\udcf7</span> ')+'\u2713 Photo saved</button>'
-  :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
+ var inner=job?((PQ_SENDING[job.id]||job.mem==null)&&!job.err?'<span class="mut tp-s" data-photo-saving>'+SV_CLOCK+'<span class="tp-t">Photo saving\u2026</span></span>':'<span class="mut tp-s" data-photo-waiting>'+SV_CLOCK+'<span class="tp-t">Photo waiting to send'+(job.err?': '+esc(job.err):'')+(job.mem?' (keep this page open: this device could not store it)':job.err?'':' (kept on this device)')+'</span></span>')
+  :!t.at?'<button type="button" class="btn quiet hcib rphoto"'+at+' aria-label="Photo" title="Photo">'+SV_CAM+'</button>'
+  :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="44" height="44" src="'+PQ_PIC[t.id]+'"> ':'<span aria-hidden="true">\ud83d\udcf7</span> ')+'<span class="tp-t">\u2713 Photo saved</span></button>'
+  :'<button type="button" class="btn quiet hcib rphoto"'+at+' aria-label="Add photo" title="Add photo">'+SV_CAM+'</button>';
  return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
 function roundPhotoCtlRedraw(area,slot,th,date){
  var thSel=th?'[data-th="'+th+'"]':'', el=document.querySelector('.tphoto[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); if(!el) return;
@@ -7633,7 +7650,7 @@ function roundRefresh(date){
 /* Empty cabin: one area_reading row, room_empty = yes, for that slot; the script stamps when and who; no temperature; Compliance counts it covered. */
 async function roomEmptySave(areaId,slot,msgEl,th){
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), have=(ROUND[k]&&ROUND[k][sk])||{};
- if(have.at){ if(msgEl) msgEl.textContent='already saved'; return; }
+ if(have.at){ tToast('Already saved.',''); return; }
  var ps=isoAt(date,slot==='am'?'00':'12');
  if(Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'PM can be marked from 12:00':'That time has not arrived yet.'); return; }
  var f={area_id:areaId,room_empty:'yes',period_start:ps}; if(th) f.thermometer_id=th;
@@ -7644,7 +7661,7 @@ async function roomEmptySave(areaId,slot,msgEl,th){
   var ev={min:'',max:'',at:r.result.at||new Date().toISOString(),empty:true,id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=ev; if(multi) cur[sk]=ev;
   keptRow(areaId,ps,th?{room_empty:'yes',thermometer_id:th}:{room_empty:'yes'},r); roundRefresh(date);
-  if(msgEl) msgEl.textContent='empty, saved'; roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
+  if(msgEl){ msgEl.innerHTML=tSavedHtml({empty:true}); tNoneOff(msgEl); } roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
 }
 /* a whole litter (and its dam) into one cabin: one move row each, through the same save as one dog */
 async function roundAddLitter(areaId,litterId,msgEl){

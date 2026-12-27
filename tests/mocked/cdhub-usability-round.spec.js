@@ -27,9 +27,9 @@ for (const run of RUNS) {
       const mn = page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`), mx = page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`);
       const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="pm"]`);
       await mn.fill('12.1'); await mn.blur(); await mx.fill('12.5'); await mx.blur();
-      await expect(msg).toContainText('Saved');
+      await expect(msg.locator('[data-saved="good"]')).toBeVisible();
       await mx.fill('13.0'); await mx.blur();
-      await msg.getByRole('button', { name: 'Amend' }).click();
+      await page.locator(`.tamend[data-area="${area}"][data-slot="pm"]`).getByRole('button', { name: 'Amend' }).click();
       await expect(msg.locator('.tc-max')).toBeVisible();
       await page.locator(`.rphoto[data-area="${area}"][data-slot="am"]`).click();
       await expect(page.locator(`[data-round-read^="${area}|am"]`)).toBeVisible();

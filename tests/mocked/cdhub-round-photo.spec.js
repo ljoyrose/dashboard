@@ -67,7 +67,7 @@ test.describe('CD Hub Round: photo after a reading', () => {
     const sent = await open(page, guard, []);
     const area = await typeReading(page);
     await expect.poll(() => sent.length).toBe(1);
-    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`)).toContainText(/saved/i);
+    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"] [data-saved="good"]`)).toBeVisible();
     await expect(page.locator('[data-round-photo]')).toHaveCount(0);
   });
 });

@@ -25,7 +25,7 @@ test('typing 19 then .3 saves 19.3, never 19.0: a whole number is not saved, it 
   const { sent, min, max, msg } = await open(page, guard);
   await min.fill('16.8'); await min.blur();
   await max.fill('19'); await max.blur();   // a pause mid-typing: the box loses focus at "19"
-  await expect(msg.locator('.tsay')).toHaveText('Max: 1 decimal place only, e.g. 18.5');   // names the box
+  await expect(page.locator('#house-toast .ht-t')).toHaveText('Max: 1 decimal place only, e.g. 18.5');   // names the box
   expect(sent).toEqual([]);   // nothing saved at "19"
   await max.fill('19.3'); await max.blur();
   await expect.poll(() => sent.length).toBe(1);
@@ -40,7 +40,7 @@ test('after a save, a box typed over shows the saved number again and says Not s
   await expect.poll(() => sent.length).toBe(1);
   await max.fill('19.3'); await max.blur();
   await expect(max).toHaveValue('19.0');   // the box shows what is saved
-  await expect(msg).toContainText('19.3 not used. Saved:');
+  await expect(page.locator('#house-toast .ht-t')).toContainText('19.3 not used. Saved:');
   expect(sent).toHaveLength(1);
 });
 
@@ -52,13 +52,14 @@ test('a saved box blurred unchanged stays quiet, a cleared box gets its number b
     go('round', false);
   });
   await min.focus(); await min.blur();
-  await expect(msg).not.toContainText('not used');   // "11" as saved: nothing changed
+  await expect(page.locator('#house-toast .ht-t')).not.toContainText('not used');   // "11" as saved: nothing changed
+  await expect(msg.locator('[data-saved="good"]')).toBeVisible();
   await min.fill(''); await min.blur();
   await expect(min).toHaveValue('11');   // cleared: the saved number comes back
-  await expect(msg).toContainText('blank not used. Saved:');
+  await expect(page.locator('#house-toast .ht-t')).toContainText('blank not used. Saved:');
   await max.fill('0.0'); await max.blur();
   await expect(max).toHaveValue('');   // a blank saved side is not 0.0
-  await expect(msg).toContainText('0.0 not used. Saved:');
+  await expect(page.locator('#house-toast .ht-t')).toContainText('0.0 not used. Saved:');
   expect(sent).toEqual([]);
 });
 
@@ -80,9 +81,9 @@ test('a box retyped as a whole number drops its earlier number: blurring the oth
   const { sent, min, max, msg } = await open(page, guard);
   await min.fill('16.8'); await min.blur();
   await min.fill('17'); await min.blur();   // refused: whole number
-  await expect(msg.locator('.tsay')).toHaveText('Min: 1 decimal place only, e.g. 18.5');
+  await expect(page.locator('#house-toast .ht-t')).toHaveText('Min: 1 decimal place only, e.g. 18.5');
   await max.fill('19.0'); await max.blur();
-  await expect(msg.locator('.tsay')).toHaveText('type min too, then it saves');
+  await expect(page.locator('#house-toast .ht-t')).toHaveText('type min too, then it saves');
   expect(sent).toEqual([]);   // the refused box's earlier 16.8 was not saved
 });
 
@@ -92,8 +93,10 @@ test('after Not saved, leaving the box unchanged later goes back to the saved li
   await max.fill('19.0'); await max.blur();
   await expect.poll(() => sent.length).toBe(1);
   await max.fill('19.3'); await max.blur();
-  await expect(msg).toContainText('19.3 not used. Saved:');
+  await expect(page.locator('#house-toast .ht-t')).toContainText('19.3 not used. Saved:');
   await page.waitForTimeout(50);
   await max.focus(); await max.blur();   // nothing typed this time
-  await expect(msg).not.toContainText('not used');
+  await expect(page.locator('#house-toast .ht-t')).not.toContainText('not used');
+  await expect(page.locator('#house-toast .ht-t'), 'back to the saved reading').toHaveText(/^Saved: /);
+  await expect(msg.locator('[data-saved="good"]')).toBeVisible();
 });

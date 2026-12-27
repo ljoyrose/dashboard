@@ -30,7 +30,7 @@ test('the round keeps Health check on each dog line and No reading yet on a due 
   // The round: both controls on screen at once (morning is due all day)
   await tabClick(page, '#nav button[data-go="round"]');
   const hc = page.locator('.drow .herebtns [data-hc-open]').first();
-  const none = page.locator('.tmsg[data-slot="am"] [data-tnone]').first();
+  const none = page.locator('.tnote[data-slot="am"] [data-tnone]').first();
   await expect(hc).toBeVisible();
   await expect(none).toHaveText('No reading yet');
   await expect(none).toBeVisible();

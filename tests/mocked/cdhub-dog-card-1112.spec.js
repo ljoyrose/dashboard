@@ -393,7 +393,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     const area = await min.getAttribute('data-area');
     const max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await min.fill('abc'); await min.blur();
-    await expect(page.locator('.tmp').first()).toContainText('Min: not a number. Type e.g. 18.5');
+    await expect(page.locator('#house-toast .ht-t')).toContainText('Min: not a number. Type e.g. 18.5');
     await expect(min).toHaveClass(/bad/);
     await min.fill('11,3'); await min.blur();
     await expect(min).toHaveValue('11.3');
@@ -435,7 +435,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await card.locator('.tmax[data-th="thm-b"][data-slot="am"]').blur();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toMatchObject({ table: 'area_reading', fields: { area_id: ids.two, thermometer_id: 'thm-b', min_c: '12.0', max_c: '15.0' } });
-    await expect(card.locator('.tmsg[data-th="thm-b"][data-slot="am"]')).toContainText('Saved');
+    await expect(card.locator('.tmsg[data-th="thm-b"][data-slot="am"] [data-saved="good"]')).toBeVisible();
     await expect(card.locator('.tmin[data-th="thm-a"][data-slot="am"]')).toHaveValue('');   // the other thermometer is still due
     const one = page.locator(`.card[data-area="${ids.one}"]`);
     await one.locator('.tmin[data-slot="am"]').fill('11.0'); await one.locator('.tmin[data-slot="am"]').blur();
@@ -718,7 +718,9 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(line).toContainText('Saving\u2026 (can take up to a minute)');
     await expect(line).not.toContainText('Not saved');
     release();
-    await expect(line).toContainText(/Saved \d{1,2}:\d\d [AP]M/);
+    await expect(line.locator('.tmsg[data-slot="am"] [data-saved="good"]')).toBeVisible();
+    await expect(line.locator('.tmsg[data-slot="am"] .sv-line')).toHaveText(/^\d{1,2}:\d\d [AP]M$/);
+    await expect(line.locator('.tnote[data-slot="am"] [data-tnone]'), 'a saved slot no longer says No reading yet').toHaveCount(0);
     dup = true;   // a reading the records already hold, with the same numbers, is answered DUPLICATE: it is saved (H8: other numbers say Not saved)
     await page.evaluate((a) => { (T['BLD-area_reading.csv'] = T['BLD-area_reading.csv'] || []).push({ id: 'ar-pm-rec', area_id: a, period_start: '2026-11-11T12:00:00Z', min_c: '12.0', max_c: '14.0', room_empty: '' }); }, area);
     await page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`).fill('12.0');
@@ -726,8 +728,9 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).fill('14.0');
     await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).blur();
     await expect.poll(() => bodies.length).toBe(2);
-    await expect(line).toHaveText(/PM.*Saved/);
+    await expect(line.locator('.tmsg[data-slot="pm"] [data-saved="good"]')).toBeVisible();
     await expect(line).not.toContainText('Not saved');
+    await expect(page.locator('#house-toast .ht-t')).not.toContainText('Not saved');
   });
 
   test('Round "add a dog": puppies under their litter heading, a whole-litter-with-dam choice, cabin names not codes', async ({ page, guard }) => {

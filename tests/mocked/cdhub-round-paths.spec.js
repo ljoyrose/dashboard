@@ -165,7 +165,7 @@ test.describe('CD Hub: The round controls', () => {
     const savedMin = page.locator('.tmin[data-area="area-1"][data-slot="am"]');
     await savedMin.fill('11.0');
     await savedMin.blur();
-    await expect(page.locator('.tmsg[data-area="area-1"][data-slot="am"]')).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);   // signed in
+    await expect(page.locator('#house-toast .ht-t')).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);   // signed in
 
     await page.locator('#rdate').fill('2026-11-11');
     await page.locator('#rdate').dispatchEvent('change');
@@ -174,12 +174,12 @@ test.describe('CD Hub: The round controls', () => {
     const amMsg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
     await amMin.fill('12.34');
     await amMin.blur();
-    await expect(amMsg.locator('.tsay')).toHaveText('Min: 1 decimal place only, e.g. 18.5');   // names its box (17 Dec 2026)
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('Min: 1 decimal place only, e.g. 18.5');   // names its box
     await amMin.fill('18.2');
     await amMin.blur();
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12.4');
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).blur();
-    await expect(amMsg.locator('.tsay')).toHaveText('The lowest reading cannot be higher than the highest reading.');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('The lowest reading cannot be higher than the highest reading.');
     await expect(amMsg).toHaveAttribute('role', 'alert');
     expect(sent, 'a swapped pair must not be posted').toHaveLength(0);
 
@@ -190,7 +190,8 @@ test.describe('CD Hub: The round controls', () => {
     await pmMin.blur();
     await pmMax.fill('16.0');
     await pmMax.blur();
-    await expect(pmMsg.locator('.tsay')).toHaveText('the PM reading can be saved from 12:00');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('the PM reading can be saved from 12:00');
+    await expect(pmMsg.locator('[data-saved]'), 'the slot claims nothing').toHaveCount(0);
     expect(sent).toHaveLength(0);
 
     const flap = page.locator('.racc[data-area="area-1"]');
