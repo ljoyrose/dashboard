@@ -3666,5 +3666,25 @@
  {
   "title": "Yearly print: opened before its code has loaded, it shows the usual wait card, then the page with a card under its heading @regression",
   "ref": 1664
+ },
+ {
+  "title": "Decide register gaps: each named with Fill and Not needed; Not needed saves a mark and the gap leaves every list; Undo brings it back @regression @live",
+  "ref": 1684
+ },
+ {
+  "title": "Decide register gaps: Fill on a medicine opens that dose\\'s own Amend on its dog card @regression",
+  "ref": 1684
+ },
+ {
+  "title": "Decide register gaps: a refused save says Not saved, keeps the gap and its buttons, and never says Saved @regression",
+  "ref": 1684
+ },
+ {
+  "title": "Decide register gaps: the list file loads only when Decide opens @regression",
+  "ref": 1684
+ },
+ {
+  "title": "Decide register gaps: open Decide, leave, come back: the list draws again (file already loaded) @regression",
+  "ref": 1684
  }
 ]
