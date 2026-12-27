@@ -6046,7 +6046,7 @@ function roundPickOptions(dogs,sel,placed,aid){
  var adding=(CD._adding&&CD._adding[aid])||[];
  function opt(d){ var busy=adding.indexOf(d.id)>=0&&sel.indexOf(d.id)<0;
    return '<option value="'+esc(d.id)+'"'+(sel.indexOf(d.id)>=0||busy?' disabled':'')+'>'+esc(shownDogName(d)||d.id)
-   +(d.colour?' \u00b7 '+esc(colourLabel(d)):'')+(sel.indexOf(d.id)>=0?' \u2014 here':busy?' \u2014 adding\u2026':(placed[d.id]&&placed[d.id]!==aid?' \u2014 in '+esc(code[placed[d.id]]||placed[d.id]):''))+'</option>'; }
+   +(d.colour?' \u00b7 '+esc(colourLabel(d)):'')+(sel.indexOf(d.id)>=0?' \u00b7 here':busy?' \u00b7 adding\u2026':(placed[d.id]&&placed[d.id]!==aid?' \u00b7 in '+esc(code[placed[d.id]]||placed[d.id]):''))+'</option>'; }
  var pups=CD.dogs.filter(function(d){ var c=statusOf(d).code; return d.birthLitter&&c!=='CL'&&c!=='DE'&&!d.off&&months(d.dob)!==null&&months(d.dob)<6; });
  var adults=dogs.filter(function(d){ return pups.indexOf(d)<0; }), by={};
  pups.forEach(function(d){ (by[d.birthLitter]=by[d.birthLitter]||[]).push(d); });

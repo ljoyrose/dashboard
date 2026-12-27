@@ -36,7 +36,8 @@ test('Round room card: band and youngest under the room name, dogs, one row of r
   expect(order.dog).toBeLessThan(order.actions);
   expect(order.actions).toBeLessThan(order.temps);
   await expect(card.locator('.rband')).toContainText(' \u00b7 youngest: Young A');
-  expect(await card.evaluate((c) => { const k = c.cloneNode(true); k.querySelectorAll('select').forEach((x) => x.remove()); return k.textContent; })).not.toContain('\u2014');   // the card's own lines; the add… list is its own matter
+  await expect(card).not.toContainText('\u2014');   // the card's lines and its add… list
+  await expect(card.locator('select.radd option[value="sub-rca"]')).toContainText('Young A \u00b7 here');
   await expect(card.locator('[data-room-actions] button')).toHaveText(['All present in this room', 'Collected (several)\u2026', 'Move\u2026']);
   await expect(card.locator('select.racc option')).toHaveText(['flap', 'free access: flap open', 'limited: flap shut']);
   // a dog's ⋯ opens its own menu; Move… there opens the move list for that dog only
