@@ -26,7 +26,7 @@ test('Today lists the course doses due for dogs on site; Given saves on its slot
   const { st, dog } = await open(page, guard);
   await page.evaluate(() => go('today'));
   const block = page.locator('[data-k="today-med"]');
-  await expect(block.locator('b').first()).toHaveText('Medicines due today');
+  await expect(block.locator('b').first()).toHaveText('Due');
   const slots = block.locator(`.med-slot[data-dog="${dog}"]`);
   await expect(slots).toHaveCount(2);
   await expect(slots.nth(0)).toContainText('Due 08:00');

@@ -212,12 +212,12 @@
           return '<label>' + esc(u.h || 'column ' + (u.i + 1)) + '<select data-mip-map="' + u.i + '"><option value="">Leave it out</option>' + Object.keys(FIELD_WORDS).filter(function (f) { return m.map[f] == null; }).map(function (f) { return '<option value="' + f + '">' + esc(FIELD_WORDS[f]) + '</option>'; }).join('') + '</select></label>';
         }).join('') + '</div>' : '')
         + choose + '</div>';
-      h += '<div class="mip-box"><b>Only rows between</b><div class="mip-g2"><label class="mip-date">From<input type="date" data-mip-from value="' + esc(S.from) + '"></label><label class="mip-date">To<input type="date" data-mip-to value="' + esc(S.to) + '"></label></div></div>';
+      h += '<div class="mip-box"><b>Range</b><div class="mip-g2"><label class="mip-date">From<input type="date" data-mip-from value="' + esc(S.from) + '"></label><label class="mip-date">To<input type="date" data-mip-to value="' + esc(S.to) + '"></label></div></div>';
       h += '<div class="mip-g3" data-k="mip-tiles"><div class="mip-tile"><b data-k="mip-new">' + newTicked + '</b><span>new, ticked</span></div><div class="mip-tile"><b data-k="mip-onfile">' + onFile + '</b><span>already on file</span></div><div class="mip-tile"><b data-k="mip-look">' + look + '</b><span>need a look</span></div></div>';
       h += '<div class="mip-rows" data-k="mip-rows">' + S.items.map(rowHtml).join('') + '</div>';
-      h += '<div class="mip-box" data-k="mip-proof"><b>Proof for these doses</b><span class="mip-sub">' + esc(S.name) + ' will be kept as proof on each imported dose. Add the vet letter or label photo too:</span>'
+      h += '<div class="mip-box" data-k="mip-proof"><b>Proof</b><span class="mip-sub">' + esc(S.name) + ' will be kept as proof on each imported dose. Add the vet letter or label photo too:</span>'
         + (S.proof.length ? '<span class="mip-sub" data-k="mip-proof-list">' + S.proof.map(function (p) { return esc(p.name); }).join(', ') + '</span>' : '')
-        + '<label class="btn">Add file or photo<input type="file" class="sr" data-mip-proof accept="image/*,application/pdf"></label></div>';
+        + '<label class="btn">Add<input type="file" class="sr" data-mip-proof accept="image/*,application/pdf"></label></div>';
       h += '<button type="button" class="btn mip-go" data-mip-go' + (ticked && !S.busy && !S.done ? '' : ' disabled') + '>' + (S.done ? 'Imported' : 'Import ' + ticked + ' dose' + (ticked === 1 ? '' : 's')) + '</button>'
         + '<p class="mip-msg" role="status" aria-live="polite" data-mip-msg>' + esc(S.msg) + '</p>'
         + '<span class="mip-sub">Each dose is saved as a new row marked Imported. Nothing already on file is changed. If the signal drops, the rest wait on this device and send when it\'s back.</span>';
@@ -249,10 +249,10 @@
     rows.forEach(function (r) { if (r && r.corrects_id) gone[r.corrects_id] = 1; });
     var list = rows.filter(function (r) { return r && r.id && !gone[r.id] && !(r.corrects_id && r.end_reason); })
       .sort(function (a, b) { return String(b.given_on || '').localeCompare(String(a.given_on || '')); }).slice(0, 200);
-    return '<div class="mip-box" data-k="mip-scan"><b>Keep it as proof on a dose</b>'
-      + '<label class="mip-date">Dose <select data-mip-scan-dose><option value="">Choose a dose</option>' + list.map(function (r) {
+    return '<div class="mip-box" data-k="mip-scan"><b>Proof</b>'
+      + '<label class="mip-date">Dose <select data-mip-scan-dose><option value="">Dose</option>' + list.map(function (r) {
         return '<option value="' + esc(r.id) + '" data-date="' + esc(String(r.given_on || '').slice(0, 10)) + '">' + esc([names[r.subject_id] || sp().One, String(r.given_on || '').slice(0, 10), r.product].filter(Boolean).join(' · ')) + '</option>'; }).join('') + '</select></label>'
-      + '<div class="mip-acts"><button type="button" class="btn" data-mip-scan-keep>Keep as proof</button><button type="button" class="btn" data-mip-close>Stop</button></div></div>';
+      + '<div class="mip-acts"><button type="button" class="btn" data-mip-scan-keep>Proof</button><button type="button" class="btn" data-mip-close>Stop</button></div></div>';
   }
   function keepScan() {
     var sel = panel && panel.querySelector('[data-mip-scan-dose]'), id = sel && sel.value, c = ctx();

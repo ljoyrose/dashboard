@@ -68,7 +68,7 @@ test('medicines: add form first, months newest first with only the newest open, 
   const removed = meds.locator('[data-k="med-removed"]');
   await removed.locator('summary').click();
   await expect(removed).toContainText('Pretend chew');
-  await expect(removed).toContainText('Removed: Entered twice');
+  await expect(removed).toContainText('Removed: Twice');
 });
 
 test('medicines: search and the medicine filter cut the history down and open the months with a match @regression', async ({ page, guard }) => {

@@ -47,7 +47,7 @@ const COURSES = [
 test('each course says whether its prescription is on file, expired, used up, or missing @regression @live', async ({ page, guard }) => {
   const { meds } = await open(page, guard, RXS, COURSES, ['l1,t,prescription,rx-1,evidence,files,f-1,2026-11-27,,']);
   const course = (p) => meds.locator('[data-k="med-course"]').filter({ hasText: p });
-  await expect(course('Pretend tablet').locator('[data-k="med-rx-chip"]')).toHaveText('Prescription on file ✓');
+  await expect(course('Pretend tablet').locator('[data-k="med-rx-chip"]')).toHaveText('On file ✓');
   await expect(course('Pretend drops').locator('[data-k="med-rx-chip"]')).toHaveText('Prescription expired');
   await expect(course('Pretend chew').locator('[data-k="med-rx-chip"]')).toHaveText('Repeats used up');   // two courses, no repeats
   await expect(course('Pretend paste').locator('[data-k="med-rx-chip"]')).toHaveText('No prescription');
@@ -77,7 +77,7 @@ test('Add prescription saves one row with every field and then offers Take photo
   await expect(rx.locator('[data-proof-for="prescription"]').getByRole('button', { name: 'Take photo' })).toBeVisible();
   await expect(rx.locator('[data-proof-for="prescription"]').getByRole('button', { name: 'Choose photo or PDF' })).toBeVisible();
   // a new course can name it
-  await meds.getByRole('button', { name: 'Start a course' }).click();
+  await meds.locator('[data-med-act="course"]').click();
   const cf = meds.locator('form.med-cform');
   await cf.locator('input[name=product]').fill('Pretend tablet');
   await cf.locator('input[name=dose]').fill('1 tablet');
@@ -85,7 +85,7 @@ test('Add prescription saves one row with every field and then offers Take photo
   await cf.locator('button[type=submit]').click();
   await expect.poll(() => st.bodies.length).toBe(2);
   expect(st.bodies[1].fields.prescription_id).toBe('rx-new1');
-  await expect(meds.locator('[data-k="med-course"] [data-k="med-rx-chip"]')).toHaveText('Prescription on file ✓');
+  await expect(meds.locator('[data-k="med-course"] [data-k="med-rx-chip"]')).toHaveText('On file ✓');
 });
 
 test('Take off file saves a new row, No reason given when none is picked; the prescription leaves the list @regression', async ({ page, guard }) => {

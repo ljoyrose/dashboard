@@ -5,7 +5,7 @@
  * full size) and attachments. Outputs, all made on this device from the records already read (nothing is written):
  *   PDF report  the report page, printed with the browser (Save as PDF) through meds-print.html
  *   CSV         BLDMedsExport.toCsv
- *   Inspector pack (ZIP)  medicines-report.html, medicines.csv, about.txt, photos/ and attachments/ (fetched from Drive with
+ *   Pack (ZIP)  medicines-report.html, medicines.csv, about.txt, photos/ and attachments/ (fetched from Drive with
  *               this sign-in); a file that cannot be fetched is named in about.txt and the pack still finishes.
  * The logic is cdhub/meds-export.js (loaded on the first open). The page passes what it knows through setContext(getContext):
  *   {T, dogs, byId, kennel, who, today, saveBlob, driveBlob(driveId) -> Promise<Blob>}
@@ -136,18 +136,18 @@
       + '<label class="mxp-date">To<input type="date" data-mxp-to value="' + esc(S.to) + '" max="' + esc(S.today) + '"></label></div></fieldset>'
       + '<fieldset><legend>Include</legend>'
       + '<label class="mxp-chk"><input type="checkbox" data-mxp-opt="rx"' + (S.rx ? ' checked' : '') + '>Prescriptions</label>'
-      + '<label class="mxp-chk"><input type="checkbox" data-mxp-opt="batch"' + (S.batch ? ' checked' : '') + '>Batch and expiry</label>'
-      + '<label class="mxp-chk"><input type="checkbox" data-mxp-opt="changes"' + (S.changes ? ' checked' : '') + '>Removed and amended doses, with reasons</label>'
+      + '<label class="mxp-chk"><input type="checkbox" data-mxp-opt="batch"' + (S.batch ? ' checked' : '') + '>Batch</label>'
+      + '<label class="mxp-chk"><input type="checkbox" data-mxp-opt="changes"' + (S.changes ? ' checked' : '') + '>Changes</label>'
       + '<span class="mxp-sub">Photos</span><div class="mxp-g3">' + opt('mxp-ph', 'none', S.photos === 'none', 'None') + opt('mxp-ph', 'thumb', S.photos === 'thumb', 'Thumbnails') + opt('mxp-ph', 'full', S.photos === 'full', 'Full size') + '</div>'
-      + '<span class="mxp-sub">Attachments (vet letters, labels)</span><div class="mxp-g2">' + opt('mxp-att', 'links', S.att === 'links', 'Listed with links') + opt('mxp-att', 'files', S.att === 'files', 'Included as files') + '</div>'
+      + '<span class="mxp-sub">Files</span><div class="mxp-g2">' + opt('mxp-att', 'links', S.att === 'links', 'Listed with links') + opt('mxp-att', 'files', S.att === 'files', 'Included as files') + '</div>'
       + '</fieldset>'
       + '<div class="mxp-sum" data-k="mxp-sum"><b>' + esc(scopeWords()) + ', ' + esc(spanWords()) + '</b><span class="mxp-sub">' + esc(counts.join(', ')) + '</span></div>'
       + '<fieldset><legend>Download as</legend><div class="mxp-out">'
       + '<button type="button" class="btn" data-mxp-do="pdf">PDF report</button>'
       + '<button type="button" class="btn" data-mxp-do="csv">CSV spreadsheet</button>'
-      + '<button type="button" class="btn" data-mxp-do="zip">Inspector pack (ZIP)</button></div></fieldset>'
+      + '<button type="button" class="btn" data-mxp-do="zip">Pack (ZIP)</button></div></fieldset>'
       + '<p class="mxp-msg" data-mxp-msg role="status" aria-live="polite"></p>'
-      + '<div class="mxp-holds"><b>The inspector pack holds</b><span>medicines-report.html (open it and print to PDF)</span><span>medicines.csv</span>'
+      + '<div class="mxp-holds"><b>Pack (ZIP)</b><span>medicines-report.html (open it and print to PDF)</span><span>medicines.csv</span>'
       + '<span>photos/ and attachments/, each file named date-name-medicine</span><span>about.txt: who made it, when, and the filters used</span>'
       + '<span data-k="mxp-size">Estimated size: ' + esc(estimate(fl)) + '</span></div>'
       + '</div></div>';
@@ -240,7 +240,7 @@
     var rx = S.rx ? '<h2>Prescriptions</h2>' + (sel.prescriptions.length ? '<table><thead><tr><th>Issued</th>' + (oneDog ? '' : '<th>Dog</th>') + '<th>Vet</th><th>Medicine</th><th>Dose</th><th>Days</th><th>Proof</th></tr></thead><tbody>'
       + sel.prescriptions.map(function (p) { return '<tr><td>' + esc(p.from_date) + '</td>' + (oneDog ? '' : '<td>' + esc(p.dog) + '</td>') + '<td>' + esc(p.prescriber) + '</td><td>' + esc(p.product) + '</td><td>' + esc(p.dose || p.instructions) + '</td><td>' + esc(p.days) + '</td><td>' + esc((attRef['prescription' + p.id] || []).join(', ')) + '</td></tr>'; }).join('')
       + '</tbody></table>' : '<p class="none">No prescriptions in this range.</p>') : '';
-    var head = '<tr><th>Date</th><th>Time</th>' + (oneDog ? '' : '<th>Dog</th>') + '<th>Medicine</th><th>Dose</th><th>Route</th>' + (S.batch ? '<th>Batch / expiry</th>' : '') + '<th>Given by</th>' + (S.photos !== 'none' ? '<th>Photo</th>' : '') + '</tr>';
+    var head = '<tr><th>Date</th><th>Time</th>' + (oneDog ? '' : '<th>Dog</th>') + '<th>Medicine</th><th>Dose</th><th>Route</th>' + (S.batch ? '<th>Batch</th>' : '') + '<th>Given by</th>' + (S.photos !== 'none' ? '<th>Photo</th>' : '') + '</tr>';
     var rows = sel.doses.map(function (d) {
       var struck = d.status === 'removed' || d.status === 'amended', note = '';
       if (d.status === 'removed') note = '<b class="st">REMOVED</b> ' + esc(dm(d.changed_on)) + (d.changed_by ? ' by ' + esc(d.changed_by) : '') + ': ' + esc(d.reason || 'no reason given');
@@ -344,7 +344,7 @@
       var out = S.E.zipStore(head.concat(files));
       (c.saveBlob || saveBlob)(new Blob([out], { type: 'application/zip' }), base() + '.zip');
       busy = false;
-      say('Downloaded the inspector pack: ' + sel.doses.length + ' dose' + (sel.doses.length === 1 ? '' : 's') + ', ' + files.length + ' file' + (files.length === 1 ? '' : 's') + (missing.length ? ', ' + missing.length + ' not included (named in about.txt)' : '') + '.');
+      say('Downloaded the pack: ' + sel.doses.length + ' dose' + (sel.doses.length === 1 ? '' : 's') + ', ' + files.length + ' file' + (files.length === 1 ? '' : 's') + (missing.length ? ', ' + missing.length + ' not included (named in about.txt)' : '') + '.');
       return out;
     }, function (e) { busy = false; say('The pack was not made: ' + ((e && e.message) || 'try again') + '.'); });
   }

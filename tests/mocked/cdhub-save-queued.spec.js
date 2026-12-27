@@ -124,7 +124,7 @@ test('a course start waiting for approval still lets Amend course send its own c
   const { st, card } = await open(page, guard, true);
   const meds = card.locator('details.meds');
   await meds.locator('> summary').click();
-  await meds.getByRole('button', { name: 'Start a course' }).click();
+  await meds.locator('[data-med-act="course"]').click();
   const f = meds.locator('form.med-cform');
   await f.locator('input[name=product]').fill('Pretend drops');
   await f.locator('input[name=dose]').fill('1 drop');
@@ -135,8 +135,8 @@ test('a course start waiting for approval still lets Amend course send its own c
   await meds.getByRole('button', { name: 'Amend course' }).click();
   await f.locator('input[name=days]').fill('10');
   await f.locator('input[name=why]').fill('vet extended it');
-  await expect(f.getByRole('button', { name: 'Save change' })).toBeEnabled();
-  await f.getByRole('button', { name: 'Save change' }).click();
+  await expect(f.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+  await f.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => st.bodies.length).toBe(2);
   expect(st.bodies[1].fields).toMatchObject({ corrects_id: 'mcr-1', days: '10' });
   expect(st.bodies[1].request_id).not.toBe(st.bodies[0].request_id);
@@ -146,7 +146,7 @@ test('switching between Start and Amend course keeps each waiting job held with 
   const { st, card } = await open(page, guard, true);
   const meds = card.locator('details.meds');
   await meds.locator('> summary').click();
-  await meds.getByRole('button', { name: 'Start a course' }).click();
+  await meds.locator('[data-med-act="course"]').click();
   const f = meds.locator('form.med-cform');
   await f.locator('input[name=product]').fill('Pretend drops');
   await f.locator('input[name=dose]').fill('1 drop');
@@ -156,14 +156,14 @@ test('switching between Start and Amend course keeps each waiting job held with 
   await meds.getByRole('button', { name: 'Amend course' }).click();
   await expect(f.locator('[data-med-msg]')).toHaveCount(0);   // the start's waiting line is not shown on the amend
   await f.locator('input[name=why]').fill('vet extended it');
-  await f.getByRole('button', { name: 'Save change' }).click();
+  await f.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(f.locator('[data-med-msg]')).toContainText(WAITING);
-  await expect(f.getByRole('button', { name: 'Save change' })).toBeDisabled();
-  await meds.getByRole('button', { name: 'Start a course' }).click();   // back to the waiting start (this tap hides the open form)
-  await meds.getByRole('button', { name: 'Start a course' }).click();   // and shows it again: still held
-  await expect(f.getByRole('button', { name: 'Start course' })).toBeDisabled();
+  await expect(f.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await meds.locator('[data-med-act="course"]').click();   // back to the waiting start (this tap hides the open form)
+  await meds.locator('[data-med-act="course"]').click();   // and shows it again: still held
+  await expect(f.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   await expect(f.locator('[data-med-msg]')).toContainText(WAITING);
   await meds.getByRole('button', { name: 'Amend course' }).click();     // back to the waiting amend: still held
-  await expect(f.getByRole('button', { name: 'Save change' })).toBeDisabled();
+  await expect(f.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   expect(st.bodies).toHaveLength(2);
 });
