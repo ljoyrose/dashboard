@@ -1,1 +1,0 @@
-| 20 Dec 2026 | A room said "52 job records" but listed only the newest 30, with nothing saying so and no way to see older ones | "a room with 52 job records names both counts" (tests/mocked/cdhub-jobs.spec.js) |

@@ -277,7 +277,7 @@ test('area rows keep one active room, names stay unique, and an empty grid is on
   const g = Y.gridMonth(src, '2026-03', c);
   assert.deepEqual(g.rows.map((r) => r.name), ['Room A', 'Room A (2)', 'Room D']);
   const built = Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:water_bowls'], today: today }, c);
-  assert.match(built.html, /A B 09:15/);   // the full name, never initials
+  assert.match(built.html, /A B 9:15 AM/);   // the full name, never initials
   assert.match(built.html, /class="yp-stick"/);
   assert.match(built.html, /Room A/);
   assert.doesNotMatch(built.html, /Kind X/);
@@ -321,7 +321,7 @@ test('an all-subject grid lists only subjects on site in that month', () => {
   const feb = Y.gridMonth(Y.catalogue(c).find((s) => s.typeKey === 'type_a'), '2026-02', c);
   assert.deepEqual(feb.rows.map((r) => r.id), ['s1', 's2']);
   const html = Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:type_a'], today: today }, c).html;
-  assert.match(html, /A B 08:05/);
+  assert.match(html, /A B 8:05 AM/);
   assert.match(html, /One/);
   assert.doesNotMatch(html, /C D/);
   assert.match(html, /class="yp-stick"/);
@@ -451,4 +451,79 @@ test('no missed day before the check started, none for a subject with no kind on
   assert.deepEqual(reg.slice().sort(), fromGrids.slice().sort());
   assert.equal(reg.some((k) => k.startsWith('2026-05-0') && k.includes('Type late') && k < '2026-05-10'), false);
   assert.equal(reg.some((k) => k.includes('Type adult') && k.endsWith('|s-k')), false);
+});
+
+test('no missed day before a subject arrived or after it left in the month, and the register agrees @regression', () => {
+  const today = '2026-06-15';
+  const types = [{ id: 't-day', type_key: 'type_day', label: 'Type day', target: 'none', site_scope: 'per_dog', every_days: '1', effective_from: '2026-01-01' }];
+  const dogs = [
+    { id: 's-a', name: 'Subject A', kind: 'Adult', dob: '2020-01-01', onSite: true },
+    { id: 's-b', name: 'Subject B', kind: 'Adult', dob: '2020-01-01', onSite: true }
+  ];
+  const tables = {
+    'BLD-occupancy.csv': [
+      { id: 'o1', subject_id: 's-a', area_id: 'r1', moved_in: '2026-05-15', moved_out: '2026-05-25' },
+      { id: 'o2', subject_id: 's-b', area_id: 'r1', moved_in: '2026-01-01' }
+    ]
+  };
+  // records start on the first day of the month (subject on site all month); the arrival day has a record
+  const logs = [log('l1', 't-day', '2026-05-01', 's-b'), log('l2', 't-day', '2026-05-15', 's-a')];
+  const c = ctx({ today: today, types: types, logs: logs, dogs: dogs, tables: tables,
+    dogName: (id) => (dogs.find((d) => d.id === id) || {}).name || '' });
+  const src = Y.catalogue(c).find((s) => s.typeKey === 'type_day');
+  const g = Y.gridMonth(src, '2026-05', c);
+  const missDays = (id) => g.days.filter((d) => g.marks[id][d] === 'miss');
+
+  assert.deepEqual(g.rows.map((r) => r.id).sort(), ['s-a', 's-b']);
+  // before arrival and after leaving: blank, not missed
+  assert.deepEqual(missDays('s-a').filter((d) => d < '2026-05-15' || d > '2026-05-25'), []);
+  assert.equal(g.marks['s-a']['2026-05-03'], '');
+  assert.equal(g.marks['s-a']['2026-05-28'], '');
+  // on site: the record ticks, an empty day is missed, and the day it left still counts
+  assert.notEqual(g.marks['s-a']['2026-05-15'], 'miss');
+  assert.ok(missDays('s-a').includes('2026-05-20'));
+  assert.ok(missDays('s-a').includes('2026-05-25'));
+  // the subject on site all month is unchanged
+  assert.ok(missDays('s-b').includes('2026-05-03'));
+  assert.ok(missDays('s-b').includes('2026-05-28'));
+
+  const reg = Y.missedFor(c, '2026-05', today).filter((m) => m.sid === 's-a').map((m) => m.date);
+  assert.deepEqual(reg, missDays('s-a'));
+});
+
+// "not needed, so not done" is never a miss; its Undo (a later "needed" row pointing at it)
+// puts the day back to missed, as if neither was saved.
+test('@regression a not needed day is marked NN, never missed; undone by a needed row, the day is missed again', () => {
+  const nn = log('l5', 'ct-h', '2026-03-03', 'd-a', 'not_needed');
+  const logs = [log('l1', 'ct-h', '2026-03-01', 'd-a', 'ok'), nn];
+  const g = Y.gridMonth(Y.catalogue(ctx({ logs })).find((s) => s.id === 'check:health_check_all'), '2026-03', ctx({ logs }));
+  assert.equal(g.marks['d-a']['2026-03-03'], 'nn');
+  assert.equal(Y.MARK.nn, 'NN');
+  const undo = Object.assign(log('l6', 'ct-h', '2026-03-03', 'd-a', 'needed'), { note_for_id: 'l5' });
+  const g2 = Y.gridMonth(Y.catalogue(ctx({ logs: logs.concat([undo]) })).find((s) => s.id === 'check:health_check_all'), '2026-03', ctx({ logs: logs.concat([undo]) }));
+  assert.equal(g2.marks['d-a']['2026-03-03'], 'miss');
+});
+
+// "not needed" and "a check's start" together. A day before the check started is
+// never missed; a not needed day after it is NN, never missed; a day after the start with nothing is still missed.
+test('@regression not needed after a check starts is NN, never missed; nothing before the start is missed, and the count runs on from it', () => {
+  const today = '2026-06-15';
+  const types = [{ id: 't-late', type_key: 'type_late', label: 'Type late', target: 'none', site_scope: 'per_dog', every_days: '1', effective_from: '2026-05-10' }];
+  const dogs = [{ id: 's-n', name: 'Subject N', kind: 'Adult', dob: '2020-01-01', area_id: 'r1', onSite: true }];
+  const logs = [log('l1', 't-late', '2026-05-12', 's-n', 'not_needed'), log('l2', 't-late', '2026-05-14', 's-n')];
+  const c = ctx({ today: today, types: types, logs: logs, dogs: dogs, areas: [{ id: 'r1', name: 'Room 1', onSite: true }], dogName: () => 'Subject N', areaName: () => 'Room 1' });
+  const g = Y.gridMonth(Y.catalogue(c).find((s) => s.typeKey === 'type_late'), '2026-05', c);
+  const m = g.marks['s-n'];
+  assert.deepEqual(g.days.filter((d) => d < '2026-05-10' && m[d] === 'miss'), []);   // before the start: never missed
+  assert.equal(m['2026-05-12'], 'nn');    // not needed: covered, never missed
+  assert.notEqual(m['2026-05-11'], 'miss');   // before this dog's first record
+  assert.equal(m['2026-05-13'], 'miss');  // the daily count runs on from the not needed day, as from a done
+  assert.equal(m['2026-05-14'], 'tick');
+});
+
+test('the totals line explains NN only when a not needed day is shown', () => {
+  const nn = [log('l1', 'ct-h', '2026-03-01', 'd-a', 'ok'), log('l5', 'ct-h', '2026-03-03', 'd-a', 'not_needed')];
+  const choice = { period: 'month', year: 2026, month: 2, ids: ['check:health_check_all'], today: TODAY };
+  assert.ok(Y.build(choice, ctx({ logs: nn })).html.includes('NN = not needed <b>1</b>'));
+  assert.ok(!Y.build(choice, ctx({ logs: [nn[0]] })).html.includes('NN = not needed'));
 });

@@ -20,9 +20,9 @@ const tables = {
     { subject_id: 'd03', area_id: 'r01', moved_in: '2026-01-01' }
   ],
   microchip: [
-    { id: 'm01', subject_id: 'd01', chip_number: '123456789012345' },
-    { id: 'm02', subject_id: 'd02', chip_number: '123456789012346' },
-    { id: 'm03', subject_id: 'd03', chip_number: '123456789012347' }
+    { id: 'm01', subject_id: 'd01', chip_number: '900000000000345' },
+    { id: 'm02', subject_id: 'd02', chip_number: '900000000000346' },
+    { id: 'm03', subject_id: 'd03', chip_number: '900000000000347' }
   ],
   files: [{ id: 'fil-b', kind: 'photo', url: 'https://example.com/dog-b.png' }],
   links: [{ id: 'lnk-b', from_table: 'subjects', from_id: 'd02', to_table: 'files', to_id: 'fil-b', role: 'main', from_date: '2020-01-01' }],
@@ -163,7 +163,7 @@ test('dog card photo is a loaded square in every layout and in print @regression
 test('every print QR uses the staff rule or the staff page @regression @live', async ({ page }) => {
   await open(page);
   await page.goto('cdhub/staff/print/');
-  const kinds = ['Whole-site code', 'Room cards', 'Dog cards', 'Litter cards', 'Item cards', 'Thermometer cards', 'Phone set-up QR'];
+  const kinds = ['Whole-site code', 'Room cards', 'Dog cards', 'Litter cards', 'Item cards', 'Thermometer cards', 'Device set-up QR'];
   for (const name of kinds) {
     await page.getByRole('button', { name: name, exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__qr.length)).toBeGreaterThan(0);

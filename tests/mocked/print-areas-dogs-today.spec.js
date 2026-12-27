@@ -51,18 +51,18 @@ test('Areas and dogs print shows today: temperatures, room checks, checks and no
   await expect(sheet.locator('[data-ad-today-state]')).toHaveText('Loading today\u2019s records\u2026');
   await expect(page.locator('[data-print-go]')).toBeDisabled();
   release();
-  await expect(sheet.locator('[data-ad-today-state]')).toHaveText(/^Today\u2019s records to \d\d:\d\d$/);
+  await expect(sheet.locator('[data-ad-today-state]')).toHaveText(/^Today\u2019s records to \d{1,2}:\d\d [AP]M$/);
   await expect(page.locator('[data-print-go]')).toBeEnabled();
   const room = sheet.locator('[data-ad-area="ar-1"]');
-  await expect(room.locator('[data-k="temps"]')).toHaveText(/^Temperatures today: \d\d:00 12\.0–15\.0 °C$/);
-  await expect(room.locator('[data-k="checks"]')).toHaveText(/^Checks today: Clean the room \d\d:00: done$/);
-  await expect(room.locator('[data-ad-dog-today="d2"] small')).toHaveText([/^Feeding \d\d:00: done \(Sample kibble\)$/, /^Note \d\d:00: Limping on the left hind$/]);
-  await expect(room.locator('[data-ad-dog-today="d1"] small')).toHaveText([/^Litter note \d\d:00: Eyes opening$/]);
+  await expect(room.locator('[data-k="temps"]')).toHaveText(/^Temperatures today: \d{1,2}:00 [AP]M 12\.0–15\.0 °C$/);
+  await expect(room.locator('[data-k="checks"]')).toHaveText(/^Checks today: Clean the room \d{1,2}:00 [AP]M: done$/);
+  await expect(room.locator('[data-ad-dog-today="d2"] small')).toHaveText([/^Feeding \d{1,2}:00 [AP]M: done \(Sample kibble\)$/, /^Note \d{1,2}:00 [AP]M: Limping on the left hind$/]);
+  await expect(room.locator('[data-ad-dog-today="d1"] small')).toHaveText([/^Litter note \d{1,2}:00 [AP]M: Eyes opening$/]);
   // the corridor is listed for its temperatures; the corrected reading is replaced
   const cor = sheet.locator('[data-ad-area="ar-c"]');
   await expect(cor.locator('h3')).toHaveText('Corridor 1');
   await expect(cor).toContainText('Takes no dogs.');
-  await expect(cor.locator('[data-k="temps"]')).toHaveText(/^Temperatures today: \d\d:00 10\.0–11\.0 °C$/);
+  await expect(cor.locator('[data-k="temps"]')).toHaveText(/^Temperatures today: \d{1,2}:00 [AP]M 10\.0–11\.0 °C$/);
   // today's rows were asked for with the from filter
   expect(reads.filter((b) => b.table === 'check_log' || b.table === 'area_reading').every((b) => b.filter && b.filter.from === DAY)).toBe(true);
 });

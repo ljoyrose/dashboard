@@ -244,7 +244,7 @@ test('Send now sends the kept round taps as one list, not one at a time @regress
     hubBoxDraw();
   }, SINK);
   const bar = page.locator('#hub-outbox');
-  await expect(bar.locator('[data-outbox-waiting="3"]')).toContainText('held on this phone, not sent');   // stopped (3 Dec 2026 wording)
+  await expect(bar.locator('[data-outbox-waiting="3"]')).toContainText('held on this device, not sent');   // stopped
   await bar.locator('[data-outbox-send]').click();
   await expect(bar).toBeHidden();
   expect(sent.map((b) => b.action), urls.join('\n')).toEqual(['add_many']);
@@ -737,7 +737,7 @@ test('the save address in Drive wins over a different one kept on the device: th
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Place' }).click();
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
-  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
+  await expect(card.locator('[data-k="moved"]')).toHaveText(/^Moved to Test Cabin A \d{1,2}:\d\d [AP]M$/);
   expect(other).toEqual([]);
   expect(live).toHaveLength(1);
   await expect(page.locator('#hub-outbox [data-outbox-url-fixed]')).toContainText('This device had an old save address');
@@ -784,7 +784,7 @@ test('a kept Present tap is sent before old entries are looked up in the records
 test('the top line says what is waiting and for how long', async ({ page }) => {
   await page.goto('cdhub/');
   await page.evaluate(([a, b]) => { localStorage.setItem('cdhub.outbox', JSON.stringify([a, b])); hubStop = true; hubChipOpen = true; hubBoxDraw(); }, [PRESENT('cd-present-000002', 22), PRESENT('cd-present-000003', 3)]);
-  await expect(page.locator('#hub-outbox [data-outbox-waiting="2"]')).toContainText('2 held on this phone, not sent.');   // 3 Dec 2026: was "2 paused."
+  await expect(page.locator('#hub-outbox [data-outbox-waiting="2"]')).toContainText('2 held on this device, not sent.');
   await expect(page.locator('#hub-outbox [data-outbox-what]')).toHaveText('Round: present / not here ×2 · waiting 22 min');
 });
 
@@ -864,7 +864,7 @@ test('stop sending: the bar says the entry is held on this phone and offers only
   await expect(bar.locator('[data-outbox-stop]')).toBeVisible();   // while it is trying, Stop sending is there
   await bar.locator('[data-outbox-stop]').click();
   await bar.locator('[data-outbox-chip]').click();   // R4: stopped shows a small chip; tap it for the detail
-  await expect(bar.locator('[data-outbox-held]')).toHaveText('1 held on this phone, not sent. Press Send now when ready.');
+  await expect(bar.locator('[data-outbox-held]')).toHaveText('1 held on this device, not sent. Press Send now when ready.');
   await expect(bar.locator('[data-outbox-stop]')).toHaveCount(0);
   await expect(bar.locator('[data-outbox-send]')).toHaveText('Send now');
   await expect(bar.locator('[data-outbox-what]')).toBeVisible();   // what waits, and since when, still shown
@@ -1073,7 +1073,8 @@ test('a save answered BUSY while another save from this phone is on its way wait
     KEPT('cd-long-0000001', { table: 'area_reading', action: 'add', fields: { area_id: 'area-1', period_start: '2026-12-04T00:00:00+00:00', min_c: '12.0', max_c: '18.0' } }),
     KEPT('cd-chk-00000001', { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-pretend', outcome: 'ok' } })]);
   await expect.poll(() => page.evaluate(() => hubCanSend())).toBe(true);
-  await page.evaluate(() => hubFlush());
+  // the two saves tapped at once, one in each lane (the outbox itself sends one at a time)
+  await page.evaluate(() => { JSON.parse(localStorage.getItem('cdhub.outbox')).forEach((x) => { sinkSend(Object.assign({}, x.body)); }); });
   await expect.poll(() => page.evaluate(() => localStorage.getItem('cdhub.outbox')), { timeout: 30000 }).toBeNull();   // both saved
   expect(busy).toBeGreaterThanOrEqual(1);
   expect(busy).toBeLessThanOrEqual(2);   // it waited, rather than knocking every 2-4 s
