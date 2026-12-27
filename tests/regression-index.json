@@ -3666,5 +3666,21 @@
  {
   "title": "Yearly print: opened before its code has loaded, it shows the usual wait card, then the page with a card under its heading @regression",
   "ref": 1664
+ },
+ {
+  "title": "All done today on a job done twice a day sends two rows, one per part, and the day is done @regression",
+  "ref": 1694
+ },
+ {
+  "title": "one of two done: the day is part done and All done sends the one part left; a repeat answer adds no second row @regression",
+  "ref": 1694
+ },
+ {
+  "title": "a job done n times a day is part done after one entry, including a past day, and Done today sends the next part @regression",
+  "ref": 1694
+ },
+ {
+  "title": "a room job done twice a day: each Done is the next part, so the second press is a new row, not a repeat @regression",
+  "ref": 1694
  }
 ]
