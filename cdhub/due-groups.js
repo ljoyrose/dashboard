@@ -31,13 +31,27 @@
     if (!Due || !Due.ruleValue) return '';
     return String(Due.ruleValue(rules || [], 'job.needed_when.' + String(typeKey || '').trim(), today) || '').trim().toLowerCase();
   }
-  /** The latest day on or before today that a dog left (occupancy moved_out), in areaId when given; '' when none. */
+  /** The latest day on or before today that a subject left an area (areaId when given), '' when none. A stay ends on its own
+      moved_out, or when the same subject's next stay row starts somewhere else (another area, or off site): moves and
+      leaving rows add a new row and leave moved_out blank, so the next row's moved_in is the day the area was left. */
   function roomLeft(occupancy, today, areaId) {
-    var best = '';
-    (occupancy || []).forEach(function (r) {
-      var out = ymd(r && r.moved_out);
-      if (!out || out > today || (areaId && r.area_id !== areaId)) return;
-      if (out > best) best = out;
+    var best = '', bySubject = {};
+    function seen(area, day) {
+      day = ymd(day);
+      if (!area || !day || day > today || (areaId && area !== areaId)) return;
+      if (day > best) best = day;
+    }
+    (occupancy || []).forEach(function (r, i) {
+      if (!r) return;
+      seen(r.area_id, r.moved_out);
+      if (r.subject_id) (bySubject[r.subject_id] = bySubject[r.subject_id] || []).push({ r: r, i: i, k: ymd(r.moved_in) });
+    });
+    Object.keys(bySubject).forEach(function (id) {
+      var rows = bySubject[id].filter(function (x) { return x.k; }).sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i; });
+      for (var n = 1; n < rows.length; n++) {
+        var prev = rows[n - 1].r, next = rows[n].r;
+        if (prev.area_id && next.area_id !== prev.area_id && !ymd(prev.moved_out)) seen(prev.area_id, next.moved_in);
+      }
     });
     return best;
   }

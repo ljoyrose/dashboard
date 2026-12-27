@@ -72,6 +72,33 @@ test('a room_left trigger puts an as-needed job in Needed now once a dog leaves 
   assert.deepEqual(keys(other.needed), [], 'another room: its dog has not left yet');
 });
 
+test('room_left reads real move and leaving rows: the next stay row elsewhere is the day the area was left @regression', () => {
+  const rules = [{ rule_key: 'job.needed_when.room_reset', value: 'room_left', effective_from: '2027-01-01' }];
+  const occupancy = [
+    // a move: a new row in the new area, moved_out left blank on the old one
+    { subject_id: 'sub-1', area_id: 'area-1', moved_in: '2027-01-02', moved_out: '', off_site_kind: '' },
+    { subject_id: 'sub-1', area_id: 'area-2', moved_in: '2027-03-05', moved_out: '', off_site_kind: '' },
+    // leaving the site: a row with no area, off_site_kind set
+    { subject_id: 'sub-2', area_id: 'area-3', moved_in: '2027-01-02', moved_out: '', off_site_kind: '' },
+    { subject_id: 'sub-2', area_id: '', moved_in: '2027-03-08', moved_out: '', off_site_kind: 'sold', classification: 'Collected' },
+    // still in its area: no later row
+    { subject_id: 'sub-3', area_id: 'area-4', moved_in: '2027-01-02', moved_out: '', off_site_kind: '' },
+    // a move booked after today does not count yet
+    { subject_id: 'sub-3', area_id: 'area-5', moved_in: '2027-03-12', moved_out: '', off_site_kind: '' }
+  ];
+  const jobs = [job({ type_key: 'room_reset', label: 'Area reset', every_days: null, status: 'as_needed', last_done: '2027-03-01' })];
+  assert.equal(L.roomLeft(occupancy, TODAY), '2027-03-08');
+  assert.equal(L.roomLeft(occupancy, TODAY, 'area-1'), '2027-03-05', 'moved to another area');
+  assert.equal(L.roomLeft(occupancy, TODAY, 'area-3'), '2027-03-08', 'left the site');
+  assert.equal(L.roomLeft(occupancy, TODAY, 'area-2'), '', 'still there');
+  assert.equal(L.roomLeft(occupancy, TODAY, 'area-4'), '', 'its move is after today');
+  const g = L.group(jobs, { today: TODAY, rules, occupancy });
+  assert.deepEqual(keys(g.needed), ['room_reset']);
+  assert.equal(g.needed[0].text, 'room left 8 Mar');
+  const done = L.group([Object.assign({}, jobs[0], { last_done: '2027-03-09' })], { today: TODAY, rules, occupancy });
+  assert.deepEqual(keys(done.needed), [], 'recorded after the last area was left');
+});
+
 test('a rule row not yet in force, or an unknown trigger, leaves the job in When needed', () => {
   const occupancy = [{ subject_id: 'sub-1', area_id: 'area-1', moved_out: '2027-03-08' }];
   const jobs = [job({ type_key: 'room_emptied', every_days: null, status: 'as_needed' })];
