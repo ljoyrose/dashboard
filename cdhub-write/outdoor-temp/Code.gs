@@ -1,7 +1,7 @@
 /**
  * BLD outdoor temperature log (the script bound to the BLD-outdoor_temp Sheet; Extensions > Apps Script > Code.gs).
  * Sources (no key, no account):
- *  - forecast days: MET Norway Locationforecast 2.0 (api.met.no), CC BY 4.0, "Weather data: MET Norway";
+ *  - forecast days: MET Norway Locationforecast 2.0 (api.met.no), CC BY 4.0 (the hub shows the credit);
  *  - yesterday, today and the current reading: Open-Meteo.
  *
  * WHAT IT DOES
@@ -65,11 +65,6 @@ var HEAD = ['id','tenant_id','location','location_key','on_date','reading_kind',
   'max_temp','realfeel_max_temp','cloud_cover_pct','wind_kmh','rain_value','rain_unit_id','phrase',
   'captured_at','unit_as_returned','source','note','current_temp','current_at','locked'];
 var COL = {}; HEAD.forEach(function (h, i) { COL[h] = i; });
-
-var NOTE = 'Open-Meteo modelled values for the postcode point, not a weather station. '
-  + '"actual" = finished day; "today" = still updating; "forecast" = future day, overwritten by the actual when it passes.';
-var NOTE_MET = 'Weather data: MET Norway (Locationforecast, CC BY 4.0), modelled for the postcode point. '
-  + '"forecast" = future day, overwritten by the actual when it passes.';
 
 /* ── entry points ─────────────────────────────────────────────── */
 
@@ -167,7 +162,7 @@ function openMeteoDays_(c, pastDays) {
   for (var i = 0; i < dl.time.length; i++) {
     out.push({ date: dl.time[i], min: dl.temperature_2m_min[i], max: dl.temperature_2m_max[i],
       feel: dl.apparent_temperature_max[i], cloud: dl.cloud_cover_mean[i], wind: dl.wind_speed_10m_max[i],
-      rain: dl.precipitation_sum[i], code: dl.weather_code[i], source: 'Open-Meteo (free, no key)', note: NOTE,
+      rain: dl.precipitation_sum[i], code: dl.weather_code[i], source: 'Open-Meteo', note: '',
       cur: cur.temperature_2m != null ? { temp: cur.temperature_2m, at: cur.time } : null });
   }
   return out;
@@ -212,7 +207,7 @@ function metReduce_(json, today) {
     var b = by[k], sum = b.clouds.reduce(function (x, y) { return x + y; }, 0);
     return { date: k, min: Math.min.apply(null, b.temps), max: Math.max.apply(null, b.temps), feel: null,
       cloud: b.clouds.length ? Math.round(sum / b.clouds.length) : null, wind: b.wind, rain: b.rain,
-      code: symbolWmo_(b.sym), source: 'MET Norway Locationforecast (CC BY 4.0)', note: NOTE_MET, cur: null };
+      code: symbolWmo_(b.sym), source: 'MET Norway', note: '', cur: null };
   });
 }
 
@@ -427,8 +422,8 @@ function backfillArchive_(start, end) {
     row[COL.max_temp] = n_(daily.temperature_2m_max[i], 10); row[COL.realfeel_max_temp] = n_(daily.apparent_temperature_max[i], 10);
     row[COL.cloud_cover_pct] = n_(daily.cloud_cover_mean[i], 1); row[COL.wind_kmh] = n_(daily.wind_speed_10m_max[i], 10);
     row[COL.rain_value] = n_(daily.precipitation_sum[i], 10); row[COL.rain_unit_id] = 'u-mm';
-    row[COL.captured_at] = now; row[COL.unit_as_returned] = 'metric'; row[COL.source] = 'Open-Meteo archive (free, no key)';
-    row[COL.note] = NOTE;
+    row[COL.captured_at] = now; row[COL.unit_as_returned] = 'metric'; row[COL.source] = 'Open-Meteo';
+    row[COL.note] = '';
     if (stale[date]) { sh.getRange(stale[date], 1, 1, HEAD.length).setValues([row]); replaced++; return; }
     rows.push(row);
   });

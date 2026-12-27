@@ -160,10 +160,11 @@ test('outdoor temp: forecast days come from MET Norway, reduced to a daily min/m
   assert.equal(d18[12], '8.5');                            // 13 hours x 0.5 + 2 (6-hourly)
   assert.equal(d18[11], '18');                             // 5 m/s = 18 km/h
   assert.match(d18[14], /Showers/);                        // symbol nearest midday
-  assert.equal(d18[17], 'MET Norway Locationforecast (CC BY 4.0)');
+  assert.equal(d18[17], 'MET Norway');
+  assert.equal(d18[18], '');
   assert.equal(d19[6], '1'); assert.equal(d19[8], '10');
   assert.match(d19[14], /Clear/);
-  assert.equal(byDay(env, TODAY)[17], 'Open-Meteo (free, no key)');
+  assert.equal(byDay(env, TODAY)[17], 'Open-Meteo');
   assert.equal(byDay(env, '2026-11-30'), undefined);
 });
 
@@ -186,16 +187,16 @@ test('outdoor temp: Open-Meteo refused: today is filled from MET Norway (no curr
   const t = byDay(env, TODAY);
   assert.equal(t[5], 'today');
   assert.equal(t[6], '6.5'); assert.equal(t[8], '6.5');
-  assert.equal(t[17], 'MET Norway Locationforecast (CC BY 4.0)');
+  assert.equal(t[17], 'MET Norway');
   assert.equal(t[19], '');                                   // no current reading
-  const good = row('wx-0001', TODAY, 'today'); good[6] = '2'; good[17] = 'Open-Meteo (free, no key)'; good[15] = TODAY + 'T09:00Z'; good[19] = '4';
+  const good = row('wx-0001', TODAY, 'today'); good[6] = '2'; good[17] = 'Open-Meteo'; good[15] = TODAY + 'T09:00Z'; good[19] = '4';
   const keep = makeEnv([H, good], { status: 429, met: { json: metJson() } });
   assert.throws(() => keep.ctx.run(), /Open-Meteo 429/);
   assert.equal(byDay(keep, TODAY)[6], '2');
   assert.equal(byDay(keep, TODAY)[19], '4');
   const fine = makeEnv([H], { met: { json: metJson() } });
   fine.ctx.run();
-  assert.equal(byDay(fine, TODAY)[17], 'Open-Meteo (free, no key)');   // Open-Meteo answered: today stays on Open-Meteo
+  assert.equal(byDay(fine, TODAY)[17], 'Open-Meteo');   // Open-Meteo answered: today stays on Open-Meteo
 });
 
 test('outdoor temp: MET Norway refused or MET_CONTACT missing: Open-Meteo days still written; the run fails', () => {
@@ -253,7 +254,8 @@ test('outdoor temp: the archive back-fill writes over a stale past forecast row 
   assert.equal(env.ctx.runBackfill(), 1);
   assert.equal(byDay(env, '2026-11-15')[5], 'actual');
   assert.equal(byDay(env, '2026-11-15')[0], 'wx-0020');
-  assert.match(byDay(env, '2026-11-15')[17], /archive/);
+  assert.equal(byDay(env, '2026-11-15')[17], 'Open-Meteo');
+  assert.equal(byDay(env, '2026-11-15')[18], '');
   assert.equal(byDay(env, '2026-11-16')[6], '42');
   assert.equal(env.sheet.length, 3);
 });
