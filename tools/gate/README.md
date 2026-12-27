@@ -1,6 +1,6 @@
 # gate.mjs - App Factory gate checker
 
-Rebuild of the missing `gate.mjs` (job E16-GATE, 16 Oct 2026). Node 18+, no packages.
+`gate.mjs`: Node 18+, no packages.
 
 ```
 node tools/gate/gate.mjs --list                                  # the unified gate list + open conflicts
@@ -23,6 +23,6 @@ Gate names on a card may be the framework name or any old name (`G1`, `Gate 0`, 
 **Conflicts:** `gates.unified.json` lists conflicts between the four gate sources. A gate with an OPEN conflict reports
 `WAITS-OWNER` and is never auto-passed. When the owner rules, change that conflict's `status` to `RESOLVED` (data only).
 
-PROGRESS and HANDOVER are rewritten after each ruling (not appended).
+PROGRESS and HANDOVER are rewritten after each change (not appended).
 
 This tool reads no register and writes nothing. It does not replace `GATES.csv`; changes to that file are proposals in the job slips.

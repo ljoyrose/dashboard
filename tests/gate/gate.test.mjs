@@ -14,7 +14,7 @@ const GATE = join(HERE, '..', '..', 'tools', 'gate', 'gate.mjs');
 const data = () => loadData();
 const clean = (gates) => ({ card_id: 'TEST-CARD-1', ck45_pending: 0, ck50_open_obligations: 0, gates });
 const own = (verdict, extra = {}) => ({ verdict, stamped_by: 'owner', ...extra });
-// Every conflict was ruled on 16 Oct 2026, so the shipped data has none open. These cards pass every gate they need.
+// Every conflict in the shipped data is RESOLVED, so none is open. These cards pass every gate they need.
 const resolved = () => data();
 const ok = (verdict) => ({ verdict, stamped_by: 'claude' });
 const LEAK_7_8 = { Leak_monitor: ok('CLEAR'), Leak_post: ok('PASS'), Live: ok('PASS') };
@@ -46,13 +46,13 @@ test('data: every row has the required fields and a valid confidence', () => {
   }
 });
 
-test('data: LEAK has three phases with the ruled card keys, verdicts and positions', () => {
+test('data: LEAK has three phases with their card keys, verdicts and positions', () => {
   const leak = data().gates.find((g) => g.id === 'LEAK');
   assert.deepEqual(leak.phases.map((p) => [p.id, p.card_key, p.required_at]), [['DESIGN', 'Leak_design', '5->6'], ['MONITOR', 'Leak_monitor', '7->8'], ['POST', 'Leak_post', '7->8']]);
   assert.deepEqual(leak.phases.map((p) => [p.verdict_set, p.pass_verdicts]), [[['READY', 'MISSING'], ['READY']], [['CLEAR', 'LEAK-SEEN'], ['CLEAR']], [['PASS', 'FAIL'], ['PASS']]]);
 });
 
-test('data: transitions require the leak phases where ruled; 6->7 requires LAUNCH only; no bare LEAK', () => {
+test('data: transitions require the leak phases where listed; 6->7 requires LAUNCH only; no bare LEAK', () => {
   const d = data();
   const req = (id) => d.transitions.find((t) => t.id === id).requires;
   assert.deepEqual(req('5->6'), ['INVEST', 'SLOT', 'LEAK:DESIGN']);
@@ -140,7 +140,7 @@ for (const [to, gates] of PASS_CASES) {
   });
 }
 
-// ---- rulings of 16 Oct 2026 (DE62) ------------------------------------------------------------------------------
+// ---- resolved conflicts ----------------------------------------------------------------------------------------
 
 test('leak DESIGN: 5->6 FAILs with Leak_design MISSING, passes with READY, FAILs when absent', () => {
   assert.equal(evalCard(clean({ ...GOOD_5_6, Leak_design: ok('MISSING') }), '5->6', data()).result, 'FAIL');
@@ -220,12 +220,12 @@ test('verdict words: REFINE at Lock is accepted as a valid verdict but does not 
   assert.match(refine.rows[0].reasons.join(), /does not let the card move/);
   assert.deepEqual(refine.rows[0].reasons.map((x) => x.replace('REFINE', 'X')), hold.rows[0].reasons.map((x) => x.replace('HOLD', 'X')));
 });
-test('verdict words (ruled C7): the old GL008 literal verdict now FAILs at Lock; REFINE carries the TEN4 note in the data', () => {
+test('verdict words (C7): the old GL008 literal verdict now FAILs at Lock; REFINE carries the TEN4 note in the data', () => {
   const r = evalCard(clean({ Lock: own('REFINED TO TEN4 - GO WITH CONDITIONS', { conditions: ['x'] }) }), '3->4', data());
   assert.equal(r.result, 'FAIL');
   assert.match(data().gates.find((g) => g.id === 'LOCK').notes, /REFINE with note TEN4/);
 });
-test('Return (ruled C9): never required at any transition, and a card without it still passes', () => {
+test('Return (C9): never required at any transition, and a card without it still passes', () => {
   const d = data();
   for (const t of d.transitions) {
     const r = evalCard(clean({}), t.id, d);

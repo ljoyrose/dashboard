@@ -7,8 +7,8 @@
     "status": "Conflicts C1-C10 RESOLVED. Q2 changed: leak is three phases, not one 7->8 gate.",
     "sources": [
       "APP-FACTORY-FRAMEWORK.md section 2 (12 gates, PR616/PR617)",
-      "GATES.csv (7 gates, 19 Sep 2026)",
-      "GATE-LOG.csv (9 gate names, 3 Oct 2026)",
+      "GATES.csv (7 gates)",
+      "GATE-LOG.csv (9 gate names)",
       "THE-STAGE-TRANSITIONS.md (8 transitions + after-8 routes)"
     ],
     "legacy_stamper_ids": { "lisa": "owner" },
