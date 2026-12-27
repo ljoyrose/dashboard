@@ -676,6 +676,11 @@ test('the two copies of due.js stay the same', () => {
   assert.equal(fs.readFileSync(path.join(__dirname, '../records/due.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/due.js'), 'utf8'));
 });
 
+test('the two copies of presence.js stay the same', () => {
+  const fs = require('fs'), path = require('path');
+  assert.equal(fs.readFileSync(path.join(__dirname, '../records/presence.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/presence.js'), 'utf8'));
+});
+
 // 1.5.89 (the owner 17 Dec 2026): "not needed, so not done" covers the job (never late); a later "needed" row pointing at it
 // undoes it, and the job is late again as if neither was saved.
 test('@regression a not needed job is not late; undone by a needed row, it is late again', () => {
