@@ -130,6 +130,15 @@
     return rows.filter(function (c) { return inForce(c, d); })[0] || null;
   }
 
+  /** The day a record dated d is graded on: d, or the first version's from_date when d is before every version. */
+  function firstDayFor(rows, d) {
+    if (versionOn(rows, d)) return d;
+    var starts = rows.map(function (c) { return text(c.from_date); });
+    if (starts.some(function (f) { return !isDate(f); })) return d;
+    var first = starts.sort()[0];
+    return d < first ? first : d;
+  }
+
   function datesProblems(row, what) {
     var out = [];
     ['from_date', 'to_date'].forEach(function (f) {
@@ -326,11 +335,13 @@
       var ev = readEvidence(c, todayRules, input.subject, evidence, judgements, input.asOf);
       /* the record is graded by the rules in force on its own date; with none then, today's rules */
       var recDate = ev.row && text(c.date_field) ? recDay(ev.row[c.date_field]) : '';
-      var g = recDate ? (versionOn(versions[k], recDate) || c) : c;
+      /* a record dated before the check's first version is read with that first version, on its first day */
+      var gradeOn = recDate ? firstDayFor(versions[k], recDate) : '';
+      var g = gradeOn ? (versionOn(versions[k], gradeOn) || c) : c;
       /* a version in a group of another kind (an item moved from points to must pass, or back) cannot grade for today's
          group: its answers give points where a pass is needed. Today's version, with its moved answers, grades it. */
       if (g !== c && (bands[g.band_id] || {}).kind !== band.kind) g = c;
-      var ruleRows = recDate ? pointsOn(g, recDate) : todayRules;
+      var ruleRows = gradeOn ? pointsOn(g, gradeOn) : todayRules;
       if (!ruleRows.length) { g = c; ruleRows = todayRules; }
       ev = applyValidity(ev, c, g, input.asOf);
       var line = {
