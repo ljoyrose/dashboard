@@ -727,6 +727,8 @@ details.dj-grp>summary{list-style:none;cursor:pointer;min-height:48px;padding:8p
 details.dj-grp>summary::-webkit-details-marker{display:none}
 details.dj-grp>summary::after{content:"\203A";margin-left:auto;color:var(--muted)}
 details.dj-grp[open]>summary::after{transform:rotate(90deg)}
+.dc-alerts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}.dc-alerts .dc-al{min-height:44px;cursor:pointer;font:inherit}.dc-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0 0 12px}.dc-chips .hchip{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;background:var(--card);white-space:nowrap}
+@media print{.dc-alerts,.dc-chips{display:none!important}}
 .dcs-name{font-weight:600;margin-right:2px}.dj-glab{font-size:var(--fs-small);margin-right:6px}details.dj-rpart{margin:6px 0}details.dj-rpart[open] .dj-tg-show,details.dj-rpart:not([open]) .dj-tg-hide{display:none}.dj-tg{color:var(--muted);font-size:var(--fs-small)}
 @media print{.dj-tg{display:none!important}.dc details[data-k="links"]{display:none!important}}
 .dj-gname{font-weight:600}.dj-pill{width:auto;white-space:nowrap}.dj-ny{white-space:normal;height:auto;min-height:24px}.pill.dj-okp{border-color:var(--ljr-5-text)}
@@ -2440,6 +2442,7 @@ function dogDaysHtml(d){
  var v=ddayV(); v.since={}; v.since[d.id]=BLDDue.arrivedOn?BLDDue.arrivedOn(d,(jobsV().occupancy)||[]):'';   /* a site tap covers a dog from the day it came (3 Dec 2026) */
  var s=BLDJobCal.dogSummary(v,d.id), m=BLDDogJobs.model({summary:s,jobs:ddueAll(d),types:BLDDue.jobsInForce(jobsV().types,v.today),today:v.today});
  var msg=DDUE_MSG[d.id];
+ (CD._djCnt=CD._djCnt||{})[d.id]={late:m.repeat.reduce(function(n,g){ return n+g.late; },0),due:m.repeat.reduce(function(n,g){ return n+g.due; },0),today:m.daily.length>0,repeat:m.repeat.length>0};
  if(!m.daily.length&&!m.repeat.length&&!s.notes.length&&!msg) return '';
  var open=DDAY.dog===d.id&&DDAY.key;
  var cal=!open?'':DDAY.view==='year'?BLDJobCal.dogYearHtml(v,d.id,DDAY.key,DDAY.year||v.today.slice(0,4)):BLDJobCal.dogCalHtml(v,d.id,DDAY.key,DDAY.ym||v.today.slice(0,7),DDAY.iso);
@@ -3877,6 +3880,21 @@ function dnaRow(d){ var x=d.dna||[]; if(!x.length) return '';
   +x.map(function(r){ var m=dnaMarker(r)||{};
     return '<div class="dcs-row">'+dnaPill(r)+'<span class="mut">'+esc([m.name||'',r.genotype||'',r.lab||'',r.on?dmyShort(r.on):''].filter(Boolean).join(' · '))+'</span></div>'; }).join('')
   +'</div></details>'; }
+/* The card's alerts (only what needs doing) and a row of section chips: each opens its section and scrolls to it. */
+var CARD_GO={today:'details.dj-today',repeat:'details.dj-rep',meds:'details.meds',weight:'details.wtc',notes:'details[data-k="notes"]',gallery:'details[data-k="gallery"]',vacc:'details.vacc',records:'details[data-k="records"]',links:'details[data-k="links"]'};
+function cardAlerts(d){ var c=(CD._djCnt||{})[d.id]||{}, out=[];
+ if(c.late) out.push(['repeat','no',c.late+' late']);
+ if(c.due) out.push(['repeat','w',c.due+' due']);
+ if(medDueFor(d.id).length) out.push(['meds','w','Medicines due']);
+ var vdue=''; (d.vacc||[]).forEach(function(v){ if(v.due&&v.due>vdue) vdue=v.due; }); if(vdue&&vdue<BLDNeeds.today()) out.push(['vacc','w','Vaccines due']);
+ if(!out.length) return '';
+ return '<div class="dc-alerts" data-k="alerts" role="group" aria-label="Alerts">'+out.map(function(a){ return '<button type="button" class="pill '+a[1]+' dc-al" data-card-go="'+a[0]+'">'+esc(a[2])+'</button>'; }).join('')+'</div>'; }
+function cardChips(d,hasGal){ var c=(CD._djCnt||{})[d.id]||{};
+ var list=[['today','Today',c.today],['repeat','Repeating',c.repeat],['meds','Medicines',1],['weight','Weight',1],['notes','Notes',1],['gallery','Photos',hasGal],['vacc','Vaccines',1],['records','Records',1],['links','Links',1]].filter(function(x){ return x[2]; });
+ return '<div class="dc-chips" data-k="chips" role="group" aria-label="Sections">'+list.map(function(x){ return '<button type="button" class="chip hchip" data-card-go="'+x[0]+'">'+esc(x[1])+'</button>'; }).join('')+'</div>'; }
+document.addEventListener('click',function(ev){ var b=ev.target&&ev.target.closest?ev.target.closest('[data-card-go]'):null; if(!b) return;
+ var card=b.closest('article.dc'), sel=CARD_GO[b.getAttribute('data-card-go')], d=card&&sel?card.querySelector(sel):null; if(!d) return;
+ d.open=true; var sm=d.querySelector(':scope > summary'); d.scrollIntoView({block:'start',behavior:'smooth'}); if(sm) sm.focus({preventScroll:true}); });
 /* A closed card section: its fixed name, then one short line (counts and the latest), then its parts when opened. */
 var SECT_OPEN={};   /* section key -> open, kept while the page is open */
 function sectHtml(k,name,line,body,open){ return '<details class="dcs sect" data-k="'+k+'"'+(SECT_OPEN[k]||open?' open':'')+'><summary><span class="dcs-label"><span class="dcs-name">'+esc(name)+'</span>'+(line?' <span class="mut" data-k="'+k+'-line">'+line+'</span>':'')+'</span></summary><div class="dc-more">'+body+'</div></details>'; }
@@ -5237,6 +5255,7 @@ function drawDogs(){
    var gTitle=(d.sex||'sex not recorded')+', '+(isEntire(d)?'entire':'neutered/spayed');
    var szC=d.pupColour||(d.sizeWord&&CD.sizeColour?CD.sizeColour[d.sizeWord]:'');
    var ph=dogPhotos(d), pic=cardPhotoId(d,ph);
+   var djh=dogDaysHtml(d), galh=galleryHtml(d,ph);
    h+='<article class="dc '+cls+(szC?' sz':'')+'"'+(d.pupColour?' data-pup="1"':'')+(d.sizeWord?' data-size="'+esc(d.sizeWord)+'" data-size-from="'+esc(d.sizeFrom)+'"':'')+(szC?' style="--sz:'+esc(szC)+'"':'')+' data-dog="'+esc(d.id)+'">'
 
   +'<div class="dc-top">'
@@ -5290,13 +5309,15 @@ function drawDogs(){
       +'</div>'
       +dogLinksHtml(d)
       +dogGroupsLine(d)
+      +cardAlerts(d)
     +'</div>'
   +'</div>'
   +'<p class="mut dogphoto-msg" data-photo-msg role="status"></p>'
   +'<div data-dog-edit-host hidden></div>'
 
+  +cardChips(d,!!galh)
   +'<div class="dc-sects">'
-    +dogDaysHtml(d)   /* Today and Repeating */
+    +djh   /* Today and Repeating */
     +'<details class="dcs meds" data-dog="'+esc(d.id)+'"><summary>'
       +'<svg class="ricon" aria-hidden="true"><use href="#i-pill"/></svg>'
       +'<span class="dcs-label" data-k="meds"><span class="dcs-name">Medicines</span> <b>'+d.treats.length+'</b>'+lastOn(d.treats)+'</span>'
@@ -5317,7 +5338,7 @@ function drawDogs(){
       +wForm(d,true)   /* Add weight opens in place (the owner 15 Nov 2026: tapping "no weight" jumped to the top) */
     +'</div></details>'
     +notesHtml('dog',d.id)
-    +galleryHtml(d,ph)
+    +galh
     +vaccRow(d)
     +birthLitterRow(d)   /* a pup's birth litter and parents, one tap away */
     +sectHtml('records','Records',recordsLine(d),''
