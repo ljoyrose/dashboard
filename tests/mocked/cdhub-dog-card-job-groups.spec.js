@@ -18,7 +18,7 @@ test('grouped is the default: every day groups with a 14-day strip, repeating gr
   await expect(daily.locator(':scope > summary')).toContainText('3 jobs');
   await expect(daily.locator(':scope > summary')).toContainText('not yet today: Exercise and play');
   const present = daily.locator('[data-dj-daily="roundpresence"]');
-  await expect(present).toContainText('done today · 28 of 29 days · 1 not here');
+  await expect(present).toContainText('done today · 28 of 29 days · 1 absent');
   await expect(present.locator('.dj-d')).toHaveCount(14);
   await expect(present.locator('.dj-d.missed')).toHaveCount(1);
   await expect(present.locator('.dj-d.away')).toHaveCount(1);

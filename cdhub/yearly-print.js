@@ -604,7 +604,8 @@
     var bits = [];
     ['item', 'product', 'product_shorthand', 'test', 'kind', 'event_kind', 'label', 'wording_as_given', 'what_happened', 'title', 'name', 'marker_code', 'genotype', 'method', 'diseases_covered'].forEach(function (k) {
       if (secretKey(k)) return;
-      var v = clean(row[k]); if (v && bits.indexOf(v) < 0) bits.push(v);
+      var v = clean(row[k]); if (/^(wording_as_given|what_happened)$/.test(k) && typeof BLDShowNote !== 'undefined') v = BLDShowNote.human(v);
+      if (v && bits.indexOf(v) < 0) bits.push(v);
     });
     var whoV = who(pick(row, ['taken_by', 'given_by', 'recorded_by', 'administered_by', 'verified_by', 'noticed_by', 'set_by', 'vet_name', 'practice']));
     var outcome = clean(pick(row, ['outcome', 'result', 'grade', 'status', 'state', 'interpretation']));

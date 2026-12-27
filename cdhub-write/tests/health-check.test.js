@@ -102,7 +102,7 @@ test('the exception passes the save script check (Specs.gs checkExceptions_) and
 });
 
 test('summary: not here, a concern written another way, a whole-row concern, and a row about another dog', () => {
-  assert.equal(H.summary({ exceptions: 'sub-test-a:not_here' }, 'sub-test-a'), 'Not here');
+  assert.equal(H.summary({ exceptions: 'sub-test-a:not_here' }, 'sub-test-a'), 'Absent');
   assert.equal(H.summary({ exceptions: 'sub-test-a:concern:limping' }, 'sub-test-a'), 'Concern: limping');
   assert.equal(H.summary({ covered_ids: 'sub-test-a|sub-test-b', outcome: 'concern', note: 'all wet' }, 'sub-test-b'), 'Concern: all wet');
   assert.equal(H.summary({ subject_id: 'sub-test-a', outcome: 'ok' }, 'sub-test-a', { count: 11 }), '11 of 11 normal');

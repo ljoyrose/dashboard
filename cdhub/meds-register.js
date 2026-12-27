@@ -113,8 +113,8 @@
       var out = str(r.outcome), amt = str(r.amount), u = unit[str(r.check_type_id)], o = byId[str(r.corrects_id)];
       var notes = [];
       if (out && out !== 'ok' && out !== 'done') notes.push('Job marked ' + (RESULT[out] || out) + '.');
-      if (Show.human(clean(r.note))) notes.push(Show.human(clean(r.note)));
-      (later[str(r.id)] || []).forEach(function (n) { var bit = Show.human(clean(n.note)); if (bit) notes.push('Later, by ' + (who(n.taken_by) || NR) + ': ' + bit); });
+      var own = Show.human(clean(r.note), { table: 'check_log', col: 'note', how: r.how_recorded }); if (own) notes.push(own);
+      (later[str(r.id)] || []).forEach(function (n) { var bit = Show.human(clean(n.note), { table: 'check_log', col: 'note', how: n.how_recorded }); if (bit) notes.push('Later, by ' + (who(n.taken_by) || NR) + ': ' + bit); });
       if (str(r.corrects_id)) notes.push('Corrects the record of ' + (o ? (when({ given_at: o.happened_at || o.taken_at }).date || 'an earlier date') : 'an earlier date') + '.');
       if (mine.some(function (c) { return str(c.corrects_id) === str(r.id); })) notes.push('Corrected by a later record.');
       return { id: str(r.id), subject_id: str(r.subject_id), given_at: str(r.happened_at) || str(r.taken_at), product: str(r.item),
@@ -160,7 +160,8 @@
         product: unnamed(r.product, r.ruling_needed) ? '' : str(r.product)
       };
       Object.keys(FROM).forEach(function (k) { line[k] = pick(r, FROM[k]); });
-      line.note = Show.human(clean(line.note)); line.reason = clean(line.reason); line.vet = clean(line.vet); line.given_by = who(line.given_by) || named;
+      line.note = str(r._from) === 'job' ? line.note : Show.human(clean(line.note));
+      line.reason = Show.human(clean(line.reason)); line.vet = Show.human(clean(line.vet)); line.given_by = who(line.given_by) || named;
       /* 2 Dec 2026 (registers audit): a course dose has only a date of its own; its planned time is its time. A dose given
          late says so with the planned time (and prints the time it was given when the note holds it). An Amend says why. */
       var pm = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(str(r.planned_at)), extra = [];

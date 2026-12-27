@@ -13,6 +13,7 @@
  */
 (function (root) {
   'use strict';
+  function hn(t, o) { return typeof BLDShowNote !== 'undefined' ? BLDShowNote.human(t, o) : String(t == null ? '' : t); }   // what a person typed (staff/lib/show-note.js)
   var GET = null, CSS_ID = 'mxp-css', panel = null, S = null, busy = false;
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -252,7 +253,7 @@
           if (d.amends.dose !== d.dose) ch.push('dose ' + esc(d.amends.dose || '-') + ' to ' + esc(d.dose || '-'));
           if (d.amends.product !== d.product) ch.push('medicine ' + esc(d.amends.product || '-') + ' to ' + esc(d.product || '-'));
           if (d.amends.date !== d.date) ch.push('date ' + esc(d.amends.date) + ' to ' + esc(d.date));
-          note = '<b class="st">AMENDED</b> ' + (ch.join(', ') || 'details') + (d.change_reason ? ': ' + esc(d.change_reason) : '');
+          note = '<b class="st">AMENDED</b> ' + (ch.join(', ') || 'details') + (hn(d.change_reason) ? ': ' + esc(hn(d.change_reason)) : '');
         }
         if (d.late) note += (note ? '<br>' : '') + '<b class="st">LATE</b>' + (d.reason ? ': ' + esc(d.reason) : '');
         if (d.status === 'imported') note += (note ? '<br>' : '') + '<span class="mut">Imported' + (d.source ? ' (' + esc(d.source.replace(/^import:\s*/i, '')) + ')' : '') + '</span>';
