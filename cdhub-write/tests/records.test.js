@@ -207,6 +207,24 @@ test('occupancy: a move can carry the over-limit reason', () => {
   assert.equal(rows[rows.length - 1].classification_note, 'Short stay');
 });
 
+test('@regression occupancy_out: an owner leaving is written at once for every kind; a staff leaving still waits', () => {
+  const env = env1();
+  const ids = recs(env, 'BLD-subject.csv').map((r) => r.id);
+  const staff = send(env, 'occupancy_out', { subject_id: ids[0], off_site_kind: 'temporary' });
+  assert.equal(staff.result.status, 'queued', JSON.stringify(staff));
+  const before = recs(env, 'BLD-occupancy.csv').length;
+  const temp = send(env, 'occupancy_out', { subject_id: ids[1], off_site_kind: 'temporary' }, env.codes.owner);
+  assert.equal(temp.result.status, 'saved', JSON.stringify(temp));
+  const rows = recs(env, 'BLD-occupancy.csv');
+  assert.equal(rows.length, before + 1);
+  assert.equal(rows[before].off_site_kind, 'temporary');
+  assert.equal(rows[before].subject_id, ids[1]);
+  for (const [i, kind] of [[1, 'owned_by_family'], [0, 'deceased']]) {
+    const r = send(env, 'occupancy_out', { subject_id: ids[i], off_site_kind: kind }, env.codes.owner);
+    assert.equal(r.ok && r.result.status, 'saved', kind + ' ' + JSON.stringify(r));
+  }
+});
+
 test('occupancy_out: the owner\'s Collected leaving is written at once, with the licence label; a staff leaving still waits', () => {
   const env = env1();
   const before = recs(env, 'BLD-occupancy.csv').length;
@@ -214,8 +232,6 @@ test('occupancy_out: the owner\'s Collected leaving is written at once, with the
   const staff = send(env, 'occupancy_out', { subject_id: ids[0], off_site_kind: 'sold', classification: 'Collected' });
   assert.equal(staff.result.status, 'queued', JSON.stringify(staff));
   assert.equal(recs(env, 'BLD-occupancy.csv').length, before);
-  const plain = send(env, 'occupancy_out', { subject_id: ids[1], off_site_kind: 'sold' }, env.codes.owner);
-  assert.equal(plain.result.status, 'queued', JSON.stringify(plain));
   const r = send(env, 'occupancy_out', { subject_id: ids[4], off_site_kind: 'sold', classification: 'Collected' }, env.codes.owner);
   assert.equal(r.result.status, 'saved', JSON.stringify(r));
   const rows = recs(env, 'BLD-occupancy.csv');
