@@ -59,7 +59,12 @@
     var spell = word(v.T['BLD-subject_status.csv']);
     var st = await v.post('subject_status', { subject_id: d.id, state: spell, from_date: on });
     if (!ok(st)) return { ok: false, msg: 'The leaving record went; the status did not. ' + why(st) };
-    if (queued(out)) return { ok: true, queued: true, msg: 'Sent, waiting for approval. ' + v.name(d) + ' stays on the lists until it is approved.' };
+    if (queued(out)) {
+      if (v.wait) { v.wait('occupancy_out', { subject_id: d.id, area_id: '', off_site_kind: 'sold', classification: 'Collected', moved_in: on }); v.wait('subject_status', { subject_id: d.id, state: spell, from_date: on }); }
+      var mq = v.wait ? 'Sent, waiting for approval. ' + v.name(d) + ' is off the lists now.' : 'Sent, waiting for approval. ' + v.name(d) + ' stays on the lists until it is approved.';
+      if (v.wait) redraw(d.id, mq);
+      return { ok: true, queued: true, msg: mq };
+    }
     keep(v, d.id, on, spell, saved(out) && out.result.id, saved(st) && st.result.id);
     var m = 'Saved: collected on ' + v.dmy(on); redraw(d.id, m); return { ok: true, msg: m };
   }
@@ -86,7 +91,9 @@
     dogs.forEach(function (d, i) {
       var o = ans[2 * i], st = ans[2 * i + 1];
       if (!ok(o) || !ok(st)) { failed.push(d); return; }
-      good++; if (!queued(o)) keep(v, d.id, on, spell, saved(o) && o.result.id, saved(st) && st.result.id);
+      good++;
+      if (!queued(o)) keep(v, d.id, on, spell, saved(o) && o.result.id, saved(st) && st.result.id);
+      else if (v.wait) { v.wait('occupancy_out', bodies[2 * i].fields); v.wait('subject_status', bodies[2 * i + 1].fields); }
     });
     var m = failed.length ? 'Not saved: ' + failed.map(function (d) { return v.name(d); }).join(', ') + '. ' + why(ans.filter(function (r) { return !ok(r); })[0] || {})
       : 'Saved: collected on ' + v.dmy(on);
@@ -174,7 +181,7 @@
   function page() {
     var w = root;
     return { get T() { return w.T; }, acting: w.actingState, statusOf: w.statusOf, esc: w.esc, today: w.todayLondon, dmy: w.dmy, showSave: w.showSave,
-      savingMsg: w.SAVING_MSG, post: w.sinkPost, young: function () { return String((typeof w.spW === 'function' && w.spW('young_word', 'young')) || 'young').toLowerCase(); }, sendMany: w.sinkSendMany, name: w.shownDogName, dropNotHere: w.notHereDrop,
+      savingMsg: w.SAVING_MSG, post: w.sinkPost, wait: w.presWait, young: function () { return String((typeof w.spW === 'function' && w.spW('young_word', 'young')) || 'young').toLowerCase(); }, sendMany: w.sinkSendMany, name: w.shownDogName, dropNotHere: w.notHereDrop,
       redraw: function (id, m) {
         w.build(); w.CD._pups = null; w.CD._cnt = null; var y = w.scrollY; w.drawDogs(); w.scrollTo(0, y);
         var note = '<p class="mut" role="status" data-collected-done>' + w.saveHtml(m) + '</p>';
