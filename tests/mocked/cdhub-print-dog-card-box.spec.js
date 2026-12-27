@@ -20,9 +20,9 @@ const tables = {
     { subject_id: 'd03', area_id: 'r01', moved_in: '2026-01-01' }
   ],
   microchip: [
-    { id: 'm01', subject_id: 'd01', chip_number: '123456789012345' },
-    { id: 'm02', subject_id: 'd02', chip_number: '123456789012346' },
-    { id: 'm03', subject_id: 'd03', chip_number: '123456789012347' }
+    { id: 'm01', subject_id: 'd01', chip_number: '900000000000345' },
+    { id: 'm02', subject_id: 'd02', chip_number: '900000000000346' },
+    { id: 'm03', subject_id: 'd03', chip_number: '900000000000347' }
   ],
   files: [{ id: 'fil-b', kind: 'photo', url: 'https://example.com/dog-b.png' }],
   links: [{ id: 'lnk-b', from_table: 'subjects', from_id: 'd02', to_table: 'files', to_id: 'fil-b', role: 'main', from_date: '2020-01-01' }],
