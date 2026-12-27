@@ -524,7 +524,7 @@
 
   /** Checks every row: [{line, iso, key, label, outcome, note, ok, why}]. Nothing is saved here. */
   function parseImport(v, text) {
-    var types = siteTypes(v), byName = {}, doneMemo = {};
+    var types = siteTypes(v), byName = {}, doneMemo = {}, dayMemo = {};
     // a day already fully done (every dog, or the one line) is skipped; a part-done day can still be imported.
     // One month calendar per job and month, not one per row (29 Nov 2026: a file of several months rebuilt it every row)
     var fullyDone = function (key, iso) {
@@ -534,6 +534,7 @@
     };
     Object.keys(types).forEach(function (k) { byName[k.toLowerCase()] = k; byName[String(types[k].label || '').toLowerCase()] = k; });
     var rows = csvRows(text), out = [], seen = {};
+    var timesOn = function (key, iso) { var t = types[key]; return t && !Due.perDogSite(t) ? Due.timesPerDay(v.rules || [], key, iso, dayScope(v, t, iso)) : 1; };
     // The heading row (date, job, ...) may sit under a title line: Numbers puts the table name above it ("daily-records",
     // "Csv"; the owner 22 Nov 2026). Everything above the heading row is left out; no heading row = every row is data.
     for (var h = 0; h < Math.min(rows.length, 5); h++) {
@@ -547,6 +548,14 @@
       else if (iso > v.today) x.why = 'a future date';
       else if (!key) x.why = 'job not found: use its name as on the calendar';
       else if (!oc) x.why = 'outcome not understood (done, concern or not done)';
+      else if (timesOn(key, iso) > 1) {
+        /* a whole-site job done n times a day: up to n rows a day, each the next part still to do (time_given part:<code>) */
+        var n = timesOn(key, iso), d = (dayMemo[key] = dayMemo[key] || days(v, key))[iso] || { n: 0, parts: {} }, used = seen[key + '|' + iso] || [], have = {};
+        Object.keys(d.parts || {}).concat(used).forEach(function (p) { have[p] = 1; });
+        var codes = partCodes(v, key, iso, n), left = partsLeft(codes, have, (d.n || 0) + used.length);
+        if (!left.length) x.why = used.length ? 'repeated in this file' : 'already recorded';
+        else { x.ok = true; x.part = left[0]; x.partAt = codes.length - 1 - codes.indexOf(left[0]); seen[key + '|' + iso] = used.concat([left[0]]); }
+      }
       else if (seen[key + '|' + iso]) x.why = 'repeated in this file';
       else if (oc === 'ok' && fullyDone(key, iso)) x.why = 'already recorded';
       else { x.ok = true; seen[key + '|' + iso] = 1; }
@@ -565,7 +574,10 @@
   /** What one imported row sends: a whole-site record for that day, marked import; a per-dog job lists its dogs. */
   function importFields(v, x) {
     var t = siteTypes(v)[x.key]; if (!t) return null;
-    var f = { check_type_id: t.id, outcome: x.outcome, how_recorded: 'import', happened_at: noonOrNow(v, x.iso) };
+    var at = noonOrNow(v, x.iso);
+    if (x.part && x.partAt) at = new Date(Date.parse(at) - x.partAt * 60000).toISOString().replace('.000Z', 'Z');   // each part its own time, the last at noon (or now), never later
+    var f = { check_type_id: t.id, outcome: x.outcome, how_recorded: 'import', happened_at: at };
+    if (x.part) f.time_given = 'part:' + x.part;
     if (x.note) f.note = x.note;
     if (x.old) f.confirm_unusual = 'yes';
     if (Due.perDogSite(t)) f.dog_ids = dogsOn(v, t, x.iso).map(function (d) { return d.id; }).join('|');

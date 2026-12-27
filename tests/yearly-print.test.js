@@ -527,3 +527,21 @@ test('the totals line explains NN only when a not needed day is shown', () => {
   assert.ok(Y.build(choice, ctx({ logs: nn })).html.includes('NN = not needed <b>1</b>'));
   assert.ok(!Y.build(choice, ctx({ logs: [nn[0]] })).html.includes('NN = not needed'));
 });
+
+test('a whole-site job done twice a day: one row is part done, two rows are done, once a day one row is done @regression', () => {
+  const types = TYPES.concat([{ id: 'ct-b', type_key: 'pretend_bowls', label: 'Pretend bowls', target: 'none', every_days: '1', effective_from: '2026-01-01' }]);
+  const two = [{ rule_key: 'job.times_per_day.pretend_bowls', value: '2', effective_from: '2026-01-01' }];
+  const logs = [log('b1', 'ct-b', '2026-03-10'), log('b2', 'ct-b', '2026-03-11'), Object.assign(log('b3', 'ct-b', '2026-03-11'), { happened_at: '2026-03-11T17:00:00Z' })];
+  const grid = (rules) => {
+    const c = ctx({ types, logs, rules });
+    const src = Y.catalogue(c).find((s) => s.typeKey === 'pretend_bowls');
+    assert.equal(src.layout, 'site');
+    return Y.gridMonth(src, '2026-03', c).marks.site;
+  };
+  const m2 = grid(two);
+  assert.equal(m2['2026-03-10'], 'part');
+  assert.equal(m2['2026-03-11'], 'tick');
+  const m1 = grid([]);
+  assert.equal(m1['2026-03-10'], 'tick');
+  assert.equal(m1['2026-03-11'], 'tick');
+});

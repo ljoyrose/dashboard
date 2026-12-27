@@ -273,6 +273,8 @@ test('a job done n times a day is part done until it has n rows, including a pas
   assert.equal(st('food_bowls', '2026-11-12').state, 'done');
   assert.equal(st('whole_site_clean', '2026-11-11').state, 'part');
   assert.match(C.html(v, '2026-11', false), /part done \(1 of 2/);
+  const once = base([log('1', 'cty-fb', '2026-11-10')], []);
+  assert.equal(C.month(once, 'food_bowls', '2026-11').cells.find((c) => c.iso === '2026-11-10').state, 'done', 'once a day: one row is done');
 });
 
 test('the calendar counts subjects on site that day, and can leave juveniles out @regression', () => {
@@ -487,4 +489,28 @@ test('a per-dog job done twice a day: each dog gets the parts it still needs @re
   const day = m.cells.find((c) => c.iso === '2026-11-16');
   assert.equal(day.state, 'part');
   assert.equal(day.got, 1, 'one dog has both parts');
+});
+
+test('import: a whole-site job done twice a day takes up to two rows a day, each the next part at its own time; a third is a repeat @regression', () => {
+  const rules = [{ rule_key: 'job.times_per_day.food_bowls', value: '2', effective_from: '2026-01-01' }];
+  const v = base([log('1', 'cty-fb', '2026-11-10', '', { time_given: 'part:1' })], rules);
+  const rows = C.parseImport(v, 'date,job,outcome,note\r\n'
+    + '2026-11-09,food_bowls,done,\r\n'
+    + '2026-11-09,food_bowls,done,\r\n'
+    + '2026-11-09,food_bowls,done,\r\n'   // a third that day
+    + '2026-11-10,food_bowls,done,\r\n'   // the part still to do
+    + '2026-11-10,food_bowls,done,\r\n'); // both parts there now
+  assert.deepEqual(rows.map((x) => x.ok), [true, true, false, true, false]);
+  assert.match(rows[2].why, /repeated in this file/);
+  assert.match(rows[4].why, /repeated in this file/);
+  const f = [0, 1, 3].map((i) => C.importFields(v, rows[i]));
+  assert.deepEqual(f.map((x) => x.time_given), ['part:1', 'part:2', 'part:2']);
+  assert.notEqual(f[0].happened_at, f[1].happened_at);
+  assert.equal(f[1].happened_at, '2026-11-09T12:00:00Z');
+  assert.ok(f[0].happened_at < f[1].happened_at);
+  const full = base([log('1', 'cty-fb', '2026-11-10', '', { time_given: 'part:1' }), log('2', 'cty-fb', '2026-11-10', '', { time_given: 'part:2' })], rules);
+  assert.match(C.parseImport(full, 'date,job,outcome\r\n2026-11-10,food_bowls,done\r\n')[0].why, /already recorded/);
+  const once = C.parseImport(base([], []), 'date,job,outcome\r\n2026-11-09,food_bowls,done\r\n2026-11-09,food_bowls,done\r\n');
+  assert.deepEqual(once.map((x) => x.ok), [true, false]);
+  assert.equal(C.importFields(base([], []), once[0]).time_given, undefined);
 });
