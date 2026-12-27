@@ -1,1 +1,0 @@
-| 18 Dec 2026 | On the staff page a health check waiting for approval sent its photo link at once with no row id, while saying the photo was kept (Bugbot, PR 1444) | tests/mocked/staff-jobs.spec.js: Check one dog on the staff page: a check waiting for approval keeps its photo waiting and joins the row once approved @regression |

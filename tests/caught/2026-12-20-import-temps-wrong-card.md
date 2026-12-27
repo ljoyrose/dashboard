@@ -1,1 +1,0 @@
-| 20 Dec 2026 | A temperatures CSV dropped on Import a file was checked as job records, so the heading row was not found even though date, thermometer and slot name Temperatures | "Import & export, one Choose a CSV file: a temperatures sheet with a title line and extra outdoor columns is Temperatures" (tests/mocked/cdhub-gaps-import.spec.js) |
