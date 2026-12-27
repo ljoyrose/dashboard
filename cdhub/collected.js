@@ -61,7 +61,7 @@
     if (!ok(st)) return { ok: false, msg: 'The leaving record went; the status did not. ' + why(st) };
     if (queued(out)) {
       if (v.wait) { v.wait('occupancy_out', { subject_id: d.id, area_id: '', off_site_kind: 'sold', classification: 'Collected', moved_in: on }); v.wait('subject_status', { subject_id: d.id, state: spell, from_date: on }); }
-      var mq = v.wait ? 'Sent, waiting for approval. ' + v.name(d) + ' is off the lists now.' : 'Sent, waiting for approval. ' + v.name(d) + ' stays on the lists until it is approved.';
+      var mq = v.wait ? 'Waiting for approval. ' + v.name(d) + ' is off the lists.' : 'Sent, waiting for approval. ' + v.name(d) + ' stays on the lists until it is approved.';
       if (v.wait) redraw(d.id, mq);
       return { ok: true, queued: true, msg: mq };
     }

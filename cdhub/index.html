@@ -5643,7 +5643,7 @@ var GONE={k:'',m:{}};
 var PRES_WAIT='cdhub.presence.waiting', PRES_WAIT_DAYS=30, PRES_TABLES={occupancy:1,occupancy_out:1,subject_status:1};
 function presSame(a,b){ return a.subject_id===b.subject_id&&String(a.moved_in||a.from_date||'').slice(0,10)===String(b.moved_in||b.from_date||'').slice(0,10)
  &&String(a.off_site_kind||'')===String(b.off_site_kind||'')&&String(a.state||'')===String(b.state||''); }
-function presWait(table,fields){ var a=hubList(PRES_WAIT).filter(function(x){ return !(x.table===table&&presSame(x.fields||{},fields)); });
+function presWait(table,fields){ if(actingState()!=='owner') return; var a=hubList(PRES_WAIT).filter(function(x){ return !(x.table===table&&presSame(x.fields||{},fields)); });
  a.push({table:table,fields:fields,at:new Date().toISOString()}); try{ localStorage.setItem(PRES_WAIT,JSON.stringify(a)); }catch(e){} CD._presK=''; }
 function presPending(){
  var now=Date.now(), keep=[], out=[];
@@ -9107,7 +9107,7 @@ function chipCounts(){
  var nd=needsToday();
  return {today:nd.length,work:(CD.work||[]).filter(function(r){return r.status==='BLOCKED'&&CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).length,
   decide:nd.filter(function(x){return x.kind==='record';}).length,
-  dogs:(CD.dogs||[]).filter(function(d){return !d.off&&!hubGone(d);}).length,areas:(CD.areas||[]).length,litters:(CD.litters||[]).length,
+  dogs:(CD.dogs||[]).filter(function(d){return !d.off&&!hubGone(d);}).length,areas:(CD.areas||[]).length,litters:(CD.litters||[]).filter(function(l){ return (CD.dogs||[]).some(function(d){ return d.birthLitter===l.id&&!d.off&&!hubGone(d); }); }).length,
   sops:SOP.rows?SOP.rows.length:null};
 }
 function chipsDraw(id){
