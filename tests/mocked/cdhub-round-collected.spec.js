@@ -143,3 +143,21 @@ test('Collected on the Round drops that dog\'s not-yet-sent Not present mark for
   expect(left).not.toContain('rq-a');
   expect(left).toEqual(expect.arrayContaining(['rq-b', 'rq-c']));
 });
+
+test('@regression Collected answered "queued" never says Saved and adds nothing to the page: it says Waiting for approval and the young stay listed', async ({ page }) => {
+  await seed(page);
+  await page.evaluate(() => {
+    window.sinkSendMany = async function (bodies) { window.__many.push(bodies); return bodies.map(function (b, i) { return { ok: true, result: { status: 'queued', id: 'q-' + i } }; }); };
+  });
+  const area = await page.evaluate(() => window.__area);
+  const occ0 = await page.evaluate(() => T['BLD-occupancy.csv'].length);
+  await page.locator(`#main [data-collect-many="${area}"]`).click();
+  const box = page.locator('#main [data-collected-many]');
+  await box.locator('[data-collected-pup="sub-ya"]').check();
+  await box.locator('[data-collected-yes]').click();
+  await expect(box.locator('[data-collected-msg]')).toHaveText('Waiting for approval.');
+  await expect(box).not.toContainText('Saved');
+  expect(await page.evaluate(() => T['BLD-occupancy.csv'].length)).toBe(occ0);   // nothing joined the page's copy
+  await expect(page.locator('#main [data-dog-open="sub-ya"]').first()).toBeVisible();
+  await expect(box.locator('[data-collected-yes]')).toBeDisabled();   // no second send
+});

@@ -30,6 +30,8 @@
   }
   function day(s, today) { s = String(s || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) && s <= today ? s : ''; }
   function ok(r) { return !!(r && r.ok && r.result && (r.result.status === 'saved' || r.result.status === 'queued')) || !!(r && r.ok === false && r.code === 'DUPLICATE'); }
+  function queued(r) { return !!(r && r.ok && r.result && r.result.status === 'queued'); }
+  var WAITING = 'Waiting for approval.';
   /* the saved row's id; false for a repeat (DUPLICATE), whose first save is already in the records */
   function rowId(r) { return r && r.ok && r.result ? (r.result.id || '') : false; }
   /* a refusal in plain words: the script's own field words, never a code */
@@ -59,6 +61,7 @@
     var spell = word(v.T['BLD-subject_status.csv']);
     var st = await v.post('subject_status', { subject_id: d.id, state: spell, from_date: on });
     if (!ok(st)) return { ok: false, msg: 'The leaving record went; the status did not. ' + why(st) };
+    if (queued(out) || queued(st)) return { ok: true, queued: true, msg: WAITING };   // not saved yet: nothing joins the page's copy
     keep(v, d.id, on, spell, rowId(out), rowId(st));
     var m = 'Saved: collected on ' + v.dmy(on); redraw(d.id, m); return { ok: true, msg: m };
   }
@@ -81,17 +84,19 @@
       bodies.push({ table: 'subject_status', request_id: rid(d.id, on, 'status'), fields: { subject_id: d.id, state: spell, from_date: on } });
     });
     say(v.savingMsg);
-    var ans = await v.sendMany(bodies), failed = [], good = 0;
+    var ans = await v.sendMany(bodies), failed = [], good = 0, waiting = 0;
     dogs.forEach(function (d, i) {
       var o = ans[2 * i], st = ans[2 * i + 1];
       if (!ok(o) || !ok(st)) { failed.push(d); return; }
       good++;
+      if (queued(o) || queued(st)) { waiting++; return; }   // not saved yet: nothing joins the page's copy
       keep(v, d.id, on, spell, rowId(o), rowId(st));
     });
     var m = failed.length ? 'Not saved: ' + failed.map(function (d) { return v.name(d); }).join(', ') + '. ' + why(ans.filter(function (r) { return !ok(r); })[0] || {})
-      : 'Saved: collected on ' + v.dmy(on);
-    if (good) redraw(dogs[0].id, failed.length ? '' : m);
-    return { ok: !failed.length, failed: failed, msg: m, redrawn: !!good };
+      : waiting ? WAITING : 'Saved: collected on ' + v.dmy(on);
+    var drew = good > waiting;   // only saved rows change the page
+    if (drew) redraw(dogs[0].id, failed.length ? '' : m);
+    return { ok: !failed.length, failed: failed, msg: m, redrawn: drew, queued: !!waiting };
   }
 
   /* On the Round: "Collected…" opens in the dog's row (one dog), "Collected (several)…" in the room card (one litter's
@@ -116,7 +121,7 @@
       var on = ask(); if (!on) return;
       var bs = box.querySelectorAll('button'); Array.prototype.forEach.call(bs, function (b) { b.disabled = true; });
       var r = await save(d, on, { v: v, redraw: opts.redraw, say: function (w) { v.showSave(msg, w); } });
-      if (!r.ok) { v.showSave(msg, r.msg); Array.prototype.forEach.call(bs, function (b) { b.disabled = false; }); }
+      if (!r.ok || r.queued) { v.showSave(msg, r.msg); if (!r.queued) Array.prototype.forEach.call(bs, function (b) { b.disabled = false; }); }
     });
     return box;
   }
@@ -141,7 +146,7 @@
       if (!r.ok) {   // the ones that failed stay ticked, the rest untick
         dogs.forEach(function (d) { var c = box.querySelector('[data-collected-pup="' + CSS.escape(d.id) + '"]'); if (c) c.checked = r.failed.indexOf(d) >= 0; });
         ask(); v.showSave(msg, r.msg);
-      }
+      } else if (r.queued && !r.redrawn) v.showSave(msg, r.msg);   // waiting for approval: the form stays, the button stays off
     });
     return box;
   }
@@ -150,7 +155,7 @@
     var buttons = box.querySelectorAll('button'); function lock(x) { Array.prototype.forEach.call(buttons, function (b) { b.disabled = x; }); }
     lock(true);
     var r = await save(d, on, { v: v, say: function (w) { v.showSave(msg, w); } });
-    if (!r.ok) { lock(false); v.showSave(msg, r.msg); }
+    if (!r.ok) { lock(false); v.showSave(msg, r.msg); } else if (r.queued) v.showSave(msg, r.msg);
   }
   /* put the control in `slot` (inside the Amend panel) when it is offered; clicks are handled here */
   function mount(slot, d, v) {
