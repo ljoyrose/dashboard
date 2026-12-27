@@ -27,7 +27,7 @@ function put(world, name, content) {
 }
 
 test.describe('CD Hub dog card documents', () => {
-  test('documents list under More, newest first, labelled and opening in Drive; photos are not listed', async ({ page, guard }) => {
+  test('documents list under Records, newest first, labelled and opening in Drive; photos are not listed', async ({ page, guard }) => {
     const w = guard.world;
     put(w, 'BLD-subject.csv', SUBJECT);
     put(w, 'BLD-subject_status.csv', STATUS);
@@ -39,7 +39,7 @@ test.describe('CD Hub dog card documents', () => {
     await page.evaluate(() => go('dogs/sub-x1'));
     const card = page.locator('#rows article.dc');
     await expect(card).toHaveCount(1);
-    await card.locator('[data-k="more"] > summary').click();
+    await card.locator('[data-k="records"] > summary').click();
     const docs = card.locator('[data-k="docs"]');
     await expect(docs.locator('summary')).toHaveText('2 documents');
     await docs.locator('summary').click();
@@ -65,7 +65,7 @@ test.describe('CD Hub dog card documents', () => {
     });
     await page.evaluate(() => go('dogs/sub-x1'));
     const card = page.locator('#rows article.dc');
-    await card.locator('[data-k="more"] > summary').click();
+    await card.locator('[data-k="records"] > summary').click();
     const docs = card.locator('[data-k="docs"]');
     await docs.locator('summary').click();
     const pick = docs.locator('select[data-doc-type]');
@@ -103,7 +103,7 @@ test.describe('CD Hub dog card documents', () => {
     });
     await page.evaluate(() => go('dogs/sub-x1'));
     const card = page.locator('#rows article.dc');
-    await card.locator('[data-k="more"] > summary').click();
+    await card.locator('[data-k="records"] > summary').click();
     const docs = card.locator('[data-k="docs"]');
     await docs.locator('summary').click();
     const pick = docs.locator('select[data-doc-type]');
@@ -145,7 +145,7 @@ test.describe('CD Hub dog card documents', () => {
     });
     await page.evaluate(() => go('dogs/sub-x1'));
     const card = page.locator('#rows article.dc');
-    await card.locator('[data-k="more"] > summary').click();
+    await card.locator('[data-k="records"] > summary').click();
     const docs = card.locator('[data-k="docs"]');
     await docs.locator('summary').click();
     await docs.locator('select[data-doc-type]').selectOption('pedigree');
@@ -167,7 +167,7 @@ test.describe('CD Hub dog card documents', () => {
     await HUBS.cdhub.open(page, guard);
     await page.evaluate(() => go('dogs/sub-x1'));
     const card = page.locator('#rows article.dc');
-    await card.locator('[data-k="more"] > summary').click();
+    await card.locator('[data-k="records"] > summary').click();
     const docs = card.locator('[data-k="docs"]');
     await docs.locator('summary').click();
     await expect(docs.locator('[data-doc-add-off]')).toContainText('not allowed for you');
@@ -182,7 +182,7 @@ test.describe('CD Hub dog card documents', () => {
     await HUBS.cdhub.open(page, guard);
     await page.evaluate(() => go('dogs/sub-x1'));
     const card = page.locator('#rows article.dc');
-    await card.locator('[data-k="more"] > summary').click();
+    await card.locator('[data-k="records"] > summary').click();
     const docs = card.locator('[data-k="docs"]');
     await docs.locator('summary').click();
     await expect(docs.locator('a[data-doc="ofa-hips"]')).toHaveCount(2);      // the old per-type link and the new one-role link

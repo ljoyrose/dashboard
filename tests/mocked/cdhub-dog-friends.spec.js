@@ -37,6 +37,7 @@ test('the dog card shows BFFs and frienemies even when empty; Add saves one link
   await expect(empty.locator('> summary')).toHaveText('BFFs / Frienemies');
   // closed, the section holds no other dog's name (it once listed every dog on every card)
   await expect(empty.locator('[data-friend-pick] option')).toHaveCount(1);
+  if (!(await empty.evaluate((el) => el.closest('details[data-k="links"]').open))) await empty.locator('xpath=ancestor::details[@data-k="links"][1]/summary').click();   // BFFs and videos sit in Links
   await empty.locator('> summary').click();
   await expect(empty.locator('[data-friend-pick] option')).not.toHaveCount(1);
   await expect(empty.locator('[data-friend-kind="bff"]')).toContainText('none');
@@ -46,6 +47,7 @@ test('the dog card shows BFFs and frienemies even when empty; Add saves one link
   await page.evaluate(() => go('dogs/sub-f1'));
   const sec = page.locator('details[data-k="friends"][data-dog="sub-f1"]');
   await expect(sec.locator('> summary')).toHaveText('BFFs / Frienemies (1)');
+  if (!(await sec.evaluate((el) => el.closest('details[data-k="links"]').open))) await sec.locator('xpath=ancestor::details[@data-k="links"][1]/summary').click();   // BFFs and videos sit in Links
   await sec.locator('> summary').click();
   await expect(sec.locator('[data-friend-kind="bff"]')).toContainText('BFFs: Dog B');
   // Add without a dog says so and sends nothing

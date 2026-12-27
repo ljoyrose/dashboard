@@ -155,10 +155,10 @@ test.describe('CD Hub: jobs', () => {
     await tab(page, 'dogs');
     const card = page.locator('#rows article.dc[data-dog="sub-test-dog-1"]');
     await expect(card).toBeVisible();
-    await card.locator('details.more > summary').click();
+    await card.locator('details[data-k="records"] > summary').click();
     await expect(card.locator('[data-history]')).toHaveCount(0);
     await expect(card).not.toContainText(/job records?/);
-    await expect(card.locator('details.more')).toContainText(/vaccination/i);   // the other sections stay
+    await expect(card.locator('details.vacc > summary')).toContainText('Vaccines');   // the other sections stay
     await tab(page, 'areas');
     const more = page.locator('#main details.amore').filter({ has: page.locator('[data-history]') }).first();
     await more.locator(':scope > summary').click();   // a room's history sits under Details (3 Dec 2026)

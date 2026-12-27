@@ -16,7 +16,7 @@ const ph = { main, gallery: [two], ended: [] };
 test('dog list: the main photo is listed too and marked Main; Select, Sort, the tick, crop and remove marks; Take and Choose', () => {
   const h = G.html({ id: 'sub-a', table: 'subject' }, ph, A, { dog: true });
   assert.match(h, /^<details class="dcs gal" data-k="gallery" data-dog="sub-a" data-gal-table="subject">/);
-  assert.match(h, /Photos \(2\)/);
+  assert.match(h, /<span class="dcs-name">Photos<\/span> <b>2<\/b>/);
   assert.match(h, /data-file="fil-1"[^]*data-k="main">Main/);
   assert.match(h, /data-gal-main="fil-2"/);
   assert.doesNotMatch(h, /data-gal-main="fil-1"/);
@@ -28,7 +28,7 @@ test('a dog with no photos: nothing, unless kept; kept shows Take and Choose and
   assert.equal(G.html({ id: 'sub-a', table: 'subject' }, none, A, { dog: true }), '');
   const h = G.html({ id: 'sub-a', table: 'subject' }, none, A, { dog: true, keep: true });
   assert.match(h, /data-gal-keep/);
-  assert.match(h, /Photos \(0\)/);
+  assert.match(h, /<span class="dcs-name">Photos<\/span> <b>0<\/b>/);
   assert.ok(h.includes('data-gal-take') && h.includes('data-gal-choose'));
   assert.ok(!h.includes('data-gal-select'));
 });

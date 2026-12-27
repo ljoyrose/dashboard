@@ -61,17 +61,17 @@ test('× removes the photo at once even when a live read lands during a slow sav
   await expect(gal('sub-g2')).toHaveAttribute('open', '');
   release();
   await expect(gal('sub-g1').locator('[data-gal-msg]')).toHaveText('✓ Saved');
-  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos (1)');
+  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos 1');
   await expect(gal('sub-g1').locator('> .dcs-bd > .glist > .gi[data-file="fil-2"]')).toHaveCount(0);
-  await expect(gal('sub-g2').locator('> summary')).toHaveText('Photos (1)');   // the other dog is untouched
+  await expect(gal('sub-g2').locator('> summary')).toHaveText('Photos 1');   // the other dog is untouched
   // another live read after the save (Drive still has the old row) does not bring it back
   await page.evaluate(() => load());
-  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos (1)');
+  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos 1');
   await expect(gal('sub-g1')).toHaveAttribute('open', '');
   // and a reload of the page keeps it removed
   await page.reload();
   await page.evaluate(() => go('dogs'));
-  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos (1)');
+  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos 1');
   await expect(gal('sub-g1').locator('details[data-k="ended"]')).toHaveCount(0);
   await expect(gal('sub-g1').locator('.gi[data-file="fil-2"]')).toHaveCount(0);
 });
@@ -87,7 +87,7 @@ test('the kept removal is forgotten once the live rows show the photo ended', as
   f.size = String(f.content.length);
   await page.evaluate(() => load());
   await expect.poll(() => page.evaluate(() => localStorage.getItem('cdhub.link.ends'))).toBeNull();
-  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos (1)');
+  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos 1');
 });
 
 test('a refused save keeps Photos open, says Not saved, and the photo stays', async ({ page, guard }) => {
@@ -97,7 +97,7 @@ test('a refused save keeps Photos open, says Not saved, and the photo stays', as
   release();
   await expect(gal('sub-g1').locator('[data-gal-msg]')).toHaveText('Not saved: Pretend failure');
   await expect(gal('sub-g1')).toHaveAttribute('open', '');
-  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos (2)');
+  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos 2');
   expect(await page.evaluate(() => localStorage.getItem('cdhub.link.ends'))).toBeNull();
 });
 
@@ -108,10 +108,10 @@ test('× on a photo the save script says is already removed takes it away and sa
   await gal('sub-g1').locator('.gi[data-file="fil-2"] [data-gal-end]').click();
   release();
   await expect(gal('sub-g1').locator('[data-gal-msg]')).toHaveText('✓ Saved');
-  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos (1)');
+  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos 1');
   await expect(gal('sub-g1')).toHaveAttribute('open', '');
   expect(sent).toHaveLength(1);
   await page.reload();
   await page.evaluate(() => go('dogs'));
-  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos (1)');
+  await expect(gal('sub-g1').locator('> summary')).toHaveText('Photos 1');
 });

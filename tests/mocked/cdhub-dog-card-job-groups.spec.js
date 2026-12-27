@@ -60,7 +60,7 @@ test('grouped is the default: every day groups with a 14-day strip; repeating jo
   await expect(done.locator('[data-djob="microchip_check"] [data-dj-glab]')).toHaveText('Records and ID');
   await expect(j).not.toContainText('In season');   // an as-needed job with no group, never done for this dog: not listed
   const order = await j.locator('details.dj-grp').evaluateAll((els) => els.map((e) => e.getAttribute('data-dj-grp')));
-  expect(order).toEqual(['Daily checks', 'repeat', 'repeat-late', 'repeat-due', 'repeat-done']);
+  expect(order).toEqual(['today', 'Daily checks', 'repeat', 'repeat-late', 'repeat-due', 'repeat-done']);
 });
 
 test('an as-needed job never says not yet today; medicine has no Done on the card (its own form) @regression @live', async ({ page, guard }) => {

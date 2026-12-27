@@ -214,12 +214,13 @@
     function calIn(keys) { return cal && keys.indexOf(open) >= 0 ? cal : ''; }
     var out = '';
     if (view === 'grouped') {
-      if (m.daily.length) out += '<div class="dj-sec">Every day</div>';
+      var dayOut = '', dayN = 0, dayNot = 0;
+      m.daily.forEach(function (g) { dayN += g.lines.length; dayNot += g.notYet; });
       m.daily.forEach(function (g) {
         var isOpen = st.open && st.open[g.name] != null ? st.open[g.name] : true;
         var keys = g.lines.map(function (l) { return l.key; }), first = g.lines.filter(function (l) { return !l.none; })[0];
         var ny = g.lines.filter(function (l) { return !l.today; }).map(function (l) { return l.label; });   /* the owner, 14 Dec 2026: the count names its jobs */
-        out += '<details class="dj-grp" data-dj-grp="' + e(g.name) + '"' + (isOpen ? ' open' : '') + '><summary><span class="dj-gname">' + e(g.name) + '</span>'
+        dayOut += '<details class="dj-grp" data-dj-grp="' + e(g.name) + '"' + (isOpen ? ' open' : '') + '><summary><span class="dj-gname">' + e(g.name) + '</span>'
           + pill('i', g.lines.length + ' job' + (g.lines.length === 1 ? '' : 's'), 'n')
           + (!g.notYet ? pill('dj-okp', 'all done today', 'ok') : AWAY ? pill('i', 'not here today', 'away')
             : pill('w dj-ny', (ny.length < 3 ? 'not yet today: ' + e(ny.join(' and ')) : ny.length + ' not yet today') + (o.noRoom ? ' · no room recorded, so not on the round' : ''), 'due')) + '</summary><div class="dj-body">'
@@ -230,8 +231,13 @@
             + '<button type="button" class="btn quiet" data-dday-key="' + e(first.key) + '" data-dday-dog="' + e(dog) + '" data-dday-view="month">Month</button></div>' : '')
           + calIn(keys) + '</div></details>';
       });
-      if (m.daily.length) out += '<ul class="dj-key mut" aria-label="Day squares">' + [['done', 'done'], ['done con', 'done, concern'], ['away', 'not here'], ['missed', 'missed'], ['due t', 'not yet today'], ['no', 'no record'], ['bf', 'before records']]
+      if (m.daily.length) dayOut += '<ul class="dj-key mut" aria-label="Day squares">' + [['done', 'done'], ['done con', 'done, concern'], ['away', 'not here'], ['missed', 'missed'], ['due t', 'not yet today'], ['no', 'no record'], ['bf', 'before records']]
         .map(function (k) { return '<li><i class="dj-d ' + k[0] + '"></i>' + k[1] + '</li>'; }).join('') + '</ul>';
+      if (m.daily.length) {
+        var tOpen = st.open && st.open.today != null ? st.open.today : (dayNot > 0 && !AWAY) || !!(cal && m.daily.some(function (g) { return g.lines.some(function (l) { return l.key === open; }); }));
+        out += '<details class="dj-grp dj-today" data-dj-grp="today"' + (tOpen ? ' open' : '') + '><summary><span class="dj-gname">Today</span>' + pill('i', String(dayN), 'n')
+          + (!dayNot ? pill('dj-okp', 'all done today', 'ok') : AWAY ? pill('i', 'not here today', 'away') : pill('w', dayNot + ' not yet', 'due')) + '</summary><div class="dj-body">' + dayOut + '</div></details>';
+      }
       if (m.repeat.length) out += repeatHtml(e, m, st, dog, open, calIn);
     } else {
       var notYet = m.dailyFlat.filter(function (l) { return !l.today; }), doneToday = m.dailyFlat.filter(function (l) { return l.today; });

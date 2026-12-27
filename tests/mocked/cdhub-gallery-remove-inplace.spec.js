@@ -69,7 +69,7 @@ test('remove one photo in place, keep the card, and hide a removed photo @live',
   const sent = await setUp(page, guard, pair());
   const g = gal(page);
   await g.locator('> summary').click();
-  await expect(g.locator('> summary')).toHaveText('Photos (2)');
+  await expect(g.locator('> summary')).toHaveText('Photos 2');
   await expect(g.locator('.gi[data-file="fil-z"]')).toHaveCount(0);
   await expect(g.locator('.gi[data-file="fil-e"]')).toHaveCount(0);
   await expect(g.locator('[data-gal-main]')).toHaveCount(1);
@@ -82,7 +82,7 @@ test('remove one photo in place, keep the card, and hide a removed photo @live',
   await x.click();
   await expect(g.locator('.gi[data-file="fil-2"]')).toHaveCount(0);
   await expect(g.locator('[data-gal-msg]')).toHaveText('✓ Saved');
-  await expect(g.locator('> summary')).toHaveText('Photos (1)');
+  await expect(g.locator('> summary')).toHaveText('Photos 1');
   await expect(card).toHaveAttribute('data-stay', '1');
   expect(sent.filter((b) => b.action === 'link_end')).toHaveLength(1);
   expect(sent[0]).toMatchObject({ action: 'link_end', fields: { id: 'l2', reason: 'Removed from gallery' } });
@@ -154,7 +154,7 @@ test('a refused remove puts the photo back and shows a short error', async ({ pa
   await g.locator('.gi[data-file="fil-2"] .gx').click();
   await expect(g.locator('[data-gal-msg]')).toHaveText('Not saved: Sample failure');
   await expect(g.locator('.gi[data-file="fil-2"]')).toHaveCount(1);
-  await expect(g.locator('> summary')).toHaveText('Photos (2)');
+  await expect(g.locator('> summary')).toHaveText('Photos 2');
   await expect(card).toHaveAttribute('data-stay', '1');
   expect(await page.evaluate(() => localStorage.getItem('cdhub.link.ends'))).toBeNull();
   expect(sent).toHaveLength(1);
@@ -253,11 +253,11 @@ test('a dog with a main photo and no gallery photos has a Photos section with th
     linkRows: ['m1,t,subjects,sub-a,files,fil-1,main,,,2026-06-02,,dog card,owner,2026-06-02T11:00:00Z,']
   });
   const g = gal(page);
-  await expect(g.locator('> summary')).toContainText('Photos (1)');
+  await expect(g.locator('> summary')).toContainText('Photos 1');
   await g.locator('> summary').click();
   await expect(g.locator('.gi[data-file="fil-1"] [data-k="main"]')).toHaveText('Main');
   await expect(g.locator('input[data-gal-add]')).toHaveCount(2);   // Take photo and Choose photo
   await g.locator('input[data-gal-add][data-photo-src="upload"]').setInputFiles({ name: 'more.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   await page.locator('.pcrop[role="dialog"] [data-crop-use]').click();
-  await expect(page.locator('.dc[data-dog="sub-a"] details[data-k="gallery"] > summary')).toContainText('Photos (2)');
+  await expect(page.locator('.dc[data-dog="sub-a"] details[data-k="gallery"] > summary')).toContainText('Photos 2');
 });

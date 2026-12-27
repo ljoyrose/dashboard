@@ -917,7 +917,7 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(card.locator('.meta .whor')).toHaveAttribute('aria-label', 'On site, Test Cabin A');
     await expect(card.locator('.meta a[data-room-open]')).toHaveText('Test Cabin A');   // the room name opens the room (1 Dec 2026)
     await expect(card.locator('.meta [data-cabin-move]')).toHaveText('Move');
-    const overlap = await card.evaluate((e) => { const w = e.querySelector('.whor').getBoundingClientRect(), m = e.querySelector('.dcs.more > summary').getBoundingClientRect(); return !(w.bottom <= m.top || w.top >= m.bottom || w.right <= m.left || w.left >= m.right); });
+    const overlap = await card.evaluate((e) => { const w = e.querySelector('.whor').getBoundingClientRect(), m = e.querySelector('.dcs[data-k="records"] > summary').getBoundingClientRect(); return !(w.bottom <= m.top || w.top >= m.bottom || w.right <= m.left || w.left >= m.right); });
     expect(overlap).toBe(false);
     expect(await card.locator('.nm').evaluate((e) => getComputedStyle(e).webkitLineClamp)).toBe('2');
   });
@@ -932,8 +932,8 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await signIn(page);
     await openTab(page, 'dogs');
     const card = (name) => page.locator('.dc', { has: page.locator('.nm', { hasText: name }) });
-    // Rx sits behind More (layout A, Report 12 Nov 2026)
-    for (const n of ['Test Dog One', 'Test Dog Two', 'Test Pup One']) await card(n).locator('details.more > summary').click();
+    // Rx sits in Records
+    for (const n of ['Test Dog One', 'Test Dog Two', 'Test Pup One']) await card(n).locator('details[data-k="records"] > summary').click();
     const one = card('Test Dog One');
     await expect(one.locator('.wt', { hasText: 'Moxiclear' })).toContainText('6 Nov 2026');
     const rx = one.getByRole('link', { name: 'Rx' });
