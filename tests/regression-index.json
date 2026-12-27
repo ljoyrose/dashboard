@@ -3662,5 +3662,9 @@
  {
   "title": "nav: the open tab stays marked when the nav is drawn again after a read, while typing, and on a page under a tab @regression",
   "ref": 1662
+ },
+ {
+  "title": "Yearly print: opened before its code has loaded, it shows the usual wait card, then the page with a card under its heading @regression",
+  "ref": 1664
  }
 ]
