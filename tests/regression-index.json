@@ -3666,5 +3666,9 @@
  {
   "title": "Yearly print: opened before its code has loaded, it shows the usual wait card, then the page with a card under its heading @regression",
   "ref": 1664
+ },
+ {
+  "title": "a rule with an unusual value says why and offers Save anyway, which sends it confirmed and saves @regression",
+  "ref": 1611
  }
 ]
