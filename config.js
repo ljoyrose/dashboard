@@ -19,7 +19,7 @@
     },
     // Private settings file (the loader is at the bottom of this file). After Google sign-in the dashboard looks in Drive
     // for one trusted file with this name and can use its ids and addresses in place of the ones written here.
-    // enabled false = never look. dryRun true = find and check the file but change nothing; switching it off is the owner's call.
+    // enabled false = never look. dryRun true = find and check the file but change nothing.
     // Optional: timeoutMs = how long to wait for Drive before carrying on without the file (8 seconds when not set).
     privateConfig: {
       enabled: true,
@@ -36,7 +36,7 @@
     },
     // Personal Drive page bin (TidyUp Apps stage 3). The page stays look-only until the owner presses "Allow personal bin
     // actions". A file can be binned only if it starts ZZ_DELETE_DRIVE_ and has a ledger row whose surface is `surface`.
-    // dryRun true = the page lists what would be renamed or binned and changes nothing. the owner switched it off on 13 Nov 2026.
+    // dryRun true = the page lists what would be renamed or binned and changes nothing.
     // Its Rename step writes each renamed exact copy's ledger row itself (surface below), so those files become binnable.
     personalBin: {
       surface: 'drive-personal',
@@ -77,7 +77,7 @@
     },
     // Bin page Canva card (TidyUp Apps stage 1). The page never calls Canva. It reads stateFile from folderId (00 AI Commons >
     // CHANGES), written by the CANVA-BIN bot, and writes ledger slips and CANVA-BIN-REQUEST_ files there. accounts are
-    // labels only (no emails). dryRun true = the card lists and changes nothing; switching it off is the owner's call.
+    // labels only (no emails). dryRun true = the card lists and changes nothing.
     canvaBin: {
       folderId: '11J2IuEGBT6fThCFD3UCN86J_9ZbiGhrF',
       stateFile: 'CANVA-BIN-STATE.json',
@@ -182,12 +182,9 @@
       webAppFile: 'BIN-GUARD-WEBAPP.json',
       webAppUrl: '' // optional: paste the /exec address here instead. Left empty, the page reads it from webAppFile.
     },
-    // Projects Hub (Apps Script web app in the private projects-hub repo). the owner OK'd the address here (1 Nov 2026): it
-    // grants nothing on its own; Google limits the web app to her Workspace and the hub lets in only its EDITORS list.
-    // The /a/macros/puppyclassroom.com/ form makes Google use the work account (the plain form loops when Chrome's
-    // first account is a personal one, 2 Nov 2026).
-    // sheetId: the hub's own Sheet ("Projects Hub TEST", lisa@puppyclassroom.com). The Dashboard reads its INDEX tab with
-    // the owner's read-only sign-in for the Projects tile's 3 numbers; it never writes. Empty = the tile shows no numbers.
+    // Projects Hub (Apps Script web app): the address grants nothing alone; Google limits it to the Workspace and the hub
+    // lets in only its EDITORS list. The /a/macros/<domain>/ form selects the work account.
+    // sheetId: the hub's Sheet; its INDEX tab gives the Projects tile's 3 numbers (read-only). Empty = no numbers.
     projectsHub: {
       sheetId: '1ssFH6uTD6uEYbxio6iA3BlP9Op3l2d7MRf_ktusMcTU',
       tab: 'INDEX',

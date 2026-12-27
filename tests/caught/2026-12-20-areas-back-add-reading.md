@@ -1,1 +1,0 @@
-| 20 Dec 2026 | Back from Add reading on an Areas cabin came back higher up Areas, with Details shut | "Areas: Back from Add reading returns to Areas at the same scroll position" (tests/mocked/cdhub-areas-exits.spec.js) |
