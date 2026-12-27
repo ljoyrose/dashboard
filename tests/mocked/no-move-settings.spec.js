@@ -23,7 +23,7 @@ const test = base.extend({ world: async ({}, use) => {
 } });
 
 for (const outcome of ['saved', 'refused']) {
-  test('Settings job setting: Save and everything above it stay put once ' + outcome + ' @regression', async ({ page }) => {
+  test(`Settings job setting: Save and everything above it stay put once ${outcome} @regression`, async ({ page }) => {
     const url = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
     let release; const gate = new Promise((r) => { release = r; });
     await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); } catch (e) {} }, url);

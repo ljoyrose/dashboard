@@ -3682,5 +3682,41 @@
  {
   "title": "a room job done twice a day: each Done is the next part, so the second press is a new row, not a repeat @regression",
   "ref": 1694
+ },
+ {
+  "title": "${width}px: the save card line stays one line from the first save to the tenth, so the page under it never moves @regression",
+  "ref": 1
+ },
+ {
+  "title": "Compliance add ${c.k}: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "dog card diet, ${start}: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "dog card medicines: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "Arrange Main: Save and everything above it stay put while saving and once refused @regression",
+  "ref": 1
+ },
+ {
+  "title": "Round temperature row: a save moves nothing above or beside the boxes, on the ${where} @regression",
+  "ref": 1
+ },
+ {
+  "title": "Settings job setting: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "staff Temps: Save and everything above it stay put while saving and once ${name} @regression",
+  "ref": 1
+ },
+ {
+  "title": "Temperature photos: Approve and everything above it stay put once ${outcome} @regression",
+  "ref": 1
  }
 ]

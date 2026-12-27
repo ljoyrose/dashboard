@@ -20,7 +20,7 @@ const CASES = [
     await page.locator('#brKey').selectOption(v); await page.locator('#brVal').fill('7'); } },
 ];
 for (const c of CASES) for (const outcome of ['saved', 'refused']) {
-  test('Compliance add ' + c.k + ': Save and everything above it stay put once ' + outcome + ' @regression', async ({ page, guard }) => {
+  test(`Compliance add ${c.k}: Save and everything above it stay put once ${outcome} @regression`, async ({ page, guard }) => {
     let release; const gate = new Promise((r) => { release = r; });
     await page.route(/^https:\/\/script\.google\.com\/macros\//, async (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ saveEnabled: true, readEnabled: true, tables: [] }) });

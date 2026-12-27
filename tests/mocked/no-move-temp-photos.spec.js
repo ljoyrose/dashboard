@@ -59,7 +59,7 @@ async function setUp(page, guard, o) {
 const card = (box, item) => box.locator('[data-pr-item="' + item + '"]');
 
 for (const outcome of ['saved', 'refused']) {
-  test('Temperature photos: Approve and everything above it stay put once ' + outcome + ' @regression', async ({ page, guard }) => {
+  test(`Temperature photos: Approve and everything above it stay put once ${outcome} @regression`, async ({ page, guard }) => {
     const { box, release } = await setUp(page, guard, {
       round: ['2026-11-29', 'am'],
       thermos: ['th-a', 'th-b', 'th-c'],

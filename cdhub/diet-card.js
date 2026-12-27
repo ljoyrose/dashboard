@@ -7,7 +7,7 @@
    the first time a dog card needs them (index.html dietNeed), never on first open. It uses the hub's own helpers
    (esc, todayLondon, sinkSend, showSave, CD ...) and keeps the rows in DIET.rows. */
 function dietNow(d){ var D=window.BLDDiet; return D?D.current(DIET.rows||[],d.id,todayLondon()):null; }
-function dietCardLine(d){ var x=dietNow(d); return x?'<div class="meta" data-k="diet"><span>'+esc(BLDDiet.line(x))+'</span></div>':''; }
+function dietCardLine(d){ var x=dietNow(d); return x?'<div class="meta" data-k="diet"><span>'+esc(BLDDiet.line(x))+'</span></div>':'<div class="meta" data-k="diet-room" aria-hidden="true"><span>\u00a0</span></div>'; }
 function dietMeals(d){ var cur=dietNow(d); if(cur&&+cur.meals>0) return +cur.meals;
  try{ return window.BLDDue?BLDDue.timesPerDay(T['BLD-breeding_rule.csv']||[],'feeding',todayLondon(),{births:[d.dob||'']}):1; }catch(e){ return 1; } }
 function dietHint(d,meals){ var D=window.BLDDiet, w=d.weights&&d.weights.length?d.weights[d.weights.length-1]:null; if(!D||!w) return '';
@@ -41,7 +41,7 @@ function dietFormFull(d){
   +'<p class="mut" data-diet-msg role="status"></p>'
   +(next?'<p class="mut" data-k="diet-next">From '+esc(dmyShort(next.effective_from))+': '+esc(next.end_reason?'removed':D.line(next))+'</p>':'')
   +(hist.length?'<details class="diet-hist" data-k="diet-hist"><summary>Diet history'+cntPill(hist.length)+'</summary>'+hist.map(function(r){
-    return '<div class="dcs-row" data-k="diet-row"><span class="mut">'+esc(dmyShort(r.effective_from))+'</span><span>'+esc(r.end_reason?'Removed':D.line(r).replace(/^Food: /,''))+'</span>'+(r.note?'<span class="mut">'+esc(r.note)+'</span>':'')+'</div>'; }).join('')+'</details>':'')
+    return '<div class="dcs-row" data-k="diet-row"><span class="mut">'+esc(dmyShort(r.effective_from))+'</span><span>'+esc(r.end_reason?'Removed':D.line(r).replace(/^Food: /,''))+'</span>'+(r.note?'<span class="mut">'+esc(r.note)+'</span>':'')+'</div>'; }).join('')+'</details>':'<details class="diet-hist" data-k="diet-hist-room" aria-hidden="true" style="visibility:hidden"><summary>Diet history</summary></details>')
   +'</form>';
 }
 async function dietSend(f,fields){
@@ -58,8 +58,8 @@ async function dietSend(f,fields){
 function dietSaved(dogId,row,note){
  (DIET.rows||(DIET.rows=[])).push(row);
  var art=document.querySelector('#rows article.dc[data-dog="'+dogId+'"]'), d=CD._byId[dogId]; if(!art||!d) return;
- var old=art.querySelector('[data-k="diet"]'), line=dietCardLine(d), coat=art.querySelector('.dc-info [data-k="colour"]'), after=coat&&(coat.closest('.dc-info .meta')||coat);
- if(old) old.outerHTML=line||''; else if(line&&after) after.insertAdjacentHTML('afterend',line);
+ var old=art.querySelector('[data-k="diet"],[data-k="diet-room"]'), line=dietCardLine(d), coat=art.querySelector('.dc-info [data-k="colour"]'), after=coat&&(coat.closest('.dc-info .meta')||coat);
+ if(old){ var t=document.createElement('div'); t.innerHTML=line; t=t.firstElementChild; if(t){ old.setAttribute('data-k',t.getAttribute('data-k')); old.toggleAttribute('aria-hidden',t.hasAttribute('aria-hidden')); old.innerHTML=t.innerHTML; } } else if(line&&after) after.insertAdjacentHTML('afterend',line);
  var f=art.querySelector('form.diet-form'); if(f){ f.outerHTML=dietForm(d); f=art.querySelector('form.diet-form'); }
  var m=f&&f.querySelector('[data-diet-msg]'); if(m) showSave(m,note+' '+clockNow());
 }

@@ -6,7 +6,7 @@ const { SINK } = require('../support/dog-photo-world');
 const { markAbove, movedSince } = require('../support/no-move');
 
 for (const outcome of ['saved', 'refused']) {
-  test('dog card medicines: Save and everything above it stay put once ' + outcome + ' @regression', async ({ page, guard, allowedConsole }) => {
+  test(`dog card medicines: Save and everything above it stay put once ${outcome} @regression`, async ({ page, guard, allowedConsole }) => {
     allowedConsole.push(/Failed to load resource/);
     await HUBS.cdhub.open(page, guard);
     if (outcome === 'refused') await page.route(/upload\/drive\/v3\/files\//, (route) => route.fulfill({ status: 500, body: 'pretend failure' }));

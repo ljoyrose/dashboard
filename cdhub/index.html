@@ -768,6 +768,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .dcs-form label{font-size:var(--fs-small);color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:1}
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
 .diet-form>[data-diet-msg]{min-height:1lh}
+#sinkcard [data-tap-ms]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcs-form button{border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
 /* dog card medicines (1 Dec 2026): add on top under a sticky bar */
@@ -2914,7 +2915,7 @@ function pageMap(){ var h=homeCards();
 /* Save = one dated row per card (place, or 0 = off), a new row from today; old rows stay for the past. */
 function homeSave(){ var h=homeCards(), on=HOME.edit, from=todayISO();
  var rows=h.ids.map(function(id){ return {rule_key:'nav.home.OWNER.'+id,value:String(on.indexOf(id)+1),effective_from:from,source:'App, Arrange Main'}; });
- HOME.msg='Saving';
+ HOME.msg=SAVING_MSG; showSave(document.getElementById('homeMsg'),HOME.msg);
  return rows.reduce(function(p,r){ return p.then(function(){ return sinkPost('breeding_rule',r).then(function(j){
    var s=bbSaved(j); (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:s.id,rule_key:r.rule_key,value:r.value,effective_from:from,source:r.source,to_date:''}); }); }); },Promise.resolve())
   .then(function(){ HOME.edit=null; HOME.msg='Saved '+clockNow(); go('map',false); },

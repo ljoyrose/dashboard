@@ -21,7 +21,7 @@ async function open(page, guard) {
 }
 
 for (const where of ['page']) {
-  test('Round temperature row: a save moves nothing above or beside the boxes, on the ' + where + ' @regression', async ({ page, guard }) => {
+  test(`Round temperature row: a save moves nothing above or beside the boxes, on the ${where} @regression`, async ({ page, guard }) => {
     const { s, at, release } = await open(page, guard);
     await at('tmin').fill('16.8');
     expect(await markAbove(page, at('tmax'), '#main')).toBeGreaterThan(5);

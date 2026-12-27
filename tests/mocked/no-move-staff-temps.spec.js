@@ -33,7 +33,7 @@ for (const [name, answer] of [
   ['saved', { ok: true, result: { status: 'saved', id: 'rdg-1' } }],
   ['refused', { ok: false, code: 'INVALID', message: 'Check the entry.', fields: { max_c: 'That is very high for a room.', confirm_unusual: 'Save anyway?' } }]
 ]) {
-  test('staff Temps: Save and everything above it stay put while saving and once ' + name + ' @regression', async ({ page }) => {
+  test(`staff Temps: Save and everything above it stay put while saving and once ${name} @regression`, async ({ page }) => {
     const release = await setup(page, answer);
     await page.goto('cdhub/staff/#m/temperature');
     await page.locator('.cards .card .nm').first().click();

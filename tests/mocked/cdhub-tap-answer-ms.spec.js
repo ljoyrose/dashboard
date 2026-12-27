@@ -45,7 +45,7 @@ test('the save card shows the last answers in seconds, and nothing when there ar
   await expect(line).toHaveText('');   // no saves yet: the line is there, blank, so the first save moves nothing
   await expect(line).toBeVisible();
   await page.evaluate(() => { localStorage.setItem('cdhub.tapms', JSON.stringify([2140, 3410])); go('dogs'); go('round'); });
-  await expect(line).toHaveText('Last saves, sent to answered: 2.1 s \u00b7 3.4 s');
+  await expect(line).toHaveText('Last saves, sent to answered: 3.4 s \u00b7 2.1 s');
   await expect(line).toBeVisible();
 });
 
@@ -66,3 +66,24 @@ test('the first save of a visit shows its time on the save card straight away, a
   await expect(line).toHaveText(/^Last saves, sent to answered: \d+\.\d s$/);
   expect(await page.evaluate(() => { const c = document.getElementById('sinkcard'), d = c.querySelector('[data-device-line]'); return !d || c.lastElementChild === d; })).toBe(true);
 });
+
+for (const width of [360, 768]) {
+  test(`${width}px: the save card line stays one line from the first save to the tenth, so the page under it never moves @regression`, async ({ page, guard }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, guard);
+    await page.evaluate(() => go('round'));
+    const line = page.locator('#sinkcard [data-tap-ms]');
+    await expect(line).toBeVisible();
+    const h0 = await line.evaluate((e) => e.getBoundingClientRect().height);
+    const under = page.locator('#sinkcard + *').first();
+    const y0 = await under.evaluate((e) => e.getBoundingClientRect().top);
+    for (let n = 1; n <= 10; n++) {
+      await page.evaluate((b) => sinkSend(b), body);
+      await expect.poll(async () => (await kept(page)).length).toBe(n);
+      await expect(line).toHaveText(/^Last saves, sent to answered: /);
+      expect(await line.evaluate((e) => e.getBoundingClientRect().height)).toBe(h0);
+      expect(await under.evaluate((e) => e.getBoundingClientRect().top)).toBe(y0);
+    }
+    await expect(line).toHaveAttribute('title', /^Last saves, sent to answered: (\d+\.\d s \u00b7 ){9}\d+\.\d s$/);
+  });
+}

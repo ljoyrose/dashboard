@@ -10,7 +10,7 @@ const DIET_HEAD = 'id,tenant_id,subject_id,food,grams,meals,note,effective_from,
 const KIBBLE = ['d1,t,sub-x1,Pretend kibble,120,2,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z'];
 
 for (const start of ['with a diet', 'with no diet']) for (const outcome of ['saved', 'refused']) {
-  test('dog card diet, ' + start + ': Save and everything above it stay put once ' + outcome + ' @regression', async ({ page, guard, allowedConsole }) => {
+  test(`dog card diet, ${start}: Save and everything above it stay put once ${outcome} @regression`, async ({ page, guard, allowedConsole }) => {
     allowedConsole.push(/Failed to load resource/);
     await page.clock.setFixedTime(new Date('2026-12-03T09:30:00Z'));
     put(guard.world, 'BLD-subject.csv', SUBJECT); put(guard.world, 'BLD-subject_status.csv', STATUS);
