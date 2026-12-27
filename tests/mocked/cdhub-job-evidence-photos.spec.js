@@ -3,7 +3,7 @@
 // photos, each removable. Required: Done waits for one. After the save each photo is kept (file_add) and joined to the saved
 // row (link_add, role evidence). A save with no answer keeps its photos on the phone; they join the row once it is sent.
 // Driven only by the evidence column: invented jobs and rows, pretend save script.
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 const { londonToday } = require('../support/london-day');
 const { SINK } = require('../support/dog-photo-world');
@@ -39,6 +39,7 @@ async function open(page, guard, net) {
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compJobs', 'jobCals']) await compOpen(page, id);   // its sections sit on Compliance tabs
   await expect(page.locator('#jobCals')).toBeVisible();
   return sent;
 }
@@ -93,7 +94,7 @@ test('Job evidence: with no signal the Done and its photos stay on the phone, an
   const c = card(page, 'food_bowls');
   await c.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
   await c.locator('[data-jcal-done]').click();
-  await expect(c.locator('[data-jcal-msg]')).toContainText('2 photos kept on this phone');
+  await expect(c.locator('[data-jcal-msg]')).toContainText('2 photos kept on this device');
   const kept = await page.evaluate(() => ({ box: JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').map((x) => x.id), pq: PQ.map((j) => ({ rids: j.rids, ids: j.ids })) }));
   expect(kept.box).toHaveLength(1);                                                      // the Done is kept
   expect(kept.pq).toHaveLength(2);                                                       // and both photos, waiting for it
@@ -133,7 +134,7 @@ test('Job evidence: photos for a Done that waits for approval stay on the phone 
   const c = card(page, 'food_bowls');
   await c.locator('[data-ev-file]').setInputFiles([pic(1), pic(2)]);
   await c.locator('[data-jcal-done]').click();
-  await expect(c.locator('[data-ev-done]')).toContainText('2 photos kept on this phone: they join the record once the owner approves it.');
+  await expect(c.locator('[data-ev-done]')).toContainText('2 photos kept on this device: they join the record once the owner approves it.');
   const rowId = flat(sent).length ? 'chk-1-0' : '';
   expect(await page.evaluate(() => PQ.map((j) => j.awaits))).toEqual([[rowId], [rowId]]);
   await page.evaluate(() => pqRun());
@@ -158,6 +159,7 @@ test('Job evidence: photos picked before Done are kept on the phone: after a rel
   await page.reload();
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
   await tabClick(page, '#nav button[data-go="compliance"]');
+  await compOpen(page, 'compJobs');
   c = card(page, 'food_bowls');
   await expect(c.locator('.ev-th img')).toHaveCount(2);                                 // back on its job
   await expect(c.locator('[data-ev-say]')).toHaveText('2 photos');
@@ -177,7 +179,7 @@ test('Job evidence: a Done kept with no signal that comes back waiting for appro
   const c = card(page, 'food_bowls');
   await c.locator('[data-ev-file]').setInputFiles([pic(1)]);
   await c.locator('[data-jcal-done]').click();
-  await expect(c.locator('[data-jcal-msg]')).toContainText('kept on this phone');
+  await expect(c.locator('[data-jcal-msg]')).toContainText('kept on this device');
   net.down = false; net.queued = true;   // the signal comes back, and the save waits for approval
   await page.evaluate(() => hubFlush());
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').length)).toBe(0);

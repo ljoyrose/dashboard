@@ -98,7 +98,7 @@ test('Hub Areas Scan with one room open: a dog listed in another room says it is
   expect(sent[0]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-test-dog-1', area_id: 'area-2' } });
   await expect(page.locator('#main [data-room="area-2"] [data-adog="sub-test-dog-1"]')).toBeVisible();
   const note = page.locator('#main [data-room="area-2"] [data-move-note]');                 // on the dog's own row, with the hub's Undo
-  await expect(note).toContainText(/^Moved to Test Cabin B \d\d:\d\d/);
+  await expect(note).toContainText(/^Moved to Test Cabin B \d{1,2}:\d\d [AP]M/);
   await note.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-test-dog-1', area_id: 'area-1' } });

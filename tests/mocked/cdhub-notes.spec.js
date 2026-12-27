@@ -97,6 +97,29 @@ test('a printed dog card shows the latest note on one line, and not the notes bo
   await expect(card.locator('[data-note-print]')).toBeHidden();
   await page.emulateMedia({ media: 'print' });
   await expect(card.locator('[data-note-print]')).toBeVisible();
-  await expect(card.locator('[data-note-print]')).toHaveText(/^Latest note, 20 Nov 2026 \d\d:\d\d: Ate well after the move$/);
+  await expect(card.locator('[data-note-print]')).toHaveText(/^Latest note, 20 Nov 2026 \d{1,2}:\d\d [AP]M: Ate well after the move$/);
   await expect(card.locator('details[data-note-for]')).toBeHidden();
+});
+
+test('a note answered as a repeat (DUPLICATE) reads as saved, clears the box and is listed once @regression', async ({ page, guard }) => {
+  const w = guard.world;
+  put(w, 'BLD-subject.csv', SUBJECT);
+  put(w, 'BLD-subject_status.csv', STATUS);
+  put(w, 'BLD-litter.csv', LITTER);
+  put(w, 'BLD-check_type.csv', TYPES);
+  put(w, 'BLD-check_log.csv', LOG);
+  await HUBS.cdhub.open(page, guard);
+  await page.route(SINK, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved. If that one is wrong, tell the owner.', duplicate_of: 'clg-dup1' }) }));
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+  await page.evaluate(() => go('dogs/sub-a1'));
+  const notes = page.locator('article.dc[data-dog="sub-a1"] details[data-note-for="dog:sub-a1"]');
+  await notes.locator('summary').click();
+  await notes.locator('[data-note-text]').fill('Repeat of a saved note');
+  await notes.getByRole('button', { name: 'Save note' }).click();
+  const again = page.locator('details[data-note-for="dog:sub-a1"]');
+  await expect(again.locator('[data-note-msg]')).toContainText('Saved (already in the records)');
+  await expect(again.locator('[data-note-msg]')).not.toContainText('tell the owner');
+  await expect(again.locator('[data-note-text]')).toHaveValue('');
+  await expect(again.locator('[data-note-list] li')).toHaveCount(2);
+  await expect(again.locator('[data-note-list]')).toContainText('Repeat of a saved note');
 });

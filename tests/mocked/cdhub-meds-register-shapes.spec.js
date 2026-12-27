@@ -5,7 +5,7 @@
 const fs = require('fs');
 const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 const R = require('../../cdhub/meds-register.js');
 
 const HEAD = 'id,tenant_id,subject_id,given_on,product,dose_volume,route,batch,batch_use_by,given_by,prescriber,note,end_reason,corrects_id,change_reason,course_id,planned_at,outcome,outcome_reason';
@@ -65,6 +65,7 @@ test('Compliance medicines register CSV: amended, removed, late and not-given co
   await page.goto('cdhub/');
   await signIn(page);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compMeds']) await compOpen(page, id);   // its sections sit on Compliance tabs
   const card = page.locator('#compMeds');
   await card.locator('#medsMonth').selectOption('2026-11');
   await card.locator('#medsShow').click();

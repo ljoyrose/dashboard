@@ -33,7 +33,7 @@ test('the dog card shows Check this dog under the Health check line; it opens th
   await expect(p.getByRole('heading', { name: 'Dog A: health check' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await p.locator('[data-hck-fine]').click();
-  await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{2}:\d{2} · all fine\.$/);
+  await expect(p.locator('[data-hck-msg]')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M · all fine\.$/);
   expect(state.sent.filter((b) => b.table === 'check_log').map((b) => [b.action, b.fields])).toEqual([['add_site', { check_type_id: 'ct-h', outcome: 'ok', how_recorded: 'tapped', dog_ids: 'sub-g1' }]]);
 });
 
@@ -50,7 +50,7 @@ test('a check that waited for signal: once the hub outbox delivers it, the photo
   await p.locator('[data-k="hck-photo"] input[data-hck-file]').first().setInputFiles({ name: 'leg.png', mimeType: 'image/png', buffer: PNG });
   await expect(p.locator('[data-k="hck-files"]')).toContainText('leg.jpg');
   await p.locator('[data-hck-save]').click();
-  await expect(p.locator('[data-hck-msg]')).toHaveText('Waiting on this phone: it is sent when there is signal. The photo goes with it.');
+  await expect(p.locator('[data-hck-msg]')).toHaveText('Waiting on this device. Sends when there\u2019s signal. The photo goes with it.');
   expect(state.sent.filter((b) => b.action === 'file_add')).toEqual([]);
   // signal back: the hub's outbox sends the kept check, and the photo follows it
   state.offline = false; state.sent.length = 0;
