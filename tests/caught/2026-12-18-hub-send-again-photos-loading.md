@@ -1,1 +1,0 @@
-| 18 Dec 2026 | Send again read the photo outbox before it had loaded from this device, so a photo not yet in memory missed its new request id and was set aside (Bugbot, PR 1507) | "Send again waits for the photos still loading from this device" (tests/mocked/cdhub-send-again-photo.spec.js) |

@@ -1,1 +1,0 @@
-| 19 Dec 2026 | Room card: after 12:00 a room with no AM reading said "AM missed", though readings are often entered together later (owner 19 Dec 2026) | "room card at 14:00: an occupied room with no reading shows AM due and PM due in amber" (tests/mocked/cdhub-room-card-due.spec.js) |

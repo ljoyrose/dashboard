@@ -47,3 +47,4 @@ __pycache__/
 
 # CI rest-lane parts by measured time (spec file names and part numbers only; tests/support/lanes.js)
 !tests/support/lane-plan.json
+!tests/regression-index.json

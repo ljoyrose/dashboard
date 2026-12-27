@@ -64,7 +64,7 @@ test('a save to a table switched off on the save script is sent once, every tap 
   await many.locator('input[name="on"]').fill('2026-08-13');
   await many.locator('select[name="answer"]').selectOption('tolerant');
   await many.getByRole('button', { name: 'Save for the ticked animals' }).click();
-  await expect(page.locator('[data-bb-many-msg]')).toHaveText(`Saved 0 of ${n}. Kept on this phone ${n}. ${NOTE}.`);
+  await expect(page.locator('[data-bb-many-msg]')).toHaveText(`Saved 0 of ${n}. Kept on this device ${n}. ${NOTE}.`);
   expect(ftb(sent)).toBe(1);                                              // one try, not one per dog
   const kept = await box(page);
   expect(kept.filter((x) => x.table === 'fit_to_breed' && x.held === 'off')).toHaveLength(n);   // one held entry per dog: nothing lost

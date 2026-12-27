@@ -76,21 +76,21 @@ test('a saved move says Moved to the room with Undo; Undo moves the dog back onc
   await page.locator('#main [data-move-panel] [data-move-to="area-2"]').click();
   await expect(row(page, 'area-2', 'sub-test-dog-1')).toBeVisible();
   const note = page.locator('#main [data-room="area-1"] [data-move-note]');
-  await expect(note).toHaveText(/^Moved to Test Cabin B \d\d:\d\d ?Undo$/);
+  await expect(note).toHaveText(/^Moved to Test Cabin B \d{1,2}:\d\d [AP]M ?Undo$/);
   expect(sent[0]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-test-dog-1', area_id: 'area-2' } });
   await note.getByRole('button', { name: 'Undo' }).click();
   await expect(row(page, 'area-1', 'sub-test-dog-1')).toBeVisible();
   await expect(row(page, 'area-2', 'sub-test-dog-1')).toHaveCount(0);
   expect(sent).toHaveLength(2);
   expect(sent[1]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-test-dog-1', area_id: 'area-1' } });
-  await expect(note).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);                     // an Undo has no Undo
+  await expect(note).toHaveText(/^Moved to Test Cabin A \d{1,2}:\d\d [AP]M$/);                     // an Undo has no Undo
   // a second move: its Undo goes after 10 s
   await row(page, 'area-1', 'sub-test-dog-1').getByRole('button', { name: 'Move…' }).click();
   await page.locator('#main [data-move-panel] [data-move-to="area-2"]').click();
   await expect(note.getByRole('button', { name: 'Undo' })).toBeVisible();
   await page.evaluate(() => { MOVE_NOTE.at -= 11000; moveNote(); });
   await expect(note.getByRole('button', { name: 'Undo' })).toHaveCount(0);
-  await expect(note).toHaveText(/^Moved to Test Cabin B \d\d:\d\d$/);
+  await expect(note).toHaveText(/^Moved to Test Cabin B \d{1,2}:\d\d [AP]M$/);
 });
 
 test('Off-site from a room: the dog leaves the room at once with Undo, and Undo puts it back @regression', async ({ page, guard }) => {
@@ -99,7 +99,7 @@ test('Off-site from a room: the dog leaves the room at once with Undo, and Undo 
   await page.locator('#main [data-move-panel] [data-move-off]').click();
   await expect(row(page, 'area-1', 'sub-test-dog-1')).toHaveCount(0);
   const note = page.locator('#main [data-room="area-1"] [data-move-note]');
-  await expect(note).toHaveText(/^Moved \d\d:\d\d ?Undo$/);
+  await expect(note).toHaveText(/^Moved \d{1,2}:\d\d [AP]M ?Undo$/);
   expect(sent[0]).toMatchObject({ table: 'occupancy_out', fields: { subject_id: 'sub-test-dog-1' } });
   await note.getByRole('button', { name: 'Undo' }).click();
   await expect(row(page, 'area-1', 'sub-test-dog-1')).toBeVisible();
@@ -167,7 +167,7 @@ test('an Undo the save script refuses keeps the dog where it is and brings Undo 
   await expect(row(page, 'area-2', 'sub-test-dog-1')).toBeVisible();                     // not moved back
   await note.getByRole('button', { name: 'Undo' }).click();                               // Undo again, now saved
   await expect(row(page, 'area-1', 'sub-test-dog-1')).toBeVisible();
-  await expect(note).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
+  await expect(note).toHaveText(/^Moved to Test Cabin A \d{1,2}:\d\d [AP]M$/);
   expect(sent).toHaveLength(3);
 });
 
@@ -178,9 +178,9 @@ test('Undo on the dog card moves it back once and offers no second Undo @regress
   await card.locator('[data-cabin-move]').first().click();
   await page.locator('#main [data-move-panel] [data-move-to="area-2"]').click();
   const line = page.locator('#main .dc[data-dog="sub-test-dog-1"] [data-k="moved"]');
-  await expect(line).toHaveText(/^Moved to Test Cabin B \d\d:\d\d ?Undo$/);
+  await expect(line).toHaveText(/^Moved to Test Cabin B \d{1,2}:\d\d [AP]M ?Undo$/);
   await line.getByRole('button', { name: 'Undo' }).click();
-  await expect(line).toHaveText(/^Moved to Test Cabin A \d\d:\d\d$/);
+  await expect(line).toHaveText(/^Moved to Test Cabin A \d{1,2}:\d\d [AP]M$/);
   await expect(page.locator('#main [data-move-undo]')).toHaveCount(0);                    // an Undo has no Undo
   expect(sent).toHaveLength(2);
   expect(sent[1]).toMatchObject({ table: 'occupancy', fields: { subject_id: 'sub-test-dog-1', area_id: 'area-1' } });

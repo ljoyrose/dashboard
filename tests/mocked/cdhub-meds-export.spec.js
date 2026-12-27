@@ -4,7 +4,7 @@
 const fs = require('fs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { csv, put } = require('../support/dog-photo-world');
-const { tabClick } = require('../support/tabs');
+const { tabClick, compOpen } = require('../support/tabs');
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const londonToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
@@ -85,6 +85,7 @@ test('the dog card Export opens the panel for that dog; the register Export is f
   await expect(p).toHaveCount(0);
   // Compliance > Medicines register
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compMeds']) await compOpen(page, id);   // its sections sit on Compliance tabs
   await page.locator('#compMeds [data-med-export]').click();
   const q = page.locator('.mxp[data-k="meds-export"]');
   await expect(q.locator('input[name="mxp-who"][value="all"]')).toBeChecked();
@@ -162,6 +163,7 @@ test('Medicines export and import name the animals in the species words: a cat s
   put(guard.world, 'BLD-species.csv', csv('id,code,common_name,young_word,group_of_young_word,adult_female_word,adult_male_word', ['sp-zz,cat,Cat,kitten,litter,queen,tom']));
   await HUBS.cdhub.open(page, guard);
   await tabClick(page, '#nav button[data-go="compliance"]');
+  for (const id of ['compMeds']) await compOpen(page, id);   // its sections sit on Compliance tabs
   await page.locator('#compMeds [data-med-export]').click();
   const q = page.locator('.mxp[data-k="meds-export"]');
   await expect(q.locator('legend').filter({ hasText: 'Cats' })).toHaveCount(1);

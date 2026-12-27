@@ -1,1 +1,0 @@
-| 20 Dec 2026 | A staff or guest reading outside the band would not save until a note was typed | "a room reading outside the band saves with the note box left empty" (tests/mocked/staff-guest.spec.js) |

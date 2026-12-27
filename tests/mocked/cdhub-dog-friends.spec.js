@@ -1,5 +1,6 @@
 // BFFs and frienemies on the dog card (the owner: "who they like to run with"). The section is always on the card, even with
-// none; Add BFF / Add frienemy saves one subject_link row for the pair, read both ways; End ends it (subject_link_end).
+// none; choose BFF or frienemy, then the dog, then one Add button saves one subject_link row for the pair, read both ways;
+// End ends it (subject_link_end).
 // Invented dogs and rows only. The save script is pretend.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
@@ -30,7 +31,7 @@ test('the dog card shows BFFs and frienemies even when empty; Add saves one link
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result }) });
   });
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
-  // a dog with none still shows the section, with both Add buttons
+  // a dog with none still shows the section, with the kind, the dog and one Add button
   await page.evaluate(() => go('dogs/sub-f3'));
   const empty = page.locator('details[data-k="friends"][data-dog="sub-f3"]');
   await expect(empty.locator('> summary')).toHaveText('BFFs / Frienemies');
@@ -39,20 +40,21 @@ test('the dog card shows BFFs and frienemies even when empty; Add saves one link
   await empty.locator('> summary').click();
   await expect(empty.locator('[data-friend-pick] option')).not.toHaveCount(1);
   await expect(empty.locator('[data-friend-kind="bff"]')).toContainText('none');
-  await expect(empty.getByRole('button', { name: 'Add BFF' })).toBeVisible();
-  await expect(empty.getByRole('button', { name: 'Add frienemy' })).toBeVisible();
+  await expect(empty.locator('[data-friend-type] option')).toHaveText(['Choose BFF or frienemy', 'BFF', 'frienemy']);
+  await expect(empty.locator('[data-friend-add]')).toHaveText('Add');
   // a link saved the other way round shows on this dog's card too
   await page.evaluate(() => go('dogs/sub-f1'));
   const sec = page.locator('details[data-k="friends"][data-dog="sub-f1"]');
   await expect(sec.locator('> summary')).toHaveText('BFFs / Frienemies (1)');
   await sec.locator('> summary').click();
   await expect(sec.locator('[data-friend-kind="bff"]')).toContainText('BFFs: Dog B');
-  // Add frienemy without a dog says so and sends nothing
-  await sec.getByRole('button', { name: 'Add frienemy' }).click();
-  await expect(sec.locator('[data-friend-msg]')).toHaveText('Choose a dog first.');
+  // Add without a dog says so and sends nothing
+  await sec.locator('[data-friend-type]').selectOption('not_with');
+  await sec.locator('[data-friend-add]').click();
+  await expect(sec.locator('[data-friend-msg]')).toHaveText('Choose one from the list first.');
   expect(bodies).toHaveLength(0);
   await sec.locator('[data-friend-pick]').selectOption('sub-f3');
-  await sec.getByRole('button', { name: 'Add frienemy' }).click();
+  await sec.getByRole('button', { name: 'Add Dog C as frienemy' }).click();
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0].action).toBe('subject_link');
   expect(bodies[0].fields).toEqual({ subject_id: 'sub-f1', other_subject_id: 'sub-f3', kind: 'not_with' });

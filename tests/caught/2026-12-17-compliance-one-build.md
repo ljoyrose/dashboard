@@ -1,1 +1,0 @@
-| 17 Dec 2026 | SPEED's Compliance profile via the overseer: the menu file arriving built Compliance a second time (about 10 s more on real data); the no-redraw slot builds it once | "Compliance groups: one Compliance build per open, also after the menu file arrives" (tests/mocked/cdhub-compliance-groups.spec.js) |

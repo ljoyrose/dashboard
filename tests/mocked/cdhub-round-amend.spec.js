@@ -66,7 +66,7 @@ for (const width of [360, 412, 600, 768, 860, 1440]) {
       await fmx.fill('14.5');
       await r.msg.locator('.tc-why').fill('misread the dial');
       await r.msg.getByRole('button', { name: 'Send amendment' }).click();
-      await expect(r.msg.locator('.tc-msg')).toContainText('Amended');
+      await expect(r.msg.locator('.tc-hist')).toContainText('Amended');
       const c = sent.find((b) => b.action === 'correct');
       expect(c.corrects_id).toBe('rd-' + (sent.indexOf(saved) + 1));
       expect(c.fields).toMatchObject({ min_c: '11.2', max_c: '14.5' });
@@ -86,7 +86,7 @@ test('the owner case, a folding phone open (600px): pm saved, then Amend, then o
   await r.msg.locator('.tc-max').fill('15.0');
   await r.msg.locator('.tc-why').fill('max typed wrong');
   await r.msg.getByRole('button', { name: 'Send amendment' }).click();
-  await expect(r.msg.locator('.tc-msg')).toContainText('Amended');
+  await expect(r.msg.locator('.tc-hist')).toContainText('Amended');
   const fixes = sent.filter((b) => b.action === 'correct');
   expect(fixes).toHaveLength(1);
   expect(fixes[0].corrects_id).toBe('rd-' + (sent.indexOf(saved) + 1));
@@ -103,7 +103,7 @@ test('Amend with max under min is refused in plain words and sends nothing', asy
   await r.msg.locator('.tc-max').fill('9.0');
   await r.msg.locator('.tc-why').fill('misread');
   await r.msg.getByRole('button', { name: 'Send amendment' }).click();
-  await expect(r.msg.locator('.tc-msg')).toHaveText(await page.evaluate(() => window.BLDTempPair.message));
+  await expect(r.msg.locator('.tc-note')).toHaveText(await page.evaluate(() => window.BLDTempPair.message));   // in the line kept under Min and Max
   expect(sent.filter((b) => b.action === 'correct')).toHaveLength(0);
 });
 
@@ -114,11 +114,11 @@ test('signed in as the owner, a saved line says Amend, never Tell; staff keep th
   await r.mx.fill('12.5'); await r.mx.blur();
   await expect(r.msg).toContainText('Saved');
   await r.mn.fill('11.9'); await r.mn.blur();
-  await expect(r.msg).toContainText('Saved. Amend to correct it (the original is kept).');
+  await expect(r.msg).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);
   await expect(r.msg).not.toContainText('Tell');
   await page.evaluate(() => { window.TOKEN = ''; });
   await r.mn.fill('11.8'); await r.mn.blur();
-  await expect(r.msg).toContainText('already saved. Wrong? Tell');
+  await expect(r.msg).toContainText('Already saved. Wrong? Tell');
 });
 
 test('signed in as the owner, every saved reading line shows Amend without typing over it; staff lines do not @regression', async ({ page, guard }) => {
@@ -141,7 +141,7 @@ test('signed in as the owner, every saved reading line shows Amend without typin
   await row('pm').msg.locator('.tc-max').fill('14.0');
   await row('pm').msg.locator('.tc-why').fill('max typed wrong');
   await row('pm').msg.getByRole('button', { name: 'Send amendment' }).click();
-  await expect(row('pm').msg.locator('.tc-msg')).toContainText('Amended');
+  await expect(row('pm').msg.locator('.tc-hist')).toContainText('Amended');
   const pmSaved = sent.filter((b) => b.table === 'area_reading' && b.action === 'add')[1];
   expect(sent.find((b) => b.action === 'correct').corrects_id).toBe('rd-' + (sent.indexOf(pmSaved) + 1));
   await page.evaluate(() => { window.TOKEN = ''; go('round', false); });   // staff on the same phone
