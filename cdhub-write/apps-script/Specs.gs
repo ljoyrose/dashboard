@@ -567,7 +567,8 @@ var TABLES = {
       covered_ids:  { type: 'idlist', lookup: 'subject' },                       // one session row: the dogs this tap covered (up to 500). Blank on a per-dog row.
       exceptions:   { type: 'text', max: 8000 }                                 // dogId:not_here|dogId:concern:words|dogId:note:words. Those dogs are not covered.
     },
-    dupKey: ['check_type_id', 'area_id', 'subject_id', 'litter_id', 'item_id', 'item', 'outcome', 'covered_ids', 'exceptions', 'note_for_id'], dupTimeCol: 'taken_at',   // note_for_id: two Undos of different rows are never repeats
+    dupKey: ['check_type_id', 'area_id', 'subject_id', 'litter_id', 'item_id', 'item', 'outcome', 'covered_ids', 'exceptions', 'note_for_id', 'time_given'], dupTimeCol: 'taken_at',   // note_for_id: two Undos of different rows are never repeats; time_given part:<code>: each part of a job done N times a day is its own row
+    dupFold: { time_given: function (v) { return /^part:/i.test(v) ? v.toLowerCase() : ''; } },   // 'false' or blank: the same as no part
     dupNewestBy: ['check_type_id', 'area_id', 'subject_id', 'litter_id', 'item_id'],   // 15 Nov 2026: a repeat only of the newest record for the same job, room, dog (round toggle present, not here, present)
     // 25 Nov 2026: the live job log passed 4,900 rows and every Present tap read all of them while holding the lock.
     // Rows are only ever appended, and a repeat is only a repeat inside 30 minutes, so a save reads the last rows
