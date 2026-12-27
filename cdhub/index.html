@@ -2386,7 +2386,7 @@ function checks(){
  var rc=refAudit();
  out.push({k:'joins',ok:!rc.bad.length,
    msg:rc.bad.length? plural(rc.n,'reference')+(rc.n===1?' does':' do')+' not resolve: '+rc.bad.slice(0,5).join(', ')+(rc.bad.length>5?' \u2026':'')
-     :plural(rc.checked,'reference')+' checked, all resolve'+(rc.archived?' ('+rc.archived+' point at archived records, kept as history)':'')+(rc.outside?' ('+plural(rc.outside,'parent')+' not on your list)':'')});
+     :plural(rc.checked,'reference')+' checked, all resolve'+(rc.archived?' ('+rc.archived+' point at archived records, kept as history)':'')+(rc.outside?' ('+plural(rc.outside,'parent')+' not listed)':'')});
  var dc=dateAudit();
  out.push({k:'dates',ok:!dc.bad.length,
    msg:dc.bad.length? plural(dc.bad.length,'date column')+(dc.bad.length===1?' is':' are')+' not written as year-month-day (2026-03-02) or year-month (2026-03): '+dc.bad.slice(0,6).join(', ')+(dc.bad.length>6?' \u2026':'')
