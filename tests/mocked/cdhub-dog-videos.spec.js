@@ -30,7 +30,7 @@ test('dog card lists every clip: main first, then newest, with Show all past fiv
   const card = page.locator('#rows article.dc');
   const sec = card.locator('details[data-k="videos"]');
   await expect(sec.locator('> summary')).toHaveText('Videos (8)');
-  if (!(await sec.evaluate((el) => el.closest('details[data-k="links"]').open))) await sec.locator('xpath=ancestor::details[@data-k="links"][1]/summary').click();   // BFFs and videos sit in Links
+  if (!(await sec.evaluate((el) => el.closest('details[data-k="linksec"]').open))) await sec.locator('xpath=ancestor::details[@data-k="linksec"][1]/summary').click();   // BFFs and videos sit in Links
   await sec.locator('> summary').click();
   await expect(sec.locator('[data-k="watch"]')).toHaveAttribute('href', u('a'));
   await expect(sec.locator('[data-k="watch"]')).toHaveAttribute('target', '_blank');
@@ -60,7 +60,7 @@ test('Add video: a Video link box with no host named; a Drive link is refused on
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.evaluate(() => go('dogs/sub-x1'));
   const f = page.locator('details[data-k="videos"] form');
-  await page.locator('details[data-k="links"] > summary').first().click();   // videos sit in Links
+  await page.locator('details[data-k="linksec"] > summary').first().click();   // videos sit in Links
   await page.locator('details[data-k="videos"] > summary').click();
   await expect(f.getByLabel('Video link')).toHaveAttribute('placeholder', 'https://\u2026');
   await expect(f.locator('label').first()).toHaveText(/^Video link/);   // a plain word: no video host named on the card
