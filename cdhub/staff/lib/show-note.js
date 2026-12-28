@@ -4,7 +4,8 @@
  * from, record ids, "Added by", "Scheduled by", a name-and-date stamp) stays in the sheet and the CSV and is not shown.
  * human(text) drops system clauses and keeps the rest. human(text, {table, col, how}) also: a dose's source is never
  * shown, and a dose count ("dose 2 of 4", "2 of 4") is an app note, never shown; a row recorded by an import or in bulk shows no note; a note with any system mark that a person did
- * not record (how not tapped, typed, scanned, paper or owner_note) is hidden whole.
+ * not record (how not tapped, typed, site_tap, scanned, paper or owner_note) is hidden whole; in a note a person recorded,
+ * only record ids, dose counts and system-only clauses are dropped.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -24,9 +25,11 @@
     /\b(?:fed|done|added|checked|moved) by [A-Z][a-z]+(?: [A-Z][a-z]+)?\s*[;(]/,
     /\(\s*[A-Z][a-z]+,? \d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?: \d{4})?[^)]*\)|,\s*[A-Z][a-z]+ \d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?: \d{4})?\s*$/
   ];
-  var PERSON = { tapped: 1, typed: 1, scanned: 1, paper: 1, owner_note: 1 };
+  var PERSON = { tapped: 1, typed: 1, site_tap: 1, scanned: 1, paper: 1, owner_note: 1 };
+  /* In a note a person recorded, only a record id (a prefix and a long number), a dose count or a system-only clause is dropped. */
+  var PERSON_MARK = [/\b[a-z]{2,6}-\d{6,}/, MARK[4]];
   var NEVER = { 'dispense.source': 1 };
-  function marked(p) { for (var i = 0; i < MARK.length; i++) if (MARK[i].test(p)) return true; return false; }
+  function marked(p, marks) { marks = marks || MARK; for (var i = 0; i < marks.length; i++) if (marks[i].test(p)) return true; return false; }
 
   var DATE = /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?(?:\s+\d{2,4})?|\d{4}-\d{2}-\d{2})\b/ig;
 
@@ -54,7 +57,7 @@
     raw.split(/\s*(?:\||;|\n|\u2014)\s*|\.\s+/).forEach(function (bit) {
       var p = bit.trim();
       if (!p) return;
-      if (marked(p)) return;
+      if (marked(p, person ? PERSON_MARK : MARK)) return;
       if (!SYSTEM.test(p)) { kept.push(p); return; }
       if (systemOnly(p)) return;
       var cleaned = p.replace(SYSTEM, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '').trim();

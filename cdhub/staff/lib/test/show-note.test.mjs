@@ -42,3 +42,9 @@ for (const t of [
 // A person's note loses only the system clause.
 assert.equal(H('quiet today. backfill 20 Nov', { how: 'tapped' }), 'quiet today');
 assert.equal(H('ate well. from clg-20261205-194000-mx002', { how: 'typed' }), 'ate well');
+// A note a person recorded on a site tap shows, id-like words and "added by" included; an unrecorded one with the same words does not.
+assert.equal(H('covid-19 booster', { how: 'site_tap' }), 'covid-19 booster');
+assert.equal(H('covid-19 booster', { how: 'tapped' }), 'covid-19 booster');
+assert.equal(H('added by the vet nurse', { how: 'site_tap' }), 'added by the vet nurse');
+assert.equal(H('covid-19 booster', { how: 'app' }), '');
+assert.equal(H('ate well. from clg-20261205-194000-mx002', { how: 'site_tap' }), 'ate well');
