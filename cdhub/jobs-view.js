@@ -123,11 +123,31 @@
     return Object.keys(m).sort().map(function (k) { return m[k]; });
   }
 
-  /** The name for a part of the day (row job.day_part.<code>.label in force that day); no row = blank, never the code. */
-  function partLabel(v, code, day) {
-    var best = null;
-    (v.rules || []).forEach(function (r) { if (r.rule_key === 'job.day_part.' + code + '.label' && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from >= best.effective_from)) best = r; });
-    return (best && String(best.value || '').trim()) || '';
+  /** The name for a part of the day: row job.day_part.<code>.label in force that day; no row = its place in the day, "1st",
+      "2nd", never the code and never blank. The place is the code's number (1..n), else its order by job.day_part.<code>.sort. */
+  function partLabel(v, code, day) { return partName(v.rules || [], code, day); }
+  function partName(rules, code, day) {
+    code = String(code || '').trim().toLowerCase();
+    var best = null, codes = {};
+    (rules || []).forEach(function (r) {
+      var k = String(r.rule_key || ''), m = /^job\.day_part\.([a-z0-9_]{1,40})\.(at|sort|label)$/i.exec(k);
+      if (m) codes[m[1].toLowerCase()] = 1;
+      if (k === 'job.day_part.' + code + '.label' && r.effective_from && r.effective_from <= day && (!r.to_date || r.to_date >= day) && (!best || r.effective_from >= best.effective_from)) best = r;
+    });
+    var named = best && String(best.value || '').trim();
+    if (named) return named;
+    var n = /^\d{1,2}$/.test(code) ? parseInt(code, 10) : 0;
+    if (!n) {
+      var sortOf = function (c) { var x = parseFloat(Due.ruleValue ? Due.ruleValue(rules, 'job.day_part.' + c + '.sort', day) : ''); return isNaN(x) ? 1e9 : x; };
+      codes[code] = 1;
+      n = Object.keys(codes).filter(function (c) { return !/^\d+$/.test(c); })
+        .sort(function (a, b) { return sortOf(a) - sortOf(b) || a.localeCompare(b); }).indexOf(code) + 1;
+    }
+    return ordinal(n);
+  }
+  function ordinal(n) {
+    var t = n % 100, u = n % 10;
+    return n + (t >= 11 && t <= 13 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th');
   }
 
   /** How a record was made, in the owner's words (the owner 17 Nov 2026: "is that not for the app user to decide?"). Row
@@ -182,7 +202,7 @@
       var ex = null;
       String(l.exceptions || '').split('|').forEach(function (p) {
         var bits = p.split(':'), id = (bits[0] || '').trim();
-        if (id === target.subject_id) ex = { word: bits[1] === 'not_here' ? 'not here' : (bits[1] || 'note'), text: bits.slice(2).join(':').trim() };
+        if (id === target.subject_id) ex = { word: bits[1] === 'not_here' ? 'away' : (bits[1] || 'note'), text: bits.slice(2).join(':').trim() };
       });
       if (ids.indexOf(target.subject_id) < 0 && !ex) return null;
       return ex;
@@ -215,7 +235,7 @@
     var seenNote = {};
     notes.forEach(function (l) { var k = l.note; if (seenNote[k]) return; seenNote[k] = 1;
       var lateOn = showLate(v, v.today || String(l.taken_at || '').slice(0, 10));
-      h += '<p class="note" data-owner-note>Owner\u2019s note: ' + e(l.note) + (l.taken_at && lateOn ? ' <span class="mut">(entered ' + e(v.dmy ? v.dmy(String(l.taken_at).slice(0, 10)) : String(l.taken_at).slice(0, 10)) + (l.taken_by ? ' by ' + e(l.taken_by) : '') + ')</span>' : '') + '</p>'; });
+      h += '<p class="note" data-owner-note>Owner\u2019s note: ' + e(Show.human(l.note, { table: 'check_log', col: 'note', how: l.how_recorded })) + (l.taken_at && lateOn ? ' <span class="mut">(entered ' + e(v.dmy ? v.dmy(String(l.taken_at).slice(0, 10)) : String(l.taken_at).slice(0, 10)) + (l.taken_by ? ' by ' + e(l.taken_by) : '') + ')</span>' : '') + '</p>'; });
     /* one card per job, no table. Heading (name, how often, status on the
        right), then one short facts line, then the day, Done and + Photo on one row, then the SOP as a side note.
        Two cards across on a wide screen; nothing scrolls sideways. */
@@ -782,5 +802,5 @@
     if (box && typeof jobsV === 'function') historyMore(jobsV(), box);
   });
 
-  return { _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, historyMore: historyMore, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, lateSoon: lateSoon, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
+  return { partName: partName, _dl: { dogsNow: dogsNow, dogOne: dogOne, jobFor: jobFor, areaTarget: areaTarget, dogGroups: dogGroups, dogSince: dogSince }, summary: summary, everyWords: everyWords, timing: timing, bySource: bySource, history: history, howLabel: howLabel, complianceHtml: complianceHtml, sopHtml: sopHtml, historyHtml: historyHtml, historyMore: historyMore, needsRecord: needsRecord, dueItems: dueItems, lateJobs: lateJobs, lateSoon: lateSoon, pickList: pickList, savePlans: savePlans, tapPlans: tapPlans, londonIso: londonIso, recordHtml: recordHtml, countText: countText };
 }));

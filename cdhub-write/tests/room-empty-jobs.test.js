@@ -14,6 +14,7 @@ const ROOM = 'area-x';
 const E = (from, to) => ({ need_type: 'room.empty', target_table: 'area', target_id: ROOM, from_date: from, to_date: to || '' });
 const OPEN = [E('2025-01-01')];
 const ENDED = [E('2025-01-01'), E('2026-03-09', '2026-03-09')];   // In use from the day after the one-day row
+const NEWEST = [{ rule_key: 'room.empty.reading', value: 'newest_row', effective_from: '2024-01-01' }];   // the newest row decides from this day
 
 test('the newest row decides: an open row covers every later day, a later one-day row ends it, rows added out of order still read by date @regression', () => {
   assert.equal(N.latestSays(OPEN, 'room.empty', 'area', ROOM, '2024-12-31'), false);
@@ -32,8 +33,8 @@ test('the newest row decides: an open row covers every later day, a later one-da
 
 test('a placement wins over the row: the room is not empty from the day a subject is there, and the empty period ended the day before @regression', () => {
   const occ = [{ subject_id: 'sub-1', area_id: 'area-y', moved_in: '2024-06-01' }, { subject_id: 'sub-1', area_id: ROOM, moved_in: '2026-03-12' }];
-  assert.equal(O.emptyOn(ROOM, '2026-03-11', OPEN, occ), true);
-  assert.equal(O.emptyOn(ROOM, '2026-03-12', OPEN, occ), false);
+  assert.equal(O.emptyOn(ROOM, '2026-03-11', OPEN, occ, NEWEST), true);
+  assert.equal(O.emptyOn(ROOM, '2026-03-12', OPEN, occ, NEWEST), false);
   assert.equal(O.emptyEnded(ROOM, '2026-03-20', OPEN, occ), '2026-03-11');
   assert.equal(O.emptyEnded(ROOM, '2026-03-11', OPEN, occ), '');
   assert.equal(O.emptyEnded(ROOM, '2026-03-20', ENDED, []), '2026-03-09');
@@ -64,7 +65,7 @@ test('room jobs are not due while the room is empty, and count from the last emp
 
 test('the daily calendar of a job limited to an empty room shows no missed day while empty, and missed days again once in use @regression', () => {
   const logs = [{ id: 'c1', check_type_id: 'ct-iso', outcome: 'ok', taken_at: '2024-11-01T10:00:00Z', happened_at: '2024-11-01T10:00:00Z' }];
-  const v = (req) => ({ today: '2026-03-15', types: TYPES, dogs: [], logs: logs, rules: [], areas: [{ id: ROOM, use: 'isolation' }], req: req, occupancy: [], esc: String });
+  const v = (req) => ({ today: '2026-03-15', types: TYPES, dogs: [], logs: logs, rules: NEWEST, areas: [{ id: ROOM, use: 'isolation' }], req: req, occupancy: [], esc: String });
   const st = (req, iso) => C.month(v(req), 'iso_clean', '2026-03').cells.find((c) => c.iso === iso).state;
   assert.equal(st([], '2026-03-05'), 'missed', 'without the row');
   assert.equal(st(OPEN, '2026-03-05'), 'off');
@@ -77,7 +78,7 @@ test('the yearly print and the Checks register leave an empty room out, and list
   const types = [{ id: 't-room', type_key: 'type_room', label: 'Type room', target: 'area', every_days: '1', effective_from: '2026-01-01' }];
   const logs = [{ id: 'l1', check_type_id: 't-room', area_id: ROOM, outcome: 'ok', taken_at: '2026-01-02T10:00:00Z', happened_at: '2026-01-02T10:00:00Z' }];
   const areas = [{ id: ROOM, name: 'Room X', onSite: true }];
-  const ctx = (req) => ({ today: '2026-06-15', kennel: 'Sample', printed: '15 Jun 2026', types: types, logs: logs, dogs: [], areas: areas, tables: {},
+  const ctx = (req) => ({ today: '2026-06-15', kennel: 'Sample', printed: '15 Jun 2026', types: types, logs: logs, dogs: [], areas: areas, tables: {}, rules: NEWEST,
     requirements: req, dogName: () => '', areaName: () => 'Room X' });
   const missed = (req, ym) => Y.missedFor(ctx(req), ym, '2026-06-15').filter((m) => m.area_id === ROOM).length;
   assert.ok(missed([], '2026-05') > 0, 'without the row: every day of May missed');
@@ -103,4 +104,24 @@ test('a room emptied part-way through the year: the print and the register owe i
   // without rows of its own, the room's flag still leaves it out
   const flagOnly = Object.assign({}, c, { requirements: [] });
   assert.deepEqual(Y.missedFor(flagOnly, '2026-04', '2026-06-15').filter((m) => m.area_id === ROOM), []);
+});
+
+test('room.empty is read by the rule in force each day: before room.empty.reading = newest_row any row covering the day marks it empty; from that day the newest row decides and a placement ends it @regression', () => {
+  const from = [{ rule_key: 'room.empty.reading', value: 'newest_row', effective_from: '2026-03-10' }];
+  const occ = [{ subject_id: 'sub-1', area_id: ROOM, moved_in: '2026-03-05' }];
+  assert.equal(N.newestReading(from, '2026-03-09'), false);
+  assert.equal(N.newestReading(from, '2026-03-10'), true);
+  assert.equal(N.newestReading([], '2026-03-10'), false);
+  assert.equal(N.newestReading([{ rule_key: 'room.empty.reading', value: 'any_row', effective_from: '2026-03-01' }], '2026-03-10'), false);
+  // the open row is covered by the later one-day row: any row covering the day = still empty; newest row = in use
+  const rows = [E('2026-01-01'), E('2026-03-01', '2026-03-01')];
+  assert.equal(O.emptyOn(ROOM, '2026-03-08', rows, [], from), true, 'before the rule: any row covering the day');
+  assert.equal(O.emptyOn(ROOM, '2026-03-12', rows, [], from), false, 'from the rule: the newest row (ended) decides');
+  assert.equal(O.emptyOn(ROOM, '2026-03-12', rows, []), true, 'no rule: any row covering the day');
+  // a placement there: ignored before the rule, ends the empty period from it
+  assert.equal(O.emptyOn(ROOM, '2026-03-08', OPEN, occ, from), true);
+  assert.equal(O.emptyOn(ROOM, '2026-03-12', OPEN, occ, from), false);
+  assert.equal(Y.emptyNeedOn(rows, ROOM, '2026-03-08', from), true, 'print, before the rule');
+  assert.equal(Y.emptyNeedOn(rows, ROOM, '2026-03-12', from), false, 'print, from the rule');
+  assert.equal(Y.emptyNeedOn(rows, ROOM, '2026-03-12', []), true, 'print, no rule');
 });

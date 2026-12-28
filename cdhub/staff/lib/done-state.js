@@ -56,7 +56,8 @@
     el.classList.add('is-done'); var flag = !!s && (s.outcome === 'concern' || s.outcome === 'not_done' || s.outcome === 'part_done');
     el.classList.toggle('is-concern', flag);
     var n = set(el, flag ? 'flag' : 'good', TICK, text(s));
-    if (s && s.note) { var p = el.ownerDocument.createElement('span'); p.className = 'done-note'; p.textContent = Plain.plain(s.note); n.appendChild(p); }
+    var nt = s && String(s.note || '').split('\n').map(function (l) { return typeof BLDShowNote !== 'undefined' ? BLDShowNote.human(l, { table: 'check_log', col: 'note', how: s.how_recorded }) : Plain.plain(l); }).filter(Boolean).join('\n');
+    if (nt) { var p = el.ownerDocument.createElement('span'); p.className = 'done-note'; p.textContent = nt; n.appendChild(p); }
     btn(el, true);
   }
   function saving(el, words) { if (!el) return; el.classList.remove('is-done', 'is-concern'); set(el, 'wait', CLOCK, words || 'Saving...'); btn(el, false, true); }

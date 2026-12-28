@@ -39,12 +39,15 @@
    * Is room `areaId` empty all day on `day`? A BLD-requirement row with need_type room.empty (target_table area), dated
    * like every need row ("mark h2 (iso) as empty since 01/01/25 ... temps can stay in records just
    * hide them"). No such row = not marked empty. Not the same as room.no_dogs: a corridor takes no dogs but its
-   * temperatures still show. The newest row decides (BLDNeeds.latestSays), so a later copy with a to_date ends an open one.
-   * With occRows given, a day any subject is placed there is never empty.
+   * temperatures still show. From the day rule room.empty.reading = newest_row is in force (`rules`), the newest row decides
+   * (BLDNeeds.latestSays), so a later copy with a to_date ends an open one, and with occRows given a day any subject is
+   * placed there is never empty. Before that day, or with no such rule, any row covering the day marks it empty.
    */
-  function emptyOn(areaId, day, reqRows, occRows) {
+  function emptyOn(areaId, day, reqRows, occRows, rules) {
     day = day || N.today();
-    if (!areaId || !N.latestSays || !N.latestSays(reqRows, 'room.empty', 'area', areaId, day)) return false;
+    if (!areaId) return false;
+    if (!(N.newestReading && N.newestReading(rules, day))) return N.coversDay(reqRows, 'room.empty', 'area', areaId, day, { absentIs: false });
+    if (!N.latestSays || !N.latestSays(reqRows, 'room.empty', 'area', areaId, day)) return false;
     return !(occRows && occupied(occRows, areaId, day));
   }
   /** True when the occupancy rows put any subject in room `areaId` on `day` (only subjects ever placed there are checked). */
@@ -80,12 +83,12 @@
    * shows as Room empty with no temperatures. The records are never changed. dayOf(r) gives a reading's London day
    * (default: the first 10 characters of period_start, else taken_at).
    */
-  function hideEmpty(readings, reqRows, dayOf) {
+  function hideEmpty(readings, reqRows, dayOf, rules) {
     var has = (reqRows || []).some(function (r) { return r && r.need_type === 'room.empty'; });
     if (!has) return readings || [];
     dayOf = dayOf || function (r) { return String(r.period_start || r.taken_at || '').slice(0, 10); };
     return (readings || []).map(function (r) {
-      if (!r || !emptyOn(r.area_id, dayOf(r), reqRows)) return r;
+      if (!r || !emptyOn(r.area_id, dayOf(r), reqRows, null, rules)) return r;
       var c = {}; Object.keys(r).forEach(function (k) { c[k] = r[k]; });
       c.min_c = ''; c.max_c = ''; c.spot_c = ''; c.mitigation_note = ''; c.room_empty = 'yes'; c.empty_by_rule = 'yes';
       return c;

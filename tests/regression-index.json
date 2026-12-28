@@ -2180,7 +2180,7 @@
   "ref": 1052
  },
  {
-  "title": "print page and medicines print page: no product name or device word in what the screen shows, the stored tag says App, the sign-in message is screen only @regression",
+  "title": "print page and medicines print page: no product name or device word in what the screen shows, no stored tag text, the sign-in message is screen only @regression",
   "ref": 1420
  },
  {
@@ -3524,7 +3524,7 @@
   "ref": 1653
  },
  {
-  "title": "Round Jobs today: no calendars chosen, no card @regression",
+  "title": "Round Jobs today: no daily job in force and no calendars chosen, no card @regression",
   "ref": 1653
  },
  {
@@ -3668,14 +3668,6 @@
   "ref": 1664
  },
  {
-  "title": "Empty saves one open room.empty row from the From day, and the room then shows In use @regression",
-  "ref": 1692
- },
- {
-  "title": "In use saves a one-day row on the last empty day; the room jobs of an empty room are not listed on Compliance Jobs @regression",
-  "ref": 1692
- },
- {
   "title": "Round room card: band and youngest under the room name, dogs, one row of room actions, then temperatures; plain words @regression",
   "ref": 1687
  },
@@ -3698,5 +3690,21 @@
  {
   "title": "a room job done twice a day: each Done is the next part, so the second press is a new row, not a repeat @regression",
   "ref": 1694
+ },
+ {
+  "title": "Empty saves one open room.empty row from the From day, and the room then shows In use @regression",
+  "ref": 1692
+ },
+ {
+  "title": "In use saves a one-day row on the last empty day; the room jobs of an empty room are not listed on Compliance Jobs @regression",
+  "ref": 1692
+ },
+ {
+  "title": "All done today sends every daily job in force, and a job that needs a note is named, not sent @regression",
+  "ref": 1699
+ },
+ {
+  "title": "Round Jobs today: a daily job in force that is on no calendar is still listed with its Done today @regression",
+  "ref": 1699
  }
 ]

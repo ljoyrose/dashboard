@@ -213,7 +213,7 @@
 
   /** Link the reading to its photo with a role; keeps the new row in the page's copy. */
   function linkAdd(ctx, x, role) {
-    return ctx.sinkSend({ action: 'link_add', fields: { from_table: 'area_reading', from_id: x.reading, role: role, to_table: 'files', to_id: x.file, from_date: ctx.today, source: 'App, Temperature photos' }, request_id: ctx.sinkRid() }).then(function (k) {
+    return ctx.sinkSend({ action: 'link_add', fields: { from_table: 'area_reading', from_id: x.reading, role: role, to_table: 'files', to_id: x.file, from_date: ctx.today, source: '' }, request_id: ctx.sinkRid() }).then(function (k) {
       if (!saved(k)) return { ok: false, kept: !!(k && k.kept), msg: ctx.sinkMsg(k || {}) };
       var L = ctx.T['BLD-links.csv'] || (ctx.T['BLD-links.csv'] = []);
       L.push({ id: k.result.id || '', from_table: 'area_reading', from_id: x.reading, role: role, to_table: 'files', to_id: x.file, from_date: ctx.today, to_date: '', set_by: 'you', set_on: ctx.today });

@@ -60,6 +60,7 @@ test.describe('Medicines register: the rules', () => {
     expect(R.cell(one, 'dose')).toBe('1 tablet');
     expect(R.cell(one, 'reason')).toBe('routine');
     expect(R.cell(one, 'note')).toBe('with food');
+    expect(R.cell(one, 'note', true)).toBe('with food');
     // Dose is required. A blank name shows the default name passed in. Time, batch, expiry and the vet note are left blank.
     expect(R.cell(one, 'given_by')).toBe('Owner A');
     ['time', 'batch', 'expiry', 'vet'].forEach((k) => expect(R.cell(one, k)).toBe(''));
@@ -345,7 +346,8 @@ test('a dose copied from a staff job prints once whether the job id is in its no
   ];
   const lines = R.build(R.combine(dispense, logs, types, '2026-12-08'), { month: '2026-12', dog });
   expect(lines.map((l) => l.id)).toEqual(['dsp-src', 'dsp-note']);   // each dose once, the dog-card row kept
-  expect(R.cell(lines[0], 'note')).toBe('dose 1 of 4');
+  expect(R.cell(lines[0], 'note')).toBe('');   // a dose count is an app note: never on the print or in the register CSV
+  expect(R.cell(lines[0], 'note', true)).toBe('');
   expect(R.counts(R.combine(dispense, logs, types, '2026-12-08'))['2026-12']).toBe(2);
   const Due = require('../../cdhub/staff/lib/due.js');
   const plain = { id: 'dsp-own', subject_id: 'sub-test-dog-1', given_on: '2026-12-03', product: 'Sample Drops', note: 'dose 3 of 4', source: 'staff phone' };

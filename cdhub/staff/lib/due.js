@@ -38,8 +38,8 @@
   /* a real day: not empty and not the epoch (a blank date read as 0) */
   function realDay(v) { var s = ymd(v); return s && s > '1970-01-01' ? s : ''; }
   var GONE_STATE = { sold: 1, collected: 1, deceased: 1 };
-  var OCCUPIED_KEY = { daily_clean: 1, isolation_clean: 1, iso_clean: 1 };
-  var ROOM_ONLY_KEY = { deep_clean: 1, room_disinfected: 1, full_clean: 1, room_emptied: 1 };
+  var OCCUPIED_KEY = { isolation_clean: 1, iso_clean: 1 };   // room jobs that need a dog there that day
+  var ROOM_ONLY_KEY = { daily_clean: 1, deep_clean: 1, room_disinfected: 1, full_clean: 1, room_emptied: 1 };
   var OWN_TABLE = { weight: 'weight', weighing: 'weight', weights: 'weight', weight_condition: 'weight', 'weight and condition': 'weight', medicine: 'dispense', medicines: 'dispense', meds: 'dispense', dispense: 'dispense', parasites: 'parasites', parasite: 'parasites', vaccination: 'vaccination', vaccinations: 'vaccination', vaccine: 'vaccination', microchip: 'microchip', microchips: 'microchip' };
 
   function ruleRow(rules, key, day) {
@@ -147,7 +147,7 @@
     if (perDogRoom(job)) return true;
     if (OCCUPIED_KEY[String(job.type_key || '')]) return true;
     var t = jobToken(job);
-    return t.indexOf('daily clean') >= 0 || t.indexOf('isolation clean') >= 0 || t.indexOf('iso clean') >= 0;
+    return t.indexOf('isolation clean') >= 0 || t.indexOf('iso clean') >= 0;
   }
   function roomOnlyJob(job) {
     if (ROOM_ONLY_KEY[String(job.type_key || '')]) return true;
@@ -406,7 +406,7 @@
     /* a room job saved per dog needs a dog there: with roomDogIds given and none in the room, it is not due (the owner 20 Nov 2026:
        isolation checks only when someone is in there) */
     if (target.area_id && perDogRoom(job) && Array.isArray(target.roomDogIds) && !target.roomDogIds.length) return false;
-    /* a room job saved per dog, and daily clean / isolation clean, need someone there that day when roomDogIds is given */
+    /* a room job saved per dog, and the isolation clean, need someone there that day when roomDogIds is given */
     if (target.area_id && occupiedOnly(job) && Array.isArray(target.roomDogIds) && !target.roomDogIds.length) return false;
     /* a room marked empty (room.empty, BLDOccupancy.emptyOn) owes no room jobs while it is empty */
     if (target.area_id && target.areaEmpty) return false;
