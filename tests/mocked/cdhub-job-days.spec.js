@@ -63,7 +63,7 @@ test('vet day button keeps done, part and missed; counts use that day @regressio
 
   const rows = await page.evaluate(() => BLDJobsView.summary(jobsV()).map((r) => ({ key: r.key, due: r.due, late: r.late, ok: r.ok, last: r.last_done })));
   const by = Object.fromEntries(rows.map((r) => [r.key, r]));
-  expect(by.daily_clean.due).toBe(1);
+  expect(by.daily_clean.due).toBe(2);   // every room in use, a dog there or not; never the field
   expect([by.deep_clean.due, by.deep_clean.late]).toEqual([0, 2]);   // never recorded, set up in 2020: late from the start (2 Dec 2026)
   expect(by.weight.last).toBe(back10);
   await expect(page.locator('#compJobs .jcard[data-job="weight"]')).toContainText(uk(back10));

@@ -80,11 +80,17 @@ test('Round Jobs today: one Done today saves that job only; when every job is do
   await expect(card(page).locator('[data-jcal-row]')).toHaveCount(0);
 });
 
-test('Round Jobs today: no calendars chosen, no card @regression', async ({ page, guard }) => {
-  await openRound(page, guard, ['j9,t,pretend_other,Pretend other job,none,true,2020-01-01,,1,,,Cleaning,one_line,']);
+test('Round Jobs today: no daily job in force and no calendars chosen, no card @regression', async ({ page, guard }) => {
+  await openRound(page, guard, ['j9,t,pretend_other,Pretend other job,optional,true,2020-01-01,,,,,Cleaning,,']);
   await expect(page.locator('#main h2')).toHaveText('The round');
   await page.waitForFunction(() => typeof BLDJobCal !== 'undefined');
   await page.waitForTimeout(300);
   await expect(page.locator('[data-jobs-today]')).toHaveCount(0);
   await expect(page.locator('#roundJobs')).toBeHidden();
+});
+
+test('Round Jobs today: a daily job in force that is on no calendar is still listed with its Done today @regression', async ({ page, guard }) => {
+  await openRound(page, guard, ['j9,t,pretend_other,Pretend other job,none,true,2020-01-01,,1,,,Cleaning,one_line,']);
+  await expect(page.locator('#main h2')).toHaveText('The round');
+  await expect(page.locator('[data-jcal-row="pretend_other"] [data-jcal-done="pretend_other"]')).toBeVisible();
 });
