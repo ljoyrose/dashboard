@@ -2452,7 +2452,7 @@ function djViewKey(){ return 'cdhub.dogjobs.view.'+djPerson(); }
 function djView(){ try{ return localStorage.getItem(djViewKey())==='one'?'one':'grouped'; }catch(e){ return 'grouped'; } }
 function djSetView(v){ try{ if(v==='one') localStorage.setItem(djViewKey(),'one'); else localStorage.removeItem(djViewKey()); }catch(e){ /* private window: this visit only */ DJ.mem=v; } }
 function ddueAll(d){
- if(!window.BLDDue||!BLDDue.forTarget||!d||!d.id||d.off||hubGone(d)) return [];   /* off site: not this site's job */
+ if(!window.BLDDue||!BLDDue.forTarget||!d||!d.id||d.off||hubGone(d)) return [];
  var code=statusOf(d).code; if(code==='DE'||code==='CL') return [];
  var v=jobsV(), groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
  var target={subject_id:d.id,everyDog:true,dogArea:d.area_id||'',groups:groups,dob:d.dob||''}, since=BLDDue.arrivedOn?BLDDue.arrivedOn(d,v.occupancy||[]):'';
@@ -5234,7 +5234,7 @@ function drawDogs(){
   if(DOGFOCUS) return d.id===DOGFOCUS;   /* opened from a room card: just this dog */
   if(MEDDOG&&d.id===MEDDOG) return true;   /* picked from the medicine table: shown even when a filter would hide it */
   var sc=statusOf(d).code;
-  if(!fst && (hubGone(d) || !(/^active$/i.test(d.state||'') && (sc==='BI'||sc==='ST'||sc==='PU')))) return false; // default list: active dogs on site (breeding dogs and puppies); the Status filter shows the rest
+  if(!fst && (hubGone(d) || !(/^active$/i.test(d.state||'') && (sc==='BI'||sc==='ST'||sc==='PU')))) return false;
   if(fs==='__none'){ if(d.sex) return false; } else if(fs&&d.sex!==fs) return false;
   if(fn){ var e=isEntire(d); if(fn==='e'&&!e) return false; if(fn==='n'&&e) return false; }
   if(fa&&ageBand(months(d.dob))!==fa) return false;
