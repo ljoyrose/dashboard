@@ -4,6 +4,7 @@
 // the record: same numbers = saved; other numbers = Not saved, already recorded as x–y. Invented rooms; pretend script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 
 async function open(page, guard, rec, firstNone) {
   await HUBS.cdhub.open(page, guard);
@@ -19,6 +20,8 @@ async function open(page, guard, rec, firstNone) {
   await page.locator('#rdate').dispatchEvent('change');
   const area = await page.locator('.tmin[data-slot="am"]').first().getAttribute('data-area');
   await page.evaluate(([a, r]) => { (T['BLD-area_reading.csv'] = T['BLD-area_reading.csv'] || []).push(Object.assign({ id: 'ar-other', area_id: a, period_start: '2026-11-11T00:00:00Z', taken_at: '2026-11-11T08:00:00Z' }, r)); }, [area, rec]);
+  await unfold(page.locator('.tmin[data-slot="am"]').first());
+  await expect(page.locator('.tmin[data-slot="am"]').first()).toBeVisible();
   return { sent, area };
 }
 async function typeReading(page, area) {

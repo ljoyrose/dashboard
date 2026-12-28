@@ -159,12 +159,15 @@ test.describe('CD Hub core: rooms and dogs', () => {
     const one = await page.evaluate(() => dogWord(1));   // the species word (no species on these records: the neutral word)
     await expect(card.locator('h4')).toHaveText('1 ' + one + ' not yet placed');
     await expect(card).toContainText('in Room D (day pen)');
+    await card.locator('.house-fold').first().click();
+    await expect(card.locator('.house-fold').first()).toHaveAttribute('aria-expanded', 'true');
     await card.getByRole('button', { name: /^Pretend Adult Two.*, move$/ }).click();
     await expect(card.locator('[data-move-panel]')).toBeVisible();
     // the list says what it is: a dog's name opens "Move <dog> to:" (the owner 30 Nov: it read as a stray section)
     await expect(card.locator('[data-move-panel] .movehead')).toContainText('Move Pretend Adult Two to:');
     await expect(card.locator('[data-move-panel] [data-move-to="ar-d"]')).toHaveCount(0);   // never offered the day pen
-    await expect(page.locator('#kept-readings h3')).toHaveText('Readings');
+    await expect(page.locator('#kept-readings h3')).toHaveText('Readings 4 to take');
+    await expect(page.locator('#kept-readings h3 [data-take-n]')).toHaveText('4 to take');
   });
 
   test('The round: present shows pressed at once, with no redraw and no jump to the top (the owner 15 Nov)', async ({ page, guard }) => {
@@ -178,8 +181,12 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await page.setViewportSize({ width: 375, height: 500 });
     await HUBS.cdhub.open(page, guard);
     await tabClick(page, '#nav button[data-go="round"]');
+    const room = page.locator('.rcabins > .card[data-area]', { has: page.locator('button[data-here]') }).last();
+    await room.locator('.house-fold').first().click();
+    await expect(room.locator('.house-fold').first()).toHaveAttribute('aria-expanded', 'true');
     const here = page.locator('button[data-here]').last(), not = page.locator('button[data-nothere]').last();
     await here.scrollIntoViewIfNeeded();
+    await here.evaluate((b) => b.scrollIntoView({ block: 'center' }));
     await page.evaluate(() => { window.__marker = document.querySelector('#main').firstElementChild; });
     const y0 = await page.evaluate(() => window.scrollY);
     expect(y0).toBeGreaterThan(0);

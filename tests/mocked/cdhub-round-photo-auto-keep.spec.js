@@ -6,6 +6,7 @@
 // Invented rooms; drawn thermometer screens, never real photos; pretend save script; pretend Google sign-in.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });   // 19 Dec 2026: the photo outbox asks ?status
 
 const RULE = { id: 'r-1', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' };
@@ -46,6 +47,8 @@ async function open(page, guard, opts = {}) {
   await page.locator('#rdate').dispatchEvent('change');
   await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; }, [RULE]);
   await page.evaluate(() => go('round', false));
+  await unfold(page.locator('.tmin[data-slot="am"]').first());
+  await expect(page.locator('.tmin[data-slot="am"]').first()).toBeVisible();
   return { sent, release };
 }
 async function readAndSave(page) {

@@ -4,6 +4,7 @@
 // original, max under min is refused in plain words. Invented rooms and readings; the save script is pretend.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
+const { unfold } = require('../support/fold-open');
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_only_amend/exec';
 const DAY = '2026-11-11';   // a past day: am and pm can both be saved
@@ -24,6 +25,8 @@ async function openRound(page, guard, width, signedIn = true) {
   await page.locator('#rdate').fill(DAY);
   await page.locator('#rdate').dispatchEvent('change');
   const area = await page.locator('.tmin[data-slot="am"]').first().getAttribute('data-area');
+  await unfold(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`));
+  await expect(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`)).toBeVisible();
   const row = (slot) => ({
     mn: page.locator(`.tmin[data-area="${area}"][data-slot="${slot}"]`),
     mx: page.locator(`.tmax[data-area="${area}"][data-slot="${slot}"]`),
