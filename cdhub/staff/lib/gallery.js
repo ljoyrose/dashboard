@@ -49,7 +49,7 @@
     var photos = dog && !basic && ph.gallery.some(function (f) { return f.kind === 'photo'; });
     var tAttr = ' data-gal-table="' + esc(tb) + '"', can = a.canAdd ? a.canAdd() : true;
     var msg = a.msgHtml ? a.msgHtml(o.msg || '') : esc(o.msg || '');
-    return '<details class="dcs gal" data-k="gallery" data-dog="' + esc(rec.id) + '"' + tAttr + (o.keep ? ' data-gal-keep' : '') + (o.open ? ' open' : '') + '><summary><span class="dcs-label">' + esc(word) + ' (' + ph.gallery.length + ')</span></summary><div class="dcs-bd">'
+    return '<details class="dcs gal" data-k="gallery" data-dog="' + esc(rec.id) + '"' + tAttr + (o.keep ? ' data-gal-keep' : '') + (o.open ? ' open' : '') + '><summary><span class="dcs-label"><span class="dcs-name">' + esc(word) + '</span> <b>' + ph.gallery.length + '</b></span></summary><div class="dcs-bd">'
       + '<ul class="glist">' + ph.gallery.map(function (f) { return item(f, mid, dates, false, lite, a, basic); }).join('') + '</ul>'
       + (photos ? '<button type="button" class="btn" data-gal-select="' + esc(rec.id) + '">Select</button><span class="gal-bulk"><button type="button" class="btn" data-gal-bulk="' + esc(rec.id) + '">Remove selected</button></span><button type="button" class="btn" data-photo-sort="' + esc(rec.id) + '">Sort photos</button>' : '')
       + (can ? '<div class="gal-add">'

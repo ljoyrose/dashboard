@@ -47,7 +47,7 @@ test('dog card: main photo from the main link, a gallery of photos, files and li
   const g = page.locator('.dc[data-dog="sub-g1"]');
   await expect(g.locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'DRIVEmainPhoto01');   // the main link wins over the old cell
   const gal = g.locator('details[data-k="gallery"]');
-  await expect(gal.locator('> summary')).toHaveText('Photos (4)');
+  await expect(gal.locator('> summary')).toHaveText('Photos 4');
   await gal.locator('> summary').click();
   await expect(gal.locator('> .dcs-bd > .glist > .gi')).toHaveCount(4);
   await expect(gal.locator('> .dcs-bd > .glist > .gi').first()).toHaveAttribute('data-kind', 'link');   // newest first
@@ -153,7 +153,7 @@ test('a fresh load does not list ended photos on the card or in the gallery', as
   await expect(card.locator('details[data-k="ended"]')).toHaveCount(0);
   await expect(card.locator('img.dogphoto')).toHaveAttribute('data-photo-id', 'DRIVEopenPhoto01');
   const gal = card.locator('details[data-k="gallery"]');
-  await expect(gal.locator('> summary')).toHaveText('Photos (1)');
+  await expect(gal.locator('> summary')).toHaveText('Photos 1');
   await gal.locator('> summary').click();
   await expect(gal.locator('.gi')).toHaveCount(1);
   await expect(gal.locator('.gi[data-file="fil-e1"]')).toHaveCount(0);

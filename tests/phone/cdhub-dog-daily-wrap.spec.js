@@ -24,6 +24,8 @@ async function open(page, guard) {
   await page.evaluate(() => go('dogs/sub-x1'));
   const card = page.locator('#rows article.dc[data-dog="sub-x1"]');
   await expect(card).toBeVisible();
+  const today = card.locator('details.dj-today');   // the daily lines sit in Today, closed when all is done
+  if (await today.count() && !(await today.evaluate((d) => d.open))) await today.locator(':scope > summary').click();
   return card;
 }
 

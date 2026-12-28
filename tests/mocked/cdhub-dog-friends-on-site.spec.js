@@ -28,6 +28,7 @@ test('BFFs / Frienemies: Choose a dog offers only dogs on site today, never the 
   await HUBS.cdhub.open(page, guard);
   await page.evaluate(() => go('dogs/sub-h1'));
   const sec = page.locator('details[data-k="friends"][data-dog="sub-h1"]');
+  if (!(await sec.evaluate((el) => el.closest('details[data-k="linksec"]').open))) await sec.locator('xpath=ancestor::details[@data-k="linksec"][1]/summary').click();   // BFFs and videos sit in Links
   await sec.locator('> summary').click();
   await expect.poll(() => sec.locator('[data-friend-pick] option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean)))   // the list fills once friends.js is in
     .toEqual(['sub-h2']);                                                   // on site; not itself, not gone, sold or collected

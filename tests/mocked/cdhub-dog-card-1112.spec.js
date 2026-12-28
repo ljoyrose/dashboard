@@ -35,7 +35,7 @@ async function saves(page, answer) {
   return bodies;
 }
 const dog = (page) => page.locator('#rows article.dc');
-async function openMore(page) { await dog(page).locator('details[data-k="more"] > summary').click(); await dog(page).locator('details.vacc > summary').click(); }
+async function openMore(page) { await dog(page).locator('details.vacc > summary').click(); }
 
 test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
   // the owner 29 Nov 2026: "take image as well as upload ... for all items needing verification". A vaccination or a

@@ -18,7 +18,7 @@ test('grouped is the default: every day groups with a 14-day strip; repeating jo
   await expect(daily.locator(':scope > summary')).toContainText('3 jobs');
   await expect(daily.locator(':scope > summary')).toContainText('not yet today: Exercise and play');
   const present = daily.locator('[data-dj-daily="roundpresence"]');
-  await expect(present).toContainText('done today · 28 of 29 days · 1 not here');
+  await expect(present).toContainText('done today · 28 of 29 days · 1 absent');
   await expect(present.locator('.dj-d')).toHaveCount(14);
   await expect(present.locator('.dj-d.missed')).toHaveCount(1);
   await expect(present.locator('.dj-d.away')).toHaveCount(1);
@@ -60,7 +60,7 @@ test('grouped is the default: every day groups with a 14-day strip; repeating jo
   await expect(done.locator('[data-djob="microchip_check"] [data-dj-glab]')).toHaveText('Records and ID');
   await expect(j).not.toContainText('In season');   // an as-needed job with no group, never done for this dog: not listed
   const order = await j.locator('details.dj-grp').evaluateAll((els) => els.map((e) => e.getAttribute('data-dj-grp')));
-  expect(order).toEqual(['Daily checks', 'repeat', 'repeat-late', 'repeat-due', 'repeat-done']);
+  expect(order).toEqual(['today', 'Daily checks', 'repeat', 'repeat-late', 'repeat-due', 'repeat-done']);
 });
 
 test('an as-needed job never says not yet today; medicine has no Done on the card (its own form) @regression @live', async ({ page, guard }) => {

@@ -60,7 +60,7 @@ test('the Breed Better animal view shows the dog card Photos below the scores, a
   const after = await page.evaluate(() => { const g = document.querySelector('#bbRoot [data-bb-gallery]'), bands = document.querySelectorAll('#bbRoot details.bb-band'); const last = bands[bands.length - 1]; return !last || !!(last.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING); });
   expect(after).toBe(true);
   const g = part.locator('details.gal');
-  await expect(g.locator('> summary')).toHaveText('Photos (2)');
+  await expect(g.locator('> summary')).toHaveText('Photos 2');
   await expect(page.locator('#bbRoot .bb-dhead .bb-ph-big .bb-pic img')).toHaveAttribute('data-photo-id', DRIVES[0]);
   await g.locator('> summary').click();
   await expect(g.locator('.gi[data-file="fil-1"] img.galph')).toHaveAttribute('data-loaded', /.*/);
@@ -75,7 +75,7 @@ test('the Breed Better animal view shows the dog card Photos below the scores, a
 test('with no photos the Breed Better animal view still offers Take photo and Choose photo, and with no save route it says photos are not set up yet @regression', async ({ page }) => {
   await openDog(page, []);
   const g = page.locator('#bbRoot [data-bb-gallery] details.gal');
-  await expect(g.locator('> summary')).toHaveText('Photos (0)');
+  await expect(g.locator('> summary')).toHaveText('Photos 0');
   await g.locator('> summary').click();
   await expect(g.locator('[data-gal-take]')).toBeVisible();
   await expect(g.locator('[data-gal-choose]')).toBeVisible();

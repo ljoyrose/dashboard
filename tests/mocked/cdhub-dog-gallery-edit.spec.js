@@ -47,14 +47,14 @@ async function setUp(page, guard, today) {
 test('Remove takes a bad photo out of the gallery at once; the card does not list it and nothing is deleted', async ({ page, guard }) => {
   const today = await page.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date())).catch(() => null) || new Date().toISOString().slice(0, 10);
   const { sent, gal } = await setUp(page, guard, today);
-  await expect(gal.locator('> summary')).toHaveText('Photos (3)');
+  await expect(gal.locator('> summary')).toHaveText('Photos 3');
   await gal.locator('.gi[data-file="fil-2"] [data-gal-end]').click();
   await expect(gal.locator('[data-gal-msg]')).toHaveText('✓ Saved');
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ action: 'link_end', fields: { id: 'l2', reason: 'Removed from gallery' } });
   expect(sent[0].fields.to_date < today).toBe(true);   // an older photo ends yesterday, so it is gone from today
   const g2 = page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"]');
-  await expect(g2.locator('> summary')).toHaveText('Photos (2)');
+  await expect(g2.locator('> summary')).toHaveText('Photos 2');
   await expect(g2.locator('.gi[data-file="fil-2"]')).toHaveCount(0);
   await expect(g2.locator('details[data-k="ended"]')).toHaveCount(0);
 });
@@ -68,7 +68,7 @@ test('a photo added today is removed at once too (end date yesterday: never in f
   await expect.poll(() => sent.length).toBe(1);
   const yesterday = new Date(Date.parse(today + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
   expect(sent[0].fields).toMatchObject({ id: 'l3', to_date: yesterday, reason: 'Removed from gallery' });
-  await expect(page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"] > summary')).toHaveText('Photos (2)');
+  await expect(page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"] > summary')).toHaveText('Photos 2');
 });
 
 test('Make main sets another photo as the card photo; the main photo has no Make main button', async ({ page, guard }) => {
@@ -107,7 +107,7 @@ test('gallery: × and ✎ sit on each photo; ✎ saves an edited copy in the old
   expect(sent[2]).toMatchObject({ action: 'link_end', fields: { id: 'l2', reason: 'Replaced by edited copy' } });
   const g2 = page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"]');
   await expect(g2.locator('[data-gal-msg]')).toHaveText('✓ Edited copy saved');
-  await expect(g2.locator('> summary')).toHaveText('Photos (3)');
+  await expect(g2.locator('> summary')).toHaveText('Photos 3');
   await expect(g2.locator('.gi[data-file="fil-new"]')).toHaveCount(1);
   await expect(g2.locator('.gi[data-file="fil-2"]')).toHaveCount(0);
   await expect(g2.locator('details[data-k="ended"]')).toHaveCount(0);
@@ -123,7 +123,7 @@ test('Select ticks several photos and Remove selected ends them in one save', as
   await expect(gal.locator('[data-gal-bulk]')).toHaveText('Remove selected (2)');
   page.once('dialog', (d) => d.accept());
   await gal.locator('[data-gal-bulk]').click();
-  await expect(gal.locator('> summary')).toHaveText('Photos (1)');
+  await expect(gal.locator('> summary')).toHaveText('Photos 1');
   await expect(gal.locator('.gi[data-file="fil-2"]')).toHaveCount(0);
   await expect(gal.locator('.gi[data-file="fil-3"]')).toHaveCount(0);
   await expect(gal.locator('.gi[data-file="fil-1"]')).toHaveCount(1);
@@ -194,7 +194,7 @@ test('Photos: Choose photo adds a shrunk 800 x 800 copy to the gallery; the card
   expect(sendMs).toBeLessThan(3000);
   const g2 = page.locator('.dc[data-dog="sub-g1"] details[data-k="gallery"]');
   await expect(g2.locator('[data-gal-msg]')).toHaveText('✓ Photo added');
-  await expect(g2.locator('> summary')).toHaveText('Photos (4)');
+  await expect(g2.locator('> summary')).toHaveText('Photos 4');
   await expect(g2.locator('.gi[data-file="fil-new"]')).toHaveCount(1);
   await expect(g2.locator('label[data-gal-choose]')).toBeVisible();   // still there for the next one
   expect(sent.some((b) => b.action === 'dog_photo' || (b.action === 'link_add' && b.fields.role === 'main'))).toBe(false);
@@ -224,7 +224,7 @@ test('Photos: a refused gallery link says the photo is saved but not shown yet; 
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[0].fields.source).toBe('App, Take photo');
   await expect(gal.locator('[data-gal-msg]')).toContainText('The photo is saved, but it is not in Photos yet');
-  await expect(gal.locator('> summary')).toHaveText('Photos (3)');
+  await expect(gal.locator('> summary')).toHaveText('Photos 3');
   await expect(pick).toBeEnabled();
 });
 

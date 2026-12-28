@@ -64,7 +64,7 @@ test('Sort photos walks one photo at a time without reloading the card', async (
   await expect(sort).toBeVisible();
   await expect(sort.locator('[data-k="sort-count"]')).toHaveText('1 of 3');
   await expect(sort).toHaveAttribute('data-file', 'fil-3');
-  await expect(gal.locator('> summary')).toHaveText('Photos (3)');
+  await expect(gal.locator('> summary')).toHaveText('Photos 3');
 
   await page.keyboard.press('ArrowRight');
   await expect(sort.locator('[data-k="sort-count"]')).toHaveText('2 of 3');
@@ -78,7 +78,7 @@ test('Sort photos walks one photo at a time without reloading the card', async (
   await expect(sort).toHaveAttribute('data-file', 'fil-1');
   await expect(sort.locator('[data-k="sort-count"]')).toHaveText('1 of 2');
   await expect(sort.locator('[data-k="sort-saving"]')).toHaveText('1 saving');
-  await expect(gal.locator('> summary')).toHaveText('Photos (3)');
+  await expect(gal.locator('> summary')).toHaveText('Photos 3');
   expect(sent[0]).toMatchObject({ action: 'link_end', fields: { id: 'l3', reason: 'Removed from gallery' } });
   expect(sent.some((b) => b.action === 'file_add' || (b.fields && b.fields.remove === 'yes'))).toBe(false);
 
@@ -109,7 +109,7 @@ test('Sort photos walks one photo at a time without reloading the card', async (
   await expect(crop).toHaveCount(0);
   await expect(sort).toHaveAttribute('data-file', 'fil-2');
   await expect(sort.locator('[data-k="sort-count"]')).toHaveText('3 of 3');
-  await expect(gal.locator('> summary')).toHaveText('Photos (3)');
+  await expect(gal.locator('> summary')).toHaveText('Photos 3');
   await expect(sort.locator('[data-k="sort-saving"]')).toHaveText('1 saving');
   releaseEdit();
   await expect.poll(() => sent.some((b) => b.action === 'file_add')).toBe(true);

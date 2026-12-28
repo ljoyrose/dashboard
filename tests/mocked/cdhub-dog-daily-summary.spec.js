@@ -25,6 +25,8 @@ async function open(page, guard) {
   await page.evaluate(() => go('dogs/sub-x1'));
   const card = page.locator('#rows article.dc[data-dog="sub-x1"]');
   await expect(card).toBeVisible();
+  const today = card.locator('details.dj-today');   // the daily lines sit in Today, closed when all is done
+  if (await today.count() && !(await today.evaluate((d) => d.open))) await today.locator(':scope > summary').click();
   return card;
 }
 
@@ -62,11 +64,11 @@ test('a concern day counts as done, a not here day is not a miss, a real miss st
   await expect(health.locator('.dj-d.con')).toHaveCount(1);   // the concern day is done, with a mark
   const present = daily.locator('[data-dj-daily="roundpresence"]');
   await expect(present).toContainText('done today · 28 of 29 days');
-  await expect(present.locator('[data-dday-away]')).toHaveText('1 not here');
+  await expect(present.locator('[data-dday-away]')).toHaveText('1 absent');
   await expect(present.locator('[data-dj-missed]')).toHaveText('1 missed');
   await expect(present.locator('.dj-d.missed')).toHaveCount(1);
   await expect(present.locator('.dj-d.away')).toHaveCount(1);
-  await expect(card.locator('[data-k="notes"] summary')).toContainText('Notes (1)');   // the note stays under Notes
+  await expect(card.locator('[data-k="notes"] summary')).toContainText('Notes 1');   // the note stays under Notes
 });
 
 test('a six-year-old dog card shows one line per daily job, not one per day @regression @live', async ({ page, guard }) => {
@@ -148,9 +150,7 @@ test('an as needed job (blank every_days) shows one quiet line with its last dat
     expect(t).not.toMatch(/today|not yet|\/30|last 30 days|missed/);
     await expect(l.locator('.dday-miss')).toHaveCount(0);
   }
-  const order = await daily.locator('.dj-sec').allTextContents();
-  expect(order.map((x) => x.toUpperCase())).toEqual(['EVERY DAY']);
-  expect(await daily.locator('.dj-sec, details.dj-rep').evaluateAll((els) => els.map((e) => e.className))).toEqual(['dj-sec', 'dj-grp dj-rep']);   // Repeating after the daily lines
+  expect(await daily.locator('details.dj-today, details.dj-rep').evaluateAll((els) => els.map((e) => e.getAttribute('data-dj-grp')))).toEqual(['today', 'repeat']);   // Repeating after the daily lines
   await expect(daily.locator('[data-k="daily-notes"]')).toContainText('Full shave · concern: matted coat');   // its concern is still a note
   await flea.locator('.dday-line').click();
   await expect(card.locator('[data-dday-cal]')).toHaveAttribute('data-dday-key', 'parasites');   // a tap opens its month

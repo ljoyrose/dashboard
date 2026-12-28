@@ -729,7 +729,7 @@ details.dj-grp>summary{list-style:none;cursor:pointer;min-height:48px;padding:8p
 details.dj-grp>summary::-webkit-details-marker{display:none}
 details.dj-grp>summary::after{content:"\203A";margin-left:auto;color:var(--muted)}
 details.dj-grp[open]>summary::after{transform:rotate(90deg)}
-.dj-glab{font-size:var(--fs-small);margin-right:6px}details.dj-rpart{margin:6px 0}details.dj-rpart[open] .dj-tg-show,details.dj-rpart:not([open]) .dj-tg-hide{display:none}.dj-tg{color:var(--muted);font-size:var(--fs-small)}
+.dcs-name{font-weight:600;margin-right:2px}.dj-glab{font-size:var(--fs-small);margin-right:6px}details.dj-rpart{margin:6px 0}details.dj-rpart[open] .dj-tg-show,details.dj-rpart:not([open]) .dj-tg-hide{display:none}.dj-tg{color:var(--muted);font-size:var(--fs-small)}
 @media print{.dj-tg{display:none!important}}
 .dj-gname{font-weight:600}.dj-pill{width:auto;white-space:nowrap}.dj-ny{white-space:normal;height:auto;min-height:24px}.pill.dj-okp{border-color:var(--ljr-5-text)}
 .dj-body{border-top:1px solid var(--press);padding:4px 12px 8px;display:flex;flex-direction:column;min-width:0}
@@ -1100,7 +1100,8 @@ function sopHref(name){ return '#/sops/'+encodeURIComponent(name); }
 function roomLink(id,label){ var on=id&&typeof liveCabins==='function'&&liveCabins().some(function(a){ return a.id===id; });
  return on?'<a href="#/areas/'+esc(id)+'" data-room-link>'+esc(label)+'</a>':esc(label); }
 /* a dog's documents: files linked from the dog, labelled by BLD-doc_type (the owner 17 Nov 2026) */
-function docsRow(d){ return typeof BLDDocsView==='undefined'?'':BLDDocsView.html({links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],docTypes:CD.docTypes||[],records:function(t){ return T['BLD-'+t+'.csv']||T['BLD-'+String(t).replace(/s$/,'')+'.csv']||[]; },recordLabel:function(t,r){ var ct=(T['BLD-check_type.csv']||[]).filter(function(x){ return x.id===r.check_type_id; })[0]; return ct?ct.label:''; },today:todayISO(),esc:esc,dmy:dmy,canAdd:typeof BLDEvidencePhoto!=='undefined',docRoleOn:docRoleOn(),docMay:docMay()},d.id,'<svg class="ricon" aria-hidden="true"><use href="#i-clipboard"/></svg>'); }
+function docsV(){ return {links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],docTypes:CD.docTypes||[],records:function(t){ return T['BLD-'+t+'.csv']||T['BLD-'+String(t).replace(/s$/,'')+'.csv']||[]; },recordLabel:function(t,r){ var ct=(T['BLD-check_type.csv']||[]).filter(function(x){ return x.id===r.check_type_id; })[0]; return ct?ct.label:''; },today:todayISO(),esc:esc,dmy:dmy,canAdd:typeof BLDEvidencePhoto!=='undefined',docRoleOn:docRoleOn(),docMay:docMay()}; }
+function docsRow(d){ return typeof BLDDocsView==='undefined'?'':BLDDocsView.html(docsV(),d.id,'<svg class="ricon" aria-hidden="true"><use href="#i-clipboard"/></svg>'); }
 /* the owner's link_kind.document row in force today (any value: it names the kind; breedRule reads number rows only) */
 /* A text rule row in force today (newest effective_from wins), or null. The owner changes these as Settings. */
 function ruleText(key){ var t=todayISO(), best=null; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ var f=String(r.effective_from||'').slice(0,10), to=String(r.effective_to||r.to_date||'').slice(0,10);
@@ -2492,6 +2493,7 @@ document.addEventListener('change',function(ev){
  if(DDAY.view==='year'){ DDAY.year=t.value; ddayRedraw(dog); return; }
  var ym=t.value+'-'+(DDAY.ym||todayISO()).slice(5,7), now=todayISO().slice(0,7); DDAY.ym=ym>now?now:ym; DDAY.iso=''; ddayRedraw(dog);
 });
+document.addEventListener('toggle',function(ev){ var g=ev.target; if(g&&g.matches&&g.matches('details.sect')) SECT_OPEN[g.getAttribute('data-k')]=g.open; },true);
 /* a group folded or opened by hand stays that way while the page is open (a redraw after Done keeps it) */
 document.addEventListener('toggle',function(ev){
  var g=ev.target; if(!g||!g.matches||!g.matches('details.dj-grp')) return;
@@ -3906,6 +3908,16 @@ function dnaRow(d){ var x=d.dna||[]; if(!x.length) return '';
   +x.map(function(r){ var m=dnaMarker(r)||{};
     return '<div class="dcs-row">'+dnaPill(r)+'<span class="mut">'+esc([m.name||'',r.genotype||'',r.lab||'',r.on?dmyShort(r.on):''].filter(Boolean).join(' · '))+'</span></div>'; }).join('')
   +'</div></details>'; }
+/* A closed card section: its fixed name, then one short line (counts and the latest), then its parts when opened. */
+var SECT_OPEN={};   /* section key -> open, kept while the page is open */
+function sectHtml(k,name,line,body,open){ return '<details class="dcs sect" data-k="'+k+'"'+(SECT_OPEN[k]||open?' open':'')+'><summary><span class="dcs-label"><span class="dcs-name">'+esc(name)+'</span>'+(line?' <span class="mut" data-k="'+k+'-line">'+line+'</span>':'')+'</span></summary><div class="dc-more">'+body+'</div></details>'; }
+function recordsLine(d){ var docs=typeof BLDDocsView!=='undefined'?BLDDocsView.forDog(docsV(),d.id).length:0, bits=[];
+ if(d.chip) bits.push('Chip '+d.chip); if(docs) bits.push('Docs '+docs); if((d.dna||[]).length) bits.push('DNA '+d.dna.length); if((d.littersAsDam||[]).length) bits.push('Litters '+d.littersAsDam.length); if(d.rxExpiry||d.rxUrl) bits.push('Rx');
+ return esc(bits.join(' \u00b7 ')); }
+function linksLine(d){ var n=(T['BLD-subject_link.csv']||[]).filter(function(r){ return (r.subject_id===d.id||r.other_subject_id===d.id)&&!r.to_date; }).length, v=dogVideoList(d.id).n, bits=[];
+ var gs=playGroups().filter(function(g){ return groupLinks(g.id).some(function(l){ return l.from_id===d.id; }); });
+ if(n) bits.push('BFFs '+n); if(gs.length) bits.push('Groups '+gs.map(groupShort).join(', ')); if(v) bits.push('Videos '+v);
+ return esc(bits.join(' \u00b7 ')); }
 /* vaccinations (licence check item): count, the last one, and the next due date written on the card */
 /* the owner 17 Nov 2026: the records are the owner's, so the owner may Archive (hide, kept) or Delete forever any entry */
 function vaxBtns(v,d,arch){ if(!v.id) return '';
@@ -3916,7 +3928,7 @@ function vaccRow(d){ var x=d.vacc||[], ax=(CD.vaxArch||{})[d.id]||[];
  var late=due&&due<BLDNeeds.today();
  return '<details class="dcs vacc"><summary>'
   +'<svg class="ricon" aria-hidden="true"><use href="#i-check"/></svg>'
-  +'<span class="dcs-label" data-k="vacc">'+(!x.length?'<span class="mut">no vaccinations</span>':'<b>'+x.length+'</b> vaccination'+(x.length!==1?'s':''))+(last?' <span class="mut">\u00b7 last '+esc(dmyShort(last))+'</span>':'')
+  +'<span class="dcs-label" data-k="vacc"><span class="dcs-name">Vaccines</span> <b>'+x.length+'</b>'+(last?' <span class="mut">\u00b7 last '+esc(dmyShort(last))+'</span>':'')
   +(due?' <span class="'+(late?'pill w':'mut')+'" data-due="'+(late?'late':'ok')+'"'+(dueSrc?' title="'+esc(dueSrc)+'"':'')+'>due '+esc(dmyShort(due))+'</span>':(x.length?' <span class="mut" data-due="none">\u00b7 next due not entered</span>':''))+'</span>'
   +'</summary><div class="dcs-bd">'
   +x.slice().reverse().map(function(v){ return '<div class="dcs-row"><span class="mut">'+esc(dmyShort(v.on))+'</span><b>'+esc(v.product||v.kind||'\u2014')+'</b>'
@@ -4567,7 +4579,7 @@ function gallerySync(dog,table){
  if(isDog) ph=galWithMain(ph);
  var g=galBox(dog,tb); if(!g) return;
  if(!ph.gallery.length&&isDog&&!g.hasAttribute('data-gal-keep')&&!GAL_KEEP[galKey(dog,tb)]){ g.remove(); return; }
- var label=g.querySelector(':scope > summary .dcs-label'); if(label) label.textContent=word+' ('+ph.gallery.length+')';
+ var label=g.querySelector(':scope > summary .dcs-label'); if(label) label.innerHTML='<span class="dcs-name">'+esc(word)+'</span> <b>'+ph.gallery.length+'</b>';
  var bd=g.querySelector(':scope > .dcs-bd'); if(!bd) return;
  var open=bd.querySelector(':scope > ul.glist');
  if(!open){ open=document.createElement('ul'); open.className='glist'; bd.insertBefore(open,bd.firstChild); }
@@ -5308,21 +5320,20 @@ function drawDogs(){
            +(st.code==='DE'||st.code==='CL'?'':' <button type="button" class="cb" data-cabin-move="'+esc(d.id)+'" data-from="">Place</button>'))
         +(CD._moved&&CD._moved.id===d.id?' <span class="mut" data-k="moved" role="status">'+saveHtml(CD._moved.text)+(MOVE_NOTE&&MOVE_NOTE.dog===d.id&&MOVE_NOTE.from&&Date.now()-MOVE_NOTE.at<1e4?' <button type="button" class="cb" data-move-undo>Undo</button>':'')+'</span>':'')
       +'</div>'
-      +dogLinksHtml(d)
-      +dogGroupsLine(d)
     +'</div>'
   +'</div>'
   +'<p class="mut dogphoto-msg" data-photo-msg role="status"></p>'
   +'<div data-dog-edit-host hidden></div>'
 
   +'<div class="dc-sects">'
-    +galleryHtml(d,ph)
-    +videoHtml(d)+notesHtml('dog',d.id)
-    +friendsHtml(d)
-
+    +dogDaysHtml(d)   /* Today and Repeating */
+    +'<details class="dcs meds" data-dog="'+esc(d.id)+'"><summary>'
+      +'<svg class="ricon" aria-hidden="true"><use href="#i-pill"/></svg>'
+      +'<span class="dcs-label" data-k="meds"><span class="dcs-name">Medicines</span> <b>'+d.treats.length+'</b>'+lastOn(d.treats)+'</span>'
+    +'</summary><div class="dcs-bd">'+medsBody(d)+'</div></details>'
     +'<details class="dcs wtc" data-dog="'+esc(d.id)+'"><summary>'
       +'<svg class="ricon" aria-hidden="true"><use href="#i-scale"/></svg>'
-      +'<span class="dcs-label" data-k="weight">'+(w?'<b>'+w.kg+' kg</b>'+(d.sizeWord?' <span class="szw" data-k="size" title="'+esc(d.sizeWhy)+'">'+esc(sizeName(d.sizeWord))+'</span>':'')+' <span class="mut">'+wtChange(w.delta)+esc(dmyShort(w.on))+'</span>':'<span class="mut">no weight</span>')
+      +'<span class="dcs-label" data-k="weight"><span class="dcs-name">Weight</span> '+(w?'<b>'+w.kg+' kg</b>'+(d.sizeWord?' <span class="szw" data-k="size" title="'+esc(d.sizeWhy)+'">'+esc(sizeName(d.sizeWord))+'</span>':'')+' <span class="mut">'+wtChange(w.delta)+esc(dmyShort(w.on))+'</span>':'<span class="mut">no weight</span>')
         +(lastB?' <span class="pill '+(lastB.bcs==='5'?'':(parseInt(lastB.bcs,10)>5?'w':'no'))+'" data-k="bcs" title="'+esc('BCS '+lastB.bcs+(lastB.scale?'/'+lastB.scale:'')+' on '+dmyShort(lastB.on))+'">BCS '+esc(lastB.bcs)+'</span>':'')+'</span>'
       +(d.weights.length>1?'<span class="dcs-spk" data-k="wgraph" aria-hidden="true">'+spark(d.weights,56,16)+'</span>':'')
     +'</summary><div class="dcs-bd">'
@@ -5335,24 +5346,17 @@ function drawDogs(){
       +(d.weights.length>1?'<div class="dcs-row" style="margin-top:4px">'+wGraph(d.weights)+'</div>':'')
       +wForm(d,true)   /* Add weight opens in place (the owner 15 Nov 2026: tapping "no weight" jumped to the top) */
     +'</div></details>'
-
-    +'<details class="dcs meds" data-dog="'+esc(d.id)+'"><summary>'
-      +'<svg class="ricon" aria-hidden="true"><use href="#i-pill"/></svg>'
-      +'<span class="dcs-label" data-k="meds">'+(d.treats.length?'<b>'+d.treats.length+'</b> medication'+(d.treats.length!==1?'s':'')+lastOn(d.treats):'<span class="mut">no medications</span>')+'</span>'
-    +'</summary><div class="dcs-bd">'+medsBody(d)+'</div></details>'
-
-
-    +'<div class="dcs dcs-line" data-k="chip">'
-      +'<svg class="ricon" aria-hidden="true"><use href="#i-chip"/></svg>'
-      +'<span class="dcs-label">'+(d.chip?esc(d.chip):'<button type="button" class="cb" data-dog-edit-at="'+esc(d.id)+'" data-focus="chip_number">Add chip</button>')+'</span>'
-    +'</div>'
-
-    /* the owner 12 Nov 2026: layout A (weight, medications, chip) with B's sections behind More */
-    +dogDaysHtml(d)   /* the dog's jobs, grouped or one by one, with Done (the owner approved 2 Dec 2026) */
-    +birthLitterRow(d)   /* a pup's birth litter, one tap away (not behind More) */
-    +'<details class="dcs more" data-k="more"><summary><svg class="ricon" aria-hidden="true"><use href="#i-dots"/></svg><span class="dcs-label">More</span></summary><div class="dc-more">'
-    +docsRow(d)
-    +(d.findings.length?
+    +notesHtml('dog',d.id)
+    +galleryHtml(d,ph)
+    +vaccRow(d)
+    +birthLitterRow(d)   /* a pup's birth litter and parents, one tap away */
+    +sectHtml('records','Records',recordsLine(d),''
+      +'<div class="dcs dcs-line" data-k="chip">'
+        +'<svg class="ricon" aria-hidden="true"><use href="#i-chip"/></svg>'
+        +'<span class="dcs-label">'+(d.chip?esc(d.chip):'<button type="button" class="cb" data-dog-edit-at="'+esc(d.id)+'" data-focus="chip_number">Add chip</button>')+'</span>'
+      +'</div>'
+      +docsRow(d)
+      +(d.findings.length?
       '<details class="dcs"><summary>'
         +'<svg class="ricon" aria-hidden="true"><use href="#i-stethoscope"/></svg>'
         +'<span class="dcs-label"><b>'+d.findings.length+'</b> health finding'+(d.findings.length!==1?'s':'')+'</span>'
@@ -5363,11 +5367,9 @@ function drawDogs(){
         }).join('')
       +'</div></details>'
     :'')
-
-    +vaccRow(d)
-    +dnaRow(d)
-    +litterRow(d)
-    +(function(){var rxWhen=ukDate(d.rxExpiry),rxHref=safeUrl(d.rxUrl);return(rxWhen||rxHref?
+      +dnaRow(d)
+      +litterRow(d)
+      +(function(){var rxWhen=ukDate(d.rxExpiry),rxHref=safeUrl(d.rxUrl);return(rxWhen||rxHref?
       '<details class="dcs wt"'+(rxHref?' open':'')+' ><summary>'
         +'<svg class="ricon" aria-hidden="true"><use href="#i-clipboard"/></svg>'
         +'<span class="dcs-label">Moxiclear'+(rxWhen?' · <b>'+esc(rxWhen)+'</b>':'')+'</span>'
@@ -5375,8 +5377,8 @@ function drawDogs(){
         +(rxHref?'<a class="cb" href="'+esc(rxHref)+'" target="_blank" rel="noopener" aria-label="'+esc('Rx for '+(d.name||'this dog'))+'">Rx</a>':'<span class="mut">No Rx link</span>')
       +'</div></details>'
     :'');}())
-    /* no job records on the dog card (the owner 29 Nov 2026: long, and mostly whole-site / all-dogs rows); rooms keep theirs */
-    +'</div></details>'
+    )
+    +sectHtml('linksec','Links',linksLine(d),dogLinksHtml(d)+dogGroupsLine(d)+friendsHtml(d)+videoHtml(d),!!(FRIEND_OPEN[d.id]||VIDEO_MORE[d.id]))
   +'</div>'
   +(typeof BBHubView!=='undefined'?(BBHubView.section||BBHubView.chip)(bbV(),d.id):'')
   +(typeof CDEnquiries!=='undefined'?(function(){ var t=CDEnquiries.householdLine(T,d.id); return t?'<div class="dcs dcs-line" data-k="keeper"><span class="dcs-label">'+esc(t)+'</span></div>':''; })():'')
@@ -5880,7 +5882,7 @@ function notesOf(kind,id){ var key=kind==='litter'?'litter_note':'dog_note', ids
  return (T['BLD-check_log.csv']||[]).filter(function(r){ return ids[r.check_type_id]&&r[col]===id&&r.note; })
   .sort(function(a,b){ var x=String(a.happened_at||a.taken_at||''), y=String(b.happened_at||b.taken_at||''); return x<y?1:x>y?-1:0; }); }
 function notesHtml(kind,id){ var k=kind+':'+id, t=noteType(kind), list=notesOf(kind,id), p0=list.filter(function(r){return!r._queued})[0], when=function(r){ var w=String(r.happened_at||r.taken_at||''); if(!w) return ''; if(w.length<=10) return dmy(w); var d=w.slice(0,10); try{ d=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(w)); }catch(e){} return dmy(d)+' '+clockOf(w); };   /* London day and time */
- return '<details class="dcs notes" data-k="notes" data-note-for="'+esc(k)+'"'+(NOTE_MSG[k]||NOTE_DRAFT[k]?' open':'')+'><summary><span class="dcs-label">Notes'+(list.length?' ('+list.length+')':'')+'</span></summary><div class="dcs-bd">'
+ return '<details class="dcs notes" data-k="notes" data-note-for="'+esc(k)+'"'+(NOTE_MSG[k]||NOTE_DRAFT[k]?' open':'')+'><summary><span class="dcs-label"><span class="dcs-name">Notes</span> <b>'+list.length+'</b>'+lastOn(list.map(function(r){ return {on:String(r.happened_at||r.taken_at||'').slice(0,10)}; }))+'</span></summary><div class="dcs-bd">'
   +(list.length?'<ul class="ctl" data-note-list>'+list.map(function(r){ return '<li><b>'+esc(when(r))+'</b> '+esc(r.note)+(r._queued?' <i>waiting for approval</i>':'')+(r.taken_by?' <span class="mut">by '+esc(String(r.taken_by).replace(/@.*/,''))+'</span>':'')+'</li>'; }).join('')+'</ul>'
    :'<p class="mut" data-note-empty>No notes yet. Add the first one below.</p>')
   +(t?'<form class="dcs-form" novalidate data-note-form="'+esc(k)+'"><label>Note <textarea name="note" rows="3" data-note-text>'+esc(NOTE_DRAFT[k]||'')+'</textarea></label>'
