@@ -202,7 +202,7 @@
       var ex = null;
       String(l.exceptions || '').split('|').forEach(function (p) {
         var bits = p.split(':'), id = (bits[0] || '').trim();
-        if (id === target.subject_id) ex = { word: bits[1] === 'not_here' ? 'not here' : (bits[1] || 'note'), text: bits.slice(2).join(':').trim() };
+        if (id === target.subject_id) ex = { word: bits[1] === 'not_here' ? 'away' : (bits[1] || 'note'), text: bits.slice(2).join(':').trim() };
       });
       if (ids.indexOf(target.subject_id) < 0 && !ex) return null;
       return ex;
@@ -235,7 +235,7 @@
     var seenNote = {};
     notes.forEach(function (l) { var k = l.note; if (seenNote[k]) return; seenNote[k] = 1;
       var lateOn = showLate(v, v.today || String(l.taken_at || '').slice(0, 10));
-      h += '<p class="note" data-owner-note>Owner\u2019s note: ' + e(l.note) + (l.taken_at && lateOn ? ' <span class="mut">(entered ' + e(v.dmy ? v.dmy(String(l.taken_at).slice(0, 10)) : String(l.taken_at).slice(0, 10)) + (l.taken_by ? ' by ' + e(l.taken_by) : '') + ')</span>' : '') + '</p>'; });
+      h += '<p class="note" data-owner-note>Owner\u2019s note: ' + e(Show.human(l.note, { table: 'check_log', col: 'note', how: l.how_recorded })) + (l.taken_at && lateOn ? ' <span class="mut">(entered ' + e(v.dmy ? v.dmy(String(l.taken_at).slice(0, 10)) : String(l.taken_at).slice(0, 10)) + (l.taken_by ? ' by ' + e(l.taken_by) : '') + ')</span>' : '') + '</p>'; });
     /* one card per job, no table. Heading (name, how often, status on the
        right), then one short facts line, then the day, Done and + Photo on one row, then the SOP as a side note.
        Two cards across on a wide screen; nothing scrolls sideways. */

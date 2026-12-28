@@ -337,7 +337,7 @@
       + (order.length ? '<ul>' + order.map(function (k) { var t = by[k].filter(Boolean).sort();
           return '<li>' + e(k) + (t.length ? ' · ' + e(t[0] + (t.length > 1 && t[t.length - 1] !== t[0] ? '–' + t[t.length - 1] : '')) : '') + (by[k].length > 1 ? ' · ' + by[k].length + ' records' : '') + '</li>'; }).join('') + '</ul>'
         : '<p class="mut">Nothing recorded.</p>')
-      + (vet.length ? '<p data-jcal-vet><b>Vet</b></p><ul>' + vet.map(function (r) { return '<li>' + (r.id ? '<a href="#/dogs/' + e(r.id) + '" data-jcal-dog="' + e(r.id) + '">' + e(r.dog) + '</a>' : e(r.dog)) + (r.time ? ' · ' + e(r.time) : '') + (r.kind && r.kind !== 'appointment' ? ' · ' + e(r.kind) : '') + (r.reason ? ' · ' + e(r.reason) : '') + '</li>'; }).join('') + '</ul>' : '')
+      + (vet.length ? '<p data-jcal-vet><b>Vet</b></p><ul>' + vet.map(function (r) { return '<li>' + (r.id ? '<a href="#/dogs/' + e(r.id) + '" data-jcal-dog="' + e(r.id) + '">' + e(r.dog) + '</a>' : e(r.dog)) + (r.time ? ' · ' + e(r.time) : '') + (r.kind && r.kind !== 'appointment' ? ' · ' + e(r.kind) : '') + (Show.human(r.reason) ? ' · ' + e(Show.human(r.reason)) : '') + '</li>'; }).join('') + '</ul>' : '')
       + (notes.length ? '<p class="mut">' + notes.filter(function (n, i, a) { return a.indexOf(n) === i; }).map(e).join('<br>') + '</p>' : '')
       + (pics.length ? '<div class="jcal-pics">' + pics.map(function (f) {
           return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-jcal-photo title="' + e((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name)) + '">'
@@ -745,7 +745,7 @@
      one line per daily job for the dog, and that dog's month calendar on tap. Counted from the rows already loaded, in
      one pass kept until the rows change, so a card with six years of rows costs no extra read and no re-count. */
   var DIDX = { logs: null, n: -1, types: null, out: null };
-  var NOTE_WORD = { not_here: 'not here', concern: 'concern', not_done: 'not done', part_done: 'part done', missed: 'missed' };
+  var NOTE_WORD = { not_here: 'away', concern: 'concern', not_done: 'not done', part_done: 'part done', missed: 'missed' };
   /* A dated note saved from a dog or litter card (dog_note / litter_note, outcome recorded) is a note, not a daily job: it
      has no every_days, so it showed as a daily line "Dog note today not yet" (2 Dec 2026). Kept out of the daily lines. */
   var NOTE_TYPES = { dognote: 1, litternote: 1 };
@@ -916,10 +916,10 @@
       for (var d = 1; d <= len; d++) {
         var iso = ym + '-' + (d < 10 ? '0' : '') + d, st = dogDay(ix, s, key, iso, v.today);
         if (n[st] != null) n[st]++;
-        var word = st === 'done' ? (s.flag[iso] ? 'done, concern' : 'done') : st === 'away' ? 'not here' : st === 'missed' ? 'missed' : st === 'due' ? 'due today' : st === 'future' ? '' : 'no record';
+        var word = st === 'done' ? (s.flag[iso] ? 'done, concern' : 'done') : st === 'away' ? 'away' : st === 'missed' ? 'missed' : st === 'due' ? 'due today' : st === 'future' ? '' : 'no record';
         cells += '<i class="jy ' + (st === 'none' ? 'before' : st) + (st === 'done' && s.flag[iso] ? ' concern' : '') + '" title="' + e((v.dmy ? v.dmy(iso) : iso) + (word ? ': ' + word : '')) + '"></i>';
       }
-      var sum = n.done + ' done' + (n.away ? ', ' + n.away + ' not here' : '') + (n.missed ? ', ' + n.missed + ' missed' : '');
+      var sum = n.done + ' done' + (n.away ? ', ' + n.away + ' away' : '') + (n.missed ? ', ' + n.missed + ' missed' : '');
       rows += '<div class="jyr" data-dday-yr="' + ym + '"><button type="button" class="btn quiet jym" data-dday-month="' + ym + '" aria-label="' + e(MON[m - 1] + ' ' + y + ': ' + sum + '. Open the month') + '">' + SHORT[m - 1] + '</button>'
         + '<span class="jyd" role="img" aria-label="' + e(MON[m - 1] + ' ' + y + ': ' + sum) + '">' + cells + '</span></div>';
     }
@@ -940,7 +940,7 @@
     for (var i = 0; i < lead; i++) cells += '<span class="jd blank"></span>';
     for (var d = 1; d <= len; d++) {
       var iso = ym + '-' + (d < 10 ? '0' : '') + d, st = dogDay(ix, s, key, iso, v.today), lines = s.lines[iso] || [];
-      var word = st === 'done' ? (s.flag[iso] ? 'done, concern' : 'done') : st === 'away' ? 'not here' : st === 'missed' ? 'missed' : st === 'due' ? 'due today' : st === 'none' ? 'no record that day' : '';
+      var word = st === 'done' ? (s.flag[iso] ? 'done, concern' : 'done') : st === 'away' ? 'away' : st === 'missed' ? 'missed' : st === 'due' ? 'due today' : st === 'none' ? 'no record that day' : '';
       var label = (v.dmy ? v.dmy(iso) : iso) + (word ? ': ' + word : '');
       var cls = 'jd ' + (st === 'none' ? 'before' : st) + (st === 'done' && s.flag[iso] ? ' concern' : '') + (iso === v.today ? ' today' : '') + (openIso === iso ? ' open' : '');
       var face = st === 'done' ? TICK : '<i>' + d + '</i>';
@@ -958,7 +958,7 @@
       + '<button class="btn quiet" type="button" data-dday-close aria-label="Close the calendar">✕</button></span></div>'
       + '<div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('') + cells + '</div>'
       + (openIso && openIso.slice(0, 7) === ym ? '<div class="jcal-day" data-dday-detail="' + e(openIso) + '"><b>' + e(v.dmy ? v.dmy(openIso) : openIso) + '</b>'
-        + (day.length ? '<ul>' + day.map(function (x) { return '<li>' + e(x.by || 'Not named') + (hm(x.at) ? ' · ' + e(hm(x.at)) : '') + (x.word ? ' · ' + e(x.word) : '') + (x.note ? ' · ' + e(x.note) : '') + '</li>'; }).join('') + '</ul>' : '<p class="mut">Nothing recorded.</p>') + '</div>' : '')
+        + (day.length ? '<ul>' + day.map(function (x) { return '<li>' + e(x.by || 'Not named') + (hm(x.at) ? ' · ' + e(hm(x.at)) : '') + (x.word ? ' · ' + e(x.word) : '') + (Show.human(x.note) ? ' · ' + e(Show.human(x.note)) : '') + '</li>'; }).join('') + '</ul>' : '<p class="mut">Nothing recorded.</p>') + '</div>' : '')
       + '</div>';
   }
 

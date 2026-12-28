@@ -9,6 +9,7 @@
  */
 var AdminView = (function () {
   'use strict';
+  function hn(t, o) { return typeof BLDShowNote !== 'undefined' ? BLDShowNote.human(t, o) : String(t == null ? '' : t); }   // what a person typed (staff/lib/show-note.js)
   /* species words from the hub page (spW, spMany in index.html); neutral words without them */
   function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
     return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
@@ -207,7 +208,7 @@ var AdminView = (function () {
         + '<ul>' + c.rows.map(function (r) {
           return '<li>' + (String(r.visible).toLowerCase() === 'yes' ? 'Sees ' : 'Hidden: ') + (r.field_name === '*' ? 'rows' + (r.condition ? ' (' + v.esc(r.condition) + ')' : ' (all)') : v.esc(String(r.field_name).replace(/_/g, ' ')))
             + (r.redaction ? ' · ' + v.esc(r.redaction) : '') + (r.condition && r.field_name !== '*' ? ' · if ' + v.esc(r.condition) : '')
-            + ' <span class="mut">' + v.esc(r.id) + ', from <span class="dpill">' + v.esc(v.dmy(String(r.set_on || '').slice(0, 10))) + '</span>' + (r.reason ? ' · ' + v.esc(r.reason) : '') + '</span></li>';
+            + ' <span class="mut">' + v.esc(r.id) + ', from <span class="dpill">' + v.esc(v.dmy(String(r.set_on || '').slice(0, 10))) + '</span>' + (hn(r.reason) ? ' · ' + v.esc(hn(r.reason)) : '') + '</span></li>';
         }).join('') + '</ul></div>';
     }
     var see = '';
