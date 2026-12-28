@@ -21,11 +21,11 @@ function pageBuyers(){
    +'<td>'+(a.is_registry==='true'?'<span class="pill i">registry</span>':'<span class="mut">club</span>')+'</td>'
    +'<td class="mut">'+esc(a.listed_breeders)+'</td>'
    +'<td>'+(safeUrl(a.directory_url)?'<a href="'+esc(safeUrl(a.directory_url))+'" target="_blank" rel="noopener">open \u2197</a>':'<span class="mut">none</span>')+'</td></tr>'
-   +(a.note?'<tr><td colspan="6" class="mut" style="padding-top:0">'+esc(a.note)+'</td></tr>':'');});
+   +(hn(a.note)?'<tr><td colspan="6" class="mut" style="padding-top:0">'+esc(hn(a.note))+'</td></tr>':'');});
  h+='</tbody></table></div>';
  var dead=CD.assoc.filter(function(a){return a.status==='DEFUNCT';});
  if(dead.length) h+='<div class="card dash"><h4>'+dead.length+' bodies are dead but still linked from breeder sites</h4>'
-  +'<p style="margin-bottom:0" class="mut">'+dead.map(function(a){return esc(a.acronym)+' \u2014 '+esc(a.note);}).join('<br>')+'</p></div>';
+  +'<p style="margin-bottom:0" class="mut">'+dead.map(function(a){return esc(a.acronym)+(hn(a.note)?': '+esc(hn(a.note)):'');}).join('<br>')+'</p></div>';
  h+='<h3><span class="dot" style="background:var(--p3)"></span>Getting a dog there</h3>'
  +'<p class="mut help">Every sale abroad is a commercial export, even with no money.</p>'
  +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>to</th><th>difficulty</th><th>lead time</th><th>what is required</th></tr></thead><tbody>';
