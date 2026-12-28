@@ -786,7 +786,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
    at least their 40px. "All figures" keeps its triangle (line-height, not flex). Screen only. */
 /* 3 Dec 2026 (Areas, the owner): the cabin code big, the dogs as the main line, one status strip, the rest folded; other places
    as one compact table; a found dog's cabin is ringed; the group headers stick. Screen only: print is untouched. */
-@media screen{#main .acab .acode{font-size:var(--fs-head);margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog>[data-move-dog].btn{margin-left:auto}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);cursor:pointer;list-style:none;color:var(--ink)}details.amore>summary::-webkit-details-marker{display:none}details.amore[open]>summary{margin-bottom:6px}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 4px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
+@media screen{.aempty{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}.aempty label{display:inline-flex;align-items:center;gap:8px}.aempty input{min-height:44px;font:inherit;font-size:var(--fs-small);padding:0 8px;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);color:var(--ink);box-sizing:border-box}.aempty p{margin:0;flex:1 1 12em}#main .acab .acode{font-size:var(--fs-head);margin:0 0 4px}#main .acab .acode a{font-size:inherit}.adogs{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.adog{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.adog>[data-move-dog].btn{margin-left:auto}.adog .dchip{margin:0;font-size:var(--fs-body,1em);font-weight:600}.astrip.filt{margin:0!important}.astrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.atemps{display:inline-flex;gap:4px;flex-wrap:wrap}details.amore{margin-top:6px}details.amore>summary{display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);cursor:pointer;list-style:none;color:var(--ink)}details.amore>summary::-webkit-details-marker{display:none}details.amore[open]>summary{margin-bottom:6px}details.amore>p{margin:0 0 6px}.afind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.afind .sbox{flex:1 1 220px;max-width:420px}#main .afound.card{outline:3px solid var(--ljr-2,var(--press));outline-offset:2px}#main .adog.afound .dchip{border-width:4px}#main[data-view="areas"] [data-find-group]>h3{position:sticky;top:var(--areas-stick,var(--hub-head-h,56px));z-index:5;background:var(--bg);margin:0 0 4px;padding:6px 0}table.oplaces th h4{margin:0}table.oplaces td a.cb{white-space:nowrap}}
 @media screen{.meds .med-mon>summary{min-height:max(40px,var(--house-btn))}details.allfig>summary{min-height:var(--house-btn);line-height:var(--house-btn);cursor:pointer}}
 .meds .med-dose{padding:6px 12px 12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
 .meds .med-sub{font-size:.85em}
@@ -1089,8 +1089,8 @@ function currentLitters(){
 function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords!=='undefined') types=BLDSopRecords.withSop(types);
  var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], req=CD.req||[], subjects=CD.dogs||[];
  var dogs=subjects.filter(function(d){ return BLDDue.onSite(d, occ, st, day, T['BLD-breeding_rule.csv']||[]); });
- var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false}; });
- return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
+ var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false,empty:!!(BLDOccupancy.emptyOn&&BLDOccupancy.emptyOn(a.id,day,req,occ,T['BLD-breeding_rule.csv']||[])),emptyTo:BLDOccupancy.emptyEnded?BLDOccupancy.emptyEnded(a.id,day,req,occ):''}; });
+ return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,req:req,fields:T['BLD-check_field.csv']||[],litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
 /* Compliance folds (foldable sections). State lasts while the page is open. */
 var COMP={shut:{},tab:'need',want:'',asAt:'',doneNote:null,addOpen:''};   /* asAt: the "What was true on" date; blank = today. doneNote: the line after a Jobs tick */
 /* a fold the person has not opened or closed: open only on the Needs you tab (COMP_NEED_OPEN), closed everywhere else */
@@ -5765,6 +5765,7 @@ function pageAreas(){
     +'<details class="amore" data-more="'+esc(a.id)+'"'+(AREAFOCUS===a.id||BLDAreaWalk.wasOpen(a.id)?' open':'')+'><summary>Details</summary>'
     +'<p class="mut" data-m2="'+esc(a.id)+'">'+esc(a.m2)+' m²</p>'+BLDAreaWalk.takesBy(a.id,chk,cur)
     +(a.use&&hideSource(a.use)?'<p class="mut" data-use="'+esc(a.id)+'">'+esc(hideSource(a.use))+'</p>':'')
+    +roomEmptyHtml(a.id)
     +jobsHist({area_id:a.id});
    {
     var modes = cur ? [cur] : ['free','limited'], bands=bandsFor(a.id);
@@ -6064,6 +6065,39 @@ function rk(x){ return x in RK ? RK[x] : 9; }
 /* 17 Nov 2026: the kennel's day, not the UTC day. From midnight to 1am in summer time the UTC date is still yesterday, so the
    round, Today and every form opened on yesterday's date. */
 function todayISO(){ return todayLondon(); }
+/* Room empty (room.empty need rows, BLDOccupancy.emptyOn): with a Google sign-in (OWNER), Empty marks a room from a day; In use ends it.
+   Rows are never changed: In use adds a one-day row on the last empty day, and the newest row decides (BLDNeeds.latestSays),
+   so the days after it are in use. A placement there also ends it (emptyOn with occupancy). */
+function roomEmptyRow(id,day){ return BLDNeeds.latestRow?BLDNeeds.latestRow(CD.req||[],'room.empty','area',id,day):null; }
+function roomEmptyHtml(id){
+ if(!sinkGoogle()||!BLDOccupancy.emptyOn) return '';
+ var day=todayISO(), empty=BLDOccupancy.emptyOn(id,day,CD.req||[],T['BLD-occupancy.csv']||[],T['BLD-breeding_rule.csv']||[]), row=empty?roomEmptyRow(id,day):null;
+ var min=row&&row.from_date?addDays(String(row.from_date).slice(0,10),2):'';
+ var val=min&&min>day?min:day;
+ return '<div class="aempty" data-empty-box="'+esc(id)+'"><label>From <input type="date" data-empty-from value="'+esc(val)+'"'+(min?' min="'+esc(min)+'"':'')+'></label> '
+  +(empty?'<button class="btn" type="button" data-empty-end="'+esc(id)+'">In use</button>':'<button class="btn" type="button" data-empty-set="'+esc(id)+'">Empty</button>')
+  +'<p class="mut" data-empty-msg role="status" aria-live="polite"></p></div>';
+}
+/** The need row a press saves: Empty = an open row from the day; In use from day E = a row covering only E-1, the last empty day. */
+function roomEmptyFields(id,ending,from){
+ var f={need_type:'room.empty',target_table:'area',target_id:id};
+ if(!ending){ f.from_date=from; return f; }
+ var row=roomEmptyRow(id,todayISO()), start=row?String(row.from_date||'').slice(0,10):'', last=addDays(from,-1);
+ if(!row||!last||(start&&last<=start)) return null;
+ f.from_date=last; f.to_date=last; return f;
+}
+document.addEventListener('click',async function(ev){
+ var b=ev.target.closest&&ev.target.closest('[data-empty-set],[data-empty-end]'); if(!b||b.disabled) return;
+ var box=b.closest('[data-empty-box]'), id=box&&box.getAttribute('data-empty-box'), msg=box&&box.querySelector('[data-empty-msg]'), inp=box&&box.querySelector('[data-empty-from]');
+ if(!id||!msg||!inp) return;
+ var from=String(inp.value||'').slice(0,10), f=/^\d{4}-\d{2}-\d{2}$/.test(from)?roomEmptyFields(id,b.hasAttribute('data-empty-end'),from):null;
+ if(!f){ if(inp.reportValidity) inp.reportValidity(); inp.focus(); return; }   /* the From box's own min and date check */
+ b.disabled=true; msg.className='mut'; msg.textContent=SAVING_MSG;
+ var r=await sinkPost('requirement',f,'re-'+id+'-'+f.from_date+'-'+(f.to_date||'open'));
+ var dup=!!(r&&r.ok===false&&r.code==='DUPLICATE');
+ if(r&&r.ok&&!sinkQueued(r)){ var rows=T['BLD-requirement.csv']=T['BLD-requirement.csv']||[]; rows.push(Object.assign({id:(r.result&&r.result.id)||''},f)); CD.req=rows; render(); return; }
+ b.disabled=false; msg.className=dup?'mut':'msg bad'; msg.textContent=sinkMsg(r||{},'');
+});
 
 function walkList(){
  var fam={}; liveCabins().forEach(function(a){ (fam[familyOf(a)]=fam[familyOf(a)]||[]).push(a); });
@@ -6100,7 +6134,7 @@ function roundKey(date,areaId){ return date+'__'+areaId; }
 function keptReadings(date){
  /* Round order; today = due (owner 19 Dec 2026) */
  var seen={}, R=function(a){ return ROUND[roundKey(date,a.id)]||{}; }, ord=roundOrder(date); ord.forEach(function(a){ seen[a.id]=1; });
- var rows=ord.concat(areasOn(date).filter(function(a){ return !seen[a.id]&&(R(a).t_am||R(a).t_pm); })).map(function(a){ return {a:a,am:R(a).t_am,pm:R(a).t_pm,e:typeof BLDOccupancy!=='undefined'&&BLDOccupancy.emptyOn(a.id,date,CD.req||T['BLD-requirement.csv']||[])}; }), today=date===todayISO();
+ var rows=ord.concat(areasOn(date).filter(function(a){ return !seen[a.id]&&(R(a).t_am||R(a).t_pm); })).map(function(a){ return {a:a,am:R(a).t_am,pm:R(a).t_pm,e:typeof BLDOccupancy!=='undefined'&&BLDOccupancy.emptyOn(a.id,date,CD.req||T['BLD-requirement.csv']||[],null,T['BLD-breeding_rule.csv']||[])}; }), today=date===todayISO();
  var cell=function(t,bd,e){ if(!t) return e?'<span class="kr" data-empty>Room empty</span>':today?'<span class="pill w" data-due>due</span>':'<span class="mut">—</span>'; if(t.empty&&!t.min&&!t.max) return '<span class="kr" data-empty>Room empty</span>'; var mt=t.empty?' \u2014 Room empty':'', st=tempState(t.min,t.max,bd,t.spot,date), sw=st==='swap'||st==='unread', ur=st==='unread', unk=st==='unknown', wm=st==='warm', ns=st==='nospot'; if(sw) st='hot'; if(wm||ns) st='ok';
    return '<span class="kr '+(st==='hot'?'late':st)+'"><span class="ic '+(st==='hot'?'late':st)+'" aria-hidden="true"></span>'+esc((t.min||'?')+'–'+(t.max||'?'))+' °C'+(ur?' \u2014 Check: not a number':sw?' \u2014 max lower than min':unk?' \u2014 no limit set':wm?' \u2014 over the limit: cooling action':ns?' \u2014 puppies: bed spot not recorded':'')+mt+'</span>'; };
  return '<section class="card" id="kept-readings"><h3>Readings</h3>'
@@ -7199,13 +7233,13 @@ async function sinkSend(body){
 /* A LIST SAVE HOLDS THE SCRIPT: while sinkSendMany has a list on its way the outbox does not send; it goes once the lists end */
 var sinkManyLive=0, sinkManyWait=[];
 function sinkManyIdle(){ return sinkManyLive?new Promise(function(r){ sinkManyWait.push(r); }):Promise.resolve(); }
-function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|')+(f.time_given?'|'+f.time_given:''), h=5381, h2=52711;
+function jcalRid(day,it){ var f=it.fields||{}, k=[it.action||'add',f.check_type_id||'',f.subject_id||'',f.area_id||'',f.dog_ids||''].join('|')+(f.time_given?'|'+f.time_given:'')+(f.litter_id?'|l:'+f.litter_id:''), h=5381, h2=52711;
  for(var i=0;i<k.length;i++){ var c=k.charCodeAt(i); h=((h<<5)+h+c)|0; h2=((h2<<5)+h2+c*31)|0; }
  return 'jd'+String(day||'').replace(/-/g,'')+'-'+(h>>>0).toString(36)+(h2>>>0).toString(36); }
 /** The check_log rows a saved job tap adds to this page: one per dog for a site tap without a session, else one.
     r is its answer (ok, or DUPLICATE: already in the records); at is the time to show when the answer has none. */
 function jcalRows(b,r,at){ var res=(r&&r.ok&&r.result)||{}, f=(b&&b.fields)||{}, when=res.at||at||new Date().toISOString(), who=res.who||'', out=[];
- var row=function(id,dog){ var x={id:id,check_type_id:f.check_type_id,subject_id:dog,outcome:f.outcome,how_recorded:f.how_recorded||'site_tap',taken_at:when,taken_by:who}; if(f.area_id) x.area_id=f.area_id; if(f.time_given) x.time_given=f.time_given; return x; };
+ var row=function(id,dog){ var x={id:id,check_type_id:f.check_type_id,subject_id:dog,outcome:f.outcome,how_recorded:f.how_recorded||'site_tap',taken_at:when,taken_by:who}; if(f.area_id) x.area_id=f.area_id; if(f.litter_id) x.litter_id=f.litter_id; if(f.time_given) x.time_given=f.time_given; x.happened_at=f.happened_at||when; return x; };
  if(r&&r.ok===false&&r.code==='DUPLICATE'&&r.duplicate_of){ var have=(T['BLD-check_log.csv']||[]).some(function(x){ return x.id===r.duplicate_of; }); if(have) return []; if(b.action!=='add_site'||!f.dog_ids) return [row(r.duplicate_of,f.subject_id||'')]; }   /* a repeat is the row already there: never a second one on this page */
  if(b.action==='add_site'){ var ids=f.dog_ids?f.dog_ids.split('|'):[''];
   if(res.session){ var s0=row(res.id||'',''); s0.covered_ids=res.covered_ids||f.dog_ids||''; s0.exceptions=f.exceptions||''; out.push(s0); }
@@ -8402,11 +8436,11 @@ document.addEventListener('click',async function(ev){
  var ab=ev.target.closest&&ev.target.closest('[data-jcal-all],[data-jcal-all-yes],[data-jcal-all-no]');
  if(ab){ var box=ab.closest('[data-jcal-all-box]'), msg=box&&box.querySelector('[data-jcal-all-msg]'); if(!box||!msg||ab.disabled) return;
   if(ab.hasAttribute('data-jcal-all-no')){ msg.textContent=''; return; }
-  var plan=BLDJobCal.allDoneToday(jobsV());
+  var plan=BLDJobCal.allDoneToday(jobsV(),box.getAttribute('data-jcal-only')||'');
   if(!plan.jobs.length){ msg.textContent='Every job is already done for today.'; return; }
   var n=plan.jobs.length, nj=n+' job'+(n===1?'':'s');
   if(ab.hasAttribute('data-jcal-all')){
-   msg.innerHTML=esc('Mark '+nj+' done for today?')+(plan.skipped.length?' '+esc('Not included (they need a note, an amount or a photo; tick each one): '+plan.skipped.join(', ')+'.'):'')
+   msg.innerHTML=esc('Mark '+nj+' done for today?')+(plan.skipped.length&&!box.getAttribute('data-jcal-only')?' '+esc('Needs input: '+plan.skipped.join(', ')+'.'):'')
     +' <button class="btn" type="button" data-jcal-all-yes>Yes, mark '+esc(nj)+' done</button> <button class="btn quiet" type="button" data-jcal-all-no>Cancel</button>';
    return; }
   /* PRESSED TWICE, SAVED ONCE (4 Dec 2026, overseer): each item's request id is fixed by the day, the job and the dog or
@@ -8612,7 +8646,7 @@ function ckrLib(){ var yp=CKR_LIST_MISSED?ypLib().catch(function(){}):Promise.re
 function ckrLib1(){ return window.BLDChecksRegister?Promise.resolve(window.BLDChecksRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='checks-register.js'; s.onload=function(){ ok(window.BLDChecksRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* Names only, never ids (the owner 23 Nov 2026): a dog, room, litter or item that is not on file says so in words. */
 /* a part of the day's words: the newest job.day_part.<code>.label row (registers audit, 2 Dec 2026) */
-function ckrPart(code){ var best=null; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ if(r.rule_key==='job.day_part.'+code+'.label'&&(!best||String(r.effective_from||'')>=String(best.effective_from||''))) best=r; }); return best?String(best.value||'').trim():''; }
+function ckrPart(code){ if(window.BLDJobsView&&BLDJobsView.partName) return BLDJobsView.partName(T['BLD-breeding_rule.csv']||[],code,todayISO()); var best=null; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ if(r.rule_key==='job.day_part.'+code+'.label'&&(!best||String(r.effective_from||'')>=String(best.effective_from||''))) best=r; }); return best?String(best.value||'').trim():''; }
 function ckrMissed(ym){ if(!CKR_LIST_MISSED||!window.BLDYearlyPrint||!BLDYearlyPrint.missedFor||!ym) return [];
  try{ return BLDYearlyPrint.missedFor(ypCtx(window.BLDMedsRegister||null),ym,todayISO()); }catch(e){ return []; } }
 function ckrSubject(r){ var a=r.area_id&&(CD.allAreas||[]).filter(function(x){ return x.id===r.area_id; })[0], l=r.litter_id&&(CD.litters||[]).filter(function(x){ return x.id===r.litter_id; })[0],
@@ -8802,7 +8836,7 @@ function ypCtx(R){
   if(typeof isFieldsRow==='function'&&isFieldsRow(a)) room=false;
   if(typeof BLDOccupancy!=='undefined'){
    if(BLDOccupancy.takesDogs&&!BLDOccupancy.takesDogs(a,day,req)) room=false;
-   if(BLDOccupancy.emptyOn&&BLDOccupancy.emptyOn(a.id,day,req)) empty=true;
+   if(BLDOccupancy.emptyOn&&BLDOccupancy.emptyOn(a.id,day,req,T['BLD-occupancy.csv']||[],T['BLD-breeding_rule.csv']||[])) empty=true;
   }
   return {id:a.id,name:a.code||a.cabin||a.name||'',onSite:!!areaOn[a.id],kind:a.grouping||'',use:a.use||'',room:room,empty:empty,retired:!areaOn[a.id]};
  });

@@ -278,6 +278,7 @@ var AREA_SORT={};   /* areaId -> group_sort from BLD-area (the round order is ro
 var ROUND_DATE=null;
 var SPAN={};        /* areaId -> {first,last} reading day */
 var FIRST_DAY='';   /* the first day any room has a reading: nothing is missed before readings began (no coded date) */
+var RULES=[];       /* BLD-breeding_rule rows: room.empty.reading */
 var REQ=[];         /* BLD-requirement rows (room.in_use, reading.temperature); optional until the table is switched on */
 var LINKS=[];      /* BLD-area_link rows: an old room's readings also show for the room it became (the owner 12 Nov 2026); optional */
 var THERMOS=[];     /* BLD-thermometer rows (name, area_id); optional */
@@ -491,6 +492,7 @@ async function loadAreaData(){
   await loadBand();
   try{
     REQ=await optionalCsv('BLD-requirement.csv');
+    RULES=await optionalCsv('BLD-breeding_rule.csv');
     THERMOS=await optionalCsv('BLD-thermometer.csv');
     LINKS=await optionalCsv('BLD-area_link.csv');
     EVID=evidenceMap(await optionalCsv('BLD-links.csv'),await optionalCsv('BLD-files.csv')); evChgLoad(EVID);
@@ -505,7 +507,7 @@ async function loadAreaData(){
       rows=inForceReadings(rows);   /* a correction replaces the reading it corrects (owner 27 Nov 2026) */
       /* the owner 18 Nov 2026: a room marked empty (BLD-requirement room.empty, dated) shows Room empty with its temperatures hidden;
          the readings stay in the records. Before and after the link copies, so a copy never carries them into another room. */
-      var hideE=function(x){ var O=window.BLDOccupancy; return O&&O.hideEmpty?O.hideEmpty(x,REQ,function(r){ return readingWhen(r.period_start||r.taken_at).day; }):x; };
+      var hideE=function(x){ var O=window.BLDOccupancy; return O&&O.hideEmpty?O.hideEmpty(x,REQ,function(r){ return readingWhen(r.period_start||r.taken_at).day; },RULES):x; };
       rows=hideE(rows);
       if(window.BLDAreaLink) rows=window.BLDAreaLink.expand(rows,LINKS);   /* copies marked linked_from; originals unchanged */
       rows=hideE(rows);
@@ -679,7 +681,7 @@ function areaNow(aid){ var to=''; (LINKS||[]).forEach(function(l){ if(l&&l.from_
 /* the owner 18 Nov 2026: no "(retired 2 Nov 2026)" after a renamed cabin's name in the calendar; it still sorts last */
 function areaName(aid){ if(!isRetired(aid)) return areaCode(aid); var to=areaNow(aid);
   return areaCode(aid)+(to?', now '+areaCode(to):''); }
-function roomEmptyOn(aid,day){ var O=window.BLDOccupancy; return !!(O&&O.emptyOn&&O.emptyOn(aid,day,REQ)); }
+function roomEmptyOn(aid,day){ var O=window.BLDOccupancy; return !!(O&&O.emptyOn&&O.emptyOn(aid,day,REQ,null,RULES)); }
 function roomInUse(aid,day){ var O=window.BLDOccupancy; return O?O.inUse({id:aid},day,REQ):true; }
 function thermoNeeded(aid,day){
   var T=window.BLDThermometer; if(!T||!THERMOS.length) return true;
