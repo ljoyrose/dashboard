@@ -17,4 +17,4 @@ Rules: `DUP-ID`, `IMG-ALT`, `UNCLOSED` (HTML); `COLOUR` (colour literal not defi
 
 **Baseline.** `known.json` maps `"RULE|file"` to the number of findings allowed today. The run exits 1 only when a count goes
 above its known number, and prints those findings. A count that has dropped prints a hint to lower it. WF-* rules have no
-baseline entries on purpose: workflows must pass them outright.
+baseline entries on purpose: workflows must pass them outright. A `wf-pins.json` row that no workflow uses prints a hint to remove it.

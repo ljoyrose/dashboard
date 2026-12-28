@@ -245,6 +245,18 @@ export function ruleWfPin(text, file, ctx) {
   });
   return out;
 }
+export function pinsUsed(text, file) {
+  if (!isWorkflow(file)) return [];
+  const out = [];
+  for (const l of text.split('\n')) {
+    const m = l.match(/^\s*(?:-\s+)?uses\s*:\s*(.*)$/);
+    if (!m) continue;
+    const val = m[1].replace(/\r$/, '').replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '');
+    if (/^[\w.-]+\/[\w.\/-]+@[0-9a-f]{40}$/.test(val)) out.push(val);
+  }
+  return out;
+}
+export const stalePins = (pins, used) => Object.keys(pins).filter((k) => !used.has(k)).sort();
 export function ruleWfPerms(text, file) {
   if (!isWorkflow(file)) return [];
   const lines = text.split('\n').map((l) => l.replace(/\r$/, ''));
@@ -360,6 +372,15 @@ export function scannedFiles(root = ROOT) {
     .filter((f) => /\.(html|css|js|mjs|yml)$/i.test(f))
     .filter((f) => !/(^|\/)node_modules\//.test(f) && !/^tests\/fixtures\//.test(f) && !/^docs\//.test(f) && !/\.min\.m?js$/i.test(f));   // minified third-party builds (.min.js, and pdf.js's .min.mjs) are not house code
 }
+export function pinsReport(root = ROOT) {
+  const pins = existsSync(PINS) ? JSON.parse(readFileSync(PINS, 'utf8')) : {};
+  const used = new Set();
+  for (const f of scannedFiles(root)) {
+    const p = join(root, f);
+    if (existsSync(p)) for (const v of pinsUsed(readFileSync(p, 'utf8'), f)) used.add(v);
+  }
+  return stalePins(pins, used);
+}
 export function lintRepo(root = ROOT) {
   const tokPath = join(root, 'tokens.css');
   const ctx = { tokens: existsSync(tokPath) ? tokenColours(readFileSync(tokPath, 'utf8')) : new Set(), pins: existsSync(PINS) ? JSON.parse(readFileSync(PINS, 'utf8')) : {} };
@@ -444,7 +465,13 @@ export function selftest() {
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${c.name}: ${c.rule} expected ${c.want}, got ${got.length}${ok ? '' : '\n       ' + got.map(show).join('\n       ')}`);
   }
-  console.log(`selftest: ${cases.length - failed}/${cases.length} control cases passed`);
+  const used = new Set(pinsUsed(cleanWf, '.github/workflows/ok.yml'));
+  const stale = JSON.stringify(stalePins({ ['actions/checkout@' + 'a'.repeat(40)]: 'v4', ['actions/cache@' + 'd'.repeat(40)]: 'v1' }, used));
+  const staleOk = stale === JSON.stringify(['actions/cache@' + 'd'.repeat(40)]);
+  if (!staleOk) failed++;
+  console.log(`${staleOk ? 'ok  ' : 'FAIL'} stale wf-pins row: got ${stale}`);
+  const total = cases.length + 1;
+  console.log(`selftest: ${total - failed}/${total} control cases passed`);
   return failed === 0;
 }
 
@@ -466,6 +493,7 @@ function main(argv) {
     for (const f of e.findings) console.log('  ' + show(f));
   }
   for (const s of r.stale) console.log(`hint: ${s.key} is down to ${s.now} (known ${s.known}); lower it in known.json or run --update-known`);
+  for (const k of pinsReport()) console.log(`hint: ${k} is in wf-pins.json but no workflow uses it; remove the row`);
   console.log(`lint: ${r.total} findings, ${r.known} known, ${r.fresh} new (${Date.now() - t0} ms)`);
   return r.excess.length ? 1 : 0;
 }
