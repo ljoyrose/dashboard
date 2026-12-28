@@ -20,7 +20,7 @@ test('The round on a phone: a dog chip and present / not here share one line, 44
   for (const b of [c, h, n, m]) expect(b.height).toBeGreaterThanOrEqual(44);
   expect(n.x + n.width).toBeLessThanOrEqual(412);
   expect(m.x + m.width).toBeLessThanOrEqual(412);
-  // a chosen Present or Absent keeps the same line: the tick does not widen the button
+  // a chosen Present or Away keeps the same line: the tick does not widen the button
   const [c2, h2, m2] = await row.evaluate((r) => { r.querySelector('.herebtns').classList.add('on'); r.querySelector('button[data-here]').setAttribute('aria-pressed', 'true'); return null; }).then(() => row.evaluate((r) => ['.dchip', 'button[data-here]', '.herebtns button[data-dmenu]'].map((q) => { const b = r.querySelector(q).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; })));
   expect(h2.y, 'present still beside the chip once chosen').toBeLessThan(c2.y + c2.height);
   expect(Math.abs(h2.y - m2.y)).toBeLessThan(2);

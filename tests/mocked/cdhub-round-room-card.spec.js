@@ -41,7 +41,7 @@ test('Round room card: band and youngest under the room name, dogs, one row of r
   await expect(card.locator('[data-room-actions] button')).toHaveText(['All present', 'Collected (several)\u2026', 'Move\u2026']);
   const dogRow = card.locator('.drow').first();
   await expect(dogRow.locator('button[data-here]')).toHaveText('Present');
-  await expect(dogRow.locator('button[data-nothere]')).toHaveText('Absent');
+  await expect(dogRow.locator('button[data-nothere]')).toHaveText('Away');
   await expect(page.locator('#main button[data-pall-site]')).toHaveText('No changes');
   await expect(page.locator('#main [data-pwhy-apply]')).toHaveText('Apply');
   await expect(card.locator('select.racc option')).toHaveText(['flap', 'free access: flap open', 'limited: flap shut']);
@@ -58,5 +58,5 @@ test('Round room card: band and youngest under the room name, dogs, one row of r
 
 test('Round room card: dogs with no date of birth say so in one plain sentence @regression', async ({ page }) => {
   const card = await seed(page, '');
-  await expect(card.locator('.rband')).toHaveText('No date of birth for anyone here, so no band can be set.');
+  await expect(card.locator('.rband')).toHaveText('No date of birth, so no band.');
 });
