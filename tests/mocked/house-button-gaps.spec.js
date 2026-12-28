@@ -6,6 +6,7 @@
 const base = require('../support/test');
 const { HUBS, go } = require('../support/hubs');
 const { buttonGaps, buttonClash } = require('../support/button-gaps');
+const { unfold } = require('../support/fold-open');
 const { expect } = base;
 const RUN = '(' + buttonGaps.toString() + ')';
 const CLASH = '(function (sel) { const buttonGaps = ' + buttonGaps.toString() + '; return (' + buttonClash.toString() + ')(sel); })';
@@ -164,6 +165,7 @@ for (const width of [390, 412, 860]) {
     await page.evaluate(() => { location.hash = '#/round'; });
     const card = page.locator('#roundJobs');
     await J.expect(card.locator('[data-jcal-row]')).toHaveCount(4);
+    await unfold(card);
     // buttons: the house rules, read on the card alone
     J.expect(await page.evaluate(RUN + '("#roundJobs")')).toEqual([]);
     J.expect(await page.evaluate(CLASH + '("#roundJobs")')).toEqual([]);

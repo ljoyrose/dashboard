@@ -1,6 +1,7 @@
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
 const { markAbove, movedSince } = require('../support/no-move');
+const { unfold } = require('../support/fold-open');
 
 async function open(page, guard, width) {
   await page.setViewportSize({ width, height: 900 });
@@ -14,6 +15,7 @@ async function open(page, guard, width) {
   });
   await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
   const row = page.locator('#main .drow').filter({ has: page.locator('[data-dog-open="sub-test-dog-1"]') }).first();
+  await unfold(row);
   await expect(row.locator('button[data-here]')).toBeVisible();
   return { s, row, release: () => release() };
 }

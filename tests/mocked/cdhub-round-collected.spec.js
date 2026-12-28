@@ -1,5 +1,6 @@
 // Collected on the Round: one dog from its row, or several pups of one litter from the room card. Invented animals only.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { unfold } = require('../support/fold-open');
 
 async function seed(page, who) {
   await HUBS.cdhub.open(page);
@@ -35,6 +36,7 @@ async function seed(page, who) {
     };
     go('round');
   }, who || 'owner');
+  await unfold(page.locator('#main [data-dog-open="sub-ad"]'));
 }
 
 const row = (page, id) => page.locator('#main .drow').filter({ has: page.locator(`[data-dog-open="${id}"]`) }).first();

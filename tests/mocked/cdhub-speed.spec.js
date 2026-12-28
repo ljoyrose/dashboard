@@ -2,6 +2,7 @@
 // the owner's last full read is kept on this device and shown at once next time, marked "updated x min ago",
 // wiped on Sign out, on "Signed out in another tab" and when Google refuses. Compliance never shows the copy.
 const { test, expect } = require('../support/test');
+const { openDevice } = require('../support/fold-open');
 
 const signIn = async (page) => {
   await expect(page.locator('#signinbtn')).toBeEnabled();
@@ -75,7 +76,8 @@ test.describe('CD Hub: owner speed', () => {
     await page.goto('cdhub/');
     await signIn(page);
     await fullRead(page);
-    await page.locator('header button[data-signout]').click();
+    await openDevice(page);
+    await page.locator('#devicePanel button[data-signout]').click();
     await expect(page.locator('#main')).toContainText('Sign in to see the tables');
     await expect.poll(() => hasCopy(page)).toBe(false);
   });

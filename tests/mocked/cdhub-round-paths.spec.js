@@ -3,6 +3,7 @@
 const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
 const { tabClick } = require('../support/tabs');
+const { unfold, openDevice } = require('../support/fold-open');
 
 const signIn = async (page) => {
   await expect(page.locator('#signinbtn')).toBeEnabled();
@@ -163,6 +164,8 @@ test.describe('CD Hub: The round controls', () => {
     await page.locator('#rdate').dispatchEvent('change');
     await expect(page.locator('#kept-readings')).toContainText('Test Cabin A');
     const savedMin = page.locator('.tmin[data-area="area-1"][data-slot="am"]');
+    await page.waitForFunction(() => LOAD.later === 'ok');
+    await unfold(savedMin);
     await savedMin.fill('11.0');
     await savedMin.blur();
     await expect(page.locator('#house-toast .ht-t')).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);
@@ -172,6 +175,7 @@ test.describe('CD Hub: The round controls', () => {
     const amMin = page.locator('.tmin[data-slot="am"]').first();
     const area = await amMin.getAttribute('data-area');
     const amMsg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
+    await unfold(amMin);
     await amMin.fill('12.34');
     await amMin.blur();
     await expect(page.locator('#house-toast .ht-t')).toHaveText('Min: 1 decimal place only, e.g. 18.5');
@@ -235,6 +239,7 @@ test.describe('CD Hub: The round controls', () => {
       CD._cnt = null;
       go('round', false);
     });
+    await unfold(page.locator('[data-unshow="more"]'));
     await expect(page.locator('[data-unshow="more"]')).toBeVisible();
     await page.locator('[data-unshow="more"]').click();
     await expect(page.locator('[data-unshow="all"]')).toBeVisible();
@@ -242,6 +247,7 @@ test.describe('CD Hub: The round controls', () => {
     await expect(page.locator('[data-unshow="all"]')).toHaveCount(0);
     await expect(page.locator('#main')).toContainText('Extra Dog 99');
 
+    await openDevice(page);
     await page.locator('#sinkoff').click();
     await expect(page.locator('#sinkcard')).toContainText('Saving on this device: off');
     await page.locator('#sinkurl').fill('https://example.test/not-a-script');

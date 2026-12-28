@@ -2,6 +2,7 @@
 // one-thermometer room once. Invented rooms; pretend save script; pretend Google sign-in.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const FILE = { kind: 'photo', mime: 'image/png', data_base64: PNG, name: 'reading.png', source: 'Round reading' };
@@ -39,6 +40,8 @@ test('a waiting photo is sent and linked as soon as its reading is typed on the 
   await expect(page.locator('#hub-outbox [data-outbox-photos]')).toContainText('type its reading on the Round');
   await page.evaluate(() => go('round', false));
   const mn = page.locator(`.tmin[data-area="${room.id}"][data-slot="am"]`).first(), mx = page.locator(`.tmax[data-area="${room.id}"][data-slot="am"]`).first();
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await unfold(mn);
   await mn.fill('16.1'); await mn.dispatchEvent('change');
   await mx.fill('17.1'); await mx.dispatchEvent('change');
   await expect.poll(() => sent.map((b) => b.table || b.action), { timeout: 5000 }).toEqual(['area_reading', 'file_add', 'link_add']);

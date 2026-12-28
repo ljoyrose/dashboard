@@ -1,6 +1,7 @@
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
 const { markAbove, movedSince } = require('../support/no-move');
+const { unfold } = require('../support/fold-open');
 
 async function open(page, guard) {
   await HUBS.cdhub.open(page, guard);
@@ -15,6 +16,8 @@ async function open(page, guard) {
   await page.locator('#rdate').dispatchEvent('change');
   const area = await page.locator('.tmin[data-slot="am"]').first().getAttribute('data-area');
   const at = (c) => page.locator(`.${c}[data-area="${area}"][data-slot="am"]`);
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await unfold(at('tmin'));
   return { s, at, release: () => release() };
 }
 

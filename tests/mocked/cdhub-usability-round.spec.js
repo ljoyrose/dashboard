@@ -4,6 +4,7 @@
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
 const { usabilityInPage } = require('../support/usability-guard');
+const { unfold } = require('../support/fold-open');
 
 const U = usabilityInPage.toString();
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_only_usable/exec';
@@ -26,6 +27,8 @@ for (const run of RUNS) {
       const area = await page.locator('.tmin[data-slot="pm"]').first().getAttribute('data-area');
       const mn = page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`), mx = page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`);
       const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="pm"]`);
+      await page.waitForFunction(() => LOAD.later === 'ok');
+      await unfold(mn);
       await mn.fill('12.1'); await mn.blur(); await mx.fill('12.5'); await mx.blur();
       await expect(msg.locator('[data-saved="good"]')).toBeVisible();
       await mx.fill('13.0'); await mx.blur();

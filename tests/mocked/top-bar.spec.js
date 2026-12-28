@@ -4,6 +4,7 @@
 // and the read time leave the bar and sit inside the Look menu. Pretend Google, Drive and Sheets; every row is invented.
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
+const { openDevice } = require('../support/fold-open');
 
 const ALL = {
   ...HUBS,
@@ -80,11 +81,12 @@ for (const [hub, H] of Object.entries(ALL)) {
       // Refresh has one name everywhere.
       await expect(page.locator('header').getByRole('button', { name: 'Refresh', exact: true })).toBeVisible();
       // Look on every page.
-      const look = page.locator('header').getByRole('button', { name: 'Look', exact: true });
+      if (hub === 'cdhub') await openDevice(page);
+      const look = page.locator(hub === 'cdhub' ? '#devicePanel' : 'header').getByRole('button', { name: 'Look', exact: true });
       await expect(look).toHaveCount(1);
       await expect(look).toBeVisible();
       // Sign out: in the bar on a desktop; on a phone it (and the read time) leave the bar and sit inside Look.
-      const out = page.locator('header').getByRole('button', { name: 'Sign out', exact: true });
+      const out = page.locator(hub === 'cdhub' && width === 1280 ? '#devicePanel' : 'header').getByRole('button', { name: 'Sign out', exact: true });
       if (width === 1280) {
         await expect(out).toBeVisible();
         if (READ[hub]) await expect(page.locator('header [data-house-read]')).toBeVisible();
@@ -92,10 +94,11 @@ for (const [hub, H] of Object.entries(ALL)) {
         await expect(out).toBeHidden();
         if (READ[hub]) await expect(page.locator('header [data-house-read]')).toBeHidden();
         await look.click();
-        const menu = page.locator('header [role="dialog"][aria-label="Look"]');
+        const menu = page.locator((hub === 'cdhub' ? '#devicePanel' : 'header') + ' [role="dialog"][aria-label="Look"]');
         await expect(menu).toBeVisible();
         if (READ[hub]) await expect(menu.locator('[data-house-mread]')).toHaveText(READ[hub]);
-        const item = menu.getByRole('button', { name: 'Sign out', exact: true });
+        if (hub === 'cdhub') { await look.click(); await expect(menu).toBeHidden(); }
+        const item = (hub === 'cdhub' ? page.locator('#devicePanel') : menu).getByRole('button', { name: 'Sign out', exact: true });
         await expect(item).toBeVisible();
         await item.click();
         await expect(page.getByRole('button', { name: /^Sign in/ }).first()).toBeVisible();

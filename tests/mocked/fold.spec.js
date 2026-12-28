@@ -19,6 +19,7 @@ async function checkFolds(page, where) {
     const b = btns.nth(i);
     const label = await b.getAttribute('aria-label');
     expect(label, where + ' fold ' + i + ' has a name').toMatch(/^Fold \S/);
+    if (where === 'cdhub #/round') { await expect(b, where + ' ' + label + ' starts folded').toHaveAttribute('aria-expanded', 'false'); await b.click(); }
     await expect(b, where + ' ' + label).toHaveAttribute('aria-expanded', 'true');
     const ids = (await b.getAttribute('aria-controls') || '').split(/\s+/).filter(Boolean);
     expect(ids.length, where + ' ' + label + ' controls something').toBeGreaterThan(0);
