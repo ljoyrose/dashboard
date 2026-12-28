@@ -41,7 +41,7 @@ function dietFormFull(d){
   +'<p class="mut" data-diet-msg role="status"></p>'
   +(next?'<p class="mut" data-k="diet-next">From '+esc(dmyShort(next.effective_from))+': '+esc(next.end_reason?'removed':D.line(next))+'</p>':'')
   +(hist.length?'<details class="diet-hist" data-k="diet-hist"><summary>Diet history'+cntPill(hist.length)+'</summary>'+hist.map(function(r){
-    return '<div class="dcs-row" data-k="diet-row"><span class="mut">'+esc(dmyShort(r.effective_from))+'</span><span>'+esc(r.end_reason?'Removed':D.line(r).replace(/^Food: /,''))+'</span>'+(r.note?'<span class="mut">'+esc(r.note)+'</span>':'')+'</div>'; }).join('')+'</details>':'<details class="diet-hist" data-k="diet-hist-room" aria-hidden="true" style="visibility:hidden"><summary>Diet history</summary></details>')
+    return '<div class="dcs-row" data-k="diet-row"><span class="mut">'+esc(dmyShort(r.effective_from))+'</span><span>'+esc(r.end_reason?'Removed':D.line(r).replace(/^Food: /,''))+'</span>'+(hn(r.note)?'<span class="mut">'+esc(hn(r.note))+'</span>':'')+'</div>'; }).join('')+'</details>':'<details class="diet-hist" data-k="diet-hist-room" aria-hidden="true" style="visibility:hidden"><summary>Diet history</summary></details>')
   +'</form>';
 }
 async function dietSend(f,fields){

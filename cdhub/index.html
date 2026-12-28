@@ -1138,6 +1138,7 @@ function jobsHist(t){ return BLDJobsView.historyHtml(jobsV(),t,'<svg class="rico
 var T={}, LOAD={state:'boot',err:null,storedAt:null,notes:[]};
 var DB=null, ROUND={}, ACCESS={}, DBERR=null;
 
+function hn(t,o){ return window.BLDShowNote?BLDShowNote.human(t,o):''; }   /* what a person typed; a script's text stays off the screen (staff/lib/show-note.js) */
 function esc(s){ if(window.BLDPlain) s=BLDPlain.plain(s); return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 
 function safeUrl(u){ u=String(u==null?'':u).trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(u)?u:''; }
@@ -1756,7 +1757,7 @@ function build(){
   var DSPX={}; CD.dispenseRemoved=DSPX;
   (T['BLD-dispense.csv']||[]).forEach(function(r){
     if(r.id&&dspGone[r.id]) return;
-    if(r.corrects_id&&String(r.end_reason||'').trim()){ (DSPX[r.subject_id]=DSPX[r.subject_id]||[]).push({id:r.id,on:doseOn(r.given_on||r.given_at),product:r.product,dose:r.dose_volume,why:String(r.end_reason).trim(),who:String(r.given_by||'').trim()}); return; }
+    if(r.corrects_id&&String(r.end_reason||'').trim()){ (DSPX[r.subject_id]=DSPX[r.subject_id]||[]).push({id:r.id,on:doseOn(r.given_on||r.given_at),product:r.product,dose:r.dose_volume,why:hn(r.end_reason,{table:'dispense',col:'end_reason'}),who:String(r.given_by||'').trim()}); return; }
     if(doseEnded(r)) return;
     if(window.BLDMedRows&&BLDMedRows.procedureDrug&&BLDMedRows.procedureDrug(r.product,r.note)) return;
     (String(r.note||'').match(/\b[a-z]{2,5}-(?=[a-z0-9-]*\d)[a-z0-9]+(?:-[a-z0-9]+)*\b/gi)||[]).forEach(function(i){ copiedDose[i.toLowerCase()]=1; });
@@ -1765,7 +1766,7 @@ function build(){
     if(k&&seenDose[k]) return; if(k) seenDose[k]=1;
     (DSP[r.subject_id]=DSP[r.subject_id]||[]).push({on:doseOn(r.given_on||r.given_at),product:r.product,pres:r.presentation,
       dose:r.dose_volume,band:r.weight_band,kg:r.weight_kg_used,basis:r.dosage_basis,route:r.route,
-      reason:r.reason,src:r.source,need:r.ruling_needed,who:String(r.given_by||'').trim(),note:window.BLDShowNote?BLDShowNote.human(r.note):r.note,
+      reason:r.reason,src:hn(r.source,{table:'dispense',col:'source'}),need:hn(r.ruling_needed),who:String(r.given_by||'').trim(),note:hn(r.note),
       id:r.id||'',fix:r.corrects_id||'',batch:r.batch||'',useBy:r.batch_use_by||'',dsp:1}); });
   var medType={}; (T['BLD-check_type.csv']||[]).forEach(function(t){ if(window.BLDMedRows&&BLDMedRows.isMedCheck(t)) medType[t.id]=t; });
   (T['BLD-check_log.csv']||[]).forEach(function(r){
@@ -1779,7 +1780,7 @@ function build(){
     if(k&&seenDose[k]) return; if(k) seenDose[k]=1;
     if(!r.subject_id) return;
     (DSP[r.subject_id]=DSP[r.subject_id]||[]).push({on:on,product:r.item||'',pres:'',dose:r.amount||'',band:'',kg:'',basis:'',route:'',
-      reason:'',src:'',need:'',who:String(r.given_by||r.taken_by||'').trim(),note:BLDShowNote?BLDShowNote.human(r.note):r.note});
+      reason:'',src:'',need:'',who:String(r.given_by||r.taken_by||'').trim(),note:hn(r.note,{table:'check_log',col:'note',how:r.how_recorded})});
   });
   Object.keys(DSP).forEach(function(k){ DSP[k].sort(byDateDesc); });
   CD.dispense=DSP;
@@ -2632,7 +2633,7 @@ function needsToday(){
    out.push({title:r.item||r.id, sub:unnamed?(unnamed+' to name'+(ask.month?' in '+UKMON[ask.month-1]:'')):('Already on the record'+(ask.month?' · '+UKMON[ask.month-1]:'')), go:'dogs', med:ask.token, tone:'', kind:'record'});
    return;
   }
-  out.push({title:r.item||r.id, sub:(r.blocked_on||'Waiting on you'), go:'work', anchor:'work-'+(r.id||''), tone:'', kind:'record'}); });
+  out.push({title:r.item||r.id, sub:(hn(r.blocked_on)||'Waiting on you'), go:'work', anchor:'work-'+(r.id||''), tone:'', kind:'record'}); });
  var rank=function(x){ return x.tone==='late'?0:(x.tone==='soon'?1:(x.date?2:(x.med?3:4))); };
  out=out.map(function(x,i){x.i=i;return x;}).sort(function(a,b){ return rank(a)-rank(b) || (a.date||'').localeCompare(b.date||'') || a.i-b.i; });
  CD._needs={date:date,built:CD._built,list:out};
@@ -2835,7 +2836,7 @@ function tempsCard(){
  return '<section class="mcard" id="tempsCard" data-open-row style="--hc:var(--ljr-4-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-thermometer"/></svg>Temperatures today</h3>'
   +row('AM',am+' of '+N,'',N&&am===N)+row('PM',pm+' of '+N,'',N&&pm===N)
   +((am||pm)?row('Rooms',swap?swap+' max lower than min':(hot?hot+' too hot':cold?cold+' too cold':unk?unk+' with no limit set':'all in range'),swap?'typed the wrong way round? check and correct':(hot&&cold?cold+' too cold too':'')+(mt?((hot&&cold)||swap?' \u00b7 ':'')+mt+' in an empty room, not counted':'')+(warm?((hot||cold||swap||mt)?' \u00b7 ':'')+warm+' warm: cooling action':''),inState):'')
-  +(out?row('Outside',esc(outdoorBit(out.min)+'\u2013'+outdoorBit(out.max))+' °C',esc(out.phrase||''),outState(out))
+  +(out?row('Outside',esc(outdoorBit(out.min)+'\u2013'+outdoorBit(out.max))+' °C',esc(hn(out.phrase)),outState(out))
        :'<div class="mrow"><span class="ic" aria-hidden="true"></span><span class="t">Outside<small>No reading today</small></span></div>')
   +outdoorStrip(date)
   +'<div class="mfoot"><span class="mut"></span><a class="btn" href="./history.html">Temperature history</a><button type="button" class="btn house-open" data-go="round">The round</button>'
@@ -2931,7 +2932,7 @@ function pageMap(){ var h=homeCards();
 }
 /* Save = one dated row per card (place, or 0 = off), a new row from today; old rows stay for the past. */
 function homeSave(){ var h=homeCards(), on=HOME.edit, from=todayISO();
- var rows=h.ids.map(function(id){ return {rule_key:'nav.home.OWNER.'+id,value:String(on.indexOf(id)+1),effective_from:from,source:'App, Arrange Main'}; });
+ var rows=h.ids.map(function(id){ return {rule_key:'nav.home.OWNER.'+id,value:String(on.indexOf(id)+1),effective_from:from,source:''}; });
  HOME.msg=SAVING_MSG; showSave(document.getElementById('homeMsg'),HOME.msg);
  return rows.reduce(function(p,r){ return p.then(function(){ return sinkPost('breeding_rule',r).then(function(j){
    var s=bbSaved(j); (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:s.id,rule_key:r.rule_key,value:r.value,effective_from:from,source:r.source,to_date:''}); }); }); },Promise.resolve())
@@ -3170,8 +3171,8 @@ async function saveListed(file,word,pre,subjectId,more,btn){
  btn.textContent='saving…';btn.disabled=true;
  finishListedSave(btn, await appendListedRow(file,word,Object.assign({id:pre+String(subjectId||'').replace('sub-',''), tenant_id:'ten-dynamicdogs', subject_id:subjectId},more)));
 }
-function saveChip(dogId,subjectId,chipVal,btn){ return saveListed('BLD-microchip.csv','microchip list','mc-',subjectId,{chip_number:chipVal, source:'App, Microchips'},btn); }
-function saveArea(dogId,subjectId,areaId,btn){ return saveListed('BLD-occupancy.csv','occupancy list','occ-',subjectId,{area_id:areaId, source:'App, Areas'},btn); }
+function saveChip(dogId,subjectId,chipVal,btn){ return saveListed('BLD-microchip.csv','microchip list','mc-',subjectId,{chip_number:chipVal, source:''},btn); }
+function saveArea(dogId,subjectId,areaId,btn){ return saveListed('BLD-occupancy.csv','occupancy list','occ-',subjectId,{area_id:areaId, source:''},btn); }
 /* DOG CARD MEDICINES (owner 1 Dec 2026): add form at the top under a bar in view, a summary, then history by month (newest
    open) with search and a filter per medicine. A dose saved here can be amended (a new corrects_id row with why) or removed
    (corrects_id and a fixed reason; nothing deleted) or given proof (photo or PDF, photo outbox).
@@ -3188,7 +3189,7 @@ function medDoseHtml(t){
    +(rt?'<span class="pill">'+esc(rt)+'</span>':'')
    +(t.fix?'<span class="pill" data-k="amended">Amended</span>':'')
    +(t.who?'<span class="mut" data-k="given">'+esc(t.who)+'</span>':'')+'</div>'
-  +(extra||t.note?'<div class="mut med-sub">'+extra+(t.note?(extra?' · ':'')+esc(t.note):'')+'</div>':'')
+  +(function(){ var nt=hn(t.note); return extra||nt?'<div class="mut med-sub">'+extra+(nt?(extra?' · ':'')+esc(nt):'')+'</div>':''; })()
   +(t.dsp&&t.id?'<div class="med-acts"><button type="button" class="cb" data-med-act="amend">Amend</button><button type="button" class="cb med-rm" data-med-act="remove">Remove</button><button type="button" class="cb" data-med-act="proof">Add proof</button></div>':'')
  +'</div>';
 }
@@ -3268,7 +3269,7 @@ async function saveMedChange(f,dogId,t,kind){
  var btn=f.querySelector('button[type=submit]');
  var msg=f.querySelector('[data-med-msg]'); if(!msg){ msg=document.createElement('span'); msg.className='mut'; msg.setAttribute('data-med-msg',''); msg.setAttribute('role','status'); btn.insertAdjacentElement('afterend',msg); }
  var fields={subject_id:dogId,given_on:t.on,product:t.product||'',dose_volume:t.dose||'',route:t.route||'',batch:t.batch||'',batch_use_by:t.useBy||'',
-  note:t.note||'',source:'App, Medicines',corrects_id:t.id};
+  note:t.note||'',source:'',corrects_id:t.id};
  /* 2 Dec 2026 (registers audit): an Amend or Remove keeps the dose's course slot, how it was given and its prescription */
  var raw=(T['BLD-dispense.csv']||[]).filter(function(x){ return x.id===t.id; })[0]||{};
  ['course_id','planned_at','outcome','outcome_reason','prescription_id'].forEach(function(k){ if(raw[k]) fields[k]=raw[k]; });
@@ -3285,7 +3286,7 @@ async function saveMedChange(f,dogId,t,kind){
   (T['BLD-dispense.csv']||(T['BLD-dispense.csv']=[])).push(row);
   var d=CD._byId[dogId], at=clockNow(), dose=f.closest('.med-dose');
   if(kind==='remove'){ if(d) d.treats=d.treats.filter(function(x){ return x!==t; });
-   if(dose){ dose.classList.add('med-gone'); dose.innerHTML='<div class="dcs-row"><span class="mut">'+esc(dmy(t.on))+'</span><b>'+esc(medName(t))+'</b></div><div class="mut med-sub" role="status" data-k="med-removed-now">Removed '+esc(at)+': '+esc(fields.end_reason)+'</div>'; } }
+   if(dose){ dose.classList.add('med-gone'); dose.innerHTML='<div class="dcs-row"><span class="mut">'+esc(dmy(t.on))+'</span><b>'+esc(medName(t))+'</b></div><div class="mut med-sub" role="status" data-k="med-removed-now">Removed '+esc(at)+': '+esc(hn(fields.end_reason))+'</div>'; } }
   else{ t.id=r.result.id; t.fix=fields.corrects_id; t.on=fields.given_on; t.product=fields.product; t.dose=fields.dose_volume; t.route=fields.route; t.batch=fields.batch; t.useBy=fields.batch_use_by;
    if(dose){ dose.outerHTML=medDoseHtml(t).replace('<div class="med-acts">','<div class="mut med-sub" role="status" data-k="med-amended-now">Amended '+esc(at)+'</div><div class="med-acts">'); } }
   return; }
@@ -3355,7 +3356,7 @@ function medCoursesHtml(d){
  h+='<div class="med-courses" data-k="med-courses"><b>Courses</b>'+list.map(function(x){
   var c=x.c, p=x.prog, sq=x.plan.map(function(s){ return '<i class="mq mq-'+s.st+'" title="'+esc(medSlotWords(s.at)+': '+(MED_ST_WORDS[s.st]||s.st.replace('_',' ')))+'"></i>'; }).join('');
   return '<div class="med-course" data-k="med-course" data-cur="'+esc(c.id)+'"><div class="dcs-row"><b>'+esc(c.product)+'</b>'+medRxChip(d.id,c.prescription_id)+'<span class="mut">'+esc(c.dose_volume)+(c.route?' · '+esc(c.route):'')+' · '+esc(String(c.times||'').split('|').join(', '))+(window.BLDMedCourse.repeatWords(c)?' · '+esc(BLDMedCourse.repeatWords(c)):'')+'</span></div>'
-   +'<div class="mut med-sub">From '+esc(dmyShort(c.start_on))+' to '+esc(dmyShort(x.last))+(x.stopped?' · stopped: '+esc(c.end_reason):'')+'</div>'
+   +'<div class="mut med-sub">From '+esc(dmyShort(c.start_on))+' to '+esc(dmyShort(x.last))+(x.stopped&&hn(c.end_reason)?' · stopped: '+esc(hn(c.end_reason)):'')+'</div>'
    +'<div class="med-sub" data-k="med-progress"><b>'+p.given+' of '+p.total+' given</b>'+(p.next&&!x.stopped?' · next '+esc(medSlotWords(p.next)):'')+medMissedHtml(x.plan,p.missed)+'</div>'+medKeyHtml(x.plan,sq)
    +(x.stopped?'':'<div class="med-acts"><button type="button" class="cb" data-med-act="camend">Amend course</button><button type="button" class="cb med-rm" data-med-act="cstop">Stop early</button></div>')+'</div>';
  }).join('')+'</div>';
@@ -3395,7 +3396,7 @@ document.addEventListener('click',async function(e){
   sf.why.focus(); return; }
  /* a planned dose: Given at once; Not given asks why; Given late asks the time */
  var slot=b.closest('.med-slot'), kind=b.getAttribute('data-med-slot'), c1=medCourseRow(slot.getAttribute('data-cur')), at=slot.getAttribute('data-at'); if(!c1) return;
- var base={subject_id:dogId,given_on:todayLondon(),product:c1.product,dose_volume:c1.dose_volume,route:String(c1.route||'').toLowerCase(),source:'App, Medicines',course_id:slot.getAttribute('data-course'),planned_at:at};
+ var base={subject_id:dogId,given_on:todayLondon(),product:c1.product,dose_volume:c1.dose_volume,route:String(c1.route||'').toLowerCase(),source:'',course_id:slot.getAttribute('data-course'),planned_at:at};
  if(c1.prescription_id) base.prescription_id=c1.prescription_id;
  if(kind==='given'){ var id1=await medSend('dispense',Object.assign({outcome:'given'},base),b,medMsg(slot)); if(id1) medDoseSaved(box,dogId,id1,Object.assign({outcome:'given'},base),'Given '+clockNow()); return; }
  if(slot.querySelector('form')) return;
@@ -3566,7 +3567,7 @@ async function saveMed(evt,dogId,nameSlug,form){
     and the button keeps its label; what was typed stays in the form */
  var msg=form.querySelector('[data-med-msg]'); if(!msg){ msg=document.createElement('span'); msg.className='mut'; msg.setAttribute('data-med-msg',''); msg.setAttribute('role','status'); btn.insertAdjacentElement('afterend',msg); }
  var fields={given_on:form.on.value,product:form.product.value,dose_volume:form.dose.value,
-   route:String(form.route.value||'').toLowerCase(),note:form.note.value,subject_id:'sub-'+nameSlug,source:'App, Medicines'};
+   route:String(form.route.value||'').toLowerCase(),note:form.note.value,subject_id:'sub-'+nameSlug,source:''};
  if(form.reason&&form.reason.value.trim()) fields.reason=form.reason.value.trim();
  if(form.kg&&form.kg.value.trim()) fields.weight_kg_used=form.kg.value.trim().replace(',','.');
  if(form.batch&&form.batch.value.trim()) fields.batch=form.batch.value.trim();
@@ -3927,7 +3928,7 @@ function vaccRow(d){ var x=d.vacc||[], ax=(CD.vaxArch||{})[d.id]||[];
  return '<details class="dcs vacc"><summary>'
   +'<svg class="ricon" aria-hidden="true"><use href="#i-check"/></svg>'
   +'<span class="dcs-label" data-k="vacc">'+(!x.length?'<span class="mut">no vaccinations</span>':'<b>'+x.length+'</b> vaccination'+(x.length!==1?'s':''))+(last?' <span class="mut">\u00b7 last '+esc(dmyShort(last))+'</span>':'')
-  +(due?' <span class="'+(late?'pill w':'mut')+'" data-due="'+(late?'late':'ok')+'"'+(dueSrc?' title="'+esc(dueSrc)+'"':'')+'>due '+esc(dmyShort(due))+'</span>':(x.length?' <span class="mut" data-due="none">\u00b7 next due not entered</span>':''))+'</span>'
+  +(due?' <span class="'+(late?'pill w':'mut')+'" data-due="'+(late?'late':'ok')+'"'+(hn(dueSrc)?' title="'+esc(hn(dueSrc))+'"':'')+'>due '+esc(dmyShort(due))+'</span>':(x.length?' <span class="mut" data-due="none">\u00b7 next due not entered</span>':''))+'</span>'
   +'</summary><div class="dcs-bd">'
   +x.slice().reverse().map(function(v){ return '<div class="dcs-row"><span class="mut">'+esc(dmyShort(v.on))+'</span><b>'+esc(v.product||v.kind||'\u2014')+'</b>'
     +(v.covers?'<span class="mut" data-k="covers">'+esc(vaxWords(v.covers))+'</span>':'')
@@ -4272,7 +4273,7 @@ async function pgSave(gid,box){
  Array.prototype.forEach.call(box.querySelectorAll('button'),function(b){ b.disabled=true; });
  var msg=document.querySelector('[data-pg-msg]'); if(msg) msg.textContent='Saving…';
  for(var i=0;i<adds.length&&!bad;i++){
-  var f={from_table:'subject',from_id:adds[i],role:'member_of',to_table:'group',to_id:gid,from_date:day,source:'App, Play groups'};
+  var f={from_table:'subject',from_id:adds[i],role:'member_of',to_table:'group',to_id:gid,from_date:day,source:''};
   var j=await sinkAct('link_add',f);
   if(j.ok&&j.result&&j.result.status==='saved'){ links.push(Object.assign({id:j.result.id||'',to_date:''},f)); done++; } else bad=(j&&j.message)||'not saved';
  }
@@ -4323,14 +4324,14 @@ async function galleryAddPhoto(inp,getSrc,takenOn,was,how){
   say('Saving the photo ('+photoKB(pic.b64)+')…');
   var day=todayLondon(), links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), files=T['BLD-files.csv']||(T['BLD-files.csv']=[]);
   var fname=galIsDog(tb)?'dog-photo.jpg':'photo.jpg';
-  var j=await fileAddSure({kind:'photo',mime:pic.mime,data_base64:pic.b64,name:fname,taken_on:takenOn||day,source:'App, '+how});
+  var j=await fileAddSure({kind:'photo',mime:pic.mime,data_base64:pic.b64,name:fname,taken_on:takenOn||day,source:''});
   if(!(j.ok&&j.result&&j.result.id)){ say(notSavedMsg(j)); return; }
   var nid=j.result.id;
   if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:fname,taken_on:takenOn||day,set_on:day,created_at:new Date().toISOString()});
   /* off the dog card a record with no open main gets this photo as main in the same flow (the dog card keeps Make main) */
   var roles=['gallery']; if(!galIsDog(tb)&&!recPhotos(tb,dog).main) roles.push('main');
   for(var r=0;r<roles.length;r++){
-   var k=await sinkAct('link_add',{from_table:tb,from_id:dog,role:roles[r],to_table:'files',to_id:nid,from_date:day,source:'App, '+how});
+   var k=await sinkAct('link_add',{from_table:tb,from_id:dog,role:roles[r],to_table:'files',to_id:nid,from_date:day,source:''});
    if(!(k.ok&&k.result&&k.result.status==='saved')){ gallerySync(dog,tb); say('The photo is saved, but it is not in Photos yet: '+sinkMsg(k)); return; }
    links.push({id:k.result.id||'',from_table:tb,from_id:dog,role:roles[r],to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()});
   }
@@ -4561,7 +4562,7 @@ async function galleryEnd(dog, id, table){
   gallerySay(dog,notSavedMsg(j||{}),tb);
   return false; }
  if(next){
-  var a=await sinkAct('link_add',{from_table:tb,from_id:dog,role:'main',to_table:'files',to_id:next.id,from_date:day,source:'App, Make main'});
+  var a=await sinkAct('link_add',{from_table:tb,from_id:dog,role:'main',to_table:'files',to_id:next.id,from_date:day,source:''});
   if(!(a&&a.ok&&a.result&&a.result.status==='saved')){ mainBack(); gallerySync(dog,tb); gallerySay(dog,notSavedMsg(a||{}),tb); return false; }
   var made=links.filter(function(l){ return l.id===local; })[0]; if(made&&a.result.id) made.id=a.result.id;
  }
@@ -4647,7 +4648,7 @@ document.addEventListener('click',async function(ev){
   var local='local-'+sinkRid();
   links.push({id:local,from_table:tb,from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString(),_local:1});
   gallerySync(dog,tb);
-  j=await sinkAct('link_add',{from_table:tb,from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,source:'App, '+(role==='main'?'Make main':'Put back')});
+  j=await sinkAct('link_add',{from_table:tb,from_id:dog,role:role,to_table:'files',to_id:fid,from_date:day,source:''});
   if(!(j&&j.ok&&j.result&&j.result.status==='saved')){
    var ix=links.findIndex(function(l){ return l.id===local; }); if(ix>=0) links.splice(ix,1); gallerySync(dog,tb);
    gallerySay(dog,notSavedMsg(j||{}),tb);
@@ -4697,7 +4698,7 @@ async function photoEdit(dog,fileId,msg,table){
  if(!(j.ok&&j.result&&j.result.id)){ say(notSavedMsg(j)); return; }
  var nid=j.result.id;
  if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:'edited-photo.jpg',taken_on:(f&&f.taken_on)||day,set_on:day,created_at:new Date().toISOString()});
- var add=async function(role){ var k=await sinkAct('link_add',{from_table:tb,from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:'App, Edited copy'});
+ var add=async function(role){ var k=await sinkAct('link_add',{from_table:tb,from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:''});
   if(!(k.ok&&k.result&&k.result.status==='saved')) throw new Error(sinkMsg(k));
   if(role==='main') endMains(links,tb,dog,day);
   links.push({id:k.result.id||'',from_table:tb,from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()}); };
@@ -5002,12 +5003,12 @@ function photoFitB64(canvas){
 async function photoAddGallery(dog,pic,source){
  var d=CD._byId[dog], day=todayLondon();
  var links=T['BLD-links.csv']||(T['BLD-links.csv']=[]), files=T['BLD-files.csv']||(T['BLD-files.csv']=[]);
- var j=await sinkAct('file_add',{kind:'photo',mime:pic.mime,data_base64:pic.b64,name:'dog-photo.jpg',taken_on:day,source:source||'App, Add photo'});
+ var j=await sinkAct('file_add',{kind:'photo',mime:pic.mime,data_base64:pic.b64,name:'dog-photo.jpg',taken_on:day,source:source||''});
  if(!(j.ok&&j.result&&j.result.id)) return {ok:false,message:j&&j.kept?sinkMsg(j):notSavedMsg(j)};
  var nid=j.result.id;
  if(!files.some(function(x){ return x.id===nid; })) files.push({id:nid,kind:'photo',drive_file_id:j.result.drive_file_id||'',mime:pic.mime,name:'dog-photo.jpg',taken_on:day,set_on:day,created_at:new Date().toISOString()});
  var role=(d&&cardPhotoId(d,dogPhotos(d)))?'gallery':'main';   /* main only when the card has no photo at all */
- var k=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:source||'App, Add photo'});
+ var k=await sinkAct('link_add',{from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,source:source||''});
  if(!(k.ok&&k.result&&k.result.status==='saved')) return {ok:false,message:'The photo is saved, but it is not in the gallery yet: '+sinkMsg(k)};
  links.push({id:k.result.id||'',from_table:'subject',from_id:dog,role:role,to_table:'files',to_id:nid,from_date:day,to_date:'',set_on:day,created_at:new Date().toISOString()});
  return {ok:true,role:role};
@@ -5027,7 +5028,7 @@ async function photoSave(inp,getSrc,was){
   if(!pic){ photoBusy(inp,false); return; }   /* Cancel: nothing is sent */
   if(pic.error){ photoBusy(inp,false); photoMsg(inp,pic.error); return; }
   photoMsg(inp,'Saving the photo…');
-  var r=await photoAddGallery(id,pic,'App, Add photo');
+  var r=await photoAddGallery(id,pic,'');
   if(!r.ok){ photoBusy(inp,false); photoMsg(inp,r.message||'The photo was not saved.'); return; }
   photoBusy(inp,false);   /* Take and Upload free again for the next picture */
   drawDogs();
@@ -5047,7 +5048,7 @@ async function photoSaveMany(inp,files){
    if(!photoLooksImage(files[i])) throw new Error('not a picture');
    var cv=await photoDecode(files[i]), b64=photoFitB64(cv);
    if(!b64) throw new Error('too large');
-   var r=await photoAddGallery(id,{mime:'image/jpeg',b64:b64},'App, Add photos');
+   var r=await photoAddGallery(id,{mime:'image/jpeg',b64:b64},'');
    if(!r.ok) throw new Error(r.message||'not saved');
    ok++; if(r.role==='main') mainSet=true;
   }catch(e){ failed.push((files[i]&&files[i].name||('photo '+(i+1)))+(e&&e.message?' ('+e.message+')':'')); }
@@ -5368,7 +5369,7 @@ function drawDogs(){
         +'<span class="dcs-label"><b>'+d.findings.length+'</b> health finding'+(d.findings.length!==1?'s':'')+'</span>'
       +'</summary><div class="dcs-bd">'
         +d.findings.map(function(f){
-          return '<span class="pill '+(f.certainty==='possible'?'w':(f.certainty==='clear'?'ok':'no'))+'" title="'+esc(f.from_text)+'">'
+          return '<span class="pill '+(f.certainty==='possible'?'w':(f.certainty==='clear'?'ok':'no'))+'" title="'+esc(hn(f.from_text))+'">'
             +esc(f.test)+(f.grade?' '+esc(f.grade):'')+(f.certainty==='possible'?'?':'')+'</span>';
         }).join('')
       +'</div></details>'
@@ -5891,13 +5892,13 @@ function notesOf(kind,id){ var key=kind==='litter'?'litter_note':'dog_note', ids
   .sort(function(a,b){ var x=String(a.happened_at||a.taken_at||''), y=String(b.happened_at||b.taken_at||''); return x<y?1:x>y?-1:0; }); }
 function notesHtml(kind,id){ var k=kind+':'+id, t=noteType(kind), list=notesOf(kind,id), p0=list.filter(function(r){return!r._queued})[0], when=function(r){ var w=String(r.happened_at||r.taken_at||''); if(!w) return ''; if(w.length<=10) return dmy(w); var d=w.slice(0,10); try{ d=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(w)); }catch(e){} return dmy(d)+' '+clockOf(w); };   /* London day and time */
  return '<details class="dcs notes" data-k="notes" data-note-for="'+esc(k)+'"'+(NOTE_MSG[k]||NOTE_DRAFT[k]?' open':'')+'><summary><span class="dcs-label">Notes'+(list.length?' ('+list.length+')':'')+'</span></summary><div class="dcs-bd">'
-  +(list.length?'<ul class="ctl" data-note-list>'+list.map(function(r){ return '<li><b>'+esc(when(r))+'</b> '+esc(r.note)+(r._queued?' <i>waiting for approval</i>':'')+(r.taken_by?' <span class="mut">by '+esc(String(r.taken_by).replace(/@.*/,''))+'</span>':'')+'</li>'; }).join('')+'</ul>'
+  +(list.length?'<ul class="ctl" data-note-list>'+list.map(function(r){ return '<li><b>'+esc(when(r))+'</b> '+esc(hn(r.note,{table:'check_log',col:'note',how:r.how_recorded}))+(r._queued?' <i>waiting for approval</i>':'')+(r.taken_by?' <span class="mut">by '+esc(String(r.taken_by).replace(/@.*/,''))+'</span>':'')+'</li>'; }).join('')+'</ul>'
    :'<p class="mut" data-note-empty>No notes yet. Add the first one below.</p>')
   +(t?'<form class="dcs-form" novalidate data-note-form="'+esc(k)+'"><label>Note <textarea name="note" rows="3" data-note-text>'+esc(NOTE_DRAFT[k]||'')+'</textarea></label>'
     +'<button type="submit" class="btn">Save note</button><p class="mut" data-note-msg role="status">'+(NOTE_MSG[k]?saveHtml(NOTE_MSG[k]):'')+'</p></form>'
    :'<p class="mut" data-note-off>Notes are not set up yet.</p>')
   +'</div></details>'
-  +(p0?'<p class="note-print" data-note-print>Latest note, '+esc(when(p0))+': '+esc(p0.note)+'</p>':''); }   /* print only: the latest note on one line (1 Dec 2026, print audit) */
+  +(p0?'<p class="note-print" data-note-print>Latest note, '+esc(when(p0))+': '+esc(hn(p0.note,{table:'check_log',col:'note',how:p0.how_recorded}))+'</p>':''); }   /* print only: the latest note on one line */
 function notesRedraw(kind,id){ if(kind==='litter'){ if(typeof showLitterCard==='function'&&document.querySelector('.litcard[data-litter="'+CSS.escape(id)+'"]')) showLitterCard(id); }
  else { var y=window.scrollY; drawDogs(); window.scrollTo(0,y); } }
 document.addEventListener('input',function(e){ var el=e.target; if(!el||!el.hasAttribute||!el.hasAttribute('data-note-text')) return; var f=el.closest('[data-note-form]'); if(f) NOTE_DRAFT[f.getAttribute('data-note-form')]=el.value; });
@@ -5929,7 +5930,7 @@ function litterCardHtml(l){
   +(pups.length?'<ul class="litpups">'+pups.map(function(d){ return '<li><a class="litdog" href="#/dogs/'+esc(d.id)+'" data-lit-pup="'+esc(d.id)+'">'+esc(shownDogName(d))+'</a>'+(d.sex?' <span class="mut">'+esc(d.sex)+'</span>':'')+' <span class="mut">'+esc(statusOf(d).label||'')+'</span></li>'; }).join('')+'</ul>'
    :'<p class="mut" data-lit-nopups>None linked yet. Use Add pup below.</p>')
   +litterAddHtml(l)+notesHtml('litter',l.id)
-  +(l.notes?'<p><b>Notes:</b> '+esc(l.notes)+'</p>':'')
+  +(hn(l.notes)?'<p><b>Notes:</b> '+esc(hn(l.notes))+'</p>':'')
   +'</section>';
 }
 /* Add pup (30 Nov 2026): the save script's owner-only subject_create with this litter as the birth litter. Choices are
@@ -6008,7 +6009,7 @@ function drawLitters(){
   return '<tr><td><a class="litopen" href="#/litters/'+esc(l.id)+'" data-lit-open="'+esc(l.id)+'"><b>'+esc(litName(l))+'</b></a>'+(g?' <span class="pill w" title="'+esc((g.days===0?'Same date as ':g.days+' days from ')+litName(g.next.id===l.id?g.prev:g.next)+'. Your rule: '+g.months+' months.')+'">too close to another litter — check</span>':'')+'</td>'
    +'<td>'+(b?esc(dmy(b)):'<span class="pill w">no date of birth</span>')+'</td>'
    +'<td>'+((pups[l.id]||0)?'<a class="litopen" href="#/litters/'+esc(l.id)+'" aria-label="'+pups[l.id]+' pups: open the litter"><b>'+pups[l.id]+'</b></a>':'<span class="mut">—</span>')+'</td>'
-   +'<td class="mut">'+esc(l.notes||'')+'</td></tr>';}).join('');
+   +'<td class="mut">'+esc(hn(l.notes))+'</td></tr>';}).join('');
  document.getElementById('lcnt').textContent=list.length+' of '+CD.litters.length;
  fchips('litters',['ld','ly','lm','lp','lk']);
 }
@@ -6064,7 +6065,7 @@ function rk(x){ return x in RK ? RK[x] : 9; }
    +'<td>'+(p.categories||'').split('; ').filter(Boolean).map(function(x){return '<span class="pill">'+esc(x)+'</span>';}).join(' ')+'</td>'
    +'<td><span class="pill '+apc+'">'+esc(quiet(p.upgrade_appetite||'?'))+'</span></td>'
    +'<td class="ct">'+contactLinks(p)+'</td>'
-   +'<td><span class="pill '+sig+'">'+esc(quiet(p.buyer_signal))+'</span><div class="mut">'+esc(p.notes)+'</div></td></tr>';}).join('');
+   +'<td><span class="pill '+sig+'">'+esc(quiet(p.buyer_signal))+'</span><div class="mut">'+esc(hn(p.notes))+'</div></td></tr>';}).join('');
  var cnt=document.getElementById('bcnt'); if(cnt) cnt.textContent=list.length+' of '+CD.prospects.length;
  fchips('buyers',['bcat','bctry','bapp','bsig','bmd','bem','bch']);
 }
@@ -6335,9 +6336,9 @@ function bandFor(subjectIds,onISO){
 function actionFor(n){
  if(n==null||isNaN(n)) return '';
  var cold=CD.tempActions.filter(function(a){return a.dir==='below' && n<a.at;});
- if(cold.length) return cold[0].action;
+ if(cold.length) return hn(cold[0].action);
  var hot=CD.tempActions.filter(function(a){return a.dir==='above' && n>a.at;});
- return hot.length?hot[0].action:'';
+ return hot.length?hn(hot[0].action):'';
 }
 function tempVerdict(val,band){
  if(val===''||val==null||!band||band.b.min===null) return '';
@@ -7789,14 +7790,14 @@ function pageWork(){
    +'<div class="scroll" tabindex="0" role="group" aria-label="Table, scroll sideways for more"><table><thead><tr><th>#</th><th>area</th><th>item</th><th>'+(g[0]==='DONE'?'evidence':'waiting on')+'</th></tr></thead><tbody>'
    +rows.map(function(r){
      var ask=g[0]==='BLOCKED'?medAsk(r):null, found=ask?medRows(ask):null;
-     var tail=g[0]==='DONE'?(r.evidence||''):g[0]==='SNOOZED'?('Back '+ukDate(r.snooze_until)):(r.owner&&!CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon())&&!CDWork.isHelper(r.owner)?'Waiting on '+r.owner:(r.blocked_on||''));   /* the note is already under the item: never twice (20 Nov 2026) */
+     var tail=g[0]==='DONE'?hn(r.evidence):g[0]==='SNOOZED'?('Back '+ukDate(r.snooze_until)):(r.owner&&!CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon())&&!CDWork.isHelper(r.owner)?'Waiting on '+r.owner:hn(r.blocked_on));   /* the note is already under the item: never twice */
      var act='';
      if(ask){
       if(!found.length) act='<br><span class="mut">No medicine recorded'+(ask.month?' in '+esc(UKMON[ask.month-1]):'')+'. Nothing to open.</span>';
       else act='<br><button type="button" class="btn" data-go="dogs/'+esc(ask.token)+'">Show the record</button>';
      }
      return '<tr id="work-'+esc(r.id)+'" data-find><td class="mut">'+esc(r.id)+'</td><td><span class="pill i">'+esc(r.area)+'</span></td>'
-      +'<td>'+esc(r.item)+(r.note?'<br><span class="mut help">'+esc(r.note)+'</span>':'')+act+(wkOn?CDWork.rowActions(r,wv):'')+'</td>'
+      +'<td>'+esc(r.item)+(hn(r.note)?'<br><span class="mut help">'+esc(hn(r.note))+'</span>':'')+act+(wkOn?CDWork.rowActions(r,wv):'')+'</td>'
       +'<td class="mut">'+esc(tail)+'</td></tr>'; }).join('')
    +'</tbody></table></div></div>';
  });
@@ -8623,7 +8624,7 @@ function ckrListHtml1(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
  if(!x.lines.length) return '<p class="mut" data-ckr-empty>No checks recorded this month. Checks are done in the staff app, or with Done today on the calendars under Needs you.</p><p><button type="button" class="cb" data-ckr-tocal>Go to the calendars</button></p>';
  return '<ul class="ctl" data-ckr-lines>'+x.lines.map(function(l){ var d=l.sid&&(CD._byId||{})[l.sid];
   return '<li data-ckr-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time?' '+esc(l.time):l.part?' '+esc(l.part):'')+'</b> '+c(l,'check')+' \u2014 '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-ckr-dog>'+c(l,'subject')+'</a>':c(l,'subject'))
-   +': '+c(l,'result')+(l.note?' <span class="mut">'+esc(l.note)+'</span>':'')+(l.by?' <span class="mut">by '+esc(l.by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
+   +': '+c(l,'result')+(hn(l.note)?' <span class="mut">'+esc(hn(l.note))+'</span>':'')+(l.by?' <span class="mut">by '+esc(l.by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
 /* Days a daily check was owed with no record print in the register as "Not done: no record", after the records (OVERSEER 13
    default, 2 Dec 2026, until the owner answers). To stop listing them, set this to false. The days come from the year pack's grids. */
 var CKR_LIST_MISSED=true;
@@ -8692,7 +8693,7 @@ var CRED_ORDER={ok:0,soon:1,none:2,late:3,missing:3};   /* best to worst */
 var COMP_ADD={
  inspection:{file:'BLD-inspection.csv',word:'inspections',proof:{title:'Add report',hint:'A photo or PDF of the inspection report, or skip.',name:'inspection-report.jpg'},
   check:function(f){ if(!f.inspection_date) return 'Choose the inspection date.'; if(f.kind==='external'&&!f.authority) return 'Say who inspected, e.g. the council.'; if(f.kind!=='internal') delete f.visibility; return ''; }},
- finding:{file:'BLD-finding.csv',word:'findings',noSource:true,proof:{title:'Add proof',hint:'A photo or PDF of what was found or put right, or skip.',name:'finding.jpg'},
+ finding:{file:'BLD-finding.csv',word:'findings',proof:{title:'Add proof',hint:'A photo or PDF of what was found or put right, or skip.',name:'finding.jpg'},
   check:function(f){ if(!f.inspection_id) return 'Choose the inspection it came from.'; if(!f.raised_on) return 'Choose the date it was raised.'; if(!f.wording_as_given) return 'Type the finding as the inspector wrote it.';
    if(f.due_on&&f.due_on<f.raised_on) return 'The due date cannot be before it was raised.'; return ''; }},
  credential:{file:'BLD-credential.csv',word:'requirements',
@@ -8759,7 +8760,6 @@ async function compAddSave(k,btn){
  var box=btn.closest('[data-add]'), cfg=COMP_ADD[k], msg=box.querySelector('[data-comp-msg]'), f={};
  Array.prototype.forEach.call(box.querySelectorAll('[name]'),function(el){ var v=String(el.value||'').trim(); if(v) f[el.name]=v; });
  var bad=cfg.check(f); if(bad){ msg.textContent=bad; return; }
- if(!cfg.noSource) f.source='App, Compliance';   /* finding has no source column: the script refuses a field it does not take */
  btn.disabled=true; msg.textContent=SAVING_MSG;
  var r=await sinkPost(k,f); btn.disabled=false;
  if(r&&r.ok===false&&r.code==='TABLE_OFF'){ msg.textContent='Not switched on yet. Saving '+cfg.word+' is turned on in the save script.'; return; }
@@ -9015,7 +9015,7 @@ function bbSetRule(key,value,from,source){
  return sinkPost('breeding_rule',{rule_key:key,value:value,effective_from:from,source:source}).then(function(j){
   var r=bbSaved(j); (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:r.id,rule_key:key,value:value,effective_from:from,source:source,to_date:''}); }); }
 function bbEnrol(sid,scheme,from){
- return sinkAct('link_add',{from_table:'subject',from_id:sid,role:'enrolled_in',to_table:'score_scheme',to_id:scheme,from_date:from,source:'App, Enrol'}).then(function(j){
+ return sinkAct('link_add',{from_table:'subject',from_id:sid,role:'enrolled_in',to_table:'score_scheme',to_id:scheme,from_date:from,source:''}).then(function(j){
   var r=bbSaved(j); (T['BLD-links.csv']=T['BLD-links.csv']||[]).push({id:r.id,from_table:'subject',from_id:sid,role:'enrolled_in',to_table:'score_scheme',to_id:scheme,from_date:from,to_date:''}); }); }
 function bbUnenrol(e,reason,to){
  var end=function(id){ return sinkAct('link_end',{id:id,to_date:to,reason:reason}).then(function(j){

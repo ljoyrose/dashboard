@@ -18,6 +18,7 @@
   else root.CDItems = factory();
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  function hn(t, o) { return typeof BLDShowNote !== 'undefined' ? BLDShowNote.human(t, o) : String(t == null ? '' : t); }   // what a person typed (staff/lib/show-note.js)
 
   var FILES = ['BLD-items.csv', 'BLD-item_kinds.csv', 'BLD-links.csv', 'BLD-check_field.csv', 'BLD-check_value.csv',
     'BLD-readings.csv', 'BLD-reading_kinds.csv', 'BLD-reading_limits.csv', 'BLD-files.csv'];
@@ -441,7 +442,7 @@
       return '<div class="dcs-row"><span class="mut">' + e(v.dmy(r.on)) + '</span><b>' + e(r.type.label) + '</b>' + (r.outcome === 'ok' ? '<span class="pill itm-g">Pass</span>' : r.outcome === 'concern' ? '<span class="pill no">Fail</span>' : '<span class="pill">' + e(r.outcome) + '</span>')
         + r.values.map(function (val) { return '<span class="mut">' + e(val.label) + ' ' + e(val.value) + (val.unit ? ' ' + e(val.unit) : '') + (val.inr === false ? ' <b class="itm-lim no">outside</b>' : '') + '</span>'; }).join('')
         + (S.retry[r.id] ? '<b class="itm-lim no">Values not all saved</b><button type="button" class="btn" data-itm-retry="' + e(r.id) + '">Retry</button>' : '')
-        + (r.note ? '<span class="mut">' + e(r.note) + '</span>' : '') + r.files.map(function (f) { return '<a href="' + e(f.href) + '" target="_blank" rel="noopener">' + e(f.label) + '</a>'; }).join('') + '</div>';
+        + (hn(r.note) ? '<span class="mut">' + e(hn(r.note)) + '</span>' : '') + r.files.map(function (f) { return '<a href="' + e(f.href) + '" target="_blank" rel="noopener">' + e(f.label) + '</a>'; }).join('') + '</div>';
     }).join('') : '<p class="mut">No records.</p>');
     return h + '</section>';
   }
@@ -795,7 +796,7 @@
         var ls = x.s.lines.length ? x.s.lines : [null];
         return ls.map(function (l, i) {
           var rec = l ? records(v.T, x.it.id, x.it.kind_key).filter(function (r) { return r.type.type_key === l.key; })[0] : null;
-          return '<tr>' + (i ? '<td></td><td></td><td></td><td></td><td></td><td></td>' : '<td>' + e(x.it.item_no) + '</td><td>' + photoCell(v, x.it) + '</td><td>' + e(x.it.name) + (x.it.size ? ' ' + e(x.it.size) : '') + '</td><td>' + e(x.kind) + '</td><td>' + e(x.place || x.it.note || '') + '</td><td>' + e(x.it.expires_on ? v.dmy(x.it.expires_on) : '') + '</td>')
+          return '<tr>' + (i ? '<td></td><td></td><td></td><td></td><td></td><td></td>' : '<td>' + e(x.it.item_no) + '</td><td>' + photoCell(v, x.it) + '</td><td>' + e(x.it.name) + (x.it.size ? ' ' + e(x.it.size) : '') + '</td><td>' + e(x.kind) + '</td><td>' + e(x.place || hn(x.it.note)) + '</td><td>' + e(x.it.expires_on ? v.dmy(x.it.expires_on) : '') + '</td>')
             + '<td>' + e(l ? l.label : '') + '</td><td>' + e(l && l.last ? v.dmy(l.last) : '') + '</td><td>' + e(l && l.next ? v.dmy(l.next) : '') + '</td><td>' + e(x.archived ? 'Archived' : WORD[l ? l.st : x.s.st]) + '</td>'
             + '<td>' + e(rec ? rec.values.map(function (val) { return val.label + ' ' + val.value + (val.unit ? ' ' + val.unit : '') + (val.inr === false ? ' (outside)' : ''); }).join(', ') : '') + '</td><td>' + (rec ? rec.files.map(function (f) { return '<a href="' + e(f.href) + '">' + e(f.label) + '</a>'; }).join(' ') : '') + '</td></tr>';
         }).join('');
@@ -894,7 +895,7 @@ function compInspectionsHtml(iso){ var on=hasTable('BLD-inspection.csv');
  var rows=(T['BLD-inspection.csv']||[]).filter(function(r){ var d=isoDay(r.inspection_date); return d&&d<=iso; }).sort(function(a,b){ return a.inspection_date<b.inspection_date?1:-1; });
  var nf=function(id){ return findingsNow().filter(function(f){ return f.inspection_id===id&&isoDay(f.raised_on)<=iso; }).length; };
  var li=function(r,priv){ var n=nf(r.id); return '<li data-insp="'+esc(r.id)+'"><b>'+esc(r.authority||(priv?'Self-check':'Inspection'))+'</b> <span class="dpill">'+esc(dmyShort(r.inspection_date))+'</span>'
-  +(priv?' <span class="pill">Private</span>':'')+'<br><span class="mut">'+(r.outcome_summary?esc(r.outcome_summary)+' · ':'')+n+' finding'+(n===1?'':'s')+'</span></li>'; };
+  +(priv?' <span class="pill">Private</span>':'')+'<br><span class="mut">'+(hn(r.outcome_summary)?esc(hn(r.outcome_summary))+' · ':'')+n+' finding'+(n===1?'':'s')+'</span></li>'; };
  var ext=rows.filter(function(r){ return String(r.kind||'').toLowerCase()!=='internal'; }), int=rows.filter(function(r){ return String(r.kind||'').toLowerCase()==='internal'; });
  return compFold('compInspections','inspections','Inspections',!on?'<p class="mut" id="inspOff">Not set up yet. Inspections will show here once their list exists.</p>'
   :'<h4>External</h4>'+(ext.length?'<ul class="ctl" id="inspExt">'+ext.map(function(r){ return li(r,false); }).join('')+'</ul>':'<p class="mut">None yet.</p>')
@@ -915,8 +916,8 @@ function compFindings(iso){
  var by={}; all.forEach(function(f){ var k=f.outcome_id||('f:'+f.id); (by[k]=by[k]||[]).push(isoDay(f.raised_on)); });
  Object.keys(by).forEach(function(k){ by[k].sort(); });
  var open=all.filter(function(f){ var c=isoDay(f.closed_on); return !c||c>iso; }).map(function(f){ var k=f.outcome_id||('f:'+f.id), due=isoDay(f.due_on);
-  return {id:f.id,label:oc[f.outcome_id]||f.wording_as_given||'Finding',words:f.wording_as_given||'',by:f.authority||'',raised:isoDay(f.raised_on),
-   level:f.finding_kind||'',done:f.action_agreed||f.tenant_response||'',due:due,late:!!due&&due<iso,times:by[k].length,trail:by[k]}; });
+  return {id:f.id,label:oc[f.outcome_id]||hn(f.wording_as_given)||'Finding',words:hn(f.wording_as_given),by:f.authority||'',raised:isoDay(f.raised_on),
+   level:f.finding_kind||'',done:hn(f.action_agreed)||hn(f.tenant_response),due:due,late:!!due&&due<iso,times:by[k].length,trail:by[k]}; });
  open.sort(function(a,b){ return (a.late-b.late)||(a.times-b.times)||(a.raised<b.raised?-1:1); });   /* best to worst */
  return {open:open,closed:all.length-open.length,on:(T['BLD-finding.csv']||[]).length>0};
 }

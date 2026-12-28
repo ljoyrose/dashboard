@@ -54,7 +54,12 @@
   /* the first date column a row has, of those named by | */
   function dateOf(r, cols) { var c = String(cols || '').split('|').filter(function (k) { return r[k]; })[0]; return c ? r[c] : ''; }
   function isDateCol(c) { return /(^dob$|_on$|_date$|_until$|_at$)/.test(c); }
-  function show(c, v) { return isDateCol(c) ? day(v) : String(v === undefined || v === null ? '' : v); }
+  /* free text: what a person typed only; a script's wording, provenance or ids stay off the page (staff/lib/show-note.js) */
+  var FREE = /^(reason|end_reason|change_reason|outcome_reason|source|source_text|mitigation_note|classification_note|description|details|why|wording_as_given|what_happened|vet_instruction)$/;
+  function show(c, v) {
+    if (FREE.test(c)) return typeof BLDShowNote !== 'undefined' ? BLDShowNote.human(v) : String(v == null ? '' : v);
+    return isDateCol(c) ? day(v) : String(v === undefined || v === null ? '' : v);
+  }
   function time(v) { var m = /[T ](\d{2}:\d{2})/.exec(String(v || '')); return m ? m[1] : ''; }
 
   /** Room and site records: [{title, days:[{day, rows:[[{label,value}]]}]}]. Pure, for tests. */

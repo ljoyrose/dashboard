@@ -15,6 +15,7 @@
  */
 (function () {
   'use strict';
+  function hn(t, o) { return typeof BLDShowNote !== 'undefined' ? BLDShowNote.human(t, o) : String(t == null ? '' : t); }   // what a person typed (staff/lib/show-note.js)
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var READ = { in: 1, out: 1, nolimit: 1, eout: 1, swap: 1, warm: 1, nospot: 1 };
 
@@ -144,7 +145,7 @@
     if (md.outside.length) {
       h += '<div class="rp-out"><b>Outside the limit, and what was done</b><ul>' + md.outside.map(function (o) {
         return '<li>' + e(+o.iso.slice(8) + ' ' + MON[m].slice(0, 3)) + ' · ' + e(o.room) + ' · ' + o.slot + ' ' + e((o.lo || '–') + '–' + (o.hi || '–'))
-          + (o.why ? ' (' + e(o.why) + ')' : '') + ' · ' + (o.note ? e(o.note) : '<i>nothing recorded</i>') + (o.by ? ' · by ' + e(o.by) : '') + '</li>';
+          + (o.why ? ' (' + e(o.why) + ')' : '') + ' · ' + (hn(o.note) ? e(hn(o.note)) : '<i>nothing recorded</i>') + (o.by ? ' · by ' + e(o.by) : '') + '</li>';
       }).join('') + '</ul></div>';
     }
     return h + foot() + '</section>';
