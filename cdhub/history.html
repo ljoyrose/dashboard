@@ -19,6 +19,8 @@
 <script src="staff/lib/occupancy.js"></script>
 <script src="staff/lib/area-link.js"></script>
 <script src="staff/lib/temp-judge.js"></script>
+<script src="staff/lib/plain.js"></script>
+<script src="staff/lib/show-note.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 (function(){var o={};try{o=JSON.parse(localStorage.getItem('dash-look')||'{}')||{};}catch(e){o={};}
@@ -514,7 +516,7 @@ async function loadAreaData(){
         if(!AREA_DAYS[date])AREA_DAYS[date]={};
         var u=unitFor(r.area_id,r.thermometer_id);
         if(!AREA_DAYS[date][u])AREA_DAYS[date][u]={};
-        var v={min:r.min_c,max:r.max_c,spot:r.spot_c,note:r.mitigation_note||'',empty:String(r.room_empty||'').toLowerCase()==='yes',from:r.linked_from?[r.linked_from]:[],by:String(r.taken_by||'').trim(),photo:EVID[r.id]||(r._was||[]).map(function(id){ return EVID[id]; }).filter(Boolean)[0]||'',rid:[r.id].concat(r._was||[]).filter(function(id){ return EVID[id]; })[0]||''};   /* rid: the reading the photo is kept with */   /* by: who took it, for the print; photo: the kept spot-check photo */
+        var v={min:r.min_c,max:r.max_c,spot:r.spot_c,note:window.BLDShowNote?BLDShowNote.human(r.mitigation_note):'',empty:String(r.room_empty||'').toLowerCase()==='yes',from:r.linked_from?[r.linked_from]:[],by:String(r.taken_by||'').trim(),photo:EVID[r.id]||(r._was||[]).map(function(id){ return EVID[id]; }).filter(Boolean)[0]||'',rid:[r.id].concat(r._was||[]).filter(function(id){ return EVID[id]; })[0]||''};   /* rid: the reading the photo is kept with */   /* by: who took it, for the print; photo: the kept spot-check photo */
         var was=AREA_DAYS[date][u][slot];
         /* A merged room: two old rooms' readings in one slot. Never averaged: the lowest MIN and highest MAX, so a breach stays visible. */
         /* A reading taken in the room itself wins over linked copies (same rule as Compliance, SOPS 12 Nov). */
@@ -861,7 +863,7 @@ function slotText(label,s){
 function indoorCell(s,label){
   var h=slotText('',s).replace(/^((?:<span[^>]*>)?) /,'$1');
   if(h&&s.photo) h+=evThumb(label,s.photo);
-  if((s.k==='out'||s.k==='warm')&&s.note) h+='<span class="note'+(s.k==='out'?' warn':'')+'">What was done: '+esc(s.note)+'</span>';
+  if((s.k==='out'||s.k==='warm')&&s.note) h+='<span class="note'+(s.k==='out'?' warn':'')+'">What was done: '+esc(window.BLDShowNote?BLDShowNote.human(s.note):'')+'</span>';
   return h||'<span style="color:var(--muted)">\u2013</span>';
 }
 function indoorRow(x){

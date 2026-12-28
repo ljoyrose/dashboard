@@ -227,6 +227,11 @@
     var body = goals.length ? goals.join(' ') + (text ? ' | ' + text : '') : text;
     return reaction ? (body ? body + ' | reaction: ' + reaction : 'reaction: ' + reaction) : body;
   }
+  /* the packs show what a person typed; a script's text stays in the record and the CSV (staff/lib/show-note.js) */
+  function shownNote(p, log) {
+    if (typeof BLDShowNote !== 'undefined') p.text = BLDShowNote.human(p.text, { table: 'check_log', col: 'note', how: log && log.how_recorded });
+    return p;
+  }
   function parseNote(note) {
     var raw = str(note), s = raw, reaction = '';
     var rm = / \| reaction: (confident|neutral|cautious|worried)$/i.exec(s);
@@ -879,7 +884,7 @@
     var mine = litterLogs(ctx.logs, ctx.types, litter.id, (pups || []).map(function (p) { return p.id; }), gap.born, ctx.today);
     var daily = [], exercise = [], toys = [], activities = [];
     mine.forEach(function (row) {
-      var rec = { day: row.day, age: row.day && gap.born ? ageOn(gap.born, row.day) : null, who: str(row.log.taken_by), note: parseNote(row.log.note), item: activityName(row.log), key: row.key, id: row.log.id, puppy: row.log.subject_id || '' };
+      var rec = { day: row.day, age: row.day && gap.born ? ageOn(gap.born, row.day) : null, who: str(row.log.taken_by), note: shownNote(parseNote(row.log.note), row.log), item: activityName(row.log), key: row.key, id: row.log.id, puppy: row.log.subject_id || '' };
       if (isActivity(row.log)) activities.push(rec);
       else if (row.key === 'socialisation') daily.push(rec);
       else if (exerciseKeys(row.key)) exercise.push(rec);
