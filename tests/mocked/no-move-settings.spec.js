@@ -1,5 +1,3 @@
-// No-move: a job setting saved in Settings leaves its Save button and everything above or beside it in place, while
-// saving, once saved and once refused. Invented rows; pretend save script.
 const { test: base, expect } = require('../support/test');
 const { buildWorld, IDS } = require('../support/world');
 const { tabClick } = require('../support/tabs');
@@ -42,10 +40,10 @@ for (const outcome of ['saved', 'refused']) {
     expect(await markAbove(page, save, '#adm-checks')).toBeGreaterThan(3);
     await save.click();
     await page.waitForTimeout(300);
-    expect(await movedSince(page)).toEqual([]);   // while saving
+    expect(await movedSince(page)).toEqual([]);
     release();
     await expect(box.locator('[data-ck-msg]')).not.toHaveText(/^(\s*|Saving.*)$/);
     await page.waitForTimeout(300);
-    expect(await movedSince(page)).toEqual([]);   // once answered
+    expect(await movedSince(page)).toEqual([]);
   });
 }

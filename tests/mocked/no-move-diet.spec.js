@@ -1,5 +1,3 @@
-// No-move: saving a diet on the dog card leaves the Save button and everything above or beside it in place, once saved
-// and once refused, for a dog with a diet and one without. Invented rows; pretend save script; clock fixed.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
 const { markAbove, movedSince } = require('../support/no-move');
@@ -35,10 +33,10 @@ for (const start of ['with a diet', 'with no diet']) for (const outcome of ['sav
     expect(await markAbove(page, save, '#rows article.dc')).toBeGreaterThan(5);
     await save.click();
     await page.waitForTimeout(300);
-    expect(await movedSince(page)).toEqual([]);   // while saving
+    expect(await movedSince(page)).toEqual([]);
     release();
     await expect(card.locator('form.diet-form [data-diet-msg]')).not.toHaveText(/^\s*$/);
     await page.waitForTimeout(300);
-    expect(await movedSince(page)).toEqual([]);   // once answered
+    expect(await movedSince(page)).toEqual([]);
   });
 }

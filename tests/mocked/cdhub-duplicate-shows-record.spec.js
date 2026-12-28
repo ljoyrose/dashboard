@@ -27,7 +27,7 @@ async function typeReading(page, area) {
 }
 const msg = (page, area) => page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`).first();
 const toast = (page) => page.locator('#house-toast .ht-t');
-async function refused(page, area, text) {   // the refusal is said in the house toast, marked bad; the line never claims saved
+async function refused(page, area, text) {
   await expect(toast(page)).toContainText(text);
   await expect(page.locator('#house-toast')).toHaveClass(/\bbad\b/);
   await expect(msg(page, area).locator('[data-saved="good"]')).toHaveCount(0);
@@ -59,9 +59,9 @@ test('a kept reading answered later with other recorded numbers says Not saved o
   await expect(toast(page)).toContainText('Not sent yet');
   await page.evaluate(() => hubFlush());
   await expect.poll(() => sent.length).toBe(2);
-  await expect(toast(page)).toContainText('Not saved: already recorded as 9.0\u201319.5');   // the later answer: words in the toast
+  await expect(toast(page)).toContainText('Not saved: already recorded as 9.0\u201319.5');
   await expect(page.locator('#house-toast')).toHaveClass(/bad/);
-  await expect(msg(page, area).locator('[data-saved]')).toHaveCount(0);   // the slot drops Kept
+  await expect(msg(page, area).locator('[data-saved]')).toHaveCount(0);
 });
 
 test('a reading shown as Room empty by a rule is never taken as the same numbers or other numbers @regression', async ({ page, guard }) => {

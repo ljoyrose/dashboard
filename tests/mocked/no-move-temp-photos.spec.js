@@ -1,5 +1,3 @@
-// No-move: on Temperature photos, Approve leaves the button and every card and control above or beside it in place,
-// while saving, once saved and once refused. Invented rows only; pretend save script and Drive.
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
 const { markAbove, movedSince } = require('../support/no-move');
@@ -44,13 +42,11 @@ async function setUp(page, guard, o) {
     const bad = o.fail(b);
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bad ? { ok: false, code: 'NOT_SAVED', message: 'Pretend refusal' } : { ok: true, result: { status: 'saved', id: 'lnk-new-' + sent.length, at: '2026-11-29T20:00:00Z' } }) });
   });
-  // the photos load as real images, so the screen knows each was seen (All the rest look right needs that)
   await page.route(/\/drive\/v3\/files\/DRIVEthermoPhoto\d\?[^#]*alt=media/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
   await HUBS.cdhub.open(page, guard);
-  await page.evaluate(() => go('compliance/compPhotos'));                          // its tab (Records), its fold open
+  await page.evaluate(() => go('compliance/compPhotos'));
   const box = page.locator('#compPhotos');
   await expect(box).toBeVisible();
-  // signed out after Compliance has read its tables (a read with no sign-in fails), then drawn again without it
   if (o.signedOut) await page.evaluate(() => { window.TOKEN = ''; prRedraw(); });
   if (o.round) await page.evaluate((r) => { BLDTempPhotos.show(r[0], r[1]); prRedraw(); }, o.round);
   return { sent, box, release: () => release() };
@@ -68,18 +64,18 @@ for (const outcome of ['saved', 'refused']) {
       moreLinks: ['l5,t,area_reading,rdg-3,files,fil-3,evidence,,,2026-11-29,,Round,Sample Staff A,2026-11-29T09:06:00Z,', 'l6,t,area_reading,rdg-4,files,fil-4,evidence,,,2026-11-29,,Round,Sample Staff A,2026-11-29T09:08:00Z,'],
       fail: outcome === 'refused' ? () => true : null,
     });
-    const k = await card(box, 'rdg-1|fil-1').getAttribute('data-tp-key');   // a card with a flagged card above it
+    const k = await card(box, 'rdg-1|fil-1').getAttribute('data-tp-key');
     expect((await box.locator('[data-tp-key]').first().getAttribute('data-tp-key')) === k).toBe(false);
     const one = box.locator('[data-tp-key="' + k + '"]');
     const btn = one.locator('[data-pr-check]');
     expect(await markAbove(page, btn, '#compPhotos')).toBeGreaterThan(5);
     await btn.click();
     await page.waitForTimeout(300);
-    expect(await movedSince(page)).toEqual([]);   // while saving
+    expect(await movedSince(page)).toEqual([]);
     release();
     if (outcome === 'saved') await expect(box.locator('[data-tp-key="' + k + '"]')).toHaveAttribute('data-pr-state', 'checked');
     else await expect(box.locator('[data-tp-key="' + k + '"] [data-pr-msg]')).not.toHaveText(/^(\s*|Saving.*)$/);
     await page.waitForTimeout(300);
-    expect(await movedSince(page)).toEqual([]);   // once answered
+    expect(await movedSince(page)).toEqual([]);
   });
 }

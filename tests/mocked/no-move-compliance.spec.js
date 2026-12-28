@@ -1,5 +1,3 @@
-// No-move: an add form on Compliance leaves its Save button and everything above or beside it in place, while saving,
-// once saved and once refused. Invented rows; pretend save script.
 const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { markAbove, movedSince } = require('../support/no-move');
@@ -41,10 +39,10 @@ for (const c of CASES) for (const outcome of ['saved', 'refused']) {
     expect(await markAbove(page, save, '#' + c.fold)).toBeGreaterThan(3);
     await save.click();
     await page.waitForTimeout(300);
-    expect(await movedSince(page)).toEqual([]);   // while saving
+    expect(await movedSince(page)).toEqual([]);
     release();
     await expect(page.locator(c.msg || 'details[data-add="' + c.k + '"] [data-comp-msg]')).not.toHaveText(/^(\s*|Saving.*)$/);
     await page.waitForTimeout(300);
-    expect(await movedSince(page)).toEqual([]);   // once answered
+    expect(await movedSince(page)).toEqual([]);
   });
 }

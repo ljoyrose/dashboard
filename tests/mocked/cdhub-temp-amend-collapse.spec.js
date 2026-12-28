@@ -118,7 +118,6 @@ for (const width of [780, 1000, 1440]) {
     expect(p.x, 'photo after Amend, not before it').toBeGreaterThanOrEqual(a.x + a.width);
     expect(line - (p.x + p.width), 'not at the far edge').toBeGreaterThan(8);
     expect(Math.abs(p.y - a.y), 'Amend and the photo button share one baseline').toBeLessThanOrEqual(2);
-    // nothing in the row moves when a reading saves: the am slot of the same row, before and after its save
     const cells = ['.tmin', '.tmax', '.tamend', '.tphoto'].map((c) => page.locator(`${c}[data-area="${area}"][data-slot="am"]`));
     const boxes = async () => Promise.all(cells.map((c) => c.boundingBox()));
     const before = await boxes();

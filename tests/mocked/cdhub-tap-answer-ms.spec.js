@@ -42,7 +42,7 @@ test('the save card shows the last answers in seconds, and nothing when there ar
   await open(page, guard);
   await page.evaluate(() => go('round'));
   const line = page.locator('#sinkcard [data-tap-ms]');
-  await expect(line).toHaveText('');   // no saves yet: the line is there, blank, so the first save moves nothing
+  await expect(line).toHaveText('');
   await expect(line).toBeVisible();
   await page.evaluate(() => { localStorage.setItem('cdhub.tapms', JSON.stringify([2140, 3410])); go('dogs'); go('round'); });
   await expect(line).toHaveText('Last saves, sent to answered: 3.4 s \u00b7 2.1 s');

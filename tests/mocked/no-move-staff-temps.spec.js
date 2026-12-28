@@ -1,4 +1,3 @@
-// No-move: on the staff Temps form, Save and everything above it keep their place while the save runs and when it answers.
 const { test, expect } = require('../support/test');
 const { markAbove, movedSince } = require('../support/no-move');
 

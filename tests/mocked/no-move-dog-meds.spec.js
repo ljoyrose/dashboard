@@ -1,5 +1,3 @@
-// No-move: adding a medicine on the dog card leaves the Save button and everything above or beside it in place, once
-// saved and once refused. Invented rows; pretend Drive and save script.
 const { test, expect } = require('../support/test');
 const { HUBS } = require('../support/hubs');
 const { SINK } = require('../support/dog-photo-world');

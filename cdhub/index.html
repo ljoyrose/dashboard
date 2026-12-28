@@ -502,7 +502,6 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 /* A line that also carries the Health check icon gives the chip a smaller start, so all three buttons still fit beside it on a phone. */
 @media screen{.drow:has(>.herebtns .hcib)>.dchip:first-child{flex-basis:6em}}
 @media screen{.drow:has(>.herebtns [data-dmenu])>.dchip:first-child{flex-basis:6em}}@media screen and (max-width:480px){.herebtns .cb{padding:0 6px!important}.herebtns .hcib{min-width:44px!important}.herebtns button{position:relative}.herebtns button[aria-pressed="true"]{font-weight:400}.herebtns button[aria-pressed="true"]::before{position:absolute;top:1px;left:3px;font-size:.7em;line-height:1}}
-/* ⋯: the dog's menu on the line under it. Room actions: one row with a faint rule above. */
 .drow>.dmenu:not([hidden]){display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.drow>[data-collect-slot]:empty{display:none}
 .rroom{border-top:1px dotted var(--line);padding-top:12px}.col-form{text-align:left}.col-form>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}.col-form [data-collected-q]{flex:1 1 100%}.col-form [data-collected-msg]:empty{display:none}
 .dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}.dedit-form h4+.dcs-row{display:grid;align-items:start}@media(min-width:768px){.dedit-form h4+.dcs-row{grid-template-columns:1fr 1fr}}
@@ -576,7 +575,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
    sat before "pm", am and pm started at different places). Each slot is label, min, max, status, photo: every cell has its
    own column, so am and pm line up and a missing photo button moves nothing. Screen only: print keeps its own rules. */
 @media screen{
- .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) 7.5em 44px minmax(44px,max-content) minmax(0,1fr);grid-auto-flow:row dense;column-gap:8px;row-gap:8px}   /* fixed: nothing moves when the words change */
+ .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) 7.5em 44px minmax(44px,max-content) minmax(0,1fr);grid-auto-flow:row dense;column-gap:8px;row-gap:8px}
  .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
  .tmp>.tmsg{grid-column:4;min-width:0;min-height:44px;display:flex;align-items:center;white-space:nowrap;overflow:hidden}.tmp>.tamend{grid-column:5;min-height:44px;display:flex;align-items:center}.tmp>.tphoto{grid-column:6;min-width:0}.tmp>.tnote{grid-column:7;min-width:0}
  .tmp>.tnote:empty{display:none}
@@ -7339,8 +7338,6 @@ function saveHtml(text,k0){ text=String(text||''); if(!text) return '';
  if(!k) return esc(text);
  return '<span class="sv-line '+k+'" data-saved="'+k+'"><span class="sv-ic">'+(k==='good'?SV_TICK:k==='wait'?SV_CLOCK:'')+'</span><span>'+esc(text)+'</span></span>'; }
 function showSave(el,text){ if(!el) return; if(el.classList&&el.classList.contains('tmsg')){ var ok=/^Saved/.test(text||''); el.innerHTML=ok?tSavedHtml({at:new Date().toISOString()}):''; if(ok) tNoneOff(el); else if(text) tToast(text,/^Not saved/.test(text)?'bad':''); return; } el.innerHTML=saveHtml(text); }
-/* THE TEMPERATURE LINE NEVER MOVES (LY-30): the status slot holds a short state only (Empty, Saving…, a tick and the time, Kept);
-   whole sentences go to the house toast. Amend has its own place beside the photo button, empty until there is a reading. */
 var SV_PEN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4M13.5 6.5l4 4"/></svg>',
     SV_CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h1a2 2 0 0 0 2-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2"/><path d="M12 13m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>';
 function tSavedHtml(t){ return '<span class="sv-line good" data-saved="good"><span class="sv-ic">'+SV_TICK+'</span><span>'+(t.empty?'Empty':esc(clockOf(t.at)))+'</span></span>'; }
@@ -7353,8 +7350,8 @@ function isoAt(dateISO,hh){ var d=new Date(dateISO+'T'+hh+':00:00'), off=-d.getT
 /* a temps slot keeps Empty; saving sets it aside, a refused save puts it back to retry (15 Dec 2026) */
 function tGo(m,rid){var b=m&&m.querySelector('.rempty');if(m){m.textContent='Saving\u2026';m.setAttribute('data-rid',rid)}return b}
 function tDone(m,b,r){var k=r.ok&&r.result&&/^(saved|queued)$/.test(r.result.status),w=sinkMsg(r);if(m){if(k){m.innerHTML=tSavedHtml({at:r.result.at||new Date().toISOString()});tNoneOff(m);}else if(r.kept)m.innerHTML=tKeptHtml();else m.textContent=''}if(!k)tToast(w,r.kept?'':'bad');if(b&&!k&&!r.kept&&r.code!=='DUPLICATE'&&m)m.prepend(b);return k}
-function tLine(m,s){tToast(s)}   /* a sentence about the saved reading: the toast; the slot keeps its tick and time */
-function tSay(m,s){if(!m)return;tToast(s,/^(Min|Max):|lower than|wrong way/i.test(s)?'bad':'')}   /* hints and refusals: the toast; the slot (Empty) stays */
+function tLine(m,s){tToast(s)}
+function tSay(m,s){if(!m)return;tToast(s,/^(Min|Max):|lower than|wrong way/i.test(s)?'bad':'')}
 function d1(v){ v=String(v==null?'':v).replace(',','.'); return v===''||isNaN(+v)?v:(+v).toFixed(1); }   /* a stored 11 shows as 11.0, so Amend passes the 1 dp rule */
 function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) return {ok:true,val:''};   /* "25,3" = 25.3 (OV11 15 Nov 2026) */
  if(!/^-?\d+(\.\d+)?$/.test(v)) return {ok:false,nan:true};

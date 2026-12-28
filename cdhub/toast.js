@@ -1,12 +1,3 @@
-/*!
- * HouseToast - the one passing message for every page: Saved, Not saved, Undo.
- * Fixed above the bottom tab bar, over the page, so nothing on the page moves when it shows or goes.
- * One at a time: a new message takes the place of the last. aria-live polite (assertive for a refusal).
- *   HouseToast.show('Saved 6:42 PM')                                  // good, gone after 4 s
- *   HouseToast.show('Not saved: no signal', { kind: 'bad' })           // stays 8 s
- *   HouseToast.show('Removed Clean.', { undo: fn })                    // Undo for 10 s
- * Browser: window.HouseToast. Node (tests): module.exports.
- */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(root);
   else root.HouseToast = factory(root);
@@ -31,7 +22,6 @@
     return el;
   }
   function hide() { if (timer) { clearTimeout(timer); timer = 0; } if (el) el.hidden = true; }
-  /** o: { kind: 'good'|'bad'|'wait', undo: function, undoLabel: 'Undo', ms } */
   function show(text, o) {
     o = o || {}; text = String(text || '').trim();
     if (!make()) return; if (!text) { hide(); return; }

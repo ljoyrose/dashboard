@@ -1,5 +1,3 @@
-// No-move: on The round, Present or Away on a dog row leaves the row and everything above or beside it in place, while
-// saving and once saved. Invented dogs; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
 const { markAbove, movedSince } = require('../support/no-move');

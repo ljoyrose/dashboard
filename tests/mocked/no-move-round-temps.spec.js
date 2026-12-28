@@ -1,5 +1,3 @@
-// No-move: on The round, a temperature save leaves the boxes and everything above or beside them in place, while saving
-// and once saved. Invented rooms; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
 const { markAbove, movedSince } = require('../support/no-move');
