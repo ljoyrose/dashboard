@@ -1,5 +1,3 @@
-// Several photos chosen at once become one PDF (one page each) that fits the file size cap; a PDF over the cap says so plainly.
-// Pretend save only: no hub, no Drive.
 const { test, expect } = require('../support/test');
 const path = require('path');
 const LIB = path.join(__dirname, '..', '..', 'cdhub', 'staff', 'lib', 'evidence-photo.js');
@@ -41,7 +39,6 @@ test('choosing several photos keeps one PDF file; a PDF over the cap is refused 
   expect(sent[0].mime).toBe('application/pdf');
   expect(sent[0].name).toMatch(/\.pdf$/);
   expect(sent[0].head).toBe('%PDF-');
-  // a PDF over the cap: refused, the words give its size, the limit and the way round
   await page.evaluate(() => { document.body.innerHTML = ''; const host = document.createElement('div'); document.body.appendChild(host);
     BLDEvidencePhoto.offer(host, { title: 'Add file', types: ['image/jpeg', 'application/pdf'], maxBytes: 1000000, fromTable: 't', fromIds: [], day: '2026-12-22', send: { fileAdd: () => Promise.resolve({ ok: true, id: 'x' }), linkAdd: () => Promise.resolve({ ok: true }) } }); });
   await page.locator('input[type=file]').setInputFiles({ name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(2500000, 1) });

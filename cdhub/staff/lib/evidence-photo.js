@@ -91,7 +91,6 @@
   }
   function setMsg(el, text, kind) { el.className = 'msg ' + (kind || ''); el.textContent = text || ''; }
 
-  /** Draw a video frame or image onto a canvas no bigger than `side`, return {b64, w, h} (JPEG, no data: prefix). */
   function jpegAt(src, w, hgt, side, quality) {
     var s = Math.min(1, side / Math.max(w, hgt)), c = document.createElement('canvas');
     c.width = Math.round(w * s); c.height = Math.round(hgt * s);
@@ -103,11 +102,9 @@
   /** Draw a video frame or image onto a canvas no bigger than MAX_SIDE, return base64 JPEG (no data: prefix). */
   function toJpeg(src, w, hgt) { return jpegAt(src, w, hgt, MAX_SIDE, QUALITY).b64; }
 
-  /* Several pictures as ONE PDF (one page each), built here with no library: each page is a JPEG kept as it is. */
   function ascii(str) { var u = new Uint8Array(str.length), i; for (i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 255; return u; }
   function fromB64(b64) { var bin = atob(b64), u = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
   function toB64(u) { var out = '', i, CH = 0x8000; for (i = 0; i < u.length; i += CH) out += String.fromCharCode.apply(null, u.subarray(i, i + CH)); return btoa(out); }
-  /** pages: [{b64, w, h}] (JPEG pictures) -> Uint8Array of a PDF with one page per picture. */
   function jpegsToPdf(pages) {
     var parts = [], len = 0, offs = [];
     function add(x) { var u = typeof x === 'string' ? ascii(x) : x; parts.push(u); len += u.length; }
@@ -132,9 +129,7 @@
     parts.forEach(function (u) { out.set(u, at); at += u.length; });
     return out;
   }
-  /* From larger pictures to smaller ones until the whole PDF fits `limit` bytes. */
   var PAGE_STEPS = [[1600, 0.75], [1400, 0.65], [1200, 0.55], [1000, 0.5], [800, 0.45]];
-  /** imgs: [{src, w, h}] -> {b64, bytes, pages} for the first step that fits, or {tooBig: true}. */
   function pagesToPdf(imgs, limit) {
     var i, pages, u;
     for (i = 0; i < PAGE_STEPS.length; i++) {
@@ -253,7 +248,7 @@
     var accept = types ? types.concat(types.map(function (x) { return MIME_EXT[x] ? '.' + MIME_EXT[x] : ''; }).filter(Boolean)).join(',') : 'image/*,application/pdf';
     var pdfOk = !types || types.indexOf('application/pdf') >= 0;
     var file = h('input', { type: 'file', accept: accept, hidden: true });   // no capture: the phone offers its gallery and files
-    if (pdfOk) file.multiple = true;   // several pictures are joined into one PDF
+    if (pdfOk) file.multiple = true;
     var chooseBtn = h('button', { class: 'btn quiet', type: 'button', text: types && types.some(function (x) { return !/^image\/|^application\/pdf$/.test(x); }) ? 'Choose photo or file' : 'Choose photo or PDF', onclick: function () { file.click(); } });
     var skipBtn = h('button', { class: 'btn quiet', type: 'button', text: 'Skip', onclick: function () { stop(); box.remove(); } });
     var box = h('div', { class: 'card ev-photo ' + (o.cls || ''), 'data-ev-photo': '1', 'data-evidence': o.fromTable || '' }, [
@@ -289,7 +284,7 @@
        a PDF, or an iPhone HEIC this browser cannot draw, is kept as it is (Drive shows HEIC). */
     function allowed(mime) { return !types || types.indexOf(String(mime || '').toLowerCase()) >= 0; }
     function tooBig(f, b64) { return o.maxBytes ? f.size > o.maxBytes : b64.length > PDF_MAX_B64; }
-    function fitBytes() { return Math.min(o.maxBytes || Infinity, Math.floor(PDF_MAX_B64 * 3 / 4)); }   // the save script's own request cap applies as well
+    function fitBytes() { return Math.min(o.maxBytes || Infinity, Math.floor(PDF_MAX_B64 * 3 / 4)); }
     function mb(n) { return (Math.round(n / 1e5) / 10).toString(); }
     function pictureOf(f) {
       return new Promise(function (ok, no) {
@@ -299,7 +294,6 @@
         rd.readAsDataURL(f);
       });
     }
-    /* several chosen at once: pictures only, joined in the order chosen into one PDF that fits the size limit */
     function joinPages(list) {
       var okType = list.every(function (f) { return /^image\/(jpeg|png|webp|gif)$/i.test(f.type || ''); });
       if (!okType) { setMsg(msg, 'Choose one file, or several photos to join into one PDF.', 'bad'); return; }
