@@ -38,7 +38,7 @@
   /* a real day: not empty and not the epoch (a blank date read as 0) */
   function realDay(v) { var s = ymd(v); return s && s > '1970-01-01' ? s : ''; }
   var GONE_STATE = { sold: 1, collected: 1, deceased: 1 };
-  var OCCUPIED_KEY = { isolation_clean: 1, iso_clean: 1 };   // the isolation clean waits for a dog there; every other room is cleaned daily, dogs or not
+  var OCCUPIED_KEY = { isolation_clean: 1, iso_clean: 1 };   // room jobs that need a dog there that day
   var ROOM_ONLY_KEY = { daily_clean: 1, deep_clean: 1, room_disinfected: 1, full_clean: 1, room_emptied: 1 };
   var OWN_TABLE = { weight: 'weight', weighing: 'weight', weights: 'weight', weight_condition: 'weight', 'weight and condition': 'weight', medicine: 'dispense', medicines: 'dispense', meds: 'dispense', dispense: 'dispense', parasites: 'parasites', parasite: 'parasites', vaccination: 'vaccination', vaccinations: 'vaccination', vaccine: 'vaccination', microchip: 'microchip', microchips: 'microchip' };
 
