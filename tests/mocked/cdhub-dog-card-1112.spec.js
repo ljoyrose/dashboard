@@ -632,7 +632,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
       await unfold(page.locator(`button[${which}="${sid}"][data-area="${area}"]`));
       await page.locator(`button[${which}="${sid}"][data-area="${area}"]`).click();
     }
-    for (let i = 0; i < n; i++) await buttons.nth(i).click();   // end with every dog present
+    for (let i = 0; i < n; i++) { await unfold(buttons.nth(i)); await buttons.nth(i).click(); }
     await page.waitForTimeout(300);
     expect(bodies).toEqual([]);   // nothing goes per tap
     await page.evaluate(() => go('areas'));   // the round is left: the day's one row goes
@@ -641,7 +641,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(bodies[0].fields.area_id).toBeUndefined();
     expect(bodies[0].fields.dog_ids.split('|').sort()).toEqual([...new Set(sids)].sort());
     await page.evaluate(() => go('round'));   // a later round the same day
-    for (let i = 0; i < n; i++) await buttons.nth(i).click();
+    for (let i = 0; i < n; i++) { await unfold(buttons.nth(i)); await buttons.nth(i).click(); }
     await page.evaluate(() => go('areas'));
     await page.waitForTimeout(300);
     expect(bodies.length).toBe(1);
