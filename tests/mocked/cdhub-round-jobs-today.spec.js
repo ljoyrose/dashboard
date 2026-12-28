@@ -42,7 +42,7 @@ const THREE = [
 test('Round Jobs today: at the top, All done today pressed twice saves once with the Daily records confirm line; a job needing a note links to Daily records; Compliance shows the days done @regression', async ({ page, guard }) => {
   const sent = await openRound(page, guard, THREE);
   const today = londonToday();
-  await expect(card(page).locator('h3')).toHaveText('Jobs today 3 to do');
+  await expect(card(page).locator('h3')).toHaveText('Jobs today \u00b7 3 to do');
   await expect(card(page).locator('h3 [data-jobs-n]')).toHaveText('3 to do');
   await unfold(card(page));
   expect(await page.evaluate(() => document.querySelector('#main .card').id)).toBe('roundJobs');      // the first card on the Round

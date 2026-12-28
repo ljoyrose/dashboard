@@ -455,7 +455,7 @@
       + (g.needed.length ? '<h4 data-jcal-head="needed">Needed now</h4><ul class="jt-list" data-jcal-needed>' + g.needed.map(row).join('') + '</ul>' : '')
       + (g.whenNeeded.length ? '<details class="jt-when" data-jcal-when><summary>When needed (' + g.whenNeeded.length + ')</summary><ul class="jt-list">' + g.whenNeeded.map(row).join('') + '</ul></details>' : '');
     var all = canSave ? allDoneToday(v) : null;
-    var n = rows.length + other.length, h = '<section class="card" id="roundJobs" data-jobs-today><h3>Jobs today' + (n ? ' <span class="cnt wide" data-jobs-n>' + n + ' to do</span>' : '') + '</h3>';
+    var n = rows.length + other.length, h = '<section class="card" id="roundJobs" data-jobs-today><h3>Jobs today' + (n ? ' \u00b7 <span data-jobs-n>' + n + ' to do</span>' : '') + '</h3>';
     var head = more && (rows.length || other.length) ? '<h4 data-jcal-head="today">Today</h4>' : '';
     if (!rows.length) return h + '<p class="jcal-ok" data-jobs-all-done>' + TICK + ' All jobs done today</p>'
       + (canSave ? '<div data-jcal-all-box><p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>' : '') + (other.length ? head : '') + rest + '</section>';
