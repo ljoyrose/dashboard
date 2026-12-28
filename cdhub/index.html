@@ -84,7 +84,14 @@ a{color:inherit;text-underline-offset:2px}
 .ti{width:18px;height:18px;flex:none;display:inline-block;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .hbackrow{margin:12px 0 0}
 header.top{background:var(--frame);color:var(--frame-ink);position:sticky;top:0;z-index:20}
-header h1 .dot{background:var(--ljr-5)}
+header .devbtn .dot{background:var(--ljr-5)}
+header .house-ib.devbtn:not(:hover){background:transparent;border-color:transparent}
+.devpanel{position:fixed;z-index:50;top:calc(var(--hub-head-h,var(--house-head,56px)) + 4px);left:8px;right:8px;max-width:480px;max-height:calc(100vh - var(--hub-head-h,56px) - 16px);overflow:auto;margin:0;display:grid;gap:10px;box-shadow:var(--house-shadow)}
+.devpanel[hidden]{display:none}
+.devhead{display:flex;align-items:center;gap:8px}.devhead .btn{margin-left:auto}
+.devpanel #sinkcard{margin:0;box-shadow:none}
+.devpanel .btn{min-height:44px}
+.devpanel .acting{background:none;color:inherit;padding:0;margin:0}
 .live{font-size:var(--fs-small);font-weight:600;border:1px solid var(--frame-line);border-radius:var(--radius);padding:0 8px;height:24px;display:inline-flex;align-items:center;white-space:nowrap;color:var(--frame-ink)}
 .live.ok{border-color:var(--ljr-5)}.live.bad{border-color:var(--ljr-2)}
 header .btn{color:var(--frame-ink);background:transparent;border-color:var(--frame-line)}
@@ -589,6 +596,16 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
  .tmp>.tphoto .tp-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  .tmp>.tphoto .rpview{padding:0;min-width:44px;justify-content:center}
 }
+@media screen and (min-width:400px) and (max-width:719px){
+ .tmp{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px}
+ .tmp>.sl[data-slot="am"]{grid-area:1/1/2/3}.tmp>.sl[data-slot="pm"]{grid-area:1/3/2/5}
+ .tmp>.tmin[data-slot="am"]{grid-area:2/1}.tmp>.tmax[data-slot="am"]{grid-area:2/2}.tmp>.tmin[data-slot="pm"]{grid-area:2/3}.tmp>.tmax[data-slot="pm"]{grid-area:2/4}
+ .tmp>.tmsg[data-slot="am"]{grid-area:3/1/4/3}.tmp>.tmsg[data-slot="pm"]{grid-area:3/3/4/5}
+ .tmp>.tamend{min-height:44px}.tmp>.tamend[data-slot="am"]{grid-area:4/1}.tmp>.tphoto[data-slot="am"]{grid-area:4/2}.tmp>.tamend[data-slot="pm"]{grid-area:4/3}.tmp>.tphoto[data-slot="pm"]{grid-area:4/4}
+ .tmp>.tnote[data-slot="am"]{grid-area:5/1/6/3}.tmp>.tnote[data-slot="pm"]{grid-area:5/3/6/5}
+ .tmp>.tnote .tnone{font-size:0}.tmp>.tnote .tnone svg{width:16px;height:16px}
+ .tmp>.tmsg.tmsg-amend{grid-area:6/1/7/5}
+}
 @media screen{ .tmp>.tphoto .tp-s{display:inline-flex;align-items:center;gap:6px;min-height:44px}.tmp>.tphoto .tp-s>svg{width:18px;height:18px;flex:none} }
 /* AMEND HAS THE WHOLE ROW (the owner 2 Dec 2026, a folding phone: after Amend the max box was a sliver at the card edge and
    could not be typed in). The form drops under the reading, across the card: min and max side by side at full width, then
@@ -649,8 +666,8 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 /* ACTING AS SITS UNDER THE TOP BAR, THE CHIPS UNDER IT (2 Dec 2026, usability guard: the line hung out of the one-row,
    56px top bar over the chip row). It is its own line after the header (class top: print hides it with the header), sticky
    under the bar; --hub-head-h is the bar plus that line, and the chips stick there. Screen only. */
-@media screen{.hchips{top:var(--hub-head-h,var(--house-head,56px))}.acting{position:sticky;top:var(--house-head,56px);z-index:19}}
-@media screen and (max-width:544px){.acting{position:static}}   /* the header is not sticky here either */
+@media screen{.hchips{top:var(--hub-head-h,var(--house-head,56px))}}
+   /* the header is not sticky here either */
 .dc .dc-top{display:flex;gap:12px;align-items:flex-start;padding:var(--house-pad)}
 /* 17 Nov 2026: the rule above came after the phone layout and undid it, so on a phone the name column shrank to its words and
    Edit floated mid-card. The phone layout again: full-width column, its own padding. */
@@ -932,15 +949,13 @@ body:not(:has(#nav:not([hidden]):not(.hidden):not(:empty))) #hub-outbox{bottom:c
 <a class="skip" href="#main" data-skip="main">Skip to content</a>
 <header class="top house-head"><div class="hin house-row">
 <a id="backHome" class="btn back backhome house-ib" href="../" data-back-home aria-label="Dashboard" title="Dashboard"><svg aria-hidden="true"><use href="#hi-home"/></svg></a>
-<h1><span class="dot" aria-hidden="true"></span>Cobberdog Hub</h1>
+<button type="button" class="btn house-ib devbtn" id="deviceBtn" data-device-open aria-label="This device" title="This device" aria-expanded="false" aria-controls="devicePanel"><span class="dot" aria-hidden="true"></span></button><h1>Cobberdog Hub</h1>
 <span class="house-sp" aria-hidden="true"></span>
 <button type="button" class="btn house-ib hidden" id="hubBack" data-hub-back aria-label="Back" title="Back"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
 <span class="live" id="livepill" data-house-read>connecting&hellip;</span>
 <button type="button" class="btn srchbtn house-ib" data-search-open aria-keyshortcuts="/" aria-label="Search" title="Search (press /)"><svg aria-hidden="true"><use href="#hi-search"/></svg></button>
 <button type="button" class="btn house-ib hidden" id="cdRefresh" data-reload="1" aria-label="Refresh" title="Refresh"><svg aria-hidden="true"><use href="#hi-refresh"/></svg></button>
-<span class="lookwrap" data-house-look></span>
-<button type="button" class="btn house-ib hidden" id="cdSignout" data-signout="1" aria-label="Sign out" title="Sign out"><svg aria-hidden="true"><use href="#hi-logout"/></svg></button>
-</div></header><div class="acting top" id="actingAs" data-acting-as role="region" aria-label="Who is saving" hidden><span data-acting-who></span> <span class="acting-note" data-acting-note role="status" aria-live="polite"></span></div>
+</div></header><div class="card devpanel" id="devicePanel" role="dialog" aria-label="This device" hidden><div class="devhead"><b>This device</b><button type="button" class="btn" data-device-close>Close</button></div><div data-device-sink></div><span class="lookwrap" data-house-look></span><p class="acting" id="actingAs" data-acting-as hidden><span data-acting-who></span></p><button type="button" class="btn hidden" id="cdSignout" data-signout="1">Sign out</button></div>
 <div class="wrap house-page"><nav id="chips" class="hchips" aria-label="Views in this section" hidden></nav><main id="main"><div class="boot" id="boot" role="status" aria-live="polite" aria-busy="true"><span class="bootmark" aria-hidden="true"><svg class="bootspin" viewBox="0 0 48 48" width="48" height="48"><circle class="botring" cx="24" cy="24" r="21"></circle><path class="boothouse" d="M15 33h18M16 33V22l8-6 8 6v11M21 33v-6h6v6"></path></svg></span><p class="bootline">Getting things ready&hellip;</p><div class="rows" id="bootrows"><span class="bootdots" aria-hidden="true"><i></i><i></i><i></i></span></div></div></main>
 </div>
 <nav id="nav" class="house-tabs" aria-label="Sections"></nav>
@@ -5712,6 +5727,7 @@ function tHistHref(aid,back){ return './history.html#room='+encodeURIComponent(a
 var ROUND_FOCUS=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what'),slot:a.getAttribute('data-round-slot')||''}; if(a.getAttribute('data-round-day')){ CD._roundDate=a.getAttribute('data-round-day'); CD._roundDateOnce=true; } } },true);   /* a missing day opens The round on that day, for that visit only (go() puts today back when the round is left) */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
+ if(window.DashKit&&DashKit.fold&&DashKit.fold.open) DashKit.fold.open(card);
  var at=f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')), row=at&&at.closest('.tmp');
  if(f.slot) card.classList.add('rfocus');   /* opened from a temperature gap: that room's card outlined until the next draw */
  card.scrollIntoView({block:'start'}); if(row){ row.scrollIntoView({block:'nearest'}); row.setAttribute('data-round-here',''); setTimeout(function(){ row.removeAttribute('data-round-here'); },3000); }
@@ -6146,7 +6162,8 @@ function keptReadings(date){
  var rows=ord.concat(areasOn(date).filter(function(a){ return !seen[a.id]&&(R(a).t_am||R(a).t_pm); })).map(function(a){ return {a:a,am:R(a).t_am,pm:R(a).t_pm,e:typeof BLDOccupancy!=='undefined'&&BLDOccupancy.emptyOn(a.id,date,CD.req||T['BLD-requirement.csv']||[],null,T['BLD-breeding_rule.csv']||[])}; }), today=date===todayISO();
  var cell=function(t,bd,e){ if(!t) return e?'<span class="kr" data-empty>Room empty</span>':today?'<span class="pill w" data-due>due</span>':'<span class="mut">—</span>'; if(t.empty&&!t.min&&!t.max) return '<span class="kr" data-empty>Room empty</span>'; var mt=t.empty?' \u2014 Room empty':'', st=tempState(t.min,t.max,bd,t.spot,date), sw=st==='swap'||st==='unread', ur=st==='unread', unk=st==='unknown', wm=st==='warm', ns=st==='nospot'; if(sw) st='hot'; if(wm||ns) st='ok';
    return '<span class="kr '+(st==='hot'?'late':st)+'"><span class="ic '+(st==='hot'?'late':st)+'" aria-hidden="true"></span>'+esc((t.min||'?')+'–'+(t.max||'?'))+' °C'+(ur?' \u2014 Check: not a number':sw?' \u2014 max lower than min':unk?' \u2014 no limit set':wm?' \u2014 over the limit: cooling action':ns?' \u2014 puppies: bed spot not recorded':'')+mt+'</span>'; };
- return '<section class="card" id="kept-readings"><h3>Readings</h3>'
+ var take=today?rows.reduce(function(n,x){ return n+(x.e?0:(!x.am?1:0)+(!x.pm?1:0)); },0):0;
+ return '<section class="card" id="kept-readings"><h3>Readings'+(take?' <span class="cnt wide" data-take-n>'+take+' to take</span>':'')+'</h3>'
   +(CD.tempHeaderBad?'<p class="kr late" role="alert" data-hdrbad>Room temperatures sheet out of order: '+esc(CD.tempHeaderBad)+'. Put the heading row back on row 1.</p>':'')
   +(rows.length
     ?'<table class="kt"><thead><tr><th>Room</th><th>AM</th><th>PM</th></tr></thead><tbody>'
@@ -6207,6 +6224,11 @@ function tempState(min,max,band,spot,day){ var lo=parseFloat(min), hi=parseFloat
  if(window.BLDTempJudge){ var k=BLDTempJudge.judge({min:min,max:max,spot:spot},band,generalBand(day)||band,band.to!=null&&band.to<99999); return k==='spotcold'?'cold':k==='spothot'?'hot':k; }
  if(!isNaN(lo)&&lo<band.min) return 'cold'; if(!isNaN(hi)&&hi>band.max) return 'warm'; return 'ok'; }
 /* "1 dog" / "2 dogs" (OV11 14 Nov: never "1 dogs"). */
+function roundTakeN(aid,date){ if(date!==todayISO()) return 0; var x=ROUND[roundKey(date,aid)]||{};
+ if(typeof BLDOccupancy!=='undefined'&&BLDOccupancy.emptyOn(aid,date,CD.req||T['BLD-requirement.csv']||[],null,T['BLD-breeding_rule.csv']||[])) return 0;
+ return (x.t_am?0:1)+(x.t_pm?0:1); }
+function roundJobsLeft(date){ if(date!==todayISO()||typeof BLDJobCal==='undefined'||!BLDJobCal.roomLeft||!LAZY.jobcal.ready()) return {}; return BLDJobCal.roomLeft(compJobsV()); }
+function roundRoomN(dogs,todo){ var b=[]; if(dogs) b.push(dogs+' '+dogWord(dogs)); if(todo) b.push(todo+' to do'); return b.join(' \u00b7 '); }
 function dogWord(n){ return n===1?spW('common_name','animal').toLowerCase():spMany().toLowerCase(); }
 /* Why a dog is on the "not yet placed" card (OV11 14 Nov, Joy in 4.3): its latest occupancy row points at a place
    the round leaves out on this day. The reason comes from the need rows in force (room.no_dogs, room.no_overnight,
@@ -6251,7 +6273,7 @@ function roundTempHtml(aid,label,sel,date,k){
         if(said[v+'|'+act]) return ''; said[v+'|'+act]=1;   /* min and max both out the same way: the flag and its action once a slot */
         return ' <span class="pill no" title="'+esc(act)+'">'+(v==='low'?'below band':'above band')+'</span>'
           +(act?' <span class="mut">'+esc(act)+'</span>':''); };
-      return '<span class="sl">'+slot.toUpperCase()+'</span>'
+      return '<span class="sl" data-slot="'+slot+'">'+slot.toUpperCase()+'</span>'
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
        +'<span class="tamend" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at&&!t.empty&&t.id&&sinkGoogle()?tAmendBtn(aid,slot,thA):'')+'</span>'
@@ -6279,8 +6301,7 @@ function pageRound(){
  +roundOutdoorHtml(date)+'</span>'
  +'<a class="btn" href="./history.html">Temperature history</a>'
  +'<span class="mut" id="rstat" role="status">'+(sinkOn()?roundSavedText(date):'')+'</span></div>';
- h+=roundJobsHtml();
- h+=sinkCard();
+ h+='<div data-fold-shut data-fold-one>'+roundJobsHtml();
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>No changes</button><span class="mut" data-pall-site-msg role="status"></span></div>';
  h+=keptReadings(date);   /* readings for the day: read from BLD-area_reading.csv (blue < 10, green 10-27, red > 27) */
  var unN=unplacedShown==='all'?unplaced.length:Math.min(unplaced.length, Math.max(40, unplacedShown));
@@ -6288,6 +6309,9 @@ function pageRound(){
   +(unplaced.length?'<div class="chips" style="margin-bottom:0">'+unplaced.slice(0,unN).map(function(d){ var w=unplacedWhy(d,date);
       return '<span class="drow">'+dogMoveChip(d,w.from,d.id)+(w.text?' <span class="mut">\u00b7 '+esc(w.text)+'</span>':'')+'</span>'; }).join(' ')+(unN<unplaced.length?' \u2026':'')+'</div><div data-move-host=""></div>'
     +(unN<unplaced.length?'<p class="mut">Showing '+unN+' of '+unplaced.length+'.</p><button type="button" class="cb" data-unshow="more">Show more</button> <button type="button" class="cb" data-unshow="all">Show all</button>':''):'')+'</div>';
+ var left=roundJobsLeft(date), todoOf=function(aid){ return roundTakeN(aid,date)+(left[aid]||0); };
+ var allDogs=0, allTodo=0; w.forEach(function(c){ allDogs+=inCabin(c.area.id,date).length; allTodo+=todoOf(c.area.id); });
+ if(w.length) h+='<p class="mut rcount" data-round-count>'+w.length+' '+(w.length===1?'room':'rooms')+(allDogs||allTodo?' \u00b7 ':'')+roundRoomN(allDogs,allTodo)+'</p>';
  h+='<div class="rcabins">';   /* the cabins together: two a row on the printed round sheet */
  w.forEach(function(c){
   var a=c.area, aid=a.id;
@@ -6298,7 +6322,8 @@ function pageRound(){
   h+='<div class="card '+(over?'acc2':(sel.length?'acc5':''))+'" data-area="'+aid+'">'
    +'<h4><span class="step">'+c.step+'.</span> '+roomLink(aid,c.cabin)
    +' <span class="mut" style="font-weight:400">'+esc(m2)+' m\u00b2</span>'
-   +(acc?' <span class="pill '+(acc==='free'?'i':'w')+'">'+acc+'</span>':' <span class="pill no">flap?</span>')+'</h4>'
+   +(acc?' <span class="pill '+(acc==='free'?'i':'w')+'">'+acc+'</span>':' <span class="pill no">flap?</span>')
+   +' <span class="cnt wide" data-room-n>'+roundRoomN(sel.length,todoOf(aid))+'</span></h4>'
    +(function(){ var bd=bandFor(sel,date);
        if(!bd) return sel.length?'<div class="mut rband">No date of birth, so no band.</div>':'';
        return '<div class="mut rband"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
@@ -6352,7 +6377,7 @@ function pageRound(){
  var only=roundTempOnly(date);
  if(only.length) h+='<h3 class="rtonly">Temperature only</h3>'+only.map(function(a){ var k=roundKey(date,a.id);
    return '<div class="card" data-area="'+esc(a.id)+'" data-temp-only=""><h4>'+esc(a.code||a.id)+'</h4>'+roundTempHtml(a.id,a.code||a.id,[],date,k)+roundHistLink(a.id)+'</div>'; }).join('');
- return h;
+ return h+'</div>';
 }
 function ageDays(iso,onISO){ if(!iso||!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
  var b=new Date(iso+'T00:00:00'), d=new Date((onISO||todayISO())+'T00:00:00');
@@ -6509,7 +6534,7 @@ function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!
 /* Who this device saves as, on one line under the header of every signed-in page (the owner 2 Dec 2026: "always show WHO
    the device is acting as, and acknowledge every switch"). No personal name: a staff code shows as "Staff (staff code)".
    Every change of state shows one short confirmation next to it; nothing switches in silence. */
-var ACTING_LAST=null, ACTING_WHY='', ACTING_TIMER=0;
+var ACTING_LAST=null, ACTING_WHY='';
 function actingState(){ return offHere()?'off':actingRole(); }
 /* Who this device saves as, leaving the saving on / off switch aside. */
 function actingRole(){
@@ -6518,12 +6543,8 @@ function actingRole(){
 }
 var ACTING_TEXT={off:'Acting as: no one (saving is switched off on this device)',owner:'Acting as: Owner','owner-ended':'Acting as: Owner (sign in again to save)',
  staff:'Acting as: Staff (staff code)',none:'Acting as: no one yet (a save will ask for a staff code)'};
-var ACTING_SAID={off:'Saving is switched off on this device. Nothing is saved until it is switched on again.',owner:'Now acting as Owner. Saves are recorded as you.',
- 'owner-ended':'Your Google sign-in has ended. Saves wait on this device until you sign in again.',staff:'Now acting as Staff. Saves are recorded under this code.',
- none:'No one is saving on this device now. A save will ask for a staff code.'};
-function actingNote(t){ var el=document.querySelector('[data-acting-note]'); if(!el) return; el.textContent=t||'';
- clearTimeout(ACTING_TIMER); if(t) ACTING_TIMER=setTimeout(function(){ el.textContent=''; },12000); }
-(function(){ var h=document.querySelector('header.top'), a=document.getElementById('actingAs'); if(!h) return;
+function actingNote(t){ if(t&&window.HouseToast) HouseToast.show(t); }
+(function(){ var h=document.querySelector('header.top'), a=null; if(!h) return;
  /* the top bar is a fixed 56px; the "Acting as" line follows it, so the chips start at the lower of the two */
  var set=function(){ var t=h.getBoundingClientRect().top, b=Math.max(h.getBoundingClientRect().bottom,a&&!a.hidden&&a.offsetHeight?a.getBoundingClientRect().bottom:0);
   document.documentElement.style.setProperty('--hub-head-h',Math.round(b-t)+'px'); };
@@ -6535,7 +6556,6 @@ function actingDraw(on){
  var st=actingState(), why=ACTING_WHY; ACTING_WHY='';
  box.hidden=false; box.setAttribute('data-acting',st); box.querySelector('[data-acting-who]').textContent=ACTING_TEXT[st];
  if(why==='refused') actingNote('That staff code was not accepted. Nothing was saved under it.');
- else if(ACTING_LAST!==null&&ACTING_LAST!==st) actingNote(ACTING_SAID[st]);
  ACTING_LAST=st;
 }
 /* This device's Google saves were accepted as the owner's (not only signed in): a staff code is never used here. */
@@ -7775,6 +7795,37 @@ async function roundSave(areaId,patch,msgEl,sel){
   CD._roundMsg={area:areaId,text:sinkMsg(r,'move')};
   go('round',false); }
 }
+function sinkWire(){
+  var sOn=document.getElementById('sinkon'), sOff=document.getElementById('sinkoff');
+  if(sOn) sOn.addEventListener('click',function(){
+   var codeEl=document.getElementById('sinkcode');
+   var u=(document.getElementById('sinkurl').value||'').trim(), c=codeEl?(codeEl.value||''):'', m=document.getElementById('sinkmsg');
+   if(!u) u=sinkGet(SINK_URL_KEY);
+   if(!SINK_RE.test(u)){ m.textContent='That address is not right. Copy it again.'; return; }
+   setOffHere(false);
+   c=String(c).trim();
+   /* An owner card (no code box) never keeps a staff code; its own line says why. A card drawn
+      after "Switch off here" has the box and asks for a code as before. */
+   if(!codeEl&&hubOwnerSaves()){ if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; } sinkDone(); return; }
+   if(c&&c.indexOf('\u2022')<0){ sinkSet(SINK_CODE_KEY,c); if(sinkRaw(STAFF_KEEP_KEY)!==c) sinkSet(STAFF_KEEP_KEY,''); rememberStaffCode(c); }
+   /* The code box is on the card only when this phone is not using the owner sign-in. An empty box still has to be filled. */
+   if(codeEl&&!c){ m.textContent='Type your staff code too.'; return; }
+   if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; }
+   sinkDone(); });
+  if(sOff) sOff.addEventListener('click',function(){ forgetHere(); sinkDone(); });
+  var sFc=document.getElementById('sinkforgetcode');
+  if(sFc) sFc.addEventListener('click',function(){ forgetStaffCode(); sinkDone(); actingNote('The staff code was removed from this device. Saving stays on.'); });
+}
+function devFill(){ var p=document.getElementById('devicePanel'), b=p&&p.querySelector('[data-device-sink]'); if(!b||p.hidden) return; b.innerHTML=sinkCard(); sinkWire(); }
+function devShow(on){ var p=document.getElementById('devicePanel'), btn=document.getElementById('deviceBtn'); if(!p||!btn) return;
+ p.hidden=!on; btn.setAttribute('aria-expanded',String(on));
+ if(on){ devFill(); actingDraw(); var c=p.querySelector('[data-device-close]'); if(c) c.focus(); } else btn.focus(); }
+document.addEventListener('click',function(e){ var t=e.target, p=document.getElementById('devicePanel'); if(!t||!t.closest||!p) return;
+ if(t.closest('[data-device-open]')){ devShow(p.hidden); return; }
+ if(t.closest('[data-device-close]')){ devShow(false); return; }
+ if(!p.hidden&&!t.closest('#devicePanel')&&!t.closest('.house-menu')) { p.hidden=true; document.getElementById('deviceBtn').setAttribute('aria-expanded','false'); } });
+document.addEventListener('keydown',function(e){ var p=document.getElementById('devicePanel'); if(e.key==='Escape'&&p&&!p.hidden) devShow(false); });
+function sinkDone(){ devFill(); if(SHOWN==='round') go('round',false); }
 function sinkCard(){
  saveUrlLoad(); var on=sinkOn(), goog=!!sinkGoogle(), remembered=!!staffCodeNow(), owner=hubOwnerSaves(), urlSet=SINK_RE.test(sinkGet(SINK_URL_KEY));
  /* A remembered code still shows, masked. The box is left off when the owner sign-in is on and no code is kept, so nobody is asked
@@ -9461,25 +9512,6 @@ function goBody(id,push){
   Array.prototype.forEach.call(document.querySelectorAll('.rempty'),function(el){ el.addEventListener('click',function(){
    /* One tap saves (the owner 16 Nov 2026: no "Mark this cabin empty?" second click). */
    roomEmptySave(el.dataset.area,el.dataset.slot,el.parentNode,el.dataset.th||''); }); });
-  var sOn=document.getElementById('sinkon'), sOff=document.getElementById('sinkoff');
-  if(sOn) sOn.addEventListener('click',function(){
-   var codeEl=document.getElementById('sinkcode');
-   var u=(document.getElementById('sinkurl').value||'').trim(), c=codeEl?(codeEl.value||''):'', m=document.getElementById('sinkmsg');
-   if(!u) u=sinkGet(SINK_URL_KEY);
-   if(!SINK_RE.test(u)){ m.textContent='That address is not right. Copy it again.'; return; }
-   setOffHere(false);
-   c=String(c).trim();
-   /* An owner card (no code box) never keeps a staff code; its own line says why. A card drawn
-      after "Switch off here" has the box and asks for a code as before. */
-   if(!codeEl&&hubOwnerSaves()){ if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; } go('round',false); return; }
-   if(c&&c.indexOf('\u2022')<0){ sinkSet(SINK_CODE_KEY,c); if(sinkRaw(STAFF_KEEP_KEY)!==c) sinkSet(STAFF_KEEP_KEY,''); rememberStaffCode(c); }
-   /* The code box is on the card only when this phone is not using the owner sign-in. An empty box still has to be filled. */
-   if(codeEl&&!c){ m.textContent='Type your staff code too.'; return; }
-   if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; }
-   go('round',false); });
-  if(sOff) sOff.addEventListener('click',function(){ forgetHere(); go('round',false); });
-  var sFc=document.getElementById('sinkforgetcode');
-  if(sFc) sFc.addEventListener('click',function(){ forgetStaffCode(); go('round',false); actingNote('The staff code was removed from this device. Saving stays on.'); });
   Array.prototype.forEach.call(document.querySelectorAll('.tmin, .tmax'),function(el){
    var d=el.dataset, which=(el.className.indexOf('tmin')>=0)?'min':'max';
    var msg=document.querySelector('.tmsg[data-area="'+d.area+'"][data-slot="'+d.slot+'"]'+(d.th?'[data-th="'+d.th+'"]':''));

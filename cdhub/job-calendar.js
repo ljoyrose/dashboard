@@ -455,7 +455,7 @@
       + (g.needed.length ? '<h4 data-jcal-head="needed">Needed now</h4><ul class="jt-list" data-jcal-needed>' + g.needed.map(row).join('') + '</ul>' : '')
       + (g.whenNeeded.length ? '<details class="jt-when" data-jcal-when><summary>When needed (' + g.whenNeeded.length + ')</summary><ul class="jt-list">' + g.whenNeeded.map(row).join('') + '</ul></details>' : '');
     var all = canSave ? allDoneToday(v) : null;
-    var h = '<section class="card" id="roundJobs" data-jobs-today><h3>Jobs today</h3>';
+    var n = rows.length + other.length, h = '<section class="card" id="roundJobs" data-jobs-today><h3>Jobs today' + (n ? ' <span class="cnt wide" data-jobs-n>' + n + ' to do</span>' : '') + '</h3>';
     var head = more && (rows.length || other.length) ? '<h4 data-jcal-head="today">Today</h4>' : '';
     if (!rows.length) return h + '<p class="jcal-ok" data-jobs-all-done>' + TICK + ' All jobs done today</p>'
       + (canSave ? '<div data-jcal-all-box><p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>' : '') + (other.length ? head : '') + rest + '</section>';
@@ -463,6 +463,15 @@
       + (all && all.skipped.length ? '<p class="mut" data-jcal-needs-input>' + e('Needs input: ' + all.skipped.join(', ') + '.') + '</p>' : '')
       + '<p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>';
     return h + head + '<ul class="jt-list">' + rows.join('') + '</ul>' + rest + '</section>';
+  }
+  function roomLeft(v) {
+    var daily = dailyKeys(v), mine = chosen(v), keys = mine.concat(daily.filter(function (k) { return mine.indexOf(k) < 0; })), out = {};
+    keys.forEach(function (k) {
+      var t = typeOf(v, k); if (!t || (t.target !== 'area' && t.target !== 'either') || needsInput(t, v)) return;
+      var c = month(v, k, v.today.slice(0, 7)); if (!c || !c.daily) return;
+      jobItems(v, k, daily).forEach(function (x) { var a = x.fields && x.fields.area_id; if (a) out[a] = (out[a] || 0) + 1; });
+    });
+    return out;
   }
   function shift(ym, n) { var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + (m < 9 ? '0' : '') + (m + 1); }
 
@@ -962,5 +971,5 @@
       + '</div>';
   }
 
-  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, dailyKeys: dailyKeys, jobItems: jobItems, needsInput: needsInput, todayHtml: todayHtml, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
+  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, dailyKeys: dailyKeys, jobItems: jobItems, needsInput: needsInput, todayHtml: todayHtml, roomLeft: roomLeft, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
 }));

@@ -451,7 +451,7 @@
   var FOLD_SKIP = 'header, nav, dialog, details, summary, [role="dialog"], .house-menu, .house-more, a, button, [data-no-fold]';
   var FOLD_HOT = 'a, button, input, select, textarea, label, summary, [tabindex], [contenteditable="true"], [data-action], [data-go], [role="button"], [onclick]';
   var FOLD_NOTNAME = '.cnt, .n, .ct, .count, .badge, .dpill, .tag, .chip, .mtag, .state, .pill, svg, .ti, .sr, [aria-hidden="true"], .house-fold';
-  var foldMem = null, foldSeq = 0;
+  var foldMem = null, foldSeq = 0, foldOpen = {}, foldOpenPage = '';
   function foldStore() {
     if (foldMem) return foldMem;
     try { foldMem = JSON.parse(root.localStorage.getItem(FOLD_KEY) || '{}'); } catch (e) { foldMem = {}; }
@@ -521,7 +521,7 @@
       }
       hd.h.classList.remove('house-fold-h');
     }
-    var folded = foldStore()[key] === 1;
+    var folded = c.closest('[data-fold-shut]') ? foldOpen[key] !== 1 : foldStore()[key] === 1;
     setAttr(c, 'data-fold-box', key); setAttr(row, 'data-fold-row', ''); setAttr(c, 'data-house-folded', folded ? '' : null);
     parts.forEach(function (p) { setAttr(p, 'data-fold-part', ''); foldIdOf(p); });
     setAttr(b, 'aria-expanded', String(!folded)); setAttr(b, 'aria-controls', parts.map(function (p) { return p.id; }).join(' '));
@@ -554,6 +554,7 @@
   function foldAll() {
     var doc = root.document; if (!doc || !doc.body) return;
     var page = foldPage(), phone = foldPhone(), seen = {};
+    if (page !== foldOpenPage) { foldOpen = {}; foldOpenPage = page; }
     Array.prototype.forEach.call(doc.querySelectorAll('.card, section'), function (c) {
       if (c.closest(FOLD_SKIP)) { if (c.hasAttribute('data-fold-box')) foldUndo(c); return; }
       var hd = foldHead(c); if (!hd) { if (c.hasAttribute('data-fold-box')) foldUndo(c); return; }
@@ -563,10 +564,21 @@
       foldOne(c, key, phone);
     });
   }
-  function foldSet(c, folded) {
+  function foldMark(c, folded) {
     var key = c.getAttribute('data-fold-box'); if (!key) return;
-    foldSave(key, folded ? 1 : null); foldAll();
+    if (!c.closest('[data-fold-shut]')) { foldSave(key, folded ? 1 : null); return; }
+    if (folded) delete foldOpen[key]; else foldOpen[key] = 1;
   }
+  function foldSet(c, folded) {
+    if (!c.getAttribute('data-fold-box')) return;
+    foldMark(c, folded);
+    var one = !folded && c.parentElement && c.parentElement.closest('[data-fold-one]');
+    if (one) Array.prototype.forEach.call(one.querySelectorAll('[data-fold-box]'), function (o) {
+      if (o !== c && !o.contains(c) && !c.contains(o) && o.parentElement.closest('[data-fold-one]') === one) foldMark(o, true);
+    });
+    foldAll();
+  }
+  function foldOpenBox(c) { foldAll(); if (c && c.getAttribute('data-fold-box')) foldSet(c, false); }
   function foldToggleBtn(b) {
     var c = b.closest('[data-fold-box]'); if (!c) return;
     foldSet(c, b.getAttribute('aria-expanded') === 'true');
@@ -765,5 +777,5 @@
   }
 
   // Long pages in groups (the owner, 17 Dec 2026).
-  root.DashKit = { applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY }, sections: function (g, o, f) { var h = (o || {}).head || 'h3'; return root.SectionMenu ? SectionMenu.html(g, o) : (f.l || document.head.append(f.l = Object.assign(document.createElement('script'), { src: SITE + 'section-menu.js', onload: function () { SectionMenu.up(); } })), g.map(function (x, i) { return '<' + h + ' data-smf' + (i ? '' : '="' + escHtml(JSON.stringify([g.map(function (y) { return [y[0], y[2], y[3]]; }), o])) + '"') + '>' + escHtml(x[0]) + '</' + h + '>' + x[1]; }).join('') + '<!--sme-->'); } };
+  root.DashKit = { applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY, open: foldOpenBox }, sections: function (g, o, f) { var h = (o || {}).head || 'h3'; return root.SectionMenu ? SectionMenu.html(g, o) : (f.l || document.head.append(f.l = Object.assign(document.createElement('script'), { src: SITE + 'section-menu.js', onload: function () { SectionMenu.up(); } })), g.map(function (x, i) { return '<' + h + ' data-smf' + (i ? '' : '="' + escHtml(JSON.stringify([g.map(function (y) { return [y[0], y[2], y[3]]; }), o])) + '"') + '>' + escHtml(x[0]) + '</' + h + '>' + x[1]; }).join('') + '<!--sme-->'); } };
 })(typeof window !== 'undefined' ? window : this);
