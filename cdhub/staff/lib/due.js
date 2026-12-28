@@ -8,9 +8,9 @@
  *               a whole-site clean can restart each room's daily clean, except rooms in its not_in_areas)
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.BLDDue = factory();
-}(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./presence.js'));
+  else root.BLDDue = factory(root.BLDPresence);
+}(typeof self !== 'undefined' ? self : this, function (P) {
   'use strict';
 
   var DAY = 86400000;
@@ -135,6 +135,7 @@
     day = ymd(day);
     var st = statusOn(statuses || [], subject.id, day);
     if (st && GONE_STATE[String(st.state || '').toLowerCase()]) return false;
+    if (P && P.goneOn({ subject_status: statuses || [], occupancy: occupancy }, subject.id, day, { subject: subject })) return false;
     if (placedOn(occupancy, subject.id, day)) return true;
     var from = ymd(ruleValue(rules, 'site.on_site_from', day));
     if (!st || !from || !day || from > day) return false;

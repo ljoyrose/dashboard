@@ -10,9 +10,9 @@
  * (BLDLookups.fromTables maps the BLD-*.csv names to these).
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./needs.js'));
-  else root.BLDOccupancy = factory(root.BLDNeeds);
-}(typeof self !== 'undefined' ? self : this, function (N) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./needs.js'), require('./presence.js'));
+  else root.BLDOccupancy = factory(root.BLDNeeds, root.BLDPresence);
+}(typeof self !== 'undefined' ? self : this, function (N, P) {
   'use strict';
   // needs.js missing on a page: every room counts as in use (never hides a room by mistake)
   N = N || { coversDay: function () { return true; }, today: function () { return new Date().toLocaleDateString('en-CA', { timeZone: ((typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London') }); } };
@@ -120,6 +120,7 @@
   /** Is a dog off site according to its latest row? */
   function offSite(row) {
     if (!row) return false;
+    if (P) { var says = P.rowSays(row); return !!says && says.state === 'gone'; }
     var cls = String(row.classification || '').toLowerCase();
     return !!GONE_KIND[String(row.off_site_kind || '').toLowerCase()] || cls === 'collected' || cls === 'deceased';
   }
@@ -155,23 +156,38 @@
     var areaById = {};
     areas.forEach(function (a) { areaById[a.id] = a; });
     var state = {};
-    (T.subject_status || []).forEach(function (s) { state[s.subject_id] = String(s.state || ''); });
+    if (!P) (T.subject_status || []).forEach(function (s) { state[s.subject_id] = String(s.state || ''); });
     var dogs = [], skipped = 0;
     (T.subject || []).forEach(function (s) {
-      var st = state[s.id] !== undefined ? state[s.id].toLowerCase() : null;
-      if (st !== null && GONE_STATE[st]) return;
-      var row = recordOn(T.occupancy, s.id, day);
-      if (offSite(row)) return;
-      var mo = row ? String(row.moved_out || '').slice(0, 10) : '';
-      if (mo && day && mo < day) row = null;   // stay has ended and no later row
-      if (!row && st === null) { skipped++; return; }
-      var a = row && row.area_id ? areaById[row.area_id] : null;
-      var out = !!row && String(row.off_site_kind || '').toLowerCase() === 'temporary';   // in-force row says Off-site: no room
+      var st, row, out, away;
+      if (P) {
+        var here = P.subjectOn(T, s.id, day, { subject: s });
+        if (here.state === 'gone') return;
+        row = here.latest;
+        var mo2 = row ? String(row.moved_out || '').slice(0, 10) : '';
+        if (mo2 && day && mo2 < day) row = null;   // stay has ended and no later row
+        st = here.status ? String(here.status.state || '').toLowerCase() : null;
+        if (!row && st === null) { skipped++; return; }
+        out = here.state === 'away' && here.reason !== AWAY_STATE;   // in-force row says Off-site: no room
+        away = here.state === 'away';
+        if (!here.row) row = out ? row : (row && row.area_id ? row : null);
+      } else {
+        st = state[s.id] !== undefined ? state[s.id].toLowerCase() : null;
+        if (st !== null && GONE_STATE[st]) return;
+        row = recordOn(T.occupancy, s.id, day);
+        if (offSite(row)) return;
+        var mo = row ? String(row.moved_out || '').slice(0, 10) : '';
+        if (mo && day && mo < day) row = null;   // stay has ended and no later row
+        if (!row && st === null) { skipped++; return; }
+        out = !!row && String(row.off_site_kind || '').toLowerCase() === 'temporary';   // in-force row says Off-site: no room
+        away = st === AWAY_STATE || out;
+      }
+      var a = row && row.area_id && !out ? areaById[row.area_id] : null;
       dogs.push({
         id: s.id, label: s.name || s.id,
         areaId: a ? a.id : '', areaLabel: a ? a.label : '', known: !!a,
         lastMovedIn: row ? (row.moved_in || '') : '',
-        away: st === AWAY_STATE || out, out: out
+        away: away, out: out
       });
     });
     // dogs whose room is not recorded come first (they need a person to pick), then by room, then name; Away dogs last
