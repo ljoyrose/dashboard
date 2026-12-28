@@ -3600,7 +3600,7 @@
   "ref": 1658
  },
  {
-  "title": "Collected on the Round: signed in as Owner, under present / not here with saving on or off, opens in the row with Day collected today and no later day @regression",
+  "title": "Collected on the Round: signed in as Owner, in the dog\\'s ⋯ menu with saving on or off, opens in the row with Day collected today and no later day @regression",
   "ref": 1658
  },
  {
@@ -3674,6 +3674,14 @@
  {
   "title": "In use saves a one-day row on the last empty day; the room jobs of an empty room are not listed on Compliance Jobs @regression",
   "ref": 1692
+ },
+ {
+  "title": "Round room card: band and youngest under the room name, dogs, one row of room actions, then temperatures; plain words @regression",
+  "ref": 1687
+ },
+ {
+  "title": "Round room card: dogs with no date of birth say so in one plain sentence @regression",
+  "ref": 1687
  },
  {
   "title": "All done today on a job done twice a day sends two rows, one per part, and the day is done @regression",
