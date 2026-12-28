@@ -3726,5 +3726,9 @@
  {
   "title": "Temperature photos: Approve and everything above it stay put once ${outcome} @regression",
   "ref": 1
+ },
+ {
+  "title": "Round dog row: ${which === 'data-here' ? 'Present' : 'Away'} moves nothing above or beside it, at ${width}px @regression",
+  "ref": 1
  }
 ]

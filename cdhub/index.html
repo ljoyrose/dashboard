@@ -480,6 +480,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .herebtns button{min-height:36px}
 #main .herebtns button[aria-pressed="true"],.herebtns [aria-expanded=true]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;font-weight:600}   /* the house selected look (follows the Look setting): no colour fill */
 .herebtns button[aria-pressed="true"]::before{content:"\2713\00a0"}
+@media screen{.herebtns button{position:relative}#main .herebtns button[aria-pressed="true"]{font-weight:400}.herebtns button[aria-pressed="true"]::before{position:absolute;top:1px;left:3px;font-size:.7em;line-height:1}}
 .herebtns.on button[aria-pressed="false"]{opacity:.5}
 /* Per-dog health check from Compliance's Health check card: Check one dog…, then a dog and Open. Not printed. */
 .hcpick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px}.hcpick-row{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}.hcpick-row[hidden]{display:none}
@@ -494,14 +495,14 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 /* PRESENT AND NOT HERE IN ONE COLUMN (2 Dec 2026, usability guard: they followed the dog's name, so they moved with every
    name's length). The dog on the left, the two buttons at the right end of every line (under a long name when they do not fit beside
    it); why and Done today go underneath. */
-@media screen{.drow>.herebtns{margin-left:auto}.drow>:not(.herebtns):not(:first-child){flex-basis:100%}.drow>.hsave:empty{display:none}}
+@media screen{.drow>.herebtns{margin-left:auto}.drow>:not(.herebtns):not(:first-child){flex-basis:100%}.drow>.hsave:empty{display:none}.drow>input[data-pwhy]{margin-right:calc(100% - 16em)}}
 /* 3 Dec 2026 (the owner: no button alone on its own line): on The round the dog's chip gives way so present / not here sit
    beside it; the chip's words wrap inside it. Its tap stays 44px on a phone. Screen only. */
 @media screen{.drow>.dchip:first-child{flex:1 1 9em;min-width:0;white-space:normal;text-align:left;flex-wrap:wrap}}
 /* A line that also carries the Health check icon gives the chip a smaller start, so all three buttons still fit beside it on a phone. */
 @media screen{.drow:has(>.herebtns .hcib)>.dchip:first-child{flex-basis:6em}}
 @media screen{.drow:has(>.herebtns [data-dmenu])>.dchip:first-child{flex-basis:6em}}@media screen and (max-width:480px){.herebtns .cb{padding:0 6px!important}.herebtns .hcib{min-width:44px!important}.herebtns button{position:relative}.herebtns button[aria-pressed="true"]{font-weight:400}.herebtns button[aria-pressed="true"]::before{position:absolute;top:1px;left:3px;font-size:.7em;line-height:1}}
-/* ⋯: the dog's menu on the line under it. Room actions: one row with a faint rule above (even space at any width). */
+/* ⋯: the dog's menu on the line under it. Room actions: one row with a faint rule above. */
 .drow>.dmenu:not([hidden]){display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.drow>[data-collect-slot]:empty{display:none}
 .rroom{border-top:1px dotted var(--line);padding-top:12px}.col-form{text-align:left}.col-form>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}.col-form [data-collected-q]{flex:1 1 100%}.col-form [data-collected-msg]:empty{display:none}
 .dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}.dedit-form h4+.dcs-row{display:grid;align-items:start}@media(min-width:768px){.dedit-form h4+.dcs-row{grid-template-columns:1fr 1fr}}
@@ -6245,9 +6246,6 @@ function pageRound(){
  h+=roundJobsHtml();
  h+=sinkCard();
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>No changes</button><span class="mut" data-pall-site-msg role="status"></span></div>';
- if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Give a reason for each, or one for all.</p>'
-  +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="Reason for all" placeholder="Reason for all">'
-  +'<button type="button" class="btn" data-pwhy-apply>Apply</button></div></div>';
  h+=keptReadings(date);   /* readings for the day: read from BLD-area_reading.csv (blue < 10, green 10-27, red > 27) */
  var unN=unplacedShown==='all'?unplaced.length:Math.min(unplaced.length, Math.max(40, unplacedShown));
  h+='<div class="card '+(unplaced.length?'acc2':'acc5')+'"><h4>'+(unplaced.length?unplaced.length+' '+dogWord(unplaced.length)+' not yet placed':'All on the premises are placed')+'</h4>'
@@ -6312,6 +6310,9 @@ function pageRound(){
    +'</div>';
  });
  h+='</div>';
+ if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Give a reason for each, or one for all.</p>'
+  +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="Reason for all" placeholder="Reason for all">'
+  +'<button type="button" class="btn" data-pwhy-apply>Apply</button></div></div>';
  var only=roundTempOnly(date);
  if(only.length) h+='<h3 class="rtonly">Temperature only</h3>'+only.map(function(a){ var k=roundKey(date,a.id);
    return '<div class="card" data-area="'+esc(a.id)+'" data-temp-only=""><h4>'+esc(a.code||a.id)+'</h4>'+roundTempHtml(a.id,a.code||a.id,[],date,k)+roundHistLink(a.id)+'</div>'; }).join('');
