@@ -192,9 +192,10 @@ for (const width of [390, 412, 860]) {
       const b = document.getElementById('hub-outbox').getBoundingClientRect(), r = last.getBoundingClientRect(); return { rowBottom: r.bottom, barTop: b.top }; });
     J.expect(clear.rowBottom).toBeLessThanOrEqual(clear.barTop);
     // and with the Round's rooms taken away (the card is then the page's last card), the room under the page still clears it
-    const alone = await page.evaluate(() => { document.querySelectorAll('#main > :not(#roundJobs):not(h2)').forEach((x) => { x.style.display = 'none'; });
+    const alone = await page.evaluate(() => { document.querySelectorAll('#main > :not(#roundJobs):not(h2):not(:has(#roundJobs)), #roundJobs ~ *, :has(> #roundJobs) > :not(#roundJobs)').forEach((x) => { x.style.display = 'none'; });
       const last = [...document.querySelectorAll('#roundJobs [data-jcal-row]')].pop(); window.scrollTo(0, document.documentElement.scrollHeight);
       const b = document.getElementById('hub-outbox').getBoundingClientRect(), r = last.getBoundingClientRect(); return { rowBottom: r.bottom, barTop: b.top }; });
     J.expect(alone.rowBottom).toBeLessThanOrEqual(alone.barTop);
+    J.expect(await page.locator('#roundJobs [data-jcal-row]').last().isVisible()).toBe(true);
   });
 }
