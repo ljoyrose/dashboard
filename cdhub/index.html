@@ -97,6 +97,7 @@ h3{font-size:var(--fs-head);margin:24px 0 12px;display:flex;align-items:center;g
 @media screen{:is(h2,h3):has(+:is(.card,.mcard,.mecards,.grid),+.help+:is(.card,.mcard,.mecards,.grid)){margin-bottom:var(--house-section-gap)}}
 .sub{color:var(--muted);font-size:var(--fs-body);margin:0 0 16px;max-width:74ch}
 .mut{color:var(--muted);font-size:var(--fs-small)}
+.wkold{margin:4px 0 0}
 .acting{color:var(--frame-ink);background:var(--frame);font-size:var(--fs-small);padding:4px 16px}.acting [data-acting-who]{font-weight:600}.acting-note:not(:empty){display:inline-block;margin-left:4px}
 .szd{display:inline-block;width:10px;height:10px;border-radius:50%;border:3px solid;margin-right:4px;vertical-align:-1px;box-sizing:border-box}
 .note{font-size:var(--fs-small);color:var(--muted);margin:8px 0 12px}
@@ -476,7 +477,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .movepick .mopt{min-height:44px;text-align:left;border:1px solid var(--press);border-radius:12px;background:var(--card);padding:0 10px;font:inherit;cursor:pointer}
 .drow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}.herebtns{display:inline-flex;gap:4px;margin-left:4px}
 .herebtns button{min-height:36px}
-#main .herebtns button[aria-pressed="true"]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;font-weight:600}   /* the house selected look (follows the Look setting): no colour fill */
+#main .herebtns button[aria-pressed="true"],.herebtns [aria-expanded=true]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;font-weight:600}   /* the house selected look (follows the Look setting): no colour fill */
 .herebtns button[aria-pressed="true"]::before{content:"\2713\00a0"}
 .herebtns.on button[aria-pressed="false"]{opacity:.5}
 /* Per-dog health check from Compliance's Health check card: Check one dog…, then a dog and Open. Not printed. */
@@ -498,8 +499,10 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 @media screen{.drow>.dchip:first-child{flex:1 1 9em;min-width:0;white-space:normal;text-align:left;flex-wrap:wrap}}
 /* A line that also carries the Health check icon gives the chip a smaller start, so all three buttons still fit beside it on a phone. */
 @media screen{.drow:has(>.herebtns .hcib)>.dchip:first-child{flex-basis:6em}}
-/* Collected… sits under present / not here; its form opens on that line. A faint rule above keeps its space the same whatever the name's length. */
-.drow>.colrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;border-top:1px dotted var(--line);padding-top:4px}.drow>.colrow>[data-collect-slot]:not(:empty){flex:1 1 100%}.col-form{text-align:left}.col-form>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}.col-form [data-collected-q]{flex:1 1 100%}.col-form [data-collected-msg]:empty{display:none}
+@media screen{.drow:has(>.herebtns [data-dmenu])>.dchip:first-child{flex-basis:6em}}@media screen and (max-width:480px){.herebtns .cb{padding:0 6px!important}.herebtns .hcib{min-width:44px!important}.herebtns button{position:relative}.herebtns button[aria-pressed="true"]{font-weight:400}.herebtns button[aria-pressed="true"]::before{position:absolute;top:1px;left:3px;font-size:.7em;line-height:1}}
+/* ⋯: the dog's menu on the line under it. Room actions: one row with a faint rule above (even space at any width). */
+.drow>.dmenu:not([hidden]){display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.drow>[data-collect-slot]:empty{display:none}
+.rroom{border-top:1px dotted var(--line);padding-top:12px}.col-form{text-align:left}.col-form>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}.col-form [data-collected-q]{flex:1 1 100%}.col-form [data-collected-msg]:empty{display:none}
 .dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}.dedit-form h4+.dcs-row{display:grid;align-items:start}@media(min-width:768px){.dedit-form h4+.dcs-row{grid-template-columns:1fr 1fr}}
 .lbar .lbhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}.lbok{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--ljr-5);background:var(--ljr-5-tint);font-size:var(--fs-small)}
 .lbtrack{display:flex;gap:4px;width:100%}.lbseg{min-width:0;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:1px solid var(--press);border-radius:var(--radius);background:var(--card);padding:0 8px;font:inherit;font-size:var(--fs-small);color:var(--ink);cursor:pointer}
@@ -875,7 +878,7 @@ body{padding:10mm!important;-webkit-box-decoration-break:clone;box-decoration-br
 h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 #main h2{margin:0 0 3mm}
 #main[data-view="round"]{font-size:9pt;line-height:1.25}
-#main[data-view="round"] .filt>a.btn,#main[data-view="round"] .radd,#main[data-view="round"] .racc,#main[data-view="round"] .herebtns,#main[data-view="round"] .colrow,#main[data-view="round"] [data-collect-many],#main[data-view="round"] [data-collect-many-slot],#main[data-view="round"] .rempty,#main[data-view="round"] [data-over-move],#main[data-view="round"] [data-unshow]{display:none!important}
+#main[data-view="round"] .filt>a.btn,#main[data-view="round"] .radd,#main[data-view="round"] .racc,#main[data-view="round"] .herebtns,#main[data-view="round"] .dmenu,#main[data-view="round"] .rroom,#main[data-view="round"] [data-collect-many-slot],#main[data-view="round"] .rempty,#main[data-view="round"] [data-over-move],#main[data-view="round"] [data-unshow]{display:none!important}
 #main[data-view="round"] #rdate{border:0;padding:0;height:auto;min-height:0;background:none;font:inherit;font-weight:600;width:auto}
 #main[data-view="round"] #rdate::-webkit-calendar-picker-indicator{display:none}
 #main[data-view="round"] .card{padding:2mm 2.5mm;margin:0 0 2.5mm;border:1px solid var(--ljr-0-icon)}
@@ -2773,9 +2776,21 @@ function outdoorWeek(date){
  });
  return Object.keys(by).sort().slice(0,6).map(function(on){ return {on:on,row:by[on]}; });
 }
+/* Newest captured_at over forecast and today rows, as a Date; null when none. */
+function outdoorNewest(){ var best=null;
+ (CD.outdoor||[]).forEach(function(r){ if(r.kind!=='forecast'&&r.kind!=='today') return;
+  var t=new Date(String(r.cap||'')); if(!isNaN(t)&&(!best||t>best)) best=t; });
+ return best; }
+/* The stale-forecast line: '' while the newest forecast is under 6 hours old (or there is none). */
+function outdoorStaleLine(hasDays,now){ var t=outdoorNewest(); now=now||new Date();
+ if(!t||now-t<6*3600000) return '';
+ var w=t.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/London'});
+ return '<p class="mut wkold" data-outdoor-stale>'+esc(hasDays?'Forecast updated '+w+'.':'No forecast since '+w+'.')+'</p>'; }
+/* The source credit under the strip when a shown forecast day came from MET Norway. */
+function outdoorCredit(days){ return (days||[]).some(function(d){ return /^MET Norway/.test(String(d.row.src||'')); })?'<p class="mut wkold" data-outdoor-credit>Weather: MET Norway.</p>':''; }
 function outdoorStrip(date){
  var days=outdoorWeek(date);
- if(!days.length) return '';
+ if(!days.length) return outdoorStaleLine(false);
  return '<div class="wk" tabindex="0" role="region" aria-label="Outdoor forecast: next 6 days">'
   +days.map(function(d){
     var r=d.row;
@@ -2800,7 +2815,7 @@ function outdoorStrip(date){
      +'</span>'
      +(windy?'<span class="ww"><svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d="M0 1h7M0 3.5h9M0 6h5" stroke-width="1.5" stroke-linecap="round"/></svg>Windy'+(windKph?'<span class="wdet sr-only"> '+windKph+' km/h</span>':'')+'</span>':'')
      +'</div>';
-  }).join('')+'</div>';
+  }).join('')+'</div>'+outdoorStaleLine(true)+outdoorCredit(days);
 }
 /* foundation: readings against a rule band (temperature per place, per round slot) */
 function tempsCard(){
@@ -6090,7 +6105,7 @@ function roundPickOptions(dogs,sel,placed,aid){
  var adding=(CD._adding&&CD._adding[aid])||[];
  function opt(d){ var busy=adding.indexOf(d.id)>=0&&sel.indexOf(d.id)<0;
    return '<option value="'+esc(d.id)+'"'+(sel.indexOf(d.id)>=0||busy?' disabled':'')+'>'+esc(shownDogName(d)||d.id)
-   +(d.colour?' \u00b7 '+esc(colourLabel(d)):'')+(sel.indexOf(d.id)>=0?' \u2014 here':busy?' \u2014 adding\u2026':(placed[d.id]&&placed[d.id]!==aid?' \u2014 in '+esc(code[placed[d.id]]||placed[d.id]):''))+'</option>'; }
+   +(d.colour?' \u00b7 '+esc(colourLabel(d)):'')+(sel.indexOf(d.id)>=0?' \u00b7 here':busy?' \u00b7 adding\u2026':(placed[d.id]&&placed[d.id]!==aid?' \u00b7 in '+esc(code[placed[d.id]]||placed[d.id]):''))+'</option>'; }
  var pups=CD.dogs.filter(function(d){ var c=statusOf(d).code; return d.birthLitter&&c!=='CL'&&c!=='DE'&&!d.off&&!hubGone(d)&&months(d.dob)!==null&&months(d.dob)<6; });
  var adults=dogs.filter(function(d){ return pups.indexOf(d)<0; }), by={};
  pups.forEach(function(d){ (by[d.birthLitter]=by[d.birthLitter]||[]).push(d); });
@@ -6246,10 +6261,10 @@ function pageRound(){
  +'<span class="mut" id="rstat" role="status">'+(sinkOn()?roundSavedText(date):'')+'</span></div>';
  h+=roundJobsHtml();
  h+=sinkCard();
- if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>All present, no moves</button><span class="mut" data-pall-site-msg role="status"></span></div>';
- if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Marked not here: give each a reason beside it, or one reason for all of them.</p>'
-  +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="One reason for every dog marked not here" placeholder="One reason for all not here">'
-  +'<button type="button" class="btn" data-pwhy-apply>Use for all not here</button></div></div>';
+ if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>No changes</button><span class="mut" data-pall-site-msg role="status"></span></div>';
+ if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Give a reason for each, or one for all.</p>'
+  +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="Reason for all" placeholder="Reason for all">'
+  +'<button type="button" class="btn" data-pwhy-apply>Apply</button></div></div>';
  h+=keptReadings(date);   /* readings for the day: read from BLD-area_reading.csv (blue < 10, green 10-27, red > 27) */
  var unN=unplacedShown==='all'?unplaced.length:Math.min(unplaced.length, Math.max(40, unplacedShown));
  h+='<div class="card '+(unplaced.length?'acc2':'acc5')+'"><h4>'+(unplaced.length?unplaced.length+' '+dogWord(unplaced.length)+' not yet placed':'All on the premises are placed')+'</h4>'
@@ -6267,11 +6282,16 @@ function pageRound(){
    +'<h4><span class="step">'+c.step+'.</span> '+roomLink(aid,c.cabin)
    +' <span class="mut" style="font-weight:400">'+esc(m2)+' m\u00b2</span>'
    +(acc?' <span class="pill '+(acc==='free'?'i':'w')+'">'+acc+'</span>':' <span class="pill no">flap?</span>')+'</h4>'
+   +(function(){ var bd=bandFor(sel,date);
+       if(!bd) return sel.length?'<div class="mut rband">No date of birth, so no band.</div>':'';
+       return '<div class="mut rband"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
+         +esc(bd.b.band)+' \u00b7 youngest: '+(bd.dog.id?'<a href="#/dogs/'+esc(bd.dog.id)+'" data-youngest>'+esc(bd.dog.name)+'</a>':esc(bd.dog.name))+', '+ageYM(bd.days)
+         +'</div>'; })()
    +'<div class="filt" style="margin-bottom:6px">'
    +'<select class="racc" data-area="'+aid+'"><option value="">flap</option>'
    +['free','limited'].map(function(m){
       return '<option value="'+m+'"'+(acc===m?' selected':'')+'>'
-        +(m==='free'?'free access \u2014 flap open':'limited \u2014 flap shut')+'</option>';}).join('')
+        +(m==='free'?'free access: flap open':'limited: flap shut')+'</option>';}).join('')
    +'</select>'
    +'<select class="radd" data-area="'+aid+'"><option value="">add\u2026</option>'
    +roundPickOptions(dogs,sel,placed,aid)
@@ -6282,19 +6302,22 @@ function pageRound(){
    +(sel.length?sel.map(function(sid){ var d=CD._byId[sid], sv=presenceForDog(date,sid)||savedRound[sid], fixing=r.fix&&r.fix[sid], seen=fixing&&r.seen&&r.seen[sid]!==undefined?r.seen[sid]:(sv?sv.state:(r.seen?r.seen[sid]:''));
        return '<span class="drow">'+dogMoveChip(d,aid,sid,1)
         +'<span class="herebtns'+(seen?' on':'')+'">'
-        +'<button type="button" class="cb" data-here="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='here')+'">present</button>'
-        +'<button type="button" class="cb" data-nothere="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='not')+'">not here</button>'
+        +'<button type="button" class="cb" data-here="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='here')+'">Present</button>'
+        +'<button type="button" class="cb" data-nothere="'+sid+'" data-area="'+aid+'" aria-pressed="'+String(seen==='not')+'">Away</button>'
         +'<button type="button" class="btn cb hcib" data-hc-open="'+esc(sid)+'" aria-label="Health check: '+esc(shownDogName(d)||sid)+'" title="Health check"><svg class="ti" aria-hidden="true"><use href="#i-stethoscope"/></svg></button>'
-        +'</span><input class="inp" type="text" maxlength="200" data-pwhy="'+esc(sid)+'" aria-label="Why not here (optional)" placeholder="Why not here (optional)" hidden style="display:none;max-width:16em">'
-        +(own?'<span class="colrow"><button type="button" class="cb quiet" data-collect="'+esc(sid)+'" data-area="'+aid+'">Collected\u2026</button><span data-collect-slot="'+esc(sid)+'"></span></span>':'')+'<span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Amend</button>':'')+'</span></span>'; }).join('')
-     :'<span class="mut">empty</span>')+(sel.length?' <button type="button" class="btn quiet" data-over-move="'+esc(aid)+'">Move\u2026</button>':'')
-     +(own&&roomLitterPups(sel).length>1?' <button type="button" class="btn quiet" data-collect-many="'+esc(aid)+'">Collected (several)\u2026</button>':'')+'</div>'
-     +(own?'<div data-collect-many-slot="'+esc(aid)+'"></div>':'')+medDueHtml(sel,{k:'round-med',title:'Medicines due',names:true})+(sel.length&&presenceSessionOn(presenceType(date),date)?'<div class="filt" style="margin:2px 0 6px"><button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present in this room</button></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
-   +(function(){ var bd=bandFor(sel,date);
-       if(!bd) return sel.length?'<div class="mut">no date of birth for anyone in here \u2014 no band can be set</div>':'';
-       return '<div class="mut"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
-         +esc(bd.b.band)+' \u2014 youngest: '+(bd.dog.id?'<a href="#/dogs/'+esc(bd.dog.id)+'" data-youngest>'+esc(bd.dog.name)+'</a>':esc(bd.dog.name))+', '+ageYM(bd.days)
-         +'</div>'; })()
+        +'<button type="button" class="btn cb hcib" data-dmenu="'+esc(sid)+'" aria-expanded="false" aria-label="More for '+esc(shownDogName(d)||sid)+'">\u22ef</button>'
+        +'</span><span class="dmenu" data-dmenu-for="'+esc(sid)+'" hidden>'
+        +(own?'<button type="button" class="cb" data-collect="'+esc(sid)+'" data-area="'+aid+'">Collected\u2026</button>':'')
+        +'<button type="button" class="cb" data-move-dog="'+esc(sid)+'" data-from="'+esc(aid)+'">Move\u2026</button></span><input class="inp" type="text" maxlength="200" data-pwhy="'+esc(sid)+'" aria-label="Reason (optional)" placeholder="Reason (optional)" hidden style="display:none;max-width:16em">'
+        +(own?'<span data-collect-slot="'+esc(sid)+'"></span>':'')+'<span class="mut hsave" data-hsave="'+esc(aid+'|'+sid)+'">'+(sv&&sv.state&&!fixing?saveHtml('Done today')+' <button type="button" class="cb" data-pcorrect="'+esc(sid)+'" data-area="'+esc(aid)+'">Amend</button>':'')+'</span></span>'; }).join('')
+     :'<span class="mut">empty</span>')+'</div>'
+     +medDueHtml(sel,{k:'round-med',title:'Medicines due',names:true})
+     +(function(){ var b=[];
+        if(sel.length&&presenceSessionOn(presenceType(date),date)) b.push('<button type="button" class="btn quiet" data-pall="'+esc(aid)+'">All present</button>');
+        if(own&&roomLitterPups(sel).length>1) b.push('<button type="button" class="btn quiet" data-collect-many="'+esc(aid)+'">Collected (several)\u2026</button>');
+        if(sel.length) b.push('<button type="button" class="btn quiet" data-over-move="'+esc(aid)+'">Move\u2026</button>');
+        return b.length?'<div class="filt rroom" data-room-actions="'+esc(aid)+'">'+b.join('')+'</div>':''; })()
+     +(own?'<div data-collect-many-slot="'+esc(aid)+'"></div>':'')+'<div data-move-host="'+esc(aid)+'"></div>'
    +roundTempHtml(aid,c.cabin,sel,date,k)
    +'<div class="mut">'+(function(){
        if(!acc) return '';
@@ -8306,6 +8329,8 @@ function loadCalPhotos(){
 function roomLitterPups(sel){ var pups=sel.map(function(id){ return CD._byId[id]; }).filter(function(d){ return d&&pupOnSite(d); }), l=pups.length&&pups[0].birthLitter;
  return l&&pups.every(function(d){ return d.birthLitter===l; })?pups:[]; }
 function collectedRound(aid){ return function(id,m){ build(); CD._pups=null; CD._cnt=null; if(m) CD._roundMsg={area:aid,text:m}; if(SHOWN==='round') go('round',false); }; }
+document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-dmenu]'), m=b&&document.querySelector('[data-dmenu-for="'+CSS.escape(b.dataset.dmenu)+'"]');
+ if(m){ m.hidden=!m.hidden; b.setAttribute('aria-expanded',String(!m.hidden)); } });
 document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-collect],[data-collect-many]'); if(!b) return;
  var aid=b.getAttribute('data-area')||b.getAttribute('data-collect-many'), sid=b.getAttribute('data-collect');
  var slot=document.querySelector(sid?'[data-collect-slot="'+CSS.escape(sid)+'"]':'[data-collect-many-slot="'+CSS.escape(aid)+'"]'); if(!slot) return;
@@ -9485,7 +9510,7 @@ document.addEventListener('click',function(e){
  if(!t) return;
  if(t.matches(MOVE_SEL)){ moveLazy(t); return; }
  if(t.hasAttribute('data-pcorrect')){ var paid=t.getAttribute('data-area'), psid=t.getAttribute('data-pcorrect'), pdate=CD._roundDate||todayISO(), pk=roundKey(pdate,paid), pcur=ROUND[pk]||(ROUND[pk]={areaId:paid,date:pdate});
-  pcur.fix=pcur.fix||{}; pcur.fix[psid]=1; var pm=document.querySelector('[data-hsave="'+CSS.escape(paid+'|'+psid)+'"]'); if(pm) pm.textContent='Select present or not here to amend today'; return; }
+  pcur.fix=pcur.fix||{}; pcur.fix[psid]=1; var pm=document.querySelector('[data-hsave="'+CSS.escape(paid+'|'+psid)+'"]'); if(pm) pm.textContent='Select Present or Away to amend.'; return; }
  if(t.hasAttribute('data-pall-site')){ t.disabled=true; presentAllSite().then(function(){ t.disabled=false; },function(){ t.disabled=false; }); return; }
  if(t.hasAttribute('data-pall')){ presentAllHere(t.getAttribute('data-pall')); return; }
  if(t.hasAttribute('data-pwhy-apply')){ var pa=document.querySelector('[data-pwhy-all]'); presentWhyAll(CD._roundDate||todayISO(), pa?pa.value:''); return; }
