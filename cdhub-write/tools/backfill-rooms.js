@@ -5,7 +5,7 @@
  *
  * It ONLY OUTPUTS NEW occupancy rows. It never edits, closes or removes an existing row, and it never writes to the
  * occupancy file it reads (it refuses --out when that is the same file or already exists). The new rows are for the bot to
- * append to a COPY first (docs/PRACTICE-RUN.md), and to the real file only after the owner has looked at the report.
+ * append to a COPY first, and to the real file only after the report is checked.
  *
  * Inputs (all CSV, read-only):
  *   --register  the owner's register: columns dog_id, room_code      (room_code is the code shown on screen, e.g. T3.1)

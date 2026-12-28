@@ -1,6 +1,6 @@
 # A1 host prototype (private move): the dashboard's static files behind Google sign-in on Cloud Run.
 # PROTOTYPE, not live. Nothing builds or deploys this unless the repo variable CLOUD_RUN_DEPLOY is ON
-# (see .github/workflows/deploy-cloud-run.yml and docs/priv-move/HOST-A1-CLOUD-RUN.md).
+# (see .github/workflows/deploy-cloud-run.yml).
 #
 # Build context = a folder holding ONLY: this Dockerfile, nginx.conf and _site/ (made by tools/build-site/build.sh).
 # So tests, docs, tools and .github can never get into the image: they are not in the context at all.

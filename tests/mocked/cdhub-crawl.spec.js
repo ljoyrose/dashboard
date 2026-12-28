@@ -3,7 +3,7 @@
 // WORDING, and must have tapped at least 95% of the controls it could reach. It prints the number.
 //
 //   npx playwright test --project=mocked cdhub-crawl     run it (it writes test-results/cdhub-crawl/*.json)
-//   node tools/cdhub-click-map/make.js                   turn those results into docs/cdhub/CLICK-MAP.md
+//   node tools/cdhub-click-map/make.js                   turn those results into test-results/cdhub-click-map.md
 //
 // Nothing here signs in to Google or reads a real Drive. Saves go to a pretend save script.
 const fs = require('fs');

@@ -1,6 +1,6 @@
 /* Marketplace "Product ideas": the contract in code. No DOM, no network, no Google.
  * The page (stage 2) and the tests both use these functions, so the rule lives in one place.
- * Contract text: docs/marketplace-ideas/CONTRACT.md */
+ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(); else root.MktIdeas = factory();
 })(typeof self !== 'undefined' ? self : this, function () {

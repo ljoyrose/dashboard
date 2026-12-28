@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run-all.sh - run the same checks CI runs, inside a session, with no GitHub Actions minutes. JOB 38.
-# Pattern for repos whose Actions minutes are used up (see docs/job38/PRIVATE-REPOS.md).
+# Pattern for repos whose Actions minutes are used up.
 #
 #   bash tools/ci-local/run-all.sh            every check (browser suite about 10 min)
 #   bash tools/ci-local/run-all.sh --quick    skip the browser suite

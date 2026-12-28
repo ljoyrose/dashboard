@@ -17,7 +17,6 @@ playwright-report/
 
 # Header contract (column names only: no values)
 !tests/contract/*.json
-!docs/job6b/branch-protection.json
 
 # The gate checker's rules file (gate names, transitions, conflicts: no personal data)
 !tools/gate/gates.unified.json
@@ -48,3 +47,7 @@ __pycache__/
 # CI rest-lane parts by measured time (spec file names and part numbers only; tests/support/lanes.js)
 !tests/support/lane-plan.json
 !tests/regression-index.json
+
+# not in the repo: test reports and non-code notes
+playwright-report/
+/docs/

@@ -3346,8 +3346,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
   // CFG.canvaBin.folderId; a design can be ticked only with a ledger row (same rule as ZZ_DELETE_ on Drive). With dryRun
   // off and after a confirm it writes (a) pending ledger rows as one SLIP_PREFIX slip (surface canva-<label>) and
   // (b) one CANVA-BIN-REQUEST_<UK time>.json per account. The bot re-reads each design live and moves it to ZZ_BIN only
-  // if the title, last-modified time and page count still match the ledger row; the owner trashes in Canva. Contract:
-  // docs/CANVA-BIN.md.
+  // if the title, last-modified time and page count still match the ledger row; trashing happens in Canva.
   var CANVA = CFG.canvaBin || {};
   var CANVA_DRY = CANVA.dryRun !== false;
   var CANVA_ACCOUNTS = CANVA.accounts || [];

@@ -403,12 +403,15 @@ test('a move off site keeps the day it left; blank is today; a future day or one
   assert.match(payload(plain.result.id), new RegExp('moved_in\\W+' + env.ctx.todayLondon_(new Date(NOW))));
 });
 
-test('the inventory document table matches the code', () => {
-  const dir = path.join(__dirname, '..');
-  const doc = fs.readdirSync(dir).filter((f) => /^AA_SAVE-INVENTORY_.*__CLAUDE-CODE\.md$/.test(f)).sort().pop();
-  assert.ok(doc, 'inventory document missing');
-  const text = fs.readFileSync(path.join(dir, doc), 'utf8');
-  assert.equal(inventory.splice(text), text, 'run node tools/save-inventory.js --write ' + doc);
+test('the inventory table has one row per write path, and a document with its markers round-trips through splice', () => {
+  const ids = inventory.rows().map((r) => r.id);
+  const lines = inventory.table().trim().split('\n').slice(2);
+  assert.equal(lines.length, ids.length);
+  ids.forEach((id, i) => assert.ok(lines[i].startsWith('| ' + id + ' |'), id));
+  const doc = 'head\n' + inventory.START + '\nold\n' + inventory.END + '\ntail\n';
+  const once = inventory.splice(doc);
+  assert.equal(inventory.splice(once), once);
+  assert.ok(once.includes(inventory.table()));
 });
 
 // 2 Dec 2026 (staff-codes audit): a plain GET on the /exec address (a link preview, a browser, a crawler) applied waiting

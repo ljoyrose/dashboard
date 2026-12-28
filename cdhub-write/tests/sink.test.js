@@ -1251,7 +1251,7 @@ test('owner edit leaves awkward neighbouring rows alone (quoted commas and line 
 
 test('the PROPOSED permission rows (docs) give staff exactly the daily-check lists and NO past temperature entries (S02-4)', () => {
   const fs = require('node:fs'), path = require('node:path');
-  const text = fs.readFileSync(path.join(__dirname, '..', 'docs', 'AA_2026-10-16_JOB4-PROPOSED-visibility-rows__claude-job4.csv'), 'utf8').split('ten-REPLACE-ME').join(fx.TENANT);
+  const text = fs.readFileSync(path.join(__dirname, 'fixtures', 'visibility-rows.csv'), 'utf8').split('ten-REPLACE-ME').join(fx.TENANT);
   const env = withRead();
   env.file('BLD-field_visibility.csv')[0].content = text;
   assert.equal(text.split('\r\n')[0], fx.VIS_HEADER);                                       // same columns as the live permissions file
