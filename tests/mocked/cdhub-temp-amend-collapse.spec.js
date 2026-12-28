@@ -4,6 +4,7 @@
 // the script's photo_note shows when it is there. Invented rooms and readings; the save script is pretend.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
+const { unfold } = require('../support/fold-open');
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_only_collapse/exec';
 const DAY = '2026-11-11';   // a past day: am and pm can both be saved
@@ -31,6 +32,7 @@ async function openRound(page, guard, width, answer) {
     msg: page.locator(`.tmsg[data-area="${area}"][data-slot="pm"]`),
     am: page.locator(`.tamend[data-area="${area}"][data-slot="pm"]`)
   };
+  await unfold(r.mn);
   await r.mn.fill('15.9'); await r.mn.blur();
   await r.mx.fill('16.8'); await r.mx.blur();
   await expect(r.msg.locator('[data-saved="good"]')).toBeVisible();

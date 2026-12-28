@@ -5,6 +5,7 @@
 // it is printed. Invented rooms and readings (room codes only); pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
+const { unfold } = require('../support/fold-open');
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_temp_gap/exec';
 
@@ -64,6 +65,7 @@ test('the round marks a due slot with no reading "No reading yet" (a clock and w
   const yest = await page.evaluate(() => { const d = new Date(todayISO() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); });
   await page.locator('#rdate').fill(yest);
   await page.locator('#rdate').dispatchEvent('change');
+  await unfold(none(r[0].id, 'am'));
   await expect(none(r[0].id, 'am')).toBeVisible();
   await expect(none(r[0].id, 'pm')).toBeVisible();
   await page.emulateMedia({ media: 'print' });
@@ -76,6 +78,7 @@ test('a typed reading far off asks "Check this reading"; Change goes back to the
   await tabClick(page, '#nav button[data-go="round"]');
   const a = r[1].id, mn = page.locator(`.tmin[data-area="${a}"][data-slot="am"]`), mx = page.locator(`.tmax[data-area="${a}"][data-slot="am"]`);
   const msg = page.locator(`.tmsg[data-area="${a}"][data-slot="am"]`);
+  await unfold(msg);
   await mn.fill('1.0'); await mn.blur(); await mx.fill('1.0'); await mx.blur();
   const ask = msg.getByRole('alertdialog', { name: 'Check this reading' });
   await expect(ask).toContainText('Check this reading: 1.0 °C?');
@@ -100,6 +103,7 @@ test('a typed reading far off asks "Check this reading"; Change goes back to the
   expect(s[0].fields).toMatchObject({ area_id: a, min_c: '1.0', max_c: '1.0', mitigation_note: 'Heater on, door closed' });
   // a usual reading saves at once, no question
   const b = r[0].id;
+  await unfold(page.locator(`.tmin[data-area="${b}"][data-slot="am"]`));
   await page.locator(`.tmin[data-area="${b}"][data-slot="am"]`).fill('18.0'); await page.locator(`.tmin[data-area="${b}"][data-slot="am"]`).blur();
   await page.locator(`.tmax[data-area="${b}"][data-slot="am"]`).fill('20.5'); await page.locator(`.tmax[data-area="${b}"][data-slot="am"]`).blur();
   await expect(page.locator(`.tmsg[data-area="${b}"][data-slot="am"] [data-saved="good"]`)).toBeVisible();
@@ -113,6 +117,7 @@ test('Keep with an empty What was done? still saves; a reading 8 °C or more fro
   await page.evaluate((id) => { ROUND[roundKey(todayISO(), id)] = Object.assign(ROUND[roundKey(todayISO(), id)] || {}, { t_pm: { min: '19.0', max: '21.0', at: new Date().toISOString(), id: 'rd-p' } }); }, a);
   await tabClick(page, '#nav button[data-go="round"]');
   const mn = page.locator(`.tmin[data-area="${a}"][data-slot="am"]`), mx = page.locator(`.tmax[data-area="${a}"][data-slot="am"]`), msg = page.locator(`.tmsg[data-area="${a}"][data-slot="am"]`);
+  await unfold(msg);
   await mn.fill('19.0'); await mn.blur(); await mx.fill('30.0'); await mx.blur();   // 9 °C above this afternoon's max
   await expect(msg.getByRole('alertdialog')).toContainText('Check this reading: 30.0 °C?');
   await msg.getByRole('button', { name: 'Keep' }).click();
@@ -128,6 +133,7 @@ test('@regression a reading waiting on Check this reading keeps its numbers thro
   const r = await rooms(page);
   await tabClick(page, '#nav button[data-go="round"]');
   const a = r[1].id, q = `[data-area="${a}"][data-slot="am"]`;
+  await unfold(page.locator('.tmin' + q));
   await page.locator('.tmin' + q).fill('1.0'); await page.locator('.tmin' + q).blur();
   await page.locator('.tmax' + q).fill('1.0'); await page.locator('.tmax' + q).blur();
   await expect(page.locator('.tmsg' + q).getByRole('alertdialog', { name: 'Check this reading' })).toBeVisible();
@@ -182,6 +188,7 @@ test('@regression a redraw while What was done? is open saves nothing and asks C
   const r = await rooms(page);
   await tabClick(page, '#nav button[data-go="round"]');
   const a = r[1].id, q = `[data-area="${a}"][data-slot="am"]`, msg = page.locator('.tmsg' + q);
+  await unfold(msg);
   await page.locator('.tmin' + q).fill('1.0'); await page.locator('.tmin' + q).blur();
   await page.locator('.tmax' + q).fill('1.0'); await page.locator('.tmax' + q).blur();
   await msg.getByRole('alertdialog', { name: 'Check this reading' }).getByRole('button', { name: 'Keep' }).click();

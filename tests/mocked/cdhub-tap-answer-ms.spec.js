@@ -3,6 +3,7 @@
 // shown on the save card. No names, no codes, nothing sent anywhere. Invented rows; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { openDevice } = require('../support/fold-open');
 
 async function open(page, guard, answer) {
   await HUBS.cdhub.open(page, guard);
@@ -41,10 +42,13 @@ test('a save with no answer is not counted', async ({ page, guard, allowedConsol
 test('the save card shows the last answers in seconds, and nothing when there are none', async ({ page, guard }) => {
   await open(page, guard);
   await page.evaluate(() => go('round'));
+  await openDevice(page);
   const line = page.locator('#sinkcard [data-tap-ms]');
   await expect(line).toHaveText('');
   await expect(line).toBeVisible();
   await page.evaluate(() => { localStorage.setItem('cdhub.tapms', JSON.stringify([2140, 3410])); go('dogs'); go('round'); });
+  await page.keyboard.press('Escape');
+  await openDevice(page);
   await expect(line).toHaveText('Last saves, sent to answered: 3.4 s \u00b7 2.1 s');
   await expect(line).toBeVisible();
 });
@@ -60,6 +64,7 @@ test('a save the script accepted is still saved when keeping its time fails @reg
 test('the first save of a visit shows its time on the save card straight away, above the device line', async ({ page, guard }) => {
   await open(page, guard);
   await page.evaluate(() => go('round'));
+  await openDevice(page);
   const line = page.locator('#sinkcard [data-tap-ms]');
   await expect(line).toHaveText('');
   await page.evaluate((b) => sinkSend(b), body);
@@ -72,10 +77,11 @@ for (const width of [360, 768]) {
     await page.setViewportSize({ width, height: 800 });
     await open(page, guard);
     await page.evaluate(() => go('round'));
+    await openDevice(page);
     const line = page.locator('#sinkcard [data-tap-ms]');
     await expect(line).toBeVisible();
     const h0 = await line.evaluate((e) => e.getBoundingClientRect().height);
-    const under = page.locator('#sinkcard + *').first();
+    const under = page.locator('#devicePanel [data-device-sink] + *').first();
     const y0 = await under.evaluate((e) => e.getBoundingClientRect().top);
     for (let n = 1; n <= 10; n++) {
       await page.evaluate((b) => sinkSend(b), body);

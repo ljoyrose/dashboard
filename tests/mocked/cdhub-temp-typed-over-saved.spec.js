@@ -5,6 +5,7 @@
 // reading beside it. Invented rooms and readings; the save script is pretend.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
+const { unfold } = require('../support/fold-open');
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_only_typed/exec';
 const DAY = '2026-11-11';
@@ -30,6 +31,7 @@ async function savedRound(page, guard, width) {
   await page.locator('#rdate').dispatchEvent('change');
   const area = await page.locator('.tmin[data-slot="am"]').first().getAttribute('data-area');
   const r = { mn: page.locator(`.tmin[data-area="${area}"][data-slot="am"]`), mx: page.locator(`.tmax[data-area="${area}"][data-slot="am"]`), msg: page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`), am: page.locator(`.tamend[data-area="${area}"][data-slot="am"]`) };
+  await unfold(r.mn);
   await r.mn.fill('0.1'); await r.mn.blur();
   await r.mx.fill('0.2'); await r.mx.blur();
   await keepIfChecked(r.msg);

@@ -3,6 +3,7 @@
 // approval. Invented rooms and readings; the save script is pretend.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
+const { unfold } = require('../support/fold-open');
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_only_correct/exec';
 
@@ -25,6 +26,7 @@ async function openRound(page, guard, sent, signedIn, correctAnswer = 'queued') 
   await tabClick(page, '#nav button[data-go="round"]');
   const mn = page.locator('.tmin[data-slot="am"]').first();
   const area = await mn.getAttribute('data-area');
+  await unfold(mn);
   return { mn, area, mx: page.locator(`.tmax[data-area="${area}"][data-slot="am"]`), msg: page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`), am: page.locator(`.tamend[data-area="${area}"][data-slot="am"]`) };
 }
 

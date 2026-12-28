@@ -2,6 +2,7 @@
 // Invented rooms and readings only. Saving is stubbed — nothing is posted to a live script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
+const { unfold } = require('../support/fold-open');
 const fs = require('fs');
 const path = require('path');
 
@@ -60,6 +61,7 @@ test.describe('Proof: min 22.0 and max 18.0 are the wrong way round', () => {
     const area = await mn.getAttribute('data-area');
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
+    await unfold(msg);
     await mn.fill('22.0'); await mn.blur();
     await mx.fill('18.0'); await mx.blur();
     await expect(msg).toHaveAttribute('role', 'alert');
@@ -87,6 +89,7 @@ test.describe('Proof: min 22.0 and max 18.0 are the wrong way round', () => {
     const area = await mx.getAttribute('data-area');
     const mn = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`);
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
+    await unfold(msg);
     await mx.fill('18.0'); await mx.blur();
     await mn.fill('22.0'); await mn.blur();
     await expect(msg).toHaveAttribute('role', 'alert');
