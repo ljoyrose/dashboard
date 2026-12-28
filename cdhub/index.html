@@ -596,7 +596,7 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
  .tmp>.tphoto .tp-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  .tmp>.tphoto .rpview{padding:0;min-width:44px;justify-content:center}
 }
-@media screen and (min-width:400px) and (max-width:719px){
+@media screen and (max-width:719px){
  .tmp{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px}
  .tmp>.sl[data-slot="am"]{grid-area:1/1/2/3}.tmp>.sl[data-slot="pm"]{grid-area:1/3/2/5}
  .tmp>.tmin[data-slot="am"]{grid-area:2/1}.tmp>.tmax[data-slot="am"]{grid-area:2/2}.tmp>.tmin[data-slot="pm"]{grid-area:2/3}.tmp>.tmax[data-slot="pm"]{grid-area:2/4}
@@ -605,6 +605,13 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
  .tmp>.tnote[data-slot="am"]{grid-area:5/1/6/3}.tmp>.tnote[data-slot="pm"]{grid-area:5/3/6/5}
  .tmp>.tnote .tnone{font-size:0}.tmp>.tnote .tnone svg{width:16px;height:16px}
  .tmp>.tmsg.tmsg-amend{grid-area:6/1/7/5}
+}
+@media screen and (max-width:399.98px){
+ html[data-round-stack] .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px 44px}
+ html[data-round-stack] .tmp>*{grid-area:auto}
+ html[data-round-stack] .tmp>.sl{grid-column:1/-1}html[data-round-stack] .tmp>.tmin{grid-column:1}html[data-round-stack] .tmp>.tmax{grid-column:2}html[data-round-stack] .tmp>.tamend{grid-column:3}html[data-round-stack] .tmp>.tphoto{grid-column:4}
+ html[data-round-stack] .tmp>.tmsg,html[data-round-stack] .tmp>.tnote{grid-column:1/-1}
+ html[data-round-stack] .tmp>.tnote .tnone{font-size:inherit}
 }
 @media screen{ .tmp>.tphoto .tp-s{display:inline-flex;align-items:center;gap:6px;min-height:44px}.tmp>.tphoto .tp-s>svg{width:18px;height:18px;flex:none} }
 /* AMEND HAS THE WHOLE ROW (the owner 2 Dec 2026, a folding phone: after Amend the max box was a sliver at the card edge and
