@@ -170,7 +170,7 @@ test('@regression Collected answered "queued" never says Saved and adds nothing 
   await box.locator('[data-collected-yes]').click();
   await expect(box.locator('[data-collected-msg]')).toHaveText('Waiting for approval.');
   await expect(box).not.toContainText('Saved');
-  expect(await page.evaluate(() => T['BLD-occupancy.csv'].length)).toBe(occ0);   // nothing joined the page's copy
+  expect(await page.evaluate(() => T['BLD-occupancy.csv'].length)).toBe(occ0);
   await expect(page.locator('#main [data-dog-open="sub-ya"]').first()).toBeVisible();
-  await expect(box.locator('[data-collected-yes]')).toBeDisabled();   // no second send
+  await expect(box.locator('[data-collected-yes]')).toBeDisabled();
 });

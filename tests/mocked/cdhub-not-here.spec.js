@@ -1,6 +1,3 @@
-// One record per kind of "not here" (tests/fixtures/not-here.js) on the hub page: gone records are left out of the
-// Round, the room lists, the add list, the Dogs list and the counts; the rows stay in the tables for history.
-// Invented records only.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { csv, put } = require('../support/dog-photo-world');
 const F = require('../fixtures/not-here');
@@ -35,8 +32,8 @@ test('@regression not here: gone records leave the Round, the room list, the cou
   }
   expect(r.cabin).toContain(F.HERE);
   for (const s of F.STILL_HERE) expect(r.cabin, s.id).toContain(s.id);
-  expect(r.cabin).toContain('sub-nh-away-status');   // away for now keeps its room
-  expect(r.rows).toBe(1 + F.AWAY.length + F.GONE.length + F.STILL_HERE.length);   // every record is still read
+  expect(r.cabin).toContain('sub-nh-away-status');
+  expect(r.rows).toBe(1 + F.AWAY.length + F.GONE.length + F.STILL_HERE.length);
   expect(r.dod).not.toBe('');
   await page.evaluate(() => go('round'));
   for (const id of goneIds) await expect(page.locator(`#main [data-dog-open="${id}"]`)).toHaveCount(0);
@@ -52,7 +49,6 @@ test('@regression not here: a leaving row waiting for approval takes the record 
   expect(before).toContain(F.HERE);
   const after = await page.evaluate(({ a, id }) => { presWait('occupancy_out', { subject_id: id, area_id: '', off_site_kind: 'sold', classification: 'Collected', moved_in: todayISO() }); return inCabin(a); }, { a: F.AREA, id: F.HERE });
   expect(after).not.toContain(F.HERE);
-  // kept on this device (the outbox) counts the same
   const kept = await page.evaluate(({ a, id }) => {
     localStorage.removeItem(PRES_WAIT);
     localStorage.setItem(HUB_BOX, JSON.stringify([{ id: 'nh-kept', at: new Date().toISOString(), body: { table: 'subject_status', request_id: 'nh-kept', fields: { subject_id: id, state: 'Deceased' } } }]));

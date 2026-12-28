@@ -32,7 +32,6 @@
   function ok(r) { return !!(r && r.ok && r.result && (r.result.status === 'saved' || r.result.status === 'queued')) || !!(r && r.ok === false && r.code === 'DUPLICATE'); }
   function queued(r) { return !!(r && r.ok && r.result && r.result.status === 'queued'); }
   var WAITING = 'Waiting for approval.';
-  /* the saved row's id; false for a repeat (DUPLICATE), whose first save is already in the records */
   function rowId(r) { return r && r.ok && r.result ? (r.result.id || '') : false; }
   /* a refusal in plain words: the script's own field words, never a code */
   function why(r) {
@@ -61,7 +60,7 @@
     var spell = word(v.T['BLD-subject_status.csv']);
     var st = await v.post('subject_status', { subject_id: d.id, state: spell, from_date: on });
     if (!ok(st)) return { ok: false, msg: 'The leaving record went; the status did not. ' + why(st) };
-    if (queued(out) || queued(st)) return { ok: true, queued: true, msg: WAITING };   // not saved yet: nothing joins the page's copy
+    if (queued(out) || queued(st)) return { ok: true, queued: true, msg: WAITING };
     keep(v, d.id, on, spell, rowId(out), rowId(st));
     var m = 'Saved: collected on ' + v.dmy(on); redraw(d.id, m); return { ok: true, msg: m };
   }
@@ -89,12 +88,12 @@
       var o = ans[2 * i], st = ans[2 * i + 1];
       if (!ok(o) || !ok(st)) { failed.push(d); return; }
       good++;
-      if (queued(o) || queued(st)) { waiting++; return; }   // not saved yet: nothing joins the page's copy
+      if (queued(o) || queued(st)) { waiting++; return; }
       keep(v, d.id, on, spell, rowId(o), rowId(st));
     });
     var m = failed.length ? 'Not saved: ' + failed.map(function (d) { return v.name(d); }).join(', ') + '. ' + why(ans.filter(function (r) { return !ok(r); })[0] || {})
       : waiting ? WAITING : 'Saved: collected on ' + v.dmy(on);
-    var drew = good > waiting;   // only saved rows change the page
+    var drew = good > waiting;
     if (drew) redraw(dogs[0].id, failed.length ? '' : m);
     return { ok: !failed.length, failed: failed, msg: m, redrawn: drew, queued: !!waiting };
   }
@@ -146,7 +145,7 @@
       if (!r.ok) {   // the ones that failed stay ticked, the rest untick
         dogs.forEach(function (d) { var c = box.querySelector('[data-collected-pup="' + CSS.escape(d.id) + '"]'); if (c) c.checked = r.failed.indexOf(d) >= 0; });
         ask(); v.showSave(msg, r.msg);
-      } else if (r.queued && !r.redrawn) v.showSave(msg, r.msg);   // waiting for approval: the form stays, the button stays off
+      } else if (r.queued && !r.redrawn) v.showSave(msg, r.msg);
     });
     return box;
   }

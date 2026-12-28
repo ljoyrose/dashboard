@@ -1725,7 +1725,6 @@ async function load(){
 }
 var CD={};
 function idx(rows,k){ var m={}; (rows||[]).forEach(function(r){ m[r[k]]=r; }); return m; }
-/* each subject's status row in force on the day (from_date / to_date), not the last row in the file */
 function statusInForce(rows,day){ var m={}; (rows||[]).forEach(function(r){ if(!(r.subject_id in m)) m[r.subject_id]=BLDPresence.statusOn(rows,r.subject_id,day)||undefined; });
  Object.keys(m).forEach(function(k){ if(!m[k]) delete m[k]; }); return m; }
 /* a dog's room = its occupancy row with the latest moved_in (Specs.gs occupancy; same rule as BLDOccupancy.latestRow), not the last row in the file */
@@ -5685,12 +5684,11 @@ function presPending(){
   keep.push(x); out.push(x); });
  if(keep.length!==hubList(PRES_WAIT).length){ try{ if(keep.length) localStorage.setItem(PRES_WAIT,JSON.stringify(keep)); else localStorage.removeItem(PRES_WAIT); }catch(e){} }
  hubList(HUB_BOX).forEach(function(x){ var b=x&&x.body; if(!(b&&PRES_TABLES[b.table]&&b.fields&&(!b.action||b.action==='add'))) return;
-  var f=Object.assign({},b.fields), on=String(x.at||'').slice(0,10);   /* a row sent without its day takes the day it was made */
+  var f=Object.assign({},b.fields), on=String(x.at||'').slice(0,10);
   if(b.table==='subject_status'){ if(!f.from_date) f.from_date=on; } else if(!f.moved_in) f.moved_in=on;
   out.push({table:b.table,fields:f}); });
  return out; }
 function presTables(){ return BLDPresence.overlay({subject:T['BLD-subject.csv']||[],subject_status:T['BLD-subject_status.csv']||[],occupancy:T['BLD-occupancy.csv']||[],requirement:T['BLD-requirement.csv']||[]},presPending()); }
-/* one answer per dog and day, worked out again when the rows change */
 function presenceOn(sid,date){ date=date||todayISO();
  var k=(T['BLD-subject_status.csv']||[]).length+'|'+(T['BLD-occupancy.csv']||[]).length+'|'+(T['BLD-subject.csv']||[]).length+'|'+CD._built+'|'+(localStorage.getItem(PRES_WAIT)||'').length+'|'+(localStorage.getItem(HUB_BOX)||'').length;
  if(CD._presK!==k){ CD._presK=k; CD._pres={}; CD._presT=presTables(); }
@@ -5701,7 +5699,7 @@ function hubGone(d,date){ return !!d&&goneOn(d.id,date); }
 function inCabin(aid,date){
  date=date||todayISO();
  var occ=T['BLD-occupancy.csv']||[];
- if(window.BLDPresence){ presenceOn('',date); occ=CD._presT.occupancy; }   /* waiting rows count at once */
+ if(window.BLDPresence){ presenceOn('',date); occ=CD._presT.occupancy; }
  if(window.BLDOccupancy&&BLDOccupancy.inArea) return BLDOccupancy.inArea(occ,aid,date).filter(function(sid){ return !goneOn(sid,date); });
  return (CD.dogs||[]).filter(function(d){
   if(d.off) return false;

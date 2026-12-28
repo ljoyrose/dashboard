@@ -104,7 +104,7 @@ async function applyDogOff(dogId, msgEl){
   var waits=sinkQueued(r)&&typeof presWait==='function'&&actingState()==='owner';
   if(waits) presWait('occupancy_out',{subject_id:dogId,area_id:'',off_site_kind:'temporary',moved_in:CD._roundDate||todayISO()});
   if(moveWaits(r)) moveWaiting(dogId,msgEl,from,said,pg0);
-  if(waits){ var pw=movePage(); go(pw==='dogs'?'dogs':(pw==='round'?'round':'areas'), false); }   /* off its room at once */
+  if(waits){ var pw=movePage(); go(pw==='dogs'?'dogs':(pw==='round'?'round':'areas'), false); }
   return; }
  CD._moved={id:dogId,text:sinkMsg(r,'move')}; MOVE_NOTE={dog:dogId,host:from,from:from,text:CD._moved.text,at:Date.now()};
  var d=CD._byId[dogId], date=CD._roundDate||todayISO();
