@@ -160,7 +160,7 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
 .pill.w{border-color:var(--ljr-3-text);background:var(--ljr-3-tint)}
 .pill.i{border-color:var(--press)}
 .cnt{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:var(--house-count-w);height:var(--house-count-h);padding:0 var(--house-count-pad);border-radius:var(--house-count-r);border:1px solid var(--ink);font-size:var(--fs-small);font-weight:600;line-height:var(--house-count-lh);white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink);background:transparent;flex:none}
-.cnt.wide{width:auto;min-width:30px;padding:0 6px}a.cnt{text-decoration:none}a.cnt:hover,a.cnt:active{outline:1px solid var(--hov-line);outline-offset:-1px}a.cnt:hover, a.cnt:active {background:var(--hov)}
+.cnt.wide{width:auto;min-width:30px;padding:0 6px}[data-room-n]:not(:empty)::before{content:" \00b7  "}a.cnt{text-decoration:none}a.cnt:hover,a.cnt:active{outline:1px solid var(--hov-line);outline-offset:-1px}a.cnt:hover, a.cnt:active {background:var(--hov)}
 .cnt.need{border-color:var(--ljr-2);background:transparent}
 .cnt.ok{border-color:transparent}
 .card h4 .cnt,.card .hx4 .cnt,.mcard h3 .cnt{margin-left:auto}
@@ -6329,9 +6329,9 @@ function pageRound(){
   var roomR=roomCheck(aid,sel,acc,date), over=roomR.status==='over';
   h+='<div class="card '+(over?'acc2':(sel.length?'acc5':''))+'" data-area="'+aid+'">'
    +'<h4><span class="step">'+c.step+'.</span> '+roomLink(aid,c.cabin)
+   +'<span data-room-n>'+roundRoomN(sel.length,todoOf(aid))+'</span>'
    +' <span class="mut" style="font-weight:400">'+esc(m2)+' m\u00b2</span>'
-   +(acc?' <span class="pill '+(acc==='free'?'i':'w')+'">'+acc+'</span>':' <span class="pill no">flap?</span>')
-   +' <span class="cnt wide" data-room-n>'+roundRoomN(sel.length,todoOf(aid))+'</span></h4>'
+   +(acc?' <span class="pill '+(acc==='free'?'i':'w')+'">'+acc+'</span>':' <span class="pill no">flap?</span>')+'</h4>'
    +(function(){ var bd=bandFor(sel,date);
        if(!bd) return sel.length?'<div class="mut rband">No date of birth, so no band.</div>':'';
        return '<div class="mut rband"><span class="pill '+(bd.b.stated?'i':'w')+'">'+bd.b.min.toFixed(1)+'\u2013'+bd.b.max.toFixed(1)+' \u00b0C</span> '
