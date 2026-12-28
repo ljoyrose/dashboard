@@ -57,7 +57,7 @@ test('a parasite dose is on the dog card medications, once, newest first @regres
   await HUBS.cdhub.open(page, guard);
   await page.evaluate(() => go('dogs/sub-x1'));
   const card = page.locator('#rows article.dc');
-  await expect(card.locator('[data-k="meds"]')).toContainText('2 medications');
+  await expect(card.locator('[data-k="meds"]')).toContainText('Medicines 2');
   await card.locator('details.meds > summary').click();
   const rows = card.locator('details.meds .med-dose');
   await expect(rows).toHaveCount(2);
@@ -82,22 +82,24 @@ test.describe('CD Hub dog card summary', () => {
     await page.evaluate(() => go('dogs/sub-x1'));
     const card = page.locator('#rows article.dc');
     await expect(card).toHaveCount(1);
-    await expect(card.locator('[data-k="weight"]')).toHaveText('8.4 kg ↑ 0.3 · 12 Jan 2026 BCS 5');
+    await expect(card.locator('[data-k="weight"]')).toHaveText('Weight 8.4 kg ↑ 0.3 · 12 Jan 2026 BCS 5');
     await expect(card.locator('[data-k="bcs"]')).toHaveAttribute('title', 'BCS 5/9 on 12 Jan 2026');
-    await expect(card.locator('[data-k="meds"]')).toHaveText('2 medications · last 3 Nov 2026');
+    await expect(card.locator('[data-k="meds"]')).toHaveText('Medicines 2 · last 3 Nov 2026');
     await expect(card.locator('[data-k="dna"] [data-dna="clear"]')).toHaveText('PRA clear');
     await expect(card.locator('[data-k="dna"] [data-dna="carrier"]')).toHaveText('VWD carrier');
     await expect(card.locator('[data-k="dna"] [data-dna="affected"]')).toHaveText('DM affected');
     await expect(card.locator('[data-k="litters"]')).toHaveText('2 litters · last 2 Jun 2025');
 
-    // layout A (the owner 12 Nov 2026): weight, medications and chip show; DNA, litters and the rest sit behind More
+    // weight and medicines show; chip, DNA, litters and the rest sit in Records, closed, its line naming what is inside
     await expect(card.locator('[data-k="weight"]')).toBeVisible();
     await expect(card.locator('[data-k="meds"]')).toBeVisible();
-    await expect(card.locator('.dc-sects > [data-k="chip"]')).toBeVisible();   // a plain line now, not a fold (12 Nov)
-    await expect(card.locator('[data-k="more"]')).not.toHaveAttribute('open', '');
+    await expect(card.locator('[data-k="records"]')).not.toHaveAttribute('open', '');
+    await expect(card.locator('[data-k="records-line"]')).toContainText('DNA');
+    await expect(card.locator('[data-k="records-line"]')).toContainText('Litters');
     await expect(card.locator('[data-k="dna"]')).toBeHidden();
     await expect(card.locator('[data-k="litters"]')).toBeHidden();
-    await card.locator('[data-k="more"] > summary').click();
+    await card.locator('[data-k="records"] > summary').click();
+    await expect(card.locator('[data-k="records"] [data-k="chip"]')).toBeVisible();   // a plain line, not a fold
     await expect(card.locator('[data-k="dna"]')).toBeVisible();
     await card.locator('[data-dam-link]').click();
     await expect(page).toHaveURL(/#\/litters\/sub-x1$/);
@@ -106,8 +108,8 @@ test.describe('CD Hub dog card summary', () => {
     // a weight drop shows a down arrow; a dog with no litters, meds or DNA shows no such rows
     await page.evaluate(() => go('dogs/sub-x2'));
     const stud = page.locator('#rows article.dc');
-    await expect(stud.locator('[data-k="weight"]')).toHaveText('14.1 kg ↓ 0.5 · 15 Feb 2026');
-    await expect(stud.locator('[data-k="meds"]')).toHaveText('no medications');
+    await expect(stud.locator('[data-k="weight"]')).toHaveText('Weight 14.1 kg ↓ 0.5 · 15 Feb 2026');
+    await expect(stud.locator('[data-k="meds"]')).toHaveText('Medicines 0');
     await expect(stud.locator('[data-k="dna"]')).toHaveCount(0);
     await expect(stud.locator('[data-k="litters"]')).toHaveCount(0);
   });
@@ -232,9 +234,8 @@ test.describe('CD Hub dog card summary', () => {
     await HUBS.cdhub.open(page, guard);
     await page.evaluate(() => go('dogs/sub-x1'));
     const v = page.locator('#rows [data-k="vacc"]');
-    await expect(v).toHaveText('2 vaccinations \u00b7 last 3 Feb 2025 due 3 Feb 2026');
+    await expect(v).toHaveText('Vaccines 2 \u00b7 last 3 Feb 2025 due 3 Feb 2026');
     await expect(v.locator('[data-due]')).toHaveAttribute('data-due', 'late');
-    await page.locator('#rows details.vacc').locator('xpath=ancestor::details[@data-k="more"]').first().locator('summary').first().click();
     await page.locator('#rows details.vacc summary').click();
     await expect(page.locator('#rows details.vacc .dcs-row').first()).toContainText('3 Feb 2025');
     await page.evaluate(() => go('dogs/sub-x2'));

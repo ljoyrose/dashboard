@@ -54,7 +54,7 @@ test('gallery thumbs are about 200px and a remove does not download the other pi
   const src = await kept.getAttribute('src');
   const n = hits.length;
   await gal.locator('.gi[data-file="fil-2"] [data-gal-end]').click();
-  await expect(gal.locator('> summary')).toHaveText('Photos (2)');
+  await expect(gal.locator('> summary')).toHaveText('Photos 2');
   await expect(gal.locator('[data-gal-msg]')).toHaveText('✓ Saved');
   expect(hits.length).toBe(n);
   await expect(kept).toHaveAttribute('src', src);

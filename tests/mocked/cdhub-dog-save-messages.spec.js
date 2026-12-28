@@ -18,6 +18,7 @@ async function open(page, guard, answer) {
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   await page.evaluate(() => go('dogs/sub-m1'));
   const sec = page.locator('details[data-k="friends"][data-dog="sub-m1"]');
+  if (!(await sec.evaluate((el) => el.closest('details[data-k="linksec"]').open))) await sec.locator('xpath=ancestor::details[@data-k="linksec"][1]/summary').click();   // BFFs and videos sit in Links
   await sec.locator('> summary').click();
   await sec.locator('[data-friend-type]').selectOption('bff');
   await sec.locator('[data-friend-pick]').selectOption('sub-m2');
