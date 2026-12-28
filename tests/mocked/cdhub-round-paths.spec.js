@@ -165,7 +165,7 @@ test.describe('CD Hub: The round controls', () => {
     const savedMin = page.locator('.tmin[data-area="area-1"][data-slot="am"]');
     await savedMin.fill('11.0');
     await savedMin.blur();
-    await expect(page.locator('#house-toast .ht-t')).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);   // signed in
+    await expect(page.locator('#house-toast .ht-t')).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);
 
     await page.locator('#rdate').fill('2026-11-11');
     await page.locator('#rdate').dispatchEvent('change');
@@ -174,7 +174,7 @@ test.describe('CD Hub: The round controls', () => {
     const amMsg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
     await amMin.fill('12.34');
     await amMin.blur();
-    await expect(page.locator('#house-toast .ht-t')).toHaveText('Min: 1 decimal place only, e.g. 18.5');   // names its box
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('Min: 1 decimal place only, e.g. 18.5');
     await amMin.fill('18.2');
     await amMin.blur();
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12.4');

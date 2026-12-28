@@ -136,7 +136,7 @@ test('@regression a reading waiting on Check this reading keeps its numbers thro
   await expect(page.locator('.tmax' + q)).toHaveValue('1.0');
   const msg = page.locator('.tmsg' + q);
   await expect(msg.getByRole('alertdialog', { name: 'Check this reading' })).toBeVisible();   // the same question, no new words
-  await expect(page.locator('.tnote' + q + ' [data-tnone]')).toHaveCount(0);                    // not "No reading yet"
+  await expect(page.locator('.tnote' + q + ' [data-tnone]')).toHaveCount(0);
   expect(sent.filter((b) => b.table === 'area_reading')).toEqual([]);
   await msg.getByRole('alertdialog', { name: 'Check this reading' }).getByRole('button', { name: 'Keep' }).click();
   await msg.getByRole('button', { name: 'Save reading' }).click();

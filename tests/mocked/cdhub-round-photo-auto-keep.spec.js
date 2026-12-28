@@ -77,7 +77,7 @@ test('@regression the photo status never says saved before link_add has answered
   await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
   await expect(ctl).toContainText('Photo saving\u2026');
   await expect(ctl).not.toContainText(/saved/);
-  await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"] [data-saved="good"]`)).toBeVisible();   // the reading itself is saved
+  await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"] [data-saved="good"]`)).toBeVisible();
   release();
   await expect(ctl).toContainText('\u2713 Photo saved');
 });

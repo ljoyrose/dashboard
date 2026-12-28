@@ -25,7 +25,7 @@ test('typing 19 then .3 saves 19.3, never 19.0: a whole number is not saved, it 
   const { sent, min, max, msg } = await open(page, guard);
   await min.fill('16.8'); await min.blur();
   await max.fill('19'); await max.blur();   // a pause mid-typing: the box loses focus at "19"
-  await expect(page.locator('#house-toast .ht-t')).toHaveText('Max: 1 decimal place only, e.g. 18.5');   // names the box
+  await expect(page.locator('#house-toast .ht-t')).toHaveText('Max: 1 decimal place only, e.g. 18.5');
   expect(sent).toEqual([]);   // nothing saved at "19"
   await max.fill('19.3'); await max.blur();
   await expect.poll(() => sent.length).toBe(1);
@@ -52,7 +52,7 @@ test('a saved box blurred unchanged stays quiet, a cleared box gets its number b
     go('round', false);
   });
   await min.focus(); await min.blur();
-  await expect(page.locator('#house-toast .ht-t')).not.toContainText('not used');   // "11" as saved: nothing changed
+  await expect(page.locator('#house-toast .ht-t')).not.toContainText('not used');
   await expect(msg.locator('[data-saved="good"]')).toBeVisible();
   await min.fill(''); await min.blur();
   await expect(min).toHaveValue('11');   // cleared: the saved number comes back
