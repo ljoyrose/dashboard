@@ -17,7 +17,37 @@ function hashComments(src) {
 
 const markupComments = (src) => [...src.matchAll(/<!--[\s\S]*?-->/g)].map((m) => [m.index, m[0]]);
 const lineHashComments = (src) => [...src.matchAll(/^[ \t]*#.*$/gm)].map((m) => [m.index, m[0]]);
-const BY_EXT = { js: jsComments, mjs: jsComments, cjs: jsComments, gs: jsComments, html: htmlComments, htm: htmlComments, css: cssComments, yml: ymlComments, yaml: ymlComments, py: hashComments, sh: hashComments, conf: hashComments, md: markupComments, svg: markupComments, txt: lineHashComments };
+const BY_EXT = { js: jsComments, mjs: jsComments, cjs: jsComments, gs: jsComments, html: htmlComments, htm: htmlComments, css: cssComments, yml: ymlComments, yaml: ymlComments, py: hashComments, sh: hashComments, conf: hashComments, md: markupComments, svg: markupComments, txt: lineHashComments, patch: patchComments, diff: patchComments };
+function patchComments(src) {
+  const out = [];
+  let target = null, hunk = null, at = 0;
+  const flush = () => {
+    if (!hunk || !target) return;
+    const scan = scannerFor(target, hunk.text);
+    if (scan) {
+      const starts = lineStarts(hunk.text);
+      for (const [off, body] of scan(hunk.text)) {
+        const first = lineOf(starts, off), n = body.split('\n').length;
+        for (let k = first; k < first + n; k++) if (hunk.added[k - 1]) out.push([hunk.offs[k - 1], hunk.lines[k - 1]]);
+      }
+    }
+    hunk = null;
+  };
+  for (const l of src.split('\n')) {
+    const off = at;
+    at += l.length + 1;
+    if (l.startsWith('+++ ')) { flush(); target = l === '+++ /dev/null' ? null : l.slice(4).replace(/^b\//, '').replace(/\t.*$/, ''); continue; }
+    if (l.startsWith('--- ') || l.startsWith('diff ')) { flush(); continue; }
+    if (l.startsWith('@@')) { flush(); hunk = { text: '', added: [], offs: [], lines: [] }; continue; }
+    if (!hunk || !(l[0] === '+' || l[0] === ' ' || l === '')) continue;
+    hunk.text += l.slice(1) + '\n';
+    hunk.added.push(l[0] === '+');
+    hunk.offs.push(off);
+    hunk.lines.push(l);
+  }
+  flush();
+  return out;
+}
 const BY_NAME = { '.gitignore': lineHashComments, '.gitattributes': lineHashComments, '.nvmrc': lineHashComments, CODEOWNERS: lineHashComments, Dockerfile: lineHashComments };
 
 export function skipped(path) {
@@ -172,6 +202,9 @@ const CASES = [
   ['d/nginx.conf', 'listen 80; # x\nadd_header A "#b";\n', [1, 2], [1]],
   ['t/allow.txt', 'path a/*\n# x\n', [1, 2], [2]],
   ['i/a.svg', '<svg>\n<!-- x -->\n</svg>\n', [1, 2, 3], [2]],
+  ['w/a.patch', '--- a/a.js\n+++ b/a.js\n@@ -1,2 +1,4 @@\n x();\n+y(); // z\n+u("//v");\n /* w */\n', [1, 2, 3, 4, 5, 6, 7], [5]],
+  ['w/a.patch', '--- a/p.html\n+++ b/p.html\n@@ -1 +1,2 @@\n <p>a</p>\n+<!-- b -->\n--- a/b.sh\n+++ b/b.sh\n@@ -1 +1,2 @@\n x\n+y # z\n', [5, 10], [5, 10]],
+  ['w/a.patch', '--- a/a.json\n+++ b/a.json\n@@ -1 +1 @@\n-{}\n+{"a": "//b"}\n', [5], []],
 ];
 
 function selftest() {
