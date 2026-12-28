@@ -674,7 +674,6 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
    56px top bar over the chip row). It is its own line after the header (class top: print hides it with the header), sticky
    under the bar; --hub-head-h is the bar plus that line, and the chips stick there. Screen only. */
 @media screen{.hchips{top:var(--hub-head-h,var(--house-head,56px))}}
-   /* the header is not sticky here either */
 .dc .dc-top{display:flex;gap:12px;align-items:flex-start;padding:var(--house-pad)}
 /* 17 Nov 2026: the rule above came after the phone layout and undid it, so on a phone the name column shrank to its words and
    Edit floated mid-card. The phone layout again: full-width column, its own padding. */
@@ -7811,11 +7810,8 @@ function sinkWire(){
    if(!SINK_RE.test(u)){ m.textContent='That address is not right. Copy it again.'; return; }
    setOffHere(false);
    c=String(c).trim();
-   /* An owner card (no code box) never keeps a staff code; its own line says why. A card drawn
-      after "Switch off here" has the box and asks for a code as before. */
    if(!codeEl&&hubOwnerSaves()){ if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; } sinkDone(); return; }
    if(c&&c.indexOf('\u2022')<0){ sinkSet(SINK_CODE_KEY,c); if(sinkRaw(STAFF_KEEP_KEY)!==c) sinkSet(STAFF_KEEP_KEY,''); rememberStaffCode(c); }
-   /* The code box is on the card only when this phone is not using the owner sign-in. An empty box still has to be filled. */
    if(codeEl&&!c){ m.textContent='Type your staff code too.'; return; }
    if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; }
    sinkDone(); });
