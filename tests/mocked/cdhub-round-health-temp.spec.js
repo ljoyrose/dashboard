@@ -2,6 +2,7 @@
 // block of hub CSS; this checks both stay: each dog line keeps its Health check, a due slot keeps "No reading yet", Compliance
 // keeps Check one dog…, Today keeps its open breaches line, and none of the new controls prints. Invented rows; pretend save script.
 const { tabClick, compOpen } = require('../support/tabs');
+const { unfold } = require('../support/fold-open');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_round_both/exec';
@@ -31,6 +32,7 @@ test('the round keeps Health check on each dog line and No reading yet on a due 
   await tabClick(page, '#nav button[data-go="round"]');
   const hc = page.locator('.drow .herebtns [data-hc-open]').first();
   const none = page.locator('.tnote[data-slot="am"] [data-tnone]').first();
+  await unfold(hc);
   await expect(hc).toBeVisible();
   await expect(none).toHaveText('No reading yet');
   await expect(none).toBeVisible();
