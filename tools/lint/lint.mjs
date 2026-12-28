@@ -15,6 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
 const KNOWN = join(HERE, 'known.json');
+const PINS = join(HERE, 'wf-pins.json');
 
 // ---------- helpers ----------
 const ext = (f) => (f.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
@@ -229,8 +230,9 @@ function blockBody(lines, from) {
   return body;
 }
 
-export function ruleWfPin(text, file) {
+export function ruleWfPin(text, file, ctx) {
   if (!isWorkflow(file)) return [];
+  const pins = (ctx && ctx.pins) || {};
   const out = [];
   text.split('\n').forEach((l, i) => {
     const m = l.match(/^\s*(?:-\s+)?uses\s*:\s*(.*)$/);
@@ -239,7 +241,7 @@ export function ruleWfPin(text, file) {
     const val = raw.replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '');
     if (val.startsWith('./')) return;
     if (!/^[\w.-]+\/[\w.\/-]+@[0-9a-f]{40}$/.test(val)) out.push(finding('WF-PIN', file, i + 1, `uses: ${val} is not pinned to a 40-hex commit sha`));
-    else if (!/\s#\s*v\d/.test(raw)) out.push(finding('WF-PIN', file, i + 1, `uses: ${val} has no "# vX" version comment`));
+    else if (!Object.prototype.hasOwnProperty.call(pins, val)) out.push(finding('WF-PIN', file, i + 1, `uses: ${val} is not listed in tools/lint/wf-pins.json`));
   });
   return out;
 }
@@ -360,7 +362,7 @@ export function scannedFiles(root = ROOT) {
 }
 export function lintRepo(root = ROOT) {
   const tokPath = join(root, 'tokens.css');
-  const ctx = { tokens: existsSync(tokPath) ? tokenColours(readFileSync(tokPath, 'utf8')) : new Set() };
+  const ctx = { tokens: existsSync(tokPath) ? tokenColours(readFileSync(tokPath, 'utf8')) : new Set(), pins: existsSync(PINS) ? JSON.parse(readFileSync(PINS, 'utf8')) : {} };
   const out = [];
   for (const f of scannedFiles(root)) {
     const p = join(root, f);
@@ -391,7 +393,7 @@ const show = (f) => `${f.file}:${f.line} ${f.rule} ${f.msg}`;
 // ---------- selftest ----------
 export function selftest() {
   const D = (...p) => p.join(' ');   // a date from parts, e.g. D(3, 'Dec', 2026)
-  const ctx = { tokens: tokenColours(':root { --a: #123456; --b: #abc; --c: rgba(0, 0, 0, 0.5); }') };
+  const ctx = { tokens: tokenColours(':root { --a: #123456; --b: #abc; --c: rgba(0, 0, 0, 0.5); }'), pins: { ['actions/checkout@' + 'a'.repeat(40)]: 'v4' } };
   const cleanHtml = '<!doctype html>\n<html><head><title>t</title>\n<style>.x { color: #123456; background: #AABBCC; }</style></head>\n'
     + '<body><div id="a"><img src="x.png" alt=""><p>one<p>two</div>\n<ul><li>a<li>b</ul><br><svg><path d="M0"/></svg>\n'
     + '<span id="${x}"></span><span id="${x}"></span>\n<script>const s = "<div>"; console.warn("ok");</script>\n<!-- <div id="a"> -->\n</body></html>\n';
@@ -413,7 +415,10 @@ export function selftest() {
     { name: 'console.log', rule: 'CONSOLE-LOG', file: 'p/a.js', text: 'console.log("x");\n', want: 1 },
     { name: 'console.log exempt in tests/', rule: 'CONSOLE-LOG', file: 'tests/a.js', text: 'console.log("x");\n', want: 0 },
     { name: 'trailing whitespace', rule: 'TRAILING-WS', file: 'a.yml', text: 'a: 1 \nb: 2\t\nc: 3\n', want: 2 },
-    { name: 'unpinned action + missing version comment', rule: 'WF-PIN', file: '.github/workflows/bad.yml', text: badWf, want: 2 },
+    { name: 'unpinned action + unknown sha', rule: 'WF-PIN', file: '.github/workflows/bad.yml', text: badWf, want: 2 },
+    { name: 'unpinned action', rule: 'WF-PIN', file: '.github/workflows/a.yml', text: '      - uses: actions/checkout@v4\n', want: 1 },
+    { name: 'unknown sha', rule: 'WF-PIN', file: '.github/workflows/a.yml', text: '      - uses: actions/checkout@' + 'c'.repeat(40) + ' # v4\n', want: 1 },
+    { name: 'known sha, no version note', rule: 'WF-PIN', file: '.github/workflows/a.yml', text: '      - uses: actions/checkout@' + 'a'.repeat(40) + '\n', want: 0 },
     { name: 'wrong permissions', rule: 'WF-PERMS', file: '.github/workflows/bad.yml', text: badWf, want: 1 },
     { name: 'permissions read-all', rule: 'WF-PERMS', file: '.github/workflows/bad.yml', text: 'permissions: read-all\njobs: {}\n', want: 1 },
     { name: 'missing timeout', rule: 'WF-TIMEOUT', file: '.github/workflows/bad.yml', text: badWf, want: 1 },
