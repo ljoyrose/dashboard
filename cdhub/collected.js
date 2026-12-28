@@ -50,8 +50,6 @@
       + '<p class="mut" data-collected-msg role="status"></p></div>';
   }
 
-  /** One dog collected on `on`: the leaving row, then the status row. opts: v (page helpers), redraw(id, words) after a
-      full save, say(words) while saving. Answers {ok, msg}; a refused or kept save leaves the page as it was. */
   async function save(d, on, opts) {
     opts = opts || {}; var v = opts.v || page(), say = opts.say || function () {}, redraw = opts.redraw || v.redraw;
     say(v.savingMsg);
