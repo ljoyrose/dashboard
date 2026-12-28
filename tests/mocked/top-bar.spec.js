@@ -112,14 +112,15 @@ for (const [hub, H] of Object.entries(ALL)) {
     await H.open(page, guard);
     const src = await (await page.request.get(page.url().split('#')[0])).text();
     expect(src, 'page source').not.toContain('ljoyrose.github.io');
-    const look = page.locator('header').getByRole('button', { name: 'Look', exact: true });
+    if (hub === 'cdhub') await openDevice(page);
+    const look = page.locator(hub === 'cdhub' ? '#devicePanel' : 'header').getByRole('button', { name: 'Look', exact: true });
     await look.click();
     await expect(look).toHaveAttribute('aria-expanded', 'true');
-    const menu = page.locator('header [role="dialog"][aria-label="Look"]');
+    const menu = page.locator((hub === 'cdhub' ? '#devicePanel' : 'header') + ' [role="dialog"][aria-label="Look"]');
     for (const w of ['Warm clear', 'Cool clear', 'Colour side line', 'Colour line', 'Calm', 'Device', 'Light', 'Dark']) await expect(menu.getByRole('button', { name: w, exact: true })).toBeVisible();
     await menu.getByRole('button', { name: 'Cool clear', exact: true }).click();
     await expect(page.locator('html')).toHaveClass(/(^|\s)look-cool(\s|$)/);
-    await page.locator('header [role="dialog"][aria-label="Look"]').getByRole('button', { name: 'Dark', exact: true }).click();
+    await menu.getByRole('button', { name: 'Dark', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('dash-look')));
     expect(saved).toMatchObject({ bg: 'cool', mode: 'dark', text: 'lg', words: 'light', space: 'roomy' });

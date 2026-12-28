@@ -7832,7 +7832,7 @@ document.addEventListener('click',function(e){ var t=e.target, p=document.getEle
  if(t.closest('[data-device-open]')){ devShow(p.hidden); return; }
  if(t.closest('[data-device-close]')){ devShow(false); return; }
  if(!p.hidden&&t.isConnected&&!t.closest('#devicePanel')&&!t.closest('.house-menu')) { p.hidden=true; document.getElementById('deviceBtn').setAttribute('aria-expanded','false'); } });
-document.addEventListener('keydown',function(e){ var p=document.getElementById('devicePanel'); if(e.key==='Escape'&&p&&!p.hidden) devShow(false); });
+document.addEventListener('keydown',function(e){ var p=document.getElementById('devicePanel'); if(e.key==='Escape'&&p&&!p.hidden&&!(e.target&&e.target.closest&&e.target.closest('.house-menu'))) devShow(false); });
 function sinkDone(){ devFill(); if(SHOWN==='round') go('round',false); }
 function sinkCard(){
  saveUrlLoad(); var on=sinkOn(), goog=!!sinkGoogle(), remembered=!!staffCodeNow(), owner=hubOwnerSaves(), urlSet=SINK_RE.test(sinkGet(SINK_URL_KEY));
