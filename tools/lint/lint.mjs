@@ -289,7 +289,7 @@ const NOTE_RES = [
 ];
 // Comment spans [offset, text] of JS source: a small scanner that steps over strings, template literals and
 // regex literals, so "/*" or "//" inside them is not a comment.
-function jsComments(src, base = 0) {
+export function jsComments(src, base = 0) {
   const out = [];
   let i = 0, prev = '';   // prev: last significant character in code, to tell a regex "/" from a division
   while (i < src.length) {
@@ -312,14 +312,14 @@ function jsComments(src, base = 0) {
   }
   return out;
 }
-const cssComments = (src, base = 0) => [...src.matchAll(/\/\*[\s\S]*?\*\//g)].map((m) => [base + m.index, m[0]]);
-function htmlComments(src) {
+export const cssComments = (src, base = 0) => [...src.matchAll(/\/\*[\s\S]*?\*\//g)].map((m) => [base + m.index, m[0]]);
+export function htmlComments(src) {
   const out = [...src.matchAll(/<!--[\s\S]*?-->/g)].map((m) => [m.index, m[0]]);
   for (const m of src.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script\s*>/gi)) out.push(...jsComments(m[2], m.index + m[1].length));
   for (const m of src.matchAll(/(<style\b[^>]*>)([\s\S]*?)<\/style\s*>/gi)) out.push(...cssComments(m[2], m.index + m[1].length));
   return out;
 }
-function ymlComments(src) {
+export function ymlComments(src) {
   const out = [];
   let off = 0;
   for (const l of src.split('\n')) {

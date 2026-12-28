@@ -1,0 +1,164 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import { jsComments, cssComments, htmlComments, ymlComments } from '../lint/lint.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const git = (args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });
+
+function hashComments(src) {
+  const nl = src.indexOf('\n');
+  if (src.startsWith('#!')) {
+    const rest = nl < 0 ? '' : src.slice(nl + 1);
+    return ymlComments(rest).map(([o, t]) => [o + nl + 1, t]);
+  }
+  return ymlComments(src);
+}
+
+const BY_EXT = { js: jsComments, mjs: jsComments, cjs: jsComments, gs: jsComments, html: htmlComments, htm: htmlComments, css: cssComments, yml: ymlComments, yaml: ymlComments, py: hashComments, sh: hashComments };
+const PIN_NOTE = /^\s*(?:-\s+)?uses\s*:\s*["']?[\w.-]+\/[\w.\/-]+@[0-9a-f]{40}["']?\s+#\s*v\d[\w.-]*\s*$/;
+
+export function skipped(path) {
+  return /(^|\/)(vendor|node_modules)\//.test(path) || /\.min\.[a-z]+$/i.test(path);
+}
+
+export function scannerFor(path, text) {
+  if (skipped(path)) return null;
+  const ext = (path.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
+  if (BY_EXT[ext]) return BY_EXT[ext];
+  if (!/\.[^/]*$/.test(path.replace(/^.*\//, '')) && /^#!.*\b(ba|z|da)?sh\b/.test(text)) return hashComments;
+  return null;
+}
+
+function lineStarts(text) {
+  const s = [0];
+  for (let i = 0; i < text.length; i++) if (text[i] === '\n') s.push(i + 1);
+  return s;
+}
+
+function lineOf(starts, off) {
+  let lo = 0, hi = starts.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= off) lo = mid; else hi = mid - 1; }
+  return lo + 1;
+}
+
+export function commentLines(path, text) {
+  const scan = scannerFor(path, text);
+  if (!scan) return new Set();
+  const starts = lineStarts(text), lines = text.split('\n'), out = new Set();
+  for (const [off, body] of scan(text)) {
+    const first = lineOf(starts, off);
+    const n = body.split('\n').length;
+    for (let k = first; k < first + n; k++) out.add(k);
+  }
+  if (/^\.github\/workflows\//.test(path)) for (const k of [...out]) if (PIN_NOTE.test(lines[k - 1] || '')) out.delete(k);
+  return out;
+}
+
+export function addedLines(diff) {
+  const out = new Map();
+  let file = null;
+  for (const l of diff.split('\n')) {
+    if (l.startsWith('+++ ')) { file = l === '+++ /dev/null' ? null : l.slice(4).replace(/^b\//, ''); continue; }
+    const h = l.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
+    if (h && file) {
+      const start = Number(h[1]), count = h[2] === undefined ? 1 : Number(h[2]);
+      if (!out.has(file)) out.set(file, new Set());
+      for (let k = start; k < start + count; k++) out.get(file).add(k);
+    }
+  }
+  return out;
+}
+
+export function findings(added, read) {
+  const out = [];
+  for (const [file, lines] of added) {
+    if (!lines.size) continue;
+    const text = read(file);
+    if (text === null) continue;
+    const hit = commentLines(file, text);
+    for (const k of [...lines].sort((a, b) => a - b)) if (hit.has(k)) out.push(file + ':' + k);
+  }
+  return out;
+}
+
+function readAt(rev) {
+  return (file) => {
+    try { return git(['show', rev + ':' + file]); } catch { return null; }
+  };
+}
+
+function scanRange(base, head) {
+  const diff = git(['diff', '--no-color', '--no-ext-diff', '--unified=0', '--diff-filter=AMR', '-M', base + '...' + head]);
+  return findings(addedLines(diff), readAt(head));
+}
+
+function scanTree(rev) {
+  const files = git(['ls-tree', '-r', '--name-only', rev]).split('\n').filter(Boolean);
+  const read = readAt(rev);
+  let nFiles = 0, nLines = 0;
+  for (const f of files) {
+    const text = read(f);
+    if (text === null) continue;
+    const n = commentLines(f, text).size;
+    if (n) { nFiles++; nLines += n; }
+  }
+  return { nFiles, nLines };
+}
+
+const CASES = [
+  ['a.js', 'x = 1;\ny = 2; // note\n', [2], [2]],
+  ['a.js', 'x = 1;\n/* one\n two */\ny();\n', [2, 3, 4], [2, 3]],
+  ['a.js', 'const u = "https://example.test/a";\n', [1], []],
+  ['a.js', "const u = 'https://x.test'; const t = `//a ${'b'}`;\n", [1], []],
+  ['a.js', 'const r = /^https?:\\/\\//;\n', [1], []],
+  ['a.gs', 'function f() {\n  return 1; // x\n}\n', [2], [2]],
+  ['p/index.html', '<p>a</p>\n<!-- x -->\n', [2], [2]],
+  ['p/index.html', '<a href="https://x.test/b">b</a>\n', [1], []],
+  ['p/index.html', '<script>\nx(); // y\n</script>\n', [2], [2]],
+  ['p/a.css', 'a { color: red; }\n/* x */\n', [2], [2]],
+  ['p/a.css', 'a { background: url("https://x.test/a.png"); }\n', [1], []],
+  ['.github/workflows/a.yml', 'on: push # x\n', [1], [1]],
+  ['.github/workflows/a.yml', 'b: "a # b"\nc: d\n', [1, 2], []],
+  ['.github/workflows/a.yml', '      - uses: actions/checkout@' + 'a'.repeat(40) + ' # v7.0.1\n', [1], []],
+  ['.github/workflows/a.yml', '      - uses: actions/checkout@' + 'a'.repeat(40) + ' # pinned here\n', [1], [1]],
+  ['t/a.py', '#!/usr/bin/env python3\nx = 1\n', [1, 2], []],
+  ['t/a.py', 'x = "#a"  # b\n', [1], [1]],
+  ['t/a.sh', 'echo "${#a}" # b\n', [1], [1]],
+  ['githooks/pre-push', '#!/bin/sh\n# x\nexit 0\n', [2], [2]],
+  ['cdhub/vendor/x/a.js', '// license\n', [1], []],
+  ['cdhub/staff/lib/vendor/a.js', '/* license */\n', [1], []],
+  ['a.min.js', '/*! x */\n', [1], []],
+  ['README.md', '<!-- x -->\n', [1], []],
+  ['a.json', '{"a": "//b"}\n', [1], []],
+];
+
+function selftest() {
+  let bad = 0;
+  CASES.forEach(([file, text, added, want], i) => {
+    const got = findings(new Map([[file, new Set(added)]]), () => text).map((s) => Number(s.slice(s.lastIndexOf(':') + 1)));
+    if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log('selftest case ' + (i + 1) + ' ' + file + ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)); }
+  });
+  const diff = 'diff --git a/a.js b/a.js\n--- a/a.js\n+++ b/a.js\n@@ -1,0 +2,2 @@\n+x\n+y\n@@ -9 +11 @@\n+z\n--- a/b.js\n+++ /dev/null\n@@ -1 +0,0 @@\n';
+  const got = JSON.stringify([...(addedLines(diff).get('a.js') || [])]);
+  if (got !== '[2,3,11]') { bad++; console.log('selftest diff parse: got ' + got); }
+  console.log('no-new-comments selftest: ' + (CASES.length + 1 - bad) + '/' + (CASES.length + 1) + ' ok');
+  return bad ? 1 : 0;
+}
+
+function main(argv) {
+  if (argv[0] === '--selftest') return selftest();
+  if (argv[0] === '--tree') {
+    const { nFiles, nLines } = scanTree(argv[1] || 'HEAD');
+    console.log('comment lines: ' + nLines + ' in ' + nFiles + ' files');
+    return 0;
+  }
+  const base = process.env.BASE || argv[0], head = process.env.HEAD_SHA || argv[1] || 'HEAD';
+  if (!base) { console.log('usage: no-new-comments.mjs <base> [head] | --selftest | --tree [rev]'); return 2; }
+  const found = scanRange(base, head);
+  for (const f of found) console.log(f + ': added comment line');
+  console.log('no-new-comments: ' + (found.length ? found.length + ' added comment line(s)' : 'CLEAN'));
+  return found.length ? 1 : 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
