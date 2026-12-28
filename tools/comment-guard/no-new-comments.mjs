@@ -15,11 +15,21 @@ function hashComments(src) {
   return ymlComments(src);
 }
 
-const BY_EXT = { js: jsComments, mjs: jsComments, cjs: jsComments, gs: jsComments, html: htmlComments, htm: htmlComments, css: cssComments, yml: ymlComments, yaml: ymlComments, py: hashComments, sh: hashComments };
-const PIN_NOTE = /^\s*(?:-\s+)?uses\s*:\s*["']?[\w.-]+\/[\w.\/-]+@[0-9a-f]{40}["']?\s+#\s*v\d[\w.-]*\s*$/;
+const mdComments = (src) => [...src.matchAll(/<!--[\s\S]*?-->/g)].map((m) => [m.index, m[0]]);
+const BY_EXT = { js: jsComments, mjs: jsComments, cjs: jsComments, gs: jsComments, html: htmlComments, htm: htmlComments, css: cssComments, yml: ymlComments, yaml: ymlComments, py: hashComments, sh: hashComments, md: mdComments };
 
 export function skipped(path) {
-  return /(^|\/)(vendor|node_modules)\//.test(path) || /\.min\.[a-z]+$/i.test(path);
+  return /^cdhub\/vendor\//.test(path);
+}
+
+export function unscanned(path, text) {
+  return !skipped(path) && !scannerFor(path, text);
+}
+
+function kind(path) {
+  const name = path.replace(/^.*\//, '');
+  const m = name.match(/\.([^.]+)$/);
+  return m && m.index > 0 ? m[1].toLowerCase() : name;
 }
 
 export function scannerFor(path, text) {
@@ -45,13 +55,12 @@ function lineOf(starts, off) {
 export function commentLines(path, text) {
   const scan = scannerFor(path, text);
   if (!scan) return new Set();
-  const starts = lineStarts(text), lines = text.split('\n'), out = new Set();
+  const starts = lineStarts(text), out = new Set();
   for (const [off, body] of scan(text)) {
     const first = lineOf(starts, off);
     const n = body.split('\n').length;
     for (let k = first; k < first + n; k++) out.add(k);
   }
-  if (/^\.github\/workflows\//.test(path)) for (const k of [...out]) if (PIN_NOTE.test(lines[k - 1] || '')) out.delete(k);
   return out;
 }
 
@@ -70,12 +79,13 @@ export function addedLines(diff) {
   return out;
 }
 
-export function findings(added, read) {
+export function findings(added, read, missed = []) {
   const out = [];
   for (const [file, lines] of added) {
     if (!lines.size) continue;
     const text = read(file);
     if (text === null) continue;
+    if (unscanned(file, text)) missed.push(file);
     const hit = commentLines(file, text);
     for (const k of [...lines].sort((a, b) => a - b)) if (hit.has(k)) out.push(file + ':' + k);
   }
@@ -88,9 +98,22 @@ function readAt(rev) {
   };
 }
 
-function scanRange(base, head) {
+function scanRange(base, head, missed) {
   const diff = git(['diff', '--no-color', '--no-ext-diff', '--unified=0', '--diff-filter=AMR', '-M', base + '...' + head]);
-  return findings(addedLines(diff), readAt(head));
+  return findings(addedLines(diff), readAt(head), missed);
+}
+
+function unscannedKinds(rev) {
+  const files = git(['ls-tree', '-r', '--name-only', rev]).split('\n').filter(Boolean);
+  const read = readAt(rev), byKind = new Map();
+  for (const f of files) {
+    if (skipped(f)) continue;
+    const text = read(f);
+    if (text === null || !unscanned(f, text)) continue;
+    const k = kind(f);
+    byKind.set(k, (byKind.get(k) || 0) + 1);
+  }
+  return [...byKind].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
 }
 
 function scanTree(rev) {
@@ -122,16 +145,19 @@ const CASES = [
   ['p/a.css', 'a { background: url("https://x.test/a.png"); }\n', [1], []],
   ['.github/workflows/a.yml', 'on: push # x\n', [1], [1]],
   ['.github/workflows/a.yml', 'b: "a # b"\nc: d\n', [1, 2], []],
-  ['.github/workflows/a.yml', '      - uses: actions/checkout@' + 'a'.repeat(40) + ' # v7.0.1\n', [1], []],
-  ['.github/workflows/a.yml', '      - uses: actions/checkout@' + 'a'.repeat(40) + ' # pinned here\n', [1], [1]],
+  ['.github/workflows/a.yml', '      - uses: actions/checkout@' + 'a'.repeat(40) + ' # v7.0.1\n', [1], [1]],
+  ['.github/workflows/a.yml', '      - uses: actions/checkout@' + 'a'.repeat(40) + '\n', [1], []],
   ['t/a.py', '#!/usr/bin/env python3\nx = 1\n', [1, 2], []],
   ['t/a.py', 'x = "#a"  # b\n', [1], [1]],
   ['t/a.sh', 'echo "${#a}" # b\n', [1], [1]],
   ['githooks/pre-push', '#!/bin/sh\n# x\nexit 0\n', [2], [2]],
   ['cdhub/vendor/x/a.js', '// license\n', [1], []],
-  ['cdhub/staff/lib/vendor/a.js', '/* license */\n', [1], []],
-  ['a.min.js', '/*! x */\n', [1], []],
-  ['README.md', '<!-- x -->\n', [1], []],
+  ['cdhub/staff/lib/vendor/a.js', '/* license */\n', [1], [1]],
+  ['node_modules/a/a.js', '// x\n', [1], [1]],
+  ['a.min.js', '/*! x */\n', [1], [1]],
+  ['README.md', '<!-- x -->\n', [1], [1]],
+  ['d/a.md', '# Title\n\ntext <b>b</b>\n', [1, 3], []],
+  ['d/a.md', 'a\n<!--\nb\n-->\n', [2, 3, 4], [2, 3, 4]],
   ['a.json', '{"a": "//b"}\n', [1], []],
 ];
 
@@ -144,20 +170,35 @@ function selftest() {
   const diff = 'diff --git a/a.js b/a.js\n--- a/a.js\n+++ b/a.js\n@@ -1,0 +2,2 @@\n+x\n+y\n@@ -9 +11 @@\n+z\n--- a/b.js\n+++ /dev/null\n@@ -1 +0,0 @@\n';
   const got = JSON.stringify([...(addedLines(diff).get('a.js') || [])]);
   if (got !== '[2,3,11]') { bad++; console.log('selftest diff parse: got ' + got); }
-  console.log('no-new-comments selftest: ' + (CASES.length + 1 - bad) + '/' + (CASES.length + 1) + ' ok');
+  const missed = [];
+  findings(new Map([['a.json', new Set([1])], ['a.js', new Set([1])], ['cdhub/vendor/a.svg', new Set([1])], ['CODEOWNERS', new Set([1])]]), () => 'x\n', missed);
+  const gotMissed = JSON.stringify(missed);
+  if (gotMissed !== '["a.json","CODEOWNERS"]') { bad++; console.log('selftest unscanned: got ' + gotMissed); }
+  const kinds = JSON.stringify(['a.json', 'b/CODEOWNERS', '.gitignore', 'c/d.min.js'].map(kind));
+  if (kinds !== '["json","CODEOWNERS",".gitignore","js"]') { bad++; console.log('selftest kind: got ' + kinds); }
+  const total = CASES.length + 3;
+  console.log('no-new-comments selftest: ' + (total - bad) + '/' + total + ' ok');
   return bad ? 1 : 0;
 }
 
 function main(argv) {
   if (argv[0] === '--selftest') return selftest();
+  if (argv[0] === '--unscanned') {
+    const kinds = unscannedKinds(argv[1] || 'HEAD');
+    for (const [k, n] of kinds) console.log(k + ' ' + n);
+    console.log('unscanned file types: ' + kinds.length);
+    return 0;
+  }
   if (argv[0] === '--tree') {
     const { nFiles, nLines } = scanTree(argv[1] || 'HEAD');
     console.log('comment lines: ' + nLines + ' in ' + nFiles + ' files');
     return 0;
   }
   const base = process.env.BASE || argv[0], head = process.env.HEAD_SHA || argv[1] || 'HEAD';
-  if (!base) { console.log('usage: no-new-comments.mjs <base> [head] | --selftest | --tree [rev]'); return 2; }
-  const found = scanRange(base, head);
+  if (!base) { console.log('usage: no-new-comments.mjs <base> [head] | --selftest | --tree [rev] | --unscanned [rev]'); return 2; }
+  const missed = [];
+  const found = scanRange(base, head, missed);
+  for (const f of missed) console.log(f + ': not scanned');
   for (const f of found) console.log(f + ': added comment line');
   console.log('no-new-comments: ' + (found.length ? found.length + ' added comment line(s)' : 'CLEAN'));
   return found.length ? 1 : 0;
