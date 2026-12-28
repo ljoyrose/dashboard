@@ -13,6 +13,7 @@ var AdminView = (function () {
   function sp() { var o = (typeof spW === 'function' ? spW('common_name', 'animal') : 'animal').toLowerCase(), m = typeof spMany === 'function' ? spMany() : 'Animals';
     return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var FILES = ['BLD-field_visibility.csv', 'BLD-audience.csv', 'BLD-inspect_link.csv', 'BLD-retention_setting.csv', 'BLD-code_register.csv', 'BLD-grant_type.csv', 'BLD-qr_tag.csv', 'BLD-delegation.csv', 'BLD-person_role.csv', 'BLD-grant_right.csv', 'BLD-check_type.csv', 'BLD-check_setting.csv'];
+  var CK = { busy: {}, said: {} };   // per setting: a save running, and its last line (both survive a redraw)
   var S = { open: '', aud: '', cell: '', futureAll: false, future: null, futureErr: '', qr: false };
   var I = {   // Tabler outline paths, ours
     qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',
@@ -244,7 +245,7 @@ var AdminView = (function () {
       + '<label>Years<input type="number" min="6" max="99" data-ck-years value="' + years + '"></label>'
       + '<label>From<input type="date" data-ck-from value="' + v.esc(today) + '"></label>'
       + '<label>Why<input type="text" data-ck-source value="owner" maxlength="200"></label>'
-      + '<p><button type="button" class="btn" data-ck-keep="1">Save how long</button> <span class="mut" data-ck-msg role="status"></span></p></div>';
+      + '<p><button type="button" class="btn" data-ck-keep="1"' + (CK.busy.__keep ? ' disabled' : '') + '>Save how long</button> <span class="mut" data-ck-msg role="status">' + (CK.said.__keep || '') + '</span></p></div>';
     if (!list.length) return keep + '<p class="mut">No checks in force.</p>';
     return keep + list.map(function (t) {
       var s = R.settingFor(settings, t.type_key, today), e = R.effective(t, s), floor = R.every(t.every_days);
@@ -290,7 +291,7 @@ var AdminView = (function () {
         + '<label>From<input type="date" data-ck-from value="' + v.esc(today) + '"></label>'
         + '<label>To<input type="date" data-ck-to value="' + v.esc((s && s.to_date) || '') + '"></label>'
         + '<label>Why<input type="text" data-ck-source value="' + v.esc((s && s.source) || 'owner') + '" maxlength="200"></label>'
-        + '<p><button type="button" class="btn" data-ck-save="' + v.esc(t.type_key) + '">Save</button> <span class="mut" data-ck-msg role="status"></span></p></div>';
+        + '<p><button type="button" class="btn" data-ck-save="' + v.esc(t.type_key) + '"' + (CK.busy[t.type_key] ? ' disabled' : '') + '>Save</button> <span class="mut" data-ck-msg role="status">' + (CK.said[t.type_key] || '') + '</span></p></div>';
     }).join('');
   }
 
@@ -540,70 +541,92 @@ var AdminView = (function () {
       return { from: field(row, '[data-ck-age-from]'), to: field(row, '[data-ck-age-to]'), n: field(row, '[data-ck-meals]') };
     });
   }
+  /* Save is off while a save runs (a double press sent
+     twice), each line is the hub's save line (a refusal in the warning colour), a save waiting for approval says so and
+     is not added to the lists in force, and when one part of a Check settings save is refused the line says which
+     parts were saved. */
   function saveCheck(btn, v) {
-    var box = btn.closest('.adm-set'), msg = box.querySelector('[data-ck-msg]'), R = window.BLDCheckRules;
-    if (!v || typeof v.save !== 'function') { if (msg) msg.textContent = 'Saving is not available on this page.'; return; }
+    var box = btn.closest('.adm-set'), ck = box.getAttribute('data-ck'), R = window.BLDCheckRules;
+    if (CK.busy[ck]) return;
+    /* the line and the button are looked up again each time: a redraw while saving replaces them */
+    var show = function (t, busy) {
+      var h = typeof saveHtml === 'function' ? saveHtml(t) : String(t).replace(/</g, '&lt;'), b = document.querySelector('.adm-set[data-ck="' + ck.replace(/["\\]/g, '') + '"]');
+      CK.said[ck] = h; CK.busy[ck] = !!busy;
+      if (b) { var m = b.querySelector('[data-ck-msg]'), k = b.querySelector('[data-ck-save],[data-ck-keep]'); if (m) m.innerHTML = h; if (k) k.disabled = !!busy; }
+    };
+    var say = function (t) { show(t, false); };
+    if (!v || typeof v.save !== 'function') { say('Saving is not available on this page.'); return; }
+    /* saved, sent and waiting for approval, or kept here to send later (not refused) */
+    var how = function (r) { return r && r.ok && r.result && r.result.status === 'saved' ? 'saved' : r && r.ok && r.result && r.result.status === 'queued' ? 'wait' : r && r.kept ? 'kept' : ''; };
+    var why = function (r) { var f = r && r.fields && Object.keys(r.fields)[0]; return (f && r.fields[f]) || (r && r.message) || 'not saved'; };
     if (btn.hasAttribute('data-ck-keep')) {
       var years = parseInt(field(box, '[data-ck-years]'), 10);
-      if (!(years >= 6)) { msg.textContent = 'Check records are kept at least 6 years.'; return; }
-      msg.textContent = 'Saving…';
+      if (!(years >= 6)) { say('Not saved: check records are kept at least 6 years.'); return; }
+      show('Saving…', true);
       v.save('retention_setting', { section: 'checks', keep_years: String(years), basis: field(box, '[data-ck-source]') || 'owner', from_date: field(box, '[data-ck-from]') || v.today }).then(function (r) {
-        if (r && r.ok && r.result && r.result.status === 'saved') {
-          (v.T['BLD-retention_setting.csv'] = v.T['BLD-retention_setting.csv'] || []).push({ section: 'checks', keep_years: String(years), from_date: field(box, '[data-ck-from]') || v.today, basis: field(box, '[data-ck-source]') || 'owner' });
-          msg.textContent = 'Saved.';
-        } else msg.textContent = (r && r.fields && r.fields.keep_years) || (r && r.message) || 'Not saved.';
+        var h = how(r);
+        if (!h) return say('Not saved: ' + ((r && r.fields && r.fields.keep_years) || why(r)));
+        if (h !== 'saved') return say(h === 'wait' ? 'Sent, waiting for approval.' : v.msg(r));
+        (v.T['BLD-retention_setting.csv'] = v.T['BLD-retention_setting.csv'] || []).push({ section: 'checks', keep_years: String(years), from_date: field(box, '[data-ck-from]') || v.today, basis: field(box, '[data-ck-source]') || 'owner' });
+        say('Saved.');
       });
       return;
     }
     var key = btn.getAttribute('data-ck-save'), type = R.typeInForce(rows(v.T, 'BLD-check_type.csv'), key, v.today);
     var choice = { record_as: field(box, '[data-ck-as]'), every_days: field(box, '[data-ck-days]'), frequency: field(box, '[data-ck-freq]'), session_row: field(box, '[data-ck-session]') || 'false' };
     var bad = R.refuse(type, choice), first = Object.keys(bad)[0];
-    if (first) { msg.textContent = bad[first]; return; }
+    if (first) { say('Not saved: ' + bad[first]); return; }
     var daily = window.BLDDue && window.BLDDue.everyDays(choice.every_days) === 1;
     var built = window.BLDDue ? window.BLDDue.timesRules(key, daily ? field(box, '[data-ck-times]') : '', key === 'feeding' ? readBandRows(box) : []) : { error: '', rules: [] };
-    if (built.error) { msg.textContent = built.error; return; }
+    if (built.error) { say('Not saved: ' + built.error); return; }
     var fields = { type_key: key, record_as: choice.record_as, every_days: choice.every_days, frequency: choice.frequency, session_row: choice.session_row, from_date: field(box, '[data-ck-from]') || v.today, source: field(box, '[data-ck-source]') || 'owner' };
     var to = field(box, '[data-ck-to]'); if (to) fields.to_date = to;
     var scope = box.querySelector('[data-ck-scope]'); if (scope && scope.value) fields.site_scope = scope.value;
-    msg.textContent = 'Saving…';
+    show('Saving…', true);
+    /* each part goes in one list by its answer, so the line never calls a waiting or kept part saved */
+    var L = { saved: [], wait: [], kept: [] }, keptMsg = '';
+    var note = function (what, r) { var h = how(r); if (h) L[h].push(what); if (h === 'kept') keptMsg = v.msg(r); return h; };
+    var seg = function (k, t) { return L[k].length ? ' ' + t + ': ' + L[k].join(', ') + '.' : ''; };
+    var rest = function () { return seg('saved', 'Saved') + seg('wait', 'Sent, waiting for approval') + seg('kept', 'Not sent yet, kept here'); };
+    var end = function () {
+      var n = (L.saved.length ? 1 : 0) + (L.wait.length ? 1 : 0) + (L.kept.length ? 1 : 0);
+      if (n === 1) return say(L.saved.length ? 'Saved.' : L.wait.length ? 'Sent, waiting for approval.' : keptMsg);
+      say((seg('kept', 'Not sent yet, kept here') + seg('wait', 'Sent, waiting for approval') + seg('saved', 'Saved')).slice(1));
+    };
+    /* a part kept here to send later stops the save: the parts after it are not sent until it has gone */
+    var adultsWanted = function () { var sel = box.querySelector('[data-ck-adults]'); return !!(sel && type && (sel.value === 'true') !== flagOn(type.adults_only) && String(type.effective_from || '') !== fields.from_date); };
+    var stop = function (more) { if (!more) return end(); say('Not saved: the other parts. They go only after the kept part is sent; select Save again then.' + rest()); };
+    var part = function (what, rr) { say('Not saved: ' + what + ': ' + why(rr).replace(/\.$/, '') + '.' + rest()); };
     v.save('check_setting', fields).then(function (r) {
-      if (!(r && r.ok && r.result && (r.result.status === 'saved' || r.result.status === 'queued'))) {
-        var f = r && r.fields && Object.keys(r.fields)[0];
-        msg.textContent = (f && r.fields[f]) || (r && r.message) || 'Not saved.';
-        return;
-      }
-      (v.T['BLD-check_setting.csv'] = v.T['BLD-check_setting.csv'] || []).push(fields);
-      var word = r.result.status === 'queued' ? 'Sent, waiting for approval.' : 'Saved.';
+      var h = note('the setting', r);
+      if (!h) return say('Not saved: ' + why(r));
+      if (h === 'kept') return stop(built.rules.length > 0 || adultsWanted());
+      if (h === 'saved') (v.T['BLD-check_setting.csv'] = v.T['BLD-check_setting.csv'] || []).push(fields);
       var from = fields.from_date, source = fields.source;
       function next(i) {
         if (!built.rules.length || i >= built.rules.length) { adultsStep(); return; }
         var row = { rule_key: built.rules[i].rule_key, value: built.rules[i].value, effective_from: from, source: source };
+        var what = /\.by_age$/.test(row.rule_key) ? 'the meals by age' : 'the times of day';
         v.save('breeding_rule', row).then(function (rr) {
-          if (rr && rr.ok && rr.result && (rr.result.status === 'saved' || rr.result.status === 'queued')) {
-            (v.T['BLD-breeding_rule.csv'] = v.T['BLD-breeding_rule.csv'] || []).push(row);
-            if (rr.result.status === 'queued') word = 'Sent, waiting for approval.';
-            next(i + 1);
-          } else {
-            var fk = rr && rr.fields && Object.keys(rr.fields)[0];
-            msg.textContent = (fk && rr.fields[fk]) || (rr && rr.message) || 'Not saved.';
-          }
+          var hh = note(what, rr);
+          if (!hh) return part(what, rr);
+          if (hh === 'kept') return stop(i + 1 < built.rules.length || adultsWanted());
+          if (hh === 'saved') (v.T['BLD-breeding_rule.csv'] = v.T['BLD-breeding_rule.csv'] || []).push(row);
+          next(i + 1);
         });
       }
       /* last: a new version of the job when Young dogs changed (copies the row in force, from the From day) */
       function adultsStep() {
         var sel = box.querySelector('[data-ck-adults]');
-        if (!sel || !type || (sel.value === 'true') === flagOn(type.adults_only)) { msg.textContent = word; return; }
-        if (String(type.effective_from || '') === from) { msg.textContent = 'Saved, but Young ' + sp().many + ' was not changed: this job already has a version from ' + from + '. Pick a later From day.'; return; }
+        if (!sel || !type || (sel.value === 'true') === flagOn(type.adults_only)) { end(); return; }
+        if (String(type.effective_from || '') === from) { part('Young ' + sp().many, { message: 'this job already has a version from ' + from + '; pick a later From day' }); return; }
         var row = {}; TYPE_COPY.forEach(function (k) { var x = type[k]; if (x != null && String(x).trim() !== '') row[k] = x; });
         row.adults_only = sel.value === 'true' ? 'true' : 'false'; row.effective_from = from; row.source = source || 'owner';
         v.save('check_type', row).then(function (rt) {
-          if (rt && rt.ok && rt.result && (rt.result.status === 'saved' || rt.result.status === 'queued')) {
-            (v.T['BLD-check_type.csv'] = v.T['BLD-check_type.csv'] || []).push(Object.assign({ id: rt.result.id || '' }, row));
-            msg.textContent = rt.result.status === 'queued' ? 'Sent, waiting for approval.' : word;
-          } else {
-            var fk = rt && rt.fields && Object.keys(rt.fields)[0];
-            msg.textContent = 'Saved, but Young ' + sp().many + ' was not: ' + ((fk && rt.fields[fk]) || (rt && rt.message) || 'not saved.');
-          }
+          var ht = note('Young ' + sp().many, rt);
+          if (!ht) return part('Young ' + sp().many, rt);
+          if (ht === 'saved') (v.T['BLD-check_type.csv'] = v.T['BLD-check_type.csv'] || []).push(Object.assign({ id: rt.result.id || '' }, row));
+          end();
         });
       }
       next(0);
