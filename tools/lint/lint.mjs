@@ -289,6 +289,7 @@ const NOTE_RES = [
 ];
 // Comment spans [offset, text] of JS source: a small scanner that steps over strings, template literals and
 // regex literals, so "/*" or "//" inside them is not a comment.
+const REGEX_AFTER = /(?:^|[^\w$.])(?:return|typeof|case|do|else|in|of|new|delete|void|throw|yield|await|instanceof)\s*$/;
 export function jsComments(src, base = 0) {
   const out = [];
   let i = 0, prev = '';   // prev: last significant character in code, to tell a regex "/" from a division
@@ -301,7 +302,7 @@ export function jsComments(src, base = 0) {
       while (i < src.length && src[i] !== c) { if (src[i] === '\\') i++; else if (c !== '`' && src[i] === '\n') break; i++; }
       i++; prev = c; continue;
     }
-    if (c === '/' && (!prev || /[(,=:[!&|?{};+\-*%<>~^]/.test(prev))) {
+    if (c === '/' && (!prev || /[(,=:[!&|?{};+\-*%<>~^]/.test(prev) || REGEX_AFTER.test(src.slice(Math.max(0, i - 12), i)))) {
       i++;
       let cls = false;
       while (i < src.length && src[i] !== '\n') { const x = src[i]; if (x === '\\') i++; else if (x === '[') cls = true; else if (x === ']') cls = false; else if (x === '/' && !cls) break; i++; }

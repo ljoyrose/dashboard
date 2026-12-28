@@ -112,6 +112,8 @@ const CASES = [
   ['a.js', 'const u = "https://example.test/a";\n', [1], []],
   ['a.js', "const u = 'https://x.test'; const t = `//a ${'b'}`;\n", [1], []],
   ['a.js', 'const r = /^https?:\\/\\//;\n', [1], []],
+  ['a.js', 'function f(p) {\n  return /(^|\\/)v\\//.test(p);\n}\n', [2], []],
+  ['a.js', 'const h = w / 2; // half\n', [1], [1]],
   ['a.gs', 'function f() {\n  return 1; // x\n}\n', [2], [2]],
   ['p/index.html', '<p>a</p>\n<!-- x -->\n', [2], [2]],
   ['p/index.html', '<a href="https://x.test/b">b</a>\n', [1], []],
