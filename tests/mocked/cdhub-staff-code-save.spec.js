@@ -521,7 +521,8 @@ test('acting as: Switch off here and signing out are both shown; signed out leav
   await openDevice(page);
   await page.locator('#sinkoff').click();
   await expect(who(page)).toHaveText('Acting as: no one (saving is switched off on this device)');
-  await expect(page.locator('body')).not.toContainText('Saving is switched off on this device. Nothing is saved until it is switched on again.');
+  await expect(page.locator('#house-toast .ht-t')).toHaveText('Saving is switched off on this device. Nothing is saved until it is switched on again.');
+  await expect(page.locator('#sinkcard h4')).toHaveText('Saving on this device: off');
   await page.locator('#cdSignout').click();
   await expect(page.locator('#signinbtn')).toBeVisible();
   await expect(page.locator('#actingAs')).toBeHidden();

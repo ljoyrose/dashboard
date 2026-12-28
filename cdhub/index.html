@@ -6549,6 +6549,8 @@ function actingRole(){
 }
 var ACTING_TEXT={off:'Acting as: no one (saving is switched off on this device)',owner:'Acting as: Owner','owner-ended':'Acting as: Owner (sign in again to save)',
  staff:'Acting as: Staff (staff code)',none:'Acting as: no one yet (a save will ask for a staff code)'};
+var ACTING_WARN={off:'Saving is switched off on this device. Nothing is saved until it is switched on again.','owner-ended':'Your Google sign-in has ended. Saves wait on this device until you sign in again.',
+ none:'No one is saving on this device now. A save will ask for a staff code.'};
 function actingNote(t){ if(t&&window.HouseToast) HouseToast.show(t); }
 (function(){ var h=document.querySelector('header.top'), a=null; if(!h) return;
  /* the top bar is a fixed 56px; the "Acting as" line follows it, so the chips start at the lower of the two */
@@ -6562,6 +6564,7 @@ function actingDraw(on){
  var st=actingState(), why=ACTING_WHY; ACTING_WHY='';
  box.hidden=false; box.setAttribute('data-acting',st); box.querySelector('[data-acting-who]').textContent=ACTING_TEXT[st];
  if(why==='refused') actingNote('That staff code was not accepted. Nothing was saved under it.');
+ else if(ACTING_LAST!==null&&ACTING_LAST!==st&&ACTING_WARN[st]) actingNote(ACTING_WARN[st]);
  ACTING_LAST=st;
 }
 /* This device's Google saves were accepted as the owner's (not only signed in): a staff code is never used here. */
