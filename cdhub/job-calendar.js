@@ -258,7 +258,7 @@
   /** True when every one of those rooms is marked empty on that day (room.empty, BLDOccupancy.emptyOn; a subject there wins). */
   function allEmpty(v, rooms, iso) {
     if (!rooms.length || !Occ || !Occ.emptyOn || !v.req) return false;
-    return rooms.every(function (id) { return Occ.emptyOn(id, iso, v.req, v.occupancy || null); });
+    return rooms.every(function (id) { return Occ.emptyOn(id, iso, v.req, v.occupancy || null, v.rules || []); });
   }
   /** One month for one job: {key, label, ym, first, need, cells:[{iso, day, state, got, need}]}. State: done, part,
       missed, due (today, not yet), future, before (before this job's daily run: not tracked here), blank (padding). */

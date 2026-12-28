@@ -19,6 +19,7 @@ async function world(page, guard, req) {
   put(w, 'BLD-check_type.csv', csv(TYPE_H, ['ct-wk,t,room_weekly,Pretend room job,area,2020-01-01,true,7,,,Cleaning,area-e2']));
   put(w, 'BLD-check_log.csv', csv(LOG_H, [`l1,t,ct-wk,area-e2,,,,ok,${add(today, -30)}T10:00:00Z,,${add(today, -30)}T10:00:00Z,Pretend Staff,,,,,,,,,,,`]));
   put(w, 'BLD-requirement.csv', csv(REQ_H, req || []));
+  put(w, 'BLD-breeding_rule.csv', csv('id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by,to_date', ['br-re,t,room.empty.reading,newest_row,2020-01-01,,,,,']));   // the newest row decides
   const sent = [];
   await page.addInitScript((url) => {
     localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code');

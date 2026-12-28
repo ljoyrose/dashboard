@@ -476,8 +476,22 @@
       return (!f || f <= day) && (!t || t >= day);
     });
   }
-  /** room.empty: the newest row decides (BLDNeeds.latestSays): the latest from_date on or before the day, a tie to the later row. */
-  function emptyNeedOn(rows, id, day) {
+  /** How room.empty rows are read on `day`, as BLDNeeds.newestReading: rule room.empty.reading = newest_row in force that day. */
+  function newestReading(rules, day) {
+    var best = null;
+    (rules || []).forEach(function (r) {
+      if (!r || str(r.rule_key).trim() !== 'room.empty.reading') return;
+      var f = str(r.effective_from).slice(0, 10), t = str(r.to_date).slice(0, 10);
+      if (!f || f > day || (t && t < day)) return;
+      if (!best || f >= str(best.effective_from).slice(0, 10)) best = r;
+    });
+    return !!best && str(best.value).trim().toLowerCase() === 'newest_row';
+  }
+  function rulesOf(ctx) { return (ctx && (ctx.rules || (ctx.tables || {})['BLD-breeding_rule.csv'])) || []; }
+  /** room.empty on `day`: from the day the newest-row reading is in force, the newest row decides (BLDNeeds.latestSays): the
+      latest from_date on or before the day, a tie to the later row. Before it, any row covering the day. */
+  function emptyNeedOn(rows, id, day, rules) {
+    if (!newestReading(rules, day)) return needOn(rows, 'room.empty', id, day, false);
     var best = null, bestFrom = '';
     (rows || []).forEach(function (r) {
       if (!r || r.need_type !== 'room.empty' || str(r.target_id) !== str(id) || (r.target_table && r.target_table !== 'area')) return;
@@ -506,7 +520,7 @@
         return r && str(r.target_id) === id && (r.need_type === 'room.in_use' || r.need_type === 'room.empty' || r.need_type === 'room.no_dogs');
       });
       var inUse = tagged ? needOn(req, 'room.in_use', id, day, true) : (a.onSite === true && a.retired !== true);
-      var empty = (tagged && emptyNeedOn(req, id, day)) || a.empty === true;
+      var empty = (tagged && emptyNeedOn(req, id, day, rulesOf(ctx))) || a.empty === true;
       var noDogs = (tagged && needOn(req, 'room.no_dogs', id, day, false)) || a.room === false || a.dogs === false;
       if (!inUse || (empty && !keepEmpty) || noDogs) return;
       byId[id] = { id: id, name: str(a.name || a.code) || areaName(ctx, id) || 'Room' };
@@ -960,7 +974,7 @@
     order.forEach(function (id) {
       days.forEach(function (day) {
         if (ctx.today && day > str(ctx.today).slice(0, 10)) return;
-        if (!flagged[id] && !emptyNeedOn(req, id, day)) return;
+        if (!flagged[id] && !emptyNeedOn(req, id, day, rulesOf(ctx))) return;
         var c = byArea[id].days[day] || (byArea[id].days[day] = { min: null, max: null, empty: false });
         if (c.min == null && c.max == null) c.empty = true;
       });
@@ -1340,7 +1354,7 @@
     };
   }
 
-  return { missedFor: missedFor,
+  return { missedFor: missedFor, emptyNeedOn: emptyNeedOn,
     MON: MON, PAGE_W: PAGE_W, PAGE_H: PAGE_H, MARK: MARK, LIST5: LIST5, CSS: CSS,
     layoutOf: layoutOf, monthsFor: monthsFor, zoomFor: zoomFor, gridMonth: gridMonth,
     catalogue: catalogue, coverage: coverage, build: build, gapsHtml: gapsHtml, toCsv: toCsv, fileName: fileName,

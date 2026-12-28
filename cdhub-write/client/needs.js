@@ -56,7 +56,21 @@
     var r = latestRow(reqRows, needType, targetTable, targetId, on), t = r ? day(r.to_date) : '';
     return !!r && (!t || t >= day(on));
   }
+  /**
+   * How room.empty rows are read on `on`: rule room.empty.reading in force that day (the newest effective_from on or before
+   * it, not past its to_date) with value newest_row means the newest row decides; otherwise any row covering the day.
+   */
+  function newestReading(rules, on) {
+    var d = day(on), best = null;
+    (rules || []).forEach(function (r) {
+      if (!r || String(r.rule_key || '').trim() !== 'room.empty.reading') return;
+      var f = day(r.effective_from), t = day(r.to_date);
+      if (!f || f > d || (t && t < d)) return;
+      if (!best || f >= day(best.effective_from)) best = r;
+    });
+    return !!best && String(best.value || '').trim().toLowerCase() === 'newest_row';
+  }
   /** Today in London as YYYY-MM-DD. */
   function today(now) { return new Date(now || Date.now()).toLocaleDateString('en-CA', { timeZone: ((typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London') }); }
-  return { coversDay: coversDay, endDay: endDay, latestRow: latestRow, latestSays: latestSays, today: today };
+  return { coversDay: coversDay, endDay: endDay, latestRow: latestRow, latestSays: latestSays, newestReading: newestReading, today: today };
 }));
