@@ -63,7 +63,7 @@ test('a Drive file link inside the hub page opens the viewer over the page @regr
   await page.evaluate(() => {
     const a = document.createElement('a'); a.id = 'anyDoc'; a.textContent = 'Vaccination certificate'; a.target = '_blank'; a.rel = 'noopener';
     a.href = 'https://drive.google.com/file/d/DRIVEany123/view'; document.getElementById('main').appendChild(a);
-    a.click();   // in the same step, so a redraw of the page cannot remove the link first
+    a.click();
   });
   const pages = context.pages().length;
   await expect(page.locator('[data-fv] img[data-fv-img]')).toBeVisible();
@@ -76,7 +76,6 @@ test('modified clicks, links outside the page, links without a new tab, and a se
   await page.route('**/files/DRIVEmod123*', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(PNG, 'base64') }));
   await ready(page);
   const out = await page.evaluate(() => {
-    // after the hub's own handler, record whether it took the click, then stop the browser following the link
     const seen = []; document.addEventListener('click', (e) => { seen.push(e.defaultPrevented); e.preventDefault(); }, false);
     const href = 'https://drive.google.com/file/d/DRIVEmod123/view';
     const mk = (parent, target) => { const a = document.createElement('a'); a.href = href; a.textContent = 'File'; if (target) a.target = target; parent.appendChild(a); return a; };
@@ -89,8 +88,8 @@ test('modified clicks, links outside the page, links without a new tab, and a se
     seen.length = 0; a.dispatchEvent(ev({})); a.dispatchEvent(ev({}));
     return { modifiedOrOutside, viewers, quick: seen, viewersAfter: document.querySelectorAll('[data-fv]').length };
   });
-  expect(out.modifiedOrOutside).toEqual([false, false, false, false, false, false]);   // none was taken by the hub
+  expect(out.modifiedOrOutside).toEqual([false, false, false, false, false, false]);
   expect(out.viewers).toBe(0);
-  expect(out.quick).toEqual([true, true]);   // both clicks were taken by the hub, and the second replaces the first viewer
+  expect(out.quick).toEqual([true, true]);
   await expect(page.locator('[data-fv]')).toHaveCount(1);
 });
