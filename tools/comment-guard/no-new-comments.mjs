@@ -15,8 +15,10 @@ function hashComments(src) {
   return ymlComments(src);
 }
 
-const mdComments = (src) => [...src.matchAll(/<!--[\s\S]*?-->/g)].map((m) => [m.index, m[0]]);
-const BY_EXT = { js: jsComments, mjs: jsComments, cjs: jsComments, gs: jsComments, html: htmlComments, htm: htmlComments, css: cssComments, yml: ymlComments, yaml: ymlComments, py: hashComments, sh: hashComments, md: mdComments };
+const markupComments = (src) => [...src.matchAll(/<!--[\s\S]*?-->/g)].map((m) => [m.index, m[0]]);
+const lineHashComments = (src) => [...src.matchAll(/^[ \t]*#.*$/gm)].map((m) => [m.index, m[0]]);
+const BY_EXT = { js: jsComments, mjs: jsComments, cjs: jsComments, gs: jsComments, html: htmlComments, htm: htmlComments, css: cssComments, yml: ymlComments, yaml: ymlComments, py: hashComments, sh: hashComments, conf: hashComments, md: markupComments, svg: markupComments, txt: lineHashComments };
+const BY_NAME = { '.gitignore': lineHashComments, '.gitattributes': lineHashComments, '.nvmrc': lineHashComments, CODEOWNERS: lineHashComments, Dockerfile: lineHashComments };
 
 export function skipped(path) {
   return /^cdhub\/vendor\//.test(path);
@@ -34,6 +36,8 @@ function kind(path) {
 
 export function scannerFor(path, text) {
   if (skipped(path)) return null;
+  const name = path.replace(/^.*\//, '');
+  if (Object.prototype.hasOwnProperty.call(BY_NAME, name)) return BY_NAME[name];
   const ext = (path.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
   if (BY_EXT[ext]) return BY_EXT[ext];
   if (!/\.[^/]*$/.test(path.replace(/^.*\//, '')) && /^#!.*\b(ba|z|da)?sh\b/.test(text)) return hashComments;
@@ -159,6 +163,15 @@ const CASES = [
   ['d/a.md', '# Title\n\ntext <b>b</b>\n', [1, 3], []],
   ['d/a.md', 'a\n<!--\nb\n-->\n', [2, 3, 4], [2, 3, 4]],
   ['a.json', '{"a": "//b"}\n', [1], []],
+  ['.gitignore', '*.csv\n# x\n!a#b.json\n', [1, 2, 3], [2]],
+  ['t/.gitignore', '  # x\n', [1], [1]],
+  ['.gitattributes', '* text=auto\n# x\n', [1, 2], [2]],
+  ['.nvmrc', '22.22.0\n# x\n', [1, 2], [2]],
+  ['.github/CODEOWNERS', '* @a\n# x\n', [1, 2], [2]],
+  ['d/Dockerfile', 'FROM a\n# x\nRUN echo "#a"\n', [1, 2, 3], [2]],
+  ['d/nginx.conf', 'listen 80; # x\nadd_header A "#b";\n', [1, 2], [1]],
+  ['t/allow.txt', 'path a/*\n# x\n', [1, 2], [2]],
+  ['i/a.svg', '<svg>\n<!-- x -->\n</svg>\n', [1, 2, 3], [2]],
 ];
 
 function selftest() {
@@ -171,9 +184,9 @@ function selftest() {
   const got = JSON.stringify([...(addedLines(diff).get('a.js') || [])]);
   if (got !== '[2,3,11]') { bad++; console.log('selftest diff parse: got ' + got); }
   const missed = [];
-  findings(new Map([['a.json', new Set([1])], ['a.js', new Set([1])], ['cdhub/vendor/a.svg', new Set([1])], ['CODEOWNERS', new Set([1])]]), () => 'x\n', missed);
+  findings(new Map([['a.json', new Set([1])], ['a.js', new Set([1])], ['cdhub/vendor/a.png', new Set([1])], ['CODEOWNERS', new Set([1])], ['LICENSE', new Set([1])]]), () => 'x\n', missed);
   const gotMissed = JSON.stringify(missed);
-  if (gotMissed !== '["a.json","CODEOWNERS"]') { bad++; console.log('selftest unscanned: got ' + gotMissed); }
+  if (gotMissed !== '["a.json","LICENSE"]') { bad++; console.log('selftest unscanned: got ' + gotMissed); }
   const kinds = JSON.stringify(['a.json', 'b/CODEOWNERS', '.gitignore', 'c/d.min.js'].map(kind));
   if (kinds !== '["json","CODEOWNERS",".gitignore","js"]') { bad++; console.log('selftest kind: got ' + kinds); }
   const total = CASES.length + 3;
