@@ -1030,7 +1030,7 @@ var LAZY={
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={feeding:['fd'],rota:['rota'],areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['cpage','items','jobcal','dl','socif','pr'],shape:['shapep'],buyers:['buyp'],sops:['socif'],soc:['soc'],yearly:['jobcal','yp'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
+var LAZY_FOR={feeding:['fd'],rota:['rota'],areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['cpage','items','jobcal','dl','socif','pr'],shape:['shapep'],buyers:['buyp'],sops:['socif'],soc:['soc'],yearly:['jobcal','yp'],imports:['imp','jobcal']};
 addEventListener('load',function(){ setTimeout(function(){ BLDLazy.load(LAZY.walk.src).then(function(){ LAZY.walk.ready(); },function(){}); },3000); },{once:true});   /* rooms are walked on a poor signal: Areas' rows are ready before Areas opens */
 var LAZY_ERR='';
 function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }

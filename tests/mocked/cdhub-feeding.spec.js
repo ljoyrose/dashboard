@@ -1,5 +1,3 @@
-// Feeding: one view from Compliance and The round. By area in round order with area totals; by food with grams a day
-// and kg a week; live dogs only. Invented dogs, rooms and rows only; clock fixed.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { csv, put } = require('../support/dog-photo-world');
 

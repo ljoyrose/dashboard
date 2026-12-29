@@ -1,16 +1,3 @@
-/*!
- * BLDFeedSheet - the feeding sheets, by room and by food. Reads only.
- * build({rooms, dogs, dietOf}):
- *   rooms  [{id, code}] in round order
- *   dogs   [{id, name, room}] live dogs; room is a room id or ''
- *   dietOf function(dogId) -> the diet row in force ({food, grams, meals}) or null
- * Returns {rooms, unplaced, foods, noDiet}:
- *   rooms    [{id, code, dogs:[line], day}] rooms with at least one live dog, round order; day = grams a day
- *   unplaced [line] live dogs with no room
- *   foods    [{food, dogs:[line], day, weekKg}] A to Z, one spelling each (case ignored)
- *   noDiet   number of live dogs with no diet
- * line = {id, name, room, roomCode, food, grams, meals, day}; food '' and day 0 when the dog has no diet.
- */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.BLDFeedSheet = factory();

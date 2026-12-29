@@ -1,4 +1,3 @@
-// BLDFeedSheet: rooms in round order with grams a day, foods with grams a day and kg a week. Invented rows only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

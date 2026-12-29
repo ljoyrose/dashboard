@@ -1,7 +1,3 @@
-/* CD Hub: Feeding, the feeding sheets on screen. By area: the round's areas in round order, each area's live dogs with
-   food and grams x meals, and the area's grams a day. By food: each food's dogs and their areas, grams a day and kg a week.
-   Live dogs only: hereNow, less dogs off site or whose latest occupancy row has ended. Diet rows and BLDDiet come from the dog card's diet loader (dietNeed in index.html).
-   Uses the hub's helpers: esc, hereNow, walkList, inCabin, todayLondon, todayISO, shownDogName, roomLink, dietOn, dietNeed. */
 var CDFeeding = (function () {
   'use strict';
   function n(v) { return Number(v).toLocaleString('en-GB', { maximumFractionDigits: 1 }); }
