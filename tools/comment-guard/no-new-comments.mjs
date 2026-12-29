@@ -1,10 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { jsComments, cssComments, htmlComments, ymlComments } from '../lint/lint.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const git = (args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });
+const SELF = realpathSync(fileURLToPath(import.meta.url));
+const git = (args) => execFileSync('git', args, { cwd: process.cwd(), encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
+class CannotCompare extends Error {}
+const stop = (why) => { throw new CannotCompare(why); };
 
 function hashComments(src) {
   const nl = src.indexOf('\n');
@@ -100,12 +104,15 @@ export function commentLines(path, text) {
 
 export function addedLines(diff) {
   const out = new Map();
-  let file = null;
+  let file = null, minus = 0, plus = 0;
   for (const l of diff.split('\n')) {
-    if (l.startsWith('+++ ')) { file = l === '+++ /dev/null' ? null : l.slice(4).replace(/^b\//, ''); continue; }
-    const h = l.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
+    if (minus > 0 && l[0] === '-') { minus--; continue; }
+    if (plus > 0 && l[0] === '+') { plus--; continue; }
+    if (l.startsWith('+++ ')) { file = l === '+++ /dev/null' ? null : l.slice(4).replace(/^b\//, '').replace(/\t$/, ''); continue; }
+    const h = l.match(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+    if (h) { minus = h[1] === undefined ? 1 : Number(h[1]); plus = h[3] === undefined ? 1 : Number(h[3]); }
     if (h && file) {
-      const start = Number(h[1]), count = h[2] === undefined ? 1 : Number(h[2]);
+      const start = Number(h[2]), count = plus;
       if (!out.has(file)) out.set(file, new Set());
       for (let k = start; k < start + count; k++) out.get(file).add(k);
     }
@@ -132,9 +139,34 @@ function readAt(rev) {
   };
 }
 
-function scanRange(base, head, missed) {
-  const diff = git(['diff', '--no-color', '--no-ext-diff', '--unified=0', '--diff-filter=AMR', '-M', base + '...' + head]);
-  return findings(addedLines(diff), readAt(head), missed);
+function commit(rev) {
+  try { return git(['rev-parse', '--verify', '--quiet', '--end-of-options', rev + '^{commit}']).trim(); } catch { return stop('no such commit here: ' + rev); }
+}
+
+function scanRange(baseRev, headRev, missed) {
+  let top;
+  try { top = git(['rev-parse', '--show-toplevel']).trim(); } catch { stop('this folder is not a git checkout: ' + process.cwd()); }
+  const base = commit(baseRev), head = commit(headRev);
+  console.log('repo ' + top);
+  console.log('base ' + base + ' (' + baseRev + ')');
+  console.log('head ' + head + ' (' + headRev + ')');
+  if (/^(HEAD|@)$/.test(headRev) && git(['status', '--porcelain', '--untracked-files=no']).trim()) stop('uncommitted changes here would not be checked: commit first');
+  let from;
+  try { from = git(['merge-base', base, head]).trim(); } catch { stop('base and head share no history here (shallow clone?)'); }
+  if (from === head) stop('head adds nothing to base');
+  const range = ['--no-color', '--no-ext-diff', '--no-textconv', '-M', from, head];
+  const stat = git(['diff', '--numstat', '--no-renames', '-z', ...range.filter((a) => a !== '-M')]).split('\0').filter(Boolean).map((l) => l.split('\t'));
+  if (!stat.length) stop('no file differs between base and head');
+  for (const [a, , ...path] of stat) if (a === '-' && scannerFor(path.join('\t'), '')) stop('git treats this file as binary: ' + path.join('\t'));
+  const added = addedLines(git(['-c', 'core.quotePath=false', 'diff', '--unified=0', '--diff-filter=AMRT', '--src-prefix=a/', '--dst-prefix=b/', ...range]));
+  const read = readAt(head);
+  let lines = 0;
+  for (const [file, set] of added) {
+    lines += set.size;
+    if (set.size && read(file) === null) stop('cannot read ' + file + ' at head');
+  }
+  console.log('compared ' + stat.length + ' file(s), ' + lines + ' added line(s)');
+  return findings(added, read, missed);
 }
 
 function unscannedKinds(rev) {
@@ -207,13 +239,65 @@ const CASES = [
   ['w/a.patch', '--- a/a.json\n+++ b/a.json\n@@ -1 +1 @@\n-{}\n+{"a": "//b"}\n', [5], []],
 ];
 
+function gitCases() {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'no-new-comments-')));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(BASE|HEAD_SHA|GIT_DIR|GIT_WORK_TREE|GIT_INDEX_FILE)$/.test(k)));
+  const repo = join(dir, 'repo'), tree = join(dir, 'tree');
+  const g = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const save = (cwd, files) => {
+    for (const [f, t] of Object.entries(files)) writeFileSync(join(cwd, f), t);
+    g(cwd, 'add', '-A');
+    g(cwd, 'commit', '-qm', 'x');
+    return g(cwd, 'rev-parse', 'HEAD');
+  };
+  const run = (cwd, args, more = {}, script = SELF) => {
+    try { return [0, execFileSync(process.execPath, [script, ...args], { cwd, env: { ...env, ...more }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })]; } catch (e) { return [e.status, String(e.stdout) + String(e.stderr)]; }
+  };
+  const out = [];
+  const want = (name, [code, text], wantCode, has) => out.push([name, code === wantCode && text.includes(has), 'exit ' + code + ' ' + text.trim()]);
+  try {
+    mkdirSync(repo);
+    g(repo, 'init', '-q');
+    const base = save(repo, { 'a.js': 'x();\n' });
+    g(repo, 'worktree', 'add', '-q', '--detach', tree);
+    const noted = save(tree, { 'a.js': 'x();\n// n\n' });
+    want('worktree HEAD', run(tree, [base, 'HEAD']), 1, 'a.js:2');
+    want('worktree default head', run(tree, [base]), 1, 'a.js:2');
+    want('full ids from the main checkout', run(repo, [base, noted]), 1, 'a.js:2');
+    want('main checkout HEAD', run(repo, [base, 'HEAD']), 2, 'CANNOT COMPARE');
+    want('unknown commit', run(repo, [base, '1'.repeat(40)]), 2, 'CANNOT COMPARE');
+    want('not a checkout', run(dir, [base, noted]), 2, 'CANNOT COMPARE');
+    want('same commit twice', run(repo, [noted, noted]), 2, 'CANNOT COMPARE');
+    want('env and arguments differ', run(repo, [base, noted], { BASE: noted }), 2, 'CANNOT COMPARE');
+    want('env only', run(repo, [], { BASE: base, HEAD_SHA: noted }), 1, 'a.js:2');
+    symlinkSync(SELF, join(dir, 'link.mjs'));
+    want('through a link', run(repo, [base, noted], {}, join(dir, 'link.mjs')), 1, 'a.js:2');
+    writeFileSync(join(tree, 'a.js'), 'x();\n// n\n// m\n');
+    want('uncommitted change', run(tree, [base, 'HEAD']), 2, 'CANNOT COMPARE');
+    g(tree, 'checkout', '-q', '--', 'a.js');
+    const spaced = save(tree, { 'b c.js': 'y(); // n\n', '\u00e9.js': 'z(); // n\n' });
+    want('space in a name', run(repo, [noted, spaced]), 1, 'b c.js:1');
+    want('accent in a name', run(repo, [noted, spaced]), 1, '\u00e9.js:1');
+    const plus = save(tree, { 'd.js': 'let i = 0;\n++ i;\nq(); // n\n' });
+    want('line that looks like a file header', run(repo, [spaced, plus]), 1, 'd.js:3');
+    const nul = save(tree, { 'e.js': '\0 // n\n' });
+    want('binary script', run(repo, [plus, nul]), 2, 'CANNOT COMPARE');
+    const clean = save(tree, { 'f.js': 'w();\n' });
+    want('clean change', run(repo, [nul, clean]), 0, 'CLEAN');
+    g(tree, 'rm', '-q', 'f.js');
+    g(tree, 'commit', '-qm', 'x');
+    want('deletion only', run(tree, [clean, 'HEAD']), 0, 'CLEAN');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  return out;
+}
+
 function selftest() {
   let bad = 0;
   CASES.forEach(([file, text, added, want], i) => {
     const got = findings(new Map([[file, new Set(added)]]), () => text).map((s) => Number(s.slice(s.lastIndexOf(':') + 1)));
     if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log('selftest case ' + (i + 1) + ' ' + file + ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)); }
   });
-  const diff = 'diff --git a/a.js b/a.js\n--- a/a.js\n+++ b/a.js\n@@ -1,0 +2,2 @@\n+x\n+y\n@@ -9 +11 @@\n+z\n--- a/b.js\n+++ /dev/null\n@@ -1 +0,0 @@\n';
+  const diff = 'diff --git a/a.js b/a.js\n--- a/a.js\n+++ b/a.js\n@@ -1,0 +2,2 @@\n+x\n+y\n@@ -9 +11 @@\n-w\n+z\n--- a/b.js\n+++ /dev/null\n@@ -1 +0,0 @@\n';
   const got = JSON.stringify([...(addedLines(diff).get('a.js') || [])]);
   if (got !== '[2,3,11]') { bad++; console.log('selftest diff parse: got ' + got); }
   const missed = [];
@@ -222,7 +306,9 @@ function selftest() {
   if (gotMissed !== '["a.json","LICENSE"]') { bad++; console.log('selftest unscanned: got ' + gotMissed); }
   const kinds = JSON.stringify(['a.json', 'b/CODEOWNERS', '.gitignore', 'c/d.min.js'].map(kind));
   if (kinds !== '["json","CODEOWNERS",".gitignore","js"]') { bad++; console.log('selftest kind: got ' + kinds); }
-  const total = CASES.length + 3;
+  const runs = gitCases();
+  for (const [name, ok, out] of runs) if (!ok) { bad++; console.log('selftest git case ' + name + ': ' + out); }
+  const total = CASES.length + 3 + runs.length;
   console.log('no-new-comments selftest: ' + (total - bad) + '/' + total + ' ok');
   return bad ? 1 : 0;
 }
@@ -240,7 +326,8 @@ function main(argv) {
     console.log('comment lines: ' + nLines + ' in ' + nFiles + ' files');
     return 0;
   }
-  const base = process.env.BASE || argv[0], head = process.env.HEAD_SHA || argv[1] || 'HEAD';
+  for (const [name, arg] of [['BASE', argv[0]], ['HEAD_SHA', argv[1]]]) if (process.env[name] && arg && process.env[name] !== arg) stop(name + ' is set to ' + process.env[name] + ' but the argument says ' + arg);
+  const base = argv[0] || process.env.BASE, head = argv[1] || process.env.HEAD_SHA || 'HEAD';
   if (!base) { console.log('usage: no-new-comments.mjs <base> [head] | --selftest | --tree [rev] | --unscanned [rev]'); return 2; }
   const missed = [];
   const found = scanRange(base, head, missed);
@@ -250,4 +337,10 @@ function main(argv) {
   return found.length ? 1 : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === SELF) {
+  try { process.exitCode = main(process.argv.slice(2)); } catch (e) {
+    if (!(e instanceof CannotCompare)) throw e;
+    console.log('no-new-comments: CANNOT COMPARE, NOT CHECKED: ' + e.message);
+    process.exitCode = 2;
+  }
+}
