@@ -309,7 +309,7 @@ test('photos to approve: Main lists them on a fresh load, before Compliance is o
 
 const PHOTO_FILES = '**/cdhub/temp-photos.js*';
 const quietNeeds = (page) => page.evaluate(() => { const all = needsToday; window.needsToday = () => all().filter((x) => /temperature photo/.test(x.title)); CD._needs = null; });
-test('photos to approve: while their files are still loading, Main and Decide say getting ready, never nothing', async ({ page, guard }) => {
+test('photos to approve: while their files are still loading, Main and Decide show what is there at once, else say getting ready, never nothing', async ({ page, guard }) => {
   let free; const held = new Promise((ok) => { free = ok; });
   let hold = false;
   await page.route(PHOTO_FILES, async (r) => { if (hold) await held; await r.fallback(); });
@@ -318,6 +318,14 @@ test('photos to approve: while their files are still loading, Main and Decide sa
   hold = true;
   await page.reload();
   await page.waitForFunction(() => window.LOAD && LOAD.state === 'ok' && LOAD.later === 'ok');
+  await page.evaluate(() => go('map'));
+  await expect(page.locator('[data-hub-main="cdhub"] [data-hm="next"]')).toBeVisible();
+  await expect(page.locator('[data-hub-main="cdhub"] [data-hm="wait"]')).toHaveCount(0);
+  await page.evaluate(() => { window.needsWas = needsToday; window.needsToday = () => needsWas().concat([{ title: 'Pretend item', sub: '', go: 'work', tone: '', kind: 'record' }]); go('decide'); });
+  await expect(page.locator('#decideCard')).toContainText('Pretend item');
+  await expect(page.locator('#decideCard')).not.toContainText('Getting these records ready');
+  expect(await page.evaluate(() => photosWait())).toBe('loading');
+  await page.evaluate(() => { window.needsToday = needsWas; });
   await quietNeeds(page);
   await page.evaluate(() => go('decide'));
   await expect(page.locator('#decideCard')).toHaveText('Getting these records ready…');
