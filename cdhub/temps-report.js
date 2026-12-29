@@ -241,14 +241,46 @@
     window.addEventListener('afterprint', function () { document.body.classList.remove('rp-printing'); });
     return p;
   }
+  var MIN_ZOOM = 0.7;
+  function spill(pg, limit) {
+    for (var guard = 0; guard < 200 && pg.scrollHeight > limit; guard++) {
+      var list = pg.querySelector('.rp-out ul');
+      if (!list || list.children.length < 2) return;
+      var next = document.createElement('section');
+      next.className = 'rp-page';
+      next.setAttribute('data-rp', pg.getAttribute('data-rp') || '');
+      next.setAttribute('data-rp-cont', '1');
+      var hd = pg.querySelector('.rp-head'), title = pg.querySelector('.rp-out > b'), ft = pg.querySelector('.rp-foot');
+      if (hd) next.appendChild(hd.cloneNode(true));
+      var box = document.createElement('div');
+      box.className = 'rp-out';
+      if (title) { var t = title.cloneNode(true); t.textContent += ' (continued)'; box.appendChild(t); }
+      var ul = document.createElement('ul');
+      box.appendChild(ul);
+      next.appendChild(box);
+      if (ft) next.appendChild(ft.cloneNode(true));
+      pg.parentNode.insertBefore(next, pg.nextSibling);
+      var each = list.lastElementChild.getBoundingClientRect().height || 1;
+      var move = Math.max(1, Math.min(list.children.length - 1, Math.ceil((pg.scrollHeight - limit) / each)));
+      while (move-- > 0) ul.insertBefore(list.lastElementChild, ul.firstChild);
+      while (pg.scrollHeight > limit && list.children.length > 1) ul.insertBefore(list.lastElementChild, ul.firstChild);
+      pg = next;
+    }
+  }
   /* Any page still taller than the sheet is shrunk to fit it (long "outside the limit" lists, very many rooms). */
   function fit(rep) {
     rep.classList.add('rp-measure');
     var max = PAGE_H * 96 / 25.4;
+    Array.prototype.slice.call(rep.querySelectorAll('.rp-page')).forEach(function (pg) { spill(pg, max / MIN_ZOOM); });
     rep.querySelectorAll('.rp-page').forEach(function (pg) {
       pg.style.zoom = '';
+      pg.style.height = '';
       var h = pg.scrollHeight;
-      if (h > max) pg.style.zoom = (Math.floor(max / h * 1000) / 1000).toString();
+      if (h > max) {
+        var z = Math.floor(max / h * 1000) / 1000;
+        pg.style.zoom = z.toString();
+        pg.style.height = (PAGE_H / z).toFixed(2) + 'mm';
+      }
     });
     rep.classList.remove('rp-measure');
   }
