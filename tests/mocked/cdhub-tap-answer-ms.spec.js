@@ -50,7 +50,7 @@ test('the save card shows the last answers in seconds, and nothing when there ar
 
 test('a save the script accepted is still saved when keeping its time fails @regression', async ({ page, guard }) => {
   await open(page, guard);
-  await page.evaluate(() => { window.BLDLazy = { load: function () { throw new Error('no loader'); } }; });
+  await page.evaluate(() => { const real = window.BLDLazy; window.BLDLazy = Object.assign({}, real, { load: function (src) { if ([].concat(src).indexOf('tap-ms.js') >= 0) throw new Error('no loader'); return real.load.apply(real, arguments); } }); });
   const r = await page.evaluate((b) => sinkSend(b), body);
   expect(r.ok).toBe(true);
   expect(r.code).toBeUndefined();
