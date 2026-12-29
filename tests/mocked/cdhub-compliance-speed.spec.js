@@ -60,6 +60,7 @@ test.describe('CD Hub: Compliance speed', () => {
   });
 
   test('second open uses the kept read: Compliance shows at once with "As of", unchanged files are not read again', async ({ page, guard }) => {
+    await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
     await page.goto('cdhub/#/compliance');
     await signIn(page);
     await fullRead(page);
