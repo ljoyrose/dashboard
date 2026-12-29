@@ -3155,7 +3155,8 @@ function medMonthName(iso){ var m=/^(\d{4})-(\d{2})/.exec(iso||''); return m?['J
 function medName(t){ return medUnnamed(t.product,t.need)?'Not named':(t.product||'Not named'); }
 function doseWords(t){ return [t.dose,t.word].filter(Boolean).join(', '); }
 function medDoseHtml(t){
- var nm=medName(t), rt=capFirst(t.route), sub=[doseWords(t),rt].filter(Boolean).map(esc).join(' · ');   /* rows hold oral or Oral: shown Oral */
+ var nm=medName(t), rt=capFirst(t.route), sub=[t.dose,rt].filter(Boolean).map(esc).join(' · ');   /* rows hold oral or Oral: shown Oral */
+ if(t.word) sub=[doseWords(t),rt].filter(Boolean).map(esc).join(' · ');
  var extra=(t.batch?'batch '+esc(t.batch):'')+(t.useBy?(t.batch?' · ':'')+'use by '+esc(useByWords(t.useBy)):'');
  return '<div class="med-dose" data-k="dose" data-id="'+esc(t.id||'')+'" data-q="'+esc((nm+' '+(t.batch||'')+' '+(t.note||'')).toLowerCase())+'" data-p="'+esc(nm.toLowerCase())+'">'
   +'<div class="dcs-row"><span class="mut">'+esc(dmy(t.on))+'</span><b>'+esc(nm)+'</b>'+(sub?'<span class="mut">'+sub+'</span>':'')
