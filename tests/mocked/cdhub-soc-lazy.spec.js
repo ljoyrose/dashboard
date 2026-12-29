@@ -73,6 +73,44 @@ base('a tab redraw keeps an unchanged tab and redraws one whose late mark alone 
   expect(r.kept, 'the other tabs are left as they are').toBe(r.total - 1);
 });
 
+for (const width of [412, 860]) {
+  for (const text of ['', 'xl']) {
+    test(`the Socialisation page does not scroll sideways at ${width}px${text ? ' with extra large text' : ''}, with a very long name in a list @regression`, async ({ page }) => {
+      if (text) await page.addInitScript((t) => localStorage.setItem('dash-look', JSON.stringify({ text: t })), text);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('cdhub/');
+      await signIn(page);
+      await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+      await page.evaluate(() => {
+        const long = 'Gentle handling and brushing in the kitchen with the radio on, then a short crate time next to the back door https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefghij/view?usp=drivesdk';
+        const dog = (CD.dogs || []).filter((d) => d.area_id && !d.off)[0];
+        dog.name = 'Marble merle girl with the white blaze and one blue eye from the autumn birth group';
+        if (CD._byId) CD._byId[dog.id] = dog;
+        (T['BLD-check_type.csv'] = T['BLD-check_type.csv'] || []).push({ id: 'cty-enr-w', type_key: 'enrichment', label: 'Enrichment', active: 'true', effective_from: '2020-01-01' });
+        (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: 'clg-w', check_type_id: 'cty-enr-w', subject_id: dog.id, note: 'SG1 EG1 | ' + long, happened_at: new Date().toISOString(), outcome: 'ok' });
+        window.__socWideDog = dog.id;
+        (T['BLD-files.csv'] = T['BLD-files.csv'] || []).push({ id: 'fil-w', kind: 'photo', name: long.replace(/ /g, '_') + '.jpg', mime: 'image/jpeg' });
+      });
+      await openView(page, 'soc');
+      await expect(page.locator('[data-soc-act-goals] [data-soc-goal]').first()).toBeVisible();
+      await page.locator('[data-soc-home-pup]').selectOption(await page.evaluate(() => window.__socWideDog));
+      await page.locator('[data-soc-act="home"]').click();
+      await expect(page.locator('[data-soc-home] .soc-pack')).toBeVisible();
+      await expect(page.locator('[data-soc-home] .soc-pack')).toContainText('drive.google.com');
+      if (text) expect(await page.evaluate(() => document.documentElement.classList.contains('text-' + 'xl'))).toBe(true);
+      const r = await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const wide = Array.prototype.slice.call(document.querySelectorAll('.soc-page *'))
+          .filter((e) => e.getBoundingClientRect().right > vw + 1)
+          .map((e) => e.tagName.toLowerCase() + (e.className ? '.' + String(e.className).split(' ').join('.') : '') + ' ' + Math.round(e.getBoundingClientRect().right));
+        return { sw: document.documentElement.scrollWidth, vw, wide: wide.slice(0, 5) };
+      });
+      expect(r.wide, 'nothing on the page reaches past the screen edge').toEqual([]);
+      expect(r.sw).toBeLessThanOrEqual(r.vw);
+    });
+  }
+}
+
 test('the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression', async ({ page }) => {
   await page.goto('cdhub/');
   await signIn(page);
@@ -89,4 +127,25 @@ test('the Socialisation litter pick shows the litter name, picks a sole litter a
   await expect(page.locator('[data-soc-out]')).toBeEmpty();
   await pick.selectOption(want[0].id);
   await expect(page.locator('[data-soc-out] p').first()).toBeVisible();
+});
+
+base('the Socialisation goal chips show goal names, puppy goals for a litter and adult goals for an adult @regression', async ({ page }) => {
+  await page.goto('cdhub/');
+  await signIn(page);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+  await openView(page, 'soc');
+  const box = page.locator('[data-soc-act-goals]');
+  await expect(box.locator('[data-soc-goal]:visible')).toHaveCount(8);
+  await expect(box.locator('[data-soc-goal="SG6"]')).toHaveText('Physical skills');
+  await expect(box.locator('[data-soc-kind="adult"]:visible')).toHaveCount(0);
+  await expect(page.locator('[data-soc-adult-goals] [data-soc-goal="EG2"]')).toHaveText('Exercise');
+  await box.locator('[data-soc-goal="SG6"]').click();
+  await expect(box.locator('[data-soc-goal="SG6"]')).toHaveAttribute('aria-pressed', 'true');
+  const adult = await page.evaluate(() => (socView().dogs || []).filter((d) => !d.puppy && !d.litter_id).map((d) => d.id)[0] || '');
+  expect(adult).not.toBe('');
+  await page.locator('[data-soc-act-litter]').selectOption('');
+  await page.locator('[data-soc-pup]').selectOption(adult);
+  await expect(box.locator('[data-soc-goal]:visible')).toHaveCount(8);
+  await expect(box.locator('[data-soc-kind="puppy"]:visible')).toHaveCount(0);
+  await expect(box.locator('[data-soc-goal="SG6"]')).toHaveAttribute('aria-pressed', 'false');
 });

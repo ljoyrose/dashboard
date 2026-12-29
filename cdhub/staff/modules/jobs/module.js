@@ -457,7 +457,7 @@
         if (window.BLDSocPlan && BLDSocPlan.forType(t.type_key)) {
           var chips = h('div', { class: 'soc-chips', 'data-soc-box': '1', role: 'group', 'aria-label': 'Plan goals' });
           BLDSocPlan.codes(BLDSocPlan.forType(t.type_key)).forEach(function (g) {
-            chips.appendChild(h('button', { type: 'button', class: 'btn quiet', 'data-soc-goal': g.code, 'aria-pressed': 'false', 'aria-label': g.code + ': ' + g.title, text: g.code }));
+            chips.appendChild(h('button', { type: 'button', class: 'btn quiet', 'data-soc-goal': g.code, 'aria-pressed': 'false', 'aria-label': g.code + ': ' + (BLDSocPlan.say ? BLDSocPlan.say(g.title) : g.title), title: g.code, text: BLDSocPlan.say ? BLDSocPlan.say(g.title) : g.code }));
           });
           panel.insertBefore(chips, inputs.note);
         }
