@@ -36,7 +36,41 @@
     for (var i = 0; i < rows.length; i++) { var t = day(rows[i].to_date); if (!t) return ''; if (t > last) last = t; }
     return last;
   }
+  /**
+   * The row in force on `on` when the newest row decides (room.empty): of the rows that have started by then, the one with
+   * the latest from_date (a tie goes to the later row in the file). A later copy of a row with its to_date filled in so
+   * ends it, and the rows already saved are never changed. Returns the row or null.
+   */
+  function latestRow(reqRows, needType, targetTable, targetId, on) {
+    var d = day(on), best = null, bestFrom = '';
+    if (!d) return null;
+    rowsFor(reqRows, needType, targetTable, targetId).forEach(function (r) {
+      var f = day(r.from_date);
+      if (f && f > d) return;
+      if (best === null || f >= bestFrom) { best = r; bestFrom = f; }
+    });
+    return best;
+  }
+  /** True when the row latestRow picks covers `on` (no end, or an end on or after it). */
+  function latestSays(reqRows, needType, targetTable, targetId, on) {
+    var r = latestRow(reqRows, needType, targetTable, targetId, on), t = r ? day(r.to_date) : '';
+    return !!r && (!t || t >= day(on));
+  }
+  /**
+   * How room.empty rows are read on `on`: rule room.empty.reading in force that day (the newest effective_from on or before
+   * it, not past its to_date) with value newest_row means the newest row decides; otherwise any row covering the day.
+   */
+  function newestReading(rules, on) {
+    var d = day(on), best = null;
+    (rules || []).forEach(function (r) {
+      if (!r || String(r.rule_key || '').trim() !== 'room.empty.reading') return;
+      var f = day(r.effective_from), t = day(r.to_date);
+      if (!f || f > d || (t && t < d)) return;
+      if (!best || f >= day(best.effective_from)) best = r;
+    });
+    return !!best && String(best.value || '').trim().toLowerCase() === 'newest_row';
+  }
   /** Today in London as YYYY-MM-DD. */
   function today(now) { return new Date(now || Date.now()).toLocaleDateString('en-CA', { timeZone: ((typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London') }); }
-  return { coversDay: coversDay, endDay: endDay, today: today };
+  return { coversDay: coversDay, endDay: endDay, latestRow: latestRow, latestSays: latestSays, newestReading: newestReading, today: today };
 }));

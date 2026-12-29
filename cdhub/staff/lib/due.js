@@ -8,9 +8,9 @@
  *               a whole-site clean can restart each room's daily clean, except rooms in its not_in_areas)
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.BLDDue = factory();
-}(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./presence.js'));
+  else root.BLDDue = factory(root.BLDPresence);
+}(typeof self !== 'undefined' ? self : this, function (P) {
   'use strict';
 
   var DAY = 86400000;
@@ -38,8 +38,8 @@
   /* a real day: not empty and not the epoch (a blank date read as 0) */
   function realDay(v) { var s = ymd(v); return s && s > '1970-01-01' ? s : ''; }
   var GONE_STATE = { sold: 1, collected: 1, deceased: 1 };
-  var OCCUPIED_KEY = { daily_clean: 1, isolation_clean: 1, iso_clean: 1 };
-  var ROOM_ONLY_KEY = { deep_clean: 1, room_disinfected: 1, full_clean: 1, room_emptied: 1 };
+  var OCCUPIED_KEY = { isolation_clean: 1, iso_clean: 1 };   // room jobs that need a dog there that day
+  var ROOM_ONLY_KEY = { daily_clean: 1, deep_clean: 1, room_disinfected: 1, full_clean: 1, room_emptied: 1 };
   var OWN_TABLE = { weight: 'weight', weighing: 'weight', weights: 'weight', weight_condition: 'weight', 'weight and condition': 'weight', medicine: 'dispense', medicines: 'dispense', meds: 'dispense', dispense: 'dispense', parasites: 'parasites', parasite: 'parasites', vaccination: 'vaccination', vaccinations: 'vaccination', vaccine: 'vaccination', microchip: 'microchip', microchips: 'microchip' };
 
   function ruleRow(rules, key, day) {
@@ -135,6 +135,7 @@
     day = ymd(day);
     var st = statusOn(statuses || [], subject.id, day);
     if (st && GONE_STATE[String(st.state || '').toLowerCase()]) return false;
+    if (P && P.goneOn({ subject_status: statuses || [], occupancy: occupancy }, subject.id, day, { subject: subject })) return false;
     if (placedOn(occupancy, subject.id, day)) return true;
     var from = ymd(ruleValue(rules, 'site.on_site_from', day));
     if (!st || !from || !day || from > day) return false;
@@ -146,7 +147,7 @@
     if (perDogRoom(job)) return true;
     if (OCCUPIED_KEY[String(job.type_key || '')]) return true;
     var t = jobToken(job);
-    return t.indexOf('daily clean') >= 0 || t.indexOf('isolation clean') >= 0 || t.indexOf('iso clean') >= 0;
+    return t.indexOf('isolation clean') >= 0 || t.indexOf('iso clean') >= 0;
   }
   function roomOnlyJob(job) {
     if (ROOM_ONLY_KEY[String(job.type_key || '')]) return true;
@@ -169,14 +170,36 @@
      row's corrects_id), a Remove (end_reason), a course dose not given, and a job record's copy (note or source names a clg- id:
      the job record counts). Other tables pass through. */
   var COPY_RE = /\bclg-(?=[a-z0-9-]*\d)[a-z0-9-]+/i;
+  function copyLinks(links) {
+    var m = {};
+    (links || []).forEach(function (l) {
+      if (!l || l.from_table !== 'dispense' || l.role !== 'copy_of' || l.to_table !== 'check_log' || String(l.to_date || '').trim()) return;
+      var f = String(l.from_id || '').trim(), t = String(l.to_id || '').trim();
+      if (f && t) (m[f] = m[f] || []).push(t);
+    });
+    return m;
+  }
   function ownRows(records, table) {
     records = records || {};
     if (table !== 'dispense' && table !== 'parasites') return records[table] || [];
-    var all = records.dispense || [], gone = {}, MR = typeof BLDMedRows !== 'undefined' ? BLDMedRows : null;
-    all.forEach(function (r) { if (r && String(r.corrects_id || '').trim()) gone[String(r.corrects_id).trim()] = 1; });
+    var all = records.dispense || [], gone = {}, MR = typeof BLDMedRows !== 'undefined' ? BLDMedRows : null, paired = copyLinks(records.links);
+    var byId = {};
+    all.forEach(function (r) {
+      if (!r) return;
+      if (String(r.corrects_id || '').trim()) gone[String(r.corrects_id).trim()] = 1;
+      if (String(r.id || '').trim()) byId[String(r.id).trim()] = r;
+    });
+    function isCopy(r) {
+      for (var n = 0, x = r; x && n < 50; n++) {
+        if (paired[String(x.id || '').trim()] || COPY_RE.test(x.note + ' ' + x.source)) return true;
+        var up = String(x.corrects_id || '').trim();
+        x = up ? byId[up] : null;
+      }
+      return false;
+    }
     return all.filter(function (r) {
       if (!r || gone[String(r.id || '').trim()] || String(r.end_reason || '').trim() || String(r.outcome || '').trim() === 'not_given') return false;
-      if (COPY_RE.test(r.note + ' ' + r.source)) return false;
+      if (isCopy(r)) return false;
       return table === 'dispense' || !!(MR && MR.parasiteProduct && MR.parasiteProduct(r.product));
     });
   }
@@ -405,8 +428,10 @@
     /* a room job saved per dog needs a dog there: with roomDogIds given and none in the room, it is not due (the owner 20 Nov 2026:
        isolation checks only when someone is in there) */
     if (target.area_id && perDogRoom(job) && Array.isArray(target.roomDogIds) && !target.roomDogIds.length) return false;
-    /* a room job saved per dog, and daily clean / isolation clean, need someone there that day when roomDogIds is given */
+    /* a room job saved per dog, and the isolation clean, need someone there that day when roomDogIds is given */
     if (target.area_id && occupiedOnly(job) && Array.isArray(target.roomDogIds) && !target.roomDogIds.length) return false;
+    /* a room marked empty (room.empty, BLDOccupancy.emptyOn) owes no room jobs while it is empty */
+    if (target.area_id && target.areaEmpty) return false;
     if (target.area_id && roomOnlyJob(job) && (target.areaRetired || target.areaNoDogs || nonRoomKind(target.areaKind) || nonRoomKind(target.areaUse) || nonRoomKind(target.areaGroup))) return false;
     if (target.area_id) return (t === 'area' || t === 'either') && inRooms(job, target.area_id, iso);
     return t === 'none';
@@ -839,7 +864,11 @@
       j = scoped(j);
       foldOwn(j);
       var every = everyNow(j), d = perDogSite(j) && target.dogs ? allDogs(j) : done[j.type_key], never = !!every && !d;
-      var from = d ? d.date : every > 1 ? countFrom(j) : '', next = from && every ? addDays(from, every) : '';
+      var from = d ? d.date : every > 1 ? countFrom(j) : '';
+      /* a room that was marked empty: its jobs count from the last empty day (target.areaEmptyTo), never from before it */
+      var emptyTo = target.area_id && !target.subject_id ? realDay(target.areaEmptyTo || '') : '';
+      if (emptyTo && (!from || from < emptyTo)) from = emptyTo;
+      var next = from && every ? addDays(from, every) : '';
       var status = !every ? 'as_needed' : !next ? 'never' : next < today ? 'late' : next === today ? 'today' : 'ok';
       var times = every === 1 ? timesPerDay(rules, j.type_key, today, { births: scopeBirths(target), types: types }) : 1, doneToday = todayCount[j.type_key] || 0;
       if (perDogRoom(j) && target.area_id && !target.subject_id && dogToday[j.type_key]) {
@@ -902,7 +931,8 @@
    * with each dog, room or litter it applies to today, judged by forTarget exactly as that one's own screen judges it.
    *   targets.dogs    [{id, area_id, groups?, dob?, since?}]   the dogs on site (groups: groupsOf; not given = not known, so a group job shows;
    *                   since: the day it came (arrivedOn); not given, with opts.occupancy, it is worked out here)
-   *   targets.areas   [{id, dogIds?, kind?, use?, group?, retired?, noDogs?}]   rooms; dogIds = the dogs in it today
+   *   targets.areas   [{id, dogIds?, kind?, use?, group?, retired?, noDogs?, empty?, emptyTo?}]   rooms; dogIds = the dogs in it today;
+   *                   empty = marked empty today; emptyTo = its last empty day when that has ended (BLDOccupancy.emptyEnded)
    *   targets.litters [{id, born?}]                     the current litters
    *   opts            {rules, settings, records, visits, occupancy, statuses}: occupancy given = dogs not on site that day are left out
    * Returns only jobs with at least one open target: [{type_key, label, target, every_days, open, late, items:
@@ -941,7 +971,7 @@
     });
     (targets.areas || []).forEach(function (a) {
       if (!a || !a.id) return;
-      var t = { area_id: a.id, areaKind: a.kind || '', areaUse: a.use || '', areaGroup: a.group || '', areaRetired: !!a.retired, areaNoDogs: !!a.noDogs };
+      var t = { area_id: a.id, areaKind: a.kind || '', areaUse: a.use || '', areaGroup: a.group || '', areaRetired: !!a.retired, areaNoDogs: !!a.noDogs, areaEmpty: !!a.empty, areaEmptyTo: a.emptyTo || '' };
       if (Array.isArray(a.dogIds)) t.roomDogIds = a.dogIds;
       add('area', a.id, forTarget(types, logs, t, day, opts.visits, fo));
     });

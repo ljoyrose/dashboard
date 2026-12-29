@@ -12,10 +12,17 @@ test('The round on a phone: a dog chip and present / not here share one line, 44
   const row = page.locator('#main .drow').filter({ has: page.locator('[data-dog-open="sub-test-dog-1"]') }).first();
   const here = row.locator('button[data-here]');
   await expect(here).toBeVisible();
-  // all three measured in one step, so a redraw can never land between them
-  const [c, h, n] = await row.evaluate((r) => ['.dchip', 'button[data-here]', 'button[data-nothere]'].map((q) => { const b = r.querySelector(q).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }));
+  // all four measured in one step, so a redraw can never land between them
+  const [c, h, n, m] = await row.evaluate((r) => ['.dchip', 'button[data-here]', 'button[data-nothere]', '.herebtns button[data-dmenu]'].map((q) => { const b = r.querySelector(q).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }));
   expect(h.y, 'present beside the chip').toBeLessThan(c.y + c.height);
   expect(Math.abs(h.y - n.y)).toBeLessThan(2);
-  for (const b of [c, h, n]) expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(h.y - m.y), 'the dog\'s \u22ef on the same line').toBeLessThan(2);
+  for (const b of [c, h, n, m]) expect(b.height).toBeGreaterThanOrEqual(44);
   expect(n.x + n.width).toBeLessThanOrEqual(412);
+  expect(m.x + m.width).toBeLessThanOrEqual(412);
+  // a chosen Present or Away keeps the same line: the tick does not widen the button
+  const [c2, h2, m2] = await row.evaluate((r) => { r.querySelector('.herebtns').classList.add('on'); r.querySelector('button[data-here]').setAttribute('aria-pressed', 'true'); return null; }).then(() => row.evaluate((r) => ['.dchip', 'button[data-here]', '.herebtns button[data-dmenu]'].map((q) => { const b = r.querySelector(q).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; })));
+  expect(h2.y, 'present still beside the chip once chosen').toBeLessThan(c2.y + c2.height);
+  expect(Math.abs(h2.y - m2.y)).toBeLessThan(2);
+  expect(m2.x + m2.width).toBeLessThanOrEqual(412);
 });
