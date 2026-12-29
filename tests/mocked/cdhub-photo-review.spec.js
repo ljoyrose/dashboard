@@ -18,6 +18,7 @@ const RULES = ['k1,t,link_kind.evidence,Evidence,2026-01-01,Pretend,,,,', 'k2,t,
 
 async function setUp(page, guard, o) {
   o = o || {};
+  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
   await page.addInitScript((u) => { try { localStorage.setItem('cdhub.sink.url', u); } catch (e) {} }, URL_);
   const sent = [];
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
