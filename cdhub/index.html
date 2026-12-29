@@ -1067,7 +1067,7 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={}; v.built=CD._built;
  return v; }
 var LATER_PAGES={feeding:1,rota:1,imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
 /* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
-var LIVE_PAGES={compliance:1,yearly:1};
+var LIVE_PAGES={compliance:1,yearly:1,feeding:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
 function readAgeMs(){ var t=LOAD&&LOAD.storedAt?Date.parse(LOAD.storedAt):NaN; return t>0?Math.max(0,Date.now()-t):Infinity; }
 function hhmm(iso){ return new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}); }
@@ -3768,12 +3768,12 @@ function tableRead(k){ var f=(window._driveFiles||[]).filter(function(x){ return
  if(st&&READ_MOD[k]===st&&typeof READ_TXT[k]=='string'&&!freshNeeded(k)) return Promise.resolve(parseCSV(READ_TXT[k]));
  return readOnceMore(function(){ return readDriveFile(f); }).then(function(t){ if(t&&t.rows) return t.rows; READ_TXT[k]=t=String(t||''); if(st) READ_MOD[k]=st; return parseCSV(t.replace(/^﻿/,'')); }); }
 function dietNeed(){ var l=window._driveFiles; if(/wait|err/.test(DIET.st)||!l||!l.length||(dietOn()&&DIET.list===l)) return; DIET.st='wait'; DIET.list=l;
- Promise.all([BLDLazy.load(['staff/lib/diet.js','diet-card.js']),dietRead()]).then(function(r){ DIET.rows=r[1]; DIET.st='ok'; dietPaint(); },function(){ DIET.st=dietOn()?'ok':'err'; dietPaint(); }); }
+ Promise.all([BLDLazy.load(['staff/lib/diet.js','diet-card.js']),dietRead()]).then(function(r){ DIET.rows=r[1]; DIET.st='ok'; DIET.good=l; dietPaint(); },function(){ DIET.st=dietOn()?'ok':'err'; dietPaint(); }); }
 function dietWait(f){ return '<div class="meta" data-diet-wait="'+(f||'')+'">'+(DIET.st=='err'?'<span>Food could not load.</span><button type="button" class="btn" style="min-height:44px" data-diet-retry>Try again</button>':'<span class="mut">Food: loading…</span>')+'</div>'; }
 function dietSlot(d){ dietNeed(); return dietOn()?CDDiet.cardLine(d):dietWait(); }
 function dietFormSlot(d){ dietNeed(); return dietOn()?CDDiet.form(d):dietWait('form'); }
 function dietPaint(){ if(SHOWN==='feeding'&&document.querySelector('[data-fd-wait]')){ go('feeding',false); return; } document.querySelectorAll('[data-diet-wait]').forEach(function(el){ var a=el.closest('article.dc'),d=a&&CD._byId[a.getAttribute('data-dog')]; if(d) el.outerHTML=el.getAttribute('data-diet-wait')?dietFormSlot(d):dietSlot(d); }); }
-document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('[data-diet-retry]')){ DIET.st=''; dietPaint(); } });
+document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('[data-diet-retry]')){ DIET.st=''; DIET.list=null; dietPaint(); } });
 /* A correction is a new row whose corrects_id points at the old one. The list shows only rows nothing else corrects. */
 function liveWeights(rows){ var replaced={}; (rows||[]).forEach(function(r){ if(r.corrects) replaced[r.corrects]=1; });
  return (rows||[]).filter(function(r){ return !r.id||!replaced[r.id]; }); }

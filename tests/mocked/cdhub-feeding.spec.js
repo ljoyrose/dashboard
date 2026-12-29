@@ -3,7 +3,7 @@ const { csv, put } = require('../support/dog-photo-world');
 
 const DIET_HEAD = 'id,tenant_id,subject_id,food,grams,meals,note,effective_from,corrects_id,change_reason,end_reason,set_by,set_at';
 
-async function open(page, guard) {
+async function open(page, guard, diets) {
   const w = guard.world;
   await page.clock.setFixedTime(new Date('2026-12-03T09:30:00Z'));
   put(w, 'BLD-area.csv', csv('id,tenant_id,code,grouping,group_sort,area_value,area_unit_id,m2_confirmed,m2_note,use,source',
@@ -15,7 +15,7 @@ async function open(page, guard) {
   put(w, 'BLD-occupancy.csv', csv('id,tenant_id,subject_id,area_id,off_site_kind,moved_in,moved_out,classification,classification_note', [
     'o1,t,sub-f1,ar-2,,2025-01-01,,SLA,', 'o2,t,sub-f2,ar-2,,2025-01-01,,SLA,', 'o3,t,sub-f3,ar-1,,2025-01-01,,SLA,',
     'o4,t,sub-f4,ar-3,,2025-01-01,2026-11-01,SLA,']));
-  put(w, 'BLD-diet.csv', csv(DIET_HEAD, [
+  put(w, 'BLD-diet.csv', csv(DIET_HEAD, diets || [
     'd1,t,sub-f1,Food One,120,2,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z',
     'd2,t,sub-f2,food one,100,3,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z',
     'd4,t,sub-f4,Food Two,200,2,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z']));
@@ -50,4 +50,41 @@ test('Feeding by food: one spelling each, its dogs and rooms, grams a day and kg
   await expect(food.locator('.fd-b')).toHaveText(['Room 2 · 240g a day', 'Room 2 · 300g a day']);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(wide).toBe(false);
+});
+
+test('Feeding: a blank amount says not recorded and is left out of the totals; an area where only some have a diet says so', async ({ page, guard }) => {
+  await open(page, guard, [
+    'd1,t,sub-f1,Food One,120,2,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z',
+    'd3,t,sub-f3,Food One,,2,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z']);
+  await page.evaluate(() => go('feeding'));
+  const room = (id) => page.locator('[data-fd-room="' + id + '"]');
+  await expect(room('ar-2').locator('[data-fd-total]')).toHaveText('Area total 240g a day \u00b7 1 with no diet');
+  await expect(room('ar-1').locator('.fd-b')).toHaveText('Food One \u00b7 not recorded');
+  await expect(room('ar-1').locator('[data-fd-total]')).toHaveText('1 not recorded');
+  await expect(page.locator('[data-fd-food="Food One"] [data-fd-total]')).toHaveText('240g a day \u00b7 1.7 kg a week \u00b7 1 not recorded');
+});
+
+test('Feeding: a failed re-read of the diets never shows the old rows as current; Try again reads them', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => go('feeding'));
+  await expect(page.locator('[data-fd="room"]')).toBeVisible();
+  await page.evaluate(() => {
+    window.__read = dietRead; dietRead = () => Promise.reject(new Error('pretend'));
+    window._driveFiles = window._driveFiles.slice(); go('feeding');
+  });
+  await expect(page.locator('[data-fd-wait]')).toContainText('Food could not load.');
+  await expect(page.locator('[data-fd="room"]')).toHaveCount(0);
+  await page.evaluate(() => { dietRead = window.__read; });
+  await page.locator('[data-fd-wait] [data-diet-retry]').click();
+  await expect(page.locator('[data-fd="room"] [data-fd-room]')).toHaveCount(2);
+});
+
+test('Feeding: a read more than 5 minutes old is read again before the page shows', async ({ page, guard }) => {
+  await open(page, guard);
+  const reads = await page.evaluate(() => {
+    let n = 0; const was = load; load = function () { n++; };
+    LOAD.storedAt = new Date(Date.now() - 6 * 60000).toISOString(); go('feeding');
+    load = was; return n;
+  });
+  expect(reads).toBe(1);
 });
