@@ -307,3 +307,67 @@ test('photos to approve: Main lists them on a fresh load, before Compliance is o
   await expect.poll(() => page.evaluate(() => mainRows().map((r) => r.text)), { timeout: 15000 }).toContain('1 temperature photo to approve');
   await expect(page.locator('#compPhotos')).toHaveCount(0);
 });
+
+const PHOTO_FILES = '**/cdhub/temp-photos.js*';
+const quietNeeds = (page) => page.evaluate(() => { const all = needsToday; window.needsToday = () => all().filter((x) => /temperature photo/.test(x.title)); CD._needs = null; });
+test('photos to approve: while their files are still loading, Main and Decide show what is there at once, else say getting ready, never nothing', async ({ page, guard }) => {
+  let free; const held = new Promise((ok) => { free = ok; });
+  let hold = false;
+  await page.route(PHOTO_FILES, async (r) => { if (hold) await held; await r.fallback(); });
+  await setUp(page, guard);
+  await page.evaluate(() => go('map'));
+  hold = true;
+  await page.reload();
+  await page.waitForFunction(() => window.LOAD && LOAD.state === 'ok' && LOAD.later === 'ok');
+  await page.evaluate(() => go('map'));
+  await expect(page.locator('[data-hub-main="cdhub"] [data-hm="next"]')).toBeVisible();
+  await expect(page.locator('[data-hub-main="cdhub"] [data-hm="wait"]')).toHaveCount(0);
+  await page.evaluate(() => { window.needsWas = needsToday; window.needsToday = () => needsWas().concat([{ title: 'Pretend item', sub: '', go: 'work', tone: '', kind: 'record' }]); go('decide'); });
+  await expect(page.locator('#decideCard')).toContainText('Pretend item');
+  await expect(page.locator('#decideCard')).not.toContainText('Getting these records ready');
+  expect(await page.evaluate(() => photosWait())).toBe('loading');
+  await page.evaluate(() => { window.needsToday = needsWas; });
+  await quietNeeds(page);
+  await page.evaluate(() => go('decide'));
+  await expect(page.locator('#decideCard')).toHaveText('Getting these records ready…');
+  await page.evaluate(() => go('map'));
+  await expect(page.locator('[data-hub-main="cdhub"] [data-hm="wait"]')).toHaveText('Getting these records ready…');
+  await expect(page.locator('[data-hub-main="cdhub"]')).not.toContainText('Nothing needs you');
+  expect(await page.evaluate(() => [chipCounts().decide, document.querySelector('#nav').textContent.includes('0')])).toEqual([0, false]);
+  free();
+  await expect.poll(() => page.evaluate(() => mainRows().map((r) => r.text)), { timeout: 15000 }).toContain('1 temperature photo to approve');
+  await expect(page.locator('[data-hub-main="cdhub"] [data-hm="next"]')).toContainText('1 temperature photo to approve');
+});
+
+test('photos to approve: when their files fail, Main and Decide say so; Try again brings the count', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/Failed to load resource: the server responded with a status of 500/);
+  let fail = false;
+  await page.route(PHOTO_FILES, (r) => (fail ? r.fulfill({ status: 500, body: '' }) : r.fallback()));
+  await setUp(page, guard);
+  await page.evaluate(() => go('map'));
+  fail = true;
+  await page.reload();
+  await page.waitForFunction(() => window.LOAD && LOAD.state === 'ok' && LOAD.later === 'ok');
+  await quietNeeds(page);
+  await expect.poll(() => page.evaluate(() => photosWait()), { timeout: 15000 }).toBe('err');
+  await page.evaluate(() => go('map'));
+  await expect(page.locator('[data-hub-main="cdhub"] [data-hm="fail"]')).toContainText('Could not read');
+  await page.evaluate(() => go('decide'));
+  await expect(page.locator('#decideCard')).toContainText('These records could not be read.');
+  fail = false;
+  await page.locator('#decideCard').getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => page.evaluate(() => mainRows().map((r) => r.text)), { timeout: 15000 }).toContain('1 temperature photo to approve');
+  await expect(page.locator('#decideCard')).toContainText('1 temperature photo to approve');
+});
+
+test('the temperature photo files are fetched only after the page has loaded and settled', async ({ page, guard }) => {
+  await setUp(page, guard);
+  await page.evaluate(() => go('map'));
+  let loadedAt = 0, fetchedAt = 0;
+  page.on('load', () => { loadedAt = Date.now(); });
+  page.on('request', (r) => { if (/\/cdhub\/photo-review\.js/.test(r.url()) && !fetchedAt) fetchedAt = Date.now(); });
+  await page.reload();
+  await page.waitForFunction(() => LAZY.pr.ready(), null, { timeout: 15000 });
+  expect(loadedAt).toBeGreaterThan(0);
+  expect(fetchedAt - loadedAt).toBeGreaterThan(1500);
+});

@@ -33,4 +33,13 @@ function isTabIcon(req) {
   return req.resourceType() === 'other' && /\/(favicon\.ico|icons\/[^/]+\.(svg|png|ico))$/i.test(new URL(req.url()).pathname);
 }
 
-module.exports = { withGrowth, isTabIcon, DIR };
+function ownLoad(page) {
+  const files = [];
+  let opening = true;
+  page.once('load', () => { opening = false; });
+  page.on('request', (r) => { if (opening && new URL(r.url()).hostname === '127.0.0.1' && !isTabIcon(r)) files.push(r); });
+  const sizeOf = async (r) => { const res = await r.response(); if (!res || await res.finished()) return 0; return (await r.sizes()).responseBodySize; };
+  return async () => { await page.waitForLoadState('load'); return (await Promise.all(files.map((r) => sizeOf(r).catch(() => 0)))).reduce((a, b) => a + b, 0); };
+}
+
+module.exports = { withGrowth, isTabIcon, ownLoad, DIR };
