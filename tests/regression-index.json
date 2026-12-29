@@ -3784,7 +3784,11 @@
   "ref": 1
  },
  {
-  "title": "the weekly run covers every part of the rest lane and looks 90 days ahead @regression",
+  "title": "the weekly run looks 90 days ahead, checks every part and never touches the nightly result @regression",
+  "ref": 1
+ },
+ {
+  "title": "on a quiet week the nightly run skips the browser and the weekly date run does not @regression",
   "ref": 1
  }
 ]

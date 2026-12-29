@@ -43,7 +43,7 @@ function rerun(list, days, file) {
   return tests(JSON.parse(fs.readFileSync(file, 'utf8')));
 }
 
-function main(file, out) {
+function main(file) {
   const days = Number(process.env.DATE_SHIFT_DAYS);
   if (!days) { console.error('Set DATE_SHIFT_DAYS'); return 2; }
   const data = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
@@ -52,11 +52,10 @@ function main(file, out) {
   const ran = all.filter((t) => t.ran);
   if (!ran.length) { console.error('No test ran, so nothing was checked'); return 2; }
   const failed = ran.filter((t) => t.bad);
-  const shifted = failed.length ? rerun(failed, days, out + '.shifted') : [];
+  const shifted = failed.length ? rerun(failed, days, file + '.ahead') : [];
   const still = shifted.filter((t) => t.bad);
-  const plain = still.length ? rerun(still, 0, out + '.plain') : [];
+  const plain = still.length ? rerun(still, 0, file + '.today') : [];
   const r = judge(failed, shifted, plain);
-  fs.writeFileSync(out, JSON.stringify({ suites: [...r.faults, ...r.unknown].map((t) => ({ title: t.file, specs: [{ title: t.title, file: t.file, tests: [{ status: 'unexpected', results: [] }] }] })) }));
   const show = (name, list) => { console.log(`${name}: ${list.length}`); list.forEach((t) => console.log(`  ${t.file}:${t.line} ${t.title}`)); };
   console.log(`Ran ${ran.length} tests ${days} days ahead, ${failed.length} failed`);
   show('Date faults', r.faults);
@@ -65,14 +64,5 @@ function main(file, out) {
   return r.faults.length || r.unknown.length ? 1 : 0;
 }
 
-function join(out, files) {
-  const suites = files.filter((f) => fs.existsSync(f)).flatMap((f) => JSON.parse(fs.readFileSync(f, 'utf8')).suites);
-  fs.writeFileSync(out, JSON.stringify({ suites }));
-  return 0;
-}
-
 module.exports = { tests, judge };
-if (require.main === module) {
-  const [a, b, ...rest] = process.argv.slice(2);
-  process.exit(a === '--join' ? join(b, rest) : main(a, b));
-}
+if (require.main === module) process.exit(main(process.argv[2]));

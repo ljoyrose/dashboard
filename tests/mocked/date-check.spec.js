@@ -21,24 +21,35 @@ test('only a failure that comes back 90 days ahead and goes away today is a date
 });
 
 test('the date check fails when no test ran or the run broke, and passes only when tests ran and none failed @regression', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'date-check-')), file = path.join(dir, 'run.json'), out = path.join(dir, 'out.json');
-  const code = (data) => { if (data) fs.writeFileSync(file, JSON.stringify(data)); return spawnSync(process.execPath, [SCRIPT, file, out], { env: { ...process.env, NODE_OPTIONS: '', DATE_SHIFT_DAYS: '90' } }).status; };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'date-check-')), file = path.join(dir, 'run.json');
+  const code = (data) => { if (data) fs.writeFileSync(file, JSON.stringify(data)); return spawnSync(process.execPath, [SCRIPT, file], { env: { ...process.env, NODE_OPTIONS: '', DATE_SHIFT_DAYS: '90' } }).status; };
   const one = (status) => ({ suites: [{ title: 'a.spec.js', specs: [{ title: 'x', file: 'a.spec.js', line: 1, tests: [{ projectName: 'mocked', status }] }] }] });
   expect(code()).toBe(2);
   expect(code({ suites: [] })).toBe(2);
   expect(code(one('skipped'))).toBe(2);
   expect(code({ ...one('expected'), errors: [{ message: 'broke' }] })).toBe(2);
   expect(code(one('expected'))).toBe(0);
-  execFileSync(process.execPath, [SCRIPT, '--join', path.join(dir, 'all.json'), out, path.join(dir, 'missing.json')]);
-  expect(JSON.parse(fs.readFileSync(path.join(dir, 'all.json'), 'utf8'))).toEqual({ suites: [] });
   fs.rmSync(dir, { recursive: true });
 });
 
-test('the weekly run covers every part of the rest lane and looks 90 days ahead @regression', () => {
-  const read = (f) => fs.readFileSync(path.join(ROOT, '.github', 'workflows', f), 'utf8');
-  const weekly = read('date-check.yml'), parts = weekly.match(/part: \[([\d, ]+)\]/)[1].split(', ');
-  expect(parts).toEqual([...read('tests.yml').matchAll(/lane: rest, shard: (\d+)/g)].map((m) => m[1]));
-  expect(weekly).toContain(`/${parts.length}\n`);
-  expect(weekly).toContain("DATE_SHIFT_DAYS: '90'");
-  expect(weekly).toMatch(/cron: '\d+ \d+ \* \* \d'/);
+test('the weekly run looks 90 days ahead, checks every part and never touches the nightly result @regression', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'tests.yml'), 'utf8');
+  const step = (name) => { const at = wf.indexOf(`- name: ${name}`); expect(at, name).toBeGreaterThan(-1); return wf.slice(at, wf.indexOf('- name:', at + 9)); };
+  const cron = "'41 1 * * 0'";
+  expect(wf).toContain(`- cron: ${cron}`);
+  expect(wf).toContain(`DATE_SHIFT_DAYS: \${{ github.event.schedule == ${cron} && '90' || inputs.days }}`);
+  for (const name of ['Run this part on a later date', 'Run each failure again']) expect(step(name)).toContain("if: env.DATE_SHIFT_DAYS != '' && matrix.lane == 'rest'");
+  expect(step('Run each failure again')).not.toContain('continue-on-error');
+  for (const name of ['Run tests (this shard', 'Red on a scheduled run?', 'Green again?']) expect(step(name)).toContain("env.DATE_SHIFT_DAYS == ''");
+  for (const name of ['A date fault?', 'No date fault?']) {
+    expect(step(name)).toContain("env.DATE_SHIFT_DAYS != ''");
+    expect(step(name)).toContain('--label date-check-red');
+    expect(step(name)).not.toContain('--failed');
+  }
+});
+
+test('on a quiet week the nightly run skips the browser and the weekly date run does not @regression', () => {
+  const run = (days) => execFileSync('bash', [path.join(ROOT, 'tools/ci-local/docs-only.sh'), 'schedule', 'refs/heads/main'], { cwd: ROOT, env: { ...process.env, GITHUB_OUTPUT: '', NODE_OPTIONS: '', REPO_PRIVATE: 'false', NIGHTLY_SKIP_IDLE: 'true', NOW_EPOCH: '9999999999', DATE_SHIFT_DAYS: days } }).toString().trim();
+  expect(run('')).toBe('browser=false');
+  expect(run('90')).toBe('browser=true');
 });
