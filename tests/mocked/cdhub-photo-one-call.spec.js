@@ -4,6 +4,7 @@
 // Invented rooms; pretend save script; pretend Google sign-in.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const RULE = { id: 'r-1', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' };
@@ -31,6 +32,8 @@ async function open(page, guard, ver, answer) {
   await page.locator('#rdate').fill('2026-11-11');
   await page.locator('#rdate').dispatchEvent('change');
   await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; }, [RULE]);
+  await unfold(page.locator('.tmin[data-slot="am"]').first());
+  await expect(page.locator('.tmin[data-slot="am"]').first()).toBeVisible();
   return sent;
 }
 async function readingThenPhoto(page) {

@@ -2180,7 +2180,7 @@
   "ref": 1052
  },
  {
-  "title": "print page and medicines print page: no product name or device word in what the screen shows, the stored tag says App, the sign-in message is screen only @regression",
+  "title": "print page and medicines print page: no product name or device word in what the screen shows, no stored tag text, the sign-in message is screen only @regression",
   "ref": 1420
  },
  {
@@ -3524,7 +3524,7 @@
   "ref": 1653
  },
  {
-  "title": "Round Jobs today: no calendars chosen, no card @regression",
+  "title": "Round Jobs today: no daily job in force and no calendars chosen, no card @regression",
   "ref": 1653
  },
  {
@@ -3600,7 +3600,7 @@
   "ref": 1658
  },
  {
-  "title": "Collected on the Round: signed in as Owner, under present / not here with saving on or off, opens in the row with Day collected today and no later day @regression",
+  "title": "Collected on the Round: signed in as Owner, in the dog\\'s ⋯ menu with saving on or off, opens in the row with Day collected today and no later day @regression",
   "ref": 1658
  },
  {
@@ -3668,6 +3668,14 @@
   "ref": 1664
  },
  {
+  "title": "Round room card: band and youngest under the room name, dogs, one row of room actions, then temperatures; plain words @regression",
+  "ref": 1687
+ },
+ {
+  "title": "Round room card: dogs with no date of birth say so in one plain sentence @regression",
+  "ref": 1687
+ },
+ {
   "title": "All done today on a job done twice a day sends two rows, one per part, and the day is done @regression",
   "ref": 1694
  },
@@ -3682,5 +3690,89 @@
  {
   "title": "a room job done twice a day: each Done is the next part, so the second press is a new row, not a repeat @regression",
   "ref": 1694
+ },
+ {
+  "title": "${width}px: the save card line stays one line from the first save to the tenth, so the page under it never moves @regression",
+  "ref": 1
+ },
+ {
+  "title": "Compliance add ${c.k}: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "dog card diet, ${start}: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "dog card medicines: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "Arrange Main: Save and everything above it stay put while saving and once refused @regression",
+  "ref": 1
+ },
+ {
+  "title": "Round temperature row: a save moves nothing above or beside the boxes, on the ${where} @regression",
+  "ref": 1
+ },
+ {
+  "title": "Settings job setting: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "staff Temps: Save and everything above it stay put while saving and once ${name} @regression",
+  "ref": 1
+ },
+ {
+  "title": "Temperature photos: Approve and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "Round dog row: ${which === 'data-here' ? 'Present' : 'Away'} moves nothing above or beside it, at ${width}px @regression",
+  "ref": 1
+ },
+ {
+  "title": "Empty saves one open room.empty row from the From day, and the room then shows In use @regression",
+  "ref": 1692
+ },
+ {
+  "title": "In use saves a one-day row on the last empty day; the room jobs of an empty room are not listed on Compliance Jobs @regression",
+  "ref": 1692
+ },
+ {
+  "title": "All done today sends every daily job in force, and a job that needs a note is named, not sent @regression",
+  "ref": 1699
+ },
+ {
+  "title": "Round Jobs today: a daily job in force that is on no calendar is still listed with its Done today @regression",
+  "ref": 1699
+ },
+ {
+  "title": "Find: a collected dog opens Dogs showing that dog, not an empty list @regression",
+  "ref": 1704
+ },
+ {
+  "title": "Find: every kind of gone record opens Dogs showing that record @regression",
+  "ref": 1704
+ },
+ {
+  "title": "a dose paired to its staff job by a copy_of link prints once, as a text-paired and an unpaired dose do @regression",
+  "ref": 1706
+ },
+ {
+  "title": "412px: Send now, Stop sending and Hide share one row, each 44px tall, and the box stays low @regression",
+  "ref": 1709
+ },
+ {
+  "title": "${width}px${scale > 1 ? ' at 130% text' : ''}: the box and everything in it stay inside the screen, on Socialisation too @regression",
+  "ref": 1709
+ },
+ {
+  "title": "${width}px: a long Food line on the dog card stays one line and a tap shows all of it @regression",
+  "ref": 1707
+ },
+ {
+  "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
+  "ref": 1708
  }
 ]

@@ -183,6 +183,8 @@ for (const view of VIEWS) {
       }
       // Sign out: back to the sign-in card, nothing left on screen.
       await page.goto('cdhub/#/map'); await ready(page);
+      await page.getByRole('button', { name: 'This device' }).click();
+      await expect(page.locator('#devicePanel #cdSignout')).toBeVisible();
       if (await page.locator('#cdSignout').isVisible()) await page.locator('#cdSignout').click();
       else { await page.locator('[data-house-look] button').first().click(); await page.getByRole('button', { name: 'Sign out' }).click(); }   // a phone keeps Sign out inside the Look menu
       await expect(page.locator('#signinbtn')).toBeVisible();

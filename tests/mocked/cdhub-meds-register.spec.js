@@ -60,6 +60,7 @@ test.describe('Medicines register: the rules', () => {
     expect(R.cell(one, 'dose')).toBe('1 tablet');
     expect(R.cell(one, 'reason')).toBe('routine');
     expect(R.cell(one, 'note')).toBe('with food');
+    expect(R.cell(one, 'note', true)).toBe('with food');
     // Dose is required. A blank name shows the default name passed in. Time, batch, expiry and the vet note are left blank.
     expect(R.cell(one, 'given_by')).toBe('Owner A');
     ['time', 'batch', 'expiry', 'vet'].forEach((k) => expect(R.cell(one, k)).toBe(''));
@@ -345,11 +346,33 @@ test('a dose copied from a staff job prints once whether the job id is in its no
   ];
   const lines = R.build(R.combine(dispense, logs, types, '2026-12-08'), { month: '2026-12', dog });
   expect(lines.map((l) => l.id)).toEqual(['dsp-src', 'dsp-note']);   // each dose once, the dog-card row kept
-  expect(R.cell(lines[0], 'note')).toBe('dose 1 of 4');
+  expect(R.cell(lines[0], 'note')).toBe('');   // a dose count is an app note: never on the print or in the register CSV
+  expect(R.cell(lines[0], 'note', true)).toBe('');
   expect(R.counts(R.combine(dispense, logs, types, '2026-12-08'))['2026-12']).toBe(2);
   const Due = require('../../cdhub/staff/lib/due.js');
   const plain = { id: 'dsp-own', subject_id: 'sub-test-dog-1', given_on: '2026-12-03', product: 'Sample Drops', note: 'dose 3 of 4', source: 'staff phone' };
   expect(Due.ownRows({ dispense: dispense.concat([plain]) }, 'dispense').map((r) => r.id)).toEqual(['dsp-own']);   // copies are counted by their job record
+});
+
+test('a dose paired to its staff job by a copy_of link prints once, as a text-paired and an unpaired dose do @regression', () => {
+  const types = [{ id: 'ct-med', type_key: 'medicine', label: 'Medicine given', amount_unit: 'dose' }];
+  const job = (id, day) => ({ id, check_type_id: 'ct-med', subject_id: 'sub-test-dog-1', item: 'Sample Drops', amount: '2 ml', outcome: 'ok', happened_at: day + 'T09:00:00Z' });
+  const logs = [job('clg-20261210-090000-bb01', '2026-12-10'), job('clg-20261211-090000-bb02', '2026-12-11'), job('clg-20261212-090000-bb03', '2026-12-12')];
+  const dispense = [
+    { id: 'dsp-link', subject_id: 'sub-test-dog-1', given_on: '2026-12-10', product: 'Other Drops', dose_volume: '1 ml', source: 'staff phone' },
+    { id: 'dsp-text', subject_id: 'sub-test-dog-1', given_on: '2026-12-11', product: 'Other Drops', dose_volume: '1 ml', note: 'from clg-20261211-090000-bb02' },
+    { id: 'dsp-own', subject_id: 'sub-test-dog-1', given_on: '2026-12-13', product: 'Other Drops', dose_volume: '1 ml' }
+  ];
+  const links = [
+    { id: 'lnk-1', from_table: 'dispense', from_id: 'dsp-link', role: 'copy_of', to_table: 'check_log', to_id: 'clg-20261210-090000-bb01', from_date: '2026-12-10', to_date: '' },
+    { id: 'lnk-2', from_table: 'dispense', from_id: 'dsp-own', role: 'copy_of', to_table: 'check_log', to_id: 'clg-20261212-090000-bb03', from_date: '2026-12-13', to_date: '2026-12-13' }
+  ];
+  const ids = R.combine(dispense, logs, types, '2026-12-20', links).map((r) => r.id).sort();
+  expect(ids).toEqual(['clg-20261212-090000-bb03', 'dsp-link', 'dsp-own', 'dsp-text']);
+  expect(R.counts(R.combine(dispense, logs, types, '2026-12-20', links))['2026-12']).toBe(4);
+  expect(R.counts(R.combine(dispense, logs, types, '2026-12-20'))['2026-12']).toBe(5);
+  const amended = dispense.concat([{ id: 'dsp-link-a', corrects_id: 'dsp-link', subject_id: 'sub-test-dog-1', given_on: '2026-12-10', product: 'Other Drops', dose_volume: '2 ml', change_reason: 'dose corrected' }]);
+  expect(R.combine(amended, logs, types, '2026-12-20', links).map((r) => r.id).sort()).toEqual(['clg-20261212-090000-bb03', 'dsp-link-a', 'dsp-own', 'dsp-text']);
 });
 
 test('a parenthesised authorship suffix is left off the medicines print, the CSV and the name', () => {

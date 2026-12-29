@@ -19,6 +19,7 @@
  */
 (function () {
   'use strict';
+  function hn(t, o) { return typeof BLDShowNote !== 'undefined' ? BLDShowNote.human(t, o) : String(t == null ? '' : t); }   // what a person typed (staff/lib/show-note.js)
   var BASE = (document.currentScript && document.currentScript.src || '').replace(/[^/]*$/, '');
   var ROOM_KEY = 'bld.move.room', THERMO_KEY = 'bld.temp.thermometer', ROOM_MINUTES = 30, READ_MS = 250, GIVE_UP_MS = 20000;
   var readerP = null;
@@ -1013,7 +1014,7 @@
       rows.forEach(function (r) {
         tb.appendChild(h('tr', { class: r.breach || r.flag ? 'tg-br' : '' }, [
           h('td', { text: dayWords(r.date) }), h('td', { text: r.slot }), h('td', { text: r.min === null ? '' : r.min.toFixed(1) }), h('td', { text: r.max === null ? '' : r.max.toFixed(1) }),
-          h('td', { text: r.spot }), h('td', { text: r.note })   // neither how nor who/when is shown (the owner, 11 Nov; who is on hold)
+          h('td', { text: r.spot }), h('td', { text: hn(r.note) })   // neither how nor who/when is shown
         ]));
       });
       out.appendChild(h('h3', { text: 'Every reading' }));
