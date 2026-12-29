@@ -10,9 +10,9 @@
  * (BLDLookups.fromTables maps the BLD-*.csv names to these).
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./needs.js'));
-  else root.BLDOccupancy = factory(root.BLDNeeds);
-}(typeof self !== 'undefined' ? self : this, function (N) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./needs.js'), require('./presence.js'));
+  else root.BLDOccupancy = factory(root.BLDNeeds, root.BLDPresence);
+}(typeof self !== 'undefined' ? self : this, function (N, P) {
   'use strict';
   // needs.js missing on a page: every room counts as in use (never hides a room by mistake)
   N = N || { coversDay: function () { return true; }, today: function () { return new Date().toLocaleDateString('en-CA', { timeZone: ((typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London') }); } };
@@ -39,20 +39,56 @@
    * Is room `areaId` empty all day on `day`? A BLD-requirement row with need_type room.empty (target_table area), dated
    * like every need row ("mark h2 (iso) as empty since 01/01/25 ... temps can stay in records just
    * hide them"). No such row = not marked empty. Not the same as room.no_dogs: a corridor takes no dogs but its
-   * temperatures still show.
+   * temperatures still show. From the day rule room.empty.reading = newest_row is in force (`rules`), the newest row decides
+   * (BLDNeeds.latestSays), so a later copy with a to_date ends an open one, and with occRows given a day any subject is
+   * placed there is never empty. Before that day, or with no such rule, any row covering the day marks it empty.
    */
-  function emptyOn(areaId, day, reqRows) { return !!areaId && N.coversDay(reqRows, 'room.empty', 'area', areaId, day || N.today(), { absentIs: false }); }
+  function emptyOn(areaId, day, reqRows, occRows, rules) {
+    day = day || N.today();
+    if (!areaId) return false;
+    if (!(N.newestReading && N.newestReading(rules, day))) return N.coversDay(reqRows, 'room.empty', 'area', areaId, day, { absentIs: false });
+    if (!N.latestSays || !N.latestSays(reqRows, 'room.empty', 'area', areaId, day)) return false;
+    return !(occRows && occupied(occRows, areaId, day));
+  }
+  /** True when the occupancy rows put any subject in room `areaId` on `day` (only subjects ever placed there are checked). */
+  function occupied(rows, areaId, day) {
+    var seen = {};
+    return (rows || []).some(function (r) {
+      if (!r || r.area_id !== areaId || !r.subject_id || seen[r.subject_id]) return false;
+      seen[r.subject_id] = 1;
+      var on = rowOn(rows, r.subject_id, day);
+      return !!on && on.area_id === areaId;
+    });
+  }
+  /**
+   * The last empty day of room `areaId` before `day`, when it was marked empty and no longer is: the to_date of the row in
+   * force, or the day before the first subject placed there after its from_date. '' when it is still empty or never was.
+   */
+  function emptyEnded(areaId, day, reqRows, occRows) {
+    day = String(day || N.today()).slice(0, 10);
+    var r = areaId && N.latestRow ? N.latestRow(reqRows, 'room.empty', 'area', areaId, day) : null;
+    if (!r) return '';
+    var from = String(r.from_date || '').slice(0, 10), to = String(r.to_date || '').slice(0, 10), first = '';
+    (occRows || []).forEach(function (o) {
+      var mi = String((o && o.area_id === areaId && o.moved_in) || '').slice(0, 10);
+      if (mi && (!from || mi >= from) && mi <= day && (!first || mi < first)) first = mi;
+    });
+    var end = first ? addDay(first, -1) : '';
+    if (to && to < day && (!end || to < end)) end = to;
+    return end && (!from || end >= from) && end < day ? end : '';
+  }
+  function addDay(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   /**
    * The readings as the screens show them: a reading on a day its room is marked empty (room.empty) keeps its row but
    * shows as Room empty with no temperatures. The records are never changed. dayOf(r) gives a reading's London day
    * (default: the first 10 characters of period_start, else taken_at).
    */
-  function hideEmpty(readings, reqRows, dayOf) {
+  function hideEmpty(readings, reqRows, dayOf, rules) {
     var has = (reqRows || []).some(function (r) { return r && r.need_type === 'room.empty'; });
     if (!has) return readings || [];
     dayOf = dayOf || function (r) { return String(r.period_start || r.taken_at || '').slice(0, 10); };
     return (readings || []).map(function (r) {
-      if (!r || !emptyOn(r.area_id, dayOf(r), reqRows)) return r;
+      if (!r || !emptyOn(r.area_id, dayOf(r), reqRows, null, rules)) return r;
       var c = {}; Object.keys(r).forEach(function (k) { c[k] = r[k]; });
       c.min_c = ''; c.max_c = ''; c.spot_c = ''; c.mitigation_note = ''; c.room_empty = 'yes'; c.empty_by_rule = 'yes';
       return c;
@@ -120,6 +156,7 @@
   /** Is a dog off site according to its latest row? */
   function offSite(row) {
     if (!row) return false;
+    if (P) { var says = P.rowSays(row); return !!says && says.state === 'gone'; }
     var cls = String(row.classification || '').toLowerCase();
     return !!GONE_KIND[String(row.off_site_kind || '').toLowerCase()] || cls === 'collected' || cls === 'deceased';
   }
@@ -155,23 +192,38 @@
     var areaById = {};
     areas.forEach(function (a) { areaById[a.id] = a; });
     var state = {};
-    (T.subject_status || []).forEach(function (s) { state[s.subject_id] = String(s.state || ''); });
+    if (!P) (T.subject_status || []).forEach(function (s) { state[s.subject_id] = String(s.state || ''); });
     var dogs = [], skipped = 0;
     (T.subject || []).forEach(function (s) {
-      var st = state[s.id] !== undefined ? state[s.id].toLowerCase() : null;
-      if (st !== null && GONE_STATE[st]) return;
-      var row = recordOn(T.occupancy, s.id, day);
-      if (offSite(row)) return;
-      var mo = row ? String(row.moved_out || '').slice(0, 10) : '';
-      if (mo && day && mo < day) row = null;   // stay has ended and no later row
-      if (!row && st === null) { skipped++; return; }
-      var a = row && row.area_id ? areaById[row.area_id] : null;
-      var out = !!row && String(row.off_site_kind || '').toLowerCase() === 'temporary';   // in-force row says Off-site: no room
+      var st, row, out, away;
+      if (P) {
+        var here = P.subjectOn(T, s.id, day, { subject: s });
+        if (here.state === 'gone') return;
+        row = here.latest;
+        var mo2 = row ? String(row.moved_out || '').slice(0, 10) : '';
+        if (mo2 && day && mo2 < day) row = null;   // stay has ended and no later row
+        st = here.status ? String(here.status.state || '').toLowerCase() : null;
+        if (!row && st === null) { skipped++; return; }
+        out = here.state === 'away' && here.reason !== AWAY_STATE;   // in-force row says Off-site: no room
+        away = here.state === 'away';
+        if (!here.row) row = out ? row : (row && row.area_id ? row : null);
+      } else {
+        st = state[s.id] !== undefined ? state[s.id].toLowerCase() : null;
+        if (st !== null && GONE_STATE[st]) return;
+        row = recordOn(T.occupancy, s.id, day);
+        if (offSite(row)) return;
+        var mo = row ? String(row.moved_out || '').slice(0, 10) : '';
+        if (mo && day && mo < day) row = null;   // stay has ended and no later row
+        if (!row && st === null) { skipped++; return; }
+        out = !!row && String(row.off_site_kind || '').toLowerCase() === 'temporary';   // in-force row says Off-site: no room
+        away = st === AWAY_STATE || out;
+      }
+      var a = row && row.area_id && !out ? areaById[row.area_id] : null;
       dogs.push({
         id: s.id, label: s.name || s.id,
         areaId: a ? a.id : '', areaLabel: a ? a.label : '', known: !!a,
         lastMovedIn: row ? (row.moved_in || '') : '',
-        away: st === AWAY_STATE || out, out: out
+        away: away, out: out
       });
     });
     // dogs whose room is not recorded come first (they need a person to pick), then by room, then name; Away dogs last
@@ -202,5 +254,5 @@
     });
   }
 
-  return { roomName: roomName, latestRow: latestRow, recordOn: recordOn, rowOn: rowOn, inArea: inArea, offSite: offSite, inUse: inUse, takesDogs: takesDogs, emptyOn: emptyOn, hideEmpty: hideEmpty, takesOvernight: takesOvernight, dailyList: dailyList, loadViaScript: loadViaScript };
+  return { roomName: roomName, latestRow: latestRow, recordOn: recordOn, rowOn: rowOn, inArea: inArea, offSite: offSite, inUse: inUse, takesDogs: takesDogs, emptyOn: emptyOn, emptyEnded: emptyEnded, occupied: occupied, hideEmpty: hideEmpty, takesOvernight: takesOvernight, dailyList: dailyList, loadViaScript: loadViaScript };
 }));

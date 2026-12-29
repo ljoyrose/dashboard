@@ -227,6 +227,11 @@
     var body = goals.length ? goals.join(' ') + (text ? ' | ' + text : '') : text;
     return reaction ? (body ? body + ' | reaction: ' + reaction : 'reaction: ' + reaction) : body;
   }
+  /* the packs show what a person typed; a script's text stays in the record and the CSV (staff/lib/show-note.js) */
+  function shownNote(p, log) {
+    if (typeof BLDShowNote !== 'undefined') p.text = BLDShowNote.human(p.text, { table: 'check_log', col: 'note', how: log && log.how_recorded });
+    return p;
+  }
   function parseNote(note) {
     var raw = str(note), s = raw, reaction = '';
     var rm = / \| reaction: (confident|neutral|cautious|worried)$/i.exec(s);
@@ -879,7 +884,7 @@
     var mine = litterLogs(ctx.logs, ctx.types, litter.id, (pups || []).map(function (p) { return p.id; }), gap.born, ctx.today);
     var daily = [], exercise = [], toys = [], activities = [];
     mine.forEach(function (row) {
-      var rec = { day: row.day, age: row.day && gap.born ? ageOn(gap.born, row.day) : null, who: str(row.log.taken_by), note: parseNote(row.log.note), item: activityName(row.log), key: row.key, id: row.log.id, puppy: row.log.subject_id || '' };
+      var rec = { day: row.day, age: row.day && gap.born ? ageOn(gap.born, row.day) : null, who: str(row.log.taken_by), note: shownNote(parseNote(row.log.note), row.log), item: activityName(row.log), key: row.key, id: row.log.id, puppy: row.log.subject_id || '' };
       if (isActivity(row.log)) activities.push(rec);
       else if (row.key === 'socialisation') daily.push(rec);
       else if (exerciseKeys(row.key)) exercise.push(rec);
@@ -963,10 +968,10 @@
     ensureStyle();
     var e = ctx.esc || esc;
     var litters = ctx.litters || [], dogs = ctx.dogs || ctx.pups || [];
-    function opt(list, id, label) {
-      return '<option value="' + e(id) + '">' + e(label) + '</option>';
+    function opt(list, id, label, on) {
+      return '<option value="' + e(id) + '"' + (on ? ' selected' : '') + '>' + e(label) + '</option>';
     }
-    var litterOpts = '<option value="">Choose a ' + e(spGroup(1)) + '</option>' + litters.map(function (l) { return opt(l, l.id, l.name || cap(spGroup(1))); }).join('');
+    var litterOpts = '<option value="">Choose a ' + e(spGroup(1)) + '</option>' + litters.map(function (l) { return opt(l, l.id, l.name || cap(spGroup(1)), litters.length === 1); }).join('');
     var dogOpts = '<option value="">Whole ' + e(spGroup(1)) + '</option>' + dogs.map(function (d) {
       return '<option value="' + e(d.id) + '" data-litter="' + e(puppyLitter(d, ctx)) + '">' + e(d.name || cap(spOne())) + '</option>';
     }).join('');
@@ -1089,6 +1094,19 @@
     }
     var litPick = root.querySelector('[data-soc-act-litter]');
     if (litPick) litPick.addEventListener('change', filterPups);
+    filterPups();
+    function showGap() {
+      var lit = litter();
+      var out = root.querySelector('[data-soc-out]');
+      if (!out) return;
+      if (!lit) { out.textContent = ''; return; }
+      var model = packModel(lit, pupsOf(lit.id), ctx);
+      var late = model.lines.filter(function (l) { return l.state === 'overdue' || l.state === 'due'; });
+      out.innerHTML = late.length ? late.map(function (l) { return '<p class="soc-line">' + esc(l.state + ': day ' + l.from + '–' + l.to + ' ' + l.goals.join(' ') + ' ' + say(l.activity)) + '</p>'; }).join('') : '<p>Nothing overdue or due for this age.</p>';
+    }
+    var packPick = root.querySelector('[data-soc-litter]');
+    if (packPick) packPick.addEventListener('change', showGap);
+    if (litter()) showGap();
     root.addEventListener('click', function (ev) {
       var goal = ev.target.closest && ev.target.closest('[data-soc-goal]');
       if (goal && root.contains(goal)) {
@@ -1114,13 +1132,9 @@
         var out = root.querySelector('[data-soc-out]');
         if (!lit) { if (out) out.textContent = 'Choose a ' + spGroup(1) + '.'; return; }
         var pups = pupsOf(lit.id);
-        if (act === 'export-litter') { download('socialisation-' + (lit.name || 'litter') + '.csv', exportCsv(ctx, { litter_id: lit.id, pupIds: pups.reduce(function (m, p) { m[p.id] = 1; return m; }, {}) })); return; }
+        if (act === 'export-litter') { download('socialisation-' + (String(lit.name || 'litter').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'litter') + '.csv', exportCsv(ctx, { litter_id: lit.id, pupIds: pups.reduce(function (m, p) { m[p.id] = 1; return m; }, {}) })); return; }
         var model = packModel(lit, pups, ctx);
-        if (act === 'gap') {
-          var late = model.lines.filter(function (l) { return l.state === 'overdue' || l.state === 'due'; });
-          out.innerHTML = late.length ? late.map(function (l) { return '<p class="soc-line">' + esc(l.state + ': day ' + l.from + '–' + l.to + ' ' + l.goals.join(' ') + ' ' + say(l.activity)) + '</p>'; }).join('') : '<p>Nothing overdue or due for this age.</p>';
-          return;
-        }
+        if (act === 'gap') { showGap(); return; }
         out.innerHTML = packHtml(model, esc) + '<div class="soc-row soc-noprint"><button type="button" class="btn" data-soc-act="print">Print or save as PDF</button></div>';
         if (typeof loadCalPhotos === 'function') loadCalPhotos();
         return;

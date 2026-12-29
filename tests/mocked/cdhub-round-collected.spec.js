@@ -45,20 +45,32 @@ test('Collected on the Round: a staff code sees neither Collected… nor Collect
   await expect(row(page, 'sub-ad').locator('button[data-nothere]')).toBeVisible();
   await expect(page.locator('#main [data-collect]')).toHaveCount(0);
   await expect(page.locator('#main [data-collect-many]')).toHaveCount(0);
+  await row(page, 'sub-ad').locator('button[data-dmenu]').click();
+  await expect(row(page, 'sub-ad').locator('.dmenu button')).toHaveText(['Move\u2026']);
   await page.evaluate(() => { setOffHere(true); go('round', false); });
   await expect(row(page, 'sub-ad').locator('button[data-nothere]')).toBeVisible();
   await expect(page.locator('#main [data-collect]')).toHaveCount(0);
   await expect(page.locator('#main [data-collect-many]')).toHaveCount(0);
 });
 
-test('Collected on the Round: signed in as Owner, under present / not here with saving on or off, opens in the row with Day collected today and no later day @regression', async ({ page }) => {
+test('Collected on the Round: signed in as Owner, in the dog\'s ⋯ menu with saving on or off, opens in the row with Day collected today and no later day @regression', async ({ page }) => {
   await seed(page);
   expect(await page.evaluate(() => actingRole())).toBe('owner');
   await page.evaluate(() => { setOffHere(true); go('round', false); });
+  const more = row(page, 'sub-ad').locator('.herebtns button[data-dmenu="sub-ad"]');
+  await expect(more).toHaveText('\u22ef');
+  await expect(more).toHaveAttribute('aria-label', 'More for Adult A');
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(row(page, 'sub-ad').locator('button[data-collect]')).toBeHidden();
+  await more.click();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
   await expect(row(page, 'sub-ad').locator('button[data-collect]')).toBeVisible();
   await expect(page.locator('#main [data-collect-many]')).toHaveCount(1);
   await page.evaluate(() => { setOffHere(false); go('round', false); });
   const r = row(page, 'sub-ad'), b = r.locator('button[data-collect]');
+  await r.locator('button[data-dmenu]').click();
+  await expect(r.locator('.dmenu button')).toHaveText(['Collected\u2026', 'Move\u2026']);
+  await expect(r.locator('.dmenu button[data-move-dog="sub-ad"]')).toHaveAttribute('data-from', await page.evaluate(() => window.__area));
   await expect(b).toHaveText('Collected\u2026');
   await b.click();
   const today = await page.evaluate(() => todayLondon());
@@ -76,6 +88,7 @@ test('Collected on the Round: Confirm sends occupancy_out then subject_status an
   await seed(page);
   const today = await page.evaluate(() => todayLondon());
   const r = row(page, 'sub-ad');
+  await r.locator('button[data-dmenu]').click();
   await r.locator('button[data-collect]').click();
   await r.locator('[data-collected-yes]').click();
   await expect.poll(() => page.evaluate(() => window.__sent.map((s) => s.table))).toEqual(['occupancy_out', 'subject_status']);
@@ -142,4 +155,22 @@ test('Collected on the Round drops that dog\'s not-yet-sent Not present mark for
   });
   expect(left).not.toContain('rq-a');
   expect(left).toEqual(expect.arrayContaining(['rq-b', 'rq-c']));
+});
+
+test('@regression Collected answered "queued" never says Saved and adds nothing to the page: it says Waiting for approval and the young stay listed', async ({ page }) => {
+  await seed(page);
+  await page.evaluate(() => {
+    window.sinkSendMany = async function (bodies) { window.__many.push(bodies); return bodies.map(function (b, i) { return { ok: true, result: { status: 'queued', id: 'q-' + i } }; }); };
+  });
+  const area = await page.evaluate(() => window.__area);
+  const occ0 = await page.evaluate(() => T['BLD-occupancy.csv'].length);
+  await page.locator(`#main [data-collect-many="${area}"]`).click();
+  const box = page.locator('#main [data-collected-many]');
+  await box.locator('[data-collected-pup="sub-ya"]').check();
+  await box.locator('[data-collected-yes]').click();
+  await expect(box.locator('[data-collected-msg]')).toHaveText('Waiting for approval.');
+  await expect(box).not.toContainText('Saved');
+  expect(await page.evaluate(() => T['BLD-occupancy.csv'].length)).toBe(occ0);
+  await expect(page.locator('#main [data-dog-open="sub-ya"]').first()).toBeVisible();
+  await expect(box.locator('[data-collected-yes]')).toBeDisabled();
 });
