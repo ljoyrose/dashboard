@@ -3766,5 +3766,13 @@
  {
   "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
   "ref": 1708
+ },
+ {
+  "title": "The round: all rooms sit in one box under the room count, shut on arrival; open it and the rooms still fold one at a time @regression",
+  "ref": 1713
+ },
+ {
+  "title": "DashKit.fold.group: 120 items in one shut box, each item folded, one open at a time @regression",
+  "ref": 1713
  }
 ]
