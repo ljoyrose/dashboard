@@ -706,9 +706,11 @@
       base.outcome = kg ? (kg + (kg.indexOf(unit) < 0 ? ' ' + unit : '')) : '';
       base.note = [pick(r, ['body_condition_score']) ? 'condition ' + pick(r, ['body_condition_score']) : '', pick(r, ['note', 'notes'])].filter(Boolean).join(' ');
     } else if (id === 'vaccination') {
+      var notNeeded = str(r.event_kind) === 'next_dose_not_needed';
+      if (notNeeded) base.outcome = RESULT.not_needed;
       base.what = [dogName(ctx, r.subject_id), pick(r, ['product_shorthand', 'product']), pick(r, ['diseases_covered'])].filter(Boolean).join(', ');
       base.who = who(pick(r, ['administered_by', 'practice', 'taken_by']));
-      base.note = [pick(r, ['note', 'notes']), str(r.voided_on) ? 'voided ' + str(r.voided_on) : '', pick(r, ['next_due_on_card']) ? 'next due ' + pick(r, ['next_due_on_card']) : ''].filter(Boolean).join(' ');
+      base.note = [pick(r, ['note', 'notes']), str(r.voided_on) ? 'voided ' + str(r.voided_on) : '', notNeeded ? '' : pick(r, ['next_due_on_card']) ? 'next due ' + pick(r, ['next_due_on_card']) : ''].filter(Boolean).join(' ');
     } else if (id === 'litter') {
       var bw = london(r.born_on || r.whelped_on);
       base.date = bw.date; base.time = ''; base._undated = !bw.date;

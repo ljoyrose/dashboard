@@ -126,6 +126,20 @@ test('a whole year of a fixed table prints dated rows by month and lists an unda
   assert.equal(Y.fileName({ period: 'month', year: 2026, month: 1, ids: ['check:parasites'] }), 'yearly-parasites-2026-02.csv');
 });
 
+test('vaccinations print: a not needed row says not needed, never a next due date', () => {
+  const tables = { 'BLD-vaccination.csv': [
+    { id: 'v1', subject_id: 'd-a', given_on: '2026-02-04', product: 'Sample Vaccine', event_kind: 'vaccination', next_due_on_card: '2027-02-04' },
+    { id: 'v2', subject_id: 'd-a', given_on: '2026-02-10', product: 'Sample Other', event_kind: 'next_dose_not_needed', next_due_on_card: '2026-08-10' }] };
+  const choice = { ids: ['vaccination'], period: 'month', year: 2026, month: 1, today: TODAY }, c = ctx({ tables: tables });
+  const page = Y.build(choice, c).html.split('<tr'), file = Y.toCsv(choice, c).split(/\r?\n/);
+  const row = (list, name) => list.filter((x) => x.includes(name)).join('');
+  assert.doesNotMatch(row(page, 'Sample Vaccine'), /not needed/);
+  assert.match(row(page, 'Sample Other'), /not needed/);
+  assert.match(row(file, 'Sample Vaccine'), /next due 2027-02-04/);
+  assert.match(row(file, 'Sample Other'), /not needed/);
+  assert.doesNotMatch(row(file, 'Sample Other'), /next due|2026-08-10/);
+});
+
 test('PR 785 year pack: chip number, registration, fit to breed, medicines, vaccination, weight, vet visit, mating, health grade', () => {
   const tables = {
     'BLD-microchip.csv': [{ id: 'mc-1', subject_id: 'd-a', chip_number: '900000000000001' }],
