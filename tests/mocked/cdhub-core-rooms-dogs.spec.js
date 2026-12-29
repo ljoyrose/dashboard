@@ -49,6 +49,7 @@ function put(world, name, content) {
 
 test.describe('CD Hub core: rooms and dogs', () => {
   test('hub: On site and Areas agree with the rows', async ({ page, guard }) => {
+    await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
     const w = guard.world;
     put(w, 'BLD-area.csv', AREA);
     put(w, 'BLD-subject.csv', SUBJECT);
