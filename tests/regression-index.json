@@ -3726,5 +3726,9 @@
  {
   "title": "${width}px${scale > 1 ? ' at 130% text' : ''}: the box and everything in it stay inside the screen, on Socialisation too @regression",
   "ref": 1709
+ },
+ {
+  "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
+  "ref": 1708
  }
 ]
