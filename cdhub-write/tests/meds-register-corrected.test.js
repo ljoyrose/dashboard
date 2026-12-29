@@ -34,7 +34,7 @@ test('medicines register: corrected twice prints only the last; corrected into a
 
 test('medicines register: the same day and medicine shows the correction, not the first amount', () => {
   const l = lines([job('j1', '2026-02-03', { amount: '1' }), job('j2', '2026-02-03', { amount: '2', corrects_id: 'j1' })]);
-  assert.deepEqual(l.map((x) => x.dose), ['2']);
+  assert.deepEqual(R.printed(l).map((x) => x.dose), ['2']);
   assert.equal(paper(l).entries, 1);
 });
 
@@ -71,4 +71,52 @@ test('medicines register: every line left out names the record that carries the 
     assert.deepEqual(out.filter((x) => !carried(x.replaced)).map((x) => x.id), []);
   }
   assert.deepEqual(lines(jobs.slice(-2)).map((x) => x.dose), ['5']);
+});
+
+const Y = require('../../cdhub/yearly-print.js');
+const cells = (l) => { const b = R.toHtml(HEAD('2026-02'), l).split('<tbody>')[1] || ''; return b.split('</tr>').slice(0, -1).map((tr) => { const c = [...tr.matchAll(/<td>([^<]*)</g)].map((m) => m[1]); return c[0] + ': ' + c[7]; }); };
+
+test('medicines register: not done never prints or counts, for any medicine job, and stays in the file with its words', () => {
+  for (const type of ['m', 'p']) {
+    const alone = [job('n1', '2026-02-03', { outcome: 'not_done', note: 'spat it out', check_type_id: type })];
+    assert.deepEqual(cells(lines(alone)), []);
+    assert.deepEqual(R.counts(R.combine([], alone, TYPES, '2026-04-01')), {});
+    assert.match(R.toCsv(HEAD('2026-02'), lines(alone)), /2026-02-03.*Job marked not done\. spat it out/);
+  }
+  const wrong = [job('a1', '2026-02-03'), job('a2', '2026-02-03', { outcome: 'not_done', corrects_id: 'a1' })], right = [job('a1', '2026-02-03', { outcome: 'not_done' }), job('a2', '2026-02-03', { corrects_id: 'a1' })];
+  const both = [job('a1', '2026-02-03', { outcome: 'not_done' }), job('b1', '2026-02-03')];
+  for (const flip of [(x) => x, (x) => x.slice().reverse()]) {
+    assert.deepEqual(cells(lines(flip(wrong))), []);
+    assert.deepEqual(cells(lines(flip(right))), ['3 Feb 2026: 1']);
+    assert.deepEqual(cells(lines(flip(both))), ['3 Feb 2026: 1']);
+    assert.equal(lines(flip(wrong)).length, 2);
+  }
+});
+
+test('medicines register: part done and concern print their word beside the amount and are counted; the file keeps the amount alone', () => {
+  const l = lines([job('a', '2026-02-03', { outcome: 'part_done' }), job('b', '2026-02-04', { outcome: 'concern' }), job('c', '2026-02-05', { outcome: 'part_done', amount: '' }), job('d', '2026-02-06', { outcome: 'recorded' })]);
+  assert.deepEqual(cells(l), ['3 Feb 2026: 1, part done', '4 Feb 2026: 1, concern', '5 Feb 2026: part done', '6 Feb 2026: 1']);
+  assert.equal(paper(l).entries, 4);
+  assert.doesNotMatch(R.toCsv(HEAD('2026-02'), l), /1, part done/);
+});
+
+test('medicines register: the file keeps every line, the old one of the same day too, with its words', () => {
+  const l = lines([job('j1', '2026-02-03', { amount: '1' }), job('j2', '2026-02-03', { amount: '2', corrects_id: 'j1' })]), file = R.toCsv(HEAD('2026-02'), l).split('\r\n').filter((x) => /^2026/.test(x));
+  assert.equal(file.length, 2);
+  assert.equal(file.filter((x) => /Corrected by a later record/.test(x)).length, 1);
+  assert.deepEqual(cells(l), ['3 Feb 2026: 2']);
+});
+
+test('yearly print and month numbers: the medicines pages and counts follow the register, and the file keeps every line', () => {
+  const jobs = [job('j1', '2026-02-03'), job('j2', '2026-02-05', { corrects_id: 'j1' }), job('n1', '2026-02-07', { outcome: 'not_done' }), job('q1', '2026-02-09', { outcome: 'part_done' })];
+  const rows = R.combine([], jobs, TYPES, '2026-04-01');
+  const c = { today: '2026-03-15', types: TYPES, logs: jobs, dogs: [], areas: [], tables: {}, dogName: () => 'Animal A', areaName: () => '', meds: (m) => { const l = R.build(rows, { month: m, dog: () => ({ name: 'Animal A' }) }); return { columns: R.COLUMNS, lines: R.printed(l), all: l, cell: R.paperCell }; } };
+  const ch = { ids: ['medicines'], period: 'month', year: 2026, month: 1, today: '2026-03-15' };
+  const html = Y.build(ch, c).html;
+  assert.equal((html.match(/Pretend Tablet/g) || []).length, 2);
+  assert.match(html, /1, part done/);
+  assert.match(html, /Entries <b>2<\/b>/);
+  assert.equal(Y.entryCounts(c, ch).medicines, 2);
+  assert.deepEqual(R.counts(rows), { '2026-02': 2 });
+  assert.equal((Y.toCsv(ch, c).match(/Pretend Tablet/g) || []).length, 4);
 });

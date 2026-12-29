@@ -1108,7 +1108,7 @@
       var cols = null, lines = [];
       months.forEach(function (mo) {
         var pack = ctx.meds ? ctx.meds(mo.ym) : null;
-        if (pack) { cols = pack.columns; (pack.lines || []).forEach(function (l) { lines.push({ pack: pack, line: l }); }); }
+        if (pack) { cols = pack.columns; (pack.all || pack.lines || []).forEach(function (l) { lines.push({ pack: pack, line: l }); }); }
       });
       return { columns: cols || LIST5, lines: lines, meds: true };
     }
