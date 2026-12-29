@@ -475,7 +475,7 @@ function sinkSpecFor_(req, who) {
   // 29 Nov 2026 (save audit, owner decision): the hub sends a correction as fields.corrects_id on an add or add_session.
   // It is a correction: the correct permission applies (OWNER only) and the row it points at is checked like any correction.
   var fc = req.fields && typeof req.fields === 'object' ? String(req.fields.corrects_id || '').trim() : '';
-  if (fc && (req.action === 'add' || req.action === 'add_session') && spec.ownerCorrectDirect) {
+  if (fc && (req.action === 'add' || req.action === 'add_session' || req.action === 'add_site') && spec.ownerCorrectDirect) {
     delete req.fields.corrects_id; req.corrects_id = fc;
     if (req.action === 'add') req.action = 'correct'; else req.correctSession = true;
   }
@@ -535,7 +535,7 @@ function sinkHandleMany_(req, now, nowMs) {
   var pre = {};
   todo.forEach(function (i) {
     var it = items[i]; if (!it || !it.table || pre[it.table]) return; pre[it.table] = true;
-    try { var one = { v: 1, action: it.action === 'add_site' ? 'add_site' : 'add', table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
+    try { var one = listItem_(it);
           sinkPrefetch_(sinkSpecFor_(one, who), one, nowMs); } catch (e) { /* the locked save says what is wrong */ }
   });
   var tLock = Date.now(), tIn = 0;
@@ -595,14 +595,14 @@ function sinkHandleMany_(req, now, nowMs) {
         // 29 Nov 2026 (the owner's daily records import, one whole-site save per row at 17-37 s each): an item may be a
         // whole-site tap (add_site) too. It is checked and written exactly as a single add_site, on its own (never staged),
         // after any rows already accepted in this list, and it keeps its own request id.
-        var act = it.action === 'add_site' ? 'add_site' : 'add';
-        var one = { v: 1, request_id: rid, action: act, table: it.table, fields: it.fields && typeof it.fields === 'object' ? it.fields : {} };
+        var one = listItem_(it), act = one.action;
+        one.request_id = rid;
         if (act === 'add' && it.values && typeof it.values === 'object') one.values = it.values;   // a check's form answers go with their item (22 Nov 2026)
         var tSpec = Date.now();
         var spec = sinkSpecFor_(one, who);
         timing_('item_spec', Date.now() - tSpec);
         if (spec && spec.key && manyTables.indexOf(spec.key) < 0) manyTables.push(spec.key);
-        if (act === 'add_site') {
+        if (act === 'add_site' || act === 'add_session') {
           if (held.defer.length) flushStaged_();
           var rs = sinkSiteProcess_(spec, one, who, now, nowMs);
           store_lockedPut_('rid:' + rid, JSON.stringify(rs), BLD.LIMITS.REQUEST_CACHE_SEC);   // 1.5.69: in the after-write trip
@@ -695,6 +695,18 @@ function sessionWanted_(type, day, action) {
     throw err_('INVALID', 'This check is saved one line per dog.', { fields: { check_type_id: 'One line for the round is off in Settings.' } });
   }
   return on;
+}
+
+function listItem_(it) {
+  var act = it.action === undefined || it.action === null || it.action === '' ? 'add' : it.action, fields = {}, k;
+  if (act !== 'add' && act !== 'add_site' && act !== 'add_session' && act !== 'correct') throw err_('BAD_REQUEST', 'Unknown action.');
+  if (it.fields && typeof it.fields === 'object') for (k in it.fields) if (Object.prototype.hasOwnProperty.call(it.fields, k)) fields[k] = it.fields[k];
+  var one = { v: 1, action: act, table: it.table, fields: fields };
+  if (act === 'correct') {
+    one.corrects_id = it.corrects_id; one.reason = it.reason;
+    if (it.values && typeof it.values === 'object') one.values = it.values;
+  }
+  return one;
 }
 
 /** How a whole-site tap is saved (6 Dec 2026, shared with sinkPrefetch_): a session row, per dog, in one room, and
