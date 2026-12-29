@@ -619,7 +619,6 @@
   }
   // Decide rows get Yes / No, Do rows get Done. A click drops a request file; the engine updates ClickUp.
   // Rows are grouped by app (the name before the first " · "), app by app, so stages never mix.
-  // The name before " · " first; else the task's app- tag, by app id or the app's own key ("Links · …" belongs to "LJR7 Links").
   function bare(x) { return String(x.name).replace(/^TEST-/, ''); }
   function appOf(t) {
     var A = apps(), n = String(t.name).replace(/^TEST-/, ''), a = n.indexOf(' · ') > 0 ? n.split(' · ')[0] : '';
