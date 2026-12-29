@@ -20,12 +20,12 @@ test('412px: Send now, Stop sending and Hide share one row, each 44px tall, and 
   await page.evaluate(() => { hubInFlight = {}; hubFlushing = false; hubBoxDraw(); });
   const btns = [bar.locator('[data-outbox-send]'), bar.locator('[data-outbox-stop]'), bar.locator('[data-outbox-hide]')];
   for (const b of btns) await expect(b).toBeVisible();
-  const rects = [];
-  for (const b of btns) rects.push(await b.boundingBox());
+  const { rects, h, spans } = await bar.evaluate((e) => {
+    const r = (q) => { const b = e.querySelector(q).getBoundingClientRect(); return { y: b.y, height: b.height }; };
+    return { rects: ['[data-outbox-send]', '[data-outbox-stop]', '[data-outbox-hide]'].map(r), h: e.getBoundingClientRect().height, spans: Array.from(e.querySelectorAll('.hob-row > span')).map((x) => x.getBoundingClientRect().bottom) };
+  });
   for (const r of rects) expect(r.height).toBeGreaterThanOrEqual(44);
   for (const r of rects) expect(Math.abs(r.y - rects[0].y)).toBeLessThanOrEqual(2);
-  const h = await bar.evaluate((e) => e.getBoundingClientRect().height);
   expect(h).toBeLessThan(124);
-  const spans = await bar.locator('.hob-row > span').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
   for (const s of spans) expect(s).toBeLessThanOrEqual(rects[0].y + 1);
 });

@@ -1856,10 +1856,6 @@ function build(){
   /* size colours: the owner's rule rows (size_colour.small etc.), never fixed in code */
   CD.sizeColour={}; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ var m=/^size_colour\.(\w+)$/.exec(r.rule_key||'');
    if(m && /^([a-z]+|#[0-9a-f]{3,6})$/i.test(r.value||'')) CD.sizeColour[m[1].toLowerCase()]=r.value; });
-  /* size from the latest weight (mock-up 7 Nov 2026): cut-offs are the owner's size_from_kg.* rows with a source. Size is
-     ALWAYS worked out from the latest weight, never kept (owner 12 Nov); no weight or no cut-off rows: no size. Card frame,
-     lists, filters and the room check read d.sizeWord. Colours: size_colour.* rows, else small orange, medium green, large
-     blue. Words: size_label.* rows (never fixed in code, 17 Nov), else Small, Medium, Large as in SOP Care Rounds. */
   ['small','medium','large'].forEach(function(k,i){ if(!CD.sizeColour[k]) CD.sizeColour[k]=['var(--ljr-3)','var(--ljr-5)','var(--ljr-6)'][i]; });
   CD.sizeLabel=BLDCapacity.sizeLabels(T['BLD-breeding_rule.csv']||[],todayISO());   /* shared with the print cards (staff/lib/capacity.js) */
   CD.sizeCut=BLDCapacity.sizeCutoffs(T['BLD-breeding_rule.csv']||[],_day);
@@ -8595,10 +8591,6 @@ function donePhotoHub(key,res){
  var card=[].slice.call(document.querySelectorAll('[data-jcal]')).filter(function(x){return x.getAttribute('data-jcal')===key;})[0];
  hubDonePhoto(card,key,ids,todayISO(),'check_log',key);
 }
-/* JOB EVIDENCE PHOTOS (owner 4 Dec 2026): from the job's check_type row in force, evidence optional or required. Done shows
-   "+ Photo" (many, each removable); required: Done waits for one. Each photo is held in the photo outbox at once (pqRun
-   skips it), keyed id|day, so a refresh brings today's back (evBack). Done releases them: file_add, then a link per saved
-   row, role evidence; a kept save: they wait for its request id; a save not kept leaves them held. Remove drops one. */
 var EV_PICK={};
 function evType(key,day){ var rows=T['BLD-check_type.csv']||[], d=day||todayISO();
  if(window.BLDCheckRules&&BLDCheckRules.typeInForce) return BLDCheckRules.typeInForce(rows,key,d);
