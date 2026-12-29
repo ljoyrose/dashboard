@@ -52,7 +52,7 @@ async function installBrowser(context, page) {
   const n = days();
   if (!n) return;
   await context.addInitScript(browserSource(n));
-  if (page && page.url() === 'about:blank') await page.goto('about:blank');
+  if (page && page.url() === 'about:blank') await page.evaluate(browserSource(n));
 }
 
 installNode();
