@@ -3774,5 +3774,9 @@
  {
   "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
   "ref": 1708
+ },
+ {
+  "title": "the later tables landing while a photo reading is open leave its numbers and Save in place @regression",
+  "ref": 1724
  }
 ]

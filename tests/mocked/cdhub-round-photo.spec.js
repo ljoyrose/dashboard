@@ -98,7 +98,7 @@ async function offCentrePicture(cx, cy, frac) {
   return bmp(g, PW, PH);
 }
 test.describe('CD Hub Round: read and keep a photo', () => {
-  test('the later tables landing while a photo reading is open leave its numbers and Save in place', async ({ page, guard }) => {
+  test('the later tables landing while a photo reading is open leave its numbers and Save in place @regression', async ({ page, guard }) => {
     const sent = await open(page, guard, [RULE]);
     await page.evaluate(() => go('round', false));
     const btn = page.locator('.rphoto[data-slot="am"]').first();
