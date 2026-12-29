@@ -3818,5 +3818,9 @@
  {
   "title": "the later tables landing while a photo reading is open leave its numbers and Save in place @regression",
   "ref": 1724
+ },
+ {
+  "title": "a record-type file: a row with no date is shown as a problem and never sent; the dated row beside it is saved @regression",
+  "ref": 1
  }
 ]

@@ -811,3 +811,14 @@ test('Import a file holding two sections (two heading rows): nothing is checked 
   await expect(page.locator('[data-imp-go]')).toHaveCount(0);
   expect(bodies).toEqual([]);
 });
+
+test('a record-type file: a row with no date is shown as a problem and never sent; the dated row beside it is saved @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { occupancy: true });
+  await choose(page, 'stays.csv', 'subject,subject_id,area,area_id,classification_note,moved_in,moved_out\nDog A,,,area-2,,,\nDog B,,,area-1,,2026-12-01,\n');
+  await expect(page.locator('[data-imp-counts]')).toContainText('1 ready');
+  await expect(page.locator('[data-imp-bad]')).toHaveText('Row 2: needed: moved_in');
+  await page.locator('[data-imp-go]').click();
+  await expect(page.locator('[data-imp-run-msg]')).toContainText('Saved 1, not saved 0.');
+  expect(sent(bodies).filter((x) => x.table === 'occupancy').map((x) => x.fields.moved_in)).toEqual(['2026-12-01']);
+});
