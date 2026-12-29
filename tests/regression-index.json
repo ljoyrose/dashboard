@@ -3692,6 +3692,46 @@
   "ref": 1694
  },
  {
+  "title": "${width}px: the save card line stays one line from the first save to the tenth, so the page under it never moves @regression",
+  "ref": 1
+ },
+ {
+  "title": "Compliance add ${c.k}: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "dog card diet, ${start}: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "dog card medicines: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "Arrange Main: Save and everything above it stay put while saving and once refused @regression",
+  "ref": 1
+ },
+ {
+  "title": "Round temperature row: a save moves nothing above or beside the boxes, on the ${where} @regression",
+  "ref": 1
+ },
+ {
+  "title": "Settings job setting: Save and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "staff Temps: Save and everything above it stay put while saving and once ${name} @regression",
+  "ref": 1
+ },
+ {
+  "title": "Temperature photos: Approve and everything above it stay put once ${outcome} @regression",
+  "ref": 1
+ },
+ {
+  "title": "Round dog row: ${which === 'data-here' ? 'Present' : 'Away'} moves nothing above or beside it, at ${width}px @regression",
+  "ref": 1
+ },
+ {
   "title": "Empty saves one open room.empty row from the From day, and the room then shows In use @regression",
   "ref": 1692
  },
@@ -3718,6 +3758,10 @@
  {
   "title": "a dose paired to its staff job by a copy_of link prints once, as a text-paired and an unpaired dose do @regression",
   "ref": 1706
+ },
+ {
+  "title": "${width}px: a long Food line on the dog card stays one line and a tap shows all of it @regression",
+  "ref": 1707
  },
  {
   "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
