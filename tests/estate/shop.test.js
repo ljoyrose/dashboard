@@ -1,4 +1,3 @@
-// Shop and funnel logic (Stages 7 and 8). Run: node --test tests/estate/shop.test.js
 // Every row and page here is invented. Today is pinned so expiry days never drift.
 const test = require('node:test');
 const assert = require('node:assert/strict');

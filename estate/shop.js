@@ -1,4 +1,3 @@
-// Web Estate Hub: shop and funnel logic (Stages 7 and 8). Pure: no network, no Drive, no DOM.
 // Tag words follow core.js: a word and a count, never an id. Missing shop facts say "not reported", never "ok" or 0.
 // Every example in the tests is invented; no estate row ever lives in this repo.
 (function (root, factory) {
@@ -14,7 +13,6 @@
   var MC_LINKED = /^linked \((?:per [^(),]+, )?not machine-checked\)$/i;
   var PLATFORM_APPS = ['Google & YouTube app', 'Facebook & Instagram app', 'Shopify web pixels', 'ClickFunnels'];
 
-  // ---- Stage 7: tags ----
   // readTags() result -> words only. loaded_by names the platform app that injects the tags, or '' when none seen.
   function tagSummary(tags, checked) {
     var t = tags || {};
@@ -46,7 +44,6 @@
     return out;
   }
 
-  // ---- Stage 8: shop card ----
   function word(v) {
     if (blank(v)) return NOT_REPORTED;
     if (Array.isArray(v)) return v.length ? v.join(', ') : NOT_REPORTED;
@@ -69,7 +66,6 @@
     };
   }
 
-  // ---- Stage 8: ClickFunnels funnels, read-only ----
   function workspaceOf(r) {
     var m = /workspace:\s*([^;|,\n]+)/i.exec(String(r.access_note || ''));
     if (m && m[1].trim()) return m[1].trim();
