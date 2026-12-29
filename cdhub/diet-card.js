@@ -13,9 +13,6 @@ function dietMeals(d){ var cur=dietNow(d); if(cur&&+cur.meals>0) return +cur.mea
 function dietHint(d,meals){ var D=window.BLDDiet, w=d.weights&&d.weights.length?d.weights[d.weights.length-1]:null; if(!D||!w) return '';
  var s=D.suggest(T['BLD-breeding_rule.csv']||[],todayLondon(),w.kg,meals); if(!s) return '';
  return 'Suggested '+s.mealLow+'–'+s.mealHigh+'g a meal ('+s.dayLow+'–'+s.dayHigh+'g a day: '+s.band.low+'–'+s.band.high+'g per kg, '+w.kg+' kg on '+dmyShort(w.on)+')'; }
-/* SWITCH (OV13, 4 Dec 2026: no dead-end button). The Save/Remove form shows only while the save script's status
-   (?status=1) says TABLE_ON_diet is on. Off, unknown or not reachable: Amend shows the Food line read-only, no button.
-   While the status is being asked, the slot waits and is filled in when the answer lands. */
 function dietSaveOn(){ return switchOn('TABLE_ON_diet')===true&&!sinkTableOff('diet'); }
 var dietAsking=null;   /* one ask at a time; once answered, an unknown status counts as off (no loop) */
 function dietForm(d){
