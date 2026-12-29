@@ -6605,10 +6605,11 @@ function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'', 
 function sinkPump(L){ if(L.pumping) return; L.pumping=true;
  /* wait until this turn's saves are queued; then one list goes */
  Promise.resolve().then(function(){ return sinkDrain(L); }); }
+function sinkFixes(b){ return !!(b.fields&&b.fields.corrects_id)&&/^(check_log|area_reading|finding)$/.test(b.table); }
 async function sinkDrain(L){ try { while(L.q.length){
   if(L===SINK_LANES.bulk){ while(sinkTodayBusy()) await new Promise(function(r){ setTimeout(r,300); }); }   /* today's saves first */
   var first=L.q[0], group=[first];
-  if(!sinkNoMany&&first.body.action==='add'){ for(var i=1;i<L.q.length&&group.length<SINK_MANY_MAX;i++){ var q=L.q[i]; if(q.body.action!=='add'||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
+  if(!sinkNoMany&&first.body.action==='add'&&!sinkFixes(first.body)){ for(var i=1;i<L.q.length&&group.length<SINK_MANY_MAX;i++){ var q=L.q[i]; if(q.body.action!=='add'||sinkFixes(q.body)||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
   L.q.splice(0,group.length);
   L.sending=group.map(function(q){ return q.body.request_id; }); sinkTell();
   if(group.length===1){ var j1; try{ j1=await sinkFetchBusy(first.body,first.url,0); }catch(e){ j1={ok:false,code:'NETWORK'}; } first.res(j1); continue; }
