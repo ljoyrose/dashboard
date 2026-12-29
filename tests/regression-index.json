@@ -3774,5 +3774,13 @@
  {
   "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
   "ref": 1708
+ },
+ {
+  "title": "a Drive file link inside the hub page opens the viewer over the page @regression",
+  "ref": 1575
+ },
+ {
+  "title": "modified clicks, links outside the page, links without a new tab, and a second quick click leave the link alone or keep one viewer @regression",
+  "ref": 1575
  }
 ]
