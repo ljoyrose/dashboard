@@ -7,7 +7,7 @@
 const { test, expect } = require('../support/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 const { HUBS, go } = require('../support/hubs');
-const { withGrowth, isTabIcon } = require('../support/budgets');
+const { withGrowth, ownLoad } = require('../support/budgets');
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 // Body bytes of the page's own files on first load, measured 30 Oct 2026 (JOB 35.2 audit). Allowed: +10%.
@@ -58,11 +58,9 @@ for (const p of PAGES) {
     test(`${p.key} ${width}px: no new accessibility problems, load within 10%`, async ({ page, guard }) => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width, height: width > 400 ? 900 : 844 });
-      const sizes = [];
-      page.on('requestfinished', (r) => { if (new URL(r.url()).hostname === '127.0.0.1' && !isTabIcon(r)) sizes.push(r.sizes().then((s) => s.responseBodySize).catch(() => 0)); });
+      const size = ownLoad(page);
       await p.hub.open(page, guard);
-      await page.waitForLoadState('load');
-      const bytes = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
+      const bytes = await size();
       expect(bytes, `${p.key} loads ${bytes} bytes of its own files; budget ${BYTES[p.key]} + 10%`).toBeLessThanOrEqual(Math.round(BYTES[p.key] * 1.1));
       const worse = [];
       for (const v of p.hub.views) {
@@ -76,3 +74,13 @@ for (const p of PAGES) {
     });
   }
 }
+
+test('cdhub: files that load after the page has opened never change its page size', async ({ page, guard }) => {
+  const size = ownLoad(page);
+  await HUBS.cdhub.open(page, guard);
+  const first = await size();
+  await page.waitForFunction(() => LAZY.pr.ready(), null, { timeout: 15000 });
+  await page.waitForLoadState('networkidle');
+  expect(first).toBeGreaterThan(0);
+  expect(await size()).toBe(first);
+});
