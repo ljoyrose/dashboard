@@ -449,7 +449,7 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .movepick .movehead{margin:0}
 @media screen{.movepick .movehead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}}   /* the words and Open card as boxes that wrap: a 44px link inline sat over the words on a phone (2 Dec 2026) */
 .movepick .mopt{min-height:44px;text-align:left;border:1px solid var(--press);border-radius:12px;background:var(--card);padding:0 10px;font:inherit;cursor:pointer}
-.drow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}.herebtns{display:inline-flex;gap:4px;margin-left:4px}
+.drow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}.herebtns{display:inline-flex;flex-wrap:wrap;max-width:100%;gap:4px;margin-left:4px}
 .herebtns button{min-height:36px}
 #main .herebtns button[aria-pressed="true"],.herebtns [aria-expanded=true]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;font-weight:600}   /* the house selected look (follows the Look setting): no colour fill */
 .herebtns button[aria-pressed="true"]::before{content:"\2713\00a0"}
@@ -761,6 +761,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .dcs-form label{font-size:var(--fs-small);color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:1}
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
 .diet-form>[data-diet-msg]{min-height:1lh}
+@media screen{.dc [data-k="diet"]>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.dc [data-k="diet"]>span:focus{white-space:normal}}
 @media print{.dc [data-k="diet-room"]{display:none!important}}
 #sinkcard [data-tap-ms]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcs-form button{border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
@@ -1089,7 +1090,7 @@ function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords
  var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], req=CD.req||[], subjects=CD.dogs||[];
  var dogs=subjects.filter(function(d){ return BLDDue.onSite(d, occ, st, day, T['BLD-breeding_rule.csv']||[]); });
  var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false,empty:!!(BLDOccupancy.emptyOn&&BLDOccupancy.emptyOn(a.id,day,req,occ,T['BLD-breeding_rule.csv']||[])),emptyTo:BLDOccupancy.emptyEnded?BLDOccupancy.emptyEnded(a.id,day,req,occ):''}; });
- return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,req:req,fields:T['BLD-check_field.csv']||[],litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
+ return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,req:req,fields:T['BLD-check_field.csv']||[],litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[],links:T['BLD-links.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
 /* Compliance folds (foldable sections). State lasts while the page is open. */
 var COMP={shut:{},tab:'need',want:'',asAt:'',doneNote:null,addOpen:''};   /* asAt: the "What was true on" date; blank = today. doneNote: the line after a Jobs tick */
 /* a fold the person has not opened or closed: open only on the Needs you tab (COMP_NEED_OPEN), closed everywhere else */
@@ -2427,7 +2428,7 @@ var CHECKNAME={'time zone':'Time zone','room temps':'Room temperatures','litter 
 function capFirst(s){ s=String(s||''); return s.charAt(0).toUpperCase()+s.slice(1); }
 function dmyShort(iso){ return BLDDates.long(iso||''); }
 var DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''};   /* the open calendar: one dog, one job, a month or a year */
-function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],records:{dispense:T['BLD-dispense.csv']||[]},today:todayISO(),esc:esc,dmy:ukDate}; }   /* doses count for the parasites and medicine jobs (3 Dec 2026) */
+function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],records:{dispense:T['BLD-dispense.csv']||[],links:T['BLD-links.csv']||[]},today:todayISO(),esc:esc,dmy:ukDate}; }
 var DJ={open:{}};   /* dog id -> {group name: open?}: a person's taps, kept while the page is open */
 /* "forget the folds" (the house fold memory, DashKit.fold, the storage event on dash-fold): the groups go back to their
    default (open when late or due) and an open calendar shuts, like every other fold on the hub */
@@ -8231,7 +8232,7 @@ function dayMinus(iso,n){ var d=new Date(iso+'T12:00:00Z'); d.setUTCDate(d.getUT
 function regDog(sid){ var d=(CD._byId||{})[sid]; if(d) return {name:d.name,chip:d.chip};
  var a=(T['BLD-subject-Archive.csv']||[]).filter(function(r){ return r.id===sid; })[0]; return a&&a.name?{name:a.name,chip:''}:null; }
 function medsSel(R){
- var ms=R?R.counts(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO())):null, now=todayISO().slice(0,7);
+ var ms=R?R.counts(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO(),T['BLD-links.csv']||[])):null, now=todayISO().slice(0,7);
  var keys=Object.keys(ms||{}).sort(), y=Number(now.slice(0,4)), m=Number(now.slice(5)), list=[], k=now, first=keys[0]&&keys[0]<now?keys[0]:now;
  while(list.length<600){ list.push(k); if(k<=first) break; m-=1; if(m<1){ m=12; y-=1; } k=y+'-'+(m<10?'0':'')+m; }
  var years=[]; list.forEach(function(k){ var yy=k.slice(0,4); if(years.indexOf(yy)<0) years.push(yy); });
@@ -8283,7 +8284,7 @@ function medsNamed(){ var t=todayISO(), best=null;
  return best?String(best.value||'').trim():''; }
 function medsMake(R){ var period=(document.getElementById('medsPeriod')||{}).value||'month';
  var kennel=kennelNow(), printed=dmy(todayISO())+' '+clockNow(), named=medsNamed();
- var rows=R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO());
+ var rows=R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO(),T['BLD-links.csv']||[]);
  if(period==='year'){ var y=(document.getElementById('medsYear')||{}).value||todayISO().slice(0,4), sheets=[], mi, flat=[];
   for(mi=1;mi<=12;mi++){ var ym=y+'-'+(mi<10?'0':'')+mi; if(ym+'-01'>todayISO()) continue;
    sheets.push({month:ym,lines:R.build(rows,{month:ym,dog:regDog,named:named})}); }
@@ -8895,7 +8896,7 @@ function ypCtx(R){
   itemName:function(id){ var it=byId(items,id); return it&&it.name?it.name:''; },
   itemPhoto:function(id){ var m=BLDPhotos.mainOrLatest(recPhotos('items',id)); return m?dogPhotoId(m.drive_file_id):''; },
   litterName:function(id){ var l=null; litters.forEach(function(x){ if(x.id===id) l=x; }); return l&&typeof litName==='function'?'Litter '+litName(l):''; },
-  meds:R?function(ym){ var lines=R.build(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO()),{month:ym,dog:regDog,named:medsNamed()});
+  meds:R?function(ym){ var lines=R.build(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO(),T['BLD-links.csv']||[]),{month:ym,dog:regDog,named:medsNamed()});
    return {columns:R.COLUMNS,lines:lines,cell:function(l,k){ return R.paperCell(l,k); }}; }:null };
 }
 /* The yearly print's own address. YP.sub is held decoded ("sop-Microchip Audit"): it is encoded again, or a name with a space

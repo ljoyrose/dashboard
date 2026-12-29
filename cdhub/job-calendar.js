@@ -132,21 +132,21 @@
   /* Doses count for the jobs kept in BLD-dispense (3 Dec 2026: a wormer given on the dog card ticks the parasites job): each live
      dose (Due.ownRows: not replaced, removed, not given or a copy of a job record) is one record of that job for its dog, on the
      day given. v.records.dispense (or v.dispense) holds the rows; none = the job records only, as before. Cached per rows. */
-  var OWN = { src: null, n: -1, types: null, logs: null, ln: -1, out: null };
+  var OWN = { src: null, n: -1, types: null, logs: null, ln: -1, links: null, kn: -1, out: null };
   function withDoses(v) {
-    var logs = v.logs || [], disp = (v.records && v.records.dispense) || v.dispense || [];
+    var logs = v.logs || [], disp = (v.records && v.records.dispense) || v.dispense || [], links = (v.records && v.records.links) || v.links || [];
     if (!disp.length || !Due.ownRows) return logs;
-    if (OWN.src === disp && OWN.n === disp.length && OWN.types === v.types && OWN.logs === logs && OWN.ln === logs.length) return OWN.out;
+    if (OWN.src === disp && OWN.n === disp.length && OWN.types === v.types && OWN.logs === logs && OWN.ln === logs.length && OWN.links === links && OWN.kn === links.length) return OWN.out;
     var extra = [], seen = {};
     (v.types || []).forEach(function (t) {
       var table = t && Due.ownKey(t); if ((table !== 'dispense' && table !== 'parasites') || seen[t.type_key]) return; seen[t.type_key] = 1;
-      Due.ownRows({ dispense: disp }, table).forEach(function (r) {
+      Due.ownRows({ dispense: disp, links: links }, table).forEach(function (r) {
         var d = String(r.given_on || '').slice(0, 10); if (!r.subject_id || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
         extra.push({ id: 'dose:' + (r.id || ''), check_type_id: t.id, subject_id: r.subject_id, outcome: 'ok', happened_at: d + 'T12:00:00Z',
           taken_by: r.given_by || '', note: [r.product, r.dose_volume].filter(Boolean).join(' '), how_recorded: 'dose' });
       });
     });
-    OWN = { src: disp, n: disp.length, types: v.types, logs: logs, ln: logs.length, out: extra.length ? logs.concat(extra) : logs };
+    OWN = { src: disp, n: disp.length, types: v.types, logs: logs, ln: logs.length, links: links, kn: links.length, out: extra.length ? logs.concat(extra) : logs };
     return OWN.out;
   }
   function days(v, key) {

@@ -140,7 +140,7 @@
       var dueOpts = { rules: rules, settings: settings, areas: (d && d.raw && d.raw.area) || null };
       if (v[10] && v[10].ok) dueOpts.records = { weight: v[10].rows || [] };
       /* doses: a dose given counts for the medicine job, a wormer, flea or tick dose for the parasites job (BLDDue.ownRows) */
-      if (doseRows.ok) { dueOpts.records = dueOpts.records || {}; dueOpts.records.dispense = doseRows.rows || []; }
+      if (doseRows.ok) { dueOpts.records = dueOpts.records || {}; dueOpts.records.dispense = doseRows.rows || []; if (links) dueOpts.records.links = links; }
       var today0 = c.today();
       function rule(key, typeKey, day) {
         function pick(k) {
