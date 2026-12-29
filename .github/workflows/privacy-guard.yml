@@ -49,6 +49,7 @@ jobs:
         run: |
           printf '%s\n' "$PRIVACY_DENYLIST" | while IFS= read -r t; do
             t="$(printf '%s' "$t" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            t="${t#=fixture }"
             if [ -n "$t" ]; then echo "::add-mask::$t"; fi
           done
 
