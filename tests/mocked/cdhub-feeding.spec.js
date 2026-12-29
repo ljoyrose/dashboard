@@ -3,7 +3,7 @@ const { csv, put } = require('../support/dog-photo-world');
 
 const DIET_HEAD = 'id,tenant_id,subject_id,food,grams,meals,note,effective_from,corrects_id,change_reason,end_reason,set_by,set_at';
 
-async function open(page, guard, diets) {
+async function open(page, guard, diets, change) {
   const w = guard.world;
   await page.clock.setFixedTime(new Date('2026-12-03T09:30:00Z'));
   put(w, 'BLD-area.csv', csv('id,tenant_id,code,grouping,group_sort,area_value,area_unit_id,m2_confirmed,m2_note,use,source',
@@ -19,6 +19,7 @@ async function open(page, guard, diets) {
     'd1,t,sub-f1,Food One,120,2,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z',
     'd2,t,sub-f2,food one,100,3,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z',
     'd4,t,sub-f4,Food Two,200,2,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z']));
+  if (change) change(w);
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.state === 'ok' && LOAD.later === 'ok' && !READING);
 }
@@ -62,6 +63,30 @@ test('Feeding: a blank amount says not recorded and is left out of the totals; a
   await expect(room('ar-1').locator('.fd-b')).toHaveText('Food One \u00b7 not recorded');
   await expect(room('ar-1').locator('[data-fd-total]')).toHaveText('1 not recorded');
   await expect(page.locator('[data-fd-food="Food One"] [data-fd-total]')).toHaveText('240g a day \u00b7 1.7 kg a week \u00b7 1 not recorded');
+});
+
+test('Feeding: every animal in an area or on site is listed, a pup or an adult with no class included; one off site or gone is not', async ({ page, guard }) => {
+  await open(page, guard, undefined, (w) => {
+    put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', [
+      'sub-f1,t,Dog A,Female,2021-01-01,Pet,neutered', 'sub-p1,t,Pup A,Female,2026-09-03,Pup,entire', 'sub-p2,t,Pup B,Male,2026-09-03,Pup,entire',
+      'sub-a1,t,Dog E,Male,2021-01-01,Pet,neutered', 'sub-g1,t,Dog F,Male,2021-01-01,Pet,neutered', 'sub-g2,t,Pup C,Male,2026-09-03,Pup,entire']));
+    put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['sub-f1', 'sub-p1', 'sub-p2', 'sub-a1', 'sub-g1', 'sub-g2']
+      .map((id, i) => 's' + i + ',t,' + id + ',' + (id === 'sub-g2' ? 'Collected' : 'Active'))));
+    put(w, 'BLD-occupancy.csv', csv('id,tenant_id,subject_id,area_id,off_site_kind,moved_in,moved_out,classification,classification_note', [
+      'o1,t,sub-f1,ar-2,,2025-01-01,,SLA,', 'o2,t,sub-p1,ar-1,,2026-09-03,,,', 'o3,t,sub-a1,ar-1,,2025-01-01,,,',
+      'o4,t,sub-g1,,owned_by_family,2025-01-01,,SLA,', 'o5,t,sub-g2,ar-1,,2026-09-03,,,']));
+    put(w, 'BLD-diet.csv', csv(DIET_HEAD, ['d1,t,sub-p1,Food One,50,4,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z']));
+  });
+  await page.evaluate(() => go('feeding'));
+  const room = (id) => page.locator('[data-fd-room="' + id + '"]');
+  await expect(room('ar-1').locator('.fd-a')).toHaveText(['Dog E', 'Pup A']);
+  await expect(room('ar-1').locator('.fd-b')).toHaveText(['No diet', 'Food One \u00b7 50g \u00d7 4 = 200g a day']);
+  await expect(room('ar-2').locator('.fd-a')).toHaveText(['Dog A']);
+  await expect(room('').locator('.fd-a')).toHaveText(['Pup B']);
+  await expect(page.locator('[data-fd-food="Food One"] .fd-a')).toHaveText(['Pup A']);
+  await expect(page.locator('#main .help')).toContainText('3 with no diet.');
+  const missed = await page.evaluate(() => counts().here.filter((d) => !document.querySelector('[data-fd="room"] a[href="#/dogs/' + d.id + '"]')).map((d) => d.id));
+  expect(missed).toEqual([]);
 });
 
 test('Feeding: a failed re-read of the diets never shows the old rows as current; Try again reads them', async ({ page, guard }) => {

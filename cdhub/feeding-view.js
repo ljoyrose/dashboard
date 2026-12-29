@@ -20,12 +20,12 @@ var CDFeeding = (function () {
     CD._roundDate = todayISO();
     try { rooms = walkList().map(function (c) { return { id: c.area.id, code: c.cabin }; }); } finally { CD._roundDate = keep; }
     var occ = T['BLD-occupancy.csv'] || [], t = todayISO();
-    var dogs = hereNow().filter(function (d) {
+    rooms.forEach(function (r) { inCabin(r.id, t).forEach(function (id) { here[id] = here[id] || r.id; }); });
+    var dogs = CD.dogs.filter(function (d) {
+      if (here[d.id]) return true;
       var r = BLDOccupancy.latestRow(occ, d.id), mo = r ? String(r.moved_out || '').slice(0, 10) : '';
-      return !d.off && !(mo && mo < t);
-    }).map(function (d) { return { id: d.id, name: shownDogName(d) || d.id, room: '' }; });
-    dogs.forEach(function (d) { here[d.id] = d; });
-    rooms.forEach(function (r) { inCabin(r.id, todayISO()).forEach(function (id) { if (here[id] && !here[id].room) here[id].room = r.id; }); });
+      return onPrem(d) && !/^(CL|DE)$/.test(statusOf(d).code) && !(mo && mo < t);
+    }).map(function (d) { return { id: d.id, name: shownDogName(d) || d.id, room: here[d.id] || '' }; });
     return BLDFeedSheet.build({ rooms: rooms, dogs: dogs, dietOf: function (id) { return BLDDiet.current(DIET.rows || [], id, day); } });
   }
   function page() {
