@@ -2,6 +2,7 @@
 // buttons share one line; the chip's words wrap inside it and every tap stays 44px. Invented dogs only (tests/fixtures/bld).
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 
 test('The round on a phone: a dog chip and present / not here share one line, 44px taps @regression @live', async ({ page, guard }) => {
   await page.setViewportSize({ width: 412, height: 900 });
@@ -11,6 +12,7 @@ test('The round on a phone: a dog chip and present / not here share one line, 44
   await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
   const row = page.locator('#main .drow').filter({ has: page.locator('[data-dog-open="sub-test-dog-1"]') }).first();
   const here = row.locator('button[data-here]');
+  await unfold(here);
   await expect(here).toBeVisible();
   // all four measured in one step, so a redraw can never land between them
   const [c, h, n, m] = await row.evaluate((r) => ['.dchip', 'button[data-here]', 'button[data-nothere]', '.herebtns button[data-dmenu]'].map((q) => { const b = r.querySelector(q).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }));
