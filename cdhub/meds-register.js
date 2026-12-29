@@ -94,18 +94,16 @@
    * which record it corrects, and the original stays. Nothing is filled in that the record does not hold.
    */
   function fromChecks(logs, types, today) {
-    var med = {}, unit = {}, parasite = {};
+    var med = {}, unit = {};
     (types || []).forEach(function (t) {
       if (!MedRows.isMedCheck || !MedRows.isMedCheck(t)) return;
       med[str(t.id)] = 1; unit[str(t.id)] = str(t.amount_unit);
-      if (str(t.type_key).toLowerCase() !== 'medicine') parasite[str(t.id)] = 1;
     });
     var mine = (logs || []).filter(function (r) { return med[str(r.check_type_id)]; }), byId = {}, later = {};
     mine.forEach(function (r) { byId[str(r.id)] = r; if (str(r.outcome) === 'note' && str(r.note_for_id)) (later[str(r.note_for_id)] = later[str(r.note_for_id)] || []).push(r); });
     return mine.filter(function (r) {
       if (str(r.outcome) === 'note' && str(r.note_for_id)) return false;
       if (/needed$/.test(str(r.outcome))) return false;   // not needed (and its Undo) is no dose given (1.5.89)
-      if (parasite[str(r.check_type_id)] && (str(r.outcome) === 'not_done' || str(r.outcome) === 'part_done')) return false;
       if (MedRows.procedureDrug && MedRows.procedureDrug(r.item, r.note)) return false;
       if (MedRows.doseEnded && MedRows.doseEnded(r, today)) return false;
       return true;
@@ -119,7 +117,7 @@
       if (mine.some(function (c) { return str(c.corrects_id) === str(r.id); })) notes.push('Corrected by a later record.');
       return { id: str(r.id), subject_id: str(r.subject_id), given_at: str(r.happened_at) || str(r.taken_at), product: str(r.item),
         dose_volume: amt && u && amt.indexOf(u) < 0 ? amt + ' ' + u : amt, taken_by: str(r.taken_by), given_by: str(r.given_by) || str(r.taken_by), note: notes.join(' '),
-        time_given: str(r.time_given), to_date: str(r.to_date), end_reason: str(r.end_reason), _from: 'job',
+        time_given: str(r.time_given), to_date: str(r.to_date), end_reason: str(r.end_reason), _from: 'job', _off: MedRows.doseOf(r) === 'not', _part: MedRows.doseOf(r) === 'part', _word: MedRows.doseOf(r) === 'not' ? '' : MedRows.doseWord(r),
         how_recorded: str(r.how_recorded) };
     });
   }
@@ -128,7 +126,7 @@
   function monthWords(ym) { var m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? MON[Number(m[2]) - 1] + ' ' + m[1] : ''; }
 
   /** Lines per month ('YYYY-MM' -> n), by the same date build() files a row under: the month picker's number is the list's. */
-  function counts(rows) { var n = {}; (rows || []).forEach(function (r) { var d = when(r).date.slice(0, 7); if (d) n[d] = (n[d] || 0) + 1; }); return n; }
+  function counts(rows) { var n = {}; (rows || []).forEach(function (r) { if (r._replaced || r._off) return; var d = when(r).date.slice(0, 7); if (d) n[d] = (n[d] || 0) + 1; }); return n; }
 
   /** The months that have a record, newest first, as 'YYYY-MM'. */
   function months(rows) {
@@ -151,7 +149,7 @@
       if (!w.date || w.date.slice(0, 7) !== ym) return;
       var sid = str(r.subject_id), d = sid ? dogOf(sid) : null;
       var line = {
-        id: str(r.id), sort: w.date + ' ' + (w.time || '99:99'),
+        id: str(r.id), replaced: str(r._replaced), off: !!r._off, word: str(r._word), sort: w.date + ' ' + (w.time || '99:99'),
         date: w.date, time: str(r.time_given).toLowerCase() === 'false' ? '' : w.time, noTime: str(r.time_given).toLowerCase() === 'false',
         source: SOURCE[str(r._from)] || SOURCE.dispense,   // _from, not the sheet's own source column (where a row came from)
         dog: d && str(d.name) ? str(d.name) : '', offList: !!sid && !d,
@@ -198,6 +196,7 @@
     if (key === 'time' && line.noTime) return '';
     if (key === 'time' && line.time && !iso && !raw) return ampm(line.time);   // the CSV keeps 24-hour
     var v = line[key] || '';
+    if (key === 'dose' && line.word && !iso) v = [v, line.word].filter(Boolean).join(', ');
     if (v) return Plain.plain(v);
     return REQUIRED[key] ? NR : '';
   }
@@ -238,6 +237,7 @@
 
   /* One month is one A4 landscape sheet, shrunk to fit (the temperature history rule). A year is one sheet per month. */
   function sheetHtml(head, lines, ym) {
+    lines = printed(lines);
     if (!lines || !lines.length) return '';
     var cols = COLUMNS.filter(function (c) { return c[0] !== 'note'; });
     var title = 'Medicines register · ' + monthWords(ym || head.month);
@@ -285,7 +285,7 @@
   /** A whole year: one A4 sheet per month that has a record. A year with none is one line. */
   function toYearHtml(head, sheets) {
     var title = 'Medicines register · ' + str(head.year);
-    var kept = (sheets || []).filter(function (s) { return s && s.lines && s.lines.length; });
+    var kept = (sheets || []).filter(function (s) { return s && printed(s.lines).length; });
     var body = kept.length ? kept.map(function (s) { return sheetHtml(head, s.lines, s.month); }).join('')
       : sheetHtml(head, [], str(head.year));
     return '<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -310,6 +310,7 @@
     });
     return m;
   }
+  function printed(lines) { return (lines || []).filter(function (l) { return !l.replaced && !l.off; }); }
   function combine(dispense, logs, types, today, links) {
     var copied = {}, seen = {}, out = [], paired = copyLinks(links);
     (dispense || []).forEach(function (r) { (paired[str(r.id)] || ids(r.note + ' ' + r.source)).forEach(function (i) { copied[i.toLowerCase()] = 1; }); });
@@ -329,12 +330,16 @@
         given_by: str(root.given_by) || str(r.given_by), _amended: str(r.change_reason) || 'details corrected'
       });
     });
-    (dispense || []).concat(fromChecks(logs, types, today).filter(function (j) { return !copied[String(j.id).toLowerCase()]; })).forEach(function (r) {
+    var jobs = fromChecks(logs, types, today), on = {}, old = [];
+    jobs.forEach(function (j) { if (when(j).date) on['#' + str(j.id)] = 1; });
+    var isOld = MedRows.carriedBy(logs, function (c) { return !!on['#' + str(c.id)] || !!copied[str(c.id).toLowerCase()]; });
+    jobs = jobs.filter(function (j) { return !copied[String(j.id).toLowerCase()]; }).filter(function (j) { j._replaced = isOld(j.id); if (!j._replaced && !j._off) return true; old.push(j); return false; });
+    (dispense || []).concat(jobs).forEach(function (r) {
       if (skip(r)) return;   // replaced by an Amend or Remove, or a course dose not given (1 Dec 2026)
       if (MedRows.doseEnded && MedRows.doseEnded(r, today)) return;
       if (MedRows.procedureDrug && MedRows.procedureDrug(r.product || r.item, r.note)) return;
       var day = str(r.given_at || r.given_on).slice(0, 10);
-      var k = MedRows.doseKey ? MedRows.doseKey(r.subject_id, day, r.product || r.item, r.planned_at) : '';
+      var k = MedRows.doseKey && !r._part ? MedRows.doseKey(r.subject_id, day, r.product || r.item, r.planned_at) : '';
       if (k && seen[k]) return;
       if (k) seen[k] = 1;
       /* a course dose also stands for that day's plain record of the same medicine, so a staff job of the same dose is not
@@ -342,6 +347,7 @@
       if (str(r.planned_at) && MedRows.doseKey) seen[MedRows.doseKey(r.subject_id, day, r.product || r.item)] = 1;
       out.push(r);
     });
+    out = out.concat(old);
     out.sort(function (a, b) {
       var da = str(a.given_at || a.given_on), db = str(b.given_at || b.given_on);
       return da < db ? 1 : da > db ? -1 : (str(a.id) < str(b.id) ? -1 : 1);
@@ -349,6 +355,6 @@
     return out;
   }
 
-  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, paperCell: function (l, k) { return cell(l, k, false, true); }, gaps: gaps,
+  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, printed: printed, clean: clean, build: build, cell: cell, paperCell: function (l, k) { return cell(l, k, false, true); }, gaps: gaps,
     toCsv: toCsv, toHtml: toHtml, toYearHtml: toYearHtml, fileName: fileName, monthWords: monthWords };
 }));
