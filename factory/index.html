@@ -1244,7 +1244,7 @@
     KILLS.forEach(function (k) { if (!idea.a[k[0]]) idea.a[k[0]] = 'no'; });
     var er = function (k) { return formErr[k] ? '<div class="ferr">' + esc(formErr[k]) + '</div>' : ''; };
     var part = function (p) {
-      var opts = p[3].slice(); if (!p[1]) opts.push('? not yet known');
+      var opts = p[3].map(function (o) { return typeof o === 'function' ? o() : o; }); if (!p[1]) opts.push('? not yet known');
       return '<div class="fq" id="q-' + p[0] + '"><p class="qt"><span class="code">' + p[0] + '</span>' + esc(p[2]) + info(p[4]) + (p[1] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + chipsFor(p[0], opts) + er(p[0]) + '</div>';
     };
     var at = function (c) { return PARTS.map(function (p) { return p[0]; }).indexOf(c); }, money = PARTS.slice(at('PRICE'));

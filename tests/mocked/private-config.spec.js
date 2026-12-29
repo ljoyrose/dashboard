@@ -215,7 +215,8 @@ test.describe('Private settings file in use (dryRun switched off)', () => {
     const n = countLoads(page);
     await page.goto('./');
     const before = await settings(page);
-    await signIn(page);
+    await page.locator('#signInBtn').click();
+    await expect.poll(() => reads(guard.world, 'cfg-1') || lookups(guard.world)).toBeGreaterThan(0);
     await page.keyboard.press('Shift'); // someone is using the page while the file is still being read
     const st = await settled(page, 'in-use');
     expect(st.pendingReload).toBe(true);

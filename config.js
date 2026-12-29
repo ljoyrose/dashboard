@@ -516,7 +516,7 @@
   function ready() {
     var loader = root.DashConfigLoader;
     if (email() || !loader) return Promise.resolve();
-    return loader.refresh(true).then(function (s) {
+    return loader.refresh(loader.status().state !== 'in-use').then(function (s) {
       if (email()) return;
       if (s.state === 'ambiguous') throw new Error('Two DASH_CONFIG.json files. One must go.');
       if (s.state === 'slow' || s.state === 'unreadable') throw new Error('Google is busy. Wait a minute, then try again.');
