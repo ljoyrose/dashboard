@@ -13,9 +13,9 @@
   'use strict';
   var CSS = '.outbox{position:fixed;z-index:30;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));'
     + 'bottom:calc(var(--outbox-above,0px) + env(safe-area-inset-bottom,0px) + 8px);max-width:520px;margin:0 auto;max-height:40vh;overflow-y:auto;box-sizing:border-box;'
-    + 'padding:10px 12px;border-radius:12px;border:2px solid var(--ljr-3);background:var(--card);box-shadow:var(--house-shadow);display:grid;gap:8px}'
+    + 'padding:6px 10px;border-radius:12px;border:2px solid var(--ljr-3);background:var(--card);box-shadow:var(--house-shadow);display:grid;gap:4px}'
     + '@media print{.outbox{display:none!important}}'
-    + '.outbox[hidden]{display:none}.outbox p{margin:0}.outbox .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.outbox button{min-height:44px}';
+    + '.outbox[hidden]{display:none}.outbox p{margin:0}.outbox .row{display:flex;gap:4px 8px;flex-wrap:wrap;align-items:center}.outbox .row>p{flex:1 0 100%}.outbox button{min-height:44px}';
 
   function el(doc, tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(doc, text, quiet, fn) { var b = el(doc, 'button', quiet ? 'btn quiet' : 'btn', text); b.type = 'button'; b.onclick = fn; return b; }
