@@ -87,7 +87,7 @@ test('no match never looks like an all-clear', async ({ page }) => {
   const none = page.locator('[data-no-match]');
   await expect(none).toContainText('No match for "<b>zz</b>"');
   await expect(none).toContainText('Filters on: Company: Sample Co');
-  await expect(none).toContainText('Not an all-clear');
+  await expect(none).toContainText("items are hidden. This doesn't mean all is well.");
   await expect(page.locator('.tiles')).toHaveCount(0);
   await expect(page.locator('#view')).not.toContainText('Nothing needs you');
   await expect(page.locator('[data-action="csv"]')).toBeDisabled();
@@ -130,7 +130,7 @@ test('Shops and Access have the search too', async ({ page }) => {
   await open(page, 'shops');
   await expect(found(page)).toHaveText('1 of 1');
   await box(page).fill('zzz');
-  await expect(page.locator('[data-no-match]')).toContainText('Not an all-clear: 1 hidden here.');
+  await expect(page.locator('[data-no-match]')).toContainText("1 item is hidden. This doesn't mean all is well.");
   await page.evaluate(() => { location.hash = '#/access?q=item20'; });
   await expect(page.locator('[data-access]')).toHaveCount(1);
   await expect(found(page)).toHaveText('1 of 18');
@@ -168,3 +168,47 @@ test('on a phone the found rows come before the tiles, with no sideways scroll',
   await box(page).fill('');
   await expect(page.locator('.tiles')).toBeVisible();
 });
+
+test('on a phone the dropdowns fold behind one button, and a filter in use shows while it is closed', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await open(page, 'all');
+  const button = page.locator('[data-house-filter="wfilters"]');
+  const company = page.locator('[data-filter="company"]');
+  await expect(button).toHaveText('Filter');
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await expect(company).toBeHidden();
+  await expect(page.locator('[data-filters-on]')).toHaveCount(0);
+  await button.click();
+  await expect(company).toBeVisible();
+  await company.selectOption('Second Ltd');
+  await expect(found(page)).toHaveText('2 of 18');
+  await expect(company).toBeVisible();
+  await expect(button.locator('.cnt')).toHaveText('1');
+  await button.click();
+  await expect(company).toBeHidden();
+  const on = page.locator('[data-filters-on]');
+  await expect(on).toBeVisible();
+  await expect(on).toContainText('Filters on: Company: Second Ltd');
+  await page.setViewportSize({ width: 580, height: 780 });
+  await expect(company).toBeHidden();
+  await expect(on).toBeVisible();
+  await on.locator('button').click();
+  await expect(found(page)).toHaveText('18 of 18');
+  await expect(on).toHaveCount(0);
+});
+
+test('on a desktop the dropdowns stay open with no Filter button', async ({ page }) => {
+  await open(page, 'all?company=Second%20Ltd');
+  await expect(page.locator('[data-house-filter="wfilters"]')).toBeHidden();
+  await expect(page.locator('[data-filter="company"]')).toBeVisible();
+  await expect(page.locator('[data-filters-on]')).toBeHidden();
+});
+
+for (const view of ['look', 'shops', 'access', 'mail']) {
+  test('on a phone the first found row is on screen: ' + view, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await open(page, view);
+    await box(page).fill({ look: 'item21', shops: 'shop', access: 'item20', mail: 'host z' }[view]);
+    await expect(page.locator({ look: '.prop[data-alert]', shops: '[data-shop]', access: '[data-access]', mail: '[data-mail-domain]' }[view]).first()).toBeInViewport();
+  });
+}
