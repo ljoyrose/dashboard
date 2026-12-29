@@ -120,3 +120,14 @@ test('yearly print and month numbers: the medicines pages and counts follow the 
   assert.deepEqual(R.counts(rows), { '2026-02': 2 });
   assert.equal((Y.toCsv(ch, c).match(/Pretend Tablet/g) || []).length, 4);
 });
+
+test('medicines register: a part dose neither hides a full dose of the same day nor is hidden by one', () => {
+  const part = (id) => job(id, '2026-02-03', { outcome: 'part_done' }), full = (id) => job(id, '2026-02-03');
+  for (const flip of [(x) => x, (x) => x.slice().reverse()]) {
+    const both = (rows, doses) => cells(lines(flip(rows), doses)).sort();
+    assert.deepEqual(both([part('a'), full('b')]), ['3 Feb 2026: 1', '3 Feb 2026: 1, part done']);
+    assert.deepEqual(both([full('a'), part('b')]), ['3 Feb 2026: 1', '3 Feb 2026: 1, part done']);
+    assert.deepEqual(both([part('a')], [dose('d1', '2026-02-03')]), ['3 Feb 2026: 1', '3 Feb 2026: 1, part done']);
+    assert.deepEqual(both([part('a'), part('b')]), ['3 Feb 2026: 1, part done', '3 Feb 2026: 1, part done']);
+  }
+});

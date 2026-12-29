@@ -117,7 +117,7 @@
       if (mine.some(function (c) { return str(c.corrects_id) === str(r.id); })) notes.push('Corrected by a later record.');
       return { id: str(r.id), subject_id: str(r.subject_id), given_at: str(r.happened_at) || str(r.taken_at), product: str(r.item),
         dose_volume: amt && u && amt.indexOf(u) < 0 ? amt + ' ' + u : amt, taken_by: str(r.taken_by), given_by: str(r.given_by) || str(r.taken_by), note: notes.join(' '),
-        time_given: str(r.time_given), to_date: str(r.to_date), end_reason: str(r.end_reason), _from: 'job', _off: MedRows.doseOf(r) === 'not', _word: MedRows.doseOf(r) === 'not' ? '' : MedRows.doseWord(r),
+        time_given: str(r.time_given), to_date: str(r.to_date), end_reason: str(r.end_reason), _from: 'job', _off: MedRows.doseOf(r) === 'not', _part: MedRows.doseOf(r) === 'part', _word: MedRows.doseOf(r) === 'not' ? '' : MedRows.doseWord(r),
         how_recorded: str(r.how_recorded) };
     });
   }
@@ -334,7 +334,7 @@
       if (MedRows.doseEnded && MedRows.doseEnded(r, today)) return;
       if (MedRows.procedureDrug && MedRows.procedureDrug(r.product || r.item, r.note)) return;
       var day = str(r.given_at || r.given_on).slice(0, 10);
-      var k = MedRows.doseKey ? MedRows.doseKey(r.subject_id, day, r.product || r.item, r.planned_at) : '';
+      var k = MedRows.doseKey && !r._part ? MedRows.doseKey(r.subject_id, day, r.product || r.item, r.planned_at) : '';
       if (k && seen[k]) return;
       if (k) seen[k] = 1;
       /* a course dose also stands for that day's plain record of the same medicine, so a staff job of the same dose is not
