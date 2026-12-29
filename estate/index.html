@@ -488,7 +488,7 @@
       var d = E.expiresIn(r, now), addr = E.normaliseTarget(label), site = /^https?:\/\//.test(label) && addr.ok ? addr.url : '';
       var row = '#/look?key=' + encodeURIComponent(r.key);
       out.push({ kind: k === 0 || (k === 1 && d != null && d <= 7) ? 'late' : k === 1 && d === 0 ? 'today' : 'wait', sort: d,
-        why: k === 0 ? 'down' : k === 1 && d != null && d < 0 ? 'expired' : mailToFix(r).length ? 'failed' : '',   // broken: the black count
+        why: k === 0 ? 'down' : k === 1 && d != null && d < 0 ? 'expired' : mailToFix(r).length ? 'failed' : '',
         text: label.replace(/^https?:\/\//, '') + (k === 0 ? ': down' : k === 1 ? ': expires ' + (d < 0 ? (-d) + ' days ago' : d === 0 ? 'today' : 'in ' + d + ' days') : k === 2 ? ': blocked' : ': email checks'),
         sub: k === 3 || (k < 3 && mailToFix(r).length) ? mailToFix(r).join(', ') : [r.company, r.brand].filter(Boolean).join(' · '),
         href: row, act: k === 0 || k === 2 ? 'Check site' : k === 1 ? 'Renew' : 'Fix email', actHref: (k === 0 || k === 2) && site ? site : row, actExt: !!((k === 0 || k === 2) && site) });
