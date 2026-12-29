@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const gisStub = require('./gis-stub');
 const { buildWorld } = require('./world');
+const dateShift = require('./date-shift');
 
 // Outside addresses the pages use for looks only. Answered with empty files so they never hit the internet.
 // Looks only (fonts and the Factory page's icon font): answered empty, never a data call.
@@ -35,6 +36,7 @@ const test = base.test.extend({
       const liveLoads = []; // LIVE_FEATURES only: the live site's files this test loaded
       const live = LIVE_PREFIX && base.test.info().project.name === 'live-features' ? LIVE_PREFIX : '';
 
+      await dateShift.installBrowser(context, page);
       await context.addInitScript(
         ({ mode, today }) => { window.__GIS_MODE = mode; window.__MONEY_TODAY = today; },
         { mode: gisMode, today: moneyToday }
