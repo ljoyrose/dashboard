@@ -548,6 +548,7 @@ test('a save refused as a repeat says so once, in plain words', async ({ page })
 });
 
 test('Part done needs a note, saves as part_done and shows on the card, not as done', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   await page.locator('[data-group="Grooming"]').click();
