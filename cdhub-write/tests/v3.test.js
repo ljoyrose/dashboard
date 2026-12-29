@@ -279,7 +279,7 @@ test('the staff list shows names, roles, ids and state only: never a code, a has
   assert.equal(out.ok, true);
   const list = Array.from(out.result.staff);
   assert.equal(list.length, 2);
-  assert.deepEqual(list.map((s) => s.who).sort(), ['Olive Owner', 'Sam Staff']);
+  assert.deepEqual(list.map((s) => s.who).sort(), ['Ola Owner', 'Sam Staff']);
   const text = JSON.stringify(out), salt = env.props.CODE_SALT;
   [env.codes.staff, env.codes.owner, env.ctx.hashCode_(env.codes.staff, salt), salt].forEach((x) => assert.equal(text.includes(x), false));
   list.forEach((s) => assert.match(s.id, /^sc-[a-z0-9]{6}$/));
