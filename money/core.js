@@ -451,7 +451,8 @@
     opts = opts || {};
     var rd = new Reader(getToken), today = todayISO();
     var res = { readAt: Date.now(), today: today, data: {}, meta: {}, ents: [], files: {}, money: [], problems: [] };
-    return rd.about().then(function (a) {
+    return Promise.all([rd.about(), root.DashOwner ? root.DashOwner.ready() : null]).then(function (got) {
+      var a = got[0];
       res.email = a.user && a.user.emailAddress || '';
       res.gate = CFG.owner && res.email.toLowerCase() === String(CFG.owner).toLowerCase() ? 'ok' : 'denied';
       if (res.gate !== 'ok') return res;

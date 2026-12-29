@@ -74,7 +74,7 @@ test.describe('Money Hub: sign-in (mocked) and the the owner gate', () => {
 
   test.describe('a browser with no owner address kept yet', () => {
     test.use({ ownerStore: false });
-    test('the settings file gives the owner address after sign-in; the page reloads once and opens the hub', async ({ page, guard }) => {
+    test('the settings file gives the owner address after sign-in and the hub opens with no reload', async ({ page, guard }) => {
       guard.world.file('cfg-owner', 'DASH_CONFIG.json', JSON.stringify({ money: { owner: OWNER.EMAIL } }), { parents: [], driveId: null, mimeType: 'application/json' });
       let loads = 0;
       page.on('load', () => { loads++; });
@@ -82,10 +82,10 @@ test.describe('Money Hub: sign-in (mocked) and the the owner gate', () => {
       expect(await page.evaluate(() => window.DASH_CONFIG.money.owner)).toBe('');
       await expect(page.locator('#signInBtn')).toBeEnabled();
       await page.locator('#signInBtn').click();
-      await expect.poll(() => loads).toBe(2);
       await expect(page.locator('#readStamp')).toContainText(/^Read \d/);
       await expect(page.locator('#hereTitle')).toHaveText('Now');
       expect(await page.evaluate(() => window.DASH_CONFIG.money.owner)).toBe(OWNER.EMAIL);
+      expect(loads).toBe(1);
       await expect(page.locator('#view')).not.toContainText('Owner only');
     });
     test('with no settings file the gate stays shut and names no one', async ({ page }) => {

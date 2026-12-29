@@ -435,6 +435,16 @@
     root.location.reload();
   }
 
+  function fillOwner(values) {
+    var email = values.money && values.money.owner;
+    if (!email || !isObj(CFG.money) || CFG.money.owner) return;
+    CFG.money.owner = email;
+    var now = JSON.parse(JSON.stringify(startedWith || {}));
+    now.money = Object.assign({}, now.money, { owner: email });
+    startedWith = now;
+    runningOn = effective(now);
+  }
+
   /** Looks for the private settings file now. One look per page load, and not again within 15 minutes of values being
    *  kept (force true looks anyway). Resolves with status(). Never rejects. */
   function refresh(force) {
@@ -470,6 +480,7 @@
         var values = keep(p);
         writeCache(Date.now(), values);
         st.state = 'in-use';
+        fillOwner(values);
         settle(values);
       });
     }).catch(function () {
@@ -502,5 +513,14 @@
   function email() { return String(((root.DASH_CONFIG || {}).money || {}).owner || '').trim(); }
   function key() { return email().split('@')[0].toLowerCase(); }
   function name() { var k = key(); return k.charAt(0).toUpperCase() + k.slice(1); }
-  root.DashOwner = { email: email, key: key, name: name };
+  function ready() {
+    var loader = root.DashConfigLoader;
+    if (email() || !loader) return Promise.resolve();
+    return loader.refresh(true).then(function (s) {
+      if (email()) return;
+      if (s.state === 'ambiguous') throw new Error('Two DASH_CONFIG.json files. One must go.');
+      if (s.state === 'slow' || s.state === 'unreadable') throw new Error('Google is busy. Wait a minute, then try again.');
+    });
+  }
+  root.DashOwner = { email: email, key: key, name: name, ready: ready };
 })(typeof window !== 'undefined' ? window : this);

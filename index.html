@@ -28,7 +28,7 @@
 (function (root) {
   'use strict';
   var FILES = 'https://www.googleapis.com/drive/v3/files';
-  var OWN = root.DashOwner ? root.DashOwner.key() : '';
+  var ownerReady = function () { return root.DashOwner ? root.DashOwner.ready() : Promise.resolve(); };
   var SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   var DAY = 864e5;
 
@@ -190,7 +190,8 @@
   function apps(io, cfg) {
     var FC = cfg.factory || {};
     if (!FC.logsFolderId) return Promise.resolve(none());
-    return readJson(io, FC.logsFolderId, 'af-state.json').then(function (S) {
+    return Promise.all([readJson(io, FC.logsFolderId, 'af-state.json'), ownerReady()]).then(function (got) {
+      var S = got[0], OWN = root.DashOwner ? root.DashOwner.key() : '';
       var L = S.lists || {}, test = function (t) { return /^(TEST-|ZZ_DELETE_)/i.test(t.name || ''); };
       var isOpen = function (t) { return !/^(done|closed|complete|cancelled|retired|killed|decided|verified|proved live|to decide done)$/i.test(t.status); };
       var tags = function (t) { return t.tags || []; };
@@ -755,7 +756,6 @@ html.dash-locked header .btn:hover {background:var(--hov)}
 
   // ---- Settings (none of these are secrets). Ids and addresses live in config.js. ----
   var CFG = window.DASH_CONFIG, KIT = window.DashKit;
-  var OWNC = window.DashOwner ? window.DashOwner.name() : '';
   var CLIENT_ID = CFG.clientId;
   var SCOPE = CFG.scopes.read;
   // Full Drive scope: asked for only when the Bin actions are used (incremental consent).
@@ -1450,7 +1450,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     var head = (rows[0] || []).map(function (h) { return String(h).trim(); });
     var col = function (r, name) { var i = head.indexOf(name); return i < 0 ? '' : String(r[i] == null ? '' : r[i]).trim(); };
     if (head.indexOf('project_status') < 0) throw new Error('The hub Sheet has no project_status column');
-    var out = { stuck: 0, waiting: 0, running: 0, open: 0 };
+    var out = { stuck: 0, waiting: 0, running: 0, open: 0 }, OWNC = window.DashOwner ? window.DashOwner.name() : '';
     rows.slice(1).forEach(function (r) {
       if (col(r, 'status_u45') !== 'LIVE' || col(r, 'kind') === 'reserved' || !/^\d+$/.test(col(r, 'number'))) return;
       var st = col(r, 'project_status'), owner = col(r, 'owner_tag');
@@ -1494,7 +1494,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
       run('cf', getFolder(CF_FOLDER_ID).then(function (root) {
         return walkTree(CF_FOLDER_ID, root.name || 'Cf overskill').then(function (t) { t.folder = root; return t; });
       })),
-      PH_URL && PH_SHEET ? run('ph', loadPh()) : Promise.resolve(),
+      PH_URL && PH_SHEET ? run('ph', (window.DashOwner ? window.DashOwner.ready() : Promise.resolve()).then(loadPh)) : Promise.resolve(),
       window.MoneyCore ? run('money', window.MoneyCore.loadAll(function () { return accessToken; })) : Promise.resolve(),
       window.HubRead ? run('hubs', window.HubRead.load({ get: apiGet, text: apiText, need: needScripts }, CFG)) : Promise.resolve()
     ]).then(function () {
