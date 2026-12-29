@@ -2425,20 +2425,8 @@ var CHECKNAME={'time zone':'Time zone','room temps':'Room temperatures','litter 
  'placed in an area':'Placed in a cabin','joins':'Links between records','dates':'Date formats','rule changes':'Rule history','saving off':'Saving'};
 function capFirst(s){ s=String(s||''); return s.charAt(0).toUpperCase()+s.slice(1); }
 function dmyShort(iso){ return BLDDates.long(iso||''); }
-/* DAILY RECORDS ON THE DOG CARD (the owner 1 Dec 2026: "If a dog is 6 years old there will be 365 x 6 Present lines, and the
-   same for health checks. Need a better idea."). One line per daily job: today, the last 30 days, the last miss (orange).
-   A concern counts as done; a not here day is not a miss, shown apart; a dog note is not a daily job (2 Dec 2026).
-   A tap opens that dog's month calendar for the job (BLDJobCal: the Compliance look, < > months, a year jump, each day
-   with its record). Not here / concern / not done are listed under Recent notes, last 5. Counted once from the loaded rows. */
 var DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''};   /* the open calendar: one dog, one job, a month or a year */
 function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],records:{dispense:T['BLD-dispense.csv']||[]},today:todayISO(),esc:esc,dmy:ukDate}; }   /* doses count for the parasites and medicine jobs (3 Dec 2026) */
-/* THE DOG CARD'S JOBS, GROUPED (the owner approved the design 2 Dec 2026, artifact "Dog Card Jobs"): one section with a
-   Grouped / One by one switch. Grouped is the default: "Every day" groups with a 14-day strip per job (done, concern, not
-   here, missed), its latest concern, and Year view / Month; then "Repeating jobs" grouped by check_type.group, each group
-   folded to one line that always shows anything late or due, open by itself when it has one. As-needed jobs (blank
-   every_days) show their last date, never "not yet today". One by one lists every job: needs doing, up to date, as needed.
-   The switch is kept on this device for the person signed in (a staff code or the owner), never on the shared sheets.
-   Done saves the same check_log add as Compliance (ddueDone). Drawing is BLDDogJobs (dog-jobs.js). */
 var DJ={open:{}};   /* dog id -> {group name: open?}: a person's taps, kept while the page is open */
 /* "forget the folds" (the house fold memory, DashKit.fold, the storage event on dash-fold): the groups go back to their
    default (open when late or due) and an open calendar shuts, like every other fold on the hub */
@@ -2636,11 +2624,6 @@ function needsToday(){
    in force for the dogs there that day). It closes when the reading carries what was done (mitigation_note), or when it was
    amended (a correction row points at it, or it is one). A room marked empty is never a breach. Room codes only. */
 var BREACH_DAYS=7;
-/* Breaches only from readings entered live (saved within 24 h), not back-filled. The 24 h run from the end of the
-   reading's own slot (AM ends 12:00, PM at midnight; a day with no slot at midnight, on the local clock as isoAt, so clock-change
-   days are right), so a reading typed next morning from a photo still counts. A row with no taken_at or no slot
-   counts: it cannot be shown to be back-filled. taken_at is the save time, so a reading delivered more than 24 h after its slot
-   ends (kept offline) counts as back-filled: a known limit. */
 function enteredLive(r){ var m=/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d))?/.exec(String(r.period_start||'')), tk=Date.parse(String(r.taken_at||''));
  if(!m||isNaN(tk)) return true;
  return tk-new Date(+m[1],m[2]-1,+m[3],m[4]!=null&&+m[4]<12?12:24).getTime()<=24*3600e3; }
@@ -4200,11 +4183,6 @@ function videoHtml(d){
   +'<button type="submit">Add video</button><p class="mut" data-video-msg role="status"></p></form>'
   +'</div></details>';
 }
-/* BFFs and frienemies: which dogs run well together, and which not. Always on the card, even with none: choose BFF or
-   frienemy first, then the dog, then one button naming it ("Add Dog A as BFF"; a pair is never both kinds), and End on
-   each. One BLD-subject_link row per pair, read both ways (owner-only saves subject_link / subject_link_end, behind
-   TABLE_ON_subject_link). The words come from the link_kind.bff / link_kind.not_with rows.
-   Choosing and saving (friends.js) load when the section opens. */
 var FRIEND_KINDS=[['bff','BFFs','Add BFF'],['not_with','Frienemies','Add frienemy']], FRIEND_OPEN={};
 function friendWord(kind,dflt){ var w=dflt; (typeof BLDLinks!=='undefined'?BLDLinks.kinds(T['BLD-breeding_rule.csv']||[],todayISO()):[]).forEach(function(k){ if(k.kind===kind&&k.label) w=k.label; }); return w; }
 function friendRows(id){ var day=todayISO();
@@ -7496,11 +7474,6 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo \u00b7 '+roundBoxName(areaId,slot),hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
   onKept:function(){ var j=pqFor(areaId,slot,th||'',date); if(!j){ host.remove(); return; } var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent=j.mem?PQ_NOT_STORED:'Photo waiting to send (kept on this device). It is sent when there is signal.'; } }});
 }
-/* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
-   photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
-   numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
-   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026).
-   Replaced 17 Dec 2026 (the owner): always kept; job.temps_keep_photo only shows the Photo button. */
 var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
