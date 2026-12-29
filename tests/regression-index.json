@@ -3772,6 +3772,18 @@
   "ref": 1707
  },
  {
+  "title": "a row added to or changed in the log shows on the next draw, on every card @regression",
+  "ref": 1
+ },
+ {
+  "title": "every animal on the Dogs page has the same due list as when its jobs are worked out alone from the whole log @regression",
+  "ref": 1
+ },
+ {
+  "title": "one draw of the Dogs page works out the job view and reads the log once, not once for each animal @regression",
+  "ref": 1
+ },
+ {
   "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
   "ref": 1708
  },
