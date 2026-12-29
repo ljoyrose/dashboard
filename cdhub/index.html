@@ -1914,7 +1914,7 @@ function isEntire(d){ return !/^(neutered|spayed)$/.test(d.neuter||'entire'); }
 function onPrem(d){
  var at=presenceOn(d.id,todayISO()).state;
  if(at==='here') return true;
- if(at!=='none'||d.off) return false;
+ if(at==='gone'||d.off||d.classification==='Collected') return false;
  return !!d.classification||/^(active|in training)$/i.test(d.state||''); }
 var STATUS=[['BI','Bitch','st-bi',null],['ST','Stud','st-st',null],
  ['TR','Training','st-tr',null],

@@ -20,8 +20,12 @@ var CDFeeding = (function () {
     CD._roundDate = todayISO();
     try { rooms = walkList().map(function (c) { return { id: c.area.id, code: c.cabin }; }); } finally { CD._roundDate = keep; }
     rooms.forEach(function (r) { inCabin(r.id, todayISO()).forEach(function (id) { here[id] = here[id] || r.id; }); });
-    var dogs = CD.dogs.filter(onPrem).map(function (d) { return { id: d.id, name: shownDogName(d) || d.id, room: here[d.id] || '' }; });
-    return BLDFeedSheet.build({ rooms: rooms, dogs: dogs, dietOf: function (id) { return BLDDiet.current(DIET.rows || [], id, day); } });
+    function away(d) { return presenceOn(d.id, todayISO()).state === 'away'; }
+    function item(d) { return { id: d.id, name: shownDogName(d) || d.id, room: here[d.id] || '' }; }
+    var dogs = CD.dogs.filter(function (d) { return onPrem(d) && !away(d); }).map(item);
+    var s = BLDFeedSheet.build({ rooms: rooms, dogs: dogs, dietOf: function (id) { return BLDDiet.current(DIET.rows || [], id, day); } });
+    s.away = CD.dogs.filter(away).map(item).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    return s;
   }
   function page() {
     var h = '<h2>Feeding</h2>';
@@ -33,7 +37,7 @@ var CDFeeding = (function () {
     if (!dietOn() || DIET.good !== window._driveFiles) {
       return h + '<p class="mut" data-fd-wait>' + (DIET.st === 'err' || (DIET.st === 'ok' && DIET.list === window._driveFiles) ? 'Food could not load. <button type="button" class="btn" style="min-height:44px" data-diet-retry>Try again</button>' : 'Food: loading\u2026') + '</p>';
     }
-    var s = sheet(), any = s.rooms.length || s.unplaced.length;
+    var s = sheet(), any = s.rooms.length || s.unplaced.length || s.away.length;
     h += css() + '<p class="sub help">Live ' + esc(dogWord(2)) + ' today.' + (s.noDiet ? ' ' + s.noDiet + ' with no diet.' : '') + '</p>';
     h += '<section class="card" data-fd="room"><h3 class="hx4">By area</h3>'
       + (any ? '' : '<p class="mut">No live ' + esc(dogWord(2)) + '.</p>')
@@ -42,6 +46,7 @@ var CDFeeding = (function () {
           + r.dogs.map(function (l) { return row(dogA(l), eats(l)); }).join('') + '</div>';
       }).join('')
       + (s.unplaced.length ? '<div class="fd-blk" data-fd-room=""><h4>No area</h4>' + s.unplaced.map(function (l) { return row(dogA(l), eats(l)); }).join('') + '</div>' : '')
+      + (s.away.length ? '<div class="fd-blk" data-fd-away><h4>Away today</h4>' + s.away.map(function (l) { return row(dogA(l), ''); }).join('') + '</div>' : '')
       + '</section>';
     h += '<section class="card" data-fd="food"><h3 class="hx4">By food</h3>'
       + (s.foods.length ? '' : '<p class="mut">No diets set.</p>')
