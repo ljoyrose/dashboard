@@ -1,5 +1,3 @@
-// Web Estate go-live guards (JOB 6.3): C3 "Last scanned" line and C4 monitor-only rows get no suggested DNS change.
-// Pretend Google; every domain is invented (example.com, example.net). The sheet answers are mocked; nothing is written.
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');

@@ -501,14 +501,11 @@
         { label: 'Expiring', value: v('expiring'), href: '#/all?show=expiring' },
         { label: 'Live', value: v('live'), href: '#/all?show=live' }] });
   }
-  // C3: when the data was last scanned, so a stale scan shows. Rows never scanned stay "Not checked" (core.js); this line only
-  // reports the newest checked_uk in the sheet (UK time, written by the engine).
   function lastScanned() {
     var newest = '';
     rows.forEach(function (r) { var c = String(r.checked_uk || '').trim(); if (/^\d{4}-\d{2}-\d{2}/.test(c) && c > newest) newest = c; });
     return '<p class="scanned" data-last-scanned="' + esc(newest) + '">' + (newest ? 'Last scanned ' + esc(newest) + ' UK' : 'Not scanned yet') + '</p>';
   }
-  // C4: a domain whose row says monitor only (separate owner) never gets a suggested mail or DNS change.
   var OW = window.EstateOwnership;
   function monitorOnly(domain) {
     return rows.some(function (r) {
