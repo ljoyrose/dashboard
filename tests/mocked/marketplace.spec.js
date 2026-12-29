@@ -37,6 +37,10 @@ async function sheets(page, rows, opts = {}) {
       writes.push({ range: /values\/([^?]+)/.exec(url)[1], body: JSON.parse(req.postData()) });
       return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     }
+    if (opts.cards && /Cards!A2:L$/.test(url)) {
+      if (opts.cardsLate) await opts.cardsLate;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ values: opts.cards }) });
+    }
     if (/!A2:L$/.test(url)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ values: rows }) });
     const n = Number(/!A(\d+)/.exec(url)[1]), row = (rows[n - 2] || []).slice();
     if (opts.moved) row[0] = 'SOMETHING-ELSE';
@@ -995,9 +999,15 @@ function lookRows() {
     ['MSG|1', 'message', 'Clothes', 'Question about: sample jumper', JSON.stringify({ platform: 'eBay', url: 'https://www.ebay.co.uk/cnt/ViewMessage' }), ago(12)],
   ];
 }
-async function lookSheets(page) {
+async function lookSheets(page, opts) {
   await page.route(/i\.ebayimg\.com/, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>' }));
-  return sheets(page, lookRows());
+  return sheets(page, lookRows(), opts);
+}
+const CARDS = [['PACK-1', 'post', 'Fish Treats', 'Sample fish treats', JSON.stringify({ courier: 'InPost' }), ago(5)]];
+async function openSettled(page, hash) {
+  await lookSheets(page, { cards: CARDS });
+  await open(page, hash);
+  await expect(page.locator('#n-do')).toHaveText('5');
 }
 // Runs in the page: every rule that can be read from computed style. Returns a list of plain-word problems.
 function auditLook() {
@@ -1114,9 +1124,18 @@ test.describe('Marketplace house look', () => {
       hov: (() => { const s = document.createElement('span'); s.style.background = 'var(--hov)'; e.parentElement.appendChild(s); const x = getComputedStyle(s).backgroundColor; s.remove(); return x; })() };
   });
   const chan = (c) => { const m = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(c); return m ? [m[1] * 255, m[2] * 255, m[3] * 255] : (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); };
-  test('hover: neutral controls get the pale grey fill and a thin grey line; nothing moves or resizes; read-only pills have no hover', async ({ page }) => {
-    await lookSheets(page);
+  test('the fish list arriving late redraws the page once, and only then is the Do count complete', async ({ page }) => {
+    let send; const late = new Promise((r) => { send = r; });
+    await lookSheets(page, { cards: CARDS, cardsLate: late });
     await open(page, '#/do');
+    await expect(page.locator('#n-do')).toHaveText('4');
+    const btn = await page.locator('#view a.btn[href*="vinted"]').first().elementHandle();
+    send();
+    await expect(page.locator('#n-do')).toHaveText('5');
+    expect(await btn.evaluate((e) => e.isConnected)).toBe(false);
+  });
+  test('hover: neutral controls get the pale grey fill and a thin grey line; nothing moves or resizes; read-only pills have no hover', async ({ page }) => {
+    await openSettled(page, '#/do');
     for (const sel of ['#view a.btn[href*="vinted"]', '#view [data-action="pack"]', '#view .chip[data-site]:not([aria-pressed="true"])']) {
       const el = page.locator(sel).first();
       const before = await el.boundingBox(), rest = await hoverLook(el);
@@ -1138,8 +1157,7 @@ test.describe('Marketplace house look', () => {
   });
 
   test('hover: meaning-coloured controls (green Yes, rose No) get the same pale grey fill, no new colour on the line, and keep their resting line', async ({ page }) => {
-    await lookSheets(page);
-    await open(page, '#/decide');
+    await openSettled(page, '#/decide');
     for (const [s, key, lean] of [['[data-ans="GO|1"][data-v="Yes"]', 'ok', 'green'], ['[data-ans="GO|1"][data-v="No"]', 'need', 'red']]) {
       const el = page.locator(s), before = await el.boundingBox(), rest = await hoverLook(el);
       await el.hover();
@@ -1156,8 +1174,7 @@ test.describe('Marketplace house look', () => {
   });
 
   test('bottom tabs are exempt: no ring or tint on hover or when selected; the colour bar widens and nothing moves', async ({ page }) => {
-    await lookSheets(page);
-    await open(page, '#/decide');
+    await openSettled(page, '#/decide');
     const tab = page.locator('#tabs a[data-nav="reply"]'), box = await tab.boundingBox();
     const w0 = await tab.locator('.bar').evaluate((e) => e.getBoundingClientRect().width), rest = await hoverLook(tab);
     await tab.hover();
