@@ -3,6 +3,7 @@
 // staff code and sends again with the code only. Invented rooms; pretend save script; pretend Google sign-in.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold, openDevice } = require('../support/fold-open');
 
 async function openNoCode(page, guard) {
   await HUBS.cdhub.open(page, guard);
@@ -22,6 +23,8 @@ async function typeReading(page) {
   await page.locator('#rdate').dispatchEvent('change');
   const min = page.locator('.tmin[data-slot="am"]').first();
   const area = await min.getAttribute('data-area');
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await unfold(min);
   await min.fill('11.3'); await min.blur();
   const max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
   await max.fill('13.2'); await max.blur();
@@ -59,6 +62,7 @@ test.describe('CD Hub: owner saves with Google sign-in', () => {
   test('Switch off here also stops saving with the Google sign-in', async ({ page, guard }) => {
     await openNoCode(page, guard);
     await page.evaluate(() => go('round'));
+    await openDevice(page);
     await page.locator('#sinkoff').click();
     expect(await page.evaluate(() => sinkOn())).toBe(false);
   });

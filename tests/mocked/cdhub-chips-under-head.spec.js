@@ -18,10 +18,14 @@ for (const width of [412, 600, 860, 1440]) {
     await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
     await page.locator('.ctabs').waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});   // its one redraw (group menu)
     await page.evaluate(() => { const a = document.getElementById('actingAs'); a.hidden = false; actingNote('Now acting as Owner. Saves are recorded as Owner.'); });
-    await expect(page.locator('#actingAs')).toBeVisible();
+    await page.getByRole('button', { name: 'This device' }).click();
+    await expect(page.locator('#devicePanel #actingAs')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#devicePanel')).toBeHidden();
+    await expect(page.locator('#actingAs')).toBeHidden();
     await expect(page.locator('.hchips')).toBeVisible();
     const top = await page.evaluate(() => { const c = document.querySelector('.hchips').getBoundingClientRect(), m = Array.from(document.querySelectorAll('#main > *')).find((e) => e.getBoundingClientRect().height > 0);
-      return { acting: document.getElementById('actingAs').getBoundingClientRect().bottom, chips: c.top, chipsEnd: c.bottom, main: m.getBoundingClientRect().top }; });
+      return { acting: Math.max(document.querySelector('header.top').getBoundingClientRect().bottom, document.getElementById('actingAs').getBoundingClientRect().bottom), chips: c.top, chipsEnd: c.bottom, main: m.getBoundingClientRect().top }; });
     expect(top.chips, 'at the top of the page the Acting as line covers none of the chips').toBeGreaterThanOrEqual(top.acting - 1);
     expect(top.main, 'and the chips cover none of the page under them').toBeGreaterThanOrEqual(top.chipsEnd - 1);
     await page.evaluate(() => window.scrollTo(0, 900));
@@ -30,6 +34,7 @@ for (const width of [412, 600, 860, 1440]) {
       const hit = a.bottom > 0 && a.top < innerHeight ? document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2) : null;
       return { y: window.scrollY, shown: !!hit, onLine: !!(hit && hit.closest('#actingAs')), sticky: getComputedStyle(c).position === 'sticky', head: Math.max(document.querySelector('header.top').getBoundingClientRect().bottom, a.bottom), chips: c.getBoundingClientRect().top }; });
     expect(r.y, 'the page scrolled').toBeGreaterThan(100);
+    expect(r.shown, 'no Acting as banner over the page').toBe(false);
     if (r.shown) expect(r.onLine, 'where the Acting as line shows, nothing is drawn over it').toBe(true);
     if (r.sticky) expect(r.chips, 'the chips start under the Acting as line').toBeGreaterThanOrEqual(r.head - 1);
   });

@@ -31,7 +31,8 @@
   function day(s, today) { s = String(s || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) && s <= today ? s : ''; }
   function ok(r) { return !!(r && r.ok && r.result && (r.result.status === 'saved' || r.result.status === 'queued')) || !!(r && r.ok === false && r.code === 'DUPLICATE'); }
   function queued(r) { return !!(r && r.ok && r.result && r.result.status === 'queued'); }
-  function saved(r) { return !!(r && r.ok && r.result && r.result.status === 'saved'); }
+  var WAITING = 'Waiting for approval.';
+  function rowId(r) { return r && r.ok && r.result ? (r.result.id || '') : false; }
   /* a refusal in plain words: the script's own field words, never a code */
   function why(r) {
     var f = r && r.fields ? Object.keys(r.fields).map(function (k) { return r.fields[k]; }).join(' ') : '';
@@ -49,8 +50,6 @@
       + '<p class="mut" data-collected-msg role="status"></p></div>';
   }
 
-  /** One dog collected on `on`: the leaving row, then the status row. opts: v (page helpers), redraw(id, words) after a
-      full save, say(words) while saving. Answers {ok, queued, msg}; a refused or kept save leaves the page as it was. */
   async function save(d, on, opts) {
     opts = opts || {}; var v = opts.v || page(), say = opts.say || function () {}, redraw = opts.redraw || v.redraw;
     say(v.savingMsg);
@@ -59,8 +58,8 @@
     var spell = word(v.T['BLD-subject_status.csv']);
     var st = await v.post('subject_status', { subject_id: d.id, state: spell, from_date: on });
     if (!ok(st)) return { ok: false, msg: 'The leaving record went; the status did not. ' + why(st) };
-    if (queued(out)) return { ok: true, queued: true, msg: 'Sent, waiting for approval. ' + v.name(d) + ' stays on the lists until it is approved.' };
-    keep(v, d.id, on, spell, saved(out) && out.result.id, saved(st) && st.result.id);
+    if (queued(out) || queued(st)) return { ok: true, queued: true, msg: WAITING };
+    keep(v, d.id, on, spell, rowId(out), rowId(st));
     var m = 'Saved: collected on ' + v.dmy(on); redraw(d.id, m); return { ok: true, msg: m };
   }
   /* the two saved rows in the page's copy, and any Not present mark for that dog that day not sent yet dropped */
@@ -82,16 +81,19 @@
       bodies.push({ table: 'subject_status', request_id: rid(d.id, on, 'status'), fields: { subject_id: d.id, state: spell, from_date: on } });
     });
     say(v.savingMsg);
-    var ans = await v.sendMany(bodies), failed = [], good = 0;
+    var ans = await v.sendMany(bodies), failed = [], good = 0, waiting = 0;
     dogs.forEach(function (d, i) {
       var o = ans[2 * i], st = ans[2 * i + 1];
       if (!ok(o) || !ok(st)) { failed.push(d); return; }
-      good++; if (!queued(o)) keep(v, d.id, on, spell, saved(o) && o.result.id, saved(st) && st.result.id);
+      good++;
+      if (queued(o) || queued(st)) { waiting++; return; }
+      keep(v, d.id, on, spell, rowId(o), rowId(st));
     });
     var m = failed.length ? 'Not saved: ' + failed.map(function (d) { return v.name(d); }).join(', ') + '. ' + why(ans.filter(function (r) { return !ok(r); })[0] || {})
-      : 'Saved: collected on ' + v.dmy(on);
-    if (good) redraw(dogs[0].id, failed.length ? '' : m);
-    return { ok: !failed.length, failed: failed, msg: m, redrawn: !!good };
+      : waiting ? WAITING : 'Saved: collected on ' + v.dmy(on);
+    var drew = good > waiting;
+    if (drew) redraw(dogs[0].id, failed.length ? '' : m);
+    return { ok: !failed.length, failed: failed, msg: m, redrawn: drew, queued: !!waiting };
   }
 
   /* On the Round: "Collected…" opens in the dog's row (one dog), "Collected (several)…" in the room card (one litter's
@@ -141,7 +143,7 @@
       if (!r.ok) {   // the ones that failed stay ticked, the rest untick
         dogs.forEach(function (d) { var c = box.querySelector('[data-collected-pup="' + CSS.escape(d.id) + '"]'); if (c) c.checked = r.failed.indexOf(d) >= 0; });
         ask(); v.showSave(msg, r.msg);
-      }
+      } else if (r.queued && !r.redrawn) v.showSave(msg, r.msg);
     });
     return box;
   }
