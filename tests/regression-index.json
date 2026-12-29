@@ -3793,6 +3793,27 @@
  },
  {
   "title": "animal card: the job stays due by its last full dose, before and after @regression",
+  "title": "medicines register: a month with 10 doses prints every one once on A4, and the heading gives the same number @regression",
+  "ref": 1
+ },
+ {
+  "title": "medicines register: a month with 31 doses prints every one once on A4, and the heading gives the same number @regression",
+  "ref": 1
+ },
+ {
+  "title": "medicines register: a month with 80 doses prints every one once on A4, and the heading gives the same number @regression",
+  "ref": 1
+ },
+ {
+  "title": "medicines register: a month with 120 doses prints every one once on A4, and the heading gives the same number @regression",
+  "ref": 1
+ },
+ {
+  "title": "medicines register: a month with 200 doses prints every one once on A4, and the heading gives the same number @regression",
+  "ref": 1
+ },
+ {
+  "title": "medicines register: a year with a busy month prints every dose of every month @regression",
   "ref": 1
  }
 ]
