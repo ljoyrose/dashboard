@@ -8261,11 +8261,11 @@ async function prTurnOn(){ var d=todayISO(), su=BLDPhotoReview.setUp(T['BLD-bree
 /* Temperature photos waiting for approval (To check), for Main, Today and Decide. The gate rules load once the later
    tables have landed (never on the first open); then the lists and counts are worked out again and only Main's Needs you
    card or Decide's list is drawn again in place, so nothing else on the page moves. */
-var PR_LOADING=0, PR_ERR=0, PR_TRY=0;
+var PR_LOADING=0, PR_ERR=0, PR_TRY=null;
 function photosWait(){ return LAZY.pr.ready()||!/^(wait|ok)$/.test(LOAD.later)?'':(PR_ERR?'err':'loading'); }
 function photosToApprove(){
- if(!LAZY.pr.ready()){ if(PR_ERR&&PR_TRY!==CD._built) PR_ERR=PR_LOADING=0;
-  if(!PR_LOADING&&LOAD.state==='ok'&&LOAD.later==='ok'){ PR_LOADING=1; PR_TRY=CD._built; var go1=function(){ setTimeout(function(){ BLDLazy.load(LAZY.pr.src).then(needsRefresh,function(){ PR_ERR=1; needsRefresh(); }); },2000); };
+ if(!LAZY.pr.ready()){ if(PR_ERR&&PR_TRY!==LOAD) PR_ERR=PR_LOADING=0;
+  if(!PR_LOADING&&LOAD.state==='ok'&&LOAD.later==='ok'){ PR_LOADING=1; PR_TRY=LOAD; var go1=function(){ setTimeout(function(){ BLDLazy.load(LAZY.pr.src).then(needsRefresh,function(){ PR_ERR=1; needsRefresh(); }); },2000); };
    if(document.readyState==='complete') go1(); else addEventListener('load',go1,{once:true}); }   /* never part of the first load */
   return 0; }
  try{ return tpCtx().items.filter(function(x){ return x.state==='unchecked'; }).length; }catch(e){ return 0; } }

@@ -362,8 +362,11 @@ test('photos to approve: when their files fail, Main and Decide say so; Try agai
 test('the temperature photo files are fetched only after the page has loaded and settled', async ({ page, guard }) => {
   await setUp(page, guard);
   await page.evaluate(() => go('map'));
+  let loadedAt = 0, fetchedAt = 0;
+  page.on('load', () => { loadedAt = Date.now(); });
+  page.on('request', (r) => { if (/\/cdhub\/photo-review\.js/.test(r.url()) && !fetchedAt) fetchedAt = Date.now(); });
   await page.reload();
   await page.waitForFunction(() => LAZY.pr.ready(), null, { timeout: 15000 });
-  const gap = await page.evaluate(() => performance.getEntriesByType('resource').find((r) => /photo-review\.js/.test(r.name)).startTime - performance.getEntriesByType('navigation')[0].loadEventEnd);
-  expect(gap).toBeGreaterThan(1500);
+  expect(loadedAt).toBeGreaterThan(0);
+  expect(fetchedAt - loadedAt).toBeGreaterThan(1500);
 });
