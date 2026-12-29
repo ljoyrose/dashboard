@@ -1723,16 +1723,18 @@ async function load(){
 }
 var CD={};
 function idx(rows,k){ var m={}; (rows||[]).forEach(function(r){ m[r[k]]=r; }); return m; }
+function statusInForce(rows,day){ var m={}; (rows||[]).forEach(function(r){ if(!(r.subject_id in m)) m[r.subject_id]=BLDPresence.statusOn(rows,r.subject_id,day)||undefined; });
+ Object.keys(m).forEach(function(k){ if(!m[k]) delete m[k]; }); return m; }
 /* a dog's room = its occupancy row with the latest moved_in (Specs.gs occupancy; same rule as BLDOccupancy.latestRow), not the last row in the file */
 function occLatest(rows){ var m={}; rows=rows||[]; rows.forEach(function(r){ if(r.subject_id in m) return;
  var cur=BLDOccupancy.latestRow(rows,r.subject_id), lab=BLDOccupancy.latestRow(rows.filter(function(x){ return x.classification; }),r.subject_id);
  /* classification is the licence label, not a location: a move row leaves it blank, so it comes from the latest row that has one */
- m[r.subject_id]=lab&&!cur.classification?Object.assign({},cur,{classification:lab.classification,classification_note:lab.classification_note}):cur; }); return m; }
+ m[r.subject_id]=lab&&!cur.classification&&!cur.off_site_kind?Object.assign({},cur,{classification:lab.classification,classification_note:lab.classification_note}):cur; }); return m; }
 /* Newest first. The same date keeps the order the rows were read in . */
 function byDateDesc(a, b){ var x=String(a.on||''), y=String(b.on||''); return x>y?-1:(x<y?1:0); }
 function build(){
   var COL=idx(T['BLD-coat_colour.csv'],'id'), PAT=idx(T['BLD-coat_pattern.csv'],'id'), PIG=idx(T['BLD-nose_pigment.csv'],'id');
-  var ST=idx(T['BLD-subject_status.csv'],'subject_id'), OCC=occLatest(T['BLD-occupancy.csv']),
+  var ST=statusInForce(T['BLD-subject_status.csv'],todayISO()), OCC=occLatest(T['BLD-occupancy.csv']),
       MC=idx(T['BLD-microchip.csv'],'subject_id');
   var W={}; (T['BLD-weight.csv']||[]).forEach(function(r){ (W[r.subject_id]=W[r.subject_id]||[]).push({id:r.id||'',on:r.performed_on,kg:parseFloat(r.weight_kg),unit:r.unit,bcs:r.body_condition_score||'',scale:r.bcs_scale||'',corrects:r.corrects_id||''}); }); /* source column stays in the sheet, not shown  */
   Object.keys(W).forEach(function(k){ var live=liveWeights(W[k]); live.sort(function(a,b){return a.on<b.on?-1:(a.on>b.on?1:0);}); W[k]=live; });
@@ -1811,7 +1813,7 @@ function build(){
     var c=COL[r.coat_colour_id], p=PAT[r.coat_pattern_id], g=PIG[r.nose_pigment_id];
     var o=OCC[r.id]||{}, s=ST[r.id]||{}, m=MC[r.id]||{};
     var lits=LITBYDAM[r.id]||[];
-    return {id:r.id,name:r.name,sex:r.sex,dob:r.dob,size:r.size_band,coat:r.coat_type,kind:r.kind,
+    return {id:r.id,name:r.name,sex:r.sex,dob:r.dob,dod:r.dod||'',size:r.size_band,coat:r.coat_type,kind:r.kind,
       neuter:r.neuter_status,state:s.state||'',classification:o.classification||'',area_id:o.area_id||'',birthLitter:r.birth_litter_id||'',
 
       where:'',off:o.off_site_kind||'',
@@ -1911,6 +1913,7 @@ function months(iso){ if(!iso||!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
  return m<0?null:m; }
 function isEntire(d){ return !/^(neutered|spayed)$/.test(d.neuter||'entire'); }
 function onPrem(d){
+ if(hubGone(d)) return false;
  if(d.classification) return d.classification!=='Collected' && !d.off;
 
  return d.kind==='Pup' && !d.off && /^(active|in training)$/i.test(d.state||''); }
@@ -2447,7 +2450,7 @@ function djViewKey(){ return 'cdhub.dogjobs.view.'+djPerson(); }
 function djView(){ try{ return localStorage.getItem(djViewKey())==='one'?'one':'grouped'; }catch(e){ return 'grouped'; } }
 function djSetView(v){ try{ if(v==='one') localStorage.setItem(djViewKey(),'one'); else localStorage.removeItem(djViewKey()); }catch(e){ /* private window: this visit only */ DJ.mem=v; } }
 function ddueAll(d){
- if(!window.BLDDue||!BLDDue.forTarget||!d||!d.id||d.off) return [];   /* off site: not this site's job */
+ if(!window.BLDDue||!BLDDue.forTarget||!d||!d.id||d.off||hubGone(d)) return [];
  var code=statusOf(d).code; if(code==='DE'||code==='CL') return [];
  var v=jobsV(), groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
  var target={subject_id:d.id,everyDog:true,dogArea:d.area_id||'',groups:groups,dob:d.dob||''}, since=BLDDue.arrivedOn?BLDDue.arrivedOn(d,v.occupancy||[]):'';
@@ -2462,7 +2465,7 @@ function dogDaysHtml(d){
  if(!m.daily.length&&!m.repeat.length&&!s.notes.length&&!msg) return '';
  var open=DDAY.dog===d.id&&DDAY.key;
  var cal=!open?'':DDAY.view==='year'?BLDJobCal.dogYearHtml(v,d.id,DDAY.key,DDAY.year||v.today.slice(0,4)):BLDJobCal.dogCalHtml(v,d.id,DDAY.key,DDAY.ym||v.today.slice(0,7),DDAY.iso);
- var body=BLDDogJobs.html(m,{esc:esc,dmy:ukDate,dog:d.id,who:shownDogName(d),off:d.off||/CL|DE/.test(statusOf(d).code),noRoom:!d.area_id,today:v.today,msg:msg&&!msg.atRow?esc(msg.label)+': '+saveHtml(msg.text):'',rowMsg:msg&&msg.atRow?{key:msg.key,html:saveHtml(msg.text)}:null,evPick:function(k,dg){ return evPickHtml(k,null,k+'|'+dg); },
+ var body=BLDDogJobs.html(m,{esc:esc,dmy:ukDate,dog:d.id,who:shownDogName(d),off:d.off||/CL|DE/.test(statusOf(d).code)||hubGone(d),noRoom:!d.area_id,today:v.today,msg:msg&&!msg.atRow?esc(msg.label)+': '+saveHtml(msg.text):'',rowMsg:msg&&msg.atRow?{key:msg.key,html:saveHtml(msg.text)}:null,evPick:function(k,dg){ return evPickHtml(k,null,k+'|'+dg); },
   state:{view:DJ.mem||djView(),open:DJ.open[d.id]||{},cal:cal,calKey:open||''},
   extra:typeof window.BLDDogJobsExtra==='function'?window.BLDDogJobsExtra:null});   /* another screen's button under a daily line (health check, 2 Dec 2026) */
  var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
@@ -2699,7 +2702,7 @@ function onSiteCard(){
 }
 /* A puppy still here: born in a litter, not collected or deceased, not off site, and (when the owner's adult-age row is
    set) under that age. */
-function pupOnSite(d){ var c=statusOf(d).code; if(!d.birthLitter||c==='CL'||c==='DE'||d.off) return false;
+function pupOnSite(d){ var c=statusOf(d).code; if(!d.birthLitter||c==='CL'||c==='DE'||d.off||hubGone(d)) return false;
  var a=adultMonths(), m=months(d.dob); return a===null||m===null||m<a; }
 /* Current litters: a litter counts while any of its young is still on site (no day count since 15 Nov 2026). */
 function currentLitters(){
@@ -3868,6 +3871,7 @@ function showTreats(id){
  if(el.scrollIntoView) el.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 var dogShown=300, unplacedShown=40, DOGFOCUS='', AREAFOCUS='', MEDDOG='', DOGQ='';   /* MEDDOG: the dog picked from the medicine table. DOGQ: a find that opens Dogs after its parts load */
+var DOGQ_ID='';
 /* one size band to its colour key (small, medium, large) */
 var SIZE_WORD={small:'Small',medium:'Medium',large:'Large'};   /* only when the owner has no size_label.* rows */
 /* the one place size is worked out: the dog's latest weight against the owner's cut-off rows. Run again after a new weight. */
@@ -5222,6 +5226,7 @@ function bindDogPhotos(){
   });
  });
 }
+function dogOnDefault(d){ var sc=statusOf(d).code; return !hubGone(d) && /^active$/i.test(d.state||'') && (sc==='BI'||sc==='ST'||sc==='PU'); }
 function drawDogs(){
  var v=function(i){var e=document.getElementById(i);return e?(e.value||''):'';};
  var q=v('q').toLowerCase(),fs=v('fs'),fn=v('fn'),fa=v('fa'),fst=v('fst'),fc=v('fc'),ft=v('ft');
@@ -5229,7 +5234,7 @@ function drawDogs(){
   if(DOGFOCUS) return d.id===DOGFOCUS;   /* opened from a room card: just this dog */
   if(MEDDOG&&d.id===MEDDOG) return true;   /* picked from the medicine table: shown even when a filter would hide it */
   var sc=statusOf(d).code;
-  if(!fst && !(/^active$/i.test(d.state||'') && (sc==='BI'||sc==='ST'||sc==='PU'))) return false; // default list: active dogs on site (breeding dogs and puppies); the Status filter shows the rest
+  if(!fst && (hubGone(d) || !(/^active$/i.test(d.state||'') && (sc==='BI'||sc==='ST'||sc==='PU')))) return false;
   if(fs==='__none'){ if(d.sex) return false; } else if(fs&&d.sex!==fs) return false;
   if(fn){ var e=isEntire(d); if(fn==='e'&&!e) return false; if(fn==='n'&&e) return false; }
   if(fa&&ageBand(months(d.dob))!==fa) return false;
@@ -5666,14 +5671,35 @@ async function accessSave(aid,mode,msgEl){
 
 /* gone on `date`: the status in force that day is Collected, Sold or Deceased (latest from_date on or before it), or died by then */
 var GONE={k:'',m:{}};
-function goneOn(sid,date){ var d=CD._byId&&CD._byId[sid]; if(d&&d.dod&&String(d.dod).slice(0,10)<=date) return true;
- var rows=T['BLD-subject_status.csv']||[], k=date+'|'+rows.length+'|'+CD._built;
- if(GONE.k!==k){ var best={}; rows.forEach(function(r){ var f=String(r.from_date||'').slice(0,10), b=best[r.subject_id]; if(f&&f<=date&&(!b||f>=b.f)) best[r.subject_id]={f:f,s:r.state}; });
-  GONE={k:k,m:best}; }
- var b=GONE.m[sid]; return !!b&&/^(collected|sold|deceased)$/i.test(String(b.s||'').trim()); }
+var PRES_WAIT='cdhub.presence.waiting', PRES_WAIT_DAYS=30, PRES_TABLES={occupancy:1,occupancy_out:1,subject_status:1};
+function presSame(a,b){ return a.subject_id===b.subject_id&&String(a.moved_in||a.from_date||'').slice(0,10)===String(b.moved_in||b.from_date||'').slice(0,10)
+ &&String(a.off_site_kind||'')===String(b.off_site_kind||'')&&String(a.state||'')===String(b.state||''); }
+function presWait(table,fields){ if(actingState()!=='owner') return; var a=hubList(PRES_WAIT).filter(function(x){ return !(x.table===table&&presSame(x.fields||{},fields)); });
+ a.push({table:table,fields:fields,at:new Date().toISOString()}); try{ localStorage.setItem(PRES_WAIT,JSON.stringify(a)); }catch(e){} CD._presK=''; }
+function presPending(){
+ var now=Date.now(), keep=[], out=[];
+ hubList(PRES_WAIT).forEach(function(x){ if(!x||!x.fields||!PRES_TABLES[x.table]) return;
+  var k=x.table==='subject_status'?'BLD-subject_status.csv':'BLD-occupancy.csv';
+  if(now-Date.parse(x.at)>PRES_WAIT_DAYS*86400000||(T[k]||[]).some(function(r){ return presSame(r,x.fields); })) return;
+  keep.push(x); out.push(x); });
+ if(keep.length!==hubList(PRES_WAIT).length){ try{ if(keep.length) localStorage.setItem(PRES_WAIT,JSON.stringify(keep)); else localStorage.removeItem(PRES_WAIT); }catch(e){} }
+ hubList(HUB_BOX).forEach(function(x){ var b=x&&x.body; if(!(b&&PRES_TABLES[b.table]&&b.fields&&(!b.action||b.action==='add'))) return;
+  var f=Object.assign({},b.fields), on=String(x.at||'').slice(0,10);
+  if(b.table==='subject_status'){ if(!f.from_date) f.from_date=on; } else if(!f.moved_in) f.moved_in=on;
+  out.push({table:b.table,fields:f}); });
+ return out; }
+function presTables(){ return BLDPresence.overlay({subject:T['BLD-subject.csv']||[],subject_status:T['BLD-subject_status.csv']||[],occupancy:T['BLD-occupancy.csv']||[],requirement:T['BLD-requirement.csv']||[]},presPending()); }
+function presenceOn(sid,date){ date=date||todayISO();
+ var k=(T['BLD-subject_status.csv']||[]).length+'|'+(T['BLD-occupancy.csv']||[]).length+'|'+(T['BLD-subject.csv']||[]).length+'|'+CD._built+'|'+(localStorage.getItem(PRES_WAIT)||'').length+'|'+(localStorage.getItem(HUB_BOX)||'').length;
+ if(CD._presK!==k){ CD._presK=k; CD._pres={}; CD._presT=presTables(); }
+ var key=sid+'|'+date; if(!(key in CD._pres)) CD._pres[key]=BLDPresence.subjectOn(CD._presT,sid,date);
+ return CD._pres[key]; }
+function goneOn(sid,date){ return presenceOn(sid,date).state==='gone'; }
+function hubGone(d,date){ return !!d&&goneOn(d.id,date); }
 function inCabin(aid,date){
  date=date||todayISO();
  var occ=T['BLD-occupancy.csv']||[];
+ if(window.BLDPresence){ presenceOn('',date); occ=CD._presT.occupancy; }
  if(window.BLDOccupancy&&BLDOccupancy.inArea) return BLDOccupancy.inArea(occ,aid,date).filter(function(sid){ return !goneOn(sid,date); });
  return (CD.dogs||[]).filter(function(d){
   if(d.off) return false;
@@ -6114,7 +6140,7 @@ function roundPickOptions(dogs,sel,placed,aid){
  function opt(d){ var busy=adding.indexOf(d.id)>=0&&sel.indexOf(d.id)<0;
    return '<option value="'+esc(d.id)+'"'+(sel.indexOf(d.id)>=0||busy?' disabled':'')+'>'+esc(shownDogName(d)||d.id)
    +(d.colour?' \u00b7 '+esc(colourLabel(d)):'')+(sel.indexOf(d.id)>=0?' \u00b7 here':busy?' \u00b7 adding\u2026':(placed[d.id]&&placed[d.id]!==aid?' \u00b7 in '+esc(code[placed[d.id]]||placed[d.id]):''))+'</option>'; }
- var pups=CD.dogs.filter(function(d){ var c=statusOf(d).code; return d.birthLitter&&c!=='CL'&&c!=='DE'&&!d.off&&months(d.dob)!==null&&months(d.dob)<6; });
+ var pups=CD.dogs.filter(function(d){ var c=statusOf(d).code; return d.birthLitter&&c!=='CL'&&c!=='DE'&&!d.off&&!hubGone(d)&&months(d.dob)!==null&&months(d.dob)<6; });
  var adults=dogs.filter(function(d){ return pups.indexOf(d)<0; }), by={};
  pups.forEach(function(d){ (by[d.birthLitter]=by[d.birthLitter]||[]).push(d); });
  var h=adults.map(opt).join('');
@@ -6125,7 +6151,7 @@ function roundPickOptions(dogs,sel,placed,aid){
  return h; }
 function hereNow(){ return CD.dogs.filter(function(d){
   var c=statusOf(d).code;
-  if(c==='CL'||c==='DE') return false;
+  if(c==='CL'||c==='DE'||hubGone(d)) return false;
   return /^SLA\b/i.test(d.classification||'');
  }).sort(function(a,b){ return (a.name||'')<(b.name||'')?-1:1; }); }
 
@@ -7725,8 +7751,8 @@ async function roomEmptySave(areaId,slot,msgEl,th){
 /* a whole litter (and its dam) into one cabin: one move row each, through the same save as one dog */
 async function roundAddLitter(areaId,litterId,msgEl){
  var l=(CD.litters||[]).filter(function(x){ return x.id===litterId; })[0]||{}, here=inCabin(areaId,CD._roundDate||todayISO());
- var ids=CD.dogs.filter(function(d){ return d.birthLitter===litterId&&months(d.dob)!==null&&months(d.dob)<6&&!d.off; }).map(function(d){ return d.id; });
- if(l.dam_subject_id) ids.unshift(l.dam_subject_id);
+ var ids=CD.dogs.filter(function(d){ return d.birthLitter===litterId&&months(d.dob)!==null&&months(d.dob)<6&&!d.off&&!hubGone(d); }).map(function(d){ return d.id; });
+ if(l.dam_subject_id&&!goneOn(l.dam_subject_id,todayISO())) ids.unshift(l.dam_subject_id);
  ids=ids.filter(function(id){ return here.indexOf(id)<0; });
  if(!ids.length){ tSay(msgEl,'They are all here already.'); return; }
  var ok=0, bad='';
@@ -9201,7 +9227,7 @@ function chipCounts(){
  var nd=needsToday();
  return {today:nd.length,work:(CD.work||[]).filter(function(r){return r.status==='BLOCKED'&&CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).length,
   decide:nd.filter(function(x){return x.kind==='record';}).length,
-  dogs:(CD.dogs||[]).filter(function(d){return !d.off;}).length,areas:(CD.areas||[]).length,litters:(CD.litters||[]).length,
+  dogs:(CD.dogs||[]).filter(function(d){return !d.off&&!hubGone(d);}).length,areas:(CD.areas||[]).length,litters:(CD.litters||[]).filter(function(l){ return (CD.dogs||[]).some(function(d){ return d.birthLitter===l.id&&!d.off&&!hubGone(d); }); }).length,
   sops:SOP.rows?SOP.rows.length:null};
 }
 function chipsDraw(id){
@@ -9376,7 +9402,11 @@ function goBody(id,push){
  if(id==='sops'&&sub) setTimeout(function(){ var r=document.querySelector('[data-sop="'+CSS.escape(sub)+'"]'); if(r&&r.scrollIntoView) r.scrollIntoView({block:'start'}); },0);
  if(id==='dogs'&&DOGPHOTO) setTimeout(function(){ var dp=DOGPHOTO, c=dp&&document.querySelector('article.dc[data-dog="'+CSS.escape(dp)+'"]'), o=c&&c.querySelector('[data-photo-open]'); if(!o) return; DOGPHOTO=''; if(c.scrollIntoView) c.scrollIntoView({block:'start'}); if(o.getAttribute('aria-expanded')!=='true') o.click(); },0);   /* Dogs still waiting for its parts: kept for its next draw */
  if(id==='dogs'){
-  if(DOGQ){ var qb=document.getElementById('q'); qb.value=DOGQ; DOGQ=''; setTimeout(function(){ qb.dispatchEvent(new Event('input')); },0); }
+  if(DOGQ){ var qb=document.getElementById('q'), qd=CD._byId[DOGQ_ID]; qb.value=DOGQ; DOGQ=''; DOGQ_ID='';
+   setTimeout(function(){
+    if(qd&&!dogOnDefault(qd)){ var qf=document.getElementById('fst'), qc=statusOf(qd).code; qf.value=qc;
+     Array.prototype.forEach.call(document.querySelectorAll('.sfb'),function(x){ x.setAttribute('aria-pressed',x.dataset.code===qc?'true':'false'); }); }
+    qb.dispatchEvent(new Event('input')); },0); }
   var fst=document.getElementById('fst');
   statusList().forEach(function(x){ var o=document.createElement('option'); o.value=x[0]; o.textContent=x[1]; fst.appendChild(o); });
   var cs={}; CD.dogs.forEach(function(d){ if(d.colour) cs[colourLabel(d)]=d; });
@@ -9612,6 +9642,7 @@ DashKit.search.register(function(q){
  (CD.dogs||[]).filter(function(d){ return hit([d.name,d.id,d.chip,d.breed].join(' ')); }).slice(0,12).forEach(function(d){
   out.push({group:L('dogs'),slot:4,title:d.name||d.id,sub:[d.sex,d.dob,d.chip?'chip '+d.chip:''].filter(Boolean).join(' · '),
    act:function(){ DOGQ=d.name||d.id; go('dogs'); focusView(); }});   /* DOGQ: filled in once Dogs has drawn (it may first wait for its parts) */
+  var hit=out[out.length-1], was=hit.act; hit.act=function(){ DOGQ_ID=d.id; was(); };
  });
  (CD.areas||[]).filter(function(a){ return hit([a.code,a.id,a.grouping].join(' ')); }).slice(0,12).forEach(function(a){
   out.push({group:L('areas'),slot:4,title:a.code||a.id,sub:a.grouping||'',act:function(){ go('areas/'+encodeURIComponent(a.id)); focusView(); }});

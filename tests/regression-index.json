@@ -3746,5 +3746,13 @@
  {
   "title": "Round Jobs today: a daily job in force that is on no calendar is still listed with its Done today @regression",
   "ref": 1699
+ },
+ {
+  "title": "Find: a collected dog opens Dogs showing that dog, not an empty list @regression",
+  "ref": 1704
+ },
+ {
+  "title": "Find: every kind of gone record opens Dogs showing that record @regression",
+  "ref": 1704
  }
 ]
