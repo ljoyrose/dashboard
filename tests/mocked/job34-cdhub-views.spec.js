@@ -1,4 +1,5 @@
 const { tabClick, openView, compOpen } = require('../support/tabs');
+const { pinTestDay } = require('../support/test-day');
 const { unfold, openDevice } = require('../support/fold-open');
 // JOB 34 (group B): CD Hub buttons, links and states that no other spec proves yet.
 // Gap map: kept outside the repo. Every dog, litter and buyer here is invented (Test Dog One, Sample Buyer, @example.test).
@@ -215,6 +216,7 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
   });
 
   test('a saved reading with max below min fails the Room temperatures data check and is flagged on The round', async ({ page, guard }) => {
+    await pinTestDay(page);
     const f = guard.world.files.find((x) => x.name === 'BLD-area_reading.csv');
     f.content = f.content.replace('rdg-0003,ten-test,area-2,temperature,12.00,20.00', 'rdg-0003,ten-test,area-2,temperature,20.00,12.00');
     await HUBS.cdhub.open(page, guard);

@@ -1,6 +1,7 @@
 // CD Hub core: rooms and dogs agree on the hub, the staff list and the print page. Invented rows only.
 // Fails on a wrong count, a retired room showing, a fields line counted as a cabin, or a dog in the wrong room.
 const { tabClick } = require('../support/tabs');
+const { pinTestDay } = require('../support/test-day');
 const { partsFor } = require('../support/lazy');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 
@@ -49,6 +50,7 @@ function put(world, name, content) {
 
 test.describe('CD Hub core: rooms and dogs', () => {
   test('hub: On site and Areas agree with the rows', async ({ page, guard }) => {
+    await pinTestDay(page);
     const w = guard.world;
     put(w, 'BLD-area.csv', AREA);
     put(w, 'BLD-subject.csv', SUBJECT);
