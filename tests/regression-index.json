@@ -3774,5 +3774,13 @@
  {
   "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
   "ref": 1708
+ },
+ {
+  "title": "medicines register: a month with 31 doses prints every one, none cut off at the foot of the sheet @regression",
+  "ref": 1
+ },
+ {
+  "title": "medicines register: a month with 80 doses prints every one, none cut off at the foot of the sheet @regression",
+  "ref": 1
  }
 ]

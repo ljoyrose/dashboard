@@ -262,7 +262,7 @@
     + 'table{border-collapse:collapse;width:100%}th,td{border:1px solid #595959;padding:3px 5px;text-align:left;vertical-align:top}'
     + 'th{background:#ECEAE6}thead{display:table-header-group}tr{break-inside:avoid}.nr{font-style:italic;color:#555}'
     + '.meds-sheet{width:281mm;box-sizing:border-box}'
-    + '@media print{.noprint{display:none}body{margin:0}.meds-sheet{height:194mm;overflow:hidden;page-break-after:always;break-after:page}.meds-sheet:last-child{page-break-after:auto;break-after:auto}}';
+    + '@media print{.noprint{display:none}body{margin:0}.meds-sheet{page-break-after:always;break-after:page}.meds-sheet:last-child{page-break-after:auto;break-after:auto}}';
   var SHEET_FIT = '<script>(function(){var done=0;function fit(){var max=194*96/25.4,nodes=document.querySelectorAll(".meds-sheet"),i,h;for(i=0;i<nodes.length;i++){nodes[i].style.zoom="";h=nodes[i].scrollHeight;if(h>max)nodes[i].style.zoom=String(Math.floor(max/h*1000)/1000);}}'
     + 'function go(){if(done)return;done=1;fit();setTimeout(function(){window.print();},300);}'
     + 'if(document.readyState==="complete")go();else window.addEventListener("load",go);}());<\/script>';
