@@ -30,6 +30,10 @@ var CDFeeding = (function () {
   }
   function page() {
     var h = '<h2>Feeding</h2>';
+    var files = window._driveFiles || [];
+    if (files.length && !files.some(function (f) { return f.name === 'BLD-diet.csv'; })) {
+      return h + '<p class="mut" data-fd-missing>Food could not load. <button type="button" class="btn" style="min-height:44px" data-reload="1">Try again</button></p>';
+    }
     dietNeed();
     if (!dietOn() || DIET.good !== window._driveFiles) {
       return h + '<p class="mut" data-fd-wait>' + (DIET.st === 'err' || (DIET.st === 'ok' && DIET.list === window._driveFiles) ? 'Food could not load. <button type="button" class="btn" style="min-height:44px" data-diet-retry>Try again</button>' : 'Food: loading\u2026') + '</p>';

@@ -89,6 +89,19 @@ test('Feeding: a read more than 5 minutes old is read again before the page show
   expect(reads).toBe(1);
 });
 
+test('Feeding: with no diet file it says Food could not load and lists nobody; a diet file with no rows says No diets set', async ({ page, guard }) => {
+  await open(page, guard, []);
+  await page.evaluate(() => go('feeding'));
+  await expect(page.locator('[data-fd="food"]')).toContainText('No diets set.');
+  await expect(page.locator('[data-fd="room"] .fd-b').first()).toHaveText('No diet');
+  await page.evaluate(() => { window._driveFiles = window._driveFiles.filter((f) => f.name !== 'BLD-diet.csv'); go('feeding'); });
+  await expect(page.locator('[data-fd-missing]')).toContainText('Food could not load.');
+  await expect(page.locator('#main')).not.toContainText('No diet');
+  await expect(page.locator('[data-fd], [data-fd-print]')).toHaveCount(0);
+  await page.locator('[data-fd-missing]').getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('[data-fd="food"]')).toContainText('No diets set.');
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   test('Feeding: the way in from Compliance and from The round is at least 44px high', async ({ page, guard }) => {
