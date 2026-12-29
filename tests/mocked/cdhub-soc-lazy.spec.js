@@ -82,7 +82,7 @@ async function noSideways(page, width, text) {
   await page.evaluate(() => {
     const long = 'Gentle handling and brushing in the kitchen with the radio on, then a short crate time next to the back door https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefghij/view?usp=drivesdk';
     const dog = (CD.dogs || []).filter((d) => d.area_id && !d.off)[0];
-    dog.name = 'Marble merle girl with the white blaze and one blue eye from the autumn birth group';
+    dog.name = 'Example dog with a very long made up name that runs on well past the edge of a small screen';
     if (CD._byId) CD._byId[dog.id] = dog;
     (T['BLD-check_type.csv'] = T['BLD-check_type.csv'] || []).push({ id: 'cty-enr-w', type_key: 'enrichment', label: 'Enrichment', active: 'true', effective_from: '2020-01-01' });
     (T['BLD-check_log.csv'] = T['BLD-check_log.csv'] || []).push({ id: 'clg-w', check_type_id: 'cty-enr-w', subject_id: dog.id, note: 'SG1 EG1 | ' + long, happened_at: new Date().toISOString(), outcome: 'ok' });
