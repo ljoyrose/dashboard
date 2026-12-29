@@ -9,7 +9,7 @@ for (const n of [10, 31, 80, 120]) test('medicines register: a month with ' + n 
   const lines = R.build(R.combine(rows, [], [], '2026-03-01'), { month: '2026-02', dog: (id) => ({ name: 'Pretend Animal With A Very Long Name ' + id, chip: '900000000000001' }) });
   expect(lines.map((l) => l.id).sort()).toEqual(rows.map((r) => r.id));
   await page.setViewportSize({ width: 1062, height: 733 });
-  await page.setContent(R.toHtml({ month: '2026-02', kennel: 'Pretend Kennel', printed: '1 Mar 2026' }, lines).split('window.print();').join('window.__ready=1;'));
+  await page.setContent(R.toHtml({ month: '2026-02', kennel: 'Pretend Kennel', printed: '' }, lines).split('window.print();').join('window.__ready=1;'));
   await expect.poll(() => page.evaluate(() => window.__ready)).toBe(1);
   await page.emulateMedia({ media: 'print' });
   const seen = await page.evaluate(() => {
