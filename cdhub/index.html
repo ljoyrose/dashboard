@@ -353,7 +353,6 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .ph .dogphoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .ph .off{display:none !important}
 .dogphoto-col{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;align-items:stretch;width:120px}
-/* The photo itself is the button. Take and Upload open under it, only while that menu is open. */
 #main button.phbtn:not(.tile):not(.ttl):not(.rdel):not(.jd){position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;min-height:0;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;box-shadow:none}
 #main button.phbtn:not(.tile):not(.ttl):not(.rdel):not(.jd):hover{background:transparent;border:0}
 .phbtn:focus-visible{outline:2px solid var(--ljr-6);outline-offset:-3px}
@@ -362,8 +361,6 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .phmenu .btn{width:100%;box-sizing:border-box;justify-content:center;min-height:44px}
 .phmenu .btn:focus-within{outline:2px solid var(--ink);outline-offset:1px}
 .wedit{margin-left:auto;flex:none;min-width:44px}
-/* Tighter card, phone first: on a phone the photo is the card's
-   full width, then the name; on wider screens the photo is bigger. */
 @media(max-width:600px){
  .dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:var(--house-pad)}
  .dogphoto-col{width:100%}
@@ -371,9 +368,6 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
  .ph .ti{width:56px;height:56px}
 }
 @media(min-width:601px){.ph{width:160px;height:auto;aspect-ratio:1/1}.dogphoto-col{width:160px}}
-/* 2 Dec 2026, a fold or tablet with two cards a row (673px: a card 307px wide): the 160px photo left the name 24px, cut to
-   two lines of a few letters. There (two cards a row: under 1024px) a card under 480px wide takes the phone layout, the photo
-   above and the name its full width. A computer (three cards a row and up) keeps its layout. */
 @media screen and (max-width:1023px){.dc{container-type:inline-size}@container (max-width:479px){.dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:var(--house-pad)}.dc .dogphoto-col,.dc .ph{width:100%;max-width:100%}.dc .ph .ti{width:56px;height:56px}}}
 .pcrop-edit{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:var(--fs-small)}
 .pcrop-edit input{width:100%}
