@@ -208,6 +208,7 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
   });
 
   test('a saved reading with max below min fails the Room temperatures data check and is flagged on The round', async ({ page, guard }) => {
+    await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
     const f = guard.world.files.find((x) => x.name === 'BLD-area_reading.csv');
     f.content = f.content.replace('rdg-0003,ten-test,area-2,temperature,12.00,20.00', 'rdg-0003,ten-test,area-2,temperature,20.00,12.00');
     await HUBS.cdhub.open(page, guard);
