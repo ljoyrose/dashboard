@@ -143,14 +143,26 @@ function commit(rev) {
   try { return git(['rev-parse', '--verify', '--quiet', '--end-of-options', rev + '^{commit}']).trim(); } catch { return stop('no such commit here: ' + rev); }
 }
 
+export function ranges(set) {
+  const out = [];
+  for (const n of [...set].sort((a, b) => a - b)) {
+    const last = out[out.length - 1];
+    if (last && last[1] === n - 1) last[1] = n; else out.push([n, n]);
+  }
+  return out.map(([a, b]) => (a === b ? String(a) : a + '-' + b)).join(', ');
+}
+
 function scanRange(baseRev, headRev, missed) {
   let top;
   try { top = git(['rev-parse', '--show-toplevel']).trim(); } catch { stop('this folder is not a git checkout: ' + process.cwd()); }
+  for (const [name, rev] of [['base', baseRev], ['head', headRev]]) if (!/^[0-9a-f]{40}$/.test(rev)) stop(name + ' must be a full 40-character commit id, got: ' + (rev || 'nothing'));
+  if (baseRev === headRev) stop('base and head are the same commit');
   const base = commit(baseRev), head = commit(headRev);
+  if (base !== baseRev || head !== headRev) stop('base and head must be commit ids, not tag ids');
   console.log('repo ' + top);
-  console.log('base ' + base + ' (' + baseRev + ')');
-  console.log('head ' + head + ' (' + headRev + ')');
-  if (/^(HEAD|@)$/.test(headRev) && git(['status', '--porcelain', '--untracked-files=no']).trim()) stop('uncommitted changes here would not be checked: commit first');
+  console.log('base ' + base);
+  console.log('head ' + head);
+  if (git(['rev-parse', 'HEAD']).trim() === head && git(['status', '--porcelain', '--untracked-files=no']).trim()) stop('uncommitted changes here would not be checked: commit first');
   let from;
   try { from = git(['merge-base', base, head]).trim(); } catch { stop('base and head share no history here (shallow clone?)'); }
   if (from === head) stop('head adds nothing to base');
@@ -165,6 +177,7 @@ function scanRange(baseRev, headRev, missed) {
     lines += set.size;
     if (set.size && read(file) === null) stop('cannot read ' + file + ' at head');
   }
+  for (const [file, set] of added) if (set.size && /\.json$/i.test(file) && !skipped(file)) console.log(file + ': read by eye, added line(s) ' + ranges(set));
   console.log('compared ' + stat.length + ' file(s), ' + lines + ' added line(s)');
   return findings(added, read, missed);
 }
@@ -261,19 +274,30 @@ function gitCases() {
     const base = save(repo, { 'a.js': 'x();\n' });
     g(repo, 'worktree', 'add', '-q', '--detach', tree);
     const noted = save(tree, { 'a.js': 'x();\n// n\n' });
-    want('worktree HEAD', run(tree, [base, 'HEAD']), 1, 'a.js:2');
-    want('worktree default head', run(tree, [base]), 1, 'a.js:2');
+    want('worktree HEAD', run(tree, [base, 'HEAD']), 2, 'CANNOT COMPARE');
+    want('worktree no head', run(tree, [base]), 2, 'usage');
+    want('no base', run(tree, []), 2, 'usage');
+    want('full ids from the worktree', run(tree, [base, noted]), 1, 'a.js:2');
+    want('short head', run(tree, [base, noted.slice(0, 12)]), 2, 'full 40-character');
+    want('short base', run(tree, [base.slice(0, 12), noted]), 2, 'full 40-character');
+    want('at sign', run(tree, [base, '@']), 2, 'full 40-character');
+    want('HEAD as base', run(tree, ['HEAD', noted]), 2, 'full 40-character');
+    g(tree, 'branch', 'side');
+    want('branch name', run(tree, [base, 'side']), 2, 'full 40-character');
+    g(tree, 'tag', '-a', 'v', '-m', 'x');
+    want('tag id', run(tree, [base, g(tree, 'rev-parse', 'v')]), 2, 'not tag ids');
+    want('env HEAD', run(tree, [], { BASE: base, HEAD_SHA: 'HEAD' }), 2, 'full 40-character');
     want('full ids from the main checkout', run(repo, [base, noted]), 1, 'a.js:2');
     want('main checkout HEAD', run(repo, [base, 'HEAD']), 2, 'CANNOT COMPARE');
     want('unknown commit', run(repo, [base, '1'.repeat(40)]), 2, 'CANNOT COMPARE');
     want('not a checkout', run(dir, [base, noted]), 2, 'CANNOT COMPARE');
-    want('same commit twice', run(repo, [noted, noted]), 2, 'CANNOT COMPARE');
+    want('same commit twice', run(repo, [noted, noted]), 2, 'same commit');
     want('env and arguments differ', run(repo, [base, noted], { BASE: noted }), 2, 'CANNOT COMPARE');
     want('env only', run(repo, [], { BASE: base, HEAD_SHA: noted }), 1, 'a.js:2');
     symlinkSync(SELF, join(dir, 'link.mjs'));
     want('through a link', run(repo, [base, noted], {}, join(dir, 'link.mjs')), 1, 'a.js:2');
     writeFileSync(join(tree, 'a.js'), 'x();\n// n\n// m\n');
-    want('uncommitted change', run(tree, [base, 'HEAD']), 2, 'CANNOT COMPARE');
+    want('uncommitted change', run(tree, [base, noted]), 2, 'uncommitted');
     g(tree, 'checkout', '-q', '--', 'a.js');
     const spaced = save(tree, { 'b c.js': 'y(); // n\n', '\u00e9.js': 'z(); // n\n' });
     want('space in a name', run(repo, [noted, spaced]), 1, 'b c.js:1');
@@ -286,7 +310,12 @@ function gitCases() {
     want('clean change', run(repo, [nul, clean]), 0, 'CLEAN');
     g(tree, 'rm', '-q', 'f.js');
     g(tree, 'commit', '-qm', 'x');
-    want('deletion only', run(tree, [clean, 'HEAD']), 0, 'CLEAN');
+    const gone = g(tree, 'rev-parse', 'HEAD');
+    want('deletion only', run(tree, [clean, gone]), 0, 'CLEAN');
+    const data = save(tree, { 'j.json': '{\n "a": 1,\n "b": 2\n}\n' });
+    want('json lines listed', run(repo, [gone, data]), 0, 'j.json: read by eye, added line(s) 1-4\n');
+    const data2 = save(tree, { 'j.json': '{\n "z": 0,\n "a": 1,\n "b": 3\n}\n' });
+    want('json ranges', run(repo, [data, data2]), 0, 'j.json: read by eye, added line(s) 2, 4\n');
   } finally { rmSync(dir, { recursive: true, force: true }); }
   return out;
 }
@@ -327,8 +356,8 @@ function main(argv) {
     return 0;
   }
   for (const [name, arg] of [['BASE', argv[0]], ['HEAD_SHA', argv[1]]]) if (process.env[name] && arg && process.env[name] !== arg) stop(name + ' is set to ' + process.env[name] + ' but the argument says ' + arg);
-  const base = argv[0] || process.env.BASE, head = argv[1] || process.env.HEAD_SHA || 'HEAD';
-  if (!base) { console.log('usage: no-new-comments.mjs <base> [head] | --selftest | --tree [rev] | --unscanned [rev]'); return 2; }
+  const base = argv[0] || process.env.BASE, head = argv[1] || process.env.HEAD_SHA || '';
+  if (!base || !head) { console.log('usage: no-new-comments.mjs <full base id> <full head id> | --selftest | --tree [rev] | --unscanned [rev]'); return 2; }
   const missed = [];
   const found = scanRange(base, head, missed);
   for (const f of missed) console.log(f + ': not scanned');
