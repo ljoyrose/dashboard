@@ -71,3 +71,21 @@ base('a tab redraw keeps an unchanged tab and redraws one whose late mark alone 
   expect(r.mainNew, 'the tab whose late mark changed is redrawn').toBe(true);
   expect(r.kept, 'the other tabs are left as they are').toBe(r.total - 1);
 });
+
+base('the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression', async ({ page }) => {
+  await page.goto('cdhub/');
+  await signIn(page);
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+  const want = await page.evaluate(() => currentLitters().map((l) => ({ id: l.id, name: litName(l) })));
+  expect(want.length).toBe(1);
+  await openView(page, 'soc');
+  const pick = page.locator('[data-soc-litter]');
+  await expect(pick).toHaveValue(want[0].id);
+  await expect(pick.locator('option:checked')).toHaveText(want[0].name);
+  await expect(page.locator('[data-soc-act-litter]')).toHaveValue(want[0].id);
+  await expect(page.locator('[data-soc-out] p').first()).toBeVisible();
+  await pick.selectOption('');
+  await expect(page.locator('[data-soc-out]')).toBeEmpty();
+  await pick.selectOption(want[0].id);
+  await expect(page.locator('[data-soc-out] p').first()).toBeVisible();
+});
