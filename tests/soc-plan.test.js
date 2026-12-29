@@ -30,6 +30,8 @@ test('an existing plain note stays a note, and chips are only what was chosen', 
   const html = S.optionalHtml((s) => String(s), 'socialisation');
   assert.match(html, /What we did \(optional\)/);
   assert.match(html, /data-soc-goal="SG1"/);
+  assert.match(html, />Physical skills</);
+  assert.doesNotMatch(html, />SG\d</);
   assert.equal(html.indexOf('value='), -1);
   assert.equal(S.optionalHtml((s) => s, 'feeding'), '');
 });

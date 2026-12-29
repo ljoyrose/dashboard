@@ -801,9 +801,10 @@
 
   /* ---- drawing. Optional, and empty until someone types or taps a chip. ---- */
   var STYLE = '.soc-box{margin:8px 0}.soc-box summary{min-height:44px;display:flex;align-items:center;cursor:pointer}' +
-    '.soc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.soc-chips .btn[aria-pressed="true"]{border-color:var(--ink)}' +
+    '.soc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.soc-chips .btn{white-space:normal;text-align:left}.soc-chips .btn[aria-pressed="true"]{border-color:var(--ink)}' +
     '.soc-page section.card{display:flex;flex-direction:column;gap:12px;padding:12px}' +
     '.soc-page section.card>*{margin:0}' +
+    '.soc-page{overflow-wrap:anywhere}.soc-page label{min-width:0;max-width:100%}.soc-page select,.soc-page input,.soc-page textarea{max-width:100%;min-width:0;box-sizing:border-box}' +
     '.soc-page section.card>:empty{display:none}' +
     '.soc-page .soc-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}' +
     '.soc-page label{display:block;margin:0}.soc-page :is(input,select,textarea){width:100%;max-width:40rem;box-sizing:border-box;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}' +
@@ -821,7 +822,7 @@
     var on = {};
     (pressed || []).forEach(function (g) { on[g] = 1; });
     return codes(kind).map(function (g) {
-      return '<button type="button" class="btn quiet" data-soc-goal="' + e(g.code) + '" aria-pressed="' + (on[g.code] ? 'true' : 'false') + '" aria-label="' + e(g.code + ': ' + g.title) + '">' + e(g.code) + '</button>';
+      return '<button type="button" class="btn quiet" data-soc-goal="' + e(g.code) + '" data-soc-kind="' + e(g.kind) + '" title="' + e(g.code) + '" aria-pressed="' + (on[g.code] ? 'true' : 'false') + '" aria-label="' + e(g.code + ': ' + say(g.title)) + '">' + e(say(g.title)) + '</button>';
     }).join('');
   }
   function linkedMedia(log, ctx) {
@@ -1093,7 +1094,24 @@
       if (sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].hidden) sel.value = '';
     }
     var litPick = root.querySelector('[data-soc-act-litter]');
-    if (litPick) litPick.addEventListener('change', filterPups);
+    function goalKind() {
+      var box = root.querySelector('[data-soc-act-goals]');
+      if (!box) return;
+      var lit = (root.querySelector('[data-soc-act-litter]') || {}).value || '';
+      var pid = (root.querySelector('[data-soc-pup]') || {}).value || '';
+      var dog = (ctx.dogs || ctx.pups || []).filter(function (d) { return d.id === pid; })[0];
+      var kind = !lit && dog && !dog.puppy && !dog.litter_id ? 'adult' : 'puppy';
+      Array.prototype.forEach.call(box.querySelectorAll('[data-soc-goal]'), function (b) {
+        var off = b.getAttribute('data-soc-kind') !== kind;
+        b.hidden = off;
+        b.style.display = off ? 'none' : '';
+        if (off) b.setAttribute('aria-pressed', 'false');
+      });
+    }
+    if (litPick) litPick.addEventListener('change', function () { filterPups(); goalKind(); });
+    var pupPick = root.querySelector('[data-soc-pup]');
+    if (pupPick) pupPick.addEventListener('change', goalKind);
+    goalKind();
     filterPups();
     function showGap() {
       var lit = litter();
@@ -1496,7 +1514,7 @@
 
   return {
     MARK: MARK, GOALS: GOALS, REACTIONS: REACTIONS, FOR_TYPE: FOR_TYPE, DEFAULT_WEEKS: DEFAULT_WEEKS, DEFAULT_ADULT: DEFAULT_ADULT,
-    forType: forType, codes: codes, goal: goal, isActivity: isActivity, activityName: activityName,
+    forType: forType, codes: codes, say: say, goal: goal, isActivity: isActivity, activityName: activityName,
     encodeNote: encodeNote, parseNote: parseNote, ageOn: ageOn, londonIso: londonIso,
     weekValue: weekValue, parseWeekValue: parseWeekValue, planWeeks: planWeeks, adultPlan: adultPlan,
     gapFor: gapFor, homeLines: homeLines, previewImport: previewImport, templateCsv: templateCsv, exportCsv: exportCsv, exportRows: exportRows,

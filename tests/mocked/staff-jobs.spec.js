@@ -274,6 +274,7 @@ test('a socialisation job still gets its goal chips: soc-plan.js is fetched for 
   await what.click();
   const chips = page.locator('[data-job="socialisation"] [data-soc-goal]');
   await expect(chips).toHaveCount(8);
+  await expect(chips.first()).not.toHaveText(/^SG\d$/);
   await chips.first().click();
   await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
 });
