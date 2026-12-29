@@ -3718,5 +3718,13 @@
  {
   "title": "a dose paired to its staff job by a copy_of link prints once, as a text-paired and an unpaired dose do @regression",
   "ref": 1706
+ },
+ {
+  "title": "412px: Send now, Stop sending and Hide share one row, each 44px tall, and the box stays low @regression",
+  "ref": 1709
+ },
+ {
+  "title": "${width}px${scale > 1 ? ' at 130% text' : ''}: the box and everything in it stay inside the screen, on Socialisation too @regression",
+  "ref": 1709
  }
 ]

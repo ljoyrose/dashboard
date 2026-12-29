@@ -1,7 +1,7 @@
 const { test, expect } = require('../support/test');
 test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 });
 
-test('412px: Send now, Stop sending and Hide share one row, each 44px tall, and the box stays low', async ({ page }) => {
+test('412px: Send now, Stop sending and Hide share one row, each 44px tall, and the box stays low @regression', async ({ page }) => {
   await page.route(/^https:\/\/script\.google\.com\/macros\//, async (route) => {
     if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ saveEnabled: true, readEnabled: true, tables: [] }) });
     const b = route.request().postData() || '';
@@ -31,7 +31,7 @@ test('412px: Send now, Stop sending and Hide share one row, each 44px tall, and 
 });
 
 for (const width of [412, 860]) for (const scale of [1, 1.3]) {
-  test(`${width}px${scale > 1 ? ' at 130% text' : ''}: the box and everything in it stay inside the screen, on Socialisation too`, async ({ page }) => {
+  test(`${width}px${scale > 1 ? ' at 130% text' : ''}: the box and everything in it stay inside the screen, on Socialisation too @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route(/^https:\/\/script\.google\.com\/macros\//, async (route) => {
       if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ saveEnabled: true, readEnabled: true, tables: [] }) });
