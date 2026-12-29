@@ -268,7 +268,7 @@
     + 'for(var i=0;i<rows.length;i++){var need=hs[i]+(rows[i+1]&&rows[i+1].hasAttribute("data-note")?hs[i+1]:0);if(at.rows.length&&!rows[i].hasAttribute("data-note")&&used+need>max){'
     + 'var n=s.cloneNode(false),h=document.createElement("h1"),c=t.cloneNode(false);h.textContent=name+" (continued)";c.appendChild(t.tHead.cloneNode(true));at=c.appendChild(document.createElement("tbody"));n.appendChild(h);n.appendChild(c);last.parentNode.insertBefore(n,last.nextSibling);last=n;used=at.getBoundingClientRect().top-n.getBoundingClientRect().top;}'
     + 'at.appendChild(rows[i]);used+=hs[i];}}'
-    + 'function fit(){var max=194*96/25.4,nodes=document.querySelectorAll(".meds-sheet"),i,h;for(i=0;i<nodes.length;i++){nodes[i].style.zoom="";h=nodes[i].scrollHeight;if(h>max){if(max/h>=0.85)nodes[i].style.zoom=String(Math.floor(max/h*1000)/1000);else split(nodes[i],max - 12);}}}'
+    + 'function fit(){var max=194*96/25.4,nodes=document.querySelectorAll(".meds-sheet"),i,h;for(i=0;i<nodes.length;i++){nodes[i].style.zoom="";h=nodes[i].scrollHeight;if(h>max){var z=Math.min(1,Math.floor(max/h*100)/100);while(z>=0.85){nodes[i].style.zoom=String(z);if(nodes[i].getBoundingClientRect().height<=max - 12)break;z=Math.round((z-0.01)*100)/100;}if(z<0.85){nodes[i].style.zoom="";split(nodes[i],max - 12);}}}}'
     + 'function go(){if(done)return;done=1;fit();setTimeout(function(){window.print();},300);}'
     + 'if(document.readyState==="complete")go();else window.addEventListener("load",go);}());<\/script>';
 

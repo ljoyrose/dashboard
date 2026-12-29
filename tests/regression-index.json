@@ -3802,5 +3802,9 @@
  {
   "title": "medicines register: every page of a long month names the register and the month, and a month that fits is one page with no such word @regression",
   "ref": 1
+ },
+ {
+  "title": "medicines register: at every size near a full page, no line spills onto a page without its heading @regression",
+  "ref": 1
  }
 ]
