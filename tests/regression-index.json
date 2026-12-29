@@ -3776,23 +3776,6 @@
   "ref": 1708
  },
  {
-  "title": "animal card: a medicine marked not done is never shown or counted as given, also when it corrects a given one @regression",
-  "ref": 1
- },
- {
-  "title": "animal card: a part-done medicine is listed with its words and counted, but is not the last given; a concern is given, with its word @regression",
-  "ref": 1
- },
- {
-  "title": "animal card: a corrected medicine shows once, on its corrected date and with its corrected amount @regression",
-  "ref": 1
- },
- {
-  "title": "animal card: the same when the correction stands above the old row @regression",
-  "ref": 1
- },
- {
-  "title": "animal card: the job stays due by its last full dose, before and after @regression",
   "title": "medicines register: a month with 10 doses prints every one once on A4, and the heading gives the same number @regression",
   "ref": 1
  },
@@ -3814,6 +3797,26 @@
  },
  {
   "title": "medicines register: a year with a busy month prints every dose of every month @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: a medicine marked not done is never shown or counted as given, also when it corrects a given one @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: a part-done medicine is listed with its words and counted, but is not the last given; a concern is given, with its word @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: a corrected medicine shows once, on its corrected date and with its corrected amount @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: the same when the correction stands above the old row @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: the job stays due by its last full dose, before and after @regression",
   "ref": 1
  }
 ]
