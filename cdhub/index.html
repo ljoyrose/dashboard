@@ -78,7 +78,7 @@ a{color:inherit;text-underline-offset:2px}
 .hbackrow{margin:12px 0 0}
 header.top{background:var(--frame);color:var(--frame-ink);position:sticky;top:0;z-index:20}
 header .devbtn .dot{background:var(--ljr-5)}
-header .house-ib.devbtn:not(:hover){background:transparent;border-style:none}
+header .house-ib.devbtn:not(:hover){background:transparent;border-color:transparent}
 .devpanel{position:fixed;z-index:50;top:calc(var(--hub-head-h,var(--house-head,56px)) + 4px);left:8px;right:8px;max-width:480px;max-height:calc(100vh - var(--hub-head-h,56px) - 16px);overflow:auto;margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;box-shadow:var(--house-shadow)}
 .devpanel[hidden]{display:none}
 .devhead{display:flex;align-items:center;gap:8px}.devhead .btn{margin-left:auto}
@@ -924,7 +924,7 @@ body:not(:has(#nav:not([hidden]):not(.hidden):not(:empty))) #hub-outbox{bottom:c
 <a class="skip" href="#main" data-skip="main">Skip to content</a>
 <header class="top house-head"><div class="hin house-row">
 <a id="backHome" class="btn back backhome house-ib" href="../" data-back-home aria-label="Dashboard" title="Dashboard"><svg aria-hidden="true"><use href="#hi-home"/></svg></a>
-<button type="button" class="btn house-ib devbtn" id="deviceBtn" data-device-open aria-label="This device" title="This device" aria-expanded="false" aria-controls="devicePanel"><span class="dot" aria-hidden="true"></span></button><h1>Cobberdog Hub</h1>
+<button type="button" class="btn house-ib devbtn" id="deviceBtn" data-device-open aria-label="This device" title="This device" aria-expanded="false" aria-controls="devicePanel"><svg class="dot" aria-hidden="true" viewBox="0 0 10 10"></svg></button><h1>Cobberdog Hub</h1>
 <span class="house-sp" aria-hidden="true"></span>
 <button type="button" class="btn house-ib hidden" id="hubBack" data-hub-back aria-label="Back" title="Back"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
 <span class="live" id="livepill" data-house-read>connecting&hellip;</span>
