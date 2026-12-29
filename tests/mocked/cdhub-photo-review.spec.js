@@ -47,6 +47,7 @@ async function setUp(page, guard, o) {
   // the photos load as real images, so the screen knows each was seen (All the rest look right needs that)
   await page.route(/\/drive\/v3\/files\/DRIVEthermoPhoto\d\?[^#]*alt=media/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
   await HUBS.cdhub.open(page, guard);
+  if (o.stay) return { sent, box: page.locator('#compPhotos') };
   await page.evaluate(() => go('compliance/compPhotos'));                          // its tab (Records), its fold open
   const box = page.locator('#compPhotos');
   await expect(box).toBeVisible();
@@ -214,6 +215,20 @@ test('a kept photo whose reading is older than the loaded readings is fetched, c
   await expect(page.locator('#compPhotos summary').first()).toContainText('2');
   await page.evaluate(() => { BLDTempPhotos.show('2024-06-01', 'am'); prRedraw(); });
   await expect(card(box, 'rdg-old|fil-old')).toHaveAttribute('data-pr-state', 'unchecked');
+});
+
+test('older readings are fetched only once Temperature photos is opened, never for Main or the rest of Compliance @regression', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, Object.assign({ stay: true }, OLD));
+  await expect.poll(() => page.evaluate(() => photosToApprove())).toBe(1);
+  await page.evaluate(() => go('compliance'));
+  await page.locator('[data-ctab="rec"]').click();
+  await expect(box.locator('details').first()).not.toHaveAttribute('open', '');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => [RD.all, !!RD.p, PR_OLD])).toEqual([false, false, 0]);
+  await box.locator('summary').first().click();
+  await expect.poll(() => page.evaluate(() => [RD.all, photosToApprove()])).toEqual([true, 2]);
+  await expect(page.locator('#compPhotos details').first()).toHaveAttribute('open', '');
+  await expect(page.locator('#compPhotos [data-old-wait]')).toHaveCount(0);
 });
 
 test('a kept photo whose older reading cannot be read: the page says so and Try again fetches it @regression', async ({ page, guard }) => {

@@ -3557,11 +3557,15 @@
  },
  {
   "title": "a kept photo whose older reading cannot be read: the page says so and Try again fetches it @regression",
-  "ref": 1
+  "ref": 1718
  },
  {
   "title": "a kept photo whose reading is older than the loaded readings is fetched, counted and shown @regression",
-  "ref": 1
+  "ref": 1718
+ },
+ {
+  "title": "older readings are fetched only once Temperature photos is opened, never for Main or the rest of Compliance @regression",
+  "ref": 1718
  },
  {
   "title": "a photo kept with a corrected-away reading opens from History through the correction, with Move offered @regression",
