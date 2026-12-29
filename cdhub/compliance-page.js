@@ -198,7 +198,7 @@ function compRehearsalHtml(){ var r=REHEARSAL;
   :'<p class="mut help">A practice inspection. Nothing is saved or counted.</p><p><button type="button" class="btn" id="rhStart">Start a rehearsal</button></p>'); }
 function compAccessHtml(){ var u=ownerPageUrl(), ok=!!u, saving=SINK_RE.test(sinkGet(SINK_URL_KEY));
  return compFold('compAccess','access','Who has access',
-  '<p class="mut help">Staff and guest codes: see who has one and Revoke it on the owner page.</p>'+(typeof AdminView!=='undefined'&&AdminView.on(T)?'<p><button type="button" class="btn" data-go="admin" data-adm-pre="codes">Codes, inspector and vet: Admin</button></p>':'')
+  '<p class="mut help">Staff and guest codes: see who has one and Revoke it on the owner page.</p>'+(admOn()?'<p><button type="button" class="btn" data-go="admin" data-adm-pre="codes">Codes, inspector and vet: Admin</button></p>':'')
   +(ok?'<p><a class="btn" id="accOpen" href="'+esc(u+'?page=approve')+'" target="_blank" rel="noopener">Open owner page</a></p>'
      :saving?'<p class="mut" id="accOff">Owner page link not set up yet. <a href="#/admin/owner-url">Add it in Settings</a>.</p>'
      :'<p class="mut" id="accOff">Saving is not set up. <a href="#/round">Set it up on The round</a>.</p>')); }
