@@ -49,7 +49,8 @@
   /** "Food: X · 120g × 2" */
   function line(d) {
     if (!d) return '';
-    return 'Food: ' + str(d.food) + ' · ' + num(d.grams) + 'g × ' + (parseInt(d.meals, 10) || 1);
+    var g = Number(str(d.grams)), m = Number(str(d.meals));
+    return 'Food: ' + str(d.food) + ' · ' + (g > 0 && isFinite(g) && m > 0 && m % 1 === 0 ? num(d.grams) + 'g × ' + m : 'not recorded');
   }
   function num(v) { var n = Number(v); return isFinite(n) ? String(Math.round(n * 10) / 10) : str(v); }
 
