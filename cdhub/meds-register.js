@@ -297,9 +297,17 @@
    * Every medicine record once: the dog card's rows, then the staff job's rows that no dog-card row came from. A dog-card
    * row naming a job record (note "from clg-...", or the bare id in source) is that dose: the job row is not printed twice.
    */
-  function combine(dispense, logs, types, today) {
-    var copied = {}, seen = {}, out = [];
-    (dispense || []).forEach(function (r) { ids(r.note + ' ' + r.source).forEach(function (i) { copied[i.toLowerCase()] = 1; }); });
+  function copyLinks(links) {
+    var m = {};
+    (links || []).forEach(function (l) {
+      if (!l || l.from_table !== 'dispense' || l.role !== 'copy_of' || l.to_table !== 'check_log' || str(l.to_date)) return;
+      if (str(l.from_id) && str(l.to_id)) (m[str(l.from_id)] = m[str(l.from_id)] || []).push(str(l.to_id));
+    });
+    return m;
+  }
+  function combine(dispense, logs, types, today, links) {
+    var copied = {}, seen = {}, out = [], paired = copyLinks(links);
+    (dispense || []).forEach(function (r) { (paired[str(r.id)] || ids(r.note + ' ' + r.source)).forEach(function (i) { copied[i.toLowerCase()] = 1; }); });
     var skip = MedRows.notDoses ? MedRows.notDoses(dispense) : function () { return false; };
     /* 2 Dec 2026 (registers audit): an Amend row carries only what the form sent. It keeps the slot, the course, how it
        was given and WHO GAVE IT from the first record of its chain (the amender is not the giver), and says why. */
