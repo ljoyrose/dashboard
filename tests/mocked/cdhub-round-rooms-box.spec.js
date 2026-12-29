@@ -2,7 +2,7 @@ const { test, expect, HUBS } = require('../fixtures/job34/load');
 
 const chev = (loc) => loc.locator(':scope > .house-fold, :scope > * > .house-fold').first();
 
-test('The round: all rooms sit in one box under the room count, shut on arrival; open it and the rooms still fold one at a time', async ({ page, guard }) => {
+test('The round: all rooms sit in one box under the room count, shut on arrival; open it and the rooms still fold one at a time @regression', async ({ page, guard }) => {
   await page.setViewportSize({ width: 412, height: 900 });
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => LOAD.later === 'ok');
@@ -28,7 +28,7 @@ test('The round: all rooms sit in one box under the room count, shut on arrival;
   await expect(chev(box)).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('DashKit.fold.group: 120 items in one shut box, each item folded, one open at a time', async ({ page, guard }) => {
+test('DashKit.fold.group: 120 items in one shut box, each item folded, one open at a time @regression', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => LOAD.later === 'ok');
   await page.evaluate(() => {
