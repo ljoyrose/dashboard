@@ -6,7 +6,7 @@
 const { test, expect } = require('../support/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 const { HUBS, go } = require('../support/hubs');
-const { withGrowth, isTabIcon } = require('../support/budgets');
+const { withGrowth, ownLoad } = require('../support/budgets');
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 // Body bytes of the page's own files on first load, measured 30 Oct 2026 (job35b-audit.spec.js). Allowed: +10%.
@@ -44,11 +44,9 @@ for (const p of PAGES) {
     test(`${p.key} ${width}px: no new accessibility problems, load within 10%`, async ({ page, guard }) => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width, height: width > 400 ? 900 : 844 });
-      const sizes = [];
-      page.on('requestfinished', (r) => { if (new URL(r.url()).hostname === '127.0.0.1' && !isTabIcon(r)) sizes.push(r.sizes().then((s) => s.responseBodySize).catch(() => 0)); });
+      const size = ownLoad(page);
       await p.hub.open(page, guard);
-      await page.waitForLoadState('load');
-      const bytes = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
+      const bytes = await size();
       expect(bytes, `${p.key} loads ${bytes} bytes of its own files; budget ${BYTES[p.key]} + 10%`).toBeLessThanOrEqual(Math.round(BYTES[p.key] * 1.1));
       const worse = [];
       for (const v of p.hub.views) {
