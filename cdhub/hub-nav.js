@@ -32,6 +32,7 @@ var BB_NAME = 'Breed 7';   /* the scores product's name on screen, one place (hu
     litters: { label: 'Litters', icon: 't-paw' },
     areas: { label: 'Areas', icon: 't-room' },
     round: { label: 'The round', icon: 's-repeat' },
+    feeding: { label: 'Feeding', icon: 's-repeat' },
     sops: { label: 'SOPs', icon: 't-line' },
     temps: { label: 'Temps', icon: 't-temp', href: './history.html' },
     staff: { label: 'Staff', icon: 't-user' },
