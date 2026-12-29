@@ -1,4 +1,5 @@
 // @ts-check
+require('./tests/support/date-shift');
 const { defineConfig, devices } = require('@playwright/test');
 
 const PORT = Number(process.env.PORT || 4173);
