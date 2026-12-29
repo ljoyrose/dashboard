@@ -2,7 +2,7 @@ const { test, expect } = require('../support/test');
 const R = require('../../cdhub/meds-register.js');
 
 const pad = (n) => String(n).padStart(3, '0');
-for (const n of [10, 31, 80, 120]) test('medicines register: a month with ' + n + ' doses prints every one once on A4, and the heading gives the same number @regression', async ({ page }) => {
+const everyDose = async (page, n) => {
   const rows = Array.from({ length: n }, (_, i) => ({ id: 'dsp-' + pad(i), subject_id: 'a' + (i % 3), given_at: '2026-02-' + String(1 + i % 28).padStart(2, '0') + 'T09:00:00Z',
     product: 'Pretend Long Acting Spot-on Solution For Large Animals ' + pad(i), dose_volume: '1 pipette', route: 'Topical', reason: 'Pretend reason with several words', batch: 'LOT-PRETEND-12345',
     batch_use_by: '2027-06-30', vet_instruction: 'Every four weeks, with food', given_by: 'Pretend Person With A Long Name', note: 'Would not take it at first, so it was tried again an hour later' }));
@@ -21,4 +21,9 @@ for (const n of [10, 31, 80, 120]) test('medicines register: a month with ' + n 
   expect(Number(seen.entries)).toBe(seen.rows.length);
   expect(seen.wide).toBe(true);
   expect(seen.zoom).toBeGreaterThanOrEqual(0.75);
-});
+};
+
+test('medicines register: a month with 10 doses prints every one once on A4, and the heading gives the same number @regression', async ({ page }) => { await everyDose(page, 10); });
+test('medicines register: a month with 31 doses prints every one once on A4, and the heading gives the same number @regression', async ({ page }) => { await everyDose(page, 31); });
+test('medicines register: a month with 80 doses prints every one once on A4, and the heading gives the same number @regression', async ({ page }) => { await everyDose(page, 80); });
+test('medicines register: a month with 120 doses prints every one once on A4, and the heading gives the same number @regression', async ({ page }) => { await everyDose(page, 120); });
