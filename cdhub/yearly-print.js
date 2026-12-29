@@ -476,11 +476,9 @@
       return (!f || f <= day) && (!t || t >= day);
     });
   }
-  /** The room has room.empty rows of its own: then they decide every day, never today's flag. */
   function hasEmptyRows(rows, id) {
     return (rows || []).some(function (r) { return r && r.need_type === 'room.empty' && str(r.target_id) === str(id) && (!r.target_table || r.target_table === 'area'); });
   }
-  /** Empty on every day of the month up to today (a room empty for part of the month stays on its grid). */
   function emptyAllMonth(rows, id, ym, today, rules) {
     var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10), len = new Date(Date.UTC(y, m, 0)).getUTCDate(), t = str(today).slice(0, 10), any = false;
     for (var d = 1; d <= len; d++) {
@@ -614,7 +612,7 @@
         }).map(function (l) { return axis === 'dogs' && l.concern && l.concern[id] ? Object.assign({}, l, { outcome: 'concern' }) : l; });
         var born = byId[id].dob && iso < String(byId[id].dob).slice(0, 10);
         var away = axis === 'dogs' && byId[id].here && !byId[id].here[iso];   // not on site that day: before arrival, after leaving
-        var emptyDay = axis === 'areas' && emptyNeedOn(reqRows(ctx), id, iso, rulesOf(ctx));   // a day the room was marked empty owes nothing
+        var emptyDay = axis === 'areas' && emptyNeedOn(reqRows(ctx), id, iso, rulesOf(ctx));
         var required = byId[id].expected && !born && !away && !emptyDay && iso <= today && !!first && iso >= first && inForce[iso]
           && !(axis === 'dogs' && youngOn(type, byId[id], iso, ctx));
         var mark = markOf(hit, required);
