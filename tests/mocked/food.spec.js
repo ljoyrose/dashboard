@@ -2,6 +2,7 @@
 // Invoices, Products filters and search, GA details. Pretend Google only; every row below is invented.
 const fs = require('fs');
 const { pinTestDay } = require('../support/test-day');
+const { londonDay } = require('../support/london-day');
 const path = require('path');
 const { test, expect } = require('../support/test');
 
@@ -921,7 +922,7 @@ test.describe('GA Hub house look', () => {
   });
 
   test('Main: the first card is the Next card (1px ink edge, the late order first), tab counts are rose rings, the payment date pill on Invoices shows how close it is', async ({ page }) => {
-    const b = book(); const soon = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10); b.invoices[1][8] = soon;
+    const b = book(); const soon = londonDay(3); b.invoices[1][8] = soon;
     await sheets(page, b);
     await open(page);
     const next = page.locator('#view [data-hm="next"]');

@@ -3,6 +3,7 @@ const OWNER = require('../support/owner');
 const { tabClick, tabTo, openView } = require('../support/tabs');
 const { openDevice } = require('../support/fold-open');
 const { IDS, WANT_BLD, FIX } = require('../support/world');
+const { londonDay } = require('../support/london-day');
 const fs = require('fs');
 const path = require('path');
 
@@ -371,7 +372,7 @@ test.describe('CD Hub: things that go wrong', () => {
 // Invented data only: the sample BLD tables, plus rows added inside a test (invented names, no real dogs or buyers).
 // ---------------------------------------------------------------------------------------------------------------
 const LOOK_TABS = ['map', 'work', 'shape', 'today', 'round', 'dogs', 'areas', 'litters', 'buyers', 'sops'];
-const iso = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+const iso = londonDay;
 const setFile = (world, name, content) => {
   const f = world.files.find((x) => x.name === name);
   if (f) { f.content = content; f.size = String(content.length); }
