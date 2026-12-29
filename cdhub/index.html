@@ -3786,11 +3786,12 @@ function tableRead(k){ var f=(window._driveFiles||[]).filter(function(x){ return
  if(!f) return Promise.resolve([]);
  if(st&&READ_MOD[k]===st&&typeof READ_TXT[k]=='string'&&!freshNeeded(k)) return Promise.resolve(parseCSV(READ_TXT[k]));
  return readOnceMore(function(){ return readDriveFile(f); }).then(function(t){ if(t&&t.rows) return t.rows; READ_TXT[k]=t=String(t||''); if(st) READ_MOD[k]=st; return parseCSV(t.replace(/^﻿/,'')); }); }
-function dietNeed(){ var l=window._driveFiles; if(/wait|err/.test(DIET.st)||!l||!l.length||(dietOn()&&DIET.list===l)) return; DIET.st='wait'; DIET.list=l;
- Promise.all([BLDLazy.load(['staff/lib/diet.js','diet-card.js']),dietRead()]).then(function(r){ DIET.rows=r[1]; DIET.st='ok'; DIET.good=l; dietPaint(); },function(){ DIET.st=dietOn()?'ok':'err'; dietPaint(); }); }
+function dietNeed(){ var l=window._driveFiles; if(DIET.st==='wait'||!l||!l.length||(DIET.list===l&&(DIET.st==='err'||dietOn()))) return; DIET.st='wait'; DIET.list=l;
+ Promise.all([BLDLazy.load(['staff/lib/diet.js','diet-card.js']),dietRead()]).then(function(r){ DIET.rows=r[1]; DIET.st='ok'; DIET.good=l; dietPaint(); },function(){ DIET.st='err'; dietPaint(); }); }
 function dietWait(f){ return '<div class="meta" data-diet-wait="'+(f||'')+'">'+(DIET.st=='err'?'<span>Food could not load.</span><button type="button" class="btn" style="min-height:44px" data-diet-retry>Try again</button>':'<span class="mut">Food: loading…</span>')+'</div>'; }
-function dietSlot(d){ dietNeed(); return dietOn()?CDDiet.cardLine(d):dietWait(); }
-function dietFormSlot(d){ dietNeed(); return dietOn()?CDDiet.form(d):dietWait('form'); }
+function dietFresh(){ dietNeed(); return dietOn()&&DIET.good===window._driveFiles; }
+function dietSlot(d){ return dietFresh()?CDDiet.cardLine(d):dietWait(); }
+function dietFormSlot(d){ return dietFresh()?CDDiet.form(d):dietWait('form'); }
 function dietPaint(){ if(SHOWN==='feeding'&&document.querySelector('[data-fd-wait]')){ go('feeding',false); return; } document.querySelectorAll('[data-diet-wait]').forEach(function(el){ var a=el.closest('article.dc'),d=a&&CD._byId[a.getAttribute('data-dog')]; if(d) el.outerHTML=el.getAttribute('data-diet-wait')?dietFormSlot(d):dietSlot(d); }); }
 document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('[data-diet-retry]')){ DIET.st=''; DIET.list=null; dietPaint(); } });
 /* A correction is a new row whose corrects_id points at the old one. The list shows only rows nothing else corrects. */

@@ -187,3 +187,46 @@ test('diet saving switched off: the Food line stays, Amend shows it read-only wi
   expect(st.asked).toBe(1);
   expect(st.bodies.filter((b) => b.table === 'diet')).toEqual([]);
 });
+
+const CHANGED = KIBBLE.concat(['d2,t,sub-x1,New food,90,3,,2026-12-02,,,,Staff A,2026-12-02T08:00:00Z']);
+const readAgain = (page) => page.evaluate(async () => { READ_MOD = {}; await load(); });
+
+test('a diet changed elsewhere shows on an open card once the records are read again', async ({ page, guard }) => {
+  const { card } = await open(page, guard, KIBBLE);
+  await expect(card.locator('[data-k="diet"]')).toHaveText('Food: Pretend kibble · 120g × 2');
+  put(guard.world, 'BLD-diet.csv', csv(DIET_HEAD, CHANGED));
+  await page.evaluate(() => { const was = dietRead; dietRead = () => new Promise((r) => setTimeout(r, 1500)).then(was); });
+  await readAgain(page);
+  await page.waitForFunction(() => !READING && DIET.rows.length === 2);
+  await expect(card.locator('[data-k="diet"]')).toHaveText('Food: New food · 90g × 3');
+});
+
+test('a failed new read of the diets never leaves the old diet on the card; Try again and the next good read bring the new one', async ({ page, guard }) => {
+  const { card } = await open(page, guard, KIBBLE);
+  await expect(card.locator('[data-k="diet"]')).toBeVisible();
+  put(guard.world, 'BLD-diet.csv', csv(DIET_HEAD, CHANGED));
+  await page.evaluate(() => { window.__read = dietRead; dietRead = () => Promise.reject(new Error('pretend')); });
+  await readAgain(page);
+  await expect(card.locator('[data-diet-wait]').first()).toContainText('Food could not load.');
+  await expect(card).not.toContainText('Pretend kibble');
+  await page.evaluate(() => go('dogs/sub-x1'));
+  await expect(card.locator('[data-diet-wait]').first()).toContainText('Food could not load.');
+  await page.evaluate(() => { dietRead = window.__read; });
+  await card.locator('[data-diet-retry]').first().click();
+  await expect(card.locator('[data-k="diet"]')).toHaveText('Food: New food · 90g × 3');
+  await page.evaluate(() => { dietRead = () => Promise.reject(new Error('pretend')); });
+  await readAgain(page);
+  await expect(card.locator('[data-diet-wait]').first()).toContainText('Food could not load.');
+  await page.evaluate(() => { dietRead = window.__read; });
+  await readAgain(page);
+  await expect(card.locator('[data-k="diet"]')).toHaveText('Food: New food · 90g × 3');
+});
+
+test('what is typed in the diet form is kept when the records are read again', async ({ page, guard }) => {
+  const { card } = await open(page, guard, KIBBLE);
+  const f = await amend(card);
+  await f.locator('input[name=grams]').fill('135');
+  await readAgain(page);
+  await page.waitForFunction(() => !READING && LOAD.state === 'ok');
+  await expect(f.locator('input[name=grams]')).toHaveValue('135');
+});
