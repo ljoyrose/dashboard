@@ -1,6 +1,3 @@
-// Web Estate traffic this month (13 Nov 2026): every site row shows use against quota (number, % and bar), visits, period,
-// source and last updated, or "stats not connected" with the the owner-only step. Amber from 80%, red from 95%, no upgrade prompt.
-// Pretend Google; every key and number is invented. Runs at desktop size and at 360px.
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');
