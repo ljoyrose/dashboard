@@ -3,6 +3,7 @@
 // Invented dogs and rooms; pretend save script that answers slowly.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 
 test('two dogs added to one room one after the other: both are sent, the list resets, no dog is sent twice', async ({ page, guard }) => {
   const occ = guard.world.files.find((x) => x.name === 'BLD-occupancy.csv');   // both dogs on site (SLA) so the round lists them
@@ -22,6 +23,8 @@ test('two dogs added to one room one after the other: both are sent, the list re
   });
   expect(pick, 'the test data has two dogs that can be added').not.toBeNull();
   const sel = () => page.locator(`.radd[data-area="${pick.area}"]`);
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await unfold(sel());
   await sel().selectOption(pick.a);
   await expect(sel()).toHaveValue('');                                          // back to "add a dog..." at once
   await expect(sel().locator(`option[value="${pick.a}"]`)).toBeDisabled();      // cannot be picked twice
