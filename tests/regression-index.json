@@ -3774,5 +3774,17 @@
  {
   "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
   "ref": 1708
+ },
+ {
+  "title": "only a failure that comes back 90 days ahead and goes away today is a date fault @regression",
+  "ref": 1
+ },
+ {
+  "title": "the date check fails when no test ran or the run broke, and passes only when tests ran and none failed @regression",
+  "ref": 1
+ },
+ {
+  "title": "the weekly run covers every part of the rest lane and looks 90 days ahead @regression",
+  "ref": 1
  }
 ]

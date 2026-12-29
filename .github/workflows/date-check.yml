@@ -1,0 +1,114 @@
+name: Weekly date check
+
+on:
+  schedule:
+    - cron: '41 1 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: date-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  DATE_SHIFT_DAYS: '90'
+
+jobs:
+  shifted:
+    name: Tests 90 days ahead ${{ matrix.part }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Remember the test browser between runs
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install the test browser
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: bash tools/ci-local/browser-deps.sh install
+
+      - name: Install the browser's system libraries
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: bash tools/ci-local/browser-deps.sh deps
+
+      - name: Run this part 90 days ahead
+        continue-on-error: true
+        run: npx playwright test --project=mocked --project=phone --retries=0 --reporter=json,dot
+        env:
+          PW_LANE: rest
+          PW_PART: ${{ matrix.part }}/4
+          PLAYWRIGHT_JSON_OUTPUT_FILE: date-check/run.json
+
+      - name: Run each failure again, alone, with and without the shift
+        run: node tests/support/date-check.js date-check/run.json date-check/faults-${{ matrix.part }}.json
+
+      - name: Keep the list of date faults
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: faults-${{ matrix.part }}
+          path: date-check/faults-${{ matrix.part }}.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+  report:
+    name: Weekly date check result
+    needs: shifted
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Collect the lists
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: faults-*
+          path: date-check
+          merge-multiple: true
+
+      - name: Join the lists
+        run: node tests/support/date-check.js --join date-check/all.json date-check/faults-*.json
+
+      - name: A date fault? Open or update the one issue
+        if: ${{ needs.shifted.result != 'success' }}
+        run: node tests/support/report-issue.js --state red --label date-check-red --failed date-check/all.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: No date fault? Close the issue
+        if: ${{ needs.shifted.result == 'success' }}
+        run: node tests/support/report-issue.js --state green --label date-check-red
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
