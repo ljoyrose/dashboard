@@ -60,6 +60,7 @@ test.describe('Marketplace: a background read never loses a tap or typed text', 
   });
 
   test('new rows arrive while someone is typing: text, cursor, choice and opened part stay', async ({ page }) => {
+    await page.clock.install();
     const s = { rows: [cost(1)] };
     await start(page, '#/decide', s);
     await page.locator('#view details', { hasText: 'More (optional)' }).locator('summary').click();
@@ -71,7 +72,7 @@ test.describe('Marketplace: a background read never loses a tap or typed text', 
       b.focus(); b.value = '4.75'; b.setSelectionRange(2, 2); window.oldBox = b;
       document.getElementById('refresh').click();
     });
-    await expect(page.locator('#n-decide')).toHaveText('2');
+    await expect.poll(async () => { await page.clock.runFor(61000); return page.locator('#n-decide').textContent(); }).toBe('2');
     await expect.poll(() => page.evaluate(() => window.oldBox.isConnected)).toBe(false);
     await expect(box(page, 1)).toHaveValue('4.75');
     await expect(box(page, 1)).toBeFocused();
