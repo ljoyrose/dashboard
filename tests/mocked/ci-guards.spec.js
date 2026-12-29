@@ -205,12 +205,12 @@ test.describe('Alarm wiring @ci-guard', () => {
   });
 
   test('the alarm message is one technical line', () => {
-    const out = execFileSync('node', ['tests/support/report-issue.js', '--state', 'red', '--label', 'x', '--results', 'none', '--note', 'drill', '--dry-run'], {
+    const out = execFileSync('node', ['tests/support/report-issue.js', '--state', 'red', '--label', 'x', '--results', 'none', '--note', 'drill', '--sha', 'a'.repeat(40), '--failed', 'tests/fixtures/none.json', '--dry-run'], {
       cwd: REPO, encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '1' },
     });
     expect(out).toMatch(/--title cdhub: check failed/);
-    expect(out).toMatch(/--body Technical check failed\./);
-    expect(out).not.toMatch(/drill/);
+    expect(out).toMatch(/--body Technical check failed\. Run 1$/m);
+    expect(out).not.toMatch(/drill|Commit|Failed tests|a{40}/);
   });
 
   test('every workflow that can open an issue does it with the built-in token only (no stored secrets but the privacy denylist)', () => {
@@ -496,7 +496,7 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     const wf = read('.github/workflows/live-after-deploy.yml');
     expect(wf).toMatch(/npx playwright test --project=live-features/);
     expect(wf).toMatch(/LIVE_FEATURES: '1'/);
-    expect(wf).toMatch(/report-issue\.js --state red --label live-site-red --title "cdhub: live feature check failed" --sha "\$DEPLOYED_SHA" --failed /);
+    expect(wf).toMatch(/report-issue\.js --state red --label live-site-red --title "cdhub: live feature check failed"'\n/);
     expect(read('playwright.config.js')).toMatch(/name: 'live-features'[\s\S]*?grep: \/@live\\b\//);
     const live = fs.readdirSync(path.join(REPO, 'tests', 'mocked')).filter((f) => f.endsWith('.spec.js'))
       .flatMap((f) => [...read('tests/mocked/' + f).matchAll(/^\s*test\((['`])(?:(?!\1).|\\\1)*@live\b/gm)]);
@@ -510,8 +510,8 @@ test.describe('Publishing waits for the tests @ci-guard', () => {
     expect(wf).toMatch(/DEPLOYED_SHA: \$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}/);
     expect(wf).toMatch(/uses: actions\/checkout@[0-9a-f]{40} # [^\n]+\n {8}with:\n {10}ref: \$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}/);
     expect(wf).toContain('test "$(git rev-parse HEAD)" = "$DEPLOYED_SHA"');
-    // Both red paths name the deployed commit.
-    expect(wf.match(/report-issue\.js --state red [^\n]*--sha "\$DEPLOYED_SHA"/g) || []).toHaveLength(2);
+    expect(wf.match(/report-issue\.js --state red /g) || []).toHaveLength(2);
+    expect(wf).not.toMatch(/report-issue\.js [^\n]*(--sha|--failed)/);
     // Run 728: an apt 403 in install-deps skipped the live-smoke step, so the issue could never close.
     expect(wf).toMatch(/browser-deps\.sh deps/);
     expect(wf).toMatch(/continue-on-error: true\n {8}run: bash tools\/ci-local\/browser-deps\.sh deps/);
