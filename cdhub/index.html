@@ -6225,7 +6225,7 @@ function tempState(min,max,band,spot,day){ var lo=parseFloat(min), hi=parseFloat
  if(!isNaN(lo)&&lo<band.min) return 'cold'; if(!isNaN(hi)&&hi>band.max) return 'warm'; return 'ok'; }
 /* "1 dog" / "2 dogs" (OV11 14 Nov: never "1 dogs"). */
 function dogWord(n){ return n===1?spW('common_name','animal').toLowerCase():spMany().toLowerCase(); }
-/* Why a dog is on the "not yet placed" card (OV11 14 Nov, Joy in 4.3): its latest occupancy row points at a place
+/* Why a dog is on the "not yet placed" card: its latest occupancy row points at a place
    the round leaves out on this day. The reason comes from the need rows in force (room.no_dogs, room.no_overnight,
    room.in_use), never from room names. Tapping the name opens the same capacity-checked "place in" list as a move. */
 function unplacedWhy(d,date){
