@@ -34,7 +34,7 @@ test('tagSummary: empty page is "not found in page source", unchecked is "not ch
 // The first test shop's required fields, on an invented row.
 const GOOD = {
   key: 'shop.example.org', kind: 'shop', platform: 'Shopify', live_status: 'live', ga4: 'found (1)',
-  source: 'seed + Google & YouTube app', target_country: 'GB', merchant_center: 'linked (per Lisa, not machine-checked)',
+  source: 'seed + Google & YouTube app', target_country: 'GB', merchant_center: 'linked (not machine-checked)',
   ssl_expires: '2027-02-01', dmarc: 'missing'
 };
 
@@ -42,6 +42,9 @@ test('firstTestRowCheck: a complete invented row passes', () => {
   assert.deepEqual(S.firstTestRowCheck(GOOD, TODAY), []);
   const viaNote = Object.assign({}, GOOD, { target_country: '', access_note: 'feed country GB' });
   assert.deepEqual(S.firstTestRowCheck(viaNote, TODAY), []);
+  for (const [v, want] of [['linked (per Person A, not machine-checked)', []], ['linked (per the owner, not machine-checked)', []], ['linked (per Person A)', ['merchant_center']], ['not linked (not machine-checked)', ['merchant_center']]]) {
+    assert.deepEqual(S.firstTestRowCheck(Object.assign({}, GOOD, { merchant_center: v }), TODAY), want, v);
+  }
 });
 
 test('firstTestRowCheck: flags each blank field', () => {

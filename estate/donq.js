@@ -1,5 +1,3 @@
-// Lives in estate/ only because that folder is already copied by pages.yml (a workflow file the owner alone changes); it is the Do page, not the Web hub.
-// Do page, "Standing approvals" card (the owner, 2 Nov 2026). Loaded only when the Do page opens, so no other page pays for it.
 // Reads CHANGES/AA_CJ-DO-QUEUE-drive.csv (date, session, action, target, why blocked, status). Agents only append rows.
 // "Approve ticked" never edits that file: it saves ONE request file next to it, so an agent appending at the same moment
 // is never overwritten. The Master re-runs the ticked rows and marks them done. A tick approves only that row.
@@ -56,7 +54,7 @@
     if (!X.write()) { Q.afterWrite = true; X.askWrite(); return; } // Google asks once; the approval then goes on by itself
     X.setBusy(true); X.render();
     var meta = { name: 'AA_CJ-DO-APPROVE-' + Date.now() + '.json', parents: [qFile.parents[0]], mimeType: 'application/json' };
-    var body = { approved_by: 'Lisa (dashboard Approve ticked)', at: new Date().toISOString(), queue_file_id: qFile.id,
+    var body = { approved_by: ((root.DashOwner && root.DashOwner.name()) || 'Owner') + ' (dashboard Approve ticked)', at: new Date().toISOString(), queue_file_id: qFile.id,
       rows: p.map(function (r) { return { row: r.n, date: r.date, session: r.session, action: r.action, target: r.target }; }) };
     var b = 'dq' + Date.now();
     var payload = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + b + '\r\nContent-Type: application/json\r\n\r\n' + JSON.stringify(body) + '\r\n--' + b + '--';

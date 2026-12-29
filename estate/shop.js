@@ -11,7 +11,7 @@
   'use strict';
 
   var NOT_REPORTED = 'not reported';
-  var MC_LINKED = 'linked (per Lisa, not machine-checked)';
+  var MC_LINKED = /^linked \((?:per [^(),]+, )?not machine-checked\)$/i;
   var PLATFORM_APPS = ['Google & YouTube app', 'Facebook & Instagram app', 'Shopify web pixels', 'ClickFunnels'];
 
   // ---- Stage 7: tags ----
@@ -31,8 +31,6 @@
   function blank(v) { return v === undefined || v === null || String(v).trim() === ''; }
   function foundCount(v) { var m = /found \((\d+)\)/i.exec(String(v || '')); return m ? +m[1] : 0; }
 
-  // The first test shop's row must carry all of these. Returns the names of the blank or failed fields; [] = all pass.
-  // Merchant Center and target country are facts the owner gives (not machine-checked); SSL and DMARC come from scans.
   function firstTestRowCheck(row, today) {
     var r = row || {}, out = [];
     if (core.statusOf(r) !== 'live') out.push('live_status');
@@ -41,7 +39,7 @@
     var gb = String(r.target_country || '').trim().toUpperCase() === 'GB' ||
       /\bGB\b/.test(String(r.access_note || '')) || /\bGB\b/.test(String(r.feed || ''));
     if (!gb) out.push('target_country');
-    if (String(r.merchant_center || '').trim() !== MC_LINKED) out.push('merchant_center');
+    if (!MC_LINKED.test(String(r.merchant_center || '').trim())) out.push('merchant_center');
     var d = core.daysUntil(r.ssl_expires, today);
     if (d === null || d <= 0) out.push('ssl_expires');
     if (!/missing/i.test(String(r.dmarc || ''))) out.push('dmarc');
