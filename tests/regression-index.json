@@ -3774,5 +3774,9 @@
  {
   "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
   "ref": 1708
+ },
+ {
+  "title": "a correction kept at place ${at} among other saves is sent on its own, so its link is never lost; the plain saves still go in a list @regression",
+  "ref": 1727
  }
 ]
