@@ -53,5 +53,28 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(to) && /^\d{4}-\d{2}-\d{2}$/.test(day) && to < day;
   }
 
-  return { isMedCheck: isMedCheck, procedureDrug: procedureDrug, parasiteProduct: parasiteProduct, doseKey: doseKey, doseEnded: doseEnded, notDoses: notDoses };
+  function doseOf(r) {
+    var o = str(r && r.outcome).toLowerCase();
+    if (o === 'part_done') return 'part';
+    return /^(not_done|not_given|void|note)$|needed$/.test(o) ? 'not' : 'given';
+  }
+  var PLAIN = { '': 1, ok: 1, done: 1, recorded: 1, given: 1, late: 1 };
+  function doseWord(r) { var o = str(r && r.outcome).toLowerCase(); return PLAIN[o] ? '' : o.replace(/_/g, ' '); }
+  function carriedBy(logs, shown) {
+    var fix = {};
+    (logs || []).forEach(function (r) { if (r && str(r.corrects_id) && str(r.id)) fix['#' + str(r.corrects_id)] = r; });
+    return function (id) {
+      var c = fix['#' + str(id)], been = {}, found = '';
+      been['#' + str(id)] = 1;
+      while (c) {
+        if (been['#' + str(c.id)]) return '';
+        been['#' + str(c.id)] = 1;
+        if (doseOf(c) === 'not' || shown(c)) found = str(c.id);
+        c = fix['#' + str(c.id)];
+      }
+      return found;
+    };
+  }
+
+  return { doseOf: doseOf, doseWord: doseWord, carriedBy: carriedBy, isMedCheck: isMedCheck, procedureDrug: procedureDrug, parasiteProduct: parasiteProduct, doseKey: doseKey, doseEnded: doseEnded, notDoses: notDoses };
 }));
