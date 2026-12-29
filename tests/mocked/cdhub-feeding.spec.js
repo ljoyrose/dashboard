@@ -42,6 +42,7 @@ test('Feeding by area: round order, each dog with food and grams x meals, room t
 test('Feeding by food: one spelling each, its dogs and rooms, grams a day and kg a week; opens from Compliance', async ({ page, guard }) => {
   await open(page, guard);
   await page.evaluate(() => go('compliance'));
+  await expect.poll(async () => ((await page.locator('#main a[href="#/feeding"]').boundingBox()) || {}).height).toBeGreaterThanOrEqual(44);
   await page.locator('#main a[href="#/feeding"]').click();
   const food = page.locator('[data-fd="food"] [data-fd-food]');
   await expect(food).toHaveCount(1);
