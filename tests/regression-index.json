@@ -3818,5 +3818,13 @@
  {
   "title": "animal card: the job stays due by its last full dose, before and after @regression",
   "ref": 1
+ },
+ {
+  "title": "animal card: a full dose and a part dose of the same day both show, and the full one is the last given @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: full and part doses of the same day, with the rows in the other order @regression",
+  "ref": 1
  }
 ]

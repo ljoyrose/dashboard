@@ -1,7 +1,7 @@
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { csv, put } = require('../support/dog-photo-world');
 
-const DOGS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+const DOGS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'k', 'l', 'm', 'n'];
 const job = (id, dog, day, o) => [id, 't', o && o.type || 'cty-m', 'sub-' + dog, (o && o.item) || 'Pretend Tablet', (o && o.amount) || '1 tablet', (o && o.outcome) || 'ok', day + 'T09:00:00Z', day + 'T09:00:00Z', 'Pretend Person', 'tapped', (o && o.fixes) || '', (o && o.note) || ''].join(',');
 const LOGS = [
   job('a1', 'a', '2026-11-03'), job('a2', 'a', '2026-11-20', { outcome: 'not_done', note: 'spat it out' }),
@@ -12,12 +12,17 @@ const LOGS = [
   job('f1', 'f', '2026-11-20', { outcome: 'concern' }),
   job('g1', 'g', '2026-11-20'), job('g2', 'g', '2026-11-12', { fixes: 'g1' }),
   job('h1', 'h', '2026-11-12', { amount: '1 tablet' }), job('h2', 'h', '2026-11-12', { amount: '2 tablets', fixes: 'h1' }),
-  job('i1', 'i', '2026-11-20', { outcome: 'not_done' })
+  job('i1', 'i', '2026-11-20', { outcome: 'not_done' }),
+  job('k0', 'k', '2026-11-03'), job('k1', 'k', '2026-11-20', { outcome: 'part_done' }), job('k2', 'k', '2026-11-20'),
+  job('l1', 'l', '2026-11-20'), job('l2', 'l', '2026-11-20', { outcome: 'part_done' }),
+  job('m1', 'm', '2026-11-20', { outcome: 'part_done' }), job('m2', 'm', '2026-11-20', { outcome: 'part_done' }),
+  job('n1', 'n', '2026-11-20', { outcome: 'part_done' })
 ];
 const world = (w, logs) => {
   put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', DOGS.map((d) => 'sub-' + d + ',t,Dog ' + d.toUpperCase() + ',Female,2021-01-01,Breeding Female,entire')));
   put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', DOGS.map((d) => 's' + d + ',t,sub-' + d + ',Active')));
   put(w, 'BLD-occupancy.csv', csv('id,tenant_id,subject_id,area_id,moved_in,moved_out', DOGS.map((d) => 'o' + d + ',t,sub-' + d + ',area-z,2024-01-01,')));
+  put(w, 'BLD-dispense.csv', csv('id,tenant_id,subject_id,given_on,product,dose_volume,given_by', ['n0,t,sub-n,2026-11-20,Pretend Tablet,1 tablet,Pretend Person']));
   put(w, 'BLD-check_type.csv', csv('id,tenant_id,type_key,label,target,asks_item,active,effective_from,every_days', ['cty-m,t,medicine,Medicine,dog,true,true,2024-01-01,30']));
   put(w, 'BLD-check_log.csv', csv('id,tenant_id,check_type_id,subject_id,item,amount,outcome,happened_at,taken_at,taken_by,how_recorded,corrects_id,note', logs));
 };
@@ -71,6 +76,20 @@ const once = async (page) => {
 };
 test('animal card: a corrected medicine shows once, on its corrected date and with its corrected amount @regression', async ({ page, guard }) => { await open(page, guard, LOGS); await once(page); });
 test('animal card: the same when the correction stands above the old row @regression', async ({ page, guard }) => { await open(page, guard, LOGS.slice().reverse()); await once(page); });
+
+const sameDay = async (page) => {
+  for (const dog of ['k', 'l', 'n']) {
+    const c = await card(page, dog), day = c.list.filter((x) => x.startsWith('20 Nov 2026')).map((x) => x.replace('Pretend Person', '').replace('20 Nov 2026Pretend Tablet', '')).sort();
+    expect(day, dog).toEqual(['1 tablet', '1 tablet, part done']);
+    expect(c.sum, dog).toBe('Last given 20 Nov 2026 \u00b7 ' + (dog === 'k' ? 3 : 2) + ' this month');
+    expect(c.recent, dog).toBe('Last 30 daysPretend Tablet1 tabletlast 20 Nov 2026');
+  }
+  const m = await card(page, 'm');
+  expect(m.list).toHaveLength(2);
+  expect(m.sum).toBe('2 this month');
+};
+test('animal card: a full dose and a part dose of the same day both show, and the full one is the last given @regression', async ({ page, guard }) => { await open(page, guard, LOGS); await sameDay(page); });
+test('animal card: full and part doses of the same day, with the rows in the other order @regression', async ({ page, guard }) => { await open(page, guard, LOGS.slice().reverse()); await sameDay(page); });
 
 test('animal card: the job stays due by its last full dose, before and after @regression', async ({ page, guard }) => {
   await open(page, guard, LOGS);
