@@ -1580,7 +1580,8 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()){ navPatch(); pill(); dietPaint(); return; }
+function inHand(){ return !!document.querySelector('#main [data-round-read],#main .tcorr-form'); }
+function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()||inHand()){ navPatch(); pill(); dietPaint(); return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */

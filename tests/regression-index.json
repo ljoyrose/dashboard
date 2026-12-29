@@ -3814,5 +3814,9 @@
   {
   "title": "a correction kept at place ${at} among other saves is sent on its own, so its link is never lost; the plain saves still go in a list @regression",
   "ref": 1727
+ },
+ {
+  "title": "the later tables landing while a photo reading is open leave its numbers and Save in place @regression",
+  "ref": 1724
  }
 ]
