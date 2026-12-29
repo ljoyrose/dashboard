@@ -3722,5 +3722,25 @@
  {
   "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
   "ref": 1708
+ },
+ {
+  "title": "the Socialisation goal chips show goal names, puppy goals for a litter and adult goals for an adult @regression",
+  "ref": 1712
+ },
+ {
+  "title": "the Socialisation page does not scroll sideways at 412px, with a very long name in a list @regression",
+  "ref": 1712
+ },
+ {
+  "title": "the Socialisation page does not scroll sideways at 412px with extra large text, with a very long name in a list @regression",
+  "ref": 1712
+ },
+ {
+  "title": "the Socialisation page does not scroll sideways at 860px, with a very long name in a list @regression",
+  "ref": 1712
+ },
+ {
+  "title": "the Socialisation page does not scroll sideways at 860px with extra large text, with a very long name in a list @regression",
+  "ref": 1712
  }
 ]
