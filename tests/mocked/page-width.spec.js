@@ -100,7 +100,8 @@ for (const width of [1280, 390]) {
         expect(m.slot, 'Home icon or the empty place first in the bar').not.toBeNull();
         expect(Math.abs(m.slot.left - G), 'Home / empty place at the gutter').toBeLessThanOrEqual(0.5);
         expect(Math.round(m.slot.width), 'Home / empty place size').toBe(44);
-        expect(Math.abs(m.name.left - (G + 44 + 8)), 'name straight after Home (gutter + 44 + 8)').toBeLessThanOrEqual(0.5);
+        if (hub === 'cdhub') { const d = await page.locator('header #deviceBtn').boundingBox(); expect(Math.abs(d.x - (G + 44 + 8)), 'This device straight after Home').toBeLessThanOrEqual(0.5); expect(Math.round(d.width), 'This device size').toBe(44); }
+        expect(Math.abs(m.name.left - (G + 44 + 8 + (hub === 'cdhub' ? 44 + 8 : 0))), 'name straight after Home (gutter + 44 + 8)').toBeLessThanOrEqual(0.5);
       }
       noOverlap(m);
       seenAt[width + hub] = m.name.left;

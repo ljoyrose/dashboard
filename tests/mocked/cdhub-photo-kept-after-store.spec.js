@@ -4,6 +4,7 @@
 // finished. Invented room; pretend script; the write is held open by the test.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -21,6 +22,8 @@ test('a round photo says kept on this device only once it is stored, and is ther
   await page.evaluate(() => { const put = pqPut; window.__hold = new Promise((r) => { window.__release = r; }); window.pqPut = (j) => window.__hold.then(() => put(j)); });
   const btn = page.locator('.rphoto[data-slot="am"]').first();
   const area = await btn.getAttribute('data-area');
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await unfold(btn);
   await btn.click();
   await page.locator(`[data-round-read^="${area}|am"] input[data-rread="choose"]`).setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   const ctl = page.locator(`.tphoto[data-area="${area}"][data-slot="am"]`);

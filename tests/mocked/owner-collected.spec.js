@@ -1,6 +1,7 @@
 // Collected: the owner records one dog (a puppy or an adult) as collected, under Amend.
 // Invented animals only (Adult A, Young A, Young B). One dog changes. The litter is not handed over.
 const path = require('path');
+const { unfold } = require('../support/fold-open');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 
 const SHOTS = process.env.SHOTS || '';
@@ -110,6 +111,7 @@ test('Collected: an adult or a young one still here gets the control under Amend
   const room = page.locator(`[data-area="${await page.evaluate(() => window.__area)}"]`);
   await expect(room.locator('[data-dog-open="sub-ad"]')).toHaveCount(0);
   await expect(room.locator('[data-dog-open="sub-yb"]')).toHaveCount(1);
+  await unfold(room.locator('[data-dog-open="sub-yb"]'));
   await expect(room.locator('.tmin, .tmax, [data-temp]').first()).toBeVisible();
   await shot(page, 'collected-round-today-room-stays.png');
   await page.locator('#rdate').fill(earlier);

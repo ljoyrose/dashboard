@@ -5,6 +5,7 @@
 const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 const { usabilityInPage } = require('../support/usability-guard');
+const { unfold } = require('../support/fold-open');
 
 const U = usabilityInPage.toString();
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_health_more/exec';
@@ -33,6 +34,7 @@ test('The round: each dog line has Health check beside present / not here; it op
   const sent = await open(page, guard);
   await tabClick(page, '#nav button[data-go="round"]');
   const line = page.locator('.drow').first();
+  await unfold(line);
   const btn = line.locator('.herebtns [data-hc-open]');
   await expect(btn).toHaveAttribute('title', 'Health check');   // a stethoscope icon, so present / not here and it share one line on a phone
   await expect(btn.locator('use')).toHaveAttribute('href', '#i-stethoscope');
@@ -81,6 +83,7 @@ test('Compliance › Daily records: Check one dog… picks a dog from the round�
 test('neither new control is printed: the round’s Health check and Compliance’s Check one dog are hidden in print @live', async ({ page, guard }) => {
   await open(page, guard);
   await tabClick(page, '#nav button[data-go="round"]');
+  await unfold(page.locator('.drow .herebtns [data-hc-open]'));
   await expect(page.locator('.drow .herebtns [data-hc-open]').first()).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('.drow [data-hc-open]').first()).toBeHidden();
@@ -99,7 +102,8 @@ for (const run of RUNS) {
       await open(page, guard, run.width);
       await tabClick(page, '#nav button[data-go="round"]');
       const H = run.touch ? 44 : 36;
-      const boxes = await page.locator('.drow .herebtns [data-hc-open]').evaluateAll((b) => b.map((x) => { const r = x.getBoundingClientRect(); return { right: Math.round(r.right), h: r.height, w: r.width }; }));
+      const hcs = page.locator('.drow .herebtns [data-hc-open]'), boxes = [];
+      for (let i = 0; i < await hcs.count(); i++) { await unfold(hcs.nth(i)); await expect(hcs.nth(i)).toBeVisible(); boxes.push(await hcs.nth(i).evaluate((x) => { const r = x.getBoundingClientRect(); return { right: Math.round(r.right), h: r.height, w: r.width }; })); }
       expect(boxes.length).toBeGreaterThan(1);
       expect(new Set(boxes.map((b) => b.right)).size, 'every Health check ends at the same place').toBe(1);
       boxes.forEach((b) => { expect(b.h).toBeGreaterThanOrEqual(H); expect(b.w).toBeGreaterThanOrEqual(H); });

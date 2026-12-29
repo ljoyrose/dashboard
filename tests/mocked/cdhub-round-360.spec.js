@@ -4,6 +4,7 @@
 const base = require('../support/test');
 const { buildWorld } = require('../support/world');
 const c27 = require('../support/cdhub27');
+const { unfold } = require('../support/fold-open');
 
 const test = base.test.extend({ world: async ({}, use) => use(c27.install(buildWorld())) });
 const { expect } = base;
@@ -18,6 +19,7 @@ test('The round at 360px: a long name in the "add a dog" list does not make the 
   await page.goto('cdhub/#/round');
   await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
   const list = page.locator('select.radd').first();
+  await unfold(list);
   await expect(list).toBeVisible();
   // a name as long as real ones get (invented): the list must stay inside the screen
   await page.evaluate(() => document.querySelectorAll('select.radd').forEach((s) => { const o = document.createElement('option'); o.value = 'sample-long'; o.textContent = 'Whole litter with Sample Dog With A Very Long Registered Name (4)'; s.appendChild(o); }));

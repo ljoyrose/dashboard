@@ -1,6 +1,7 @@
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { csv, put } = require('../support/dog-photo-world');
 const F = require('../fixtures/not-here');
+const { unfold } = require('../support/fold-open');
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 const goneIds = F.GONE.map((r) => r.id);
@@ -37,6 +38,7 @@ test('@regression not here: gone records leave the Round, the room list, the cou
   expect(r.dod).not.toBe('');
   await page.evaluate(() => go('round'));
   for (const id of goneIds) await expect(page.locator(`#main [data-dog-open="${id}"]`)).toHaveCount(0);
+  await unfold(page.locator(`#main [data-dog-open="${F.HERE}"]`));
   await expect(page.locator(`#main [data-dog-open="${F.HERE}"]`).first()).toBeVisible();
   await page.evaluate(() => go('dogs'));
   await expect(page.locator(`#rows article.dc[data-dog="${F.HERE}"]`)).toHaveCount(1);
