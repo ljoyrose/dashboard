@@ -15,6 +15,7 @@ for (const at of [0, 1, 3]) {
     });
     await page.goto('cdhub/');
     await page.locator('#signinbtn').click();
+    await expect(page.locator('#nav button[data-go]').first()).toBeVisible();
     await page.evaluate(({ url, at }) => {
       window.sinkGate = async () => ({ ok: true, url, code: 'pretend-code' });
       const list = ['a', 'b', 'c'].map((k) => ({ id: 'cd-kept-' + k + '00001', fields: { check_type_id: 'cty-' + k, subject_id: 'sub-' + k, outcome: 'recorded' } }));
