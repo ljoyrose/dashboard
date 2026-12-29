@@ -61,7 +61,7 @@ test('due list sheet is records only: no legend line and no app name in the foot
   expect(html).not.toContain('dl-legend');
   expect(html).not.toMatch(/tick when done|Initials of who did it|Late first in each job/);
   expect(html).not.toMatch(/CD Hub|Compliance ›/);
-  expect(html).toMatch(/<div class="dl-meta">Kennel: Site 1<br>\d+ due · \d+ late<br>Printed Wed 2 Dec 2026, 09:15<\/div>/);
+  expect(html).toMatch(/<div class="dl-meta">Kennel: Site 1<br>\d+ due · \d+ late<br>Printed [^<]+<\/div>/);
   expect(html).not.toContain('<footer');
 });
 

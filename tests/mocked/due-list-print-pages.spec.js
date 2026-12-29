@@ -11,7 +11,7 @@ function list(...sizes) {
   return { span: 'week', from: '2026-12-02', to: '2026-12-08', groups, coming: [], late: sizes.reduce((a, b) => a + b, 0), due: 0 };
 }
 async function show(page, ...sizes) {
-  const html = J.dueListHtml({ title: 'Due list', span: 'This week', printed: '2 Dec 2026' }, list(...sizes));
+  const html = J.dueListHtml({ title: 'Due list', span: 'This week', printed: 'Day one, 09:15' }, list(...sizes));
   await page.setContent('<!doctype html><html><head><style>:root{--ink:#111;--line:#999;--card:#eee;--paper:#fff}' + J.DUE_LIST_CSS + '</style></head><body class="dl-printing"><div id="dlReport">' + html + '</div></body></html>');
   await page.emulateMedia({ media: 'print' });
 }
@@ -38,7 +38,7 @@ for (const sizes of [[3, 28, 9, 50], [12, 25, 40], [1, 1, 1, 30, 30]]) {
     expect(laid).toBe(0);
     expect(await page.locator('#dlReport footer').count()).toBe(0);
     expect(await page.locator('#dlReport tbody tr').count()).toBe(sizes.reduce((a, b) => a + b, 0));
-    await expect(page.locator('#dlReport .dl-meta')).toContainText('Printed 2 Dec 2026');
+    await expect(page.locator('#dlReport .dl-meta')).toContainText('Printed Day one, 09:15');
   });
 }
 
