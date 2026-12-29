@@ -1,6 +1,3 @@
-// Web Estate Hub, Stage 5 (Add): pure logic for the Add box. Builds the one request file the page drops into the
-// requests folder; the RR_WEB-ESTATE engine reads it, checks it again and writes one Properties row.
-// No network, no Drive, no DOM. Every example in the tests is invented (example.com style).
 (function (root, factory) {
   'use strict';
   var core = (typeof module === 'object' && module.exports) ? require('./core.js') : root.EstateCore;
