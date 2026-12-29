@@ -130,3 +130,29 @@ test('a correction with form answers is treated the same in a list as on its own
   assert.deepEqual([r.result.items[0].ok, r.result.items[0].code], [alone.ok, alone.code]);
   assert.equal(logRows(env).length, 1);
 });
+
+test('a staff-table correction in a list waits for approval and keeps its link, sent either way, first or last @regression', () => {
+  for (const direct of [true, false]) {
+    for (const first of [true, false]) {
+      const env = standardEnv({ props: { TABLE_ON_staff: 'true', MODE_staff: 'direct' } }), spec = env.ctx.PROPOSED_TABLES.staff, say = (direct ? 'correct' : 'add') + (first ? ' first' : ' last');
+      env.ctx.TABLES.staff = spec;
+      env.addFile(spec.file, fx.headerOnly(spec.columns));
+      const f = { person_id: 'per-test-1', role: 'Assistant', employment: 'part_time', started_on: '2026-09-01' };
+      const queued = save(env, req(env, { code: env.codes.owner, table: 'staff', action: 'add', fields: Object.assign({}, f) }));
+      env.email = 'owner@example.test';
+      assert.equal(env.ctx.ui_decide(queued.result.pending_id, 'approve', '').ok, true);
+      const old = recordsOf(env, spec.file)[0].id, fixed = Object.assign({}, f, { role: 'Manager' });
+      const fix = direct ? { request_id: 'r-fix-item-001', table: 'staff', action: 'correct', corrects_id: old, reason: 'New role', fields: fixed }
+        : { request_id: 'r-fix-item-001', table: 'staff', fields: Object.assign({ corrects_id: old }, fixed) };
+      const other = { request_id: 'r-plain-item-1', table: 'staff', fields: Object.assign({}, f, { started_on: '2026-10-01' }) };
+      const r = list(env, first ? [fix, other] : [other, fix]), got = Array.from(r.result.items).find((x) => x.request_id === 'r-fix-item-001');
+      assert.equal(recordsOf(env, spec.file).length, 1, say + ': nothing is written before approval');
+      if (!direct) { assert.equal(got.ok, false, say + ' is refused, never saved as a new row ' + JSON.stringify(got)); continue; }
+      assert.equal(got.ok, true, say + ' ' + JSON.stringify(got));
+      assert.equal(got.result.status, 'queued', say);
+      assert.equal(recordsOf(env, 'BLD-_pending.csv').filter((x) => x.pending_id === got.result.pending_id)[0].corrects_id, old, say);
+      assert.equal(env.ctx.ui_decide(got.result.pending_id, 'approve', '').ok, true);
+      assert.equal(recordsOf(env, spec.file).filter((x) => x.role === 'Manager')[0].corrects_id, old, say);
+    }
+  }
+});
