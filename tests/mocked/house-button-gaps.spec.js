@@ -6,6 +6,7 @@
 const base = require('../support/test');
 const { HUBS, go } = require('../support/hubs');
 const { buttonGaps, buttonClash } = require('../support/button-gaps');
+const { unfold } = require('../support/fold-open');
 const { expect } = base;
 const RUN = '(' + buttonGaps.toString() + ')';
 const CLASH = '(function (sel) { const buttonGaps = ' + buttonGaps.toString() + '; return (' + buttonClash.toString() + ')(sel); })';
@@ -164,6 +165,7 @@ for (const width of [390, 412, 860]) {
     await page.evaluate(() => { location.hash = '#/round'; });
     const card = page.locator('#roundJobs');
     await J.expect(card.locator('[data-jcal-row]')).toHaveCount(4);
+    await unfold(card);
     // buttons: the house rules, read on the card alone
     J.expect(await page.evaluate(RUN + '("#roundJobs")')).toEqual([]);
     J.expect(await page.evaluate(CLASH + '("#roundJobs")')).toEqual([]);
@@ -190,9 +192,10 @@ for (const width of [390, 412, 860]) {
       const b = document.getElementById('hub-outbox').getBoundingClientRect(), r = last.getBoundingClientRect(); return { rowBottom: r.bottom, barTop: b.top }; });
     J.expect(clear.rowBottom).toBeLessThanOrEqual(clear.barTop);
     // and with the Round's rooms taken away (the card is then the page's last card), the room under the page still clears it
-    const alone = await page.evaluate(() => { document.querySelectorAll('#main > :not(#roundJobs):not(h2)').forEach((x) => { x.style.display = 'none'; });
+    const alone = await page.evaluate(() => { document.querySelectorAll('#main > :not(#roundJobs):not(h2):not(:has(#roundJobs)), #roundJobs ~ *, :has(> #roundJobs) > :not(#roundJobs)').forEach((x) => { x.style.display = 'none'; });
       const last = [...document.querySelectorAll('#roundJobs [data-jcal-row]')].pop(); window.scrollTo(0, document.documentElement.scrollHeight);
       const b = document.getElementById('hub-outbox').getBoundingClientRect(), r = last.getBoundingClientRect(); return { rowBottom: r.bottom, barTop: b.top }; });
     J.expect(alone.rowBottom).toBeLessThanOrEqual(alone.barTop);
+    J.expect(await page.locator('#roundJobs [data-jcal-row]').last().isVisible()).toBe(true);
   });
 }

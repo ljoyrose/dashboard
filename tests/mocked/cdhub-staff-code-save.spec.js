@@ -6,6 +6,7 @@ const path = require('path');
 const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
 const { tabClick } = require('../support/tabs');
+const { unfold, openDevice } = require('../support/fold-open');
 
 const SINK = 'https://script.google.com/macros/s/PRETENDSCRIPT/exec';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAmElEQVR4nO3QMREAIBDAsJeDJnTiD2RkoEP2XufsdX82OkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAO0BRAlSDuvH3FYAAAAASUVORK5CYII=', 'base64');
@@ -236,6 +237,7 @@ async function saveOnce(page, guard) {
 }
 
 async function panelIsOn(page) {
+  await openDevice(page);
   const box = page.locator('#sinkcard');
   await expect(box).toContainText('Saving on this device: on');
   await expect(page.locator('#sinkcode')).toHaveValue('••••••');
@@ -301,6 +303,7 @@ test('closing and reopening the browser keeps saving on: the panel says on and a
   // First open: the address comes from Drive, the code is typed once and accepted.
   let { ctx, page } = await launch(true);
   await tabClick(page, '#nav button[data-go="round"]');
+  await unfold(page.locator('.racc').first());
   await page.locator('.racc').first().selectOption('limited');
   await enterCode(page, CODE);
   await expect(page.locator('.rsave').first()).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);
@@ -310,6 +313,7 @@ test('closing and reopening the browser keeps saving on: the panel says on and a
   ({ ctx, page } = await launch(false));
   await tabClick(page, '#nav button[data-go="round"]');
   await panelIsOn(page);
+  await unfold(page.locator('.racc').first());
   await page.locator('.racc').first().selectOption('limited');
   await expect(page.locator('.rsave').first()).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);
   await expect(page.getByRole('dialog', { name: 'Staff code' })).toHaveCount(0);
@@ -337,6 +341,8 @@ async function openWithKeys(page, guard, keys) {
   await page.reload();
   if (await page.locator('#signinbtn').isVisible()) await page.locator('#signinbtn').click();
   await tabClick(page, '#nav button[data-go="round"]');
+  await unfold(page.locator('.racc').first());
+  await openDevice(page);
   return sent;
 }
 
@@ -392,6 +398,7 @@ test('BLD-save-webapp.json with optional set_at and set_by still gives the save 
   await page.goto('cdhub/');
   await page.locator('#signinbtn').click();
   await tabClick(page, '#nav button[data-go="round"]');
+  await unfold(page.locator('.racc').first());
   await page.locator('.racc').first().selectOption('limited');
   await enterCode(page, CODE);
   await expect(page.locator('.rsave').first()).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);
@@ -425,6 +432,7 @@ test.describe('one copy for both pages', () => {
     if (await page.locator('#signinbtn').isVisible()) await page.locator('#signinbtn').click();
     await tabClick(page, '#nav button[data-go="round"]');
     await panelIsOn(page);
+    await unfold(page.locator('.racc').first());
     await page.locator('.racc').first().selectOption('limited');
     await expect(page.locator('.rsave').first()).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);
     await expect(page.getByRole('dialog', { name: 'Staff code' })).toHaveCount(0);
@@ -446,7 +454,7 @@ test('owner device: the saving card shows no staff code box, says why, keeps no 
 
   await page.locator('#sinkforgetcode').click();
   await expect(box.locator('[data-owner-code-kept]')).toHaveCount(0);
-  await expect(page.locator('#actingAs [data-acting-note]')).toHaveText('The staff code was removed from this device. Saving stays on.');
+  await expect(page.locator('#house-toast .ht-t')).toHaveText('The staff code was removed from this device. Saving stays on.');
   expect(await page.evaluate((ks) => ks.map((k) => localStorage.getItem(k)).concat([sessionStorage.getItem('cdhub.staff.session')]), CODE_KEYS)).toEqual([null, null, null, null, null]);
   expect(await page.evaluate(() => localStorage.getItem('cdhub.save.off'))).toBeNull();   // saving was not switched off
 
@@ -470,7 +478,6 @@ test('a device signed in with Google but not yet accepted as the owner still sho
 // 2 Dec 2026 (the owner): "always show WHO the device is acting as, plainly and persistently, and acknowledge every switch".
 // One line under the header of every signed-in page says who saves; each change shows one short confirmation beside it.
 const who = (page) => page.locator('#actingAs [data-acting-who]');
-const note = (page) => page.locator('#actingAs [data-acting-note]');
 
 test('acting as: the owner sees the Owner line on every page, confirmed after signing in @regression', async ({ page, guard }) => {
   rooms(guard.world);
@@ -480,7 +487,7 @@ test('acting as: the owner sees the Owner line on every page, confirmed after si
   await expect(page.locator('#actingAs')).toBeHidden();   // the sign-in screen: no one is acting yet
   await page.locator('#signinbtn').click();
   await expect(who(page)).toHaveText('Acting as: Owner');
-  await expect(note(page)).toHaveText('Now acting as Owner. Saves are recorded as you.');
+  await expect(page.locator('body')).not.toContainText('Now acting as Owner. Saves are recorded as you.');
   for (const v of ['dogs', 'round']) {
     await tabClick(page, `#nav button[data-go="${v}"]`);
     await expect(who(page)).toHaveText('Acting as: Owner');
@@ -491,7 +498,7 @@ test('acting as: the owner sees the Owner line on every page, confirmed after si
 test('acting as: a staff code that is accepted switches the line to Staff, with a confirmation and no name or code shown', async ({ page, guard }) => {
   await saveOnce(page, guard);
   await expect(who(page)).toHaveText('Acting as: Staff (staff code)');
-  await expect(note(page)).toHaveText('Now acting as Staff. Saves are recorded under this code.');
+  await expect(page.locator('body')).not.toContainText('Now acting as Staff. Saves are recorded under this code.');
   const line = await page.locator('#actingAs').evaluate((e) => e.textContent);
   expect(line).not.toContain(CODE);
   expect(line).not.toContain('River');
@@ -504,16 +511,18 @@ test('acting as: a refused staff code says so, and the device is not acting as s
   await page.locator('[data-move-panel] [data-move-to="area-1"]').click();
   await enterCode(page, 'not-a-real-code');
   await expect(page.locator('[data-move-msg]')).toHaveText('Not saved: That staff code was not recognised.');
-  await expect(note(page)).toHaveText('That staff code was not accepted. Nothing was saved under it.');
+  await expect(page.locator('#house-toast .ht-t')).toHaveText('That staff code was not accepted. Nothing was saved under it.');
   await expect(who(page)).toHaveText('Acting as: no one yet (a save will ask for a staff code)');
 });
 
 test('acting as: Switch off here and signing out are both shown; signed out leaves only the sign-in screen', async ({ page, guard }) => {
   await saveOnce(page, guard);
   await tabClick(page, '#nav button[data-go="round"]');
+  await openDevice(page);
   await page.locator('#sinkoff').click();
   await expect(who(page)).toHaveText('Acting as: no one (saving is switched off on this device)');
-  await expect(note(page)).toHaveText('Saving is switched off on this device. Nothing is saved until it is switched on again.');
+  await expect(page.locator('#house-toast .ht-t')).toHaveText('Saving is switched off on this device. Nothing is saved until it is switched on again.');
+  await expect(page.locator('#sinkcard h4')).toHaveText('Saving on this device: off');
   await page.locator('#cdSignout').click();
   await expect(page.locator('#signinbtn')).toBeVisible();
   await expect(page.locator('#actingAs')).toBeHidden();

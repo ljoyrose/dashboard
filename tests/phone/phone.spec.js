@@ -4,6 +4,7 @@
 // Google sign-in and Drive are pretend here too.
 const { test, expect } = require('../support/test');
 const { tabClick, openView } = require('../support/tabs');
+const { openDevice } = require('../support/fold-open');
 
 // Sideways scroll = the page is wider than the screen. 1px of slack for rounding.
 const noSidewaysScroll = async (page, where) => {
@@ -69,6 +70,7 @@ test.describe('Phone: CD Hub house look', () => {
     expect(Math.round((await page.locator('header').boundingBox()).height), 'top bar height').toBe(56);
     await expect(page.locator('#moreBtn')).toHaveCount(0);
     await expect(page.locator('#backHome')).toBeVisible();
+    await openDevice(page);
     await expect(page.locator('#houseLookBtn')).toBeVisible();
   });
 });

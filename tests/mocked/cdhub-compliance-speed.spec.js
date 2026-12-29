@@ -131,7 +131,8 @@ test.describe('CD Hub: Compliance speed', () => {
     await signIn(page);
     await fullRead(page);
     expect(await page.evaluate(() => Object.keys(READ_TXT).length)).toBeGreaterThan(5);
-    await page.locator('header button[data-signout]').click();
+    await page.getByRole('button', { name: 'This device' }).click();
+    await page.locator('#devicePanel button[data-signout]').click();
     await expect(page.locator('#main')).toContainText('Sign in to see the tables');
     expect(await page.evaluate(() => Object.keys(READ_TXT).length + Object.keys(READ_MOD).length)).toBe(0);
   });
