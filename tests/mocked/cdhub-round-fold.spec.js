@@ -1,4 +1,5 @@
 const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { unfold } = require('../support/fold-open');
 
 async function round(page, guard, width, scale) {
   await page.setViewportSize({ width: width || 412, height: 900 });
@@ -29,6 +30,7 @@ test('@regression The round opens with every card folded', async ({ page, guard 
 
 test('@regression The round keeps one card open at a time', async ({ page, guard }) => {
   await round(page, guard);
+  await unfold(page.locator('[data-fold-group]'));
   await chev(rooms(page).nth(0)).click();
   await expect(chev(rooms(page).nth(0))).toHaveAttribute('aria-expanded', 'true');
   await chev(rooms(page).nth(1)).click();
@@ -41,11 +43,12 @@ test('@regression The round keeps one card open at a time', async ({ page, guard
 
 test('@regression The round is folded again on the next visit', async ({ page, guard }) => {
   await round(page, guard);
+  await unfold(page.locator('[data-fold-group]'));
   await chev(rooms(page).nth(0)).click();
   await expect(chev(rooms(page).nth(0))).toHaveAttribute('aria-expanded', 'true');
   await page.evaluate(() => go('dogs'));
   await page.evaluate(() => go('round'));
-  await expect(rooms(page).first()).toBeVisible();
+  await expect(page.locator('[data-fold-group]')).toBeVisible();
   await expect(shut(page)).toHaveCount(0);
   const kept = await page.evaluate(() => localStorage.getItem('dash-fold') || '');
   expect(kept).not.toContain('round');
@@ -88,6 +91,7 @@ test('@regression This device opens from the status dot', async ({ page, guard }
 test('@regression An open room on a phone has AM and PM side by side, every control 44px', async ({ page, guard }) => {
   await round(page, guard, 412);
   const card = rooms(page).last();
+  await unfold(page.locator('[data-fold-group]'));
   await chev(card).click();
   const am = await card.locator('.tmin[data-slot="am"]').first().boundingBox();
   const pm = await card.locator('.tmin[data-slot="pm"]').first().boundingBox();
@@ -106,6 +110,7 @@ for (const width of [277, 360, 412, 600]) for (const scale of [0, 1.3]) {
       return [...document.querySelectorAll('#main *, #devicePanel *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > W + 1 || r.left < -1); }).map((e) => e.tagName + '.' + e.className).slice(0, 5);
     });
     expect(await over()).toEqual([]);
+    await unfold(page.locator('[data-fold-group]'));
     await chev(rooms(page).last()).click();
     await expect(rooms(page).last().locator('.tmin').first()).toBeVisible();
     expect(await over()).toEqual([]);

@@ -872,6 +872,7 @@ body{padding:10mm!important;-webkit-box-decoration-break:clone;box-decoration-br
 #main [data-house-folded]>[data-fold-part]{display:revert!important}
 #main[data-view="round"] [data-house-folded]>.tmp{display:grid!important}
 #main[data-view="round"] [data-round-count],#main[data-view="round"] [data-room-n]{display:none!important}
+#main[data-view="round"] [data-fold-group]{border:0!important;padding:0!important;margin:0!important;background:none!important}
 #main .card,#main .mcard,#main .dc{background:#fff!important}
 .card,.mcard,.dc{break-inside:avoid;page-break-inside:avoid}
 h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
@@ -6289,8 +6290,7 @@ function pageRound(){
     +(unN<unplaced.length?'<p class="mut">Showing '+unN+' of '+unplaced.length+'.</p><button type="button" class="cb" data-unshow="more">Show more</button> <button type="button" class="cb" data-unshow="all">Show all</button>':''):'')+'</div>';
  var left=roundJobsLeft(date), todoOf=function(aid){ return roundTakeN(aid,date)+(left[aid]||0); };
  var allDogs=0, allTodo=0; w.forEach(function(c){ allDogs+=inCabin(c.area.id,date).length; allTodo+=todoOf(c.area.id); });
- if(w.length) h+='<p class="mut rcount" data-round-count>'+w.length+' '+(w.length===1?'room':'rooms')+(allDogs||allTodo?' \u00b7 ':'')+roundRoomN(allDogs,allTodo)+'</p>';
- h+='<div class="rcabins">';   /* the cabins together: two a row on the printed round sheet */
+ var hr=h; h='<div class="rcabins">';
  w.forEach(function(c){
   var a=c.area, aid=a.id;
   var k=roundKey(date,aid), r=ROUND[k]||{}, sel=inCabin(aid, date), savedRound=savedSeen(aid,date);
@@ -6349,6 +6349,7 @@ function pageRound(){
    +'</div>';
  });
  h+='</div>';
+ h=hr+(w.length?DashKit.fold.group('round-rooms',w.length+' '+(w.length===1?'room':'rooms')+(allDogs||allTodo?' \u00b7 ':'')+roundRoomN(allDogs,allTodo),h,'class="rcount" data-round-count'):h);
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Give a reason for each, or one for all.</p>'
   +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="Reason for all" placeholder="Reason for all">'
   +'<button type="button" class="btn" data-pwhy-apply>Apply</button></div></div>';
