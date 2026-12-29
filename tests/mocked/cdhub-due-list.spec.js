@@ -49,7 +49,7 @@ test('due list sheet: title, Name column (no signatures, no notes), Coming up on
   expect(html).not.toContain('Coming up');   // nothing coming up after this week: the section is left out, no "nothing" line
   expect(J.dueListHtml({ printed: 'x' }, J.dueList(V(), { span: 'today' }))).toContain('Coming up (next 7 days, to 9 Dec)');
   expect(html).toContain('Printed Wed 2 Dec 2026, 09:15');
-  expect(html).toContain('class="dl-pages"');
+  expect(html).not.toContain('dl-pages');
   expect(J.DUE_LIST_CSS).toContain('size:A4 portrait');
   expect(J.DUE_LIST_CSS).toMatch(/counter\(page\).*counter\(pages\)/);
   const none = J.dueListHtml({ printed: 'x' }, J.dueList(Object.assign(V(), { logs: [] , types: [] }), { span: 'today' }));
@@ -61,7 +61,8 @@ test('due list sheet is records only: no legend line and no app name in the foot
   expect(html).not.toContain('dl-legend');
   expect(html).not.toMatch(/tick when done|Initials of who did it|Late first in each job/);
   expect(html).not.toMatch(/CD Hub|Compliance ›/);
-  expect(html).toMatch(/<footer class="dl-foot"><span>Printed Wed 2 Dec 2026, 09:15<\/span>/);
+  expect(html).toMatch(/<div class="dl-meta">Kennel: Site 1<br>\d+ due · \d+ late<br>Printed Wed 2 Dec 2026, 09:15<\/div>/);
+  expect(html).not.toContain('<footer');
 });
 
 // Part 2: the button on Compliance > Jobs prints the sheet inside the page. The job34 world's own dogs and rooms; invented job rows.
@@ -95,13 +96,14 @@ hubTest('Compliance > Jobs: Print due list (This week) prints the A4 sheet with 
   await hubExpect(rep.locator('th.dl-who').first()).toHaveText('Name');
   await hubExpect(rep.locator('[data-dl-coming]')).toContainText('Coming up (next 7 days');
   await hubExpect(rep.locator('[data-dl-coming] ~ [data-dl-job="weight_condition"] tbody tr')).toHaveCount(1);
-  await hubExpect(rep.locator('.dl-foot')).toContainText('Printed ');
+  await hubExpect(rep.locator('.dl-meta')).toContainText('Printed ');
   await hubExpect(rep).not.toContainText('Pretend bath');
   await hubExpect(rep.locator('th', { hasText: /^Notes?$/ })).toHaveCount(0);   // no notes column on any print
   await hubExpect(page.locator('body')).toHaveClass(/dl-printing/);
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await hubExpect(page.locator('body')).not.toHaveClass(/dl-printing/);
   await hubExpect(rep).toBeHidden();   // only on paper
+  await hubExpect(page.locator('#dlCss')).toHaveCount(0);
 });
 
 hubTest('Compliance > Jobs: Print due list with nothing due prints nothing and says so; the sheet has no notes column @regression', async ({ page, guard }) => {
