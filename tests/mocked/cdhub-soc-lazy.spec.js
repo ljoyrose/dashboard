@@ -5,6 +5,7 @@
 const { test: base, expect } = require('../support/test');
 const { buildWorld, IDS } = require('../support/world');
 const { openView } = require('../support/tabs');
+const test = base;
 
 const SOC = /\/cdhub\/soc-(plan|page)\.js(\?|$)/;
 const signIn = async (page) => {
@@ -72,7 +73,7 @@ base('a tab redraw keeps an unchanged tab and redraws one whose late mark alone 
   expect(r.kept, 'the other tabs are left as they are').toBe(r.total - 1);
 });
 
-base('the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression', async ({ page }) => {
+test('the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression', async ({ page }) => {
   await page.goto('cdhub/');
   await signIn(page);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
