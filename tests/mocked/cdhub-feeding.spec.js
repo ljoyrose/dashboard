@@ -42,7 +42,6 @@ test('Feeding by area: round order, each dog with food and grams x meals, room t
 test('Feeding by food: one spelling each, its dogs and rooms, grams a day and kg a week; opens from Compliance', async ({ page, guard }) => {
   await open(page, guard);
   await page.evaluate(() => go('compliance'));
-  await expect.poll(async () => ((await page.locator('#main a[href="#/feeding"]').boundingBox()) || {}).height).toBeGreaterThanOrEqual(44);
   await page.locator('#main a[href="#/feeding"]').click();
   const food = page.locator('[data-fd="food"] [data-fd-food]');
   await expect(food).toHaveCount(1);
@@ -88,4 +87,17 @@ test('Feeding: a read more than 5 minutes old is read again before the page show
     load = was; return n;
   });
   expect(reads).toBe(1);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('Feeding: the way in from Compliance and from The round is at least 44px high', async ({ page, guard }) => {
+    await open(page, guard);
+    for (const id of ['compliance', 'round']) {
+      await page.evaluate((x) => go(x), id);
+      const way = page.locator('#main a[href="#/feeding"]');
+      await expect(way).toBeVisible();
+      expect((await way.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
+  });
 });
