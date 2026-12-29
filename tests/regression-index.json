@@ -3706,5 +3706,9 @@
  {
   "title": "Round Jobs today: a daily job in force that is on no calendar is still listed with its Done today @regression",
   "ref": 1699
+ },
+ {
+  "title": "a dose paired to its staff job by a copy_of link prints once, as a text-paired and an unpaired dose do @regression",
+  "ref": 1
  }
 ]

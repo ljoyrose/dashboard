@@ -354,6 +354,25 @@ test('a dose copied from a staff job prints once whether the job id is in its no
   expect(Due.ownRows({ dispense: dispense.concat([plain]) }, 'dispense').map((r) => r.id)).toEqual(['dsp-own']);   // copies are counted by their job record
 });
 
+test('a dose paired to its staff job by a copy_of link prints once, as a text-paired and an unpaired dose do @regression', () => {
+  const types = [{ id: 'ct-med', type_key: 'medicine', label: 'Medicine given', amount_unit: 'dose' }];
+  const job = (id, day) => ({ id, check_type_id: 'ct-med', subject_id: 'sub-test-dog-1', item: 'Sample Drops', amount: '2 ml', outcome: 'ok', happened_at: day + 'T09:00:00Z' });
+  const logs = [job('clg-20261210-090000-bb01', '2026-12-10'), job('clg-20261211-090000-bb02', '2026-12-11'), job('clg-20261212-090000-bb03', '2026-12-12')];
+  const dispense = [
+    { id: 'dsp-link', subject_id: 'sub-test-dog-1', given_on: '2026-12-10', product: 'Other Drops', dose_volume: '1 ml', source: 'staff phone' },
+    { id: 'dsp-text', subject_id: 'sub-test-dog-1', given_on: '2026-12-11', product: 'Other Drops', dose_volume: '1 ml', note: 'from clg-20261211-090000-bb02' },
+    { id: 'dsp-own', subject_id: 'sub-test-dog-1', given_on: '2026-12-13', product: 'Other Drops', dose_volume: '1 ml' }
+  ];
+  const links = [
+    { id: 'lnk-1', from_table: 'dispense', from_id: 'dsp-link', role: 'copy_of', to_table: 'check_log', to_id: 'clg-20261210-090000-bb01', from_date: '2026-12-10', to_date: '' },
+    { id: 'lnk-2', from_table: 'dispense', from_id: 'dsp-own', role: 'copy_of', to_table: 'check_log', to_id: 'clg-20261212-090000-bb03', from_date: '2026-12-13', to_date: '2026-12-13' }
+  ];
+  const ids = R.combine(dispense, logs, types, '2026-12-20', links).map((r) => r.id).sort();
+  expect(ids).toEqual(['clg-20261212-090000-bb03', 'dsp-link', 'dsp-own', 'dsp-text']);
+  expect(R.counts(R.combine(dispense, logs, types, '2026-12-20', links))['2026-12']).toBe(4);
+  expect(R.counts(R.combine(dispense, logs, types, '2026-12-20'))['2026-12']).toBe(5);
+});
+
 test('a parenthesised authorship suffix is left off the medicines print, the CSV and the name', () => {
   const [named, visit] = R.build([
     { id: 's', subject_id: 'sub-test-dog-1', given_on: '2026-02-03', product: 'Med C', dose_volume: '1 tablet', given_by: 'Sample Person (written by Tool)', note: 'with food (imported by Tool) (via Tool)' },

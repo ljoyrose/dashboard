@@ -170,14 +170,23 @@
      row's corrects_id), a Remove (end_reason), a course dose not given, and a job record's copy (note or source names a clg- id:
      the job record counts). Other tables pass through. */
   var COPY_RE = /\bclg-(?=[a-z0-9-]*\d)[a-z0-9-]+/i;
+  function copyLinks(links) {
+    var m = {};
+    (links || []).forEach(function (l) {
+      if (!l || l.from_table !== 'dispense' || l.role !== 'copy_of' || l.to_table !== 'check_log' || String(l.to_date || '').trim()) return;
+      var f = String(l.from_id || '').trim(), t = String(l.to_id || '').trim();
+      if (f && t) (m[f] = m[f] || []).push(t);
+    });
+    return m;
+  }
   function ownRows(records, table) {
     records = records || {};
     if (table !== 'dispense' && table !== 'parasites') return records[table] || [];
-    var all = records.dispense || [], gone = {}, MR = typeof BLDMedRows !== 'undefined' ? BLDMedRows : null;
+    var all = records.dispense || [], gone = {}, MR = typeof BLDMedRows !== 'undefined' ? BLDMedRows : null, paired = copyLinks(records.links);
     all.forEach(function (r) { if (r && String(r.corrects_id || '').trim()) gone[String(r.corrects_id).trim()] = 1; });
     return all.filter(function (r) {
       if (!r || gone[String(r.id || '').trim()] || String(r.end_reason || '').trim() || String(r.outcome || '').trim() === 'not_given') return false;
-      if (COPY_RE.test(r.note + ' ' + r.source)) return false;
+      if (paired[String(r.id || '').trim()] || COPY_RE.test(r.note + ' ' + r.source)) return false;
       return table === 'dispense' || !!(MR && MR.parasiteProduct && MR.parasiteProduct(r.product));
     });
   }
