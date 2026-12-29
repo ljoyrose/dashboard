@@ -3798,5 +3798,9 @@
  {
   "title": "medicines register: a year with a busy month prints every dose of every month @regression",
   "ref": 1
+  },
+  {
+  "title": "a correction kept at place ${at} among other saves is sent on its own, so its link is never lost; the plain saves still go in a list @regression",
+  "ref": 1727
  }
 ]
