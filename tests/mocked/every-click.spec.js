@@ -2,6 +2,7 @@
 // (goes somewhere, opens a tab, changes the page, or asks a question). No dead clicks, no missing pages, no errors.
 // Uses the pretend Google and Drive only. External links are checked (https, new tab) but not opened.
 const { test, expect } = require('../support/test');
+const { unfold } = require('../support/fold-open');
 
 const ROUTES = [
   ['./', ['#/map', '#/drives', '#/drives/shared', '#/drives/readfirst', '#/drives/shared/drv-alpha1', '#/drives/work', '#/drives/personal-drive', '#/drives/usb', '#/drives/dropbox', '#/drives/icloud', '#/drives/mac', '#/bin', '#/changes', '#/changes/24h', '#/changes/7d', '#/changes/totals'], '#signInBtn'],
@@ -93,6 +94,7 @@ for (const [base, hashes, signBtn] of ROUTES) {
       // (aria-expanded false), a second opens again. Then the crawl below leaves them out.
       for (const it of items.filter((x) => x.fold)) {
         const b = page.locator(`[data-audit="${it.i}"]`);
+        if (`${base}${hash}` === 'cdhub/#/round') { await expect(b, `${it.name}: starts folded`).toHaveAttribute('aria-expanded', 'false'); await b.click({ timeout: 3000 }); await expect(b, `${it.name}: opens`).toHaveAttribute('aria-expanded', 'true'); }
         await b.click({ timeout: 3000 });
         await expect(b, `${it.name}: folds`).toHaveAttribute('aria-expanded', 'false');
         await b.click({ timeout: 3000 });
@@ -151,5 +153,7 @@ test('CD Hub Today: the temperature tile opens The round, where temperatures are
   await tile.click();
   await expect(page).toHaveURL(/#\/round$/);
   await expect(page.locator('h2', { hasText: 'The round' })).toBeVisible();
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await unfold(page.locator('.tmin'));
   await expect(page.locator('.tmin').first()).toBeVisible();
 });

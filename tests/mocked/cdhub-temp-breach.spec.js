@@ -4,6 +4,7 @@
 // its action line show once a slot, not once for min and again for max. Invented rooms and readings (room codes only).
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
+const { unfold } = require('../support/fold-open');
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_temp_breach/exec';
 
@@ -75,9 +76,9 @@ test('the band flag and its action line show once a slot, not once for min and a
     ROUND[roundKey(todayISO(), id)] = Object.assign(ROUND[roundKey(todayISO(), id)] || {}, { t_am: { min: '1.0', max: '1.0', at: new Date().toISOString(), id: 'rd-x' } });
   }, r[1].id);
   await tabClick(page, '#nav button[data-go="round"]');
-  const msg = page.locator(`.tmsg[data-area="${r[1].id}"][data-slot="am"]`);
-  await expect(msg.locator('.pill.no', { hasText: 'below band' })).toHaveCount(1);
-  await expect(msg.getByText('EMERGENCY: pretend action for a cold room')).toHaveCount(1);
+  const note = page.locator(`.tnote[data-area="${r[1].id}"][data-slot="am"]`);
+  await expect(note.locator('.pill.no', { hasText: 'below band' })).toHaveCount(1);
+  await expect(note.getByText('EMERGENCY: pretend action for a cold room')).toHaveCount(1);
 });
 
 test('typed on the round: kept with What was done? it is not left open; kept with the note empty it is an open item on Today @live', async ({ page, guard }) => {
@@ -86,6 +87,7 @@ test('typed on the round: kept with What was done? it is not left open; kept wit
   await tabClick(page, '#nav button[data-go="round"]');
   const type = async (id, v) => {
     const mn = page.locator(`.tmin[data-area="${id}"][data-slot="am"]`), mx = page.locator(`.tmax[data-area="${id}"][data-slot="am"]`), msg = page.locator(`.tmsg[data-area="${id}"][data-slot="am"]`);
+    await unfold(mn);
     await mn.fill(v); await mn.blur(); await mx.fill(v); await mx.blur();
     await msg.getByRole('button', { name: 'Keep' }).click();
     return msg;
@@ -93,10 +95,10 @@ test('typed on the round: kept with What was done? it is not left open; kept wit
   let msg = await type(r[0].id, '1.0');
   await msg.locator('[data-tnote-in]').fill('Heater on');
   await msg.getByRole('button', { name: 'Save reading' }).click();
-  await expect(msg).toContainText('Saved');
+  await expect(msg.locator('[data-saved="good"]')).toBeVisible();
   msg = await type(r[1].id, '2.0');
   await msg.getByRole('button', { name: 'Save reading' }).click();
-  await expect(msg).toContainText('Saved');
+  await expect(msg.locator('[data-saved="good"]')).toBeVisible();
   await page.evaluate(() => go('work', false));
   await expect(page.locator('#needsCard .mrow', { hasText: 'below band' })).toHaveCount(1);
   await expect(page.locator('#needsCard .mrow', { hasText: r[1].code + ' below band 2.0 °C – act or correct' })).toHaveCount(1);
@@ -120,6 +122,7 @@ test('the round Readings table heads its two reading columns AM and PM, the same
   await page.locator('#rdate').fill('2026-01-15');   // the fixture day with kept readings, as the Readings card test in cdhub.spec uses
   await page.locator('#rdate').dispatchEvent('change');
   const kept = page.locator('#kept-readings');
+  await unfold(kept);
   await expect(kept.locator('tbody tr').first()).toBeVisible();
   await expect(kept.locator('thead th')).toHaveText(['Room', 'AM', 'PM']);
   await expect(kept).not.toContainText(/Morning|Afternoon|Evening/);

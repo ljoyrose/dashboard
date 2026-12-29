@@ -5,6 +5,7 @@ const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 const { londonToday } = require('../support/london-day');
 const { SINK } = require('../support/dog-photo-world');
 const { tabClick, compOpen } = require('../support/tabs');
+const { unfold } = require('../support/fold-open');
 
 const addTable = (world, name, content) => {
   const f = world.files.find((x) => x.name === name);
@@ -41,7 +42,9 @@ const THREE = [
 test('Round Jobs today: at the top, All done today pressed twice saves once with the Daily records confirm line; a job needing a note links to Daily records; Compliance shows the days done @regression', async ({ page, guard }) => {
   const sent = await openRound(page, guard, THREE);
   const today = londonToday();
-  await expect(card(page).locator('h3')).toHaveText('Jobs today');
+  await expect(card(page).locator('h3')).toHaveText('Jobs today \u00b7 3 to do');
+  await expect(card(page).locator('h3 [data-jobs-n]')).toHaveText('3 to do');
+  await unfold(card(page));
   expect(await page.evaluate(() => document.querySelector('#main .card').id)).toBe('roundJobs');      // the first card on the Round
   await expect(card(page).locator('[data-jcal-row]')).toHaveCount(3);
   await expect(card(page).locator('[data-jcal-row="water_bowls"] a')).toHaveText('Tick each one');
@@ -71,6 +74,7 @@ test('Round Jobs today: at the top, All done today pressed twice saves once with
 
 test('Round Jobs today: one Done today saves that job only; when every job is done the card says so in one line @regression', async ({ page, guard }) => {
   const sent = await openRound(page, guard, THREE.slice(0, 1).concat(['j4,t,toys,Pretend toys washed,none,true,2020-01-01,,1,,,Cleaning,one_line,']));
+  await unfold(card(page).locator('[data-jcal-row="toys"]'));
   await card(page).locator('[data-jcal-row="toys"] [data-jcal-done]').click();
   await expect(card(page).locator('[data-jcal-row="toys"]')).toHaveCount(0);
   expect(sent).toHaveLength(1);
@@ -92,5 +96,6 @@ test('Round Jobs today: no daily job in force and no calendars chosen, no card @
 test('Round Jobs today: a daily job in force that is on no calendar is still listed with its Done today @regression', async ({ page, guard }) => {
   await openRound(page, guard, ['j9,t,pretend_other,Pretend other job,none,true,2020-01-01,,1,,,Cleaning,one_line,']);
   await expect(page.locator('#main h2')).toHaveText('The round');
+  await unfold(page.locator('[data-jcal-row="pretend_other"]'));
   await expect(page.locator('[data-jcal-row="pretend_other"] [data-jcal-done="pretend_other"]')).toBeVisible();
 });

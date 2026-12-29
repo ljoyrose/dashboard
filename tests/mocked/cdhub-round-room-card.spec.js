@@ -1,6 +1,7 @@
 // The Round room card in one order: heading with the band and youngest, the dogs (each with its ⋯), one row of room actions,
 // then the temperatures. Invented animals only.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { unfold } = require('../support/fold-open');
 
 async function seed(page, dob) {
   await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
@@ -21,6 +22,7 @@ async function seed(page, dob) {
     T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]);
     build(); CD._pups = null; CD._cnt = null; go('round');
   }, dob);
+  await unfold(page.locator('#main [data-dog-open="sub-rca"]'));
   return page.locator(`#main .card[data-area="${await page.evaluate(() => window.__area)}"]`).first();
 }
 

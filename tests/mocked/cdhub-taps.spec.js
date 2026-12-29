@@ -2,6 +2,7 @@
 // Invented sample rows only. Nothing is saved anywhere.
 const { test, expect } = require('../support/test');
 const { tabClick, compOpen } = require('../support/tabs');
+const { openDevice } = require('../support/fold-open');
 
 const signIn = async (page) => {
   await page.goto('cdhub/');
@@ -153,6 +154,7 @@ test('Sign out while the hub is still reading: the sign-in card stays and nothin
   await page.route(/googleapis\.com\/drive\/v3\/files\/[\w-]+\?alt=media/, async (route) => { await gate; await route.fallback(); });
   await page.locator('#cdRefresh').click();          // Refresh reads again behind what is on screen
   await page.waitForTimeout(300);                    // the read has started and is held
+  await openDevice(page);
   await page.locator('#cdSignout').click();
   await expect(page.locator('#signinbtn')).toBeVisible();
   letGo();
