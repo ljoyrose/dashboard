@@ -1768,7 +1768,7 @@ function build(){
   var carried=window.BLDMedRows?BLDMedRows.carriedBy(T['BLD-check_log.csv']||[],function(c){ return isCopied(c)||onCard(c); }):function(){ return ''; };
   (T['BLD-check_log.csv']||[]).forEach(function(r){
     if(!medType[r.check_type_id]||!onCard(r)||isCopied(r)||BLDMedRows.doseOf(r)==='not'||carried(r.id)) return;
-    var on=doseOn(r.happened_at||r.taken_at), k=BLDMedRows.doseKey(r.subject_id,on,r.item);
+    var on=doseOn(r.happened_at||r.taken_at), k=BLDMedRows.doseOf(r)==='part'?'':BLDMedRows.doseKey(r.subject_id,on,r.item);
     if(k&&seenDose[k]) return; if(k) seenDose[k]=1;
     (DSP[r.subject_id]=DSP[r.subject_id]||[]).push({on:on,product:r.item||'',pres:'',dose:r.amount||'',part:BLDMedRows.doseOf(r)==='part',word:BLDMedRows.doseWord(r),band:'',kg:'',basis:'',route:'',
       reason:'',src:'',need:'',who:String(r.given_by||r.taken_by||'').trim(),note:hn(r.note,{table:'check_log',col:'note',how:r.how_recorded})});
