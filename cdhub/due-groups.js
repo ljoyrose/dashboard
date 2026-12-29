@@ -58,7 +58,7 @@
     if (j.status === 'never') return 'Never recorded';
     if (j.status === 'today') return 'Due today';
     var next = ymd(j.next_due);
-    if (!next) return '';
+    if (!next) return j.nn ? 'not needed' : '';
     return next > today && next <= addDays(today, WEEK) ? 'due by ' + weekDay(next, today) : 'next ' + dayText(next, today);
   }
 

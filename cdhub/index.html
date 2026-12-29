@@ -1090,7 +1090,7 @@ function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords
  var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], req=CD.req||[], subjects=CD.dogs||[];
  var dogs=subjects.filter(function(d){ return BLDDue.onSite(d, occ, st, day, T['BLD-breeding_rule.csv']||[]); });
  var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false,empty:!!(BLDOccupancy.emptyOn&&BLDOccupancy.emptyOn(a.id,day,req,occ,T['BLD-breeding_rule.csv']||[])),emptyTo:BLDOccupancy.emptyEnded?BLDOccupancy.emptyEnded(a.id,day,req,occ):''}; });
- return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,req:req,fields:T['BLD-check_field.csv']||[],litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[],links:T['BLD-links.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
+ return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,req:req,fields:T['BLD-check_field.csv']||[],litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[],links:T['BLD-links.csv']||[]},sameDisease:vaxSame(),today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
 /* Compliance folds (foldable sections). State lasts while the page is open. */
 var COMP={shut:{},tab:'need',want:'',asAt:'',doneNote:null,addOpen:''};   /* asAt: the "What was true on" date; blank = today. doneNote: the line after a Jobs tick */
 /* a fold the person has not opened or closed: open only on the Needs you tab (COMP_NEED_OPEN), closed everywhere else */
@@ -2441,7 +2441,7 @@ function ddueAll(d){
  var v=jobsV(), groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
  var target={subject_id:d.id,everyDog:true,dogArea:d.area_id||'',groups:groups,dob:d.dob||''}, since=BLDDue.arrivedOn?BLDDue.arrivedOn(d,v.occupancy||[]):'';
  if(since) target.since=since;   /* counted from the day the dog came, as on the staff Board */
- return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,{rules:v.rules,settings:v.settings,records:v.records,areas:v.areas});
+ return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,{rules:v.rules,settings:v.settings,records:v.records,areas:v.areas,sameDisease:v.sameDisease});
 }
 function dogDaysHtml(d){
  if(typeof BLDJobCal==='undefined'||!BLDJobCal.dogSummary||typeof BLDDogJobs==='undefined'||!d||!d.id) return '';
@@ -3921,6 +3921,7 @@ function vaccRow(d){ var x=d.vacc||[], ax=(CD.vaxArch||{})[d.id]||[];
 /* vaccine disease codes as words . Display only: the sheet keeps its codes. */
 var VAX_WORDS={distemper:'Distemper',adenovirus_ich:'Hepatitis (adenovirus)',parvovirus:'Parvovirus',leptospirosis:'Leptospirosis',
  parainfluenza:'Parainfluenza',bordetella:'Kennel cough (Bordetella)',bordetella_kennel_cough:'Kennel cough (Bordetella)',rabies:'Rabies'};
+function vaxSame(){ var seen={}, m={}; Object.keys(VAX_WORDS).forEach(function(k){ var w=VAX_WORDS[k]; if(seen[w]) m[k]=seen[w]; else seen[w]=k; }); return m; }
 function vaxWords(s){ return String(s||'').split(';').map(function(c){ c=c.trim(); if(!c) return '';
   var k=c.toLowerCase(); if(VAX_WORDS[k]) return VAX_WORDS[k]; var w=c.replace(/_/g,' '); return w.charAt(0).toUpperCase()+w.slice(1); }).filter(Boolean).join(', '); }
 /* the vaccine card: an https link, or a Drive file id */

@@ -203,9 +203,43 @@
       return table === 'dispense' || !!(MR && MR.parasiteProduct && MR.parasiteProduct(r.product));
     });
   }
+  function isVaccineDose(r) { return (String(r.event_kind || '').trim() || 'vaccination') === 'vaccination'; }
+  function vaccineStates(rows, today, opt) {
+    opt = opt || {};
+    var alias = opt.sameDisease || {}, every = +opt.everyDays || 0, by = {}, known = {};
+    function day(v) { var s = ymd(String(v || '').trim()), n = s ? Date.parse(s + 'T00:00:00Z') : NaN; return n === n && new Date(n).toISOString().slice(0, 10) === s ? s : ''; }
+    function product(r) { return String(r.product_shorthand || r.product || '').trim().toLowerCase(); }
+    function codes(r) { return String(r.diseases_covered || '').split(';').map(function (c) { c = c.trim(); return alias[c] || c; }).filter(Boolean); }
+    var live = (rows || []).filter(function (r) { return r && !String(r.voided_on || '').trim() && !(day(r.given_on) > today); });
+    var doses = live.filter(isVaccineDose), not = live.filter(function (r) { return String(r.event_kind || '').trim() === 'next_dose_not_needed'; });
+    doses.forEach(function (r) {
+      var c = codes(r), p = product(r), on = day(r.given_on);
+      if (c.length && (!known[p] || on >= known[p].on)) known[p] = { on: on, codes: c };
+    });
+    doses.forEach(function (r) {
+      var c = codes(r), p = product(r), on = day(r.given_on);
+      if (!c.length) c = known[p] ? known[p].codes : ['product:' + p];
+      c.forEach(function (k) {
+        if (!by[k] || on > by[k].on) by[k] = { on: on, rows: [r] };
+        else if (on === by[k].on) by[k].rows.push(r);
+      });
+    });
+    return Object.keys(by).sort().map(function (k) {
+      var last = by[k].on, open = by[k].rows.filter(function (r) {
+        return !not.some(function (n) {
+          var only = codes(n), named = day(n.next_due_on_card), card = day(r.next_due_on_card);
+          return product(n) === product(r) && day(n.given_on) >= last && (!only.length || only.indexOf(k) >= 0) && (!named || !card || named === card);
+        });
+      });
+      if (!open.length) return { disease: k, last: last, due: '', state: 'not_needed' };
+      var due = open.map(function (r) { return day(r.next_due_on_card); }).filter(Boolean).sort()[0] || (every && last ? addDays(last, every) : '');
+      return { disease: k, last: last, due: due, state: !due ? 'no_date' : due < today ? 'overdue' : 'ok' };
+    });
+  }
   function ownDate(table, row) {
     if (!row || ymd(row.voided_on)) return '';
     if (table === 'weight') return ymd(row.performed_on || row.on || row.taken_at);
+    if (table === 'vaccination' && !isVaccineDose(row)) return '';
     if (table === 'dispense' || table === 'parasites' || table === 'vaccination') return ymd(row.given_on || row.performed_on);
     if (table === 'microchip') return ymd(row.fitted_on || row.implanted_on || row.chipped_on || row.registered_on || row.performed_on || row.given_on || row.from_date);
     return '';
@@ -848,6 +882,29 @@
       if (best) mark(j.type_key, best, '');
       if (nToday) todayCount[j.type_key] = Math.max(todayCount[j.type_key] || 0, nToday);
     }
+    function vaccineNext(id, every, tick) {
+      var list = vaccineStates((records.vaccination || []).filter(function (r) { return r && (!r.subject_id || r.subject_id === id); }), today, { sameDisease: opts && opts.sameDisease, everyDays: every });
+      if (!list.length) return null;
+      var open = list.filter(function (s) { return s.state !== 'not_needed'; });
+      if (!open.length) return list.some(function (s) { return s.last >= tick; }) ? { nn: 1, next: '' } : null;
+      var due = open.map(function (s) { return tick > s.last ? addDays(tick, every) : s.due; }).filter(Boolean).sort()[0];
+      return due ? { nn: 0, next: due } : null;
+    }
+    function vaccineDue(j, every, ticks) {
+      if (!every || ownKey(j) !== 'vaccination') return null;
+      if (target.subject_id) return vaccineNext(target.subject_id, every, ticks.date);
+      if (!(perDogSite(j) && target.dogs)) return null;
+      var start = starts[j.type_key] || ymd(j.effective_from), found = false, open = false, next = '';
+      liveDogs(j).forEach(function (x) {
+        var v = vaccineNext(x.id, every, ticks.dogs[x.id] || '');
+        if (v) found = true;
+        if (v && v.nn) return;
+        open = true;
+        var from = v ? '' : (dogDone[j.type_key] || {})[x.id] || fromDay(start, x.since || x.dob), due = v ? v.next : from ? addDays(from, every) : '';
+        if (due && (!next || due < next)) next = due;
+      });
+      return !found ? null : !open ? { nn: 1, next: '' } : next ? { nn: 0, next: next } : null;
+    }
     function everyNow(j) {
       var best = settingNow(j.type_key);
       if (best && String(best.every_days || '').trim() !== '') return everyDays(best.every_days);
@@ -862,14 +919,16 @@
       return true;
     }).map(function (j) {
       j = scoped(j);
+      var ticks = { date: (done[j.type_key] || {}).date || '', dogs: Object.assign({}, dogDone[j.type_key]) };
       foldOwn(j);
-      var every = everyNow(j), d = perDogSite(j) && target.dogs ? allDogs(j) : done[j.type_key], never = !!every && !d;
+      var every = everyNow(j), vax = vaccineDue(j, every, ticks), d = perDogSite(j) && target.dogs ? allDogs(j) : done[j.type_key], never = !!every && !d;
       var from = d ? d.date : every > 1 ? countFrom(j) : '';
       /* a room that was marked empty: its jobs count from the last empty day (target.areaEmptyTo), never from before it */
       var emptyTo = target.area_id && !target.subject_id ? realDay(target.areaEmptyTo || '') : '';
       if (emptyTo && (!from || from < emptyTo)) from = emptyTo;
-      var next = from && every ? addDays(from, every) : '';
-      var status = !every ? 'as_needed' : !next ? 'never' : next < today ? 'late' : next === today ? 'today' : 'ok';
+      var next = vax ? vax.next : from && every ? addDays(from, every) : '';
+      if (vax && d) d = { date: d.date, by: d.by, nn: vax.nn };
+      var status = !every ? 'as_needed' : vax && vax.nn ? 'ok' : !next ? 'never' : next < today ? 'late' : next === today ? 'today' : 'ok';
       var times = every === 1 ? timesPerDay(rules, j.type_key, today, { births: scopeBirths(target), types: types }) : 1, doneToday = todayCount[j.type_key] || 0;
       if (perDogRoom(j) && target.area_id && !target.subject_id && dogToday[j.type_key]) {
         /* a room job saved per dog: done as many times as its least-checked dog here (the dogs in the room if given) */
@@ -990,5 +1049,5 @@
     });
   }
 
-  return { forTarget: forTarget, prepare: prepare, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, adultsOnly: adultsOnly, leavePupsOut: leavePupsOut, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
+  return { forTarget: forTarget, vaccineStates: vaccineStates, prepare: prepare, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, adultsOnly: adultsOnly, leavePupsOut: leavePupsOut, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
 }));
