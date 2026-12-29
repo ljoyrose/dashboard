@@ -1,5 +1,3 @@
-// Stage 14: two-source certificate check. Run: node --test tests/estate/certcheck.test.js
-// Hosts, issuers and log ids are invented (example.com style). Now is pinned so days never drift.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../../estate/certcheck.js');
