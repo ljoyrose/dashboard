@@ -3772,6 +3772,18 @@
   "ref": 1707
  },
  {
+  "title": "a row added to or changed in the log shows on the next draw, on every card @regression",
+  "ref": 1
+ },
+ {
+  "title": "every animal on the Dogs page has the same due list as when its jobs are worked out alone from the whole log @regression",
+  "ref": 1
+ },
+ {
+  "title": "one draw of the Dogs page works out the job view and reads the log once, not once for each animal @regression",
+  "ref": 1
+ },
+ {
   "title": "the Socialisation litter pick shows the litter name, picks a sole litter and shows its gap @regression",
   "ref": 1708
  },
@@ -3802,6 +3814,10 @@
  {
   "title": "a correction kept at place ${at} among other saves is sent on its own, so its link is never lost; the plain saves still go in a list @regression",
   "ref": 1727
+ },
+ {
+  "title": "the later tables landing while a photo reading is open leave its numbers and Save in place @regression",
+  "ref": 1724
  },
  {
   "title": "animal card: a medicine marked not done is never shown or counted as given, also when it corrects a given one @regression",

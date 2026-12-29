@@ -1580,7 +1580,8 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()){ navPatch(); pill(); dietPaint(); return; }
+function inHand(){ return !!document.querySelector('#main [data-round-read],#main .tcorr-form'); }
+function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()||inHand()){ navPatch(); pill(); dietPaint(); return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
@@ -2432,18 +2433,20 @@ function djPerson(){ var c=''; try{ c=staffCodeNow()||''; }catch(e){ c=''; }
 function djViewKey(){ return 'cdhub.dogjobs.view.'+djPerson(); }
 function djView(){ try{ return localStorage.getItem(djViewKey())==='one'?'one':'grouped'; }catch(e){ return 'grouped'; } }
 function djSetView(v){ try{ if(v==='one') localStorage.setItem(djViewKey(),'one'); else localStorage.removeItem(djViewKey()); }catch(e){ /* private window: this visit only */ DJ.mem=v; } }
-function ddueAll(d){
+function dueView(){ var v=jobsV(), o={rules:v.rules,settings:v.settings,records:v.records,areas:v.areas}; v.opts=function(){ if(!o.prep&&BLDDue.prepare) o.prep=BLDDue.prepare(v.types,v.logs,v.today,v.visits,o); return o; }; return v; }
+function ddueAll(d,v){
  if(!window.BLDDue||!BLDDue.forTarget||!d||!d.id||d.off||hubGone(d)) return [];
  var code=statusOf(d).code; if(code==='DE'||code==='CL') return [];
- var v=jobsV(), groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
+ v=v||dueView(); var groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
  var target={subject_id:d.id,everyDog:true,dogArea:d.area_id||'',groups:groups,dob:d.dob||''}, since=BLDDue.arrivedOn?BLDDue.arrivedOn(d,v.occupancy||[]):'';
  if(since) target.since=since;   /* counted from the day the dog came, as on the staff Board */
- return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,{rules:v.rules,settings:v.settings,records:v.records,areas:v.areas});
+ return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,v.opts());
 }
-function dogDaysHtml(d){
+function dogDaysHtml(d,jv){
  if(typeof BLDJobCal==='undefined'||!BLDJobCal.dogSummary||typeof BLDDogJobs==='undefined'||!d||!d.id) return '';
- var v=ddayV(); v.since={}; v.since[d.id]=BLDDue.arrivedOn?BLDDue.arrivedOn(d,(jobsV().occupancy)||[]):'';   /* a site tap covers a dog from the day it came (3 Dec 2026) */
- var s=BLDJobCal.dogSummary(v,d.id), m=BLDDogJobs.model({summary:s,jobs:ddueAll(d),types:BLDDue.jobsInForce(jobsV().types,v.today),today:v.today});
+ jv=jv||dueView();
+ var v=ddayV(); v.since={}; v.since[d.id]=BLDDue.arrivedOn?BLDDue.arrivedOn(d,jv.occupancy):'';
+ var s=BLDJobCal.dogSummary(v,d.id), m=BLDDogJobs.model({summary:s,jobs:ddueAll(d,jv),types:jv.inForce=jv.inForce||BLDDue.jobsInForce(jv.types,v.today),today:v.today});
  var msg=DDUE_MSG[d.id];
  if(!m.daily.length&&!m.repeat.length&&!s.notes.length&&!msg) return '';
  var open=DDAY.dog===d.id&&DDAY.key;
@@ -5224,6 +5227,7 @@ function drawDogs(){
  var so=v('dsort');
  list=BLDSort.sort(list,so,{dob:function(d){return d.dob;},name:function(d){return shownDogName(d);}});
  /* foundation: record card (name line, title, 44x44 thumbnail, who-has-it ring). The rows inside are kit: animal. */
+ var jv=typeof BLDJobCal!=='undefined'&&typeof BLDDogJobs!=='undefined'?dueView():null;
  list.slice(0,dogN).forEach(function(d){
   var m=months(d.dob), st=statusOf(d);
   var cls=!d.sex?'u':((d.sex==='Male'?'m':'f')+(isEntire(d)?'e':'n'));
@@ -5331,7 +5335,7 @@ function drawDogs(){
     +'</div>'
 
     /* the owner 12 Nov 2026: layout A (weight, medications, chip) with B's sections behind More */
-    +dogDaysHtml(d)   /* the dog's jobs, grouped or one by one, with Done (the owner approved 2 Dec 2026) */
+    +dogDaysHtml(d,jv)
     +birthLitterRow(d)   /* a pup's birth litter, one tap away (not behind More) */
     +'<details class="dcs more" data-k="more"><summary><svg class="ricon" aria-hidden="true"><use href="#i-dots"/></svg><span class="dcs-label">More</span></summary><div class="dc-more">'
     +docsRow(d)
