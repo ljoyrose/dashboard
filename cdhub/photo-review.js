@@ -88,5 +88,15 @@
     return m;
   }
 
-  return { ROLES: ROLES, setUp: setUp, items: items, viewable: viewable };
+  function unread(o) {
+    var day = o.day, files = {}, known = {};
+    (o.files || []).forEach(function (f) { if (t(f.drive_file_id)) files[t(f.id)] = 1; });
+    (o.readings || []).forEach(function (r) { known[t(r.id)] = 1; known[t(r.corrects_id)] = 1; });
+    return (o.links || []).filter(function (l) {
+      return t(l.role) === ROLES.kept && tbl(l.from_table) === 'area_reading' && tbl(l.to_table) === 'file' && started(l, day) && open(l, day)
+        && files[t(l.to_id)] && !known[t(l.from_id)];
+    }).length;
+  }
+
+  return { ROLES: ROLES, setUp: setUp, items: items, viewable: viewable, unread: unread };
 }));
