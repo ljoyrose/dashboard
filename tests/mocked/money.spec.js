@@ -1,5 +1,6 @@
 // Money Hub: https://dashboard-eyo.pages.dev/money/
 const { test, expect, buildWorld } = require('../support/test');
+const OWNER = require('../support/owner');
 const { tabClick } = require('../support/tabs');
 const { at } = require('../support/site');
 const { IDS } = require('../support/world');
@@ -60,7 +61,7 @@ test.describe('Money Hub: sign-in (mocked) and the the owner gate', () => {
       guard.world.email = 'someone.else@example.test';
       await page.goto('money/');
       await signIn(page);
-      await expect(page.locator('#view')).toContainText('This page is for the owner only');
+      await expect(page.locator('#view')).toContainText('Owner only');
       await expect(page.locator('#view')).toContainText('someone.else@example.test');
       await expect(page.locator('#view')).not.toContainText('£');
       await expect(page.locator('#view')).not.toContainText('TESTCO');
@@ -68,6 +69,31 @@ test.describe('Money Hub: sign-in (mocked) and the the owner gate', () => {
       // (the one site-wide look for the private settings file is not a figures read; it is covered in private-config.spec.js)
       const csvReads = guard.world.calls.filter((c) => c.path === '/files' && /name = |trashed = false and \(name/.test(c.query) && !c.query.includes("'DASH_CONFIG.json'"));
       expect(csvReads).toEqual([]);
+    });
+  });
+
+  test.describe('a browser with no owner address kept yet', () => {
+    test.use({ ownerStore: false });
+    test('the settings file gives the owner address after sign-in and the hub opens with no reload', async ({ page, guard }) => {
+      guard.world.file('cfg-owner', 'DASH_CONFIG.json', JSON.stringify({ money: { owner: OWNER.EMAIL } }), { parents: [], driveId: null, mimeType: 'application/json' });
+      let loads = 0;
+      page.on('load', () => { loads++; });
+      await page.goto('money/');
+      expect(await page.evaluate(() => window.DASH_CONFIG.money.owner)).toBe('');
+      await expect(page.locator('#signInBtn')).toBeEnabled();
+      await page.locator('#signInBtn').click();
+      await expect(page.locator('#readStamp')).toContainText(/^Read \d/);
+      await expect(page.locator('#hereTitle')).toHaveText('Now');
+      expect(await page.evaluate(() => window.DASH_CONFIG.money.owner)).toBe(OWNER.EMAIL);
+      expect(loads).toBe(1);
+      await expect(page.locator('#view')).not.toContainText('Owner only');
+    });
+    test('with no settings file the gate stays shut and names no one', async ({ page }) => {
+      await page.goto('money/');
+      await signIn(page);
+      await expect(page.locator('#view')).toContainText('Owner only');
+      await expect(page.locator('#view')).toContainText('Sign in with the owner account.');
+      await expect(page.locator('#view')).not.toContainText('£');
     });
   });
 
@@ -85,8 +111,9 @@ test.describe('Money Hub: sign-in (mocked) and the the owner gate', () => {
   test('keeps only the shared sign-in, one key in this browser', async ({ page, context }) => {
     await page.goto('money/');
     await signIn(page);
-    const stores = await page.evaluate(() => ({ local: Object.keys(localStorage), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)) }));
-    expect(stores.local).toEqual([stores.key]);
+    const stores = await page.evaluate((k) => ({ local: Object.keys(localStorage).sort(), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)), kept: JSON.parse(localStorage.getItem(k)) }), OWNER.STORE_KEY);
+    expect(stores.local).toEqual([stores.key, OWNER.STORE_KEY].sort());
+    expect(stores.kept.values).toEqual({ money: { owner: OWNER.EMAIL } });
     expect(stores.session).toBe(0);
     expect(Object.keys(stores.saved).sort()).toEqual(['access_token', 'expires_at', 'scope']); // no refresh token, no secret
     expect(await context.cookies()).toEqual([]);
