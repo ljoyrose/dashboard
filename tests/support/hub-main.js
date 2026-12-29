@@ -103,10 +103,11 @@ async function steadyRows(page, rowSel, iconSel) {
   const rows = page.locator(rowSel);
   const n = await rows.count();
   expect(n, rowSel).toBeGreaterThan(0);
-  const measure = (i) => rows.nth(i).evaluate((r, sel) => {
+  const measure = (i) => page.evaluate(([row, k, sel]) => {
+    const r = document.querySelectorAll(row)[k];
     const b = r.getBoundingClientRect(), ic = r.querySelector(sel).getBoundingClientRect(), bar = getComputedStyle(r, '::before');
     return { x: b.x + scrollX, y: b.y + scrollY, w: b.width, h: b.height, ix: ic.x + scrollX, barW: bar.borderLeftWidth, barR: bar.borderTopLeftRadius };
-  }, iconSel);
+  }, [rowSel, i, iconSel]);
   const xs = [];
   for (let i = 0; i < n; i++) {
     const before = await measure(i);
