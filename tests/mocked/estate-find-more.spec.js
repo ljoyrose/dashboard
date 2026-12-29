@@ -25,9 +25,11 @@ async function open(page, hash) {
 test('on a phone the client view keeps its tiles above the rows', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await open(page, 'client?client=Client%20A');
-  const tiles = await page.locator('.tiles').boundingBox();
-  const rows = await page.locator('[data-group]').first().boundingBox();
-  expect(tiles.y).toBeLessThan(rows.y);
+  await expect.poll(() => page.evaluate(() => {
+    const top = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top : null; };
+    const tiles = top('.tiles'), rows = top('[data-group]');
+    return tiles === null || rows === null ? 'not drawn' : tiles < rows ? 'above' : 'below';
+  })).toBe('above');
 });
 
 test('the CSV writes dates one way and keeps number-like names as text', async ({ page }) => {
