@@ -49,7 +49,8 @@ test('the weekly run looks 90 days ahead, checks every part and never touches th
 });
 
 test('on a quiet week the nightly run skips the browser and the weekly date run does not @regression', () => {
-  const run = (days) => execFileSync('bash', [path.join(ROOT, 'tools/ci-local/docs-only.sh'), 'schedule', 'refs/heads/main'], { cwd: ROOT, env: { ...process.env, GITHUB_OUTPUT: '', NODE_OPTIONS: '', REPO_PRIVATE: 'false', NIGHTLY_SKIP_IDLE: 'true', NOW_EPOCH: '9999999999', DATE_SHIFT_DAYS: days } }).toString().trim();
+  const run = (days) => execFileSync('bash', [path.join(ROOT, 'tools/ci-local/docs-only.sh'), 'schedule', 'refs/heads/main'], { cwd: ROOT, env: { ...process.env, GITHUB_OUTPUT: '', NODE_OPTIONS: '', REPO_PRIVATE: 'false', NIGHTLY_SKIP_IDLE: 'true', NOW_EPOCH: '9999999999', ALWAYS_BROWSER: days } }).toString().trim();
   expect(run('')).toBe('browser=false');
   expect(run('90')).toBe('browser=true');
+  expect(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'tests.yml'), 'utf8')).toContain('ALWAYS_BROWSER: ${{ env.DATE_SHIFT_DAYS }}');
 });

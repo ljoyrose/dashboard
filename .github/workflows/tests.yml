@@ -79,6 +79,7 @@ jobs:
         run: bash tools/ci-local/docs-only.sh
         env:
           REPO_PRIVATE: ${{ github.event.repository.private }}
+          ALWAYS_BROWSER: ${{ env.DATE_SHIFT_DAYS }}
           NIGHTLY_SKIP_IDLE: 'true' # a nightly run with no new commit on main for 26 hours skips the browser
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

@@ -14,7 +14,7 @@ set -u
 event="${1:-${GITHUB_EVENT_NAME:-push}}"
 ref="${2:-${GITHUB_REF:-}}"
 browser=true
-if [ -n "${DATE_SHIFT_DAYS:-}" ]; then
+if [ -n "${ALWAYS_BROWSER:-}" ]; then
   browser=true
 elif [ "${REPO_PRIVATE:-false}" = true ] && { [ "$event" = push ] || [ "$event" = pull_request ] || [ "$event" = merge_group ]; }; then
   browser=false
