@@ -91,6 +91,8 @@
   }
   function setMsg(el, text, kind) { el.className = 'msg ' + (kind || ''); el.textContent = text || ''; }
 
+  /** Draw a video frame or image onto a canvas no bigger than MAX_SIDE, return base64 JPEG (no data: prefix). */
+  function toJpeg(src, w, hgt) { return jpegAt(src, w, hgt, MAX_SIDE, QUALITY).b64; }
   function jpegAt(src, w, hgt, side, quality) {
     var s = Math.min(1, side / Math.max(w, hgt)), c = document.createElement('canvas');
     c.width = Math.round(w * s); c.height = Math.round(hgt * s);
@@ -99,8 +101,6 @@
     c.width = 0; c.height = 0;
     return out;
   }
-  /** Draw a video frame or image onto a canvas no bigger than MAX_SIDE, return base64 JPEG (no data: prefix). */
-  function toJpeg(src, w, hgt) { return jpegAt(src, w, hgt, MAX_SIDE, QUALITY).b64; }
 
   function ascii(str) { var u = new Uint8Array(str.length), i; for (i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 255; return u; }
   function fromB64(b64) { var bin = atob(b64), u = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
