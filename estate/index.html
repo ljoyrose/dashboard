@@ -87,7 +87,8 @@
   .wnone { display: grid; gap: 8px; justify-items: start; overflow-wrap: anywhere; }
   .wnone p { margin: 0; }
   .wuse { display: none; margin: 0; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-small); overflow-wrap: anywhere; }
-  @media (max-width: 600px) { .house-filters:not(.open) + .wuse { display: flex; } .wfind .wq { flex-basis: 100%; } .wfind[data-on] ~ .tiles, .wfind[data-on] ~ [data-tiles-for] { display: none; } }
+  @media (max-width: 600px) { #view > :is(details.add, .tiles, [data-tiles-for]) { order: 1; } #view > .house-filters ~ :not(.wuse) { order: 2; }
+    .house-filters:not(.open) + .wuse { display: flex; } .wfind .wq { flex-basis: 100%; } .wfind[data-on] ~ .tiles, .wfind[data-on] ~ [data-tiles-for] { display: none; } }
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   @media (min-width: 760px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .tile { font: inherit; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; color: var(--ink); min-height: 84px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
