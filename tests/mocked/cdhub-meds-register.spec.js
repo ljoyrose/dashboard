@@ -371,6 +371,8 @@ test('a dose paired to its staff job by a copy_of link prints once, as a text-pa
   expect(ids).toEqual(['clg-20261212-090000-bb03', 'dsp-link', 'dsp-own', 'dsp-text']);
   expect(R.counts(R.combine(dispense, logs, types, '2026-12-20', links))['2026-12']).toBe(4);
   expect(R.counts(R.combine(dispense, logs, types, '2026-12-20'))['2026-12']).toBe(5);
+  const amended = dispense.concat([{ id: 'dsp-link-a', corrects_id: 'dsp-link', subject_id: 'sub-test-dog-1', given_on: '2026-12-10', product: 'Other Drops', dose_volume: '2 ml', change_reason: 'dose corrected' }]);
+  expect(R.combine(amended, logs, types, '2026-12-20', links).map((r) => r.id).sort()).toEqual(['clg-20261212-090000-bb03', 'dsp-link-a', 'dsp-own', 'dsp-text']);
 });
 
 test('a parenthesised authorship suffix is left off the medicines print, the CSV and the name', () => {

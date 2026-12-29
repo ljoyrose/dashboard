@@ -560,4 +560,6 @@ test('medicines count: a dose paired by a copy_of link and its job count once, t
   const at = (t) => Y.entryCounts(ctx({ types, logs, tables: t }), { period: 'month', year: 2026, month: 2, today: TODAY }).medicines;
   assert.equal(at(tables), 4);
   assert.equal(at({ 'BLD-dispense.csv': tables['BLD-dispense.csv'] }), 5);
+  const amended = tables['BLD-dispense.csv'].concat([{ id: 'dsp-link-a', corrects_id: 'dsp-link', subject_id: 'd-a', given_on: '2026-03-05', product: 'Med C', dose_volume: '2 ml' }]);
+  assert.equal(at({ 'BLD-dispense.csv': amended, 'BLD-links.csv': tables['BLD-links.csv'] }), 4);
 });

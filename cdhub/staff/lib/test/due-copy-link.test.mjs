@@ -35,6 +35,24 @@ for (const [name, M] of [['staff', D], ['write', W]]) {
     assert.deepEqual(M.ownRows({ dispense: DISP, links }, 'dispense').map((r) => r.id), ['dsp-link', 'dsp-own']);
   });
 
+  test(name + ': an Amend of a link-paired or text-paired dose pairs through its corrects_id chain', () => {
+    const disp = [
+      dose('dsp-link'),
+      dose('dsp-link-a', { corrects_id: 'dsp-link', dose_volume: '1 ml' }),
+      dose('dsp-link-b', { corrects_id: 'dsp-link-a', dose_volume: '2 ml' }),
+      dose('dsp-text', { note: 'from clg-20261201-090000-aa01' }),
+      dose('dsp-text-a', { corrects_id: 'dsp-text', note: 'dose corrected' }),
+      dose('dsp-own'),
+      dose('dsp-own-a', { corrects_id: 'dsp-own', dose_volume: '3 ml' })
+    ];
+    assert.deepEqual(M.ownRows({ dispense: disp, links: LINKS }, 'dispense').map((r) => r.id), ['dsp-own-a']);
+  });
+
+  test(name + ': a corrects_id loop does not hang', () => {
+    const disp = [dose('dsp-x', { corrects_id: 'dsp-y' }), dose('dsp-y', { corrects_id: 'dsp-x' }), dose('dsp-z')];
+    assert.deepEqual(M.ownRows({ dispense: disp }, 'dispense').map((r) => r.id), ['dsp-z']);
+  });
+
   test(name + ': a link-paired job and its dose are one record of the medicine job for the dog', () => {
     const types = [{ id: 'ct-med', type_key: 'medicine', label: 'Medicine given', target: 'dog', every_days: '1', effective_from: '2026-11-01' }];
     const logs = [{ id: 'clg-20261201-090000-aa09', check_type_id: 'ct-med', subject_id: 'sub-test-dog-1', outcome: 'ok', happened_at: '2026-12-01T09:00:00Z' }];

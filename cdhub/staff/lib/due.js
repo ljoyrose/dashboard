@@ -183,10 +183,23 @@
     records = records || {};
     if (table !== 'dispense' && table !== 'parasites') return records[table] || [];
     var all = records.dispense || [], gone = {}, MR = typeof BLDMedRows !== 'undefined' ? BLDMedRows : null, paired = copyLinks(records.links);
-    all.forEach(function (r) { if (r && String(r.corrects_id || '').trim()) gone[String(r.corrects_id).trim()] = 1; });
+    var byId = {};
+    all.forEach(function (r) {
+      if (!r) return;
+      if (String(r.corrects_id || '').trim()) gone[String(r.corrects_id).trim()] = 1;
+      if (String(r.id || '').trim()) byId[String(r.id).trim()] = r;
+    });
+    function isCopy(r) {
+      for (var n = 0, x = r; x && n < 50; n++) {
+        if (paired[String(x.id || '').trim()] || COPY_RE.test(x.note + ' ' + x.source)) return true;
+        var up = String(x.corrects_id || '').trim();
+        x = up ? byId[up] : null;
+      }
+      return false;
+    }
     return all.filter(function (r) {
       if (!r || gone[String(r.id || '').trim()] || String(r.end_reason || '').trim() || String(r.outcome || '').trim() === 'not_given') return false;
-      if (paired[String(r.id || '').trim()] || COPY_RE.test(r.note + ' ' + r.source)) return false;
+      if (isCopy(r)) return false;
       return table === 'dispense' || !!(MR && MR.parasiteProduct && MR.parasiteProduct(r.product));
     });
   }
