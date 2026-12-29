@@ -28,7 +28,7 @@
 (function (root) {
   'use strict';
   var FILES = 'https://www.googleapis.com/drive/v3/files';
-  var OWN = root.DashOwner ? root.DashOwner.key() : ''; // owner key from config.js: tags who-<key> and <key>-done
+  var OWN = root.DashOwner ? root.DashOwner.key() : '';
   var SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   var DAY = 864e5;
 
@@ -755,7 +755,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
 
   // ---- Settings (none of these are secrets). Ids and addresses live in config.js. ----
   var CFG = window.DASH_CONFIG, KIT = window.DashKit;
-  var OWNC = window.DashOwner ? window.DashOwner.name() : ''; // owner display name from config.js
+  var OWNC = window.DashOwner ? window.DashOwner.name() : '';
   var CLIENT_ID = CFG.clientId;
   var SCOPE = CFG.scopes.read;
   // Full Drive scope: asked for only when the Bin actions are used (incremental consent).
@@ -2013,14 +2013,13 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     });
   }
 
-  // ---- PC-Personal / <owner key>h Personal: files in MY Drive that already exist, byte for byte (MD5 + size), in a shared drive ----
   var PCP_PREFIX = 'ZZ_DELETE_DRIVE_';
   function pcpFresh(status, log) {
     return { status: status, log: log, email: '', mine: 0, matches: [], matchBytes: 0, marked: null, binned: null, error: '', candidates: [], binStatus: 'idle', ledgerOk: true, ledgerNote: '', stats: emptyKeeperStats(), failedDrives: [], keeper: null, skippedMarked: 0, personalUnsure: 0, personalNoChecksum: 0 };
   }
   var P = pcpFresh('idle', '');
   function pcpLabel() {
-    return P.email && P.email === ((CFG.money || {}).owner || '') ? 'PC-Personal' : /@(gmail|googlemail)\.com$/i.test(P.email || '') ? DashOwner.key() + 'h Personal' : (P.email || 'Personal drive');   // by account type: the business account (config.js) or a personal Gmail
+    return P.email && P.email === ((CFG.money || {}).owner || '') ? 'PC-Personal' : /@(gmail|googlemail)\.com$/i.test(P.email || '') ? DashOwner.key() + 'h Personal' : (P.email || 'Personal drive');
   }
   function pcpAllPages(params, each, tok) {
     var n = 0;

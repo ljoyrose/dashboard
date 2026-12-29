@@ -122,9 +122,7 @@
   var PRIORITY = { urgent: 0, high: 1, normal: 2, low: 3 };
   /** True when a register row's state is not closed, done or answered. */
   function isOpen(r) { return !/^closed|^done|^answered/i.test(r.state || ''); }
-  /** The owner key from config.js (DashOwner), '' when no owner address is set. */
   function ownKey() { return root.DashOwner ? root.DashOwner.key() : ''; }
-  /** True when a register row's owner starts with the owner key. */
   function isOwner(r) {
     var k = ownKey();
     return !!k && new RegExp('^' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(r.owner || '');

@@ -38,7 +38,7 @@ test.describe('CD Hub: loads', () => {
     await signIn(page);
     const stores = await page.evaluate((k) => ({ local: Object.keys(localStorage).sort(), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)), kept: JSON.parse(localStorage.getItem(k)) }), OWNER.STORE_KEY);
     expect(stores.local).toEqual([stores.key, OWNER.STORE_KEY].sort());
-    expect(stores.kept.values).toEqual({ money: { owner: OWNER.EMAIL } }); // the settings loader keeps only checked values
+    expect(stores.kept.values).toEqual({ money: { owner: OWNER.EMAIL } });
     expect(stores.session).toBe(0);
     expect(Object.keys(stores.saved).sort()).toEqual(['access_token', 'expires_at', 'scope']); // no refresh token, no secret
     expect(await context.cookies()).toEqual([]);

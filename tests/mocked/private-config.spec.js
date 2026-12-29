@@ -21,7 +21,6 @@ const settled = async (page, want) => { await expect.poll(async () => (await sta
 const settings = (page) => page.evaluate(() => JSON.stringify(window.DASH_CONFIG));
 const lookups = (world) => world.calls.filter((c) => c.path === '/files' && c.query.includes(NAME)).length;
 const reads = (world, id) => world.calls.filter((c) => c.path === '/files/' + id && /alt=media/.test(c.url)).length;
-// Changes the privateConfig block the page is served (the real config.js ships enabled, dry run off).
 const serve = (page, change) => page.route('**/config.js', async (route) => {
   const res = await route.fetch();
   const body = change(await res.text());

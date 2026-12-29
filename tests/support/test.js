@@ -24,7 +24,7 @@ const test = base.test.extend({
   world: [async ({}, use) => use(buildWorld()), { option: false }],
   gisMode: ['ok', { option: true }],
   moneyToday: ['2026-03-10', { option: true }], // pins "today" in the Money code so fixture dates stay valid
-  ownerStore: [true, { option: true }], // false = no test owner address kept for the settings loader (its own specs)
+  ownerStore: [true, { option: true }],
 
   // Console messages that are allowed in a particular test (regex list). Push to it inside the test.
   allowedConsole: async ({}, use) => use([]),
@@ -41,7 +41,6 @@ const test = base.test.extend({
         ({ mode, today }) => { window.__GIS_MODE = mode; window.__MONEY_TODAY = today; },
         { mode: gisMode, today: moneyToday }
       );
-      // The test owner address, as the private settings loader keeps it after reading the settings file (config.js).
       if (ownerStore) await context.addInitScript(({ key, email }) => {
         try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), values: { money: { owner: email } } })); } catch (e) {}
       }, { key: OWNER.STORE_KEY, email: OWNER.EMAIL });
