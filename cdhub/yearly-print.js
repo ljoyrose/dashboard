@@ -1204,12 +1204,17 @@
       return n;
     }
     var copied = {}, n = 0, re = new RegExp(ID_SRC, 'gi');
-    var disp = rowsOf(ctx, 'BLD-dispense.csv'), gone = {};
+    var disp = rowsOf(ctx, 'BLD-dispense.csv'), gone = {}, paired = {};
     disp.forEach(function (r) { if (str(r.corrects_id)) gone[str(r.corrects_id)] = 1; });
+    rowsOf(ctx, 'BLD-links.csv').forEach(function (l) {
+      if (!l || l.from_table !== 'dispense' || l.role !== 'copy_of' || l.to_table !== 'check_log' || str(l.to_date) || !str(l.from_id) || !str(l.to_id)) return;
+      (paired[str(l.from_id)] = paired[str(l.from_id)] || []).push(str(l.to_id));
+    });
     disp.forEach(function (r) {
       /* 2 Dec 2026: a replaced dose, a Remove and a course dose not given are not doses (as the register) */
       var notDose = (str(r.id) && gone[str(r.id)]) || str(r.end_reason) || str(r.outcome) === 'not_given';
       if (!notDose && inPeriod(london(r.given_at || r.given_on).date, allow)) n++;
+      if (paired[str(r.id)]) { paired[str(r.id)].forEach(function (id) { copied[id.toLowerCase()] = 1; }); return; }
       var note = str(r.note), m;
       re.lastIndex = 0;
       while ((m = re.exec(note))) copied[m[0].toLowerCase()] = 1;

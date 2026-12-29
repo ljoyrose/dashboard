@@ -132,21 +132,21 @@
   /* Doses count for the jobs kept in BLD-dispense (3 Dec 2026: a wormer given on the dog card ticks the parasites job): each live
      dose (Due.ownRows: not replaced, removed, not given or a copy of a job record) is one record of that job for its dog, on the
      day given. v.records.dispense (or v.dispense) holds the rows; none = the job records only, as before. Cached per rows. */
-  var OWN = { src: null, n: -1, types: null, logs: null, ln: -1, out: null };
+  var OWN = { src: null, n: -1, types: null, logs: null, ln: -1, links: null, kn: -1, out: null };
   function withDoses(v) {
-    var logs = v.logs || [], disp = (v.records && v.records.dispense) || v.dispense || [];
+    var logs = v.logs || [], disp = (v.records && v.records.dispense) || v.dispense || [], links = (v.records && v.records.links) || v.links || [];
     if (!disp.length || !Due.ownRows) return logs;
-    if (OWN.src === disp && OWN.n === disp.length && OWN.types === v.types && OWN.logs === logs && OWN.ln === logs.length) return OWN.out;
+    if (OWN.src === disp && OWN.n === disp.length && OWN.types === v.types && OWN.logs === logs && OWN.ln === logs.length && OWN.links === links && OWN.kn === links.length) return OWN.out;
     var extra = [], seen = {};
     (v.types || []).forEach(function (t) {
       var table = t && Due.ownKey(t); if ((table !== 'dispense' && table !== 'parasites') || seen[t.type_key]) return; seen[t.type_key] = 1;
-      Due.ownRows({ dispense: disp }, table).forEach(function (r) {
+      Due.ownRows({ dispense: disp, links: links }, table).forEach(function (r) {
         var d = String(r.given_on || '').slice(0, 10); if (!r.subject_id || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
         extra.push({ id: 'dose:' + (r.id || ''), check_type_id: t.id, subject_id: r.subject_id, outcome: 'ok', happened_at: d + 'T12:00:00Z',
           taken_by: r.given_by || '', note: [r.product, r.dose_volume].filter(Boolean).join(' '), how_recorded: 'dose' });
       });
     });
-    OWN = { src: disp, n: disp.length, types: v.types, logs: logs, ln: logs.length, out: extra.length ? logs.concat(extra) : logs };
+    OWN = { src: disp, n: disp.length, types: v.types, logs: logs, ln: logs.length, links: links, kn: links.length, out: extra.length ? logs.concat(extra) : logs };
     return OWN.out;
   }
   function days(v, key) {
@@ -455,7 +455,7 @@
       + (g.needed.length ? '<h4 data-jcal-head="needed">Needed now</h4><ul class="jt-list" data-jcal-needed>' + g.needed.map(row).join('') + '</ul>' : '')
       + (g.whenNeeded.length ? '<details class="jt-when" data-jcal-when><summary>When needed (' + g.whenNeeded.length + ')</summary><ul class="jt-list">' + g.whenNeeded.map(row).join('') + '</ul></details>' : '');
     var all = canSave ? allDoneToday(v) : null;
-    var h = '<section class="card" id="roundJobs" data-jobs-today><h3>Jobs today</h3>';
+    var n = rows.length + other.length, h = '<section class="card" id="roundJobs" data-jobs-today><h3>Jobs today' + (n ? ' \u00b7 <span data-jobs-n>' + n + ' to do</span>' : '') + '</h3>';
     var head = more && (rows.length || other.length) ? '<h4 data-jcal-head="today">Today</h4>' : '';
     if (!rows.length) return h + '<p class="jcal-ok" data-jobs-all-done>' + TICK + ' All jobs done today</p>'
       + (canSave ? '<div data-jcal-all-box><p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>' : '') + (other.length ? head : '') + rest + '</section>';
@@ -463,6 +463,15 @@
       + (all && all.skipped.length ? '<p class="mut" data-jcal-needs-input>' + e('Needs input: ' + all.skipped.join(', ') + '.') + '</p>' : '')
       + '<p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>';
     return h + head + '<ul class="jt-list">' + rows.join('') + '</ul>' + rest + '</section>';
+  }
+  function roomLeft(v) {
+    var daily = dailyKeys(v), mine = chosen(v), keys = mine.concat(daily.filter(function (k) { return mine.indexOf(k) < 0; })), out = {};
+    keys.forEach(function (k) {
+      var t = typeOf(v, k); if (!t || (t.target !== 'area' && t.target !== 'either') || needsInput(t, v)) return;
+      var c = month(v, k, v.today.slice(0, 7)); if (!c || !c.daily) return;
+      jobItems(v, k, daily).forEach(function (x) { var a = x.fields && x.fields.area_id; if (a) out[a] = (out[a] || 0) + 1; });
+    });
+    return out;
   }
   function shift(ym, n) { var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + (m < 9 ? '0' : '') + (m + 1); }
 
@@ -962,5 +971,5 @@
       + '</div>';
   }
 
-  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, dailyKeys: dailyKeys, jobItems: jobItems, needsInput: needsInput, todayHtml: todayHtml, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
+  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, dailyKeys: dailyKeys, jobItems: jobItems, needsInput: needsInput, todayHtml: todayHtml, roomLeft: roomLeft, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
 }));

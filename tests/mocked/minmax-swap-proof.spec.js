@@ -2,6 +2,7 @@
 // Invented rooms and readings only. Saving is stubbed — nothing is posted to a live script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
+const { unfold } = require('../support/fold-open');
 const fs = require('fs');
 const path = require('path');
 
@@ -60,10 +61,11 @@ test.describe('Proof: min 22.0 and max 18.0 are the wrong way round', () => {
     const area = await mn.getAttribute('data-area');
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
+    await unfold(msg);
     await mn.fill('22.0'); await mn.blur();
     await mx.fill('18.0'); await mx.blur();
     await expect(msg).toHaveAttribute('role', 'alert');
-    await expect(msg.locator('.tsay')).toHaveText('The lowest reading cannot be higher than the highest reading.');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('The lowest reading cannot be higher than the highest reading.');
     await expect(mn).toHaveClass(/\bbad\b/);
     await expect(mx).toHaveClass(/\bbad\b/);
     expect(sent, 'no POST must be sent when min/max are swapped').toHaveLength(0);
@@ -87,10 +89,11 @@ test.describe('Proof: min 22.0 and max 18.0 are the wrong way round', () => {
     const area = await mx.getAttribute('data-area');
     const mn = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`);
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
+    await unfold(msg);
     await mx.fill('18.0'); await mx.blur();
     await mn.fill('22.0'); await mn.blur();
     await expect(msg).toHaveAttribute('role', 'alert');
-    await expect(msg.locator('.tsay')).toHaveText('The lowest reading cannot be higher than the highest reading.');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('The lowest reading cannot be higher than the highest reading.');
     await expect(mn).toHaveClass(/\bbad\b/);
     await expect(mx).toHaveClass(/\bbad\b/);
     expect(sent, 'no POST must be sent when min/max are swapped (max typed first)').toHaveLength(0);

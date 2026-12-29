@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#2C2C2A">
 <script src="../config.js"></script>
 <script src="../toolkit.js"></script>
+<script src="toast.js"></script>
 <script src="hub-nav.js"></script>
 <script src="../auth.js"></script>
 <script src="staff/lib/needs.js"></script>
@@ -60,13 +61,6 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../house.css">
 <style>
-/* ==== House look (Master design rules, LINKS-COMFORT-BRIEF v3, 28 Oct 2026; same as Studio).
-   Lexend 400/600, nothing under 13px, line height 1.5, no uppercase. 1px lines. Hover AND selected = the same 1px edge
-   turns ink (outline over it), nothing moves; keyboard focus 1px ink inside. ONE radius, 12px (circles only for status dots and
-   who rings). No coloured words, no solid colour fills: colour lives in dots, thin bars, 1px rings and light tints.
-   Dark frame top and bottom. Greys follow Warm clear (default) or Cool clear, read from Studio's Look ('dash-look', read only).
-   Screens are built on generic Bloodline foundation concepts (record, round, check, rule, place, person, document);
-   animal-only parts are marked "kit: animal". ==== */
 :root{--sel-fill:var(--hov);
  --p0:var(--ljr-0);--p2:var(--ljr-2);--p3:var(--ljr-3);--p4:var(--ljr-4);--p5:var(--ljr-5);--p6:var(--ljr-6);--p7:var(--ljr-7);--p8:var(--ljr-8);
  --unk:var(--ljr-0);
@@ -83,7 +77,13 @@ a{color:inherit;text-underline-offset:2px}
 .ti{width:18px;height:18px;flex:none;display:inline-block;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .hbackrow{margin:12px 0 0}
 header.top{background:var(--frame);color:var(--frame-ink);position:sticky;top:0;z-index:20}
-header h1 .dot{background:var(--ljr-5)}
+header .devbtn .dot{background:var(--ljr-5)}
+.devpanel{position:fixed;z-index:50;top:calc(var(--hub-head-h,var(--house-head,56px)) + 4px);left:8px;right:8px;max-width:480px;max-height:calc(100vh - var(--hub-head-h,56px) - 16px);overflow:auto;margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;box-shadow:var(--house-shadow)}
+.devpanel[hidden]{display:none}
+.devhead{display:flex;align-items:center;gap:8px}.devhead .btn{margin-left:auto}
+.devpanel #sinkcard{margin:0;box-shadow:none}
+.devpanel .btn{min-height:44px}
+.devpanel .acting{background:none;color:inherit;padding:0;margin:0}
 .live{font-size:var(--fs-small);font-weight:600;border:1px solid var(--frame-line);border-radius:var(--radius);padding:0 8px;height:24px;display:inline-flex;align-items:center;white-space:nowrap;color:var(--frame-ink)}
 .live.ok{border-color:var(--ljr-5)}.live.bad{border-color:var(--ljr-2)}
 header .btn{color:var(--frame-ink);background:transparent;border-color:var(--frame-line)}
@@ -119,7 +119,6 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
  font-family:inherit;font-size:var(--fs-small);font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--press);border-radius:var(--radius);
  min-height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;box-sizing:border-box;line-height:1.2}
 .filt input,.sbox input,.tmp input,#rdate,.frow input{font-weight:400;cursor:text}
-/* 17 Nov 2026: Compliance's date and Add a rule rows were bare browser boxes, not house controls */
 .frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;min-width:0}:is(.card,.mcard,details)>.frow:not(:has(~ :not(:empty))){margin-bottom:0}.frow select{padding:0 10px;max-width:100%;min-width:0}
 .radd{max-width:100%}   /* The round's "add a dog" list: a long name never scrolls a 360px phone sideways (20 Nov 2026) */
 .filt select,.fpanel select,.sortsel{padding:0 10px}
@@ -139,11 +138,9 @@ code{font-family:inherit;font-size:var(--fs-small);font-variant-numeric:tabular-
 .dc .nl .st{border:0;padding:0;height:auto;font-size:var(--fs-small)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
 :focus-visible{outline: 1px solid var(--ink)!important;outline-offset: -1px}
-/* Typing boxes: one 1px line inside; focus recolours it. Never a second ring. */
 :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea):is(:focus,:focus-visible){outline:none!important;border-color:var(--ink)}
 .sbox input:is(:focus,:focus-visible){outline:none!important}
 .sbox:focus-within{border-color:var(--ink)}
-/* any touch screen too (17 Nov 2026: the folding phone open is 860px wide) */
 @media (max-width:544px),(pointer:coarse){.btn,.cb,.ci,.tl,.next button,.sfb,.achip,#main a.dchip,#main button:not(.tile):not(.ttl):not(.dj-n):not(.rdel):not(.jd):not(.phbtn):not(.gx):not(.ged):not(.gpick):not(.gthumb):not(.gthumb-add),.filt select,.filt textarea,.fpanel select,.filt input,.sbox,.sortsel,.tmp input,#rdate,.frow select,.frow input{min-height:44px}}
 a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-height:44px;min-width:44px}   /* the On site count and a room name in a heading are 44px to tap (1 Dec 2026) */
 .pill{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:var(--radius);font-size:var(--fs-small);font-weight:600;border:1px solid var(--press);white-space:nowrap;color:var(--ink);background:transparent;vertical-align:middle}
@@ -152,7 +149,7 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
 .pill.w{border-color:var(--ljr-3-text);background:var(--ljr-3-tint)}
 .pill.i{border-color:var(--press)}
 .cnt{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:var(--house-count-w);height:var(--house-count-h);padding:0 var(--house-count-pad);border-radius:var(--house-count-r);border:1px solid var(--ink);font-size:var(--fs-small);font-weight:600;line-height:var(--house-count-lh);white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink);background:transparent;flex:none}
-.cnt.wide{width:auto;min-width:30px;padding:0 6px}a.cnt{text-decoration:none}a.cnt:hover,a.cnt:active{outline:1px solid var(--hov-line);outline-offset:-1px}a.cnt:hover, a.cnt:active {background:var(--hov)}
+.cnt.wide{width:auto;min-width:30px;padding:0 6px}[data-room-n]:not(:empty)::before{content:" \00b7  "}a.cnt{text-decoration:none}a.cnt:hover,a.cnt:active{outline:1px solid var(--hov-line);outline-offset:-1px}a.cnt:hover, a.cnt:active {background:var(--hov)}
 .cnt.need{border-color:var(--ljr-2);background:transparent}
 .cnt.ok{border-color:transparent}
 .card h4 .cnt,.card .hx4 .cnt,.mcard h3 .cnt{margin-left:auto}
@@ -164,9 +161,6 @@ a.big.house-go,h4>a[data-room-link]{display:inline-flex;align-items:center;min-h
 .info{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid var(--press);border-radius:var(--radius);font-size:var(--fs-small);font-weight:600;color:var(--muted);cursor:pointer;vertical-align:middle}
 @media (hover:hover){.info:hover,#sopcard .sopgrp>summary:hover{outline:1px solid var(--hmc, var(--hov-line));outline-offset:-1px;}
 .info:hover, #sopcard .sopgrp>summary:hover {background:var(--hov)}}
-/* EVERYTHING PRESSED IS A HOUSE TAP (2 Dec 2026, usability guard: Compliance's count links were 9-33px wide, the "i" 20px,
-   the month arrows and Done narrower than tall). 44px for a finger, 36px for a mouse (--house-btn). The "i" keeps its 20px
-   ring inside a full-size tap area. Screen only: print keeps its own sizes. */
 @media screen{
  #main .btn,#main button.cb{min-width:var(--house-btn);justify-content:center}
  .info{position:relative;isolation:isolate;width:var(--house-btn);height:var(--house-btn);border:0}
@@ -193,25 +187,18 @@ table{width:100%;border-collapse:collapse;font-size:var(--fs-small)}
 th{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:var(--card)}
 td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 tr:last-child td{border-bottom:none}
-/* Tables (the owner 17 Nov 2026, "improve spacing and layout on all tables"). tidyTables() below marks the cells:
-   rows sit on one middle line; short values never break ("6y 4m"); long text wraps at a readable width; the cell with
-   buttons stays in view at the right edge while the rest scrolls. Narrow phones: each row becomes a small card. */
 table[data-tidy] td{vertical-align:middle}
 .scroll table[data-tidy] th,.scroll table[data-tidy] td{padding:10px 14px}
-/* only where the table can scroll sideways */
 .scroll table[data-tidy] td.tshort{white-space:nowrap}
 .scroll table[data-tidy] td.tlong{min-width:22ch;max-width:44ch}
 .scroll table[data-tidy] td.tact{white-space:nowrap;position:sticky;right:0;background:var(--card);box-shadow:-8px 0 8px -8px var(--line)}
 table[data-tidy] td.tact>:is(button,select,input,a){vertical-align:middle;margin:2px 4px 2px 0}
-/* Sentence case (house rule 1, 17 Nov 2026) */
 table[data-tidy] th::first-letter{text-transform:uppercase}
 @media (max-width:600px){
  table.tstack,table.tstack tbody,table.tstack tr,table.tstack td{display:block;width:auto}
  table.tstack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
  table.tstack tr{padding:10px 14px;border-bottom:1px solid var(--line)}
  table.tstack tr:last-child{border-bottom:none}
- /* 17 Nov 2026: written with .scroll and [data-tidy] so it outranks the wide-table rules above (the cards kept 10px 14px cell padding,
-    the action cell stayed sticky with its shadow, and short cells never wrapped) */
  .scroll table.tstack[data-tidy] td{padding:3px 0;border:none;position:static;box-shadow:none;background:none;max-width:none;min-width:0;white-space:normal}
  table.tstack td[data-label]:not(:first-child)::before{content:attr(data-label) ': ';color:var(--muted)}
  table.tstack td:first-child{font-weight:600}
@@ -257,7 +244,6 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 @media (hover:hover){#sopcard .mrow:has(.sopopen:hover){background:var(--hov)}}
 #sopcard .mrow .sopopen:hover,#sopcard .mrow .sopopen:focus,#sopcard .mrow .sopopen:focus-visible{outline:none!important}
 #sopcard .mrow:has(.sopopen:focus-visible){border-color:var(--ink)}
-/* The card is the frame. The button is the words inside it, so it is not a second one-line control. */
 #main #sopcard button.sopopen{background:transparent;border:0;border-radius:0;box-shadow:none;min-height:44px;height:auto;padding:8px 12px;width:100%;min-width:0;display:flex;align-items:flex-start;text-align:left;cursor:pointer;color:inherit;font-weight:600}
 #sopcard .sopopen .t{display:flex;flex-direction:column;align-items:flex-start;gap:2px;white-space:normal;overflow:visible;-webkit-line-clamp:unset;line-clamp:unset}
 #sopcard .sopopen .t .n{font-size:var(--fs-small);font-weight:600;line-height:1.2}
@@ -267,7 +253,6 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 #sopcard .sopgrp>summary::-webkit-details-marker{display:none}@media(max-width:767px){#sopcard .sopgrp>summary{height:var(--house-btn-phone)}}#sopcard .sopgrp>summary .n{font-weight:400;color:var(--muted)}
 #sopcard .sopgrp .mrow{margin-left:12px}
 .compfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:44px}.compfold[open]>summary{margin-bottom:12px}.compfold>summary::-webkit-details-marker{display:none}
-/* passing record checks, folded under Details (4 Dec 2026). Screen only. */
 @media screen{details.ck-more{margin:8px 0 0}details.ck-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:var(--house-btn);box-sizing:border-box;padding:0 12px;border:1px solid var(--press);border-radius:var(--radius);color:var(--ink)}details.ck-more>summary::-webkit-details-marker{display:none}}
 .rgroup{margin:8px 0}.rgroup>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.rgroup>summary h4{margin:0;flex:1}.rgroup[hidden]{display:none}
 .compfold>summary h3{margin:0;flex:1}
@@ -275,9 +260,6 @@ table[data-tidy] th::first-letter{text-transform:uppercase}
 select[data-imp-kind],select[data-imp-job],select[data-exp-kind]{min-height:44px;box-sizing:border-box}   /* import/export Record type and One job pickers are 44px to select (20 Dec 2026) */
 .compadd .frow>label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;max-width:100%;min-width:0}.compadd .frow>label>input,.compadd .frow>label>select{flex:1 1 10em;min-width:0;max-width:100%}   /* a Compliance form box fits a 360px phone (2 Dec 2026) */
 .compadd{margin:8px 0}.compadd>summary{display:inline-flex;align-items:center;list-style:none;cursor:pointer}.compadd>summary::-webkit-details-marker{display:none}.compadd[open]>summary{margin-bottom:8px}
-/* 17 Nov 2026: these folds (Compliance, Items, Jobs, Settings) drew a small black triangle while the card beside them has the house
-   chevron. The same look here, in CSS: ::after is the 36px (44px phone) box on the control line, ::before the grey chevron in it,
-   a quarter turn when folded. */
 .compfold>summary{--cfb:var(--house-btn)}
 @media (max-width:767.98px){.compfold>summary{--cfb:var(--house-btn-phone)}}
 .compfold>summary::after{content:"";order:2;flex:none;box-sizing:border-box;width:var(--cfb);height:var(--cfb);margin-left:8px;border:var(--house-line) solid var(--press);border-radius:var(--radius)}
@@ -287,7 +269,6 @@ select[data-imp-kind],select[data-imp-job],select[data-exp-kind]{min-height:44px
 @media (hover:hover){.compfold>summary:hover::after{background:var(--hov)}}
 .urg{display:inline-flex;align-items:center;gap:6px;font-weight:600}.urg-ring{box-sizing:border-box;width:20px;height:20px;border:2px solid var(--house-late);border-radius:50%;display:inline-grid;place-items:center;flex:none}.urg-ring>i{width:10px;height:10px;border-radius:50%;background:var(--c,var(--ljr-0))}.urg>svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}ul.urgl{list-style:none;margin:8px 0;padding:0}ul.urgl>li{margin:0 0 10px}
 ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ctemps .ctl{margin:4px 0 0;padding-left:20px;font-size:var(--fs-small)}
-/* Compliance jobs as cards: one column on a phone, two on a wide screen; nothing scrolls sideways */
 #compJobs .jcards{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 @media (min-width:720px){#compJobs .jcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #compJobs .jcard{min-width:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:10px 12px}
@@ -317,7 +298,6 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .sopsec>summary{min-height:44px;display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
 .sopsec>summary .n{color:var(--muted);font-weight:400;font-size:var(--fs-small)}
 .atype-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,148px),1fr));gap:8px;margin:0;padding:0;list-style:none}
-/* a key, not buttons (the owner 29 Nov 2026): no border, no tap size, so nothing looks pressable */
 .atype{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 0;background:transparent;cursor:default}
 .atype .ti{width:22px;height:22px;color:var(--ink)}
 .atype-lab{font-size:var(--fs-small);font-weight:600;overflow-wrap:anywhere;line-height:1.3}
@@ -372,7 +352,6 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .ph .dogphoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .ph .off{display:none !important}
 .dogphoto-col{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;align-items:stretch;width:120px}
-/* The photo itself is the button. Take and Upload open under it, only while that menu is open. */
 #main button.phbtn:not(.tile):not(.ttl):not(.rdel):not(.jd){position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;min-height:0;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;box-shadow:none}
 #main button.phbtn:not(.tile):not(.ttl):not(.rdel):not(.jd):hover{background:transparent;border:0}
 .phbtn:focus-visible{outline:2px solid var(--ljr-6);outline-offset:-3px}
@@ -381,8 +360,6 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
 .phmenu .btn{width:100%;box-sizing:border-box;justify-content:center;min-height:44px}
 .phmenu .btn:focus-within{outline:2px solid var(--ink);outline-offset:1px}
 .wedit{margin-left:auto;flex:none;min-width:44px}
-/* Tighter card, phone first: on a phone the photo is the card's
-   full width, then the name; on wider screens the photo is bigger. */
 @media(max-width:600px){
  .dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:var(--house-pad)}
  .dogphoto-col{width:100%}
@@ -390,9 +367,6 @@ ul.ctemps{list-style:none;margin:8px 0;padding:0}ul.ctemps>li{margin:6px 0}ul.ct
  .ph .ti{width:56px;height:56px}
 }
 @media(min-width:601px){.ph{width:160px;height:auto;aspect-ratio:1/1}.dogphoto-col{width:160px}}
-/* 2 Dec 2026, a fold or tablet with two cards a row (673px: a card 307px wide): the 160px photo left the name 24px, cut to
-   two lines of a few letters. There (two cards a row: under 1024px) a card under 480px wide takes the phone layout, the photo
-   above and the name its full width. A computer (three cards a row and up) keeps its layout. */
 @media screen and (max-width:1023px){.dc{container-type:inline-size}@container (max-width:479px){.dc .dc-top{flex-direction:column;align-items:stretch;gap:8px;padding:var(--house-pad)}.dc .dogphoto-col,.dc .ph{width:100%;max-width:100%}.dc .ph .ti{width:56px;height:56px}}}
 .pcrop-edit{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:var(--fs-small)}
 .pcrop-edit input{width:100%}
@@ -475,10 +449,11 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 .movepick .movehead{margin:0}
 @media screen{.movepick .movehead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}}   /* the words and Open card as boxes that wrap: a 44px link inline sat over the words on a phone (2 Dec 2026) */
 .movepick .mopt{min-height:44px;text-align:left;border:1px solid var(--press);border-radius:12px;background:var(--card);padding:0 10px;font:inherit;cursor:pointer}
-.drow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}.herebtns{display:inline-flex;gap:4px;margin-left:4px}
+.drow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}.herebtns{display:inline-flex;flex-wrap:wrap;max-width:100%;gap:4px;margin-left:4px}
 .herebtns button{min-height:36px}
 #main .herebtns button[aria-pressed="true"],.herebtns [aria-expanded=true]{background:var(--sel-fill);outline:1px solid var(--sel-bd);outline-offset:-1px;font-weight:600}   /* the house selected look (follows the Look setting): no colour fill */
 .herebtns button[aria-pressed="true"]::before{content:"\2713\00a0"}
+@media screen{.herebtns button{position:relative}#main .herebtns button[aria-pressed="true"]{font-weight:400}.herebtns button[aria-pressed="true"]::before{position:absolute;top:1px;left:3px;font-size:.7em;line-height:1}}
 .herebtns.on button[aria-pressed="false"]{opacity:.5}
 /* Per-dog health check from Compliance's Health check card: Check one dog…, then a dog and Open. Not printed. */
 .hcpick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px}.hcpick-row{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}.hcpick-row[hidden]{display:none}
@@ -493,14 +468,13 @@ details.gal[data-gal-table]:not([data-gal-table="subject"]) .gph img{object-fit:
 /* PRESENT AND NOT HERE IN ONE COLUMN (2 Dec 2026, usability guard: they followed the dog's name, so they moved with every
    name's length). The dog on the left, the two buttons at the right end of every line (under a long name when they do not fit beside
    it); why and Done today go underneath. */
-@media screen{.drow>.herebtns{margin-left:auto}.drow>:not(.herebtns):not(:first-child){flex-basis:100%}.drow>.hsave:empty{display:none}}
+@media screen{.drow>.herebtns{margin-left:auto}.drow>:not(.herebtns):not(:first-child){flex-basis:100%}.drow>.hsave:empty{display:none}.drow>input[data-pwhy]{margin-right:calc(100% - 16em)}}
 /* 3 Dec 2026 (the owner: no button alone on its own line): on The round the dog's chip gives way so present / not here sit
    beside it; the chip's words wrap inside it. Its tap stays 44px on a phone. Screen only. */
 @media screen{.drow>.dchip:first-child{flex:1 1 9em;min-width:0;white-space:normal;text-align:left;flex-wrap:wrap}}
 /* A line that also carries the Health check icon gives the chip a smaller start, so all three buttons still fit beside it on a phone. */
 @media screen{.drow:has(>.herebtns .hcib)>.dchip:first-child{flex-basis:6em}}
 @media screen{.drow:has(>.herebtns [data-dmenu])>.dchip:first-child{flex-basis:6em}}@media screen and (max-width:480px){.herebtns .cb{padding:0 6px!important}.herebtns .hcib{min-width:44px!important}.herebtns button{position:relative}.herebtns button[aria-pressed="true"]{font-weight:400}.herebtns button[aria-pressed="true"]::before{position:absolute;top:1px;left:3px;font-size:.7em;line-height:1}}
-/* ⋯: the dog's menu on the line under it. Room actions: one row with a faint rule above (even space at any width). */
 .drow>.dmenu:not([hidden]){display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.drow>[data-collect-slot]:empty{display:none}
 .rroom{border-top:1px dotted var(--line);padding-top:12px}.col-form{text-align:left}.col-form>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}.col-form [data-collected-q]{flex:1 1 100%}.col-form [data-collected-msg]:empty{display:none}
 .dc .dedit{margin-left:auto;align-self:flex-start;min-height:36px}.dedit-form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-small)}.dedit-form h4+.dcs-row{display:grid;align-items:start}@media(min-width:768px){.dedit-form h4+.dcs-row{grid-template-columns:1fr 1fr}}
@@ -569,28 +543,49 @@ details.dcs.wtc{margin-left:0;margin-right:0}   /* 2 Dec 2026: the inline link's
 .tmp .msg.swapalert{font-weight:600;border:1px solid var(--ljr-2);background:var(--ljr-2-tint);border-radius:6px;padding:2px 6px}
 .tmp .hd2{font-size:var(--fs-small);color:var(--muted);text-align:right}
 .tmp .msg{font-size:var(--fs-small);color:var(--muted);min-width:54px}
-@media (max-width:544px){.tmp .msg{grid-column:1/-1}}
+@media (max-width:544px){.tmp .msg:not(.tmsg){grid-column:1/-1}}
 /* ROOM CARD TEMPERATURE ROWS STAY PUT (the owner 2 Dec 2026, a folding phone: the pm max box ran off the card, "Add photo"
    sat before "pm", am and pm started at different places). Each slot is label, min, max, status, photo: every cell has its
    own column, so am and pm line up and a missing photo button moves nothing. Screen only: print keeps its own rules. */
 @media screen{
- .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) fit-content(24em) minmax(0,8.5em) 1fr;column-gap:8px;row-gap:8px}   /* photo beside Amend */
+ .tmp{grid-template-columns:3em minmax(0,150px) minmax(0,150px) 7.5em 44px minmax(44px,max-content) minmax(0,1fr);grid-auto-flow:row dense;column-gap:8px;row-gap:8px}
  .tmp>.sl{grid-column:1}.tmp>.tmin{grid-column:2}.tmp>.tmax{grid-column:3}
- .tmp>.tmsg{grid-column:4;min-width:0;overflow-wrap:anywhere}.tmp>.tphoto{grid-column:5;min-width:0}
+ .tmp>.tmsg{grid-column:4;min-width:0;min-height:44px;display:flex;align-items:center;white-space:nowrap;overflow:hidden}.tmp>.tamend{grid-column:5;min-height:44px;display:flex;align-items:center}.tmp>.tphoto{grid-column:6;min-width:0}.tmp>.tnote{grid-column:7;min-width:0}
+ .tmp>.tnote:empty{display:none}
 }
 /* narrow (a phone, a folding phone closed, or its inner screen up to 719px): the label on its own line, min and max side by
    side, then status and photo. 2 Dec 2026: at 600px the one-line row left the status about 24px and Empty stood 43px wide. */
 @media screen and (max-width:719px){
- .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
- .tmp>.sl{grid-column:1/-1}.tmp>.tmin{grid-column:1}.tmp>.tmax{grid-column:2}
- .tmp>.tmsg{grid-column:1}.tmp>.tphoto{grid-column:2;justify-self:start}
+ .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px 44px;grid-auto-flow:row}
+ .tmp>.sl{grid-column:1/-1}.tmp>.tmin{grid-column:1}.tmp>.tmax{grid-column:2}.tmp>.tamend{grid-column:3}.tmp>.tphoto{grid-column:4;justify-self:start}
+ .tmp>.tmsg{grid-column:1/-1}.tmp>.tnote{grid-column:1/-1}
+ .tmp>.tphoto .tp-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ .tmp>.tphoto .rpview{padding:0;min-width:44px;justify-content:center}
 }
+@media screen and (max-width:719px){
+ .tmp{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px}
+ .tmp>.sl[data-slot="am"]{grid-area:1/1/2/3}.tmp>.sl[data-slot="pm"]{grid-area:1/3/2/5}
+ .tmp>.tmin[data-slot="am"]{grid-area:2/1}.tmp>.tmax[data-slot="am"]{grid-area:2/2}.tmp>.tmin[data-slot="pm"]{grid-area:2/3}.tmp>.tmax[data-slot="pm"]{grid-area:2/4}
+ .tmp>.tmsg[data-slot="am"]{grid-area:3/1/4/3}.tmp>.tmsg[data-slot="pm"]{grid-area:3/3/4/5}
+ .tmp>.tamend{min-height:44px}.tmp>.tamend[data-slot="am"]{grid-area:4/1}.tmp>.tphoto[data-slot="am"]{grid-area:4/2}.tmp>.tamend[data-slot="pm"]{grid-area:4/3}.tmp>.tphoto[data-slot="pm"]{grid-area:4/4}
+ .tmp>.tnote[data-slot="am"]{grid-area:5/1/6/3}.tmp>.tnote[data-slot="pm"]{grid-area:5/3/6/5}
+ .tmp>.tnote .tnone{font-size:0}.tmp>.tnote .tnone svg{width:16px;height:16px}
+ .tmp>.tmsg.tmsg-amend{grid-area:6/1/7/5}
+}
+@media screen and (max-width:399.98px){
+ html[data-round-stack] .tmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px 44px}
+ html[data-round-stack] .tmp>*{grid-area:auto}
+ html[data-round-stack] .tmp>.sl{grid-column:1/-1}html[data-round-stack] .tmp>.tmin{grid-column:1}html[data-round-stack] .tmp>.tmax{grid-column:2}html[data-round-stack] .tmp>.tamend{grid-column:3}html[data-round-stack] .tmp>.tphoto{grid-column:4}
+ html[data-round-stack] .tmp>.tmsg,html[data-round-stack] .tmp>.tnote{grid-column:1/-1}
+ html[data-round-stack] .tmp>.tnote .tnone{font-size:inherit}
+}
+@media screen{ .tmp>.tphoto .tp-s{display:inline-flex;align-items:center;gap:6px;min-height:44px}.tmp>.tphoto .tp-s>svg{width:18px;height:18px;flex:none} }
 /* AMEND HAS THE WHOLE ROW (the owner 2 Dec 2026, a folding phone: after Amend the max box was a sliver at the card edge and
    could not be typed in). The form drops under the reading, across the card: min and max side by side at full width, then
    why, then Send. The reading's own boxes do not move. Screen only. */
 @media screen{
  .tmp>.tmsg.tmsg-amend{grid-column:1/-1}
- #main .tmsg:has(>.tcorr){display:flex;flex-direction:column;align-items:flex-start;gap:4px}   /* with Amend: the words, any hint, then Amend; Amend never sits over the hint */
+ .tmp>.tmsg.tmsg-amend{white-space:normal;overflow:visible}
 }
 .step{color:var(--muted);font-weight:600;white-space:nowrap}
 .rdel{margin-left:4px}
@@ -644,8 +639,7 @@ ul.notes{margin:4px 0 8px;padding-left:20px;color:var(--muted);font-size:var(--f
 /* ACTING AS SITS UNDER THE TOP BAR, THE CHIPS UNDER IT (2 Dec 2026, usability guard: the line hung out of the one-row,
    56px top bar over the chip row). It is its own line after the header (class top: print hides it with the header), sticky
    under the bar; --hub-head-h is the bar plus that line, and the chips stick there. Screen only. */
-@media screen{.hchips{top:var(--hub-head-h,var(--house-head,56px))}.acting{position:sticky;top:var(--house-head,56px);z-index:19}}
-@media screen and (max-width:544px){.acting{position:static}}   /* the header is not sticky here either */
+@media screen{.hchips{top:var(--hub-head-h,var(--house-head,56px))}}
 .dc .dc-top{display:flex;gap:12px;align-items:flex-start;padding:var(--house-pad)}
 /* 17 Nov 2026: the rule above came after the phone layout and undid it, so on a phone the name column shrank to its words and
    Edit floated mid-card. The phone layout again: full-width column, its own padding. */
@@ -766,6 +760,10 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 .dcs-form input,.dcs-form select{background:var(--bg);border:1px solid var(--press);border-radius:var(--radius);padding:0 8px;font-size:var(--fs-small);color:var(--ink);width:100%;box-sizing:border-box;height:var(--house-btn)}
 .dcs-form label{font-size:var(--fs-small);color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:1}
 .dcs-form .dcs-row{gap:6px;align-items:flex-end}
+.diet-form>[data-diet-msg]{min-height:1lh}
+@media screen{.dc [data-k="diet"]>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.dc [data-k="diet"]>span:focus{white-space:normal}}
+@media print{.dc [data-k="diet-room"]{display:none!important}}
+#sinkcard [data-tap-ms]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcs-form button{border-radius:var(--radius);padding:0 12px;font-size:var(--fs-small);cursor:pointer;align-self:flex-end;margin-top:2px;height:var(--house-btn);box-sizing:border-box}
 .dcs-form button:disabled{opacity:.5}
 /* dog card medicines (1 Dec 2026): add on top under a sticky bar */
@@ -873,6 +871,8 @@ body{padding:10mm!important;-webkit-box-decoration-break:clone;box-decoration-br
 .wrap{padding:0!important;margin:0!important;max-width:none!important}
 #main{max-width:none!important;margin:0!important;padding:0!important}
 #main [data-house-folded]>[data-fold-part]{display:revert!important}
+#main[data-view="round"] [data-house-folded]>.tmp{display:grid!important}
+#main[data-view="round"] [data-round-count],#main[data-view="round"] [data-room-n]{display:none!important}
 #main .card,#main .mcard,#main .dc{background:#fff!important}
 .card,.mcard,.dc{break-inside:avoid;page-break-inside:avoid}
 h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
@@ -897,6 +897,7 @@ h2,h3,h4,summary{break-after:avoid;page-break-after:avoid}
 #main[data-view="round"] .tmp input::placeholder{color:var(--ljr-0-text)}
 #main[data-view="round"] .tmsg{grid-column:1/-1;margin:0;min-height:0}
 #main[data-view="round"] .tmsg:empty{display:none}
+#main[data-view="round"] .tmp>.sl{grid-column:1}#main[data-view="round"] .tmp>.tmin{grid-column:2}#main[data-view="round"] .tmp>.tmax{grid-column:3}#main[data-view="round"] .tmp>.tnote{grid-column:1/-1}#main[data-view="round"] .tmp>.tamend,#main[data-view="round"] .tmp>.tphoto{display:none!important}
 #main[data-view="dogs"] #rows{display:block;font-size:0;orphans:1;widows:1}
 #main[data-view="dogs"] #rows>.dc{display:inline-flex;vertical-align:top;box-sizing:border-box;width:calc(50% - 2mm);margin:0 0 4mm;font-size:10pt}
 #main[data-view="dogs"] #rows>.dc:nth-child(odd){margin-right:4mm}
@@ -917,21 +918,20 @@ body:not(:has(#nav:not([hidden]):not(.hidden):not(:empty))) #hub-outbox{bottom:c
 /* R4: stopped = a small calm chip at the side (not a coloured bar across the page); tap it to see more */
 #hub-outbox.hob-small{left:auto;max-width:max-content;padding:4px;border:1px solid var(--line);box-shadow:none;background:var(--card)}
 #hub-outbox .hob-chip{font:inherit;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:44px;cursor:pointer}
+#hub-outbox{padding:6px 10px;gap:4px;grid-template-columns:minmax(0,1fr);max-width:min(720px,calc(100vw - 24px))}#hub-outbox .hob-row{gap:4px 8px}#hub-outbox .hob-row>*{min-width:0;max-width:100%;overflow-wrap:anywhere}#hub-outbox .hob-row>:is(span,small,p){flex:1 0 100%}#hub-outbox .hob-chip{white-space:normal;text-align:left}
 </style>
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3 8l4-16l3 8h4"/></symbol><symbol id="i-list-check" viewBox="0 0 24 24"><path d="M3.5 5.5l1.5 1.5l2.5-2.5M3.5 11.5l1.5 1.5l2.5-2.5M3.5 17.5l1.5 1.5l2.5-2.5M11 6h9M11 12h9M11 18h9"/></symbol><symbol id="i-sitemap" viewBox="0 0 24 24"><path d="M3 15h6v6H3zM15 15h6v6h-6zM9 3h6v6H9zM6 15v-1a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1M12 9v3"/></symbol><symbol id="i-calendar-event" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM16 3v4M8 3v4M4 11h16M8 15h2v2H8z"/></symbol><symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M12 19h4.5a3.5 3.5 0 0 0 0-7h-8a3.5 3.5 0 0 1 0-7H12"/></symbol><symbol id="i-paw" viewBox="0 0 24 24"><path d="M14.7 13.5c-1.1-2-1.4-2.5-2.7-2.5s-1.6.5-2.7 2.5c-1.1 2-3 2.1-3 4c0 1.5 1.2 2.5 2.7 2.5c1.2 0 2-.5 3-.5s1.8.5 3 .5c1.5 0 2.7-1 2.7-2.5c0-1.9-1.9-2-3-4z"/><circle cx="5" cy="10" r="1.6"/><circle cx="9" cy="5.5" r="1.6"/><circle cx="15" cy="5.5" r="1.6"/><circle cx="19" cy="10" r="1.6"/></symbol><symbol id="i-building-cottage" viewBox="0 0 24 24"><path d="M3 21h18M4 21V10l8-6l8 6v11M9 21v-6h6v6"/></symbol><symbol id="i-baby-carriage" viewBox="0 0 24 24"><circle cx="8" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M2 5h2.5l1.7 4H20a6 6 0 0 1-6 6H8.7M11 9V3a7 7 0 0 1 7 6"/></symbol><symbol id="i-stethoscope" viewBox="0 0 24 24"><path d="M6 4H5a1 1 0 0 0-1 1v3.5a5.5 5.5 0 0 0 11 0V5a1 1 0 0 0-1-1h-1M8 15a6 6 0 1 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></symbol><symbol id="i-world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></symbol><symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4l4 4M6 12h10"/></symbol><symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M5 12H3l9-9l9 9h-2M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol><symbol id="i-thermometer" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 1 0 4 0V5a2 2 0 0 0-4 0zM10 9h4"/></symbol><symbol id="i-adjustments-horizontal" viewBox="0 0 24 24"><circle cx="14" cy="6" r="2"/><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h11M19 18h1"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol><symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2"/></symbol><symbol id="i-female" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="M12 14v7M9 18h6"/></symbol><symbol id="i-male" viewBox="0 0 24 24"><circle cx="10" cy="14" r="5"/><path d="M19 5l-5.5 5.5M19 5h-5M19 5v5"/></symbol><symbol id="i-neuter" viewBox="0 0 24 24"><circle cx="12" cy="10" r="5"/><path d="M12 15v6M9 18h6M4 4l16 16" stroke-linecap="round"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 7V4M12 7V4M15 7V4M9 20v-3M12 20v-3M15 20v-3M4 9h3M4 12h3M4 15h3M17 9h3M17 12h3M17 15h3"/></symbol><symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v1M6 7l-3 7h6l-3-7zM18 7l-3 7h6l-3-7zM3 20h18M12 4a2 2 0 0 0-2 2M12 4a2 2 0 0 1 2 2M6 14c0 1.1-.9 2-2 2s-2-.9-2-2M18 14c0 1.1.9 2 2 2s2-.9 2-2"/></symbol><symbol id="i-pill" viewBox="0 0 24 24"><path d="M4.5 12.5l8-8a4.95 4.95 0 1 1 7 7l-8 8a4.95 4.95 0 1 1-7-7zM12 12l-3.5-3.5"/></symbol></svg>
 <a class="skip" href="#main" data-skip="main">Skip to content</a>
 <header class="top house-head"><div class="hin house-row">
 <a id="backHome" class="btn back backhome house-ib" href="../" data-back-home aria-label="Dashboard" title="Dashboard"><svg aria-hidden="true"><use href="#hi-home"/></svg></a>
-<h1><span class="dot" aria-hidden="true"></span>Cobberdog Hub</h1>
+<button type="button" class="btn house-ib devbtn" id="deviceBtn" data-device-open aria-label="This device" title="This device" aria-expanded="false" aria-controls="devicePanel"><svg class="dot" aria-hidden="true" viewBox="0 0 10 10"></svg></button><h1>Cobberdog Hub</h1>
 <span class="house-sp" aria-hidden="true"></span>
 <button type="button" class="btn house-ib hidden" id="hubBack" data-hub-back aria-label="Back" title="Back"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
 <span class="live" id="livepill" data-house-read>connecting&hellip;</span>
 <button type="button" class="btn srchbtn house-ib" data-search-open aria-keyshortcuts="/" aria-label="Search" title="Search (press /)"><svg aria-hidden="true"><use href="#hi-search"/></svg></button>
 <button type="button" class="btn house-ib hidden" id="cdRefresh" data-reload="1" aria-label="Refresh" title="Refresh"><svg aria-hidden="true"><use href="#hi-refresh"/></svg></button>
-<span class="lookwrap" data-house-look></span>
-<button type="button" class="btn house-ib hidden" id="cdSignout" data-signout="1" aria-label="Sign out" title="Sign out"><svg aria-hidden="true"><use href="#hi-logout"/></svg></button>
-</div></header><div class="acting top" id="actingAs" data-acting-as role="region" aria-label="Who is saving" hidden><span data-acting-who></span> <span class="acting-note" data-acting-note role="status" aria-live="polite"></span></div>
+</div></header><div class="card devpanel" id="devicePanel" role="dialog" aria-label="This device" hidden><div class="devhead"><b>This device</b><button type="button" class="btn" data-device-close>Close</button></div><div data-device-sink></div><span class="lookwrap" data-house-look></span><p class="acting" id="actingAs" data-acting-as hidden><span data-acting-who></span></p><button type="button" class="btn hidden" id="cdSignout" data-signout="1">Sign out</button></div>
 <div class="wrap house-page"><nav id="chips" class="hchips" aria-label="Views in this section" hidden></nav><main id="main"><div class="boot" id="boot" role="status" aria-live="polite" aria-busy="true"><span class="bootmark" aria-hidden="true"><svg class="bootspin" viewBox="0 0 48 48" width="48" height="48"><circle class="botring" cx="24" cy="24" r="21"></circle><path class="boothouse" d="M15 33h18M16 33V22l8-6 8 6v11M21 33v-6h6v6"></path></svg></span><p class="bootline">Getting things ready&hellip;</p><div class="rows" id="bootrows"><span class="bootdots" aria-hidden="true"><i></i><i></i><i></i></span></div></div></main>
 </div>
 <nav id="nav" class="house-tabs" aria-label="Sections"></nav>
@@ -1090,7 +1090,7 @@ function jobsV(){ var types=T['BLD-check_type.csv']||[]; if(typeof BLDSopRecords
  var day=todayISO(), occ=T['BLD-occupancy.csv']||[], st=T['BLD-subject_status.csv']||[], req=CD.req||[], subjects=CD.dogs||[];
  var dogs=subjects.filter(function(d){ return BLDDue.onSite(d, occ, st, day, T['BLD-breeding_rule.csv']||[]); });
  var areas=(CD.areas||[]).map(function(a){ return {id:a.id,code:a.code,use:a.use||'',grouping:a.grouping||'',kind:a.kind||'',retired:!BLDOccupancy.inUse(a,day,req),noDogs:BLDOccupancy.takesDogs?!BLDOccupancy.takesDogs(a,day,req):false,empty:!!(BLDOccupancy.emptyOn&&BLDOccupancy.emptyOn(a.id,day,req,occ,T['BLD-breeding_rule.csv']||[])),emptyTo:BLDOccupancy.emptyEnded?BLDOccupancy.emptyEnded(a.id,day,req,occ):''}; });
- return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,req:req,fields:T['BLD-check_field.csv']||[],litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
+ return {types:types,logs:T['BLD-check_log.csv']||[],visits:T['BLD-inspect_link.csv']||[],rules:T['BLD-breeding_rule.csv']||[],settings:T['BLD-check_setting.csv']||[],dogs:dogs,subjects:subjects,occupancy:occ,statuses:st,areas:areas,req:req,fields:T['BLD-check_field.csv']||[],litters:currentLitters(),links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],records:{weight:T['BLD-weight.csv']||[],dispense:T['BLD-dispense.csv']||[],vaccination:T['BLD-vaccination.csv']||[],microchip:T['BLD-microchip.csv']||[],links:T['BLD-links.csv']||[]},today:day,esc:esc,dmy:ukDate,fold:compOpen,sopHref:sopHref,doneNote:COMP.doneNote||null,evPick:function(k){ return evPickHtml(k); }}; }
 /* Compliance folds (foldable sections). State lasts while the page is open. */
 var COMP={shut:{},tab:'need',want:'',asAt:'',doneNote:null,addOpen:''};   /* asAt: the "What was true on" date; blank = today. doneNote: the line after a Jobs tick */
 /* a fold the person has not opened or closed: open only on the Needs you tab (COMP_NEED_OPEN), closed everywhere else */
@@ -1725,16 +1725,18 @@ async function load(){
 }
 var CD={};
 function idx(rows,k){ var m={}; (rows||[]).forEach(function(r){ m[r[k]]=r; }); return m; }
+function statusInForce(rows,day){ var m={}; (rows||[]).forEach(function(r){ if(!(r.subject_id in m)) m[r.subject_id]=BLDPresence.statusOn(rows,r.subject_id,day)||undefined; });
+ Object.keys(m).forEach(function(k){ if(!m[k]) delete m[k]; }); return m; }
 /* a dog's room = its occupancy row with the latest moved_in (Specs.gs occupancy; same rule as BLDOccupancy.latestRow), not the last row in the file */
 function occLatest(rows){ var m={}; rows=rows||[]; rows.forEach(function(r){ if(r.subject_id in m) return;
  var cur=BLDOccupancy.latestRow(rows,r.subject_id), lab=BLDOccupancy.latestRow(rows.filter(function(x){ return x.classification; }),r.subject_id);
  /* classification is the licence label, not a location: a move row leaves it blank, so it comes from the latest row that has one */
- m[r.subject_id]=lab&&!cur.classification?Object.assign({},cur,{classification:lab.classification,classification_note:lab.classification_note}):cur; }); return m; }
+ m[r.subject_id]=lab&&!cur.classification&&!cur.off_site_kind?Object.assign({},cur,{classification:lab.classification,classification_note:lab.classification_note}):cur; }); return m; }
 /* Newest first. The same date keeps the order the rows were read in . */
 function byDateDesc(a, b){ var x=String(a.on||''), y=String(b.on||''); return x>y?-1:(x<y?1:0); }
 function build(){
   var COL=idx(T['BLD-coat_colour.csv'],'id'), PAT=idx(T['BLD-coat_pattern.csv'],'id'), PIG=idx(T['BLD-nose_pigment.csv'],'id');
-  var ST=idx(T['BLD-subject_status.csv'],'subject_id'), OCC=occLatest(T['BLD-occupancy.csv']),
+  var ST=statusInForce(T['BLD-subject_status.csv'],todayISO()), OCC=occLatest(T['BLD-occupancy.csv']),
       MC=idx(T['BLD-microchip.csv'],'subject_id');
   var W={}; (T['BLD-weight.csv']||[]).forEach(function(r){ (W[r.subject_id]=W[r.subject_id]||[]).push({id:r.id||'',on:r.performed_on,kg:parseFloat(r.weight_kg),unit:r.unit,bcs:r.body_condition_score||'',scale:r.bcs_scale||'',corrects:r.corrects_id||''}); }); /* source column stays in the sheet, not shown  */
   Object.keys(W).forEach(function(k){ var live=liveWeights(W[k]); live.sort(function(a,b){return a.on<b.on?-1:(a.on>b.on?1:0);}); W[k]=live; });
@@ -1813,7 +1815,7 @@ function build(){
     var c=COL[r.coat_colour_id], p=PAT[r.coat_pattern_id], g=PIG[r.nose_pigment_id];
     var o=OCC[r.id]||{}, s=ST[r.id]||{}, m=MC[r.id]||{};
     var lits=LITBYDAM[r.id]||[];
-    return {id:r.id,name:r.name,sex:r.sex,dob:r.dob,size:r.size_band,coat:r.coat_type,kind:r.kind,
+    return {id:r.id,name:r.name,sex:r.sex,dob:r.dob,dod:r.dod||'',size:r.size_band,coat:r.coat_type,kind:r.kind,
       neuter:r.neuter_status,state:s.state||'',classification:o.classification||'',area_id:o.area_id||'',birthLitter:r.birth_litter_id||'',
 
       where:'',off:o.off_site_kind||'',
@@ -1853,10 +1855,6 @@ function build(){
   /* size colours: the owner's rule rows (size_colour.small etc.), never fixed in code */
   CD.sizeColour={}; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ var m=/^size_colour\.(\w+)$/.exec(r.rule_key||'');
    if(m && /^([a-z]+|#[0-9a-f]{3,6})$/i.test(r.value||'')) CD.sizeColour[m[1].toLowerCase()]=r.value; });
-  /* size from the latest weight (mock-up 7 Nov 2026): cut-offs are the owner's size_from_kg.* rows with a source. Size is
-     ALWAYS worked out from the latest weight, never kept (owner 12 Nov); no weight or no cut-off rows: no size. Card frame,
-     lists, filters and the room check read d.sizeWord. Colours: size_colour.* rows, else small orange, medium green, large
-     blue. Words: size_label.* rows (never fixed in code, 17 Nov), else Small, Medium, Large as in SOP Care Rounds. */
   ['small','medium','large'].forEach(function(k,i){ if(!CD.sizeColour[k]) CD.sizeColour[k]=['var(--ljr-3)','var(--ljr-5)','var(--ljr-6)'][i]; });
   CD.sizeLabel=BLDCapacity.sizeLabels(T['BLD-breeding_rule.csv']||[],todayISO());   /* shared with the print cards (staff/lib/capacity.js) */
   CD.sizeCut=BLDCapacity.sizeCutoffs(T['BLD-breeding_rule.csv']||[],_day);
@@ -1913,6 +1911,7 @@ function months(iso){ if(!iso||!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
  return m<0?null:m; }
 function isEntire(d){ return !/^(neutered|spayed)$/.test(d.neuter||'entire'); }
 function onPrem(d){
+ if(hubGone(d)) return false;
  if(d.classification) return d.classification!=='Collected' && !d.off;
 
  return d.kind==='Pup' && !d.off && /^(active|in training)$/i.test(d.state||''); }
@@ -2424,20 +2423,8 @@ var CHECKNAME={'time zone':'Time zone','room temps':'Room temperatures','litter 
  'placed in an area':'Placed in a cabin','joins':'Links between records','dates':'Date formats','rule changes':'Rule history','saving off':'Saving'};
 function capFirst(s){ s=String(s||''); return s.charAt(0).toUpperCase()+s.slice(1); }
 function dmyShort(iso){ return BLDDates.long(iso||''); }
-/* DAILY RECORDS ON THE DOG CARD (the owner 1 Dec 2026: "If a dog is 6 years old there will be 365 x 6 Present lines, and the
-   same for health checks. Need a better idea."). One line per daily job: today, the last 30 days, the last miss (orange).
-   A concern counts as done; a not here day is not a miss, shown apart; a dog note is not a daily job (2 Dec 2026).
-   A tap opens that dog's month calendar for the job (BLDJobCal: the Compliance look, < > months, a year jump, each day
-   with its record). Not here / concern / not done are listed under Recent notes, last 5. Counted once from the loaded rows. */
 var DDAY={dog:'',key:'',ym:'',iso:'',view:'month',year:''};   /* the open calendar: one dog, one job, a month or a year */
-function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],records:{dispense:T['BLD-dispense.csv']||[]},today:todayISO(),esc:esc,dmy:ukDate}; }   /* doses count for the parasites and medicine jobs (3 Dec 2026) */
-/* THE DOG CARD'S JOBS, GROUPED (the owner approved the design 2 Dec 2026, artifact "Dog Card Jobs"): one section with a
-   Grouped / One by one switch. Grouped is the default: "Every day" groups with a 14-day strip per job (done, concern, not
-   here, missed), its latest concern, and Year view / Month; then "Repeating jobs" grouped by check_type.group, each group
-   folded to one line that always shows anything late or due, open by itself when it has one. As-needed jobs (blank
-   every_days) show their last date, never "not yet today". One by one lists every job: needs doing, up to date, as needed.
-   The switch is kept on this device for the person signed in (a staff code or the owner), never on the shared sheets.
-   Done saves the same check_log add as Compliance (ddueDone). Drawing is BLDDogJobs (dog-jobs.js). */
+function ddayV(){ return {types:T['BLD-check_type.csv']||[],logs:T['BLD-check_log.csv']||[],records:{dispense:T['BLD-dispense.csv']||[],links:T['BLD-links.csv']||[]},today:todayISO(),esc:esc,dmy:ukDate}; }
 var DJ={open:{}};   /* dog id -> {group name: open?}: a person's taps, kept while the page is open */
 /* "forget the folds" (the house fold memory, DashKit.fold, the storage event on dash-fold): the groups go back to their
    default (open when late or due) and an open calendar shuts, like every other fold on the hub */
@@ -2449,7 +2436,7 @@ function djViewKey(){ return 'cdhub.dogjobs.view.'+djPerson(); }
 function djView(){ try{ return localStorage.getItem(djViewKey())==='one'?'one':'grouped'; }catch(e){ return 'grouped'; } }
 function djSetView(v){ try{ if(v==='one') localStorage.setItem(djViewKey(),'one'); else localStorage.removeItem(djViewKey()); }catch(e){ /* private window: this visit only */ DJ.mem=v; } }
 function ddueAll(d){
- if(!window.BLDDue||!BLDDue.forTarget||!d||!d.id||d.off) return [];   /* off site: not this site's job */
+ if(!window.BLDDue||!BLDDue.forTarget||!d||!d.id||d.off||hubGone(d)) return [];
  var code=statusOf(d).code; if(code==='DE'||code==='CL') return [];
  var v=jobsV(), groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
  var target={subject_id:d.id,everyDog:true,dogArea:d.area_id||'',groups:groups,dob:d.dob||''}, since=BLDDue.arrivedOn?BLDDue.arrivedOn(d,v.occupancy||[]):'';
@@ -2464,7 +2451,7 @@ function dogDaysHtml(d){
  if(!m.daily.length&&!m.repeat.length&&!s.notes.length&&!msg) return '';
  var open=DDAY.dog===d.id&&DDAY.key;
  var cal=!open?'':DDAY.view==='year'?BLDJobCal.dogYearHtml(v,d.id,DDAY.key,DDAY.year||v.today.slice(0,4)):BLDJobCal.dogCalHtml(v,d.id,DDAY.key,DDAY.ym||v.today.slice(0,7),DDAY.iso);
- var body=BLDDogJobs.html(m,{esc:esc,dmy:ukDate,dog:d.id,who:shownDogName(d),off:d.off||/CL|DE/.test(statusOf(d).code),noRoom:!d.area_id,today:v.today,msg:msg&&!msg.atRow?esc(msg.label)+': '+saveHtml(msg.text):'',rowMsg:msg&&msg.atRow?{key:msg.key,html:saveHtml(msg.text)}:null,evPick:function(k,dg){ return evPickHtml(k,null,k+'|'+dg); },
+ var body=BLDDogJobs.html(m,{esc:esc,dmy:ukDate,dog:d.id,who:shownDogName(d),off:d.off||/CL|DE/.test(statusOf(d).code)||hubGone(d),noRoom:!d.area_id,today:v.today,msg:msg&&!msg.atRow?esc(msg.label)+': '+saveHtml(msg.text):'',rowMsg:msg&&msg.atRow?{key:msg.key,html:saveHtml(msg.text)}:null,evPick:function(k,dg){ return evPickHtml(k,null,k+'|'+dg); },
   state:{view:DJ.mem||djView(),open:DJ.open[d.id]||{},cal:cal,calKey:open||''},
   extra:typeof window.BLDDogJobsExtra==='function'?window.BLDDogJobsExtra:null});   /* another screen's button under a daily line (health check, 2 Dec 2026) */
  var notes=s.notes.length?'<div class="dday-notes" data-k="daily-notes"><span class="mut">Recent notes</span><ul>'+s.notes.map(function(n){
@@ -2635,11 +2622,6 @@ function needsToday(){
    in force for the dogs there that day). It closes when the reading carries what was done (mitigation_note), or when it was
    amended (a correction row points at it, or it is one). A room marked empty is never a breach. Room codes only. */
 var BREACH_DAYS=7;
-/* Breaches only from readings entered live (saved within 24 h), not back-filled. The 24 h run from the end of the
-   reading's own slot (AM ends 12:00, PM at midnight; a day with no slot at midnight, on the local clock as isoAt, so clock-change
-   days are right), so a reading typed next morning from a photo still counts. A row with no taken_at or no slot
-   counts: it cannot be shown to be back-filled. taken_at is the save time, so a reading delivered more than 24 h after its slot
-   ends (kept offline) counts as back-filled: a known limit. */
 function enteredLive(r){ var m=/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d))?/.exec(String(r.period_start||'')), tk=Date.parse(String(r.taken_at||''));
  if(!m||isNaN(tk)) return true;
  return tk-new Date(+m[1],m[2]-1,+m[3],m[4]!=null&&+m[4]<12?12:24).getTime()<=24*3600e3; }
@@ -2701,7 +2683,7 @@ function onSiteCard(){
 }
 /* A puppy still here: born in a litter, not collected or deceased, not off site, and (when the owner's adult-age row is
    set) under that age. */
-function pupOnSite(d){ var c=statusOf(d).code; if(!d.birthLitter||c==='CL'||c==='DE'||d.off) return false;
+function pupOnSite(d){ var c=statusOf(d).code; if(!d.birthLitter||c==='CL'||c==='DE'||d.off||hubGone(d)) return false;
  var a=adultMonths(), m=months(d.dob); return a===null||m===null||m<a; }
 /* Current litters: a litter counts while any of its young is still on site (no day count since 15 Nov 2026). */
 function currentLitters(){
@@ -2925,7 +2907,7 @@ function pageMap(){ var h=homeCards();
 /* Save = one dated row per card (place, or 0 = off), a new row from today; old rows stay for the past. */
 function homeSave(){ var h=homeCards(), on=HOME.edit, from=todayISO();
  var rows=h.ids.map(function(id){ return {rule_key:'nav.home.OWNER.'+id,value:String(on.indexOf(id)+1),effective_from:from,source:''}; });
- HOME.msg='Saving';
+ HOME.msg=SAVING_MSG; showSave(document.getElementById('homeMsg'),HOME.msg);
  return rows.reduce(function(p,r){ return p.then(function(){ return sinkPost('breeding_rule',r).then(function(j){
    var s=bbSaved(j); (T['BLD-breeding_rule.csv']=T['BLD-breeding_rule.csv']||[]).push({id:s.id,rule_key:r.rule_key,value:r.value,effective_from:from,source:r.source,to_date:''}); }); }); },Promise.resolve())
   .then(function(){ HOME.edit=null; HOME.msg='Saved '+clockNow(); go('map',false); },
@@ -3870,6 +3852,7 @@ function showTreats(id){
  if(el.scrollIntoView) el.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 var dogShown=300, unplacedShown=40, DOGFOCUS='', AREAFOCUS='', MEDDOG='', DOGQ='';   /* MEDDOG: the dog picked from the medicine table. DOGQ: a find that opens Dogs after its parts load */
+var DOGQ_ID='';
 /* one size band to its colour key (small, medium, large) */
 var SIZE_WORD={small:'Small',medium:'Medium',large:'Large'};   /* only when the owner has no size_label.* rows */
 /* the one place size is worked out: the dog's latest weight against the owner's cut-off rows. Run again after a new weight. */
@@ -4198,11 +4181,6 @@ function videoHtml(d){
   +'<button type="submit">Add video</button><p class="mut" data-video-msg role="status"></p></form>'
   +'</div></details>';
 }
-/* BFFs and frienemies: which dogs run well together, and which not. Always on the card, even with none: choose BFF or
-   frienemy first, then the dog, then one button naming it ("Add Dog A as BFF"; a pair is never both kinds), and End on
-   each. One BLD-subject_link row per pair, read both ways (owner-only saves subject_link / subject_link_end, behind
-   TABLE_ON_subject_link). The words come from the link_kind.bff / link_kind.not_with rows.
-   Choosing and saving (friends.js) load when the section opens. */
 var FRIEND_KINDS=[['bff','BFFs','Add BFF'],['not_with','Frienemies','Add frienemy']], FRIEND_OPEN={};
 function friendWord(kind,dflt){ var w=dflt; (typeof BLDLinks!=='undefined'?BLDLinks.kinds(T['BLD-breeding_rule.csv']||[],todayISO()):[]).forEach(function(k){ if(k.kind===kind&&k.label) w=k.label; }); return w; }
 function friendRows(id){ var day=todayISO();
@@ -5224,6 +5202,7 @@ function bindDogPhotos(){
   });
  });
 }
+function dogOnDefault(d){ var sc=statusOf(d).code; return !hubGone(d) && /^active$/i.test(d.state||'') && (sc==='BI'||sc==='ST'||sc==='PU'); }
 function drawDogs(){
  var v=function(i){var e=document.getElementById(i);return e?(e.value||''):'';};
  var q=v('q').toLowerCase(),fs=v('fs'),fn=v('fn'),fa=v('fa'),fst=v('fst'),fc=v('fc'),ft=v('ft');
@@ -5231,7 +5210,7 @@ function drawDogs(){
   if(DOGFOCUS) return d.id===DOGFOCUS;   /* opened from a room card: just this dog */
   if(MEDDOG&&d.id===MEDDOG) return true;   /* picked from the medicine table: shown even when a filter would hide it */
   var sc=statusOf(d).code;
-  if(!fst && !(/^active$/i.test(d.state||'') && (sc==='BI'||sc==='ST'||sc==='PU'))) return false; // default list: active dogs on site (breeding dogs and puppies); the Status filter shows the rest
+  if(!fst && (hubGone(d) || !(/^active$/i.test(d.state||'') && (sc==='BI'||sc==='ST'||sc==='PU')))) return false;
   if(fs==='__none'){ if(d.sex) return false; } else if(fs&&d.sex!==fs) return false;
   if(fn){ var e=isEntire(d); if(fn==='e'&&!e) return false; if(fn==='n'&&e) return false; }
   if(fa&&ageBand(months(d.dob))!==fa) return false;
@@ -5668,14 +5647,35 @@ async function accessSave(aid,mode,msgEl){
 
 /* gone on `date`: the status in force that day is Collected, Sold or Deceased (latest from_date on or before it), or died by then */
 var GONE={k:'',m:{}};
-function goneOn(sid,date){ var d=CD._byId&&CD._byId[sid]; if(d&&d.dod&&String(d.dod).slice(0,10)<=date) return true;
- var rows=T['BLD-subject_status.csv']||[], k=date+'|'+rows.length+'|'+CD._built;
- if(GONE.k!==k){ var best={}; rows.forEach(function(r){ var f=String(r.from_date||'').slice(0,10), b=best[r.subject_id]; if(f&&f<=date&&(!b||f>=b.f)) best[r.subject_id]={f:f,s:r.state}; });
-  GONE={k:k,m:best}; }
- var b=GONE.m[sid]; return !!b&&/^(collected|sold|deceased)$/i.test(String(b.s||'').trim()); }
+var PRES_WAIT='cdhub.presence.waiting', PRES_WAIT_DAYS=30, PRES_TABLES={occupancy:1,occupancy_out:1,subject_status:1};
+function presSame(a,b){ return a.subject_id===b.subject_id&&String(a.moved_in||a.from_date||'').slice(0,10)===String(b.moved_in||b.from_date||'').slice(0,10)
+ &&String(a.off_site_kind||'')===String(b.off_site_kind||'')&&String(a.state||'')===String(b.state||''); }
+function presWait(table,fields){ if(actingState()!=='owner') return; var a=hubList(PRES_WAIT).filter(function(x){ return !(x.table===table&&presSame(x.fields||{},fields)); });
+ a.push({table:table,fields:fields,at:new Date().toISOString()}); try{ localStorage.setItem(PRES_WAIT,JSON.stringify(a)); }catch(e){} CD._presK=''; }
+function presPending(){
+ var now=Date.now(), keep=[], out=[];
+ hubList(PRES_WAIT).forEach(function(x){ if(!x||!x.fields||!PRES_TABLES[x.table]) return;
+  var k=x.table==='subject_status'?'BLD-subject_status.csv':'BLD-occupancy.csv';
+  if(now-Date.parse(x.at)>PRES_WAIT_DAYS*86400000||(T[k]||[]).some(function(r){ return presSame(r,x.fields); })) return;
+  keep.push(x); out.push(x); });
+ if(keep.length!==hubList(PRES_WAIT).length){ try{ if(keep.length) localStorage.setItem(PRES_WAIT,JSON.stringify(keep)); else localStorage.removeItem(PRES_WAIT); }catch(e){} }
+ hubList(HUB_BOX).forEach(function(x){ var b=x&&x.body; if(!(b&&PRES_TABLES[b.table]&&b.fields&&(!b.action||b.action==='add'))) return;
+  var f=Object.assign({},b.fields), on=String(x.at||'').slice(0,10);
+  if(b.table==='subject_status'){ if(!f.from_date) f.from_date=on; } else if(!f.moved_in) f.moved_in=on;
+  out.push({table:b.table,fields:f}); });
+ return out; }
+function presTables(){ return BLDPresence.overlay({subject:T['BLD-subject.csv']||[],subject_status:T['BLD-subject_status.csv']||[],occupancy:T['BLD-occupancy.csv']||[],requirement:T['BLD-requirement.csv']||[]},presPending()); }
+function presenceOn(sid,date){ date=date||todayISO();
+ var k=(T['BLD-subject_status.csv']||[]).length+'|'+(T['BLD-occupancy.csv']||[]).length+'|'+(T['BLD-subject.csv']||[]).length+'|'+CD._built+'|'+(localStorage.getItem(PRES_WAIT)||'').length+'|'+(localStorage.getItem(HUB_BOX)||'').length;
+ if(CD._presK!==k){ CD._presK=k; CD._pres={}; CD._presT=presTables(); }
+ var key=sid+'|'+date; if(!(key in CD._pres)) CD._pres[key]=BLDPresence.subjectOn(CD._presT,sid,date);
+ return CD._pres[key]; }
+function goneOn(sid,date){ return presenceOn(sid,date).state==='gone'; }
+function hubGone(d,date){ return !!d&&goneOn(d.id,date); }
 function inCabin(aid,date){
  date=date||todayISO();
  var occ=T['BLD-occupancy.csv']||[];
+ if(window.BLDPresence){ presenceOn('',date); occ=CD._presT.occupancy; }
  if(window.BLDOccupancy&&BLDOccupancy.inArea) return BLDOccupancy.inArea(occ,aid,date).filter(function(sid){ return !goneOn(sid,date); });
  return (CD.dogs||[]).filter(function(d){
   if(d.off) return false;
@@ -5703,6 +5703,7 @@ function tHistHref(aid,back){ return './history.html#room='+encodeURIComponent(a
 var ROUND_FOCUS=null;
 document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-round-focus]'); if(a){ ROUND_FOCUS={area:a.getAttribute('data-round-focus'),what:a.getAttribute('data-round-what'),slot:a.getAttribute('data-round-slot')||''}; if(a.getAttribute('data-round-day')){ CD._roundDate=a.getAttribute('data-round-day'); CD._roundDateOnce=true; } } },true);   /* a missing day opens The round on that day, for that visit only (go() puts today back when the round is left) */
 function roundFocus(f){ var card=document.querySelector('#main [data-area="'+CSS.escape(f.area)+'"].card'); if(!card) return;
+ if(window.DashKit&&DashKit.fold&&DashKit.fold.open) DashKit.fold.open(card);
  var at=f.slot&&card.querySelector('.tmin[data-slot="'+f.slot+'"]'+(f.th?'[data-th="'+CSS.escape(f.th)+'"]':'')), row=at&&at.closest('.tmp');
  if(f.slot) card.classList.add('rfocus');   /* opened from a temperature gap: that room's card outlined until the next draw */
  card.scrollIntoView({block:'start'}); if(row){ row.scrollIntoView({block:'nearest'}); row.setAttribute('data-round-here',''); setTimeout(function(){ row.removeAttribute('data-round-here'); },3000); }
@@ -6115,7 +6116,7 @@ function roundPickOptions(dogs,sel,placed,aid){
  function opt(d){ var busy=adding.indexOf(d.id)>=0&&sel.indexOf(d.id)<0;
    return '<option value="'+esc(d.id)+'"'+(sel.indexOf(d.id)>=0||busy?' disabled':'')+'>'+esc(shownDogName(d)||d.id)
    +(d.colour?' \u00b7 '+esc(colourLabel(d)):'')+(sel.indexOf(d.id)>=0?' \u00b7 here':busy?' \u00b7 adding\u2026':(placed[d.id]&&placed[d.id]!==aid?' \u00b7 in '+esc(code[placed[d.id]]||placed[d.id]):''))+'</option>'; }
- var pups=CD.dogs.filter(function(d){ var c=statusOf(d).code; return d.birthLitter&&c!=='CL'&&c!=='DE'&&!d.off&&months(d.dob)!==null&&months(d.dob)<6; });
+ var pups=CD.dogs.filter(function(d){ var c=statusOf(d).code; return d.birthLitter&&c!=='CL'&&c!=='DE'&&!d.off&&!hubGone(d)&&months(d.dob)!==null&&months(d.dob)<6; });
  var adults=dogs.filter(function(d){ return pups.indexOf(d)<0; }), by={};
  pups.forEach(function(d){ (by[d.birthLitter]=by[d.birthLitter]||[]).push(d); });
  var h=adults.map(opt).join('');
@@ -6126,7 +6127,7 @@ function roundPickOptions(dogs,sel,placed,aid){
  return h; }
 function hereNow(){ return CD.dogs.filter(function(d){
   var c=statusOf(d).code;
-  if(c==='CL'||c==='DE') return false;
+  if(c==='CL'||c==='DE'||hubGone(d)) return false;
   return /^SLA\b/i.test(d.classification||'');
  }).sort(function(a,b){ return (a.name||'')<(b.name||'')?-1:1; }); }
 
@@ -6137,7 +6138,8 @@ function keptReadings(date){
  var rows=ord.concat(areasOn(date).filter(function(a){ return !seen[a.id]&&(R(a).t_am||R(a).t_pm); })).map(function(a){ return {a:a,am:R(a).t_am,pm:R(a).t_pm,e:typeof BLDOccupancy!=='undefined'&&BLDOccupancy.emptyOn(a.id,date,CD.req||T['BLD-requirement.csv']||[],null,T['BLD-breeding_rule.csv']||[])}; }), today=date===todayISO();
  var cell=function(t,bd,e){ if(!t) return e?'<span class="kr" data-empty>Room empty</span>':today?'<span class="pill w" data-due>due</span>':'<span class="mut">—</span>'; if(t.empty&&!t.min&&!t.max) return '<span class="kr" data-empty>Room empty</span>'; var mt=t.empty?' \u2014 Room empty':'', st=tempState(t.min,t.max,bd,t.spot,date), sw=st==='swap'||st==='unread', ur=st==='unread', unk=st==='unknown', wm=st==='warm', ns=st==='nospot'; if(sw) st='hot'; if(wm||ns) st='ok';
    return '<span class="kr '+(st==='hot'?'late':st)+'"><span class="ic '+(st==='hot'?'late':st)+'" aria-hidden="true"></span>'+esc((t.min||'?')+'–'+(t.max||'?'))+' °C'+(ur?' \u2014 Check: not a number':sw?' \u2014 max lower than min':unk?' \u2014 no limit set':wm?' \u2014 over the limit: cooling action':ns?' \u2014 puppies: bed spot not recorded':'')+mt+'</span>'; };
- return '<section class="card" id="kept-readings"><h3>Readings</h3>'
+ var take=today?rows.reduce(function(n,x){ return n+(x.e?0:(!x.am?1:0)+(!x.pm?1:0)); },0):0;
+ return '<section class="card" id="kept-readings"><h3>Readings'+(take?' <span class="cnt wide" data-take-n>'+take+' to take</span>':'')+'</h3>'
   +(CD.tempHeaderBad?'<p class="kr late" role="alert" data-hdrbad>Room temperatures sheet out of order: '+esc(CD.tempHeaderBad)+'. Put the heading row back on row 1.</p>':'')
   +(rows.length
     ?'<table class="kt"><thead><tr><th>Room</th><th>AM</th><th>PM</th></tr></thead><tbody>'
@@ -6198,6 +6200,11 @@ function tempState(min,max,band,spot,day){ var lo=parseFloat(min), hi=parseFloat
  if(window.BLDTempJudge){ var k=BLDTempJudge.judge({min:min,max:max,spot:spot},band,generalBand(day)||band,band.to!=null&&band.to<99999); return k==='spotcold'?'cold':k==='spothot'?'hot':k; }
  if(!isNaN(lo)&&lo<band.min) return 'cold'; if(!isNaN(hi)&&hi>band.max) return 'warm'; return 'ok'; }
 /* "1 dog" / "2 dogs" (OV11 14 Nov: never "1 dogs"). */
+function roundTakeN(aid,date){ if(date!==todayISO()) return 0; var x=ROUND[roundKey(date,aid)]||{};
+ if(typeof BLDOccupancy!=='undefined'&&BLDOccupancy.emptyOn(aid,date,CD.req||T['BLD-requirement.csv']||[],null,T['BLD-breeding_rule.csv']||[])) return 0;
+ return (x.t_am?0:1)+(x.t_pm?0:1); }
+function roundJobsLeft(date){ if(date!==todayISO()||typeof BLDJobCal==='undefined'||!BLDJobCal.roomLeft||!LAZY.jobcal.ready()) return {}; return BLDJobCal.roomLeft(compJobsV()); }
+function roundRoomN(dogs,todo){ var b=[]; if(dogs) b.push(dogs+' '+dogWord(dogs)); if(todo) b.push(todo+' to do'); return b.join(' \u00b7 '); }
 function dogWord(n){ return n===1?spW('common_name','animal').toLowerCase():spMany().toLowerCase(); }
 /* Why a dog is on the "not yet placed" card (OV11 14 Nov, Joy in 4.3): its latest occupancy row points at a place
    the round leaves out on this day. The reason comes from the need rows in force (room.no_dogs, room.no_overnight,
@@ -6242,11 +6249,13 @@ function roundTempHtml(aid,label,sel,date,k){
         if(said[v+'|'+act]) return ''; said[v+'|'+act]=1;   /* min and max both out the same way: the flag and its action once a slot */
         return ' <span class="pill no" title="'+esc(act)+'">'+(v==='low'?'below band':'above band')+'</span>'
           +(act?' <span class="mut">'+esc(act)+'</span>':''); };
-      return '<span class="sl">'+slot.toUpperCase()+'</span>'
+      return '<span class="sl" data-slot="'+slot+'">'+slot.toUpperCase()+'</span>'
        +'<input class="tmin'+(vmin&&vmin!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="min" aria-label="'+esc(lab+' '+slot+' min °C')+'" value="'+esc(t.min||'')+'">'
        +'<input class="tmax'+(vmax&&vmax!=='ok'?' bad':'')+'" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' inputmode="decimal" placeholder="max °C" aria-label="'+esc(lab+' '+slot+' max °C')+'" value="'+esc(t.max||'')+'">'
-       +'<span class="msg tmsg" data-area="'+aid+'" data-slot="'+slot+'"'+thA+(hold?' data-rid="'+esc(hold.rid)+'"':'')+'>'+(t.at?(t.empty?'empty, saved':'saved'):hold?esc(HUB_KEPT_MSG):'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>'+(wait&&wait.asked?tReask(aid,slot,th):'')+(!wait&&tempDue(date,slot)?' <span class="tnone" data-tnone>'+SV_CLOCK+'No reading yet</span>':''))+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+(t.at&&!t.empty&&t.id&&sinkGoogle()?' <button type="button" class="btn tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>Amend</button>':'')+'</span>'
-       +roundPhotoCtl(aid,slot,th,date,t); }).join('')
+       +'<span class="tamend" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(t.at&&!t.empty&&t.id&&sinkGoogle()?tAmendBtn(aid,slot,thA):'')+'</span>'
+       +roundPhotoCtl(aid,slot,th,date,t)
+       +'<span class="msg tmsg" role="status" data-area="'+aid+'" data-slot="'+slot+'"'+thA+(hold?' data-rid="'+esc(hold.rid)+'"':'')+'>'+(t.at?tSavedHtml(t):hold?tKeptHtml():'<button type="button" class="btn rempty" data-area="'+aid+'" data-slot="'+slot+'"'+thA+' title="Empty: no reading needed">Empty</button>'+(wait&&wait.asked?tReask(aid,slot,th):''))+'</span>'
+       +'<span class="tnote" data-area="'+aid+'" data-slot="'+slot+'"'+thA+'>'+(!t.at&&!hold&&!wait&&tempDue(date,slot)?'<span class="tnone" data-tnone>'+SV_CLOCK+'No reading yet</span>':'')+(tempSwapped(t.min,t.max)?' <span class="pill no">max lower than min — tell '+esc(ownerName())+'</span>':flag(vmin,t.min)+flag(vmax,t.max))+'</span>'; }).join('')
    +'</div>'; }).join(''); }
 /* Places with a thermometer that the cabin walk leaves out (corridors: room.no_dogs; day pens: room.no_overnight):
    their own temperature-only cards at the end of the round, so every needed thermometer can be read here. */
@@ -6268,18 +6277,17 @@ function pageRound(){
  +roundOutdoorHtml(date)+'</span>'
  +'<a class="btn" href="./history.html">Temperature history</a>'
  +'<span class="mut" id="rstat" role="status">'+(sinkOn()?roundSavedText(date):'')+'</span></div>';
- h+=roundJobsHtml();
- h+=sinkCard();
+ h+='<div data-fold-shut data-fold-one>'+roundJobsHtml();
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>No changes</button><span class="mut" data-pall-site-msg role="status"></span></div>';
- if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Give a reason for each, or one for all.</p>'
-  +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="Reason for all" placeholder="Reason for all">'
-  +'<button type="button" class="btn" data-pwhy-apply>Apply</button></div></div>';
  h+=keptReadings(date);   /* readings for the day: read from BLD-area_reading.csv (blue < 10, green 10-27, red > 27) */
  var unN=unplacedShown==='all'?unplaced.length:Math.min(unplaced.length, Math.max(40, unplacedShown));
  h+='<div class="card '+(unplaced.length?'acc2':'acc5')+'"><h4>'+(unplaced.length?unplaced.length+' '+dogWord(unplaced.length)+' not yet placed':'All on the premises are placed')+'</h4>'
   +(unplaced.length?'<div class="chips" style="margin-bottom:0">'+unplaced.slice(0,unN).map(function(d){ var w=unplacedWhy(d,date);
       return '<span class="drow">'+dogMoveChip(d,w.from,d.id)+(w.text?' <span class="mut">\u00b7 '+esc(w.text)+'</span>':'')+'</span>'; }).join(' ')+(unN<unplaced.length?' \u2026':'')+'</div><div data-move-host=""></div>'
     +(unN<unplaced.length?'<p class="mut">Showing '+unN+' of '+unplaced.length+'.</p><button type="button" class="cb" data-unshow="more">Show more</button> <button type="button" class="cb" data-unshow="all">Show all</button>':''):'')+'</div>';
+ var left=roundJobsLeft(date), todoOf=function(aid){ return roundTakeN(aid,date)+(left[aid]||0); };
+ var allDogs=0, allTodo=0; w.forEach(function(c){ allDogs+=inCabin(c.area.id,date).length; allTodo+=todoOf(c.area.id); });
+ if(w.length) h+='<p class="mut rcount" data-round-count>'+w.length+' '+(w.length===1?'room':'rooms')+(allDogs||allTodo?' \u00b7 ':'')+roundRoomN(allDogs,allTodo)+'</p>';
  h+='<div class="rcabins">';   /* the cabins together: two a row on the printed round sheet */
  w.forEach(function(c){
   var a=c.area, aid=a.id;
@@ -6289,6 +6297,7 @@ function pageRound(){
   var roomR=roomCheck(aid,sel,acc,date), over=roomR.status==='over';
   h+='<div class="card '+(over?'acc2':(sel.length?'acc5':''))+'" data-area="'+aid+'">'
    +'<h4><span class="step">'+c.step+'.</span> '+roomLink(aid,c.cabin)
+   +'<span data-room-n>'+roundRoomN(sel.length,todoOf(aid))+'</span>'
    +' <span class="mut" style="font-weight:400">'+esc(m2)+' m\u00b2</span>'
    +(acc?' <span class="pill '+(acc==='free'?'i':'w')+'">'+acc+'</span>':' <span class="pill no">flap?</span>')+'</h4>'
    +(function(){ var bd=bandFor(sel,date);
@@ -6338,10 +6347,13 @@ function pageRound(){
    +'</div>';
  });
  h+='</div>';
+ if(presenceSessionOn(presenceType(date),date)) h+='<div class="card" data-present-panel hidden style="display:none"><p class="mut">Give a reason for each, or one for all.</p>'
+  +'<div class="filt"><input class="inp" type="text" maxlength="200" data-pwhy-all aria-label="Reason for all" placeholder="Reason for all">'
+  +'<button type="button" class="btn" data-pwhy-apply>Apply</button></div></div>';
  var only=roundTempOnly(date);
  if(only.length) h+='<h3 class="rtonly">Temperature only</h3>'+only.map(function(a){ var k=roundKey(date,a.id);
    return '<div class="card" data-area="'+esc(a.id)+'" data-temp-only=""><h4>'+esc(a.code||a.id)+'</h4>'+roundTempHtml(a.id,a.code||a.id,[],date,k)+roundHistLink(a.id)+'</div>'; }).join('');
- return h;
+ return h+'</div>';
 }
 function ageDays(iso,onISO){ if(!iso||!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
  var b=new Date(iso+'T00:00:00'), d=new Date((onISO||todayISO())+'T00:00:00');
@@ -6498,7 +6510,7 @@ function hubOwnerDevice(){ return !SINK_GOOGLE_NO&&!offHere()&&(hubGoogleOk()||!
 /* Who this device saves as, on one line under the header of every signed-in page (the owner 2 Dec 2026: "always show WHO
    the device is acting as, and acknowledge every switch"). No personal name: a staff code shows as "Staff (staff code)".
    Every change of state shows one short confirmation next to it; nothing switches in silence. */
-var ACTING_LAST=null, ACTING_WHY='', ACTING_TIMER=0;
+var ACTING_LAST=null, ACTING_WHY='';
 function actingState(){ return offHere()?'off':actingRole(); }
 /* Who this device saves as, leaving the saving on / off switch aside. */
 function actingRole(){
@@ -6507,12 +6519,10 @@ function actingRole(){
 }
 var ACTING_TEXT={off:'Acting as: no one (saving is switched off on this device)',owner:'Acting as: Owner','owner-ended':'Acting as: Owner (sign in again to save)',
  staff:'Acting as: Staff (staff code)',none:'Acting as: no one yet (a save will ask for a staff code)'};
-var ACTING_SAID={off:'Saving is switched off on this device. Nothing is saved until it is switched on again.',owner:'Now acting as Owner. Saves are recorded as you.',
- 'owner-ended':'Your Google sign-in has ended. Saves wait on this device until you sign in again.',staff:'Now acting as Staff. Saves are recorded under this code.',
+var ACTING_WARN={off:'Saving is switched off on this device. Nothing is saved until it is switched on again.','owner-ended':'Your Google sign-in has ended. Saves wait on this device until you sign in again.',
  none:'No one is saving on this device now. A save will ask for a staff code.'};
-function actingNote(t){ var el=document.querySelector('[data-acting-note]'); if(!el) return; el.textContent=t||'';
- clearTimeout(ACTING_TIMER); if(t) ACTING_TIMER=setTimeout(function(){ el.textContent=''; },12000); }
-(function(){ var h=document.querySelector('header.top'), a=document.getElementById('actingAs'); if(!h) return;
+function actingNote(t){ if(t&&window.HouseToast) HouseToast.show(t); }
+(function(){ var h=document.querySelector('header.top'), a=null; if(!h) return;
  /* the top bar is a fixed 56px; the "Acting as" line follows it, so the chips start at the lower of the two */
  var set=function(){ var t=h.getBoundingClientRect().top, b=Math.max(h.getBoundingClientRect().bottom,a&&!a.hidden&&a.offsetHeight?a.getBoundingClientRect().bottom:0);
   document.documentElement.style.setProperty('--hub-head-h',Math.round(b-t)+'px'); };
@@ -6524,7 +6534,7 @@ function actingDraw(on){
  var st=actingState(), why=ACTING_WHY; ACTING_WHY='';
  box.hidden=false; box.setAttribute('data-acting',st); box.querySelector('[data-acting-who]').textContent=ACTING_TEXT[st];
  if(why==='refused') actingNote('That staff code was not accepted. Nothing was saved under it.');
- else if(ACTING_LAST!==null&&ACTING_LAST!==st) actingNote(ACTING_SAID[st]);
+ else if(ACTING_LAST!==null&&ACTING_LAST!==st&&ACTING_WARN[st]) actingNote(ACTING_WARN[st]);
  ACTING_LAST=st;
 }
 /* This device's Google saves were accepted as the owner's (not only signed in): a staff code is never used here. */
@@ -7036,6 +7046,7 @@ function hubBoxDraw(){
  /* Hide (4 Dec 2026): the box as its chip for this visit, still sending; it opens when there is something to do */
  var pqN=pqLive().length, act=signIn||rf.length>0||!!hubAsk||!!hubOwnerSignInAsk.later;
  var hid=!hubStop&&!act&&hubHidden(), chip=(hubStop&&!hubChipOpen||hid)&&(items.length>0||rf.length>0);
+ var hideB=hubStop?'<button type="button" class="btn quiet" data-outbox-chip-close>Hide</button>':!act&&items.length?'<button type="button" class="btn quiet" data-outbox-hide>Hide</button>':'';
  if(chip){ box.innerHTML='<div class="hob-row"><button type="button" class="hob-chip" data-outbox-chip aria-expanded="false" title="Show what is kept">'+esc(hid?items.length+' waiting \u00b7 '+(fresh.length?'sending':'not confirmed'):hubChipText(items,rf.length,pqN)+' \u00b7 paused')+'</button></div>';
   box.hidden=false; box.classList.add('hob-small'); hubBoxSpace(box); return; }
  else if(fresh.length||hubFlushing) h+='<div class="hob-row"><span data-outbox-waiting="'+fresh.length+'"'+(signIn?' data-outbox-sign-in':'')+(held?' data-outbox-held':'')+'>'
@@ -7044,7 +7055,7 @@ function hubBoxDraw(){
   +(fresh.length?'<span class="mut" data-outbox-what>'+esc(hubWhatWaits(fresh,now))+'</span>':'')
   +(whys.length?'<span class="mut" data-outbox-why-waits>'+esc(whys.join(' \u00b7 '))+'</span>':'')
   +(fresh.length?'<button type="button" class="btn" data-outbox-send>'+(hubFlushing&&!hubStop?'Sending…':'Send now')+'</button>':'')
-  +(hubStop?'<button type="button" class="btn quiet" data-outbox-chip-close>Hide</button>':'<button type="button" class="btn quiet" data-outbox-stop>Stop sending</button>')+'</div>';
+  +(hubStop?'':'<button type="button" class="btn quiet" data-outbox-stop>Stop sending</button>')+hideB+'</div>';
  if(hubOwnerSignInAsk.later) h+='<div class="hob-row"><span data-outbox-signin-later>Sign in again to send.</span></div>';
  if(SINK_URL_STALE) h+='<div class="hob-row"><span data-outbox-url-fixed>This device had an old save address. Saves now go to the address in Drive; anything waiting goes there too.</span></div>';
  if(hubCodeWho&&hubCodeWhy==='refused') h+='<div class="hob-row"><span data-outbox-as-code>Saved as '+esc(hubCodeWho)+' (staff code): your Google sign-in was not accepted as the owner. Sign out and in again, or tell the owner.</span></div>';
@@ -7056,10 +7067,10 @@ function hubBoxDraw(){
  var oldBusy=!!hubFlushing&&hubFlushOld;
  if(old) h+='<div class="hob-row"><span data-outbox-old="'+old+'">'+old+' not confirmed (over 5 hours). '+(oldItems.every(function(x){ return !hubOldCheckable(x.body); })?'Send checks it with the records: a repeat is refused, never saved twice.':'Check the records first.')+'</span>'
   +(hubOldMsg?'<span class="mut" data-outbox-old-msg>'+esc(hubOldMsg)+'</span>':oldWhy.length?'<span class="mut" data-outbox-old-msg>Last try: '+esc(oldWhy.join(' \u00b7 '))+'</span>':'')
-  +'<button type="button" class="btn" data-outbox-send-old'+(oldBusy?' disabled':'')+'>'+(oldBusy?'Sending…':'Send')+'</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button></div>'
+  +'<button type="button" class="btn" data-outbox-send-old'+(oldBusy?' disabled':'')+'>'+(oldBusy?'Sending…':'Send')+'</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button>'+(fresh.length||hubFlushing?'':hideB)+'</div>'
   +(hubAsk==='old'?hubAskRow(oldItems,'not sent'):'');
  if(old) h+=hubOldKinds(oldItems);
- hubGroups(rf).forEach(function(g){
+ hubGroups(rf).forEach(function(g,i,gs){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
   var ids=g.items.map(function(x){ return x.id; }).join('|'), ph=pqNs(ids.split('|')).length;
   var detail=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' ')+': '+g.errors[k]; }).join(' ')||g.message;
@@ -7070,14 +7081,14 @@ function hubBoxDraw(){
    +(ph?' <span data-outbox-refused-photos>'+ph+' photo(s) kept aside on this device.</span>':'')+'</span>'
    +(again?'<button type="button" class="btn" data-outbox-again="'+esc(ids)+'">Send again</button>':'')
    +'<button type="button" class="btn quiet" data-outbox-why>Show what\u2019s wrong</button>'
-   +'<button type="button" class="btn quiet" data-outbox-ok="'+esc(ids)+'">OK</button></div>'
+   +'<button type="button" class="btn quiet" data-outbox-ok="'+esc(ids)+'">OK</button>'+(gs.length<2&&hubAsk!=='refused'?'<button type="button" class="btn quiet" data-outbox-clear>Clear all</button>':'')+'</div>'
    +(hubWhy&&detail?'<p class="mut" data-outbox-detail>'+esc(detail)+'</p>':'');
  });
  h+=hubPhotoRow();
- if(rf.length) h+=hubAsk==='refused'?hubAskRow(rf,'not saved'):'<div class="hob-row"><button type="button" class="btn quiet" data-outbox-clear>Clear all</button></div>';
+ if(rf.length) h+=hubAsk==='refused'?hubAskRow(rf,'not saved'):h.indexOf('data-outbox-clear')>=0?'':'<div class="hob-row"><button type="button" class="btn quiet" data-outbox-clear>Clear all</button></div>';
  var asl=hubAsideShown(), asA=hubAsideShown(1), asp=asA.length, nw=function(w){ return asA.filter(function(j){ return j.why===w; }).length; }, anr=nw('no row'), arp=nw('replaced'), ans=nw('not sent'), rm=asl.length+asp-anr-arp-ans, aside=asl.length+asp;
  if(aside) h+='<div class="hob-row"><span data-outbox-aside="'+aside+'">'+[rm||arp?[rm?rm+' removed':'',arp?arp+' replaced by a newer photo':''].filter(Boolean).join('; ')+': kept aside on this device, not sent.':'',anr?anr+' not joined to a record: kept aside on this device.':'',ans?ans+' waiting for a record that was not saved: kept aside on this device.':''].filter(Boolean).join(' ')+'</span><span class="mut" data-outbox-aside-what>'+esc((asl.length?hubKinds(asl):'')+(asl.length&&asp?', ':'')+(asp?asp+' photo'+(asp>1?'s':''):''))+'</span><button type="button" class="btn quiet" data-outbox-undo>Undo</button><button type="button" class="btn quiet" data-outbox-aside-close>Close</button></div>';
- if(!hubStop&&h&&items.length&&!act) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-hide>Hide</button></div>';
+ if(!hubStop&&h&&items.length&&!act&&h.indexOf('data-outbox-hide')<0) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-hide>Hide</button></div>';
  if(hubStop&&h&&h.indexOf('data-outbox-chip-close')<0) h+='<div class="hob-row"><button type="button" class="btn quiet" data-outbox-chip-close>Hide</button></div>';   /* stopped: Hide is always there */
  box.innerHTML=h; box.hidden=!h; box.classList.remove('hob-small'); hubBoxSpace(box); }
 /* THE OUTBOX LINE NEVER COVERS THE PAGE (the owner 2 Dec 2026: "1 not sent yet…" lay over the end of a card, so the last
@@ -7328,15 +7339,21 @@ function saveHtml(text,k0){ text=String(text||''); if(!text) return '';
  var k=k0!=null?k0:/^(Saved|Corrected|Moved|Removed|Archived|Deleted|Done today)\b/.test(text)&&!/still waiting/.test(text)?'good':/^Not sent yet/.test(text)?'wait':/^Not saved/.test(text)?'bad':/waiting/i.test(text)?'wait':'';
  if(!k) return esc(text);
  return '<span class="sv-line '+k+'" data-saved="'+k+'"><span class="sv-ic">'+(k==='good'?SV_TICK:k==='wait'?SV_CLOCK:'')+'</span><span>'+esc(text)+'</span></span>'; }
-function showSave(el,text){ if(el) el.innerHTML=saveHtml(text); }
+function showSave(el,text){ if(!el) return; if(el.classList&&el.classList.contains('tmsg')){ var ok=/^Saved/.test(text||''); el.innerHTML=ok?tSavedHtml({at:new Date().toISOString()}):''; if(ok) tNoneOff(el); else if(text) tToast(text,/^Not saved/.test(text)?'bad':''); return; } el.innerHTML=saveHtml(text); }
+var SV_PEN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4M13.5 6.5l4 4"/></svg>',
+    SV_CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h1a2 2 0 0 0 2-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2"/><path d="M12 13m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>';
+function tSavedHtml(t){ return '<span class="sv-line good" data-saved="good"><span class="sv-ic">'+SV_TICK+'</span><span>'+(t.empty?'Empty':esc(clockOf(t.at)))+'</span></span>'; }
+function tKeptHtml(){ return '<span class="sv-line wait" data-saved="wait" title="'+esc(HUB_KEPT_MSG)+'"><span class="sv-ic">'+SV_CLOCK+'</span><span>Kept</span></span>'; }
+function tAmendBtn(aid,slot,thA){ return '<button type="button" class="btn quiet hcib tcorr" data-tcorr data-area="'+aid+'" data-slot="'+slot+'"'+thA+' aria-label="Amend" title="Amend">'+SV_PEN+'</button>'; }
+function tToast(text,kind){ if(window.HouseToast&&text) HouseToast.show(text,{kind:kind||''}); }
 /* a time on the round's date, with this device's offset, e.g. 2026-11-07T12:00:00+00:00 */
 function isoAt(dateISO,hh){ var d=new Date(dateISO+'T'+hh+':00:00'), off=-d.getTimezoneOffset(), sg=off<0?'-':'+'; off=Math.abs(off);
  return dateISO+'T'+hh+':00:00'+sg+('0'+Math.floor(off/60)).slice(-2)+':'+('0'+(off%60)).slice(-2); }
 /* a temps slot keeps Empty; saving sets it aside, a refused save puts it back to retry (15 Dec 2026) */
-function tGo(m,rid){var b=m&&m.querySelector('.rempty');if(m){m.textContent=SAVING_MSG;m.setAttribute('data-rid',rid)}return b}
-function tDone(m,b,r){showSave(m,sinkMsg(r));var k=r.ok&&r.result&&/^(saved|queued)$/.test(r.result.status);if(b&&!k&&!r.kept&&r.code!=='DUPLICATE')m.prepend(b,' ');return k}
-function tLine(m,s){var b=m.querySelector('.tcorr');if(!b){m.textContent=s;return}Array.prototype.slice.call(m.childNodes).forEach(function(n){if(n!==b)m.removeChild(n)});m.insertBefore(document.createTextNode(s+' '),b)}   /* keeps the Amend node */
-function tSay(m,s){if(!m)return;var b=m.querySelector('.rempty'),x=document.createElement('span');x.className='tsay';x.textContent=s;m.textContent='';if(b)m.append(b,' ');if(s)m.append(x)}
+function tGo(m,rid){var b=m&&m.querySelector('.rempty');if(m){m.textContent='Saving\u2026';m.setAttribute('data-rid',rid)}return b}
+function tDone(m,b,r){var k=r.ok&&r.result&&/^(saved|queued)$/.test(r.result.status),w=sinkMsg(r);if(m){if(k){m.innerHTML=tSavedHtml({at:r.result.at||new Date().toISOString()});tNoneOff(m);}else if(r.kept)m.innerHTML=tKeptHtml();else m.textContent=''}if(!k)tToast(w,r.kept?'':'bad');if(b&&!k&&!r.kept&&r.code!=='DUPLICATE'&&m)m.prepend(b);return k}
+function tLine(m,s){tToast(s)}
+function tSay(m,s){if(!m)return;tToast(s,/^(Min|Max):|lower than|wrong way/i.test(s)?'bad':'')}
 function d1(v){ v=String(v==null?'':v).replace(',','.'); return v===''||isNaN(+v)?v:(+v).toFixed(1); }   /* a stored 11 shows as 11.0, so Amend passes the 1 dp rule */
 function temp1dp(v){ v=String(v==null?'':v).trim().replace(',','.'); if(!v) return {ok:true,val:''};   /* "25,3" = 25.3 (OV11 15 Nov 2026) */
  if(!/^-?\d+(\.\d+)?$/.test(v)) return {ok:false,nan:true};
@@ -7425,13 +7442,15 @@ document.addEventListener('mousedown',function(e){ if(e.target&&e.target.closest
 document.addEventListener('input',function(e){ var t=e.target; if(t&&t.matches&&t.matches('.tmin,.tmax')) t._typed=1; });   /* typed by hand since the page last set it */   /* Amend keeps the box's focus: its line does not change under the pointer */
 document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[data-tcorr]'):null; if(!b) return;
  var area=b.getAttribute('data-area'), slot=b.getAttribute('data-slot'), th=b.getAttribute('data-th')||'', date=(CD._roundDate||todayISO());
- var have=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,roundThermos(area,date).length>1)]; var msgEl=b.closest('.tmsg');
+ var have=(ROUND[roundKey(date,area)]||{})[tSlotKey(slot,th,roundThermos(area,date).length>1)]; var g=b.closest('.tmp'), msgEl=g&&g.querySelector('.tmsg[data-area="'+area+'"][data-slot="'+slot+'"]'+(th?'[data-th="'+th+'"]':''));
  if(have&&have.id&&msgEl) tempCorrectForm(msgEl,area,slot,th,have,date); });
+function tNoteCell(msgEl){ var g=msgEl&&msgEl.parentNode; if(!g) return null; var q='.tnote[data-area="'+msgEl.getAttribute('data-area')+'"][data-slot="'+msgEl.getAttribute('data-slot')+'"]'+(msgEl.getAttribute('data-th')?'[data-th="'+msgEl.getAttribute('data-th')+'"]':''); return g.querySelector(q); }
+function tNoneOff(msgEl){ var n=tNoteCell(msgEl), x=n&&n.querySelector('[data-tnone]'); if(x) x.remove(); }
+function tAmendCell(msgEl){ var g=msgEl&&msgEl.parentNode; if(!g) return null; var q='.tamend[data-area="'+msgEl.getAttribute('data-area')+'"][data-slot="'+msgEl.getAttribute('data-slot')+'"]'+(msgEl.getAttribute('data-th')?'[data-th="'+msgEl.getAttribute('data-th')+'"]':''); return g.querySelector(q); }
 function tempCorrectOffer(msgEl,areaId,slot,th,have,date){
- if(!sinkGoogle()||!have.id||msgEl.querySelector('.tcorr,.tcorr-form')) return;
- var b=document.createElement('button'); b.type='button'; b.className='btn tcorr'; b.textContent='Amend';  /* the owner 30 Nov: "Amend", not "Correct", on every change button */
- b.addEventListener('click',function(){ tempCorrectForm(msgEl,areaId,slot,th,have,date); });
- msgEl.appendChild(document.createTextNode(' ')); msgEl.appendChild(b);
+ var cell=tAmendCell(msgEl);
+ if(!sinkGoogle()||!have.id||!cell||cell.querySelector('.tcorr')||msgEl.querySelector('.tcorr-form')) return;
+ cell.innerHTML=tAmendBtn(areaId,slot,th?' data-th="'+esc(th)+'"':'');
 }
 function tempCorrectForm(m,a,s,t,h,d){ BLDLazy.load(['temp-amend.js']).then(function(){ BLDTempAmend(m,a,s,t,h,d); },function(){ if(m) m.textContent='Amend could not load. Check the connection, then select Amend again.'; }); }   /* the form is in temp-amend.js, loaded on first use */
 /* After a save (the owner 12 Nov 2026: "0 with a temperature" and "No readings" right after an H1 reading that HAD saved):
@@ -7454,11 +7473,6 @@ function roundPhoto(areaId,slot,th,r,date,msgEl){
  P.offer(host,{send:roundQueuedSender(areaId,slot,th||'',date,id),fromTable:'area_reading',fromIds:[id],day:date,past:date!==todayISO(),name:'reading-'+areaId+'-'+slot+'.jpg',source:'Round reading',title:'Add photo \u00b7 '+roundBoxName(areaId,slot),hint:'A photo of the thermometer, or skip.',photo:held,kept:'Photo saving\u2026',
   onKept:function(){ var j=pqFor(areaId,slot,th||'',date); if(!j){ host.remove(); return; } var m=host.querySelector('[data-ev-photo] .msg'); if(m){ m.className='msg warn'; m.textContent=j.mem?PQ_NOT_STORED:'Photo waiting to send (kept on this device). It is sent when there is signal.'; } }});
 }
-/* Read and keep on the Round (the owner 29 Nov 2026): while job.temps_keep_photo is on, Photo on a reading line offers Take
-   photo (the phone camera) or Choose photo (the gallery). The picture is read for MIN and MAX (staff Temps' reader), the
-   numbers go in the boxes for the person to check, and Save sends the reading; the same picture is then offered with
-   Keep photo (file_add + link_add role evidence), kept only if tapped (spot checks, 29 Nov 2026).
-   Replaced 17 Dec 2026 (the owner): always kept; job.temps_keep_photo only shows the Photo button. */
 var ROUND_HELD={};
 /* The photo control sits beside the line's message, never inside it: "Saving…" and a late answer from the outbox rewrite
    the message, and the button went with it (the owner 1 Dec 2026, H3: "no photo evidence button"). Not saved: Photo
@@ -7577,10 +7591,10 @@ function roundPhotoCtl(aid,slot,th,date,t){
  var job=pqFor(aid,slot,th,date);
  /* the owner 17 Dec 2026: the photo has its own words; Photo saved only once link_add answered */
  /* kept only once stored: until its write has finished it says Photo saving (19 Dec 2026) */
- var inner=job?((PQ_SENDING[job.id]||job.mem==null)&&!job.err?'<span class="mut" data-photo-saving>Photo saving\u2026</span>':'<span class="mut" data-photo-waiting>Photo waiting to send'+(job.err?': '+esc(job.err):'')+(job.mem?' (keep this page open: this device could not store it)':job.err?'':' (kept on this device)')+'</span>')
-  :!t.at?'<button type="button" class="btn rphoto"'+at+' title="Read it from a photo and keep the photo">Photo</button>'
-  :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="44" height="44" src="'+PQ_PIC[t.id]+'"> ':'<span aria-hidden="true">\ud83d\udcf7</span> ')+'\u2713 Photo saved</button>'
-  :'<button type="button" class="btn rphoto"'+at+' title="Keep a photo of this reading as proof">Add photo</button>';
+ var inner=job?((PQ_SENDING[job.id]||job.mem==null)&&!job.err?'<span class="mut tp-s" data-photo-saving>'+SV_CLOCK+'<span class="tp-t">Photo saving\u2026</span></span>':'<span class="mut tp-s" data-photo-waiting>'+SV_CLOCK+'<span class="tp-t">Photo waiting to send'+(job.err?': '+esc(job.err):'')+(job.mem?' (keep this page open: this device could not store it)':job.err?'':' (kept on this device)')+'</span></span>')
+  :!t.at?'<button type="button" class="btn quiet hcib rphoto"'+at+' aria-label="Photo" title="Photo">'+SV_CAM+'</button>'
+  :roundProofKept(t.id,date)?'<button type="button" class="btn quiet rpview" data-photo-kept data-photo-view="'+esc(t.id)+'" data-date="'+esc(date)+'" title="Open the photo">'+(PQ_PIC[t.id]?'<img alt="" width="44" height="44" src="'+PQ_PIC[t.id]+'"> ':'<span aria-hidden="true">\ud83d\udcf7</span> ')+'<span class="tp-t">\u2713 Photo saved</span></button>'
+  :'<button type="button" class="btn quiet hcib rphoto"'+at+' aria-label="Add photo" title="Add photo">'+SV_CAM+'</button>';
  return ' <span class="tphoto"'+at+'>'+inner+'</span>'; }
 function roundPhotoCtlRedraw(area,slot,th,date){
  var thSel=th?'[data-th="'+th+'"]':'', el=document.querySelector('.tphoto[data-area="'+area+'"][data-slot="'+slot+'"]'+thSel); if(!el) return;
@@ -7693,7 +7707,7 @@ function roundRefresh(date){
 /* Empty cabin: one area_reading row, room_empty = yes, for that slot; the script stamps when and who; no temperature; Compliance counts it covered. */
 async function roomEmptySave(areaId,slot,msgEl,th){
  th=th||''; var date=(CD._roundDate||todayISO()), multi=roundThermos(areaId,date).length>1, sk=tSlotKey(slot,th,multi), k=roundKey(date,areaId), have=(ROUND[k]&&ROUND[k][sk])||{};
- if(have.at){ if(msgEl) msgEl.textContent='already saved'; return; }
+ if(have.at){ tToast('Already saved.',''); return; }
  var ps=isoAt(date,slot==='am'?'00':'12');
  if(Date.parse(ps)>Date.now()){ tSay(msgEl,slot==='pm'?'PM can be marked from 12:00':'That time has not arrived yet.'); return; }
  var f={area_id:areaId,room_empty:'yes',period_start:ps}; if(th) f.thermometer_id=th;
@@ -7704,13 +7718,13 @@ async function roomEmptySave(areaId,slot,msgEl,th){
   var ev={min:'',max:'',at:r.result.at||new Date().toISOString(),empty:true,id:r.result.status==='saved'?(r.result.id||''):''};
   cur['t_'+slot]=ev; if(multi) cur[sk]=ev;
   keptRow(areaId,ps,th?{room_empty:'yes',thermometer_id:th}:{room_empty:'yes'},r); roundRefresh(date);
-  if(msgEl) msgEl.textContent='empty, saved'; roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
+  if(msgEl){ msgEl.innerHTML=tSavedHtml({empty:true}); tNoneOff(msgEl); } roundPhotoCtlRedraw(areaId,slot,th,date); roundPhoto(areaId,slot,th,r,date,msgEl); }
 }
 /* a whole litter (and its dam) into one cabin: one move row each, through the same save as one dog */
 async function roundAddLitter(areaId,litterId,msgEl){
  var l=(CD.litters||[]).filter(function(x){ return x.id===litterId; })[0]||{}, here=inCabin(areaId,CD._roundDate||todayISO());
- var ids=CD.dogs.filter(function(d){ return d.birthLitter===litterId&&months(d.dob)!==null&&months(d.dob)<6&&!d.off; }).map(function(d){ return d.id; });
- if(l.dam_subject_id) ids.unshift(l.dam_subject_id);
+ var ids=CD.dogs.filter(function(d){ return d.birthLitter===litterId&&months(d.dob)!==null&&months(d.dob)<6&&!d.off&&!hubGone(d); }).map(function(d){ return d.id; });
+ if(l.dam_subject_id&&!goneOn(l.dam_subject_id,todayISO())) ids.unshift(l.dam_subject_id);
  ids=ids.filter(function(id){ return here.indexOf(id)<0; });
  if(!ids.length){ tSay(msgEl,'They are all here already.'); return; }
  var ok=0, bad='';
@@ -7756,6 +7770,34 @@ async function roundSave(areaId,patch,msgEl,sel){
   CD._roundMsg={area:areaId,text:sinkMsg(r,'move')};
   go('round',false); }
 }
+function sinkWire(){
+  var sOn=document.getElementById('sinkon'), sOff=document.getElementById('sinkoff');
+  if(sOn) sOn.addEventListener('click',function(){
+   var codeEl=document.getElementById('sinkcode');
+   var u=(document.getElementById('sinkurl').value||'').trim(), c=codeEl?(codeEl.value||''):'', m=document.getElementById('sinkmsg');
+   if(!u) u=sinkGet(SINK_URL_KEY);
+   if(!SINK_RE.test(u)){ m.textContent='That address is not right. Copy it again.'; return; }
+   setOffHere(false);
+   c=String(c).trim();
+   if(!codeEl&&hubOwnerSaves()){ if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; } sinkDone(); return; }
+   if(c&&c.indexOf('\u2022')<0){ sinkSet(SINK_CODE_KEY,c); if(sinkRaw(STAFF_KEEP_KEY)!==c) sinkSet(STAFF_KEEP_KEY,''); rememberStaffCode(c); }
+   if(codeEl&&!c){ m.textContent='Type your staff code too.'; return; }
+   if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; }
+   sinkDone(); });
+  if(sOff) sOff.addEventListener('click',function(){ forgetHere(); sinkDone(); });
+  var sFc=document.getElementById('sinkforgetcode');
+  if(sFc) sFc.addEventListener('click',function(){ forgetStaffCode(); sinkDone(); actingNote('The staff code was removed from this device. Saving stays on.'); });
+}
+function devFill(){ var p=document.getElementById('devicePanel'), b=p&&p.querySelector('[data-device-sink]'); if(!b||p.hidden) return; b.innerHTML=sinkCard(); sinkWire(); }
+function devShow(on){ var p=document.getElementById('devicePanel'), btn=document.getElementById('deviceBtn'); if(!p||!btn) return;
+ p.hidden=!on; btn.setAttribute('aria-expanded',String(on));
+ if(on){ devFill(); actingDraw(); var c=p.querySelector('[data-device-close]'); if(c) c.focus(); } else btn.focus(); }
+document.addEventListener('click',function(e){ var t=e.target, p=document.getElementById('devicePanel'); if(!t||!t.closest||!p) return;
+ if(t.closest('[data-device-open]')){ devShow(p.hidden); return; }
+ if(t.closest('[data-device-close]')){ devShow(false); return; }
+ if(!p.hidden&&t.isConnected&&!t.closest('#devicePanel')&&!t.closest('.house-menu')) { p.hidden=true; document.getElementById('deviceBtn').setAttribute('aria-expanded','false'); } });
+document.addEventListener('keydown',function(e){ var p=document.getElementById('devicePanel'); if(e.key==='Escape'&&p&&!p.hidden&&!(e.target&&e.target.closest&&e.target.closest('.house-menu'))) devShow(false); });
+function sinkDone(){ devFill(); if(SHOWN==='round') go('round',false); }
 function sinkCard(){
  saveUrlLoad(); var on=sinkOn(), goog=!!sinkGoogle(), remembered=!!staffCodeNow(), owner=hubOwnerSaves(), urlSet=SINK_RE.test(sinkGet(SINK_URL_KEY));
  /* A remembered code still shows, masked. The box is left off when the owner sign-in is on and no code is kept, so nobody is asked
@@ -7771,7 +7813,7 @@ function sinkCard(){
   +(hideCode?'':'<input id="sinkcode" type="password" autocomplete="off" placeholder="your staff code" aria-label="Your staff code" value="'+(remembered?'\u2022\u2022\u2022\u2022\u2022\u2022':'')+'">')
   +(owner&&urlSet?'':'<button type="button" class="btn" id="sinkon">Use these</button> ')+'<button type="button" class="btn" id="sinkoff">Switch off here</button>'
   +'<span class="mut" id="sinkmsg" role="status"></span></div>'
-  +(sinkRaw('cdhub.tapms')?'<p class="mut" data-tap-ms data-meta></p>':'')+(deviceLine()?'<p class="mut" data-device-line data-meta>'+deviceLine()+'</p>':'')+'</div>'+(setTimeout(tapMs),'');   /* a side note: last */
+  +'<p class="mut" data-tap-ms data-meta>\u00a0</p>'+(deviceLine()?'<p class="mut" data-device-line data-meta>'+deviceLine()+'</p>':'')+'</div>'+(setTimeout(tapMs),'');
 }
 /* Decide: the records waiting on the owner, each with one action. A medicine ask shows the record; anything else opens Do at that item. */
 function pageDecide(){
@@ -8187,7 +8229,7 @@ function dayMinus(iso,n){ var d=new Date(iso+'T12:00:00Z'); d.setUTCDate(d.getUT
 function regDog(sid){ var d=(CD._byId||{})[sid]; if(d) return {name:d.name,chip:d.chip};
  var a=(T['BLD-subject-Archive.csv']||[]).filter(function(r){ return r.id===sid; })[0]; return a&&a.name?{name:a.name,chip:''}:null; }
 function medsSel(R){
- var ms=R?R.counts(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO())):null, now=todayISO().slice(0,7);
+ var ms=R?R.counts(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO(),T['BLD-links.csv']||[])):null, now=todayISO().slice(0,7);
  var keys=Object.keys(ms||{}).sort(), y=Number(now.slice(0,4)), m=Number(now.slice(5)), list=[], k=now, first=keys[0]&&keys[0]<now?keys[0]:now;
  while(list.length<600){ list.push(k); if(k<=first) break; m-=1; if(m<1){ m=12; y-=1; } k=y+'-'+(m<10?'0':'')+m; }
  var years=[]; list.forEach(function(k){ var yy=k.slice(0,4); if(years.indexOf(yy)<0) years.push(yy); });
@@ -8239,7 +8281,7 @@ function medsNamed(){ var t=todayISO(), best=null;
  return best?String(best.value||'').trim():''; }
 function medsMake(R){ var period=(document.getElementById('medsPeriod')||{}).value||'month';
  var kennel=kennelNow(), printed=dmy(todayISO())+' '+clockNow(), named=medsNamed();
- var rows=R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO());
+ var rows=R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO(),T['BLD-links.csv']||[]);
  if(period==='year'){ var y=(document.getElementById('medsYear')||{}).value||todayISO().slice(0,4), sheets=[], mi, flat=[];
   for(mi=1;mi<=12;mi++){ var ym=y+'-'+(mi<10?'0':'')+mi; if(ym+'-01'>todayISO()) continue;
    sheets.push({month:ym,lines:R.build(rows,{month:ym,dog:regDog,named:named})}); }
@@ -8567,10 +8609,6 @@ function donePhotoHub(key,res){
  var card=[].slice.call(document.querySelectorAll('[data-jcal]')).filter(function(x){return x.getAttribute('data-jcal')===key;})[0];
  hubDonePhoto(card,key,ids,todayISO(),'check_log',key);
 }
-/* JOB EVIDENCE PHOTOS (owner 4 Dec 2026): from the job's check_type row in force, evidence optional or required. Done shows
-   "+ Photo" (many, each removable); required: Done waits for one. Each photo is held in the photo outbox at once (pqRun
-   skips it), keyed id|day, so a refresh brings today's back (evBack). Done releases them: file_add, then a link per saved
-   row, role evidence; a kept save: they wait for its request id; a save not kept leaves them held. Remove drops one. */
 var EV_PICK={};
 function evType(key,day){ var rows=T['BLD-check_type.csv']||[], d=day||todayISO();
  if(window.BLDCheckRules&&BLDCheckRules.typeInForce) return BLDCheckRules.typeInForce(rows,key,d);
@@ -8851,7 +8889,7 @@ function ypCtx(R){
   itemName:function(id){ var it=byId(items,id); return it&&it.name?it.name:''; },
   itemPhoto:function(id){ var m=BLDPhotos.mainOrLatest(recPhotos('items',id)); return m?dogPhotoId(m.drive_file_id):''; },
   litterName:function(id){ var l=null; litters.forEach(function(x){ if(x.id===id) l=x; }); return l&&typeof litName==='function'?'Litter '+litName(l):''; },
-  meds:R?function(ym){ var lines=R.build(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO()),{month:ym,dog:regDog,named:medsNamed()});
+  meds:R?function(ym){ var lines=R.build(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO(),T['BLD-links.csv']||[]),{month:ym,dog:regDog,named:medsNamed()});
    return {columns:R.COLUMNS,lines:lines,cell:function(l,k){ return R.paperCell(l,k); }}; }:null };
 }
 /* The yearly print's own address. YP.sub is held decoded ("sop-Microchip Audit"): it is encoded again, or a name with a space
@@ -9157,7 +9195,7 @@ function chipCounts(){
  var nd=needsToday();
  return {today:nd.length,work:(CD.work||[]).filter(function(r){return r.status==='BLOCKED'&&CDWork.isOwner(r.owner,T['BLD-breeding_rule.csv'],todayLondon());}).length,
   decide:nd.filter(function(x){return x.kind==='record';}).length,
-  dogs:(CD.dogs||[]).filter(function(d){return !d.off;}).length,areas:(CD.areas||[]).length,litters:(CD.litters||[]).length,
+  dogs:(CD.dogs||[]).filter(function(d){return !d.off&&!hubGone(d);}).length,areas:(CD.areas||[]).length,litters:(CD.litters||[]).filter(function(l){ return (CD.dogs||[]).some(function(d){ return d.birthLitter===l.id&&!d.off&&!hubGone(d); }); }).length,
   sops:SOP.rows?SOP.rows.length:null};
 }
 function chipsDraw(id){
@@ -9332,7 +9370,11 @@ function goBody(id,push){
  if(id==='sops'&&sub) setTimeout(function(){ var r=document.querySelector('[data-sop="'+CSS.escape(sub)+'"]'); if(r&&r.scrollIntoView) r.scrollIntoView({block:'start'}); },0);
  if(id==='dogs'&&DOGPHOTO) setTimeout(function(){ var dp=DOGPHOTO, c=dp&&document.querySelector('article.dc[data-dog="'+CSS.escape(dp)+'"]'), o=c&&c.querySelector('[data-photo-open]'); if(!o) return; DOGPHOTO=''; if(c.scrollIntoView) c.scrollIntoView({block:'start'}); if(o.getAttribute('aria-expanded')!=='true') o.click(); },0);   /* Dogs still waiting for its parts: kept for its next draw */
  if(id==='dogs'){
-  if(DOGQ){ var qb=document.getElementById('q'); qb.value=DOGQ; DOGQ=''; setTimeout(function(){ qb.dispatchEvent(new Event('input')); },0); }
+  if(DOGQ){ var qb=document.getElementById('q'), qd=CD._byId[DOGQ_ID]; qb.value=DOGQ; DOGQ=''; DOGQ_ID='';
+   setTimeout(function(){
+    if(qd&&!dogOnDefault(qd)){ var qf=document.getElementById('fst'), qc=statusOf(qd).code; qf.value=qc;
+     Array.prototype.forEach.call(document.querySelectorAll('.sfb'),function(x){ x.setAttribute('aria-pressed',x.dataset.code===qc?'true':'false'); }); }
+    qb.dispatchEvent(new Event('input')); },0); }
   var fst=document.getElementById('fst');
   statusList().forEach(function(x){ var o=document.createElement('option'); o.value=x[0]; o.textContent=x[1]; fst.appendChild(o); });
   var cs={}; CD.dogs.forEach(function(d){ if(d.colour) cs[colourLabel(d)]=d; });
@@ -9442,25 +9484,6 @@ function goBody(id,push){
   Array.prototype.forEach.call(document.querySelectorAll('.rempty'),function(el){ el.addEventListener('click',function(){
    /* One tap saves (the owner 16 Nov 2026: no "Mark this cabin empty?" second click). */
    roomEmptySave(el.dataset.area,el.dataset.slot,el.parentNode,el.dataset.th||''); }); });
-  var sOn=document.getElementById('sinkon'), sOff=document.getElementById('sinkoff');
-  if(sOn) sOn.addEventListener('click',function(){
-   var codeEl=document.getElementById('sinkcode');
-   var u=(document.getElementById('sinkurl').value||'').trim(), c=codeEl?(codeEl.value||''):'', m=document.getElementById('sinkmsg');
-   if(!u) u=sinkGet(SINK_URL_KEY);
-   if(!SINK_RE.test(u)){ m.textContent='That address is not right. Copy it again.'; return; }
-   setOffHere(false);
-   c=String(c).trim();
-   /* An owner card (no code box) never keeps a staff code; its own line says why. A card drawn
-      after "Switch off here" has the box and asks for a code as before. */
-   if(!codeEl&&hubOwnerSaves()){ if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; } go('round',false); return; }
-   if(c&&c.indexOf('\u2022')<0){ sinkSet(SINK_CODE_KEY,c); if(sinkRaw(STAFF_KEEP_KEY)!==c) sinkSet(STAFF_KEEP_KEY,''); rememberStaffCode(c); }
-   /* The code box is on the card only when this phone is not using the owner sign-in. An empty box still has to be filled. */
-   if(codeEl&&!c){ m.textContent='Type your staff code too.'; return; }
-   if(!sinkSet(SINK_URL_KEY,u)){ m.textContent='This browser will not keep it (private window?).'; return; }
-   go('round',false); });
-  if(sOff) sOff.addEventListener('click',function(){ forgetHere(); go('round',false); });
-  var sFc=document.getElementById('sinkforgetcode');
-  if(sFc) sFc.addEventListener('click',function(){ forgetStaffCode(); go('round',false); actingNote('The staff code was removed from this device. Saving stays on.'); });
   Array.prototype.forEach.call(document.querySelectorAll('.tmin, .tmax'),function(el){
    var d=el.dataset, which=(el.className.indexOf('tmin')>=0)?'min':'max';
    var msg=document.querySelector('.tmsg[data-area="'+d.area+'"][data-slot="'+d.slot+'"]'+(d.th?'[data-th="'+d.th+'"]':''));
@@ -9587,6 +9610,7 @@ DashKit.search.register(function(q){
  (CD.dogs||[]).filter(function(d){ return hit([d.name,d.id,d.chip,d.breed].join(' ')); }).slice(0,12).forEach(function(d){
   out.push({group:L('dogs'),slot:4,title:d.name||d.id,sub:[d.sex,d.dob,d.chip?'chip '+d.chip:''].filter(Boolean).join(' · '),
    act:function(){ DOGQ=d.name||d.id; go('dogs'); focusView(); }});   /* DOGQ: filled in once Dogs has drawn (it may first wait for its parts) */
+  var hit=out[out.length-1], was=hit.act; hit.act=function(){ DOGQ_ID=d.id; was(); };
  });
  (CD.areas||[]).filter(function(a){ return hit([a.code,a.id,a.grouping].join(' ')); }).slice(0,12).forEach(function(a){
   out.push({group:L('areas'),slot:4,title:a.code||a.id,sub:a.grouping||'',act:function(){ go('areas/'+encodeURIComponent(a.id)); focusView(); }});

@@ -3,6 +3,7 @@
 const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
 const { tabClick } = require('../support/tabs');
+const { openDevice } = require('../support/fold-open');
 
 const SINK = 'https://script.google.com/macros/s/PRETENDSCRIPT/exec';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAmElEQVR4nO3QMREAIBDAsJeDJnTiD2RkoEP2XufsdX82OkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAK0BOkBrgA7QGqADtAboAO0BRAlSDuvH3FYAAAAASUVORK5CYII=', 'base64');
@@ -747,6 +748,7 @@ test('the save address in Drive wins over a different one kept on the device: th
   expect(old).toMatchObject({ url: OTHER, from: 'cdhub.sink.url' });
   expect(typeof old.at).toBe('string');
   await tabClick(page, '#nav button[data-go="round"]');
+  await openDevice(page);
   await expect(page.locator('#sinkcard [data-save-url-old]')).toHaveText('Old save address (no longer used): PRETENDOTHERSCRIPT');
 });
 
