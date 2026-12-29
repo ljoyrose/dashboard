@@ -5,6 +5,7 @@ const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
 const { londonToday } = require('../support/london-day');
+const { unfold } = require('../support/fold-open');
 
 const LOG_H = 'id,tenant_id,check_type_id,area_id,subject_id,item,amount,outcome,happened_at,note,taken_at,taken_by,corrects_id,photo,how_recorded,litter_id,note_for_id,item_id,time_given,grant_id,counts_due,covered_ids,exceptions';
 const TYPE_H = 'id,tenant_id,type_key,label,target,effective_from,active,every_days,site_scope,includes,group';
@@ -58,6 +59,7 @@ test('Round Jobs today shows Today, This week, Needed now and a closed When need
   await page.evaluate(() => { location.hash = '#/round'; });
   const card = page.locator('#roundJobs');
   await expect(card.locator('h4')).toHaveText(['Today', 'This week', 'Needed now']);
+  await unfold(card);
   await expect(card.locator('ul.jt-list').first().locator('[data-jcal-row]')).toHaveText([/Pretend bowls/]);
   await expect(card.locator('[data-jcal-week] [data-jcal-due="toys_weekly"]')).toHaveText('due by ' + weekDay(add(today, 4), today));
   await expect(card.locator('[data-jcal-needed] [data-jcal-due="room_reset"]')).toHaveText('room left ' + short(add(today, -2), today));

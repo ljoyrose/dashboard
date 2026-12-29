@@ -427,3 +427,15 @@ test('Home late jobs: repeating jobs only, late targets only, most late first (2
   const fresh = Object.assign({}, v, { logs: [], types: [types[1], types[3]] });
   assert.deepEqual(V.lateJobs(fresh), []);
 });
+
+test('a part with no name row shows its place in the day, "2nd", never its code or a blank; a named part shows its name @regression', () => {
+  const v = Object.assign({}, base, {
+    types: [T('bowls', 'litter', '1')],
+    logs: [{ id: 'p1', check_type_id: 'cty-bowls', litter_id: 'lit1', outcome: 'ok', taken_at: '2026-03-02T09:00:00Z', time_given: 'part:2' },
+      { id: 'p2', check_type_id: 'cty-bowls', litter_id: 'lit1', outcome: 'ok', taken_at: '2026-03-02T08:00:00Z', time_given: 'part:am' }],
+    rules: [{ rule_key: 'job.day_part.am.label', value: 'Morning', effective_from: '2026-01-01' }]
+  });
+  assert.deepEqual(V.history(v, { litter_id: 'lit1' }).map((r) => r.part), ['2nd', 'Morning']);
+  const sorted = [{ rule_key: 'job.day_part.late.sort', value: '2', effective_from: '2026-01-01' }, { rule_key: 'job.day_part.early.sort', value: '1', effective_from: '2026-01-01' }];
+  assert.deepEqual(['early', 'late', '1', '3', '11', '12', '21', '22'].map((c) => V.partName(sorted, c, '2026-03-02')), ['1st', '2nd', '1st', '3rd', '11th', '12th', '21st', '22nd']);
+});

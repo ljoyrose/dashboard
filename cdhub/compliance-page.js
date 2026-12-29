@@ -53,7 +53,7 @@ function compTemps(win){   /* win: {n,set}; Urgent passes one day (today) so it 
   if(st==='ok'||st==='unknown'||st==='warm'||st==='nospot'){ out.ok++; return; }   /* Temps A: warm = cooling action, nospot = bed spot not recorded; neither is outside */
   var x={day:p[0],slot:p[2],area:r.area_id,label:code[r.area_id]||r.area_id,th:r.thermometer_id?(tname[r.thermometer_id]||r.thermometer_id):'',from:(r.from||[]).map(function(a){ return code[a]||a; }),min:r.min_c,max:r.max_c,st:st};
   (roomEmpty(r)?out.empty:out.bad).push(x); });
- if(th) days.forEach(function(d){ ['am','pm'].forEach(function(s){ if(d==today) return;   /* today: due, not missing */ BLDThermometer.missingOn(th,rd,d,req,s).filter(function(t){ return !BLDOccupancy.emptyOn(t.area_id,d,req); }).forEach(function(t){ out.miss.push({day:d,slot:s,name:t.name||t.id,area:t.area_id,label:code[t.area_id]||t.area_id}); }); }); });
+ if(th) days.forEach(function(d){ ['am','pm'].forEach(function(s){ if(d==today) return;   /* today: due, not missing */ BLDThermometer.missingOn(th,rd,d,req,s).filter(function(t){ return !BLDOccupancy.emptyOn(t.area_id,d,req,null,T['BLD-breeding_rule.csv']||[]); }).forEach(function(t){ out.miss.push({day:d,slot:s,name:t.name||t.id,area:t.area_id,label:code[t.area_id]||t.area_id}); }); }); });
  out.on=!!th; out.win=win; return out;
 }
 function compTempsHtml(){
@@ -113,7 +113,7 @@ function pageCompliance(){
  need+=compFold('compProblems','problems','Needs a look'+cntPill(probs.length),pb);
  var rl=roomAudit(today), cl=closedAudit(today), clBad=cl.filter(function(x){ return x.dogs; });
  var rooms=compFold('compRooms','rooms','Room limits'+cntPill(rl.over.length+clBad.length),''
-  +(rl.over.length?'<ul class="notes" data-calm="off">'+rl.over.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+(x.reasons.length?'<br><span class="mut">Reason given: '+esc(x.reasons.join('; '))+'</span>':'<br><span class="mut">No reason recorded</span>')+'</li>'; }).join('')+'</ul>':'<p class="mut">No room is over its limit.</p>')
+  +(rl.over.length?'<ul class="notes" data-calm="off">'+rl.over.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+(x.reasons.map(hn).filter(Boolean).length?'<br><span class="mut">Reason given: '+esc(x.reasons.map(hn).filter(Boolean).join('; '))+'</span>':'<br><span class="mut">No reason recorded</span>')+'</li>'; }).join('')+'</ul>':'<p class="mut">No room is over its limit.</p>')
   +(rl.unknown.length?'<p><span class="pill w">'+rl.unknown.length+' cannot be checked</span></p><ul class="notes" data-calm="off">'+rl.unknown.map(function(x){ return '<li><b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'</li>'; }).join('')+'</ul>':'')
   +(cl.length?'<ul class="ctl" data-k="closed">'+cl.map(function(x){ return '<li data-room="'+esc(x.areaId)+'" data-state="'+(x.dogs?'bad':(x.shut?'shut':'open'))+'">'+(x.dogs?'<span class="pill no">in use</span> ':'')+'<b>'+roomLink(x.areaId,x.label)+'</b> \u2014 '+esc(x.message)+'<br><span class="mut">Rule: closed while '+esc(x.whenLabel)+' is in use, from '+esc(dmy(x.from))+(x.src&&hideSource(x.src)?' ('+esc(hideSource(x.src))+')':'')+'</span></li>'; }).join('')+'</ul>':'')
   +'<p><a href="#/areas">Open Areas</a></p>');
@@ -198,7 +198,7 @@ function compRehearsalHtml(){ var r=REHEARSAL;
   :'<p class="mut help">A practice inspection. Nothing is saved or counted.</p><p><button type="button" class="btn" id="rhStart">Start a rehearsal</button></p>'); }
 function compAccessHtml(){ var u=ownerPageUrl(), ok=!!u, saving=SINK_RE.test(sinkGet(SINK_URL_KEY));
  return compFold('compAccess','access','Who has access',
-  '<p class="mut help">Staff and guest codes: see who has one and Revoke it on the owner page.</p>'+(typeof AdminView!=='undefined'&&AdminView.on(T)?'<p><button type="button" class="btn" data-go="admin" data-adm-pre="codes">Codes, inspector and vet: Admin</button></p>':'')
+  '<p class="mut help">Staff and guest codes: see who has one and Revoke it on the owner page.</p>'+(admOn()?'<p><button type="button" class="btn" data-go="admin" data-adm-pre="codes">Codes, inspector and vet: Admin</button></p>':'')
   +(ok?'<p><a class="btn" id="accOpen" href="'+esc(u+'?page=approve')+'" target="_blank" rel="noopener">Open owner page</a></p>'
      :saving?'<p class="mut" id="accOff">Owner page link not set up yet. <a href="#/admin/owner-url">Add it in Settings</a>.</p>'
      :'<p class="mut" id="accOff">Saving is not set up. <a href="#/round">Set it up on The round</a>.</p>')); }

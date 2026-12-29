@@ -3,6 +3,7 @@
 const base = require('../support/test');
 const { buildWorld } = require('../support/world');
 const c27 = require('../support/cdhub27');
+const { openDevice } = require('../support/fold-open');
 const test = base.test.extend({ world: async ({}, use) => use(c27.install(buildWorld())) });
 const { expect } = base;
 
@@ -18,6 +19,10 @@ test('The round: no sign-in note, the device line last and short, the room limit
   await expect(main).not.toContainText('On this device:');
   await expect(main).not.toContainText('one or the other');
   await expect(main).toContainText('Over the limit: 3 medium. Takes 3 small, 2 medium or 1 large.');
+  await openDevice(page);
+  await expect(page.locator('#devicePanel')).not.toContainText('A staff code is not needed');
+  await expect(page.locator('#devicePanel')).not.toContainText('On this device:');
+  await expect(page.locator('#devicePanel')).not.toContainText('one or the other');
   const card = page.locator('#sinkcard');
   const line = card.locator('[data-device-line]');
   await expect(line).toHaveText('Saving is not set up on this device.');

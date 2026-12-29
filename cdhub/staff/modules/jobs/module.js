@@ -122,6 +122,11 @@
       ctx0.reportFor = target.litter_id ? {} : { subject_id: target.subject_id, area_id: target.area_id };
       var roomDogs = target.area_id ? d.dogs.filter(function (x) { return x.areaId === target.area_id && !x.away; }) : [];
       if (target.area_id && !target.subject_id) target.roomDogIds = roomDogs.map(function (x) { return x.id; });
+      if (target.area_id && !target.subject_id && typeof BLDOccupancy !== 'undefined' && BLDOccupancy.emptyOn) {   // a room marked empty (room.empty)
+        var reqE = (d.raw && d.raw.requirement) || [], occE = (d.raw && d.raw.occupancy) || [], dayE = c.today();
+        target.areaEmpty = !roomDogs.length && BLDOccupancy.emptyOn(target.area_id, dayE, reqE, occE, (v[6] && v[6].rows) || []);
+        target.areaEmptyTo = BLDOccupancy.emptyEnded ? BLDOccupancy.emptyEnded(target.area_id, dayE, reqE, occE) : '';
+      }
       /* the dogs here, for a whole-site job about dogs (health check): each dog as they go, or all at once */
       var labelOf = {};
       if (!target.litter_id) {
@@ -135,7 +140,7 @@
       var dueOpts = { rules: rules, settings: settings, areas: (d && d.raw && d.raw.area) || null };
       if (v[10] && v[10].ok) dueOpts.records = { weight: v[10].rows || [] };
       /* doses: a dose given counts for the medicine job, a wormer, flea or tick dose for the parasites job (BLDDue.ownRows) */
-      if (doseRows.ok) { dueOpts.records = dueOpts.records || {}; dueOpts.records.dispense = doseRows.rows || []; }
+      if (doseRows.ok) { dueOpts.records = dueOpts.records || {}; dueOpts.records.dispense = doseRows.rows || []; if (links) dueOpts.records.links = links; }
       var today0 = c.today();
       function rule(key, typeKey, day) {
         function pick(k) {
@@ -337,6 +342,20 @@
           entry.how_recorded = PAPER_HOW;
           entry.confirm_unusual = 'yes';   // the day was picked on purpose, so an older day is not a slip
           if (noteFor) { noteFor = null; delete entry.note_for_id; }   // a note on today's done row does not belong to an earlier day
+        }
+        if (!paper && !entry.note_for_id && !entry.time_given && BLDDue.timesPerDay) {   // a job done n times a day: this press is the next part, never a repeat of the last
+          var times = BLDDue.timesPerDay(rules, t.type_key, today, null);
+          if (times > 1) {
+            var mine = todays(t.type_key).filter(function (l) {
+              return l.outcome !== 'note' && l.outcome !== 'not_done' && ['subject_id', 'area_id', 'litter_id'].every(function (k) { return String(l[k] || '') === String(entry[k] || ''); });
+            });
+            var used = {};
+            mine.forEach(function (l) { var m = /^part:([a-z0-9_]{1,40})$/i.exec(String(l.time_given || '')); if (m) used[m[1].toLowerCase()] = 1; });
+            var named = dayParts(t.type_key, today).map(function (x) { return String(x.code).toLowerCase(); }), codes = [];
+            if (named.length >= times) codes = named.slice(0, times); else for (var ci = 1; ci <= times; ci++) codes.push(String(ci));
+            var next = codes.filter(function (x) { return !used[x]; })[0] || String(mine.length + 1);
+            entry.time_given = 'part:' + next;
+          }
         }
         var check = Object.assign({}, entry);
         delete check.confirm_unusual;
@@ -675,7 +694,7 @@
         var msg = h('div', { class: 'msg', role: 'status' });
         var name = labelOf[m.dog] || ((d.subjects.filter(function (x) { return x.id === m.dog; })[0]) || {}).label || spCap(sp1);
         function save(outcome, why, btn) {
-          var f = { subject_id: m.dog, given_on: today, product: m.c.product, dose_volume: m.c.dose_volume, route: String(m.c.route || '').toLowerCase(), source: 'App, Jobs',
+          var f = { subject_id: m.dog, given_on: today, product: m.c.product, dose_volume: m.c.dose_volume, route: String(m.c.route || '').toLowerCase(), source: '',
             course_id: m.root, planned_at: m.s.at, outcome: outcome };
           if (why) f.outcome_reason = why;
           if (m.c.prescription_id) f.prescription_id = m.c.prescription_id;
@@ -753,10 +772,11 @@
         ((d.raw && d.raw.area) || []).forEach(function (a) { if (a && a.id) rawArea[a.id] = a; });
         ((d.raw && d.raw.subject) || []).forEach(function (x) { var l = x && x.birth_litter_id; if (!l) return; pups[l] = true; if (onIds[x.id]) pupHere[l] = true; });
         var dogs = on.map(function (x) { labels['dog|' + x.id] = x.label; var one = withSince({ id: x.id, area_id: x.areaId, dob: dobOf[x.id] || '' }); if (groupsOf) one.groups = groupsOf(x.id); return one; });
+        var O = typeof BLDOccupancy !== 'undefined' ? BLDOccupancy : null, req = (d.raw && d.raw.requirement) || [], occ = (d.raw && d.raw.occupancy) || [];
         var areas = (d.areas || []).map(function (a) {
-          var r = rawArea[a.id] || {};
+          var r = rawArea[a.id] || {}, here = on.filter(function (x) { return x.areaId === a.id; });
           labels['area|' + a.id] = a.label;
-          return { id: a.id, dogIds: on.filter(function (x) { return x.areaId === a.id; }).map(function (x) { return x.id; }), kind: r.kind || '', use: r.use || '', group: r.grouping || r.group || '', noDogs: a.dogs === false };
+          return { id: a.id, dogIds: here.map(function (x) { return x.id; }), kind: r.kind || '', use: r.use || '', group: r.grouping || r.group || '', noDogs: a.dogs === false, empty: !here.length && !!(O && O.emptyOn && O.emptyOn(a.id, today, req, occ, rules)), emptyTo: O && O.emptyEnded ? O.emptyEnded(a.id, today, req, occ) : '' };
         });
         /* a current litter: a puppy of it on site, or no puppies recorded yet and its dam on site */
         var litters = ((v[4] && v[4].rows) || []).filter(function (l) { return l && l.id && (pupHere[l.id] || (!pups[l.id] && onIds[l.dam_subject_id])); }).map(function (l) {
@@ -897,7 +917,7 @@
         s.value = value || '';
         return s;
       }
-      var rw = String(c.save && c.save.w ? c.save.w('n', 'dog') : 'dog').toLowerCase(), RW = rw.charAt(0).toUpperCase() + rw.slice(1), dog = select(RW, RW + ' (optional)', d.subjects.map(function (x) { return [x.id, x.label]; }), was.subject_id);
+      var rw = String(c.save && c.save.w ? c.save.w('n', 'dog') : 'dog').toLowerCase(), RW = rw.charAt(0).toUpperCase() + rw.slice(1), dog = select(RW, RW + ' (optional)', d.subjects.filter(function (x) { return x.id === was.subject_id || d.dogs.some(function (y) { return y.id === x.id; }); }).map(function (x) { return [x.id, x.label]; }), was.subject_id);
       var room = select('Room', 'Room (optional)', d.areas.map(function (x) { return [x.id, x.label]; }), was.area_id);
       var kind = kinds.length > 1 ? select('Kind', 'Kind', kinds.map(function (t) { return [t.id, t.label]; }), type.id) : null;
       if (kind) kind.firstChild.disabled = true;

@@ -344,14 +344,14 @@ test('londonDate keeps one formatter for the time zone', () => {
   assert.equal(count('../../cdhub/staff/lib/due.js'), 1);
 });
 
-test('daily clean and isolation clean are due only when the room is occupied that day', () => {
+test('a room clean is due in every room in use, dogs or not; the isolation clean only with a dog there @regression', () => {
   const types = [T('daily_clean', 'area', '1', { label: 'Daily clean' }), T('iso_clean', 'area', '1', { label: 'Isolation clean', only_in_areas: 'area-b' })];
   const day = '2026-11-02';
-  assert.equal(D.forTarget(types, [], { area_id: 'area-a', roomDogIds: [] }, day).length, 0);
-  assert.equal(D.forTarget(types, [], { area_id: 'area-b', roomDogIds: [] }, day).length, 0);
+  assert.deepEqual(D.forTarget(types, [], { area_id: 'area-a', roomDogIds: [] }, day).map((j) => j.type_key), ['daily_clean']);
+  assert.deepEqual(D.forTarget(types, [], { area_id: 'area-b', roomDogIds: [] }, day).map((j) => j.type_key), ['daily_clean']);
   assert.deepEqual(D.forTarget(types, [], { area_id: 'area-a', roomDogIds: ['sub-test-a'] }, day).map((j) => j.type_key), ['daily_clean']);
   assert.deepEqual(D.forTarget(types, [], { area_id: 'area-b', roomDogIds: ['sub-test-b'] }, day).map((j) => j.type_key).sort(), ['daily_clean', 'iso_clean']);
-  assert.equal(D.forTarget(types, [], { area_id: 'area-a' }, day).some((j) => j.type_key === 'daily_clean'), true);
+  assert.equal(D.forTarget(types, [], { area_id: 'area-a', roomDogIds: [], areaEmpty: true }, day).length, 0, 'a room marked empty owes nothing');
 });
 
 test('deep clean, room disinfected, full clean and room emptied skip retired areas and field or corridor kinds', () => {
@@ -674,6 +674,11 @@ test('a plan activity does not count as the daily socialisation tick', () => {
 test('the two copies of due.js stay the same', () => {
   const fs = require('fs'), path = require('path');
   assert.equal(fs.readFileSync(path.join(__dirname, '../records/due.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/due.js'), 'utf8'));
+});
+
+test('the two copies of presence.js stay the same', () => {
+  const fs = require('fs'), path = require('path');
+  assert.equal(fs.readFileSync(path.join(__dirname, '../records/presence.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../../cdhub/staff/lib/presence.js'), 'utf8'));
 });
 
 // 1.5.89 (the owner 17 Dec 2026): "not needed, so not done" covers the job (never late); a later "needed" row pointing at it

@@ -111,12 +111,12 @@
   /* ---------- drawing ---------- */
   function pill(cls, text, k) { return '<span class="pill dj-pill ' + cls + '"' + (k ? ' data-dj-pill="' + k + '"' : '') + '>' + text + '</span>'; }
   function stat(l, today) {
-    if (l.none) return '<span class="dj-stat">' + (AWAY ? 'not here today' : 'not yet today') + ' · no record yet</span>';
+    if (l.none) return '<span class="dj-stat">' + (AWAY ? 'away today' : 'not yet today') + ' · no record yet</span>';
     var missed = Math.max(0, (l.of || 0) - (l.done || 0));   /* of counts done and missed days only (not here and today are apart) */
     /* nothing in the last 30 days (a job that stopped, or a dog away): the last day it was done, with its year */
     var last = !l.of && l.last ? ' · last ' + day(l.last, '') : '';
-    return '<span class="dj-stat">' + (l.today ? 'done today' + (l.via ? ' <span class="mut" data-dj-via>via ' + safe(lower(l.via)) + '</span>' : '') : AWAY ? 'not here today' : '<span class="dj-due">not yet today</span>') + (l.of ? ' · ' + l.done + ' of ' + l.of + ' days' : '') + last
-      + (l.away ? ' · <span data-dday-away>' + l.away + ' not here</span>' : '')
+    return '<span class="dj-stat">' + (l.today ? 'done today' + (l.via ? ' <span class="mut" data-dj-via>via ' + safe(lower(l.via)) + '</span>' : '') : AWAY ? 'away today' : '<span class="dj-due">not yet today</span>') + (l.of ? ' · ' + l.done + ' of ' + l.of + ' days' : '') + last
+      + (l.away ? ' · <span data-dday-away>' + l.away + ' away</span>' : '')
       + '</span>' + (missed ? missList(l, missed, today) : '');
   }
   /* "N missed" opens the N dates (the owner, 14 Dec 2026); missedDays comes with the summary, the strip is the fallback */
@@ -125,7 +125,7 @@
     return '<details class="dj-miss"><summary class="dday-miss" data-dj-missed>' + n + ' missed</summary><span class="dj-mdays" data-dj-mdays>Missed: '
       + ds.slice().reverse().map(function (d) { return safe(day(d, today)); }).join(', ') + '</span></details>';
   }
-  var STRIP_WORD = { done: 'done', away: 'not here', missed: 'missed', due: 'not yet today', none: 'no record', before: 'before records' };
+  var STRIP_WORD = { done: 'done', away: 'away', missed: 'missed', due: 'not yet today', none: 'no record', before: 'before records' };
   function strip(e, l, dmy) {
     if (!l.strip || !l.strip.length) return '';
     var words = l.strip.map(function (c) { return (dmy ? dmy(c.iso) : c.iso) + ': ' + (c.concern ? 'done, concern' : STRIP_WORD[c.st] || c.st); });
@@ -154,7 +154,8 @@
   function row(e, r, dog, open) {
     var name = r.hasDays ? '<button type="button" class="dj-n dday-line' + (r.asNeeded ? ' dday-asn' : '') + '" data-dday-key="' + e(r.ck) + '" data-dday-dog="' + e(dog) + '" aria-expanded="' + (open === r.ck ? 'true' : 'false') + '">' + e(r.label) + '</button>'
       : '<span class="dj-n">' + e(r.label) + '</span>';
-    return '<div class="dj-row ddue-row"' + (r.done ? ' data-ddue="' + e(r.key) + '"' : ' data-djob="' + e(r.key) + '"') + '>' + name
+    var lab = r.group && r.group !== OTHER_GROUP ? '<span class="dj-glab mut" data-dj-glab>' + e(r.group) + '</span>' : '';
+    return '<div class="dj-row ddue-row"' + (r.done ? ' data-ddue="' + e(r.key) + '"' : ' data-djob="' + e(r.key) + '"') + '>' + name + lab
       + '<span class="dj-s' + (r.tone ? ' ' + r.tone : '') + '"' + (r.done && !r.asNeeded ? ' data-ddue-state="' + (r.status === 'today' ? 'today' : r.status) + '"' : '') + '>' + e(r.text) + '</span>' + doneBtn(e, r, dog) + rowMsg(r) + '</div>';
   }
   /* A hook for another screen to add under one daily line (e.g. "Check this dog" under the health check): extra(dog,
@@ -168,6 +169,34 @@
     return '<div class="dj-daily' + (l.today || AWAY ? '' : ' nt') + '" data-dj-daily="' + e(l.key) + '"><div class="dj-dh">'
       + '<button type="button" class="dj-n dday-line" data-dday-key="' + e(l.key) + '" data-dday-dog="' + e(dog) + '" aria-expanded="' + (open === l.key ? 'true' : 'false') + '"' + (l.none ? ' disabled' : '') + '>' + e(l.label) + '</button>'
       + stat(l, today) + '</div>' + strip(e, l, dmy) + concernLine(e, l, today) + extraHtml(extra, dog, e(l.key)) + '</div>';
+  }
+  /* Repeating jobs: one closed row (count and the worst of late, due or up to date); open, the jobs by Late, Due and Done,
+     Late and Due open, Done closed. Each row keeps its job group as a small label. st.open keys: repeat, repeat-late,
+     repeat-due, repeat-done (a person's taps; missing = the default). */
+  var REP = 'repeat';
+  function repeatHtml(e, m, st, dog, open, calIn) {
+    var all = [];
+    m.repeat.forEach(function (g) { g.rows.forEach(function (r) { r.group = g.name; all.push(r); }); });
+    var late = all.filter(function (r) { return r.tone === 'late'; }), due = all.filter(function (r) { return r.tone === 'due'; });
+    var done = all.filter(function (r) { return r.tone !== 'late' && r.tone !== 'due'; });
+    late.sort(function (a, b) { return (b.daysLate - a.daysLate) || String(a.label).localeCompare(String(b.label)); });
+    due.sort(function (a, b) { return String(a.label).localeCompare(String(b.label)); });
+    done.sort(function (a, b) { return (!!a.asNeeded - !!b.asNeeded) || String(a.next).localeCompare(String(b.next)) || String(a.label).localeCompare(String(b.label)); });
+    var keys = all.map(function (r) { return r.ck; }), calHere = calIn(keys);
+    var was = function (k, dflt) { return st.open && st.open[k] != null ? st.open[k] : dflt; };
+    var isOpen = was(REP, false) || !!calHere || !!(ROWMSG && all.some(function (r) { return r.key === ROWMSG.key; }));
+    var worst = late.length ? pill('no', late.length + ' late', 'late') : due.length ? pill('w', due.length + ' due', 'due') : pill('dj-okp', 'up to date', 'ok');
+    function part(k, name, rows, dflt, toggle) {
+      if (!rows.length) return '';
+      var o = was(k, dflt) || (calHere && rows.some(function (r) { return r.ck === open; })) || (ROWMSG && rows.some(function (r) { return r.key === ROWMSG.key; }));
+      return '<details class="dj-grp dj-rpart" data-dj-grp="' + k + '"' + (o ? ' open' : '') + '><summary><span class="dj-gname">' + name + '</span>' + pill('i', String(rows.length), 'n')
+        + (toggle ? '<span class="dj-tg dj-tg-show">Show done</span><span class="dj-tg dj-tg-hide">Hide done</span>' : '') + '</summary><div class="dj-body">'
+        + rows.map(function (r) { return row(e, r, dog, open); }).join('') + '</div></details>';
+    }
+    return '<details class="dj-grp dj-rep" data-dj-grp="' + REP + '" data-dj-rep' + (isOpen ? ' open' : '') + '><summary><span class="dj-gname">Repeating</span>'
+      + pill('i', String(all.length), 'n') + worst + '</summary><div class="dj-body">'
+      + part(REP + '-late', 'Late', late, true) + part(REP + '-due', 'Due', due, true) + part(REP + '-done', 'Done', done, false, true)
+      + calHere + '</div></details>';
   }
   /**
    * The card section's inner HTML. st: {view: 'grouped'|'one', open: {group name: true|false} (a person's taps; missing =
@@ -192,7 +221,7 @@
         var ny = g.lines.filter(function (l) { return !l.today; }).map(function (l) { return l.label; });   /* the owner, 14 Dec 2026: the count names its jobs */
         out += '<details class="dj-grp" data-dj-grp="' + e(g.name) + '"' + (isOpen ? ' open' : '') + '><summary><span class="dj-gname">' + e(g.name) + '</span>'
           + pill('i', g.lines.length + ' job' + (g.lines.length === 1 ? '' : 's'), 'n')
-          + (!g.notYet ? pill('dj-okp', 'all done today', 'ok') : AWAY ? pill('i', 'not here today', 'away')
+          + (!g.notYet ? pill('dj-okp', 'all done today', 'ok') : AWAY ? pill('i', 'away today', 'away')
             : pill('w dj-ny', (ny.length < 3 ? 'not yet today: ' + e(ny.join(' and ')) : ny.length + ' not yet today') + (o.noRoom ? ' · no room recorded, so not on the round' : ''), 'due')) + '</summary><div class="dj-body">'
           + (g.notYet && !AWAY && o.noRoom ? '<p class="dj-who" data-dj-noroom>No room recorded, so not on the round. <button type="button" class="btn quiet" data-move-dog="' + e(dog) + '" data-from="">Choose a room</button></p>' : '')
           + (ny.length > 2 && !AWAY ? '<p class="dj-who dj-nyl" data-dj-nyl>Not yet today: ' + e(ny.join(', ')) + '</p>' : '')
@@ -201,26 +230,17 @@
             + '<button type="button" class="btn quiet" data-dday-key="' + e(first.key) + '" data-dday-dog="' + e(dog) + '" data-dday-view="month">Month</button></div>' : '')
           + calIn(keys) + '</div></details>';
       });
-      if (m.daily.length) out += '<ul class="dj-key mut" aria-label="Day squares">' + [['done', 'done'], ['done con', 'done, concern'], ['away', 'not here'], ['missed', 'missed'], ['due t', 'not yet today'], ['no', 'no record'], ['bf', 'before records']]
+      if (m.daily.length) out += '<ul class="dj-key mut" aria-label="Day squares">' + [['done', 'done'], ['done con', 'done, concern'], ['away', 'away'], ['missed', 'missed'], ['due t', 'not yet today'], ['no', 'no record'], ['bf', 'before records']]
         .map(function (k) { return '<li><i class="dj-d ' + k[0] + '"></i>' + k[1] + '</li>'; }).join('') + '</ul>';
-      if (m.repeat.length) out += '<div class="dj-sec">Repeating jobs</div>';
-      m.repeat.forEach(function (g) {
-        var dflt = g.late + g.due > 0, isOpen = st.open && st.open[g.name] != null ? st.open[g.name] : dflt;
-        var keys = g.rows.map(function (r) { return r.ck; });
-        out += '<details class="dj-grp" data-dj-grp="' + e(g.name) + '"' + (isOpen ? ' open' : '') + '><summary><span class="dj-gname">' + e(g.name) + '</span>'
-          + pill('i', g.rows.length + ' job' + (g.rows.length === 1 ? '' : 's'), 'n')
-          + (g.late ? pill('no', g.late + ' late', 'late') : '') + (g.due ? pill('w', g.due + ' due', 'due') : '')
-          + (!g.late && !g.due ? pill('dj-okp', 'up to date', 'ok') : '') + '</summary><div class="dj-body">'
-          + g.rows.map(function (r) { return row(e, r, dog, open); }).join('') + calIn(keys) + '</div></details>';
-      });
+      if (m.repeat.length) out += repeatHtml(e, m, st, dog, open, calIn);
     } else {
       var notYet = m.dailyFlat.filter(function (l) { return !l.today; }), doneToday = m.dailyFlat.filter(function (l) { return l.today; });
       var dl = function (l) { return '<div class="dj-row" data-djob="' + e(l.key) + '"><button type="button" class="dj-n dday-line" data-dday-key="' + e(l.key) + '" data-dday-dog="' + e(dog) + '" aria-expanded="' + (open === l.key ? 'true' : 'false') + '"' + (l.none ? ' disabled' : '') + '>' + e(l.label) + '</button>'
-        + '<span class="dj-s ' + (l.today ? 'ok' : 'due') + '">' + (l.today ? '✓ today' : AWAY ? 'not here today' : 'not yet today') + (l.of ? ' · ' + l.done + '/' + l.of : '') + '</span></div>'; };
+        + '<span class="dj-s ' + (l.today ? 'ok' : 'due') + '">' + (l.today ? '✓ today' : AWAY ? 'away today' : 'not yet today') + (l.of ? ' · ' + l.done + '/' + l.of : '') + '</span></div>'; };
       var away = AWAY ? notYet : []; if (AWAY) notYet = [];
       if (m.flat.needs.length || notYet.length) out += '<div class="dj-sec">Needs doing</div>' + m.flat.needs.filter(function (r) { return r.tone === 'late'; }).map(function (r) { return row(e, r, dog, open); }).join('')
         + m.flat.needs.filter(function (r) { return r.tone !== 'late'; }).map(function (r) { return row(e, r, dog, open); }).join('') + notYet.map(dl).join('');
-      if (away.length) out += '<div class="dj-sec">Not here today</div>' + away.map(dl).join('');
+      if (away.length) out += '<div class="dj-sec">Away today</div>' + away.map(dl).join('');
       if (doneToday.length || m.flat.ok.length) out += '<div class="dj-sec">Up to date</div>' + doneToday.map(dl).join('') + m.flat.ok.map(function (r) { return row(e, r, dog, open); }).join('');
       if (m.flat.asNeeded.length) out += '<div class="dj-sec">As needed</div>' + m.flat.asNeeded.map(function (r) { return row(e, r, dog, open); }).join('');
       out += cal;
@@ -230,6 +250,15 @@
     return who + sw + '<div class="dj-views" data-k="due" data-dog="' + e(dog) + '" data-dj-shown="' + view + '">' + out + key + '<p class="mut ddue-msg" data-ddue-msg role="status">' + (o.msg || '') + '</p></div>';
   }
 
+  /* Print shows every repeating job: the section and its parts open for the print, then go back as they were. */
+  if (typeof window !== 'undefined') {
+    var printShut = [];
+    window.addEventListener('beforeprint', function () {
+      printShut = Array.prototype.filter.call(document.querySelectorAll('details.dj-rep, details.dj-rpart'), function (d) { return !d.open; });
+      printShut.forEach(function (d) { d.open = true; });
+    });
+    window.addEventListener('afterprint', function () { printShut.forEach(function (d) { d.open = false; }); printShut = []; });
+  }
   /* Selecting "not yet today" opens its group at the first job not yet done (a closed group showed only the count). */
   if (typeof document !== 'undefined') document.addEventListener('click', function (ev) {
     var p = ev.target.closest && ev.target.closest('.dj-ny'), d = p && p.closest('details'); if (!d) return;

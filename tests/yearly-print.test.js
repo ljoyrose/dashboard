@@ -527,3 +527,39 @@ test('the totals line explains NN only when a not needed day is shown', () => {
   assert.ok(Y.build(choice, ctx({ logs: nn })).html.includes('NN = not needed <b>1</b>'));
   assert.ok(!Y.build(choice, ctx({ logs: [nn[0]] })).html.includes('NN = not needed'));
 });
+
+test('a whole-site job done twice a day: one row is part done, two rows are done, once a day one row is done @regression', () => {
+  const types = TYPES.concat([{ id: 'ct-b', type_key: 'pretend_bowls', label: 'Pretend bowls', target: 'none', every_days: '1', effective_from: '2026-01-01' }]);
+  const two = [{ rule_key: 'job.times_per_day.pretend_bowls', value: '2', effective_from: '2026-01-01' }];
+  const logs = [log('b1', 'ct-b', '2026-03-10'), log('b2', 'ct-b', '2026-03-11'), Object.assign(log('b3', 'ct-b', '2026-03-11'), { happened_at: '2026-03-11T17:00:00Z' })];
+  const grid = (rules) => {
+    const c = ctx({ types, logs, rules });
+    const src = Y.catalogue(c).find((s) => s.typeKey === 'pretend_bowls');
+    assert.equal(src.layout, 'site');
+    return Y.gridMonth(src, '2026-03', c).marks.site;
+  };
+  const m2 = grid(two);
+  assert.equal(m2['2026-03-10'], 'part');
+  assert.equal(m2['2026-03-11'], 'tick');
+  const m1 = grid([]);
+  assert.equal(m1['2026-03-10'], 'tick');
+  assert.equal(m1['2026-03-11'], 'tick');
+});
+
+test('medicines count: a dose paired by a copy_of link and its job count once, the text pairing still works', () => {
+  const types = [{ id: 'ct-m', type_key: 'medicine', label: 'Medicine given', target: 'dog', every_days: '1', effective_from: '2026-01-01' }];
+  const logs = [log('clg-20260305-090000-cc01', 'ct-m', '2026-03-05', 'd-a'), log('clg-20260306-090000-cc02', 'ct-m', '2026-03-06', 'd-a'), log('clg-20260307-090000-cc03', 'ct-m', '2026-03-07', 'd-a')];
+  const tables = {
+    'BLD-dispense.csv': [
+      { id: 'dsp-link', subject_id: 'd-a', given_on: '2026-03-05', product: 'Med C' },
+      { id: 'dsp-text', subject_id: 'd-a', given_on: '2026-03-06', product: 'Med C', note: 'from clg-20260306-090000-cc02' },
+      { id: 'dsp-own', subject_id: 'd-a', given_on: '2026-03-08', product: 'Med C' }
+    ],
+    'BLD-links.csv': [{ id: 'lnk-1', from_table: 'dispense', from_id: 'dsp-link', role: 'copy_of', to_table: 'check_log', to_id: 'clg-20260305-090000-cc01', from_date: '2026-03-05', to_date: '' }]
+  };
+  const at = (t) => Y.entryCounts(ctx({ types, logs, tables: t }), { period: 'month', year: 2026, month: 2, today: TODAY }).medicines;
+  assert.equal(at(tables), 4);
+  assert.equal(at({ 'BLD-dispense.csv': tables['BLD-dispense.csv'] }), 5);
+  const amended = tables['BLD-dispense.csv'].concat([{ id: 'dsp-link-a', corrects_id: 'dsp-link', subject_id: 'd-a', given_on: '2026-03-05', product: 'Med C', dose_volume: '2 ml' }]);
+  assert.equal(at({ 'BLD-dispense.csv': amended, 'BLD-links.csv': tables['BLD-links.csv'] }), 4);
+});

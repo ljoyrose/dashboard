@@ -3,6 +3,7 @@
 // not "BI Bitch"), no "Colour" word, and the microchip is a plain line. Invented dogs and rows only; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
+const { unfold, openDevice } = require('../support/fold-open');
 
 const SUBJECT = csv('id,tenant_id,name,sex,dob,kind,neuter_status', [
   'sub-x1,t,Pretend Dam One,Female,2021-01-01,Breeding Female,entire',
@@ -309,6 +310,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await page.evaluate(() => { localStorage.setItem('bld.scriptUrl', 'https://script.google.com/a/macros/example.test/s/PRETENDSCRIPT/exec'); localStorage.setItem('bld.device.code', 'pretend-code'); });
     expect(await page.evaluate(() => sinkOn())).toBe(true);
     await page.evaluate(() => go('round'));
+    await openDevice(page);
     await expect(page.locator('#sinkcard')).toContainText('Saving on this device: on');
     await page.locator('#sinkoff').click();
     expect(await page.evaluate(() => sinkOn())).toBe(false);   // switching off here wins over the staff page's set-up
@@ -346,12 +348,14 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(line).toHaveText(`Temperatures saved: 0 of ${n} rooms AM · 0 of ${n} PM`);
     const mins = page.locator('.tmin[data-slot="am"]');
     const a1 = await mins.nth(0).getAttribute('data-area'), a2 = await mins.nth(1).getAttribute('data-area');
+    await unfold(page.locator(`.tmin[data-area="${a1}"][data-slot="am"]`));
     await page.locator(`.tmin[data-area="${a1}"][data-slot="am"]`).fill('11.3'); await page.locator(`.tmin[data-area="${a1}"][data-slot="am"]`).blur();
     await page.locator(`.tmax[data-area="${a1}"][data-slot="am"]`).fill('13.2'); await page.locator(`.tmax[data-area="${a1}"][data-slot="am"]`).blur();
     await expect(line).toHaveText(`Temperatures saved: 1 of ${n} rooms AM · 0 of ${n} PM`);
     await page.locator(`.rempty[data-area="${a1}"][data-slot="pm"]`).click();   // an Empty mark counts for its slot
     await expect(line).toHaveText(`Temperatures saved: 1 of ${n} rooms AM · 1 of ${n} PM`);
     answer = { ok: false, code: 'NETWORK', message: 'Could not reach the save script.' };   // no answer: kept on the phone
+    await unfold(page.locator(`.tmin[data-area="${a2}"][data-slot="am"]`));
     await page.locator(`.tmin[data-area="${a2}"][data-slot="am"]`).fill('12.0'); await page.locator(`.tmin[data-area="${a2}"][data-slot="am"]`).blur();
     await page.locator(`.tmax[data-area="${a2}"][data-slot="am"]`).fill('14.0'); await page.locator(`.tmax[data-area="${a2}"][data-slot="am"]`).blur();
     await expect.poll(() => bodies.length).toBe(3);
@@ -367,6 +371,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(page.locator('#rstat')).toContainText(/Temperatures saved: 0 of \d+ rooms AM · 0 of \d+ PM/);
     const min = page.locator('.tmin[data-slot="am"]').first();
     const area = await min.getAttribute('data-area');
+    await unfold(min);
     await min.fill('11.3'); await min.blur();
     const max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await max.fill('13.2'); await max.blur();
@@ -391,9 +396,10 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await page.locator('#rdate').dispatchEvent('change');
     const min = page.locator('.tmin[data-slot="am"]').first();
     const area = await min.getAttribute('data-area');
+    await unfold(min);
     const max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await min.fill('abc'); await min.blur();
-    await expect(page.locator('.tmp').first()).toContainText('Min: not a number. Type e.g. 18.5');
+    await expect(page.locator('#house-toast .ht-t')).toContainText('Min: not a number. Type e.g. 18.5');
     await expect(min).toHaveClass(/bad/);
     await min.fill('11,3'); await min.blur();
     await expect(min).toHaveValue('11.3');
@@ -426,6 +432,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
       go('round', false);
     }, ids);
     const card = page.locator(`.card[data-area="${ids.two}"]`);
+    await unfold(card);
     await expect(card.locator('.tline')).toHaveText(['Pretend A', 'Pretend B']);
     await expect(card.locator('.tmp')).toHaveCount(2);
     await expect(page.locator(`.card[data-area="${ids.one}"] .tline`)).toHaveCount(0);   // one thermometer: one line, no name
@@ -435,9 +442,10 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await card.locator('.tmax[data-th="thm-b"][data-slot="am"]').blur();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toMatchObject({ table: 'area_reading', fields: { area_id: ids.two, thermometer_id: 'thm-b', min_c: '12.0', max_c: '15.0' } });
-    await expect(card.locator('.tmsg[data-th="thm-b"][data-slot="am"]')).toContainText('Saved');
+    await expect(card.locator('.tmsg[data-th="thm-b"][data-slot="am"] [data-saved="good"]')).toBeVisible();
     await expect(card.locator('.tmin[data-th="thm-a"][data-slot="am"]')).toHaveValue('');   // the other thermometer is still due
     const one = page.locator(`.card[data-area="${ids.one}"]`);
+    await unfold(one);
     await one.locator('.tmin[data-slot="am"]').fill('11.0'); await one.locator('.tmin[data-slot="am"]').blur();
     await one.locator('.tmax[data-slot="am"]').fill('14.0'); await one.locator('.tmax[data-slot="am"]').blur();
     await expect.poll(() => bodies.length).toBe(2);
@@ -474,6 +482,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     const here = page.locator('button[data-here]').first();
     const sid = await here.getAttribute('data-here'), area = await here.getAttribute('data-area');
     const not = page.locator(`button[data-nothere="${sid}"][data-area="${area}"]`), line = page.locator(`[data-hsave="${area}|${sid}"]`);
+    await unfold(here);
     await here.click();
     await expect(here).toHaveAttribute('aria-pressed', 'true');
     // 28 Nov 2026: a tap is noted on the phone and the day's ONE row goes when the round is left (or 2 minutes after the last tap)
@@ -516,6 +525,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     });
     const here = page.locator('button[data-here]').first();
     const sid = await here.getAttribute('data-here'), area = await here.getAttribute('data-area');
+    await unfold(here);
     await page.evaluate(({ sid, area }) => {
       var date = todayISO();
       (T['BLD-check_log.csv'] || (T['BLD-check_log.csv'] = [])).push({ id: 'clg-am', check_type_id: 'cty-round_presence-1', area_id: area, subject_id: sid, item: 'present', outcome: 'recorded', happened_at: date + 'T08:00:00Z', taken_at: date + 'T08:00:00Z' });
@@ -549,6 +559,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     const area = await page.locator('[data-pall]').first().getAttribute('data-pall');
     const dogs = await page.evaluate((a) => inCabin(a, CD._roundDate || todayISO()), area);
     expect(dogs.length).toBeGreaterThanOrEqual(2);
+    await unfold(page.locator(`[data-pall="${area}"]`));
     await page.locator(`button[data-nothere="${dogs[0]}"][data-area="${area}"]`).click();
     await page.locator(`button[data-nothere="${dogs[1]}"][data-area="${area}"]`).click();
     await expect(page.locator('[data-present-panel]')).toBeVisible();
@@ -591,6 +602,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     const bodies = await saves(page, () => ({ ok: true, result: { status: 'saved', id: 'clg-day' } }));
     await page.evaluate(() => { T['BLD-check_type.csv'] = (T['BLD-check_type.csv'] || []).concat([{ id: 'cty-round_presence-1', type_key: 'round_presence', label: 'Present', target: 'dog', active: 'true', effective_from: '2026-01-01', source: 'Pretend' }]); go('round'); });
     const before = await page.evaluate(() => Date.now());
+    await unfold(page.locator('button[data-here]'));
     await page.locator('button[data-here]').first().click();
     const afterTap = await page.evaluate(() => Date.now());
     await page.waitForTimeout(1500);                                   // the round goes on before the row is sent
@@ -617,9 +629,10 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     for (let t = 0; t < 8; t++) {   // eight taps: present, not here, present again, across the round's dogs
       const i = t % n, sid = sids[i], area = await buttons.nth(i).getAttribute('data-area');
       const which = t % 3 === 1 ? 'data-nothere' : 'data-here';
+      await unfold(page.locator(`button[${which}="${sid}"][data-area="${area}"]`));
       await page.locator(`button[${which}="${sid}"][data-area="${area}"]`).click();
     }
-    for (let i = 0; i < n; i++) await buttons.nth(i).click();   // end with every dog present
+    for (let i = 0; i < n; i++) { await unfold(buttons.nth(i)); await buttons.nth(i).click(); }
     await page.waitForTimeout(300);
     expect(bodies).toEqual([]);   // nothing goes per tap
     await page.evaluate(() => go('areas'));   // the round is left: the day's one row goes
@@ -628,7 +641,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     expect(bodies[0].fields.area_id).toBeUndefined();
     expect(bodies[0].fields.dog_ids.split('|').sort()).toEqual([...new Set(sids)].sort());
     await page.evaluate(() => go('round'));   // a later round the same day
-    for (let i = 0; i < n; i++) await buttons.nth(i).click();
+    for (let i = 0; i < n; i++) { await unfold(buttons.nth(i)); await buttons.nth(i).click(); }
     await page.evaluate(() => go('areas'));
     await page.waitForTimeout(300);
     expect(bodies.length).toBe(1);
@@ -651,7 +664,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     });
     const buttons = page.locator('button[data-here]');
     const n = await buttons.count();
-    for (let i = 0; i < n; i++) await buttons.nth(i).click();
+    for (let i = 0; i < n; i++) { await unfold(buttons.nth(i)); await buttons.nth(i).click(); }
     await page.evaluate(() => go('areas'));   // the round is left: the day's one row tries to go
     await expect.poll(() => tries.length).toBeGreaterThan(0);
     const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('cdhub.outbox') || '[]').filter((x) => x.body && x.body.action === 'add_session').length);
@@ -681,6 +694,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     });
     const here = page.locator('button[data-here]').first();
     const sid = await here.getAttribute('data-here'), area = await here.getAttribute('data-area');
+    await unfold(here);
     await here.click();
     await page.evaluate(() => presentSendAll());
     await expect.poll(() => bodies.length).toBe(1);
@@ -710,6 +724,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await page.locator('#rdate').dispatchEvent('change');
     const min = page.locator('.tmin[data-slot="am"]').first();
     const area = await min.getAttribute('data-area');
+    await unfold(min);
     const max = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await min.fill('11.3'); await min.blur();
     await max.fill('13.2'); await max.blur();
@@ -718,7 +733,9 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await expect(line).toContainText('Saving\u2026 (can take up to a minute)');
     await expect(line).not.toContainText('Not saved');
     release();
-    await expect(line).toContainText(/Saved \d{1,2}:\d\d [AP]M/);
+    await expect(line.locator('.tmsg[data-slot="am"] [data-saved="good"]')).toBeVisible();
+    await expect(line.locator('.tmsg[data-slot="am"] .sv-line')).toHaveText(/^\d{1,2}:\d\d [AP]M$/);
+    await expect(line.locator('.tnote[data-slot="am"] [data-tnone]'), 'a saved slot no longer says No reading yet').toHaveCount(0);
     dup = true;   // a reading the records already hold, with the same numbers, is answered DUPLICATE: it is saved (H8: other numbers say Not saved)
     await page.evaluate((a) => { (T['BLD-area_reading.csv'] = T['BLD-area_reading.csv'] || []).push({ id: 'ar-pm-rec', area_id: a, period_start: '2026-11-11T12:00:00Z', min_c: '12.0', max_c: '14.0', room_empty: '' }); }, area);
     await page.locator(`.tmin[data-area="${area}"][data-slot="pm"]`).fill('12.0');
@@ -726,8 +743,9 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).fill('14.0');
     await page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`).blur();
     await expect.poll(() => bodies.length).toBe(2);
-    await expect(line).toHaveText(/PM.*Saved/);
+    await expect(line.locator('.tmsg[data-slot="pm"] [data-saved="good"]')).toBeVisible();
     await expect(line).not.toContainText('Not saved');
+    await expect(page.locator('#house-toast .ht-t')).not.toContainText('Not saved');
   });
 
   test('Round "add a dog": puppies under their litter heading, a whole-litter-with-dam choice, cabin names not codes', async ({ page, guard }) => {

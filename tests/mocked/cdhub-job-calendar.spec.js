@@ -49,7 +49,7 @@ test('Compliance opens with a calendar per daily job; yesterday done is green; D
 });
 
 // the owner 17 Nov 2026: "Board is hard to find" and "I need to print areas and dogs": one tap each from Main.
-test('one done entry marks a multi-per-day day done, including a past day', async ({ page, guard }) => {
+test('a job done n times a day is part done after one entry, including a past day, and Done today sends the next part @regression', async ({ page, guard }) => {
   const today = london(new Date()), yest = london(new Date(Date.now() - 86400000));
   addTable(guard.world, 'BLD-check_type.csv', csv(TYPE_H, [
     'j1,t,food_bowls,Bowls washed,none,true,2020-01-01,,1,,,Cleaning,one_line',
@@ -71,18 +71,22 @@ test('one done entry marks a multi-per-day day done, including a past day', asyn
   const bowls = cal.locator('[data-jcal="food_bowls"]');
   const water = cal.locator('[data-jcal="water_bowls"]');
   if (yest.slice(0, 7) !== today.slice(0, 7)) await cal.locator('[data-jcal-month]').first().click();
-  await expect(bowls.locator(`[data-day="${yest}"]`)).toHaveClass(/\bdone\b/);
-  await expect(water.locator(`[data-day="${yest}"]`)).toHaveClass(/\bdone\b/);
-  await expect(bowls.locator(`[data-day="${yest}"]`)).not.toHaveAttribute('aria-label', /part done/);
-  await expect(water.locator(`[data-day="${yest}"]`)).not.toHaveAttribute('aria-label', /part done/);
+  await expect(bowls.locator(`[data-day="${yest}"]`)).toHaveClass(/\bpart\b/);
+  await expect(water.locator(`[data-day="${yest}"]`)).toHaveClass(/\bpart\b/);
+  await expect(bowls.locator(`[data-day="${yest}"]`)).toHaveAttribute('aria-label', /part done \(1 of 2/);
+  await expect(water.locator(`[data-day="${yest}"]`)).toHaveAttribute('aria-label', /part done \(1 of 3/);
   await page.evaluate(() => { window.__sent = []; window.sinkSend = async (b) => { window.__sent.push(b); return { ok: true, result: { status: 'saved', id: 'chk-1', ids: ['chk-1'], at: new Date().toISOString(), who: 'A1' } }; }; });
   // on the 1st, yesterday is last month: Done today is on this month's calendar only (1 Dec 2026, the test failed every 1st)
   if (yest.slice(0, 7) !== today.slice(0, 7)) await cal.getByRole('button', { name: 'Next month' }).first().click();
   await bowls.locator('[data-jcal-done="food_bowls"]').click();
+  await expect(bowls.locator(`[data-day="${today}"]`)).toHaveClass(/\bpart\b/);
+  await page.evaluate(() => { window.sinkSend = async (b) => { window.__sent.push(b); return { ok: true, result: { status: 'saved', id: 'chk-2', ids: ['chk-2'], at: new Date().toISOString(), who: 'A1' } }; }; });
+  await bowls.locator('[data-jcal-done="food_bowls"]').click();
   await expect(bowls.locator(`[data-day="${today}"]`)).toHaveClass(/\bdone\b/);
   await expect(bowls.locator(`[data-day="${today}"]`)).not.toHaveAttribute('aria-label', /part done/);
   const sent = await page.evaluate(() => window.__sent);
-  expect(sent).toHaveLength(1);
+  expect(sent).toHaveLength(2);
+  expect(sent.map((b) => b.fields.time_given)).toEqual(['part:1', 'part:2']);
   expect(sent[0]).toMatchObject({ table: 'check_log', action: 'add_site', fields: { check_type_id: 'j1', outcome: 'ok' } });
 });
 

@@ -2,9 +2,9 @@
  * so they load with soc-plan.js (LAZY.soc) instead of on every open. They use the hub's own globals (T, CD, sinkPost, go and
  * the rest), as the code did when it sat in the page. */
 function socView(){
- var dogs=(CD.dogs||[]).filter(function(d){ return d.area_id&&!d.off; }).map(function(d){ return {id:d.id,name:nameOf(d.id)||d.name||'',litter_id:d.birthLitter||'',dob:d.dob||'',puppy:pupOnSite(d)}; });
+ var dogs=(CD.dogs||[]).filter(function(d){ return d.area_id&&!d.off&&!hubGone(d); }).map(function(d){ return {id:d.id,name:nameOf(d.id)||d.name||'',litter_id:d.birthLitter||'',dob:d.dob||'',puppy:pupOnSite(d)}; });
  var cap=0; try{ cap=fileRules().maxBytes||0; }catch(e){ cap=0; }
- return {today:todayISO(),litters:currentLitters(),dogs:dogs,pups:dogs.filter(function(d){ return d.litter_id; }),logs:T['BLD-check_log.csv']||[],types:T['BLD-check_type.csv']||[],rules:T['BLD-breeding_rule.csv']||[],files:T['BLD-files.csv']||[],links:T['BLD-links.csv']||[],maxBytes:cap,esc:esc,dmy:ukDate};
+ return {today:todayISO(),litters:currentLitters().map(function(l){ return Object.assign({},l,{name:litName(l)}); }),dogs:dogs,pups:dogs.filter(function(d){ return d.litter_id; }),logs:T['BLD-check_log.csv']||[],types:T['BLD-check_type.csv']||[],rules:T['BLD-breeding_rule.csv']||[],files:T['BLD-files.csv']||[],links:T['BLD-links.csv']||[],maxBytes:cap,esc:esc,dmy:ukDate};
 }
 async function socDriveQuery(query, fields, opt){
  opt=opt||{};

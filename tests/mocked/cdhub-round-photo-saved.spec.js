@@ -4,6 +4,7 @@
 // Invented rooms, readings and files; pretend save script; pretend Google sign-in.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });   // 19 Dec 2026: the photo outbox asks ?status
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -37,6 +38,8 @@ async function open(page, guard, link) {
   await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; go('round', false); }, [RULE]);
   await page.locator('#rdate').fill(DAY);
   await page.locator('#rdate').dispatchEvent('change');
+  await unfold(page.locator('.tmin[data-slot="am"]').first());
+  await expect(page.locator('.tmin[data-slot="am"]').first()).toBeVisible();
   return { sent, area };
 }
 async function addPhoto(page, area, slot) {

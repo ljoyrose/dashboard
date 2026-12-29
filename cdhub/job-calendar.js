@@ -16,6 +16,7 @@
     return { one: o, a: (/^[aeiou]/.test(o) ? 'an ' : 'a ') + o, many: m.toLowerCase(), Many: m }; }
   var Show = (typeof module === 'object' && module.exports) ? require('./staff/lib/show-note.js') : ((typeof self !== 'undefined' && self.BLDShowNote) || { human: function (s) { return String(s || ''); } });
   var Groups = (typeof module === 'object' && module.exports) ? require('./due-groups.js') : ((typeof self !== 'undefined' && self.BLDDueGroups) || null);
+  var Occ = (typeof module === 'object' && module.exports) ? require('./staff/lib/occupancy.js') : ((typeof self !== 'undefined' && self.BLDOccupancy) || null);
   var Plain = (typeof module === 'object' && module.exports) ? require('./staff/lib/plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
 
   /* the stop-gap until the owner has calendar rows (17 Nov 2026: health checks, bowls washed, site cleaned).
@@ -75,7 +76,36 @@
   function isDaily(v, key) {
     var t = newestOf(v, key); if (!t) return false;
     if (Due.everyDays(t.every_days) === 1 || Due.isRound(t.type_key)) return true;
+    var s = settingOf(v, key);
+    if (s && Due.everyDays(s.every_days) === 1) return true;   // a check setting row made it daily (more often is allowed)
     return parseInt(Due.ruleValue(v.rules || [], 'job.times_per_day.' + key, v.today), 10) > 1;
+  }
+  /** The check_setting row in force today for a job (the latest from_date started, to_date not passed), or null. */
+  function settingOf(v, key) {
+    var best = null;
+    (v.settings || []).forEach(function (r) {
+      if (String(r.type_key || '') !== key || !r.from_date || r.from_date > v.today || (r.to_date && r.to_date < v.today)) return;
+      if (!best || String(r.from_date) >= String(best.from_date)) best = r;
+    });
+    return best;
+  }
+  /** Every daily job in force today, the compliance.calendar order first, then the rest by label. Jobs of The round,
+      item jobs and jobs that only happen when something happens are never here. */
+  function dailyKeys(v) {
+    var first = chosen(v).filter(function (k) { return isDaily(v, k); }), seen = {}, rest = [];
+    first.forEach(function (k) { seen[k] = 1; });
+    (Due.jobsInForce ? Due.jobsInForce(v.types || [], v.today) : []).forEach(function (t) {
+      var k = String(t.type_key || '');
+      if (!k || seen[k] || k.indexOf('round.') === 0 || t.target === 'item' || t.target === 'optional') return;
+      seen[k] = 1;
+      if (isDaily(v, k)) rest.push(t);
+    });
+    rest.sort(function (a, b) { return String(a.label || a.type_key).localeCompare(String(b.label || b.type_key)); });
+    return first.concat(rest.map(function (t) { return t.type_key; }));
+  }
+  /** job.all_done.<type_key> (dated): off leaves the job out of All done today; no row = on. */
+  function allDoneOn(v, key) {
+    return String(Due.ruleValue(v.rules || [], 'job.all_done.' + key, v.today) || '').trim().toLowerCase() !== 'off';
   }
   var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   /* day and short month, with the year when it is not this year */
@@ -102,21 +132,21 @@
   /* Doses count for the jobs kept in BLD-dispense (3 Dec 2026: a wormer given on the dog card ticks the parasites job): each live
      dose (Due.ownRows: not replaced, removed, not given or a copy of a job record) is one record of that job for its dog, on the
      day given. v.records.dispense (or v.dispense) holds the rows; none = the job records only, as before. Cached per rows. */
-  var OWN = { src: null, n: -1, types: null, logs: null, ln: -1, out: null };
+  var OWN = { src: null, n: -1, types: null, logs: null, ln: -1, links: null, kn: -1, out: null };
   function withDoses(v) {
-    var logs = v.logs || [], disp = (v.records && v.records.dispense) || v.dispense || [];
+    var logs = v.logs || [], disp = (v.records && v.records.dispense) || v.dispense || [], links = (v.records && v.records.links) || v.links || [];
     if (!disp.length || !Due.ownRows) return logs;
-    if (OWN.src === disp && OWN.n === disp.length && OWN.types === v.types && OWN.logs === logs && OWN.ln === logs.length) return OWN.out;
+    if (OWN.src === disp && OWN.n === disp.length && OWN.types === v.types && OWN.logs === logs && OWN.ln === logs.length && OWN.links === links && OWN.kn === links.length) return OWN.out;
     var extra = [], seen = {};
     (v.types || []).forEach(function (t) {
       var table = t && Due.ownKey(t); if ((table !== 'dispense' && table !== 'parasites') || seen[t.type_key]) return; seen[t.type_key] = 1;
-      Due.ownRows({ dispense: disp }, table).forEach(function (r) {
+      Due.ownRows({ dispense: disp, links: links }, table).forEach(function (r) {
         var d = String(r.given_on || '').slice(0, 10); if (!r.subject_id || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
         extra.push({ id: 'dose:' + (r.id || ''), check_type_id: t.id, subject_id: r.subject_id, outcome: 'ok', happened_at: d + 'T12:00:00Z',
           taken_by: r.given_by || '', note: [r.product, r.dose_volume].filter(Boolean).join(' '), how_recorded: 'dose' });
       });
     });
-    OWN = { src: disp, n: disp.length, types: v.types, logs: logs, ln: logs.length, out: extra.length ? logs.concat(extra) : logs };
+    OWN = { src: disp, n: disp.length, types: v.types, logs: logs, ln: logs.length, links: links, kn: links.length, out: extra.length ? logs.concat(extra) : logs };
     return OWN.out;
   }
   function days(v, key) {
@@ -127,15 +157,37 @@
     logs.forEach(function (l) {
       if (!ids[l.check_type_id] || replaced[l.id] || SKIP[l.outcome] || String(l.how_recorded || '') === 'owner_note') return;
       var d = Due.londonDate(l.happened_at || l.taken_at); if (!d) return;
-      var x = out[d] = out[d] || { dogs: {}, dogN: {}, n: 0, lines: [] };
-      var skip = {};
-      function hit(id) { id = String(id || '').trim(); if (!id || skip[id]) return; x.dogs[id] = 1; x.dogN[id] = (x.dogN[id] || 0) + 1; }
+      var x = out[d] = out[d] || { dogs: {}, dogN: {}, n: 0, lines: [], parts: {}, dogParts: {} };
+      var skip = {}, part = partOf(l);
+      function hit(id) { id = String(id || '').trim(); if (!id || skip[id]) return; x.dogs[id] = 1; x.dogN[id] = (x.dogN[id] || 0) + 1; if (part) (x.dogParts[id] = x.dogParts[id] || {})[part] = 1; }
       String(l.exceptions || '').split('|').forEach(function (p) { var id = String(p.split(':')[0] || '').trim(); if (id) skip[id] = 1; });
       String(l.covered_ids || '').split('|').forEach(hit);
       if (l.subject_id) hit(l.subject_id);
+      if (part) x.parts[part] = 1;
       x.n++; x.lines.push({ id: l.id || '', by: Plain.plain(l.taken_by || ''), at: l.happened_at || l.taken_at || '', note: Show.human(l.note) });
     });
     return out;
+  }
+
+  /** The part of the day a row is for (time_given part:<code>), or ''. */
+  function partOf(l) { var m = /^part:([a-z0-9_]{1,40})$/i.exec(String((l && l.time_given) || '').trim()); return m ? m[1].toLowerCase() : ''; }
+  /** The n part codes of a job done n times a day: the parts of the day (job.day_part.<code>.at, in .sort order) when
+      there are n or more, else 1..n. */
+  function partCodes(v, key, iso, n) {
+    var codes = {}, rules = v.rules || [];
+    rules.forEach(function (r) { var m = /^job\.day_part\.([a-z0-9_]{1,40})\.at$/i.exec(String(r.rule_key || '')); if (m) codes[m[1].toLowerCase()] = 1; });
+    var val = function (k) { return String(Due.ruleValue(rules, k + '.' + key, iso) || Due.ruleValue(rules, k, iso) || '').trim(); };
+    var named = Object.keys(codes).filter(function (c) { return /^\d{1,2}:\d{2}$/.test(val('job.day_part.' + c + '.at')); }).map(function (c) {
+      return { c: c, sort: parseFloat(val('job.day_part.' + c + '.sort')) };
+    }).sort(function (a, b) { return ((isNaN(a.sort) ? 1e9 : a.sort) - (isNaN(b.sort) ? 1e9 : b.sort)) || a.c.localeCompare(b.c); }).map(function (x) { return x.c; });
+    if (named.length >= n) return named.slice(0, n);
+    var out = []; for (var i = 1; i <= n; i++) out.push(String(i));
+    return out;
+  }
+  /** The parts still to do: n minus the rows already there, skipping the parts already given. */
+  function partsLeft(codes, have, done) {
+    var left = codes.length - done; if (left <= 0) return [];
+    return codes.filter(function (c) { return !have[c]; }).slice(0, left);
   }
 
   /** The day the daily run starts. A gap of more than 60 days means the earlier entries did not start it
@@ -197,6 +249,17 @@
     return list;
   }
 
+  /** The rooms a job is limited to: its only_in_areas, else the isolation rooms for an iso_ / isolation_ job (as Due inRooms). */
+  function roomsOf(v, t) {
+    var only = String(t.only_in_areas || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!only.length && /^iso(lation)?_/.test(String(t.type_key || ''))) only = (v.areas || []).filter(function (a) { return /^\s*isolation\b/i.test(String(a.use || '')); }).map(function (a) { return a.id; });
+    return only;
+  }
+  /** True when every one of those rooms is marked empty on that day (room.empty, BLDOccupancy.emptyOn; a subject there wins). */
+  function allEmpty(v, rooms, iso) {
+    if (!rooms.length || !Occ || !Occ.emptyOn || !v.req) return false;
+    return rooms.every(function (id) { return Occ.emptyOn(id, iso, v.req, v.occupancy || null, v.rules || []); });
+  }
   /** One month for one job: {key, label, ym, first, need, cells:[{iso, day, state, got, need}]}. State: done, part,
       missed, due (today, not yet), future, before (before this job's daily run: not tracked here), blank (padding). */
   function month(v, key, ym) {
@@ -204,6 +267,7 @@
     var daily = isDaily(v, key);
     var perDog = Due.perDogSite(t), need = perDog ? dogsOn(v, t, v.today).length : 1;
     var d = days(v, key), first = trackedFrom(d);
+    var rooms = roomsOf(v, t);
     var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10);
     var len = new Date(Date.UTC(y, m, 0)).getUTCDate(), lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
     var cells = [];
@@ -214,12 +278,13 @@
       mine.forEach(function (s) { allow[s.id] = 1; });
       if (x) {
         if (!perDog) got = x.n;
-        else Object.keys(x.dogs).forEach(function (id) { if (allow[id]) got++; });
+        else Object.keys(x.dogs).forEach(function (id) { if (allow[id] && x.dogN[id] >= times) got++; });
       }
-      var full = perDog ? (want > 0 && got >= want) : got >= 1;
+      var full = want > 0 && got >= want;   // a job done n times a day is done at n rows (per dog: n rows each)
       var noneHere = perDog && v.occupancy && want === 0;
       var state = iso > v.today ? 'future' : noneHere ? ((!first || iso < first) ? 'before' : 'done') : full ? 'done' : (got || (perDog && times > 1 && x && x.n)) ? 'part' : iso === v.today ? 'due' : (!first || iso < first) ? 'before' : 'missed';
       if (!daily && (state === 'due' || state === 'missed')) state = 'off';   // not daily: a day with no record is not a miss
+      if ((state === 'due' || state === 'missed') && allEmpty(v, rooms, iso)) state = 'off';   // its only rooms were marked empty that day
       cells.push({ iso: iso, day: dd, state: state, got: got, need: perDog ? want : (times > 1 ? times : 0), lines: x ? x.lines : [] });
     }
     return { key: key, label: t.label || key, ym: ym, first: first, perDog: perDog, daily: daily, vetCal: showsVet(t), need: need, typeId: t.id, cells: cells };
@@ -272,7 +337,7 @@
       + (order.length ? '<ul>' + order.map(function (k) { var t = by[k].filter(Boolean).sort();
           return '<li>' + e(k) + (t.length ? ' · ' + e(t[0] + (t.length > 1 && t[t.length - 1] !== t[0] ? '–' + t[t.length - 1] : '')) : '') + (by[k].length > 1 ? ' · ' + by[k].length + ' records' : '') + '</li>'; }).join('') + '</ul>'
         : '<p class="mut">Nothing recorded.</p>')
-      + (vet.length ? '<p data-jcal-vet><b>Vet</b></p><ul>' + vet.map(function (r) { return '<li>' + (r.id ? '<a href="#/dogs/' + e(r.id) + '" data-jcal-dog="' + e(r.id) + '">' + e(r.dog) + '</a>' : e(r.dog)) + (r.time ? ' · ' + e(r.time) : '') + (r.kind && r.kind !== 'appointment' ? ' · ' + e(r.kind) : '') + (r.reason ? ' · ' + e(r.reason) : '') + '</li>'; }).join('') + '</ul>' : '')
+      + (vet.length ? '<p data-jcal-vet><b>Vet</b></p><ul>' + vet.map(function (r) { return '<li>' + (r.id ? '<a href="#/dogs/' + e(r.id) + '" data-jcal-dog="' + e(r.id) + '">' + e(r.dog) + '</a>' : e(r.dog)) + (r.time ? ' · ' + e(r.time) : '') + (r.kind && r.kind !== 'appointment' ? ' · ' + e(r.kind) : '') + (Show.human(r.reason) ? ' · ' + e(Show.human(r.reason)) : '') + '</li>'; }).join('') + '</ul>' : '')
       + (notes.length ? '<p class="mut">' + notes.filter(function (n, i, a) { return a.indexOf(n) === i; }).map(e).join('<br>') + '</p>' : '')
       + (pics.length ? '<div class="jcal-pics">' + pics.map(function (f) {
           return '<a href="' + e(f.url) + '" target="_blank" rel="noopener noreferrer" data-jcal-photo title="' + e((typeof BLDFileName !== 'undefined' ? BLDFileName.shown(f.name) : f.name)) + '">'
@@ -318,7 +383,8 @@
       + (keys.some(function (k) { return showsVet(typeOf(v, k)); }) && (v.vetVisits || []).length ? ' <b class="jvet jkey">' + VET + '</b> vet visit' : '') + '</p>';
     if (!keys.length) return h + '<p class="mut">No calendars chosen. <a href="#/admin">Choose them in Settings</a>.</p></section>';
     var all = canSave ? allDoneToday(v) : null;
-    if (all && all.jobs.length) h += '<div class="jcal-all" data-jcal-all-box><button class="btn" type="button" data-jcal-all>' + TICK + '<span>All done today (' + all.jobs.length + ')</span></button>'
+    if (all && (all.jobs.length || all.skipped.length)) h += '<div class="jcal-all" data-jcal-all-box>' + (all.jobs.length ? '<button class="btn" type="button" data-jcal-all>' + TICK + '<span>All done today (' + all.jobs.length + ')</span></button>' : '')
+      + (all.skipped.length ? '<p class="mut" data-jcal-needs-input>' + e('Needs input: ' + all.skipped.join(', ') + '.') + '</p>' : '')
       + '<p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>';
     h += '<div class="jcal-grid">' + keys.map(function (k) {
       var c = month(v, k, ym); if (!c) return '';
@@ -326,7 +392,7 @@
       var doneToday = today && today.state === 'done';
       return '<div class="jcal" data-jcal="' + e(k) + '"><div class="jcal-t"><b>' + e(c.label) + '</b>'
         + (today ? (doneToday ? '<span class="jcal-ok">' + TICK + ' Done today</span>'
-          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (today.state === 'part' ? 'Mark all done' : 'Done today') + '</button>' : '') : '')
+          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + doneWord(c, today) + '</button>' : '') : '')
         + '</div>' + (c.daily ? '' : (function (a) { return a ? '<p class="mut jcal-due" data-jcal-due="' + e(k) + '">' + e(a.text) + '</p>' : ''; }(apart(v, k))))
         + (today && !doneToday && canSave && v.evPick ? v.evPick(k) : '') + '<div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('')
         + c.cells.map(function (x) {
@@ -345,20 +411,29 @@
     }).join('') + '</div>';
     return h + '</section>';
   }
+  /** The word on a job's Done button for today: a one-line job done n times a day (n > 1) names the part it records,
+      "Done (1 of 2)", "Done (2 of 2)"; a per-dog job part done says Mark all done; otherwise Done today. */
+  function doneWord(c, today) {
+    if (today && !c.perDog && today.need > 1 && today.state !== 'done') return 'Done (' + Math.min((today.got || 0) + 1, today.need) + ' of ' + today.need + ')';
+    return today && today.state === 'part' ? 'Mark all done' : 'Done today';
+  }
   /** The Round's "Jobs today" card: today's chosen jobs not yet done, each with its Done today; one All done today with the
       same box, buttons and message as Daily records, so the page's one save path handles both. A job that needs a note, an
       amount or a photo links to Daily records instead. No calendars chosen: nothing. */
   function todayHtml(v, canSave) {
-    var e = v.esc, keys = chosen(v); if (!keys.length) return '';
+    var e = v.esc, daily = dailyKeys(v), keys = chosen(v).concat(daily.filter(function (k) { return chosen(v).indexOf(k) < 0; })); if (!keys.length) return '';
     var jobs = [], info = {}, any = false;
     keys.forEach(function (k) {
       var c = month(v, k, v.today.slice(0, 7)); if (!c) return;
       var today = c.cells.filter(function (x) { return x.iso === v.today; })[0]; if (!today) return;
+      var t0 = typeOf(v, k), each = !!t0 && t0.target !== 'none' && c.daily;   // a room or litter job: one row each, still to do while any is left
+      var left = each && !needsInput(t0, v) ? jobItems(v, k, daily).length : 0;
+      if (each && !needsInput(t0, v) && !left && !(today.state === 'due' || today.state === 'part') && !todayRows(v, k).length) return;   // no room or litter for it today
       any = true;
       var a = c.daily ? null : apart(v, k);
       if (!c.daily && !a) return;
-      var status = c.daily ? (today.state === 'due' || today.state === 'part' ? 'today' : 'ok') : a.status;
-      info[k] = { c: c, part: today.state === 'part', text: a ? a.text : '' };
+      var status = c.daily ? (each && !needsInput(t0, v) ? (left ? 'today' : 'ok') : (today.state === 'due' || today.state === 'part' ? 'today' : 'ok')) : a.status;
+      info[k] = { c: c, today: today, part: each ? left > 0 && todayRows(v, k).length > 0 : today.state === 'part', text: a ? a.text : '', each: each };
       jobs.push({ type_key: k, label: c.label, every_days: c.daily ? 1 : a.asNeeded ? null : a.every, status: status,
         next_due: a ? a.next : '', last_done: a ? a.last : '', days_late: a ? a.daysLate || 0 : 0, never: status === 'never' });
     });
@@ -369,8 +444,9 @@
       var k = x.key, c = info[k].c, t = typeOf(v, k), daily = c.daily, text = daily ? '' : (x.text || info[k].text);
       return '<li class="jt-row" data-jcal-row="' + e(k) + '"' + (daily ? '' : ' data-jcal-apart') + '><span>' + e(c.label)
         + (text ? ' <span class="mut" data-jcal-due="' + e(k) + '">' + e(text) + '</span>' : '') + '</span>'
-        + (t && needsInput(t) ? '<a class="cb" href="#/compliance/jobCals">Tick each one</a>'
-          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (info[k].part ? 'Mark all done' : 'Done today') + '</button>' : '') + '</li>';
+        + (t && needsInput(t, v) ? '<a class="cb" href="#/compliance/jobCals">Tick each one</a>'
+          : canSave && info[k].each ? '<span data-jcal-all-box data-jcal-only="' + e(k) + '"><button class="btn" type="button" data-jcal-all>' + (info[k].each ? (info[k].part ? 'Mark all done' : 'Done today') : doneWord(c, info[k].today)) + '</button><span class="mut" data-jcal-all-msg role="status" aria-live="polite"></span></span>'
+          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (info[k].each ? (info[k].part ? 'Mark all done' : 'Done today') : doneWord(c, info[k].today)) + '</button>' : '') + '</li>';
     }
     var rows = g.today.filter(function (x) { return x.daily; }).map(row), other = g.today.filter(function (x) { return !x.daily; }).map(row);
     var more = g.week.length || g.needed.length || g.whenNeeded.length;
@@ -379,13 +455,23 @@
       + (g.needed.length ? '<h4 data-jcal-head="needed">Needed now</h4><ul class="jt-list" data-jcal-needed>' + g.needed.map(row).join('') + '</ul>' : '')
       + (g.whenNeeded.length ? '<details class="jt-when" data-jcal-when><summary>When needed (' + g.whenNeeded.length + ')</summary><ul class="jt-list">' + g.whenNeeded.map(row).join('') + '</ul></details>' : '');
     var all = canSave ? allDoneToday(v) : null;
-    var h = '<section class="card" id="roundJobs" data-jobs-today><h3>Jobs today</h3>';
+    var n = rows.length + other.length, h = '<section class="card" id="roundJobs" data-jobs-today><h3>Jobs today' + (n ? ' \u00b7 <span data-jobs-n>' + n + ' to do</span>' : '') + '</h3>';
     var head = more && (rows.length || other.length) ? '<h4 data-jcal-head="today">Today</h4>' : '';
     if (!rows.length) return h + '<p class="jcal-ok" data-jobs-all-done>' + TICK + ' All jobs done today</p>'
       + (canSave ? '<div data-jcal-all-box><p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>' : '') + (other.length ? head : '') + rest + '</section>';
     if (canSave) h += '<div class="jcal-all" data-jcal-all-box>' + (all && all.jobs.length ? '<button class="btn" type="button" data-jcal-all>' + TICK + '<span>All done today (' + all.jobs.length + ')</span></button>' : '')
+      + (all && all.skipped.length ? '<p class="mut" data-jcal-needs-input>' + e('Needs input: ' + all.skipped.join(', ') + '.') + '</p>' : '')
       + '<p class="mut" data-jcal-all-msg role="status" aria-live="polite"></p></div>';
     return h + head + '<ul class="jt-list">' + rows.join('') + '</ul>' + rest + '</section>';
+  }
+  function roomLeft(v) {
+    var daily = dailyKeys(v), mine = chosen(v), keys = mine.concat(daily.filter(function (k) { return mine.indexOf(k) < 0; })), out = {};
+    keys.forEach(function (k) {
+      var t = typeOf(v, k); if (!t || (t.target !== 'area' && t.target !== 'either') || needsInput(t, v)) return;
+      var c = month(v, k, v.today.slice(0, 7)); if (!c || !c.daily) return;
+      jobItems(v, k, daily).forEach(function (x) { var a = x.fields && x.fields.area_id; if (a) out[a] = (out[a] || 0) + 1; });
+    });
+    return out;
   }
   function shift(ym, n) { var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + (m < 9 ? '0' : '') + (m + 1); }
 
@@ -394,33 +480,116 @@
     var t = typeOf(v, key); if (!t) return null;
     // happened_at is the real time (8 Dec 2026, live: these rows were saved with a blank happened_at)
     var f = { check_type_id: t.id, outcome: String(t.asks_outcome).toLowerCase() === 'false' ? 'recorded' : 'ok', how_recorded: 'site_tap', happened_at: v.nowIso || new Date().toISOString() };
-    if (Due.perDogSite(t)) f.dog_ids = dogsOn(v, t, v.today).map(function (d) { return d.id; }).join('|');
+    var times = Due.timesPerDay(v.rules || [], key, v.today, dayScope(v, t, v.today)), x = days(v, key)[v.today] || { n: 0, parts: {}, dogN: {}, dogParts: {} };
+    if (Due.perDogSite(t)) {
+      var dogs = dogsOn(v, t, v.today);
+      if (times > 1) {   // the next part some dog still needs, for the dogs that need it
+        var codes = partCodes(v, key, v.today, times), next = '';
+        codes.some(function (c) { next = dogs.some(function (d) { return (x.dogN[d.id] || 0) < times && !((x.dogParts[d.id] || {})[c]); }) ? c : ''; return !!next; });
+        if (next) { f.time_given = 'part:' + next; dogs = dogs.filter(function (d) { return (x.dogN[d.id] || 0) < times && !((x.dogParts[d.id] || {})[next]); }); }
+      }
+      f.dog_ids = dogs.map(function (d) { return d.id; }).join('|');
+    } else if (times > 1) {
+      var left = partsLeft(partCodes(v, key, v.today, times), x.parts, x.n);
+      if (left.length) f.time_given = 'part:' + left[0];
+    }
     return f;
   }
 
-  /** "All done today": every chosen daily job (isDaily) not yet done today, as save items for ONE list save: a whole-site job is one add_site (as its Done today button sends);
-      a per-dog job is one plain add per dog not yet done today. A job that asks for a note, an item or an amount is left
+  /** "All done today": every daily job in force (dailyKeys) not yet done today, as save items for ONE list save (jobItems): a whole-site job is one add_site (as its Done today button sends);
+      a per-dog job is one plain add per dog not yet done today; a room job one per room in use; a litter job one per litter. A job done n times a day (job.times_per_day) sends one row for each
+      part still to do, each with its own time_given part:<code>, so the parts are never repeats of each other. A job that asks for a note, an item or an amount is left
       out (it keeps its own Done today) and named in skipped. Returns {jobs:[keys], items:[{key, action, fields}], skipped:[labels]}. */
-  function needsInput(t) {
+  function needsInput(t, v) {
     var yes = function (x) { return /^(true|yes|1)$/i.test(String(x == null ? '' : x).trim()); };
-    return yes(t.note_required) || yes(t.asks_item) || yes(t.asks_amount) || /^required$/i.test(String(t.evidence == null ? '' : t.evidence).trim());   // a photo needed: its own Done
+    if (yes(t.note_required) || yes(t.asks_item) || yes(t.asks_amount) || /^required$/i.test(String(t.evidence == null ? '' : t.evidence).trim())) return true;   // a photo needed: its own Done
+    if (/(^|_)(temp|temps|temperature|reading|readings)(_|$)/i.test(String(t.type_key || ''))) return true;   // a temperature or reading is typed in
+    return ((v && v.fields) || []).some(function (f) {   // a required question of its own (check_field)
+      return String(f.type_key || '') === String(t.type_key || '') && yes(f.required) && !/^(false|no|0)$/i.test(String(f.active == null ? '' : f.active).trim())
+        && (!f.effective_from || f.effective_from <= v.today);
+    });
   }
-  function allDoneToday(v) {
-    var out = { jobs: [], items: [], skipped: [] };
-    chosen(v).forEach(function (k) {
-      if (!isDaily(v, k)) return;   // weekly, monthly or as needed: its own Done today, never All done
-      var c = month(v, k, v.today.slice(0, 7)); if (!c) return;
-      var today = c.cells.filter(function (x) { return x.iso === v.today; })[0];
-      if (!today || (today.state !== 'due' && today.state !== 'part')) return;   // done, or no dogs here today
-      var t = typeOf(v, k); if (!t) return;
-      if (needsInput(t)) { out.skipped.push(c.label); return; }
-      var f = doneFields(v, k); if (!f) return;
+  function listOf(x) { return String(x || '').split('|').map(function (y) { return y.trim(); }).filter(Boolean); }
+  function notRoom(x) { return /^(fields?|corridors?)$/.test(String(x || '').toLowerCase().replace(/[\s_-]+/g, '')); }
+  /** The rooms a room job is done in today: in use (not retired), taking dogs, not marked empty (room.empty), in its own rooms. */
+  function roomsToday(v, t) {
+    var only = roomsOf(v, t), never = listOf(t.not_in_areas), iso = /^iso(lation)?_/.test(String(t.type_key || ''));
+    return (v.areas || []).filter(function (a) {
+      if (!a || !a.id || a.retired || a.noDogs || a.empty) return false;
+      if ((only.length || iso) && only.indexOf(a.id) < 0) return false;
+      if (!only.length && [a.kind, a.use, a.grouping].some(notRoom)) return false;   // a field or corridor only when the job lists it
+      return never.indexOf(a.id) < 0;
+    });
+  }
+  /** Today's rows of one job (its family), corrected rows and notes left out. */
+  function todayRows(v, key) {
+    var ids = {}, replaced = {}, group = familyFor(v, key);
+    (group.length ? group : (v.types || []).filter(function (r) { return r.type_key === key; })).forEach(function (r) { ids[r.id] = 1; });
+    (v.logs || []).forEach(function (l) { if (l.corrects_id) replaced[l.corrects_id] = 1; });
+    return (v.logs || []).filter(function (l) {
+      return ids[l.check_type_id] && !replaced[l.id] && !SKIP[l.outcome] && String(l.how_recorded || '') !== 'owner_note' && Due.londonDate(l.happened_at || l.taken_at) === v.today;
+    });
+  }
+  /** The parts left for one target (rows matching every key of `match`). */
+  function leftFor(rows, match, codes, times) {
+    var mine = rows.filter(function (l) { return Object.keys(match).every(function (k) { return String(l[k] || '') === String(match[k] || ''); }); }), have = {};
+    mine.forEach(function (l) { var p = partOf(l); if (p) have[p] = 1; });
+    return times > 1 ? partsLeft(codes, have, mine.length) : (mine.length ? [] : ['']);
+  }
+  /** A per-dog room job that a whole-site job in today's list covers (its includes): that job records it. */
+  function coveredBy(v, key, keys) {
+    return keys.some(function (k) { var t = typeOf(v, k); return k !== key && t && t.target === 'none' && listOf(t.includes).indexOf(key) >= 0; });
+  }
+  /** The save items one daily job still needs today: a whole-site job one add_site (per part); a per-dog job one add per dog;
+      a room job one add per room in use; a per-dog room job one add per dog in each room; a litter job one add per litter. */
+  function jobItems(v, k, keys) {
+    var t = typeOf(v, k), f = t && doneFields(v, k); if (!f) return [];
+    var times = Due.timesPerDay(v.rules || [], k, v.today, dayScope(v, t, v.today)), codes = times > 1 ? partCodes(v, k, v.today, times) : [''];
+    var x = days(v, k)[v.today] || { n: 0, dogs: {}, dogN: {}, parts: {}, dogParts: {} }, out = [];
+    var base = function (part, extra) { var o = { check_type_id: f.check_type_id, outcome: f.outcome, how_recorded: f.how_recorded, happened_at: f.happened_at }; if (part) o.time_given = 'part:' + part; return Object.assign(o, extra); };
+    if (t.target === 'none') {
       if (Due.perDogSite(t)) {
-        var got = (days(v, k)[v.today] || { dogs: {} }).dogs;
-        var left = dogsOn(v, t, v.today).filter(function (d) { return !got[d.id]; });
-        if (!left.length) return;
-        left.forEach(function (d) { out.items.push({ key: k, action: 'add', fields: { check_type_id: f.check_type_id, outcome: f.outcome, how_recorded: f.how_recorded, happened_at: f.happened_at, subject_id: d.id } }); });
-      } else out.items.push({ key: k, action: 'add_site', fields: f });
+        dogsOn(v, t, v.today).forEach(function (d) {
+          var left = times > 1 ? partsLeft(codes, x.dogParts[d.id] || {}, x.dogN[d.id] || 0) : (x.dogs[d.id] ? [] : ['']);
+          left.forEach(function (p) { out.push({ key: k, action: 'add', fields: base(p, { subject_id: d.id }) }); });
+        });
+      } else {
+        (times > 1 ? partsLeft(codes, x.parts, x.n) : (x.n ? [] : [''])).forEach(function (p) {
+          var o = JSON.parse(JSON.stringify(f)); delete o.time_given; if (p) o.time_given = 'part:' + p; out.push({ key: k, action: 'add_site', fields: o });
+        });
+      }
+      return out;
+    }
+    var rows = todayRows(v, k);
+    if (t.target === 'area' || t.target === 'either') {
+      var perDog = Due.perDogRoom && Due.perDogRoom(t);
+      if (perDog && coveredBy(v, k, keys || [])) return [];
+      roomsToday(v, t).forEach(function (a) {
+        if (!perDog) { leftFor(rows, { area_id: a.id }, codes, times).forEach(function (p) { out.push({ key: k, action: 'add', fields: base(p, { area_id: a.id }) }); }); return; }
+        dogsOn(v, t, v.today).filter(function (d) { return String(d.area_id || '') === a.id; }).forEach(function (d) {
+          leftFor(rows, { area_id: a.id, subject_id: d.id }, codes, times).forEach(function (p) { out.push({ key: k, action: 'add', fields: base(p, { area_id: a.id, subject_id: d.id }) }); });
+        });
+      });
+      return out;
+    }
+    if (t.target === 'litter') {
+      (v.litters || []).forEach(function (l) {
+        if (!l || !l.id) return;
+        leftFor(rows, { litter_id: l.id }, codes, times).forEach(function (p) { out.push({ key: k, action: 'add', fields: base(p, { litter_id: l.id }) }); });
+      });
+    }
+    return out;
+  }
+  function allDoneToday(v, only) {
+    var out = { jobs: [], items: [], skipped: [] }, keys = dailyKeys(v);
+    keys.forEach(function (k) {
+      if (only && k !== only) return;
+      var t = typeOf(v, k); if (!t) return;
+      if (needsInput(t, v)) { out.skipped.push(t.label || k); return; }
+      if (!only && !allDoneOn(v, k)) return;   // the job's own All done setting is off: its own Done only
+      var items = jobItems(v, k, keys);
+      if (!items.length) return;
+      Array.prototype.push.apply(out.items, items);
       out.jobs.push(k);
     });
     return out;
@@ -482,7 +651,7 @@
 
   /** Checks every row: [{line, iso, key, label, outcome, note, ok, why}]. Nothing is saved here. */
   function parseImport(v, text) {
-    var types = siteTypes(v), byName = {}, doneMemo = {};
+    var types = siteTypes(v), byName = {}, doneMemo = {}, dayMemo = {};
     // a day already fully done (every dog, or the one line) is skipped; a part-done day can still be imported.
     // One month calendar per job and month, not one per row (29 Nov 2026: a file of several months rebuilt it every row)
     var fullyDone = function (key, iso) {
@@ -492,6 +661,7 @@
     };
     Object.keys(types).forEach(function (k) { byName[k.toLowerCase()] = k; byName[String(types[k].label || '').toLowerCase()] = k; });
     var rows = csvRows(text), out = [], seen = {};
+    var timesOn = function (key, iso) { var t = types[key]; return t && !Due.perDogSite(t) ? Due.timesPerDay(v.rules || [], key, iso, dayScope(v, t, iso)) : 1; };
     // The heading row (date, job, ...) may sit under a title line: Numbers puts the table name above it ("daily-records",
     // "Csv"; the owner 22 Nov 2026). Everything above the heading row is left out; no heading row = every row is data.
     for (var h = 0; h < Math.min(rows.length, 5); h++) {
@@ -505,6 +675,14 @@
       else if (iso > v.today) x.why = 'a future date';
       else if (!key) x.why = 'job not found: use its name as on the calendar';
       else if (!oc) x.why = 'outcome not understood (done, concern or not done)';
+      else if (timesOn(key, iso) > 1) {
+        /* a whole-site job done n times a day: up to n rows a day, each the next part still to do (time_given part:<code>) */
+        var n = timesOn(key, iso), d = (dayMemo[key] = dayMemo[key] || days(v, key))[iso] || { n: 0, parts: {} }, used = seen[key + '|' + iso] || [], have = {};
+        Object.keys(d.parts || {}).concat(used).forEach(function (p) { have[p] = 1; });
+        var codes = partCodes(v, key, iso, n), left = partsLeft(codes, have, (d.n || 0) + used.length);
+        if (!left.length) x.why = used.length ? 'repeated in this file' : 'already recorded';
+        else { x.ok = true; x.part = left[0]; x.partAt = codes.length - 1 - codes.indexOf(left[0]); seen[key + '|' + iso] = used.concat([left[0]]); }
+      }
       else if (seen[key + '|' + iso]) x.why = 'repeated in this file';
       else if (oc === 'ok' && fullyDone(key, iso)) x.why = 'already recorded';
       else { x.ok = true; seen[key + '|' + iso] = 1; }
@@ -523,7 +701,10 @@
   /** What one imported row sends: a whole-site record for that day, marked import; a per-dog job lists its dogs. */
   function importFields(v, x) {
     var t = siteTypes(v)[x.key]; if (!t) return null;
-    var f = { check_type_id: t.id, outcome: x.outcome, how_recorded: 'import', happened_at: noonOrNow(v, x.iso) };
+    var at = noonOrNow(v, x.iso);
+    if (x.part && x.partAt) at = new Date(Date.parse(at) - x.partAt * 60000).toISOString().replace('.000Z', 'Z');   // each part its own time, the last at noon (or now), never later
+    var f = { check_type_id: t.id, outcome: x.outcome, how_recorded: 'import', happened_at: at };
+    if (x.part) f.time_given = 'part:' + x.part;
     if (x.note) f.note = x.note;
     if (x.old) f.confirm_unusual = 'yes';
     if (Due.perDogSite(t)) f.dog_ids = dogsOn(v, t, x.iso).map(function (d) { return d.id; }).join('|');
@@ -573,7 +754,7 @@
      one line per daily job for the dog, and that dog's month calendar on tap. Counted from the rows already loaded, in
      one pass kept until the rows change, so a card with six years of rows costs no extra read and no re-count. */
   var DIDX = { logs: null, n: -1, types: null, out: null };
-  var NOTE_WORD = { not_here: 'not here', concern: 'concern', not_done: 'not done', part_done: 'part done', missed: 'missed' };
+  var NOTE_WORD = { not_here: 'away', concern: 'concern', not_done: 'not done', part_done: 'part done', missed: 'missed' };
   /* A dated note saved from a dog or litter card (dog_note / litter_note, outcome recorded) is a note, not a daily job: it
      has no every_days, so it showed as a daily line "Dog note today not yet" (2 Dec 2026). Kept out of the daily lines. */
   var NOTE_TYPES = { dognote: 1, litternote: 1 };
@@ -744,10 +925,10 @@
       for (var d = 1; d <= len; d++) {
         var iso = ym + '-' + (d < 10 ? '0' : '') + d, st = dogDay(ix, s, key, iso, v.today);
         if (n[st] != null) n[st]++;
-        var word = st === 'done' ? (s.flag[iso] ? 'done, concern' : 'done') : st === 'away' ? 'not here' : st === 'missed' ? 'missed' : st === 'due' ? 'due today' : st === 'future' ? '' : 'no record';
+        var word = st === 'done' ? (s.flag[iso] ? 'done, concern' : 'done') : st === 'away' ? 'away' : st === 'missed' ? 'missed' : st === 'due' ? 'due today' : st === 'future' ? '' : 'no record';
         cells += '<i class="jy ' + (st === 'none' ? 'before' : st) + (st === 'done' && s.flag[iso] ? ' concern' : '') + '" title="' + e((v.dmy ? v.dmy(iso) : iso) + (word ? ': ' + word : '')) + '"></i>';
       }
-      var sum = n.done + ' done' + (n.away ? ', ' + n.away + ' not here' : '') + (n.missed ? ', ' + n.missed + ' missed' : '');
+      var sum = n.done + ' done' + (n.away ? ', ' + n.away + ' away' : '') + (n.missed ? ', ' + n.missed + ' missed' : '');
       rows += '<div class="jyr" data-dday-yr="' + ym + '"><button type="button" class="btn quiet jym" data-dday-month="' + ym + '" aria-label="' + e(MON[m - 1] + ' ' + y + ': ' + sum + '. Open the month') + '">' + SHORT[m - 1] + '</button>'
         + '<span class="jyd" role="img" aria-label="' + e(MON[m - 1] + ' ' + y + ': ' + sum) + '">' + cells + '</span></div>';
     }
@@ -768,7 +949,7 @@
     for (var i = 0; i < lead; i++) cells += '<span class="jd blank"></span>';
     for (var d = 1; d <= len; d++) {
       var iso = ym + '-' + (d < 10 ? '0' : '') + d, st = dogDay(ix, s, key, iso, v.today), lines = s.lines[iso] || [];
-      var word = st === 'done' ? (s.flag[iso] ? 'done, concern' : 'done') : st === 'away' ? 'not here' : st === 'missed' ? 'missed' : st === 'due' ? 'due today' : st === 'none' ? 'no record that day' : '';
+      var word = st === 'done' ? (s.flag[iso] ? 'done, concern' : 'done') : st === 'away' ? 'away' : st === 'missed' ? 'missed' : st === 'due' ? 'due today' : st === 'none' ? 'no record that day' : '';
       var label = (v.dmy ? v.dmy(iso) : iso) + (word ? ': ' + word : '');
       var cls = 'jd ' + (st === 'none' ? 'before' : st) + (st === 'done' && s.flag[iso] ? ' concern' : '') + (iso === v.today ? ' today' : '') + (openIso === iso ? ' open' : '');
       var face = st === 'done' ? TICK : '<i>' + d + '</i>';
@@ -786,9 +967,9 @@
       + '<button class="btn quiet" type="button" data-dday-close aria-label="Close the calendar">✕</button></span></div>'
       + '<div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('') + cells + '</div>'
       + (openIso && openIso.slice(0, 7) === ym ? '<div class="jcal-day" data-dday-detail="' + e(openIso) + '"><b>' + e(v.dmy ? v.dmy(openIso) : openIso) + '</b>'
-        + (day.length ? '<ul>' + day.map(function (x) { return '<li>' + e(x.by || 'Not named') + (hm(x.at) ? ' · ' + e(hm(x.at)) : '') + (x.word ? ' · ' + e(x.word) : '') + (x.note ? ' · ' + e(x.note) : '') + '</li>'; }).join('') + '</ul>' : '<p class="mut">Nothing recorded.</p>') + '</div>' : '')
+        + (day.length ? '<ul>' + day.map(function (x) { return '<li>' + e(x.by || 'Not named') + (hm(x.at) ? ' · ' + e(hm(x.at)) : '') + (x.word ? ' · ' + e(x.word) : '') + (Show.human(x.note) ? ' · ' + e(Show.human(x.note)) : '') + '</li>'; }).join('') + '</ul>' : '<p class="mut">Nothing recorded.</p>') + '</div>' : '')
       + '</div>';
   }
 
-  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, todayHtml: todayHtml, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
+  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, dailyKeys: dailyKeys, jobItems: jobItems, needsInput: needsInput, todayHtml: todayHtml, roomLeft: roomLeft, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
 }));

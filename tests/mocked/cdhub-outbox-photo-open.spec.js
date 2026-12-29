@@ -4,6 +4,7 @@
 // into view, marks it and puts the cursor in its min box. Invented room and thermometer; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -43,6 +44,8 @@ for (const order of [['am', 'pm'], ['pm', 'am']]) {
   test(`two photo boxes opened ${order.join(' then ')}: each names its slot, am is on top, and Choose there keeps the photo under am @regression`, async ({ page, guard }) => {
     const room = await open(page, guard);
     await page.evaluate(() => { T['BLD-breeding_rule.csv'] = [{ id: 'r-1', rule_key: 'job.temps_keep_photo', value: 'yes', effective_from: '2026-01-01' }]; go('round', false); });
+    await page.waitForFunction(() => LOAD.later === 'ok');
+    await unfold(page.locator(`#main .rphoto[data-area="${room.id}"]`));
     for (const s of order) await page.locator(`#main .rphoto[data-area="${room.id}"][data-slot="${s}"]`).first().click();
     const boxes = page.locator(`#main [data-round-read^="${room.id}|"]`);
     await expect(boxes).toHaveCount(2);

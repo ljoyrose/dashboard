@@ -3,6 +3,7 @@
 // approval. Invented rooms and readings; the save script is pretend.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { tabClick } = require('../support/tabs');
+const { unfold } = require('../support/fold-open');
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfyTEST_only_correct/exec';
 
@@ -25,20 +26,21 @@ async function openRound(page, guard, sent, signedIn, correctAnswer = 'queued') 
   await tabClick(page, '#nav button[data-go="round"]');
   const mn = page.locator('.tmin[data-slot="am"]').first();
   const area = await mn.getAttribute('data-area');
-  return { mn, area, mx: page.locator(`.tmax[data-area="${area}"][data-slot="am"]`), msg: page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`) };
+  await unfold(mn);
+  return { mn, area, mx: page.locator(`.tmax[data-area="${area}"][data-slot="am"]`), msg: page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`), am: page.locator(`.tamend[data-area="${area}"][data-slot="am"]`) };
 }
 
 test('owner Correct on a saved reading sends corrects_id and shows it waiting for approval (script before the publish) @regression @live', async ({ page, guard }) => {
   const sent = [];
-  const { mn, mx, msg, area } = await openRound(page, guard, sent, true);
+  const { mn, mx, msg, am, area } = await openRound(page, guard, sent, true);
   await mn.fill('18.0'); await mn.blur();
   await mx.fill('23.0'); await mx.blur();
-  await expect(msg).toContainText('Saved');
+  await expect(msg.locator('[data-saved="good"]')).toBeVisible();
   const saved = sent.find((b) => b.table === 'area_reading' && b.action === 'add');
   expect(saved, 'the reading was saved first').toBeTruthy();
   await mn.fill('19.0'); await mn.blur();
-  await expect(msg).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);   // a signed-in save never says Tell
-  await msg.getByRole('button', { name: 'Amend' }).click();
+  await expect(page.locator('#house-toast .ht-t')).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);
+  await am.getByRole('button', { name: 'Amend' }).click();
   await expect(msg.locator('.tc-min')).toHaveValue('19.0');   // the number typed over the saved one opens ready to send
   await msg.locator('.tc-min').fill('17.5');
   await msg.locator('.tc-why').fill('misread the dial');
@@ -54,12 +56,12 @@ test('owner Correct on a saved reading sends corrects_id and shows it waiting fo
 
 test('owner Correct saved direct shows Corrected and replaces the reading in place (script after the publish) @regression @live', async ({ page, guard }) => {
   const sent = [];
-  const { mn, mx, msg, area } = await openRound(page, guard, sent, true, 'saved');
+  const { mn, mx, msg, am, area } = await openRound(page, guard, sent, true, 'saved');
   await mn.fill('18.0'); await mn.blur();
   await mx.fill('23.0'); await mx.blur();
-  await expect(msg).toContainText('Saved');
+  await expect(msg.locator('[data-saved="good"]')).toBeVisible();
   await mn.fill('19.0'); await mn.blur();
-  await msg.getByRole('button', { name: 'Amend' }).click();
+  await am.getByRole('button', { name: 'Amend' }).click();
   await msg.locator('.tc-min').fill('17.5');
   await msg.locator('.tc-why').fill('misread the dial');
   await msg.getByRole('button', { name: 'Send amendment' }).click();
@@ -78,13 +80,13 @@ test('owner Correct saved direct shows Corrected and replaces the reading in pla
 
 test('without an owner sign-in the saved line has no Correct button @regression', async ({ page, guard }) => {
   const sent = [];
-  const { mn, mx, msg } = await openRound(page, guard, sent, false);
+  const { mn, mx, msg, am } = await openRound(page, guard, sent, false);
   await mn.fill('18.0'); await mn.blur();
   await mx.fill('23.0'); await mx.blur();
-  await expect(msg).toContainText('Saved');
+  await expect(msg.locator('[data-saved="good"]')).toBeVisible();
   await mn.fill('19.0'); await mn.blur();
-  await expect(msg).toContainText('Already saved. Wrong? Tell');
-  await expect(msg.getByRole('button', { name: 'Amend' })).toHaveCount(0);
+  await expect(page.locator('#house-toast .ht-t')).toContainText('Already saved. Wrong? Tell');
+  await expect(am.getByRole('button', { name: 'Amend' })).toHaveCount(0);
 });
 
 test('an approved correction replaces its original in the Round day view @regression', async ({ page, guard }) => {
@@ -116,13 +118,13 @@ test('change buttons say Amend, never Correct (the owner 30 Nov 2026)', async ()
 // a saved amendment says what changed; a refusal from the save script is shown at the button with the Why box marked.
 test('Amend with an empty Why sends a correcting row with corrects_id and says what changed @regression @live', async ({ page, guard }) => {
   const sent = [];
-  const { mn, mx, msg } = await openRound(page, guard, sent, true, 'saved');
+  const { mn, mx, msg, am } = await openRound(page, guard, sent, true, 'saved');
   await mn.fill('16.8'); await mn.blur();
   await mx.fill('19.0'); await mx.blur();
-  await expect(msg).toContainText('Saved');
+  await expect(msg.locator('[data-saved="good"]')).toBeVisible();
   const saved = sent.find((b) => b.table === 'area_reading' && b.action === 'add');
   await mx.focus(); await mx.blur();   // back on the saved line: Amend is offered
-  await msg.getByRole('button', { name: 'Amend' }).click();
+  await am.getByRole('button', { name: 'Amend' }).click();
   await msg.locator('.tc-max').fill('19.3');
   await msg.getByRole('button', { name: 'Send amendment' }).click();   // no Why typed
   await expect(msg.locator('.tc-hist')).toContainText(/Amended: max 19\.0 \u2192 19\.3 at \d{1,2}:\d\d [AP]M/);
@@ -134,12 +136,12 @@ test('Amend with an empty Why sends a correcting row with corrects_id and says w
 
 test('Amend: a quick reason fills Why, and a refusal for the reason is shown at the button with the Why box marked @regression', async ({ page, guard }) => {
   const sent = [];
-  const { mn, mx, msg } = await openRound(page, guard, sent, true, 'refuse');
+  const { mn, mx, msg, am } = await openRound(page, guard, sent, true, 'refuse');
   await mn.fill('16.8'); await mn.blur();
   await mx.fill('19.0'); await mx.blur();
-  await expect(msg).toContainText('Saved');
+  await expect(msg.locator('[data-saved="good"]')).toBeVisible();
   await mx.focus(); await mx.blur();
-  await msg.getByRole('button', { name: 'Amend' }).click();
+  await am.getByRole('button', { name: 'Amend' }).click();
   await msg.locator('.tc-pick').selectOption('Saved before I finished typing');
   await expect(msg.locator('.tc-why')).toHaveValue('Saved before I finished typing');
   await msg.locator('.tc-pick').selectOption('o');   // Other: Why is cleared for typing
@@ -156,13 +158,13 @@ test('Amend: a quick reason fills Why, and a refusal for the reason is shown at 
 
 test('Amend on an older reading stored as whole numbers shows them with 1 decimal place, so changing one side sends @regression', async ({ page, guard }) => {
   const sent = [];
-  const { mn, mx, msg } = await openRound(page, guard, sent, true, 'saved');
+  const { mn, mx, msg, am } = await openRound(page, guard, sent, true, 'saved');
   await mn.fill('16.8'); await mn.blur();
   await mx.fill('19.0'); await mx.blur();
-  await expect(msg).toContainText('Saved');
+  await expect(msg.locator('[data-saved="good"]')).toBeVisible();
   await page.evaluate(() => { Object.values(ROUND).forEach((r) => { Object.keys(r).forEach((k) => { if (/^t_am/.test(k) && r[k] && r[k].at) { r[k].min = '16'; r[k].max = '19'; } }); }); });   // as an older record holds them
   await mx.focus(); await mx.blur();
-  await msg.getByRole('button', { name: 'Amend' }).click();
+  await am.getByRole('button', { name: 'Amend' }).click();
   await expect(msg.locator('.tc-min')).toHaveValue('16.0');
   await expect(msg.locator('.tc-max')).toHaveValue('19.0');
   await msg.locator('.tc-max').fill('19.3');

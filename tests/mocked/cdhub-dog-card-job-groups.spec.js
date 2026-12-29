@@ -8,7 +8,7 @@ const { openCard, day, TODAY, SINK } = require('../support/dog-jobs-world');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const words = (iso) => (+iso.slice(8)) + ' ' + MON[+iso.slice(5, 7) - 1] + (iso.slice(0, 4) !== TODAY.slice(0, 4) ? ' ' + iso.slice(0, 4) : '');
 
-test('grouped is the default: every day groups with a 14-day strip, repeating groups by job group with late and due in the folded line @regression @live', async ({ page, guard }) => {
+test('grouped is the default: every day groups with a 14-day strip; repeating jobs fold to one line, then Late, Due and Done @regression @live', async ({ page, guard }) => {
   const c = await openCard(page, HUBS, guard);
   const j = c.locator('[data-k="daily"]');
   await expect(j.getByRole('button', { name: 'Grouped' })).toHaveAttribute('aria-pressed', 'true');
@@ -18,7 +18,7 @@ test('grouped is the default: every day groups with a 14-day strip, repeating gr
   await expect(daily.locator(':scope > summary')).toContainText('3 jobs');
   await expect(daily.locator(':scope > summary')).toContainText('not yet today: Exercise and play');
   const present = daily.locator('[data-dj-daily="roundpresence"]');
-  await expect(present).toContainText('done today · 28 of 29 days · 1 not here');
+  await expect(present).toContainText('done today · 28 of 29 days · 1 away');
   await expect(present.locator('.dj-d')).toHaveCount(14);
   await expect(present.locator('.dj-d.missed')).toHaveCount(1);
   await expect(present.locator('.dj-d.away')).toHaveCount(1);
@@ -27,31 +27,46 @@ test('grouped is the default: every day groups with a 14-day strip, repeating gr
   await expect(health.locator('.dj-d.con')).toHaveCount(1);
   await expect(health.locator('[data-dj-concern]')).toHaveText('Concern ' + words(day(-1)) + ': sore paw.' + (day(-90).slice(0, 4) === TODAY.slice(0, 4) ? ' 2 this year.' : ''));
   await expect(daily.locator('[data-dj-daily="exerciseall"]')).toContainText('not yet today');
-  const groom = j.locator('details.dj-grp[data-dj-grp="Grooming"]');
-  await expect(groom.locator(':scope > summary')).toContainText('5 jobs');
-  await expect(groom.locator(':scope > summary [data-dj-pill="late"]')).toHaveText('1 late');
-  await expect(groom.locator(':scope > summary [data-dj-pill="due"]')).toHaveText('1 due');
-  await expect(groom).toHaveAttribute('open', '');   // late or due: open by itself
-  await expect(groom.locator('[data-ddue="brush_bath_clip"] [data-ddue-state="late"]')).toHaveText('Late by 12 days');
-  await expect(groom.locator('[data-ddue="ear_strip"] [data-ddue-state="today"]')).toHaveText('Due today');
-  await expect(groom.locator('[data-djob="full_groom"]')).toContainText('next ' + words(day(64)) + ' · covers mini groom');
-  await expect(groom.locator('[data-djob="full_groom"] [data-ddue-done]')).toHaveCount(0);   // up to date: no Done
-  await expect(groom.locator('[data-ddue="full_shave"]')).toContainText('as needed · last ' + words(day(-120)));
-  const health2 = j.locator('details.dj-grp[data-dj-grp="Health"]');
-  await expect(health2.locator('[data-ddue="weight_condition"]').getByRole('button', { name: 'Add kg: Weight and condition' })).toBeVisible();
-  const para = j.locator('details.dj-grp[data-dj-grp="Parasites and medicine"]');
-  await expect(para.locator(':scope > summary [data-dj-pill="ok"]')).toHaveText('up to date');
-  await expect(para).not.toHaveAttribute('open', '');   // nothing late or due: folded
-  const rec = j.locator('details.dj-grp[data-dj-grp="Records and ID"]');
-  await expect(rec).not.toHaveAttribute('open', '');
+  // repeating jobs: one closed line with the count and the worst state; open, Late and Due are open and Done is closed
+  const rep = j.locator('details.dj-rep');
+  await expect(rep).not.toHaveAttribute('open', '');
+  await expect(rep.locator(':scope > summary .dj-gname')).toHaveText('Repeating');
+  await expect(rep.locator(':scope > summary [data-dj-pill="n"]')).toHaveText('10');
+  await expect(rep.locator(':scope > summary [data-dj-pill="late"]')).toHaveText('2 late');   // the worst state only
+  await expect(rep.locator(':scope > summary [data-dj-pill="due"]')).toHaveCount(0);
+  await expect(rep.locator('[data-ddue="brush_bath_clip"]')).toBeHidden();
+  await rep.locator(':scope > summary').click();
+  await expect(rep).toHaveAttribute('open', '');
+  const late = rep.locator('details.dj-rpart[data-dj-grp="repeat-late"]'), due = rep.locator('details.dj-rpart[data-dj-grp="repeat-due"]'), done = rep.locator('details.dj-rpart[data-dj-grp="repeat-done"]');
+  await expect(late).toHaveAttribute('open', '');
+  await expect(due).toHaveAttribute('open', '');
+  await expect(done).not.toHaveAttribute('open', '');
+  await expect(late.locator(':scope > summary')).toContainText('Late');
+  await expect(late.locator(':scope > summary [data-dj-pill="n"]')).toHaveText('2');
+  await expect(due.locator(':scope > summary [data-dj-pill="n"]')).toHaveText('1');
+  await expect(done.locator(':scope > summary [data-dj-pill="n"]')).toHaveText('7');
+  await expect(late.locator('[data-ddue="brush_bath_clip"] [data-ddue-state="late"]')).toHaveText('Late by 12 days');
+  await expect(late.locator('[data-ddue="brush_bath_clip"] [data-dj-glab]')).toHaveText('Grooming');   // its job group as a small label
+  await expect(late.locator('[data-ddue="weight_condition"]').getByRole('button', { name: 'Add kg: Weight and condition' })).toBeVisible();
+  await expect(due.locator('[data-ddue="ear_strip"] [data-ddue-state="today"]')).toHaveText('Due today');
+  await expect(done.locator(':scope > summary')).toContainText('Show done');
+  await expect(done.locator('[data-djob="full_groom"]')).toBeHidden();
+  await done.locator(':scope > summary').click();
+  await expect(done).toHaveAttribute('open', '');
+  await expect(done.locator(':scope > summary')).toContainText('Hide done');
+  await expect(done.locator('[data-djob="full_groom"]')).toContainText('next ' + words(day(64)) + ' · covers mini groom');
+  await expect(done.locator('[data-djob="full_groom"] [data-ddue-done]')).toHaveCount(0);   // up to date: no Done
+  await expect(done.locator('[data-ddue="full_shave"]')).toContainText('as needed · last ' + words(day(-120)));
+  await expect(done.locator('[data-djob="microchip_check"] [data-dj-glab]')).toHaveText('Records and ID');
   await expect(j).not.toContainText('In season');   // an as-needed job with no group, never done for this dog: not listed
   const order = await j.locator('details.dj-grp').evaluateAll((els) => els.map((e) => e.getAttribute('data-dj-grp')));
-  expect(order).toEqual(['Daily checks', 'Grooming', 'Health', 'Parasites and medicine', 'Records and ID']);
+  expect(order).toEqual(['Daily checks', 'repeat', 'repeat-late', 'repeat-due', 'repeat-done']);
 });
 
 test('an as-needed job never says not yet today; medicine has no Done on the card (its own form) @regression @live', async ({ page, guard }) => {
   const c = await openCard(page, HUBS, guard);
-  const para = c.locator('details.dj-grp[data-dj-grp="Parasites and medicine"]');
+  await c.locator('details.dj-rep > summary').click();
+  const para = c.locator('details.dj-rpart[data-dj-grp="repeat-done"]');
   await para.locator(':scope > summary').click();
   await expect(para.locator('[data-ddue="parasites"]')).toContainText('as needed · last ' + words(day(-18)));
   await expect(para.locator('[data-ddue="parasites"]')).not.toContainText('not yet');
@@ -109,8 +124,8 @@ test('Done in a group sends one check_log add; the group stays as the person lef
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'clg-new-' + bodies.length, at: new Date().toISOString() } }) });
   });
   const c = await openCard(page, HUBS, guard);
-  const rec = c.locator('details.dj-grp[data-dj-grp="Records and ID"]');
-  await rec.locator('summary').click();
+  const rec = c.locator('details.dj-rep');
+  await rec.locator(':scope > summary').click();
   await expect(rec).toHaveAttribute('open', '');
   await c.locator('[data-ddue="brush_bath_clip"]').getByRole('button', { name: 'Done: Brush, bath, clip' }).click();
   await expect.poll(() => bodies.length).toBe(1);
@@ -120,13 +135,15 @@ test('Done in a group sends one check_log add; the group stays as the person lef
   // 3 Dec 2026 (the owner): the words show at the job's own row, not far down the card
   await expect(card.locator('[data-djob="brush_bath_clip"] [data-ddue-rmsg]')).toContainText(/Saved \d{1,2}:\d\d [AP]M/);
   await expect(card.locator('[data-ddue-msg]')).toHaveText('');
-  await expect(card.locator('details.dj-grp[data-dj-grp="Records and ID"]')).toHaveAttribute('open', '');
+  await expect(card.locator('details.dj-rep')).toHaveAttribute('open', '');   // as the person left it
+  await expect(card.locator('details.dj-rpart[data-dj-grp="repeat-done"]')).toHaveAttribute('open', '');   // the saved job's words stay in sight
 });
 
 test('the switch, the group lines and Done are 44px taps on a phone, with no sideways scroll', async ({ page, guard }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   const c = await openCard(page, HUBS, guard);
-  for (const b of [c.getByRole('button', { name: 'Grouped' }), c.getByRole('button', { name: 'One by one' }), c.locator('details.dj-grp[data-dj-grp="Grooming"] summary'), c.getByRole('button', { name: 'Done: Brush, bath, clip' }), c.getByRole('button', { name: 'Year view' })]) {
+  await c.locator('details.dj-rep > summary').click();
+  for (const b of [c.getByRole('button', { name: 'Grouped' }), c.getByRole('button', { name: 'One by one' }), c.locator('details.dj-rep > summary'), c.locator('details.dj-rpart[data-dj-grp="repeat-done"] > summary'), c.getByRole('button', { name: 'Done: Brush, bath, clip' }), c.getByRole('button', { name: 'Year view' })]) {
     const r = await b.boundingBox();
     expect(r.height).toBeGreaterThanOrEqual(44);
   }
@@ -142,4 +159,34 @@ test('another screen can add a button under a daily line through window.BLDDogJo
   await expect(c.locator('[data-dj-extra]')).toHaveCount(1);
   const b = await line.getByRole('button', { name: 'Check this dog' }).boundingBox();
   expect(b.height).toBeGreaterThanOrEqual(44);
+});
+
+test('@regression repeating jobs at scale: hundreds of jobs stay one closed line; open, only Late and Due rows are drawn open', async ({ page, guard }) => {
+  // 240 as-needed jobs in one group: none owed, so all of them are Done
+  const many = Array.from({ length: 240 }, (_, i) => 'ct-many-' + i + ',t,many_' + i + ',Pretend job ' + (i + 1) + ',dog,2020-01-01,true,,Pretend group,,,,,');
+  const c = await openCard(page, HUBS, guard, 'sub-g1', { types: many });
+  const rep = c.locator('details.dj-rep');
+  await expect(rep).not.toHaveAttribute('open', '');
+  const n = +(await rep.locator(':scope > summary [data-dj-pill="n"]').textContent());
+  expect(n).toBeGreaterThanOrEqual(240);
+  await rep.locator(':scope > summary').click();
+  const done = rep.locator('details.dj-rpart[data-dj-grp="repeat-done"]');
+  await expect(done).not.toHaveAttribute('open', '');
+  await expect(done.locator(':scope > summary [data-dj-pill="n"]')).toHaveText(String(n - 3));   // all but the 2 late and 1 due
+  await expect(rep.locator('details.dj-rpart[data-dj-grp="repeat-late"]')).toHaveAttribute('open', '');
+  const box = await rep.boundingBox();
+  expect(box.height).toBeLessThan(2000);   // the done jobs are folded away, so the open section stays short
+});
+
+test('@regression print shows every repeating job: the folds open for the print and close again after', async ({ page, guard }) => {
+  const c = await openCard(page, HUBS, guard);
+  const rep = c.locator('details.dj-rep'), done = c.locator('details.dj-rpart[data-dj-grp="repeat-done"]');
+  await expect(rep).not.toHaveAttribute('open', '');
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  await expect(rep).toHaveAttribute('open', '');
+  await expect(done).toHaveAttribute('open', '');
+  await expect(done.locator('[data-djob="full_groom"]')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(rep).not.toHaveAttribute('open', '');
+  await expect(done).not.toHaveAttribute('open', '');
 });

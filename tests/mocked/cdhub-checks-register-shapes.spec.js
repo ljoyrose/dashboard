@@ -79,10 +79,10 @@ test('Compliance checks register: a whole-site paper row by part of day prints a
   await card.locator('#ckrShow').click();
   await expect(card.locator('[data-ckr-lines] li')).toHaveCount(2);
   await expect(card.locator('[data-ckr-line="cl-s#sub-test-dog-2"]')).toContainText('concern');
-  await expect(card.locator('[data-ckr-lines] li').first()).toContainText('early am');
+  await expect(card.locator('[data-ckr-lines] li').first()).toContainText('1st');   // no name row for the part: its place in the day, never the code
   const [dl] = await Promise.all([page.waitForEvent('download'), card.locator('#ckrCsv').click()]);
   const csv = fs.readFileSync(await dl.path(), 'utf8');
-  expect(csv).toContain('2026-02-03,early am (part of day),Feeding,Test Dog One,recorded');
+  expect(csv).toContain('2026-02-03,1st (part of day),Feeding,Test Dog One,recorded');
   expect(csv).toContain('At the time: limping');
   expect(csv).toContain('entered later from paper on 5 Feb 2026');
   // The record's stored 07:00Z placeholder must never print as a time. Only the record's own lines are checked: the

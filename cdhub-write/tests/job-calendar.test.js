@@ -260,17 +260,21 @@ test('a vet day button keeps the day size and drops native button chrome @regres
   assert.match(C.CSS, /\.jdays\{[^}]*font-size:10px/);
 });
 
-test('one done entry completes a multi-per-day day, including a past day', () => {
+test('a job done n times a day is part done until it has n rows, including a past day @regression', () => {
   const rules = [
     { rule_key: 'job.times_per_day.food_bowls', value: '2', effective_from: '2026-01-01' },
     { rule_key: 'job.times_per_day.whole_site_clean', value: '3', effective_from: '2026-01-01' }
   ];
-  const v = base([log('1', 'cty-fb', '2026-11-10'), log('2', 'cty-ws', '2026-11-11')], rules);
+  const v = base([log('1', 'cty-fb', '2026-11-10'), log('2', 'cty-ws', '2026-11-11'), log('3', 'cty-fb', '2026-11-12'), log('4', 'cty-fb', '2026-11-12', '', { time_given: 'part:2' })], rules);
   const st = (key, iso) => C.month(v, key, '2026-11').cells.find((c) => c.iso === iso);
-  assert.equal(st('food_bowls', '2026-11-10').state, 'done');
+  assert.equal(st('food_bowls', '2026-11-10').state, 'part');
   assert.equal(st('food_bowls', '2026-11-10').got, 1);
-  assert.equal(st('whole_site_clean', '2026-11-11').state, 'done');
-  assert.doesNotMatch(C.html(v, '2026-11', false), /part done \(1 of /);
+  assert.equal(st('food_bowls', '2026-11-10').need, 2);
+  assert.equal(st('food_bowls', '2026-11-12').state, 'done');
+  assert.equal(st('whole_site_clean', '2026-11-11').state, 'part');
+  assert.match(C.html(v, '2026-11', false), /part done \(1 of 2/);
+  const once = base([log('1', 'cty-fb', '2026-11-10')], []);
+  assert.equal(C.month(once, 'food_bowls', '2026-11').cells.find((c) => c.iso === '2026-11-10').state, 'done', 'once a day: one row is done');
 });
 
 test('the calendar counts subjects on site that day, and can leave juveniles out @regression', () => {
@@ -382,12 +386,12 @@ const apartRules = [
   { rule_key: 'compliance.calendar.toys', value: '3', effective_from: '2026-01-01' }
 ];
 
-test('All done today holds daily jobs only: an as-needed and a weekly job are never in it @regression', () => {
+test('All done today holds every daily job in force, the calendar order first: an as-needed and a weekly job are never in it @regression', () => {
   const v = Object.assign(base([log('t1', 'cty-ty', '2026-11-10'), log('b1', 'cty-bd', '2026-11-09')], apartRules), { types: apartTypes });
   const plan = C.allDoneToday(v);
-  assert.deepEqual(plan.jobs, ['food_bowls']);
+  assert.deepEqual(plan.jobs, ['food_bowls', 'health_check_all', 'whole_site_clean']);
   assert.equal(plan.items.some((it) => it.fields.check_type_id === 'cty-bd' || it.fields.check_type_id === 'cty-ty'), false);
-  assert.match(C.html(v, '2026-11', true), /All done today \(1\)/);
+  assert.match(C.html(v, '2026-11', true), /All done today \(3\)/);
 });
 
 test('a job that is not daily is never missed on a day with no record, and says when it is due or last done @regression', () => {
@@ -409,7 +413,8 @@ test('a job that is not daily is never missed on a day with no record, and says 
 });
 
 test('Jobs today lists a weekly job only when due, and All jobs done today counts the daily jobs @regression', () => {
-  const v = Object.assign(base([log('f1', 'cty-fb', '2026-11-17'), log('t1', 'cty-ty', '2026-11-10'), log('b1', 'cty-bd', '2026-11-09')], apartRules), { types: apartTypes });
+  const doneToo = [log('h1', 'cty-hc', '2026-11-17', 'd1'), log('h2', 'cty-hc', '2026-11-17', 'd2'), log('w1', 'cty-ws', '2026-11-17')];   // every other daily job done today
+  const v = Object.assign(base([log('f1', 'cty-fb', '2026-11-17'), log('t1', 'cty-ty', '2026-11-10'), log('b1', 'cty-bd', '2026-11-09')].concat(doneToo), apartRules), { types: apartTypes });
   const h = C.todayHtml(v, true);
   assert.match(h, /data-jobs-all-done/);
   assert.match(h, /data-jcal-row="toys" data-jcal-apart><span>Toys washed <span class="mut" data-jcal-due="toys">Due today/);
@@ -450,4 +455,141 @@ test('a site row ticks an included job on the dog card, except for a dog in a ro
   assert.equal(strip('d1', '2026-11-16'), 'done');
   assert.equal(strip('d3', '2026-11-12'), 'done');      // in a1 that day: covered
   assert.notEqual(strip('d3', '2026-11-16'), 'done');   // in the isolation room that day: not covered
+});
+
+test('All done today sends each part still to do of a job done n times a day, each with its own part, and nothing once all are there @regression', () => {
+  const rules = [{ rule_key: 'job.times_per_day.food_bowls', value: '2', effective_from: '2026-01-01' }];
+  const fb = (logs) => C.allDoneToday(base(logs, rules)).items.filter((x) => x.key === 'food_bowls').map((x) => x.fields.time_given || '');
+  assert.deepEqual(fb([]), ['part:1', 'part:2'], '0 of 2: two rows');
+  assert.deepEqual(fb([log('1', 'cty-fb', '2026-11-17')]), ['part:1'], '1 of 2 (no part given): one row');
+  assert.deepEqual(fb([log('1', 'cty-fb', '2026-11-17', '', { time_given: 'part:1' })]), ['part:2'], '1 of 2 (part 1 given): the other part');
+  assert.deepEqual(fb([log('1', 'cty-fb', '2026-11-17'), log('2', 'cty-fb', '2026-11-17', '', { time_given: 'part:1' })]), [], '2 of 2: none');
+  assert.equal(C.allDoneToday(base([log('1', 'cty-fb', '2026-11-17'), log('2', 'cty-fb', '2026-11-17', '', { time_given: 'part:1' })], rules)).jobs.includes('food_bowls'), false);
+  // job.day_part.<code> rows, when there are enough of them, name the parts
+  const named = rules.concat([
+    { rule_key: 'job.day_part.am.at', value: '08:00', effective_from: '2026-01-01' }, { rule_key: 'job.day_part.am.sort', value: '1', effective_from: '2026-01-01' },
+    { rule_key: 'job.day_part.pm.at', value: '17:00', effective_from: '2026-01-01' }, { rule_key: 'job.day_part.pm.sort', value: '2', effective_from: '2026-01-01' }
+  ]);
+  assert.deepEqual(C.allDoneToday(base([], named)).items.filter((x) => x.key === 'food_bowls').map((x) => x.fields.time_given), ['part:am', 'part:pm']);
+  // a job done once a day sends one row with no part, as before
+  assert.equal(C.allDoneToday(base([], [])).items.find((x) => x.key === 'food_bowls').fields.time_given, undefined);
+});
+
+test('Done today on a job done twice a day sends the next part, so a second press is a new row, not a repeat @regression', () => {
+  const rules = [{ rule_key: 'job.times_per_day.food_bowls', value: '2', effective_from: '2026-01-01' }];
+  assert.equal(C.doneFields(base([], rules), 'food_bowls').time_given, 'part:1');
+  assert.equal(C.doneFields(base([log('1', 'cty-fb', '2026-11-17', '', { time_given: 'part:1' })], rules), 'food_bowls').time_given, 'part:2');
+  assert.equal(C.doneFields(base([], []), 'food_bowls').time_given, undefined);
+});
+
+test('a per-dog job done twice a day: each dog gets the parts it still needs @regression', () => {
+  const rules = [{ rule_key: 'job.times_per_day.health_check_all', value: '2', effective_from: '2026-01-01' }];
+  const items = C.allDoneToday(base([log('1', 'cty-hc', '2026-11-17', 'd1', { time_given: 'part:1' })], rules)).items.filter((x) => x.key === 'health_check_all');
+  assert.deepEqual(items.map((x) => x.fields.subject_id + '/' + x.fields.time_given).sort(), ['d1/part:2', 'd2/part:1', 'd2/part:2']);
+  const m = C.month(base([log('1', 'cty-hc', '2026-11-16', 'd1'), log('2', 'cty-hc', '2026-11-16', 'd2'), log('3', 'cty-hc', '2026-11-16', 'd1', { time_given: 'part:2' })], rules), 'health_check_all', '2026-11');
+  const day = m.cells.find((c) => c.iso === '2026-11-16');
+  assert.equal(day.state, 'part');
+  assert.equal(day.got, 1, 'one dog has both parts');
+});
+
+test('All done covers every daily job in force: one row per room in use, per litter and per dog; jobs that need input are left out and named @regression', () => {
+  const ty = [
+    { id: 'ct-rc', type_key: 'daily_clean', label: 'Room clean', target: 'area', every_days: '1', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-so', type_key: 'socialisation', label: 'Socialisation', target: 'litter', every_days: '1', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-ex', type_key: 'exercise', label: 'Exercise', target: 'area', every_days: '1', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-ea', type_key: 'exercise_all', label: 'Exercise: all dogs', target: 'none', every_days: '1', site_scope: 'per_dog', includes: 'exercise', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-fd', type_key: 'feeding', label: 'Feeding', target: 'either', every_days: '1', asks_item: 'true', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-tp', type_key: 'room_temps', label: 'Room temps', target: 'area', every_days: '1', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-qq', type_key: 'site_check', label: 'Site check', target: 'none', every_days: '1', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-wk', type_key: 'toys', label: 'Toys', target: 'none', every_days: '7', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-in', type_key: 'incident', label: 'Incident', target: 'optional', active: 'true', effective_from: '2026-01-01' }
+  ];
+  const areas = [{ id: 'area-1' }, { id: 'area-2' }, { id: 'area-3', retired: true }, { id: 'area-4', empty: true }];
+  const v = (extra) => Object.assign({ today: '2026-11-17', types: ty, dogs: [{ id: 'd1', area_id: 'area-1' }], logs: [], rules: [], areas, litters: [{ id: 'lit-1' }, { id: 'lit-2' }],
+    fields: [{ type_key: 'site_check', field_key: 'gate', required: 'true', active: 'true', effective_from: '2026-01-01' }], esc: String }, extra || {});
+  const plan = C.allDoneToday(v());
+  const by = (k) => plan.items.filter((x) => x.key === k).map((x) => x.fields.area_id || x.fields.litter_id || x.fields.subject_id || 'site');
+  assert.deepEqual(by('daily_clean'), ['area-1', 'area-2'], 'every room in use, with a dog or not; not retired, not marked empty');
+  assert.deepEqual(by('socialisation'), ['lit-1', 'lit-2']);
+  assert.deepEqual(by('exercise_all'), ['d1']);
+  assert.deepEqual(by('exercise'), [], 'recorded by the all-dogs job that includes it');
+  plan.items.filter((x) => x.key !== 'exercise_all').forEach((x) => assert.equal(x.action, 'add'));
+  assert.deepEqual(plan.skipped.sort(), ['Feeding', 'Room temps', 'Site check'], 'an item, a reading and a required question need input');
+  assert.equal(plan.jobs.includes('toys') || plan.jobs.includes('incident'), false);
+  // a room done today drops out; the other room stays
+  const one = C.allDoneToday(v({ logs: [{ id: 'l1', check_type_id: 'ct-rc', area_id: 'area-1', outcome: 'ok', taken_at: '2026-11-17T09:00:00Z' }] }));
+  assert.deepEqual(one.items.filter((x) => x.key === 'daily_clean').map((x) => x.fields.area_id), ['area-2']);
+  // the job's own setting: All done off leaves it out
+  const off = C.allDoneToday(v({ rules: [{ rule_key: 'job.all_done.socialisation', value: 'off', effective_from: '2026-11-01' }] }));
+  assert.equal(off.jobs.includes('socialisation'), false);
+  assert.equal(C.allDoneToday(v({ rules: [{ rule_key: 'job.all_done.socialisation', value: 'off', effective_from: '2026-11-01' }] }), 'socialisation').jobs.includes('socialisation'), true, 'its own Done still works');
+  // a check setting of every day makes a weekly job daily
+  const daily = C.allDoneToday(v({ settings: [{ type_key: 'toys', record_as: 'logged', every_days: '1', from_date: '2026-11-01' }] }));
+  assert.equal(daily.jobs.includes('toys'), true);
+});
+
+test('Pups on: the litter puppies on site count for the all-dogs exercise job, and All done records each of them @regression', () => {
+  const ty = [{ id: 'ct-ea', type_key: 'exercise_all', label: 'Exercise: all dogs', target: 'none', every_days: '1', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01' }];
+  const dogs = [{ id: 'd1', area_id: 'area-1', kind: 'Adult', dob: '2020-01-01' }].concat([1, 2, 3, 4].map((n) => ({ id: 'pup-' + n, area_id: 'area-1', kind: 'Pup', dob: '2026-10-01', birth_litter_id: 'lit-1' })));
+  const v = (rules) => ({ today: '2026-11-17', types: ty, dogs, logs: [], rules, areas: [{ id: 'area-1' }], esc: String });
+  const ids = (rules) => C.allDoneToday(v(rules)).items.map((x) => x.fields.subject_id).sort();
+  assert.deepEqual(ids([]), ['d1']);
+  assert.deepEqual(ids([{ rule_key: 'job.count_pups.exercise_all', value: 'on', effective_from: '2026-11-01' }]), ['d1', 'pup-1', 'pup-2', 'pup-3', 'pup-4']);
+});
+
+test('daily room clean: every room in use, day pens and a playroom too; never a field, a corridor, a site area out of use, a retired or an empty room @regression', () => {
+  const ty = [{ id: 'ct-rc', type_key: 'daily_clean', label: 'Room clean', target: 'area', every_days: '1', active: 'true', effective_from: '2026-01-01' }];
+  const areas = [
+    { id: 'area-pen', code: 'P1' }, { id: 'area-day', code: 'P2' }, { id: 'area-play', code: 'P3', use: 'playroom' },
+    { id: 'area-fld', code: 'F1', use: 'Fields' }, { id: 'area-cor', code: 'C1', noDogs: true }, { id: 'area-site', code: 'S1', retired: true },
+    { id: 'area-old', code: 'ZZ_1', retired: true }, { id: 'area-iso', code: 'I1', use: 'isolation', empty: true }
+  ];
+  const plan = C.allDoneToday({ today: '2026-11-17', types: ty, dogs: [], logs: [], rules: [], areas, litters: [], esc: String });
+  assert.equal(plan.items.map((x) => x.fields.area_id).join(','), 'area-pen,area-day,area-play', 'no dog placed anywhere: still due in each room in use');
+  const listed = C.allDoneToday({ today: '2026-11-17', types: [Object.assign({}, ty[0], { only_in_areas: 'area-fld' })], dogs: [], logs: [], rules: [], areas, litters: [], esc: String });
+  assert.equal(listed.items.map((x) => x.fields.area_id).join(','), 'area-fld', 'a field the job lists');
+});
+
+test('a one-line job done twice a day: its Done reads "Done (1 of 2)", then "Done (2 of 2)"; a per-dog job part done reads Mark all done; once a day reads Done today @regression', () => {
+  const ty = [{ id: 'ct-b', type_key: 'bowls', label: 'Bowls', target: 'none', every_days: '1', site_scope: 'one_line', active: 'true', effective_from: '2026-01-01' },
+    { id: 'ct-h', type_key: 'health', label: 'Health', target: 'none', every_days: '1', site_scope: 'per_dog', active: 'true', effective_from: '2026-01-01' }];
+  const rules = [{ rule_key: 'compliance.calendar.bowls', value: '1', effective_from: '2026-01-01' }, { rule_key: 'compliance.calendar.health', value: '2', effective_from: '2026-01-01' },
+    { rule_key: 'job.times_per_day.bowls', value: '2', effective_from: '2026-01-01' }];
+  const logs = [{ id: 'l1', check_type_id: 'ct-b', outcome: 'ok', taken_at: '2026-11-17T08:00:00Z', time_given: 'part:1' },
+    { id: 'l2', check_type_id: 'ct-h', subject_id: 'd1', outcome: 'ok', taken_at: '2026-11-17T08:00:00Z' }];
+  const v = { today: '2026-11-17', types: ty, rules, logs, dogs: [{ id: 'd1', area_id: 'area-1' }, { id: 'd2', area_id: 'area-1' }], areas: [{ id: 'area-1' }], litters: [], esc: String, dmy: (s) => s };
+  const cal = C.html(v, '2026-11', true), round = C.todayHtml(v, true);
+  for (const h of [cal, round]) {
+    assert.match(h, /data-jcal-done="bowls">Done \(2 of 2\)</);
+    assert.match(h, /data-jcal-done="health">Mark all done</);
+  }
+  const none = C.html(Object.assign({}, v, { logs: [] }), '2026-11', true);
+  assert.match(none, /data-jcal-done="bowls">Done \(1 of 2\)</);
+  assert.match(none, /data-jcal-done="health">Done today</);
+  const once = C.html(Object.assign({}, v, { logs: [], rules: rules.slice(0, 2) }), '2026-11', true);
+  assert.match(once, /data-jcal-done="bowls">Done today</);
+});
+
+test('import: a whole-site job done twice a day takes up to two rows a day, each the next part at its own time; a third is a repeat @regression', () => {
+  const rules = [{ rule_key: 'job.times_per_day.food_bowls', value: '2', effective_from: '2026-01-01' }];
+  const v = base([log('1', 'cty-fb', '2026-11-10', '', { time_given: 'part:1' })], rules);
+  const rows = C.parseImport(v, 'date,job,outcome,note\r\n'
+    + '2026-11-09,food_bowls,done,\r\n'
+    + '2026-11-09,food_bowls,done,\r\n'
+    + '2026-11-09,food_bowls,done,\r\n'   // a third that day
+    + '2026-11-10,food_bowls,done,\r\n'   // the part still to do
+    + '2026-11-10,food_bowls,done,\r\n'); // both parts there now
+  assert.deepEqual(rows.map((x) => x.ok), [true, true, false, true, false]);
+  assert.match(rows[2].why, /repeated in this file/);
+  assert.match(rows[4].why, /repeated in this file/);
+  const f = [0, 1, 3].map((i) => C.importFields(v, rows[i]));
+  assert.deepEqual(f.map((x) => x.time_given), ['part:1', 'part:2', 'part:2']);
+  assert.notEqual(f[0].happened_at, f[1].happened_at);
+  assert.equal(f[1].happened_at, '2026-11-09T12:00:00Z');
+  assert.ok(f[0].happened_at < f[1].happened_at);
+  const full = base([log('1', 'cty-fb', '2026-11-10', '', { time_given: 'part:1' }), log('2', 'cty-fb', '2026-11-10', '', { time_given: 'part:2' })], rules);
+  assert.match(C.parseImport(full, 'date,job,outcome\r\n2026-11-10,food_bowls,done\r\n')[0].why, /already recorded/);
+  const once = C.parseImport(base([], []), 'date,job,outcome\r\n2026-11-09,food_bowls,done\r\n2026-11-09,food_bowls,done\r\n');
+  assert.deepEqual(once.map((x) => x.ok), [true, false]);
+  assert.equal(C.importFields(base([], []), once[0]).time_given, undefined);
 });

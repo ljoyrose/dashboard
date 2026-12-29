@@ -1,5 +1,3 @@
-// Google reads retry by themselves when Google says "too many requests" or has a hiccup:
-// up to 4 tries, waiting about 1s, 2s, then 4s (plus a little random extra so tabs do not retry in step).
 (function (root) {
   'use strict';
   var TRIES = 4;
@@ -7,26 +5,13 @@
   var JITTER_MS = 250;
   var BUSY_TEXT = 'Google is busy. Wait a minute, then try again.';
 
-  // ---- Count colours (the owner, 3 Nov 2026): the ONE rule, used by every page (tokens.css index: Counts).
-  //   grey ring ............ waiting, to-do, the Bin (the default)
-  //   rose ring (.need) .... LATE: late, overdue (--house-late)
-  //   black badge (.broken)  BROKEN: a site down, a domain expired, a project stuck, a check failed, an engine error
-  //                          (--house-broken-fill / --house-broken-ink; light ink in the dark looks). The one fill a count may have.
-  // A count holding both late and broken things is broken (broken wins): pass the broken word. The screen reader hears the word:
-  // "2 late", "1 down", "3 stuck", "4 failed"; a grey count is "N waiting" (or the page's own calm word).
-  // why: true (= 'late') | 'late' | 'overdue' | 'down' | 'expired' | 'stuck' | 'failed'; anything else, or a count of 0 or "–", is grey.
   function isWhy(w) { return typeof w === 'string' && /^(late|overdue|down|expired|stuck|failed)$/.test(w); }
-  /** The word for a count ('late', 'down'...), or '' when it stays grey. */
   function countWhy(n, why) { var w = why === true ? 'late' : isWhy(why) ? why : ''; return w && n != null && n !== '' && n !== '–' && String(n) !== '0' && n !== false ? w : ''; }
-  /** 'late', 'broken' or '' (grey). */
   function countKind(n, why) { var w = countWhy(n, why); return !w ? '' : /^(late|overdue)$/.test(w) ? 'late' : 'broken'; }
-  /** The class to add to a count: ' need' (rose ring), ' broken' (black badge) or ''. */
   function countCls(n, why) { var k = countKind(n, why); return k === 'late' ? ' need' : k === 'broken' ? ' broken' : ''; }
-  /** What a screen reader hears for a count: "2 stuck" when late or broken, otherwise "2 <calm>" ("2 waiting" by default). */
   function countSay(n, why, calm) { return n + ' ' + (countWhy(n, why) || calm || 'waiting'); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
-  // 429, any 5xx, and a 403 whose reason is a rate limit. Other 403s (no access, API off) are final.
   function shouldRetry(res) {
     if (res.status === 429 || res.status >= 500) return Promise.resolve(true);
     if (res.status !== 403) return Promise.resolve(false);
@@ -37,8 +22,6 @@
     }, function () { return false; });
   }
 
-  // fetch() for Google reads. Resolves with the last response (good or bad); never retries a write.
-  // init.fetchOnce (optional): sends one attempt instead of fetch (CD Hub gives each attempt its own clock).
   function googleFetch(url, init) {
     var method = String((init && init.method) || 'GET').toUpperCase();
     var attempt = 0;
@@ -59,9 +42,6 @@
     return status === 429 || (status === 403 && /rateLimit|userRateLimit/i.test(String(reason || '')));
   }
 
-  // ---- House look: follow the Look saved in Studio (localStorage 'dash-look', read only here; Studio's Look menu writes it) ----
-  // { bg: warm|cool, sel: calm|side|cline, mode: device|light|dark } -> html.look-cool, html.sel-side / html.sel-line, [data-theme]. Calm (grey) is the default. tokens.css and
-  // house.css do the rest, so every hub follows one setting. Runs at once (this file loads in <head>) and when another tab changes it.
   function applyLook() {
     var doc = root.document; if (!doc) return;
     var o = {}; try { o = JSON.parse(root.localStorage.getItem('dash-look') || '{}') || {}; } catch (e) { o = {}; }
@@ -74,8 +54,6 @@
   applyLook();
   if (root.addEventListener) root.addEventListener('storage', function (e) { if (e.key === 'dash-look') { applyLook(); syncLookMenu(); } });
 
-  // ---- The top bar's one icon set (the owner's pick A, 2 Nov): 24px outline icons, stroke 2 (Tabler shapes), as one hidden sprite.
-  // Pages draw <svg aria-hidden="true"><use href="#hi-NAME"/></svg>; the sprite is added once, at the top of <body>.
   var ICONS = {
     home: '<path d="M5 12H3l9-9 9 9h-2"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><path d="M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6"/>',
     search: '<circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6"/>',
@@ -85,7 +63,6 @@
     plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
     filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', // the Filter button of a find bar (Dashboard Tech, TECH-HUB-1)
     apps: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/><path d="M14 7h6M17 4v6"/>',
-    // The bottom tabs' icons (the owner's picks, 2 Nov): <span class="hic"><svg class="hi"><use href="#hi-t-NAME"/></svg></span>.
     't-main': '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
     't-do': '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3l5-6"/>',
     't-decide': '<path d="M12 4v16M6 8h12M6 8l-3 6h6zM18 8l-3 6h6z"/>',
@@ -103,14 +80,12 @@
     't-more': '<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
     't-temp': '<path d="M10 13.5a4 4 0 1 0 4 0V5a2 2 0 0 0-4 0z"/><path d="M10 9h4"/>',
     't-print': '<path d="M17 17h2a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2M17 9V5a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v4M7 13h10v8H7z"/>',
-    // Status icons for badges (quality review, 12 Nov 2026: house icons, not emoji). Tabler shapes, the same stroke.
     's-check': '<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2l4-4"/>',
     's-x': '<circle cx="12" cy="12" r="9"/><path d="M10 10l4 4m0-4l-4 4"/>',
     's-alert': '<path d="M12 9v4"/><path d="M10.4 3.6l-8.1 13.5a1.9 1.9 0 0 0 1.6 2.9h16.2a1.9 1.9 0 0 0 1.6-2.9l-8.1-13.5a1.9 1.9 0 0 0-3.2 0z"/><path d="M12 16h.01"/>',
     's-clock': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
     's-repeat': '<path d="M4 12v-3a3 3 0 0 1 3-3h13m-3-3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3h-13m3 3l-3-3l3-3"/>',
     's-send': '<path d="M10 14l11-11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1-1 0l-3.5-7l-7-3.5a.55 .55 0 0 1 0-1l18-6.5"/>',
-    // The fold chevron on every section heading: Tabler chevron-down, grey, a quarter turn when folded.
     chev: '<path d="M6 9l6 6l6-6"/>'
   };
   function addIcons() {
@@ -120,9 +95,7 @@
       Object.keys(ICONS).map(function (k) { return '<symbol id="hi-' + k + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</symbol>'; }).join('') + '</svg>';
     doc.body.insertBefore(d.firstChild, doc.body.firstChild);
   }
-  /** The HTML of one icon from the top bar's set (hidden from screen readers: the button carries the name). */
   function icon(name) { return '<svg class="hi" aria-hidden="true" focusable="false"><use href="#hi-' + name + '"/></svg>'; }
-  /** One top-bar button that is Sign in (a word button, the one call to action) when signed out and the Sign out icon when signed in. */
   function signButton(b, signedIn) {
     if (!b) return;
     b.setAttribute('data-action', signedIn ? 'signout' : 'signin');
@@ -131,12 +104,8 @@
     else { if (b.textContent !== 'Sign in' || b.querySelector('svg')) b.textContent = 'Sign in'; b.removeAttribute('aria-label'); b.removeAttribute('title'); }
   }
 
-  // ---- Look button + menu on every page (the owner, 2 Nov): pages place <span class="lookwrap" data-house-look></span> in the top bar.
-  // The menu offers what applyLook supports and saves it in 'dash-look', merged, so Studio's own keys (words, text, space) stay.
-  // On a phone it also shows the read time and a Sign out item that presses the page's own Sign out (both leave the bar there).
   var LOOK_ROWS = [['bg', 'Background', [['warm', 'Warm clear'], ['cool', 'Cool clear']]], ['sel', 'Selected', [['calm', 'Calm'], ['side', 'Colour side line'], ['cline', 'Colour line']]],
     ['mode', 'Mode', [['device', 'Device'], ['light', 'Light'], ['dark', 'Dark']]],
-    // Show help (the owner 18 Nov 2026): help and explanation lines (class "help") are hidden, not deleted, until this is on.
     ['help', 'Help', [['off', 'Hidden'], ['on', 'Show help']]]];
   function readLook() { var o = {}; try { o = JSON.parse(root.localStorage.getItem('dash-look') || '{}') || {}; } catch (e) { o = {}; } return typeof o === 'object' ? o : {}; }
   function lookVal(o, row) { return row[2].some(function (x) { return x[0] === o[row[0]]; }) ? o[row[0]] : row[2][0][0]; }
@@ -149,7 +118,6 @@
     else if (key === 'mode') { if (val === 'light' || val === 'dark') r.setAttribute('data-theme', val); else r.removeAttribute('data-theme'); }
     else if (key === 'help') r.classList.toggle('show-help', val === 'on');
   }
-  // The page's own Sign out in the top bar, when it is there (signed in). Hidden only by the phone rule counts as there.
   function headSignout() {
     var doc = root.document, b = doc.querySelector('header [data-action="signout"], header [data-signout]');
     return b && !b.disabled && !b.hidden && !b.closest('.hidden, [hidden]') ? b : null;
@@ -158,7 +126,6 @@
     var e = root.document.querySelector('header [data-house-read]'); if (!e || e.closest('.hidden, [hidden]')) return '';
     return String(e.getAttribute('data-read') || e.textContent || '').trim();
   }
-  /** The phone-only part of a Look menu: the read time and Sign out (Studio adds it to its own fuller menu). */
   function lookExtras() {
     var t = headRead(), out = headSignout();
     return (t ? '<p class="house-mread house-phone" data-house-mread>' + escHtml(t) + '</p>' : '') +
@@ -203,10 +170,6 @@
     root.document.addEventListener('keydown', function (e) { var p = lookParts(); if (e.key === 'Escape' && p.m && !p.m.hidden) { e.preventDefault(); showHouseLook(false, true); } });
   }
 
-  // ---- Top bar: the hub's name in the middle (the owner's pick A, 2 Nov). From 768px up, house.css gives the name all the room between
-  // the left and right icons (never overlapping them); this pads its shorter side so the words centre on the whole bar, one spot on
-  // every page. The padding never squeezes the name below 120px (or its width): past that it moves aside, then cuts with ...
-  // On a phone the name stays left after the Home icon: house.css pads only from 768px up, so a resize never overflows.
   var NAME_MIN = 120, nameFrame = 0;
   function centreName() {
     nameFrame = 0;
@@ -228,7 +191,6 @@
     if (!rows.length) return;
     centreName();
     if (root.ResizeObserver) {
-      // The row and everything in it except the name (its own padding would start a loop): buttons that show, hide or change words.
       var ro = new root.ResizeObserver(centreNameSoon);
       Array.prototype.forEach.call(rows, function (row) { ro.observe(row); Array.prototype.forEach.call(row.children, function (c) { if (c.tagName !== 'H1') ro.observe(c); }); });
     }
@@ -239,9 +201,6 @@
     if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', watchName); else watchName();
   }
 
-  // ---- Bottom tabs: the More menu (the owner's picks, 2 Nov). Pages write the bar (house.css section 6); More is a button with
-  // data-house-more and aria-controls naming its menu. One click opens or shuts it; choosing a view, a click outside, Esc or a new
-  // address shuts it (Esc puts the focus back on More). Delegated, so it keeps working when a page redraws its bar.
   function moreMenu(b) { return b && root.document.getElementById(b.getAttribute('aria-controls') || ''); }
   function showMore(b, on, back) {
     var m = moreMenu(b); if (!m) return;
@@ -252,7 +211,6 @@
   function shutMores(except, back) {
     Array.prototype.forEach.call(root.document.querySelectorAll('[data-house-more][aria-expanded="true"]'), function (b) { if (b !== except) showMore(b, false, back); });
   }
-  /** The HTML of one bottom tab: { href | go, nav, slot (0-8), icon (t-NAME), label, n (count id), need (true = late, rose ring; or the word, e.g. 'down' = broken, black badge: see countWhy) }. */
   function tabHtml(t) {
     var inner = '<span class="bar" aria-hidden="true"></span><span class="hic" aria-hidden="true">' + icon(t.icon) + '</span><span class="htl">' + escHtml(t.label) + '</span>' +
       (t.count != null ? ' <span class="n' + countCls(t.count, t.need) + '"' + (t.n ? ' id="' + t.n + '"' : '') + (isWhy(t.need) ? ' data-why="' + t.need + '"' : '') + '>' + escHtml(t.count || '') + '</span>' : '');
@@ -451,7 +409,7 @@
   var FOLD_SKIP = 'header, nav, dialog, details, summary, [role="dialog"], .house-menu, .house-more, a, button, [data-no-fold]';
   var FOLD_HOT = 'a, button, input, select, textarea, label, summary, [tabindex], [contenteditable="true"], [data-action], [data-go], [role="button"], [onclick]';
   var FOLD_NOTNAME = '.cnt, .n, .ct, .count, .badge, .dpill, .tag, .chip, .mtag, .state, .pill, svg, .ti, .sr, [aria-hidden="true"], .house-fold';
-  var foldMem = null, foldSeq = 0;
+  var foldMem = null, foldSeq = 0, foldOpen = {}, foldOpenPage = '';
   function foldStore() {
     if (foldMem) return foldMem;
     try { foldMem = JSON.parse(root.localStorage.getItem(FOLD_KEY) || '{}'); } catch (e) { foldMem = {}; }
@@ -521,7 +479,7 @@
       }
       hd.h.classList.remove('house-fold-h');
     }
-    var folded = foldStore()[key] === 1;
+    var folded = c.closest('[data-fold-shut]') ? foldOpen[key] !== 1 : foldStore()[key] === 1;
     setAttr(c, 'data-fold-box', key); setAttr(row, 'data-fold-row', ''); setAttr(c, 'data-house-folded', folded ? '' : null);
     parts.forEach(function (p) { setAttr(p, 'data-fold-part', ''); foldIdOf(p); });
     setAttr(b, 'aria-expanded', String(!folded)); setAttr(b, 'aria-controls', parts.map(function (p) { return p.id; }).join(' '));
@@ -554,6 +512,7 @@
   function foldAll() {
     var doc = root.document; if (!doc || !doc.body) return;
     var page = foldPage(), phone = foldPhone(), seen = {};
+    if (page !== foldOpenPage) { foldOpen = {}; foldOpenPage = page; }
     Array.prototype.forEach.call(doc.querySelectorAll('.card, section'), function (c) {
       if (c.closest(FOLD_SKIP)) { if (c.hasAttribute('data-fold-box')) foldUndo(c); return; }
       var hd = foldHead(c); if (!hd) { if (c.hasAttribute('data-fold-box')) foldUndo(c); return; }
@@ -563,10 +522,21 @@
       foldOne(c, key, phone);
     });
   }
-  function foldSet(c, folded) {
+  function foldMark(c, folded) {
     var key = c.getAttribute('data-fold-box'); if (!key) return;
-    foldSave(key, folded ? 1 : null); foldAll();
+    if (!c.closest('[data-fold-shut]')) { foldSave(key, folded ? 1 : null); return; }
+    if (folded) delete foldOpen[key]; else foldOpen[key] = 1;
   }
+  function foldSet(c, folded) {
+    if (!c.getAttribute('data-fold-box')) return;
+    foldMark(c, folded);
+    var one = !folded && c.parentElement && c.parentElement.closest('[data-fold-one]');
+    if (one) Array.prototype.forEach.call(one.querySelectorAll('[data-fold-box]'), function (o) {
+      if (o !== c && !o.contains(c) && !c.contains(o) && o.parentElement.closest('[data-fold-one]') === one) foldMark(o, true);
+    });
+    foldAll();
+  }
+  function foldOpenBox(c) { foldAll(); if (c && c.getAttribute('data-fold-box')) foldSet(c, false); }
   function foldToggleBtn(b) {
     var c = b.closest('[data-fold-box]'); if (!c) return;
     foldSet(c, b.getAttribute('aria-expanded') === 'true');
@@ -740,6 +710,8 @@
     var doHref = escHtml(spec.doHref || '#/do');
     if (spec.error) {
       h += '<section class="card hm-fail" data-hm="fail" role="status"><h3>Could not read</h3><p class="note">' + escHtml(spec.error) + '</p></section>';
+    } else if (!rows.length && spec.wait) {
+      h += '<section class="card" data-hm="wait" role="status"><p class="note">' + escHtml(spec.wait) + '</p></section>';
     } else if (!rows.length) {
       h += '<section class="card hm-empty" data-hm="empty"><span class="hm-ok" aria-hidden="true">✓</span><h3>Nothing needs you</h3></section>';
     } else {
@@ -765,5 +737,5 @@
   }
 
   // Long pages in groups (the owner, 17 Dec 2026).
-  root.DashKit = { applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY }, sections: function (g, o, f) { var h = (o || {}).head || 'h3'; return root.SectionMenu ? SectionMenu.html(g, o) : (f.l || document.head.append(f.l = Object.assign(document.createElement('script'), { src: SITE + 'section-menu.js', onload: function () { SectionMenu.up(); } })), g.map(function (x, i) { return '<' + h + ' data-smf' + (i ? '' : '="' + escHtml(JSON.stringify([g.map(function (y) { return [y[0], y[2], y[3]]; }), o])) + '"') + '>' + escHtml(x[0]) + '</' + h + '>' + x[1]; }).join('') + '<!--sme-->'); } };
+  root.DashKit = { applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY, open: foldOpenBox }, sections: function (g, o, f) { var h = (o || {}).head || 'h3'; return root.SectionMenu ? SectionMenu.html(g, o) : (f.l || document.head.append(f.l = Object.assign(document.createElement('script'), { src: SITE + 'section-menu.js', onload: function () { SectionMenu.up(); } })), g.map(function (x, i) { return '<' + h + ' data-smf' + (i ? '' : '="' + escHtml(JSON.stringify([g.map(function (y) { return [y[0], y[2], y[3]]; }), o])) + '"') + '>' + escHtml(x[0]) + '</' + h + '>' + x[1]; }).join('') + '<!--sme-->'); } };
 })(typeof window !== 'undefined' ? window : this);

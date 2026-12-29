@@ -548,6 +548,7 @@ test('a save refused as a repeat says so once, in plain words', async ({ page })
 });
 
 test('Part done needs a note, saves as part_done and shows on the card, not as done', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   await page.locator('[data-group="Grooming"]').click();
@@ -1476,4 +1477,16 @@ test('Earlier, several days: a day whose not needed was undone is open again, an
   await expect(rows.locator('.done-line')).toHaveCount(0);   // not shown as recorded
   await page.getByRole('button', { name: 'Done all' }).click();
   await expect.poll(() => sent.length).toBe(1);
+});
+
+test('a room job done twice a day: each Done is the next part, so the second press is a new row, not a repeat @regression', async ({ page }) => {
+  const sent = await setup(page, { breeding_rule: [{ id: 'r1', rule_key: 'job.times_per_day.clean', value: '2', effective_from: '2026-01-01' }] });
+  await page.goto('cdhub/staff/#s/ROOMTAG2');
+  const done = page.getByRole('button', { name: 'Done: Room clean' });
+  await done.click();
+  await expect.poll(() => sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-clean').length).toBe(1);
+  await expect(page.locator('[data-job="clean"] .done-line')).toContainText(/Done \d{1,2}:\d\d [AP]M/);
+  await done.click();
+  await expect.poll(() => sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-clean').length).toBe(2);
+  expect(sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-clean').map((b) => b.fields.time_given)).toEqual(['part:1', 'part:2']);
 });

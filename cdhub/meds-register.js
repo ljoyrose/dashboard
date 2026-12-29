@@ -113,8 +113,8 @@
       var out = str(r.outcome), amt = str(r.amount), u = unit[str(r.check_type_id)], o = byId[str(r.corrects_id)];
       var notes = [];
       if (out && out !== 'ok' && out !== 'done') notes.push('Job marked ' + (RESULT[out] || out) + '.');
-      if (Show.human(clean(r.note))) notes.push(Show.human(clean(r.note)));
-      (later[str(r.id)] || []).forEach(function (n) { var bit = Show.human(clean(n.note)); if (bit) notes.push('Later, by ' + (who(n.taken_by) || NR) + ': ' + bit); });
+      var own = Show.human(clean(r.note), { table: 'check_log', col: 'note', how: r.how_recorded }); if (own) notes.push(own);
+      (later[str(r.id)] || []).forEach(function (n) { var bit = Show.human(clean(n.note), { table: 'check_log', col: 'note', how: n.how_recorded }); if (bit) notes.push('Later, by ' + (who(n.taken_by) || NR) + ': ' + bit); });
       if (str(r.corrects_id)) notes.push('Corrects the record of ' + (o ? (when({ given_at: o.happened_at || o.taken_at }).date || 'an earlier date') : 'an earlier date') + '.');
       if (mine.some(function (c) { return str(c.corrects_id) === str(r.id); })) notes.push('Corrected by a later record.');
       return { id: str(r.id), subject_id: str(r.subject_id), given_at: str(r.happened_at) || str(r.taken_at), product: str(r.item),
@@ -160,7 +160,8 @@
         product: unnamed(r.product, r.ruling_needed) ? '' : str(r.product)
       };
       Object.keys(FROM).forEach(function (k) { line[k] = pick(r, FROM[k]); });
-      line.note = Show.human(clean(line.note)); line.reason = clean(line.reason); line.vet = clean(line.vet); line.given_by = who(line.given_by) || named;
+      if (str(r._from) !== 'job') line.note = Show.human(clean(line.note));
+      line.reason = Show.human(clean(line.reason)); line.vet = Show.human(clean(line.vet)); line.given_by = who(line.given_by) || named;
       /* 2 Dec 2026 (registers audit): a course dose has only a date of its own; its planned time is its time. A dose given
          late says so with the planned time (and prints the time it was given when the note holds it). An Amend says why. */
       var pm = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(str(r.planned_at)), extra = [];
@@ -296,9 +297,17 @@
    * Every medicine record once: the dog card's rows, then the staff job's rows that no dog-card row came from. A dog-card
    * row naming a job record (note "from clg-...", or the bare id in source) is that dose: the job row is not printed twice.
    */
-  function combine(dispense, logs, types, today) {
-    var copied = {}, seen = {}, out = [];
-    (dispense || []).forEach(function (r) { ids(r.note + ' ' + r.source).forEach(function (i) { copied[i.toLowerCase()] = 1; }); });
+  function copyLinks(links) {
+    var m = {};
+    (links || []).forEach(function (l) {
+      if (!l || l.from_table !== 'dispense' || l.role !== 'copy_of' || l.to_table !== 'check_log' || str(l.to_date)) return;
+      if (str(l.from_id) && str(l.to_id)) (m[str(l.from_id)] = m[str(l.from_id)] || []).push(str(l.to_id));
+    });
+    return m;
+  }
+  function combine(dispense, logs, types, today, links) {
+    var copied = {}, seen = {}, out = [], paired = copyLinks(links);
+    (dispense || []).forEach(function (r) { (paired[str(r.id)] || ids(r.note + ' ' + r.source)).forEach(function (i) { copied[i.toLowerCase()] = 1; }); });
     var skip = MedRows.notDoses ? MedRows.notDoses(dispense) : function () { return false; };
     /* 2 Dec 2026 (registers audit): an Amend row carries only what the form sent. It keeps the slot, the course, how it
        was given and WHO GAVE IT from the first record of its chain (the amender is not the giver), and says why. */

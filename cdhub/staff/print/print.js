@@ -4,6 +4,7 @@
  */
 (function () {
   'use strict';
+  function hn(t, o) { return typeof BLDShowNote !== 'undefined' ? BLDShowNote.human(t, o) : String(t == null ? '' : t); }   // what a person typed (staff/lib/show-note.js)
   var CODE_KEY = 'bld.device.code', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LEN = 8;
   var screen = document.getElementById('screen'), save = BLDSave.create({});
   function qrHostOk(v) {
@@ -70,7 +71,7 @@
     dogs: BASE.concat(SITE, ['area_capacity', 'area_access', 'weight', 'links', 'files', 'microchip', 'check_type', 'subject_video']),
     litters: BASE.concat(SITE, ['litter', 'check_type']),
     thermo: BASE.concat(['thermometer', 'requirement', 'area']),
-    items: BASE.concat(['items', 'item_kinds', 'links', 'files']),   /* item cards (print any item, the owner 15 Nov 2026) */
+    items: BASE.concat(['items', 'item_kinds', 'links', 'files', 'requirement']),   /* item cards: every item in use */
     areadogs: BASE.concat(SITE, ['area_capacity', 'area_access', 'weight', 'microchip', 'litter'])   /* Areas and dogs (by cabin), read only */
   };
   /* a save needs the script's status (is saving on?): asked once, only when a code or thermometer is to be saved, never
@@ -393,11 +394,12 @@
     if (/_on$/.test(col)) return dmy(v) || v;
     return v;
   }
-  /* one card per item: the latest row of each item (a correction row, corrects_id, replaces the first); its QR is the first row's */
+  /* one card per item in use today: the latest row of each item (a correction row, corrects_id, stands in for the first); its
+     QR is the first row's */
   function itemList() {
-    var latest = {};
+    var latest = {}, day = BLDNeeds.today();
     (T.items || []).forEach(function (r) { var first = r.corrects_id || r.id; if (first) latest[first] = r; });
-    return Object.keys(latest).map(function (id) { var r = latest[id]; return { id: id, label: r.name || r.item_no || id, r: r }; })
+    return Object.keys(latest).filter(function (id) { return typeof BLDPresence === 'undefined' || BLDPresence.itemOn(T, id, day).state !== 'gone'; }).map(function (id) { var r = latest[id]; return { id: id, label: r.name || r.item_no || id, r: r }; })
       .sort(function (a, b) { return String(a.r.item_no || a.label).localeCompare(String(b.r.item_no || b.label), 'en', { numeric: true }); });
   }
   var itemPick = null;   // columns chosen on this page for this print (null = the owner's rule rows)
@@ -430,7 +432,7 @@
     var keep = btn('Save as the usual fields', function () {
       var cols = boxes.map(function (b) { return b.firstChild; }).filter(function (i) { return i.checked; }).map(function (i) { return i.value; });
       if (!cols.length) { say('Tick at least one field.', 'bad'); return; }
-      var row = { rule_key: 'print.fields.item', value: cols.join('|'), effective_from: BLDNeeds.today(), source: 'App, Print page' };   // a stored tag names no product (owner decision A, Steward OK 9 Dec 2026)
+      var row = { rule_key: 'print.fields.item', value: cols.join('|'), effective_from: BLDNeeds.today(), source: '' };   // a stored tag names no product
       save.submit('breeding_rule', row).then(function (res) {
         if (res.ok) { T.breeding_rule.push(row); itemPick = null; make('item', itemList(), itemCard); say('Saved. Item cards print these fields from today.', 'good'); }
         else say('Not saved: ' + saveMsg(res, 'the save did not go through.') + ' These fields are used for this print only.', 'bad');
@@ -606,8 +608,8 @@
       if (logs) logs = logs.filter(function (x) { return !replaced[x.id] && x.outcome !== 'note'; });
       var WORD = { ok: 'done', recorded: 'recorded', concern: 'concern', not_done: 'not done', part_done: 'part done' };
       function logText(x) { var t = type[x.check_type_id] || {}, key = String(t.type_key || '');
-        if (key === 'dog_note' || key === 'litter_note') return (key === 'litter_note' ? 'Litter note' : 'Note') + ' ' + londonTime(x.happened_at || x.taken_at) + ': ' + String(x.note || '');
-        return (t.label || 'Check') + ' ' + londonTime(x.happened_at || x.taken_at) + ': ' + (WORD[x.outcome] || x.outcome || '') + (x.item ? ' (' + x.item + ')' : '') + (x.note ? ' – ' + x.note : ''); }
+        if (key === 'dog_note' || key === 'litter_note') return (key === 'litter_note' ? 'Litter note' : 'Note') + ' ' + londonTime(x.happened_at || x.taken_at) + ': ' + hn(x.note, { table: 'check_log', col: 'note', how: x.how_recorded });
+        return (t.label || 'Check') + ' ' + londonTime(x.happened_at || x.taken_at) + ': ' + (WORD[x.outcome] || x.outcome || '') + (x.item ? ' (' + x.item + ')' : '') + (hn(x.note, { table: 'check_log', col: 'note', how: x.how_recorded }) ? ' – ' + hn(x.note, { table: 'check_log', col: 'note', how: x.how_recorded }) : ''); }
       Array.prototype.forEach.call(sheet.querySelectorAll('[data-ad-today]'), function (b) {
         var id = b.getAttribute('data-ad-today'); b.textContent = '';
         var lines = [];
