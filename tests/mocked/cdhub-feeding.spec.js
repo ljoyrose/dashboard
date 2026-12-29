@@ -65,16 +65,17 @@ test('Feeding: a blank amount says not recorded and is left out of the totals; a
   await expect(page.locator('[data-fd-food="Food One"] [data-fd-total]')).toHaveText('240g a day \u00b7 1.7 kg a week \u00b7 1 not recorded');
 });
 
-test('Feeding: every animal in an area or on site is listed, a pup or an adult with no class included; a stay that ended with no leaving record goes under No area; one off site or gone is not', async ({ page, guard }) => {
+test('Feeding: every animal in an area or on site is listed, a pup, or an adult with no class, with or without a room, included; a stay that ended with no leaving record goes under No area; one off site or gone is not', async ({ page, guard }) => {
   await open(page, guard, undefined, (w) => {
     put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', [
       'sub-f1,t,Dog A,Female,2021-01-01,Pet,neutered', 'sub-p1,t,Pup A,Female,2026-09-03,Pup,entire', 'sub-p2,t,Pup B,Male,2026-09-03,Pup,entire',
-      'sub-a1,t,Dog E,Male,2021-01-01,Pet,neutered', 'sub-g1,t,Dog F,Male,2021-01-01,Pet,neutered', 'sub-g2,t,Pup C,Male,2026-09-03,Pup,entire', 'sub-m1,t,Dog G,Male,2021-01-01,Pet,neutered']));
-    put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['sub-f1', 'sub-p1', 'sub-p2', 'sub-a1', 'sub-g1', 'sub-g2', 'sub-m1']
+      'sub-a1,t,Dog E,Male,2021-01-01,Pet,neutered', 'sub-g1,t,Dog F,Male,2021-01-01,Pet,neutered', 'sub-g2,t,Pup C,Male,2026-09-03,Pup,entire', 'sub-m1,t,Dog G,Male,2021-01-01,Pet,neutered',
+      'sub-n1,t,Dog H,Male,2021-01-01,Pet,neutered', 'sub-w1,t,Dog I,Male,2021-01-01,Pet,neutered']));
+    put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['sub-f1', 'sub-p1', 'sub-p2', 'sub-a1', 'sub-g1', 'sub-g2', 'sub-m1', 'sub-n1', 'sub-w1']
       .map((id, i) => 's' + i + ',t,' + id + ',' + (id === 'sub-g2' ? 'Collected' : 'Active'))));
     put(w, 'BLD-occupancy.csv', csv('id,tenant_id,subject_id,area_id,off_site_kind,moved_in,moved_out,classification,classification_note', [
       'o1,t,sub-f1,ar-2,,2025-01-01,,SLA,', 'o2,t,sub-p1,ar-1,,2026-09-03,,,', 'o3,t,sub-a1,ar-1,,2025-01-01,,,',
-      'o4,t,sub-g1,,owned_by_family,2025-01-01,,SLA,', 'o5,t,sub-g2,ar-1,,2026-09-03,,,', 'o6,t,sub-m1,ar-3,,2025-01-01,2026-11-01,SLA,']));
+      'o4,t,sub-g1,,owned_by_family,2025-01-01,,SLA,', 'o5,t,sub-g2,ar-1,,2026-09-03,,,', 'o6,t,sub-m1,ar-3,,2025-01-01,2026-11-01,SLA,', 'o7,t,sub-w1,,temporary,2026-12-01,,,']));
     put(w, 'BLD-diet.csv', csv(DIET_HEAD, ['d1,t,sub-p1,Food One,50,4,,2026-11-01,,,,Staff A,2026-11-01T08:00:00Z']));
   });
   await page.evaluate(() => go('feeding'));
@@ -82,12 +83,12 @@ test('Feeding: every animal in an area or on site is listed, a pup or an adult w
   await expect(room('ar-1').locator('.fd-a')).toHaveText(['Dog E', 'Pup A']);
   await expect(room('ar-1').locator('.fd-b')).toHaveText(['No diet', 'Food One \u00b7 50g \u00d7 4 = 200g a day']);
   await expect(room('ar-2').locator('.fd-a')).toHaveText(['Dog A']);
-  await expect(room('').locator('.fd-a')).toHaveText(['Dog G', 'Pup B']);
+  await expect(room('').locator('.fd-a')).toHaveText(['Dog G', 'Dog H', 'Pup B']);
   await expect(page.locator('[data-fd-food="Food One"] .fd-a')).toHaveText(['Pup A']);
-  await expect(page.locator('#main .help')).toContainText('4 with no diet.');
+  await expect(page.locator('#main .help')).toContainText('5 with no diet.');
   const same = await page.evaluate(() => ({ here: counts().here.map((d) => d.id).sort(),
     page: Array.from(document.querySelectorAll('[data-fd="room"] a[data-dog-link]')).map((a) => a.getAttribute('href').split('/').pop()).sort() }));
-  expect(same.here).toEqual(['sub-a1', 'sub-f1', 'sub-m1', 'sub-p1', 'sub-p2']);
+  expect(same.here).toEqual(['sub-a1', 'sub-f1', 'sub-m1', 'sub-n1', 'sub-p1', 'sub-p2']);
   expect(same.page).toEqual(same.here);
 });
 

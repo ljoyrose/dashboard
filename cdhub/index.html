@@ -1912,11 +1912,10 @@ function months(iso){ if(!iso||!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
  return m<0?null:m; }
 function isEntire(d){ return !/^(neutered|spayed)$/.test(d.neuter||'entire'); }
 function onPrem(d){
- if(hubGone(d)) return false;
- if(presenceOn(d.id,todayISO()).state==='here') return true;
- if(d.classification) return d.classification!=='Collected' && !d.off;
-
- return d.kind==='Pup' && !d.off && /^(active|in training)$/i.test(d.state||''); }
+ var at=presenceOn(d.id,todayISO()).state;
+ if(at==='here') return true;
+ if(at!=='none'||d.off) return false;
+ return !!d.classification||/^(active|in training)$/i.test(d.state||''); }
 var STATUS=[['BI','Bitch','st-bi',null],['ST','Stud','st-st',null],
  ['TR','Training','st-tr',null],
  ['LN','Litter no mum','st-ln',null],['PU','Puppy','st-pu',null],['DE','Deceased','st-de',null],['CL','Collected','st-cl',null]];
