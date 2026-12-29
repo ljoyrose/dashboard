@@ -31,6 +31,7 @@
 <script src="mail.js"></script>
 <script src="status.js"></script>
 <script src="alerts.js"></script>
+<script src="ownership.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../house.css">
@@ -499,7 +500,23 @@
         { label: 'Expiring', value: v('expiring'), href: '#/all?show=expiring' },
         { label: 'Live', value: v('live'), href: '#/all?show=live' }] });
   }
-  function page() {
+  // C3: when the data was last scanned, so a stale scan shows. Rows never scanned stay "Not checked" (core.js); this line only
+  // reports the newest checked_uk in the sheet (UK time, written by the engine).
+  function lastScanned() {
+    var newest = '';
+    rows.forEach(function (r) { var c = String(r.checked_uk || '').trim(); if (/^\d{4}-\d{2}-\d{2}/.test(c) && c > newest) newest = c; });
+    return '<p class="hint" data-last-scanned="' + esc(newest) + '">' + (newest ? 'Last scanned ' + esc(newest) + ' UK' : 'Not scanned yet') + '</p>';
+  }
+  // C4: a domain whose row says monitor only (separate owner) never gets a suggested mail or DNS change.
+  var OW = window.EstateOwnership;
+  function monitorOnly(domain) {
+    return rows.some(function (r) {
+      var t = E.normaliseTarget(r.url_or_domain);
+      return t.ok && t.domain.replace(/^www\./, '') === domain && OW && OW.ownerClass(r.owner_role) === 'monitor only';
+    });
+  }
+  function page() { return lastScanned() + pageBody(); }
+  function pageBody() {
     if (view === 'home') return mainPage();
     var list = E.applyFilters(rows, filters), shown = inView(list), sk = showOf();
     if (sk) shown = shown.filter(SHOW[sk][1]);
@@ -538,6 +555,7 @@
   function mailPage(list) {
     var cards = mailCards(list), one = domOf(), all = esc(E.filterHash('mail', filters));
     if (one) cards = cards.filter(function (c) { return c.domain === one; });
+    cards.forEach(function (c) { if (monitorOnly(c.domain)) { c.fix = ''; c.monitorOnly = true; } });
     var bad = cards.filter(function (c) { return c.faults.length; }).length;
     var h = '<p class="needs">DNS &amp; Email</p><p class="hint">' + (one ? 'One domain. <a href="' + all + '">Show all</a>' : 'Read only. Every fix here is an owner-only DNS change, made by hand.') + '</p>' +
       tabLine('Mail map') + tabLine('Mail switch') + filterRow();
@@ -551,6 +569,7 @@
         '<div class="badges">' + c.checks.map(function (k) { return '<span class="badge' + lv[k.level] + '" data-check="' + k.id + '" data-level="' + k.level + '"><b>' + k.name + '</b>' + esc(k.value) + '</span>'; }).join('') + '</div>' +
         '<p class="m" data-switch="' + esc(c.progress.cls) + '"' + (c.progress.step ? ' data-step="' + c.progress.step + '"' : '') + '>Move to Workspace: ' + esc(c.progress.text) + '</p>' +
         (c.faults.length ? '<ul class="mfaults">' + c.faults.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' : '') +
+        (c.monitorOnly ? '<p class="m" data-monitor-only>Monitor only: separate owner. No changes suggested.</p>' : '') +
         (c.fix ? '<div class="mfix" data-fix><b>Owner-only DNS change</b>' + c.fix.split('\n').map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' : '') +
         (c.chains.length ? '<div class="mmap"><b>Mail map</b>' + c.chains.map(function (x) { return '<p class="' + (x.flag ? 'flag' : '') + '" data-hop="' + esc(x.address) + '">' + esc(x.text) + '</p>'; }).join('') + '</div>' : '') +
         '</div>';
