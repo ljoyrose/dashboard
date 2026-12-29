@@ -8313,7 +8313,8 @@ function bindMeds(){ var p=document.getElementById('medsPrint'), c=document.getE
   if(!R){ say('Getting the register ready. Press Print again.'); medsLib().catch(function(){ say('Not opened: the register could not load. Try again.'); }); return; }
   var x=medsMake(R), html=x.sheets?R.toYearHtml(x.head,x.sheets):R.toHtml(x.head,x.lines);
   window.__medsPrint=html; var w=window.open('meds-print.html','_blank');   /* meds-print.html prints window.__medsPrint */
-  if(w) say('Opened '+x.lines.length+' entr'+(x.lines.length===1?'y':'ies')+' to print.');
+  var np=R.printed(x.lines).length;
+  if(w) say('Opened '+np+' entr'+(np===1?'y':'ies')+' to print.');
   else { window.__medsPrint=''; saveBlob(new Blob([html],{type:'text/html'}),R.fileName(x.ym,'html')); say('Pop-ups are blocked, so the register was downloaded to print.'); } });
  c.addEventListener('click',function(){ medsLib().then(function(R){ var x=medsMake(R);
    saveBlob(new Blob([R.toCsv(x.head,x.lines)],{type:'text/csv;charset=utf-8'}),R.fileName(x.ym,'csv')); say('Downloaded '+x.lines.length+' entr'+(x.lines.length===1?'y':'ies')+'.'); })

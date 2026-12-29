@@ -104,6 +104,7 @@
     mine.forEach(function (r) { byId[str(r.id)] = r; if (str(r.outcome) === 'note' && str(r.note_for_id)) (later[str(r.note_for_id)] = later[str(r.note_for_id)] || []).push(r); });
     return mine.filter(function (r) {
       if (str(r.outcome) === 'note' && str(r.note_for_id)) return false;
+      if (str(r.outcome) === 'void') return false;
       if (/needed$/.test(str(r.outcome))) return false;   // not needed (and its Undo) is no dose given (1.5.89)
       if (parasite[str(r.check_type_id)] && (str(r.outcome) === 'not_done' || str(r.outcome) === 'part_done')) return false;
       if (MedRows.procedureDrug && MedRows.procedureDrug(r.item, r.note)) return false;
@@ -151,7 +152,7 @@
       if (!w.date || w.date.slice(0, 7) !== ym) return;
       var sid = str(r.subject_id), d = sid ? dogOf(sid) : null;
       var line = {
-        id: str(r.id), sort: w.date + ' ' + (w.time || '99:99'),
+        id: str(r.id), replaced: str(r._replaced), sort: w.date + ' ' + (w.time || '99:99'),
         date: w.date, time: str(r.time_given).toLowerCase() === 'false' ? '' : w.time, noTime: str(r.time_given).toLowerCase() === 'false',
         source: SOURCE[str(r._from)] || SOURCE.dispense,   // _from, not the sheet's own source column (where a row came from)
         dog: d && str(d.name) ? str(d.name) : '', offList: !!sid && !d,
@@ -238,6 +239,7 @@
 
   /* One month is one A4 landscape sheet, shrunk to fit (the temperature history rule). A year is one sheet per month. */
   function sheetHtml(head, lines, ym) {
+    lines = printed(lines);
     if (!lines || !lines.length) return '';
     var cols = COLUMNS.filter(function (c) { return c[0] !== 'note'; });
     var title = 'Medicines register · ' + monthWords(ym || head.month);
@@ -280,7 +282,7 @@
   /** A whole year: one A4 sheet per month that has a record. A year with none is one line. */
   function toYearHtml(head, sheets) {
     var title = 'Medicines register · ' + str(head.year);
-    var kept = (sheets || []).filter(function (s) { return s && s.lines && s.lines.length; });
+    var kept = (sheets || []).filter(function (s) { return s && printed(s.lines).length; });
     var body = kept.length ? kept.map(function (s) { return sheetHtml(head, s.lines, s.month); }).join('')
       : sheetHtml(head, [], str(head.year));
     return '<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -305,6 +307,23 @@
     });
     return m;
   }
+  function correctedBy(logs, jobs, copied) {
+    var fix = {}, on = {};
+    (logs || []).forEach(function (r) { if (str(r.corrects_id) && str(r.id)) fix['#' + str(r.corrects_id)] = r; });
+    jobs.forEach(function (j) { if (when(j).date) on['#' + str(j.id)] = 1; });
+    return function (id) {
+      var c = fix['#' + str(id)], been = {}, found = '';
+      been['#' + str(id)] = 1;
+      while (c) {
+        if (been['#' + str(c.id)]) return '';
+        been['#' + str(c.id)] = 1;
+        if (on['#' + str(c.id)] || copied[str(c.id).toLowerCase()] || /^(void|not_done)$/.test(str(c.outcome))) found = str(c.id);
+        c = fix['#' + str(c.id)];
+      }
+      return found;
+    };
+  }
+  function printed(lines) { return (lines || []).filter(function (l) { return !l.replaced; }); }
   function combine(dispense, logs, types, today, links) {
     var copied = {}, seen = {}, out = [], paired = copyLinks(links);
     (dispense || []).forEach(function (r) { (paired[str(r.id)] || ids(r.note + ' ' + r.source)).forEach(function (i) { copied[i.toLowerCase()] = 1; }); });
@@ -324,7 +343,9 @@
         given_by: str(root.given_by) || str(r.given_by), _amended: str(r.change_reason) || 'details corrected'
       });
     });
-    (dispense || []).concat(fromChecks(logs, types, today).filter(function (j) { return !copied[String(j.id).toLowerCase()]; })).forEach(function (r) {
+    var jobs = fromChecks(logs, types, today), isOld = correctedBy(logs, jobs, copied), old = [];
+    jobs = jobs.filter(function (j) { return !copied[String(j.id).toLowerCase()]; }).filter(function (j) { j._replaced = isOld(j.id); if (!j._replaced) return true; old.push(j); return false; });
+    (dispense || []).concat(jobs, old).forEach(function (r) {
       if (skip(r)) return;   // replaced by an Amend or Remove, or a course dose not given (1 Dec 2026)
       if (MedRows.doseEnded && MedRows.doseEnded(r, today)) return;
       if (MedRows.procedureDrug && MedRows.procedureDrug(r.product || r.item, r.note)) return;
@@ -344,6 +365,6 @@
     return out;
   }
 
-  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, clean: clean, build: build, cell: cell, paperCell: function (l, k) { return cell(l, k, false, true); }, gaps: gaps,
+  return { NR: NR, COLUMNS: COLUMNS, FROM: FROM, months: months, counts: counts, fromChecks: fromChecks, combine: combine, printed: printed, clean: clean, build: build, cell: cell, paperCell: function (l, k) { return cell(l, k, false, true); }, gaps: gaps,
     toCsv: toCsv, toHtml: toHtml, toYearHtml: toYearHtml, fileName: fileName, monthWords: monthWords };
 }));
