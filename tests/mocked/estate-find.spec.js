@@ -179,7 +179,8 @@ test('on a phone the dropdowns fold behind one button, and a filter in use shows
   await expect(company).toBeHidden();
   await expect(page.locator('[data-filters-on]')).toHaveCount(0);
   await button.click();
-  await expect(company).toBeVisible();
+  await expect(company).toBeInViewport();
+  await expect(page.locator('[data-filter="flag"]')).toBeInViewport();
   await company.selectOption('Second Ltd');
   await expect(found(page)).toHaveText('2 of 18');
   await expect(company).toBeVisible();
@@ -187,7 +188,7 @@ test('on a phone the dropdowns fold behind one button, and a filter in use shows
   await button.click();
   await expect(company).toBeHidden();
   const on = page.locator('[data-filters-on]');
-  await expect(on).toBeVisible();
+  await expect(on).toBeInViewport();
   await expect(on).toContainText('Filters on: Company: Second Ltd');
   await page.setViewportSize({ width: 580, height: 780 });
   await expect(company).toBeHidden();
