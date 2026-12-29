@@ -5228,7 +5228,7 @@ function bindDogPhotos(){
   });
  });
 }
-function dogOnDefault(d){ var sc=statusOf(d).code; return /^active$/i.test(d.state||'') && (sc==='BI'||sc==='ST'||sc==='PU'); }
+function dogOnDefault(d){ var sc=statusOf(d).code; return !hubGone(d) && /^active$/i.test(d.state||'') && (sc==='BI'||sc==='ST'||sc==='PU'); }
 function drawDogs(){
  var v=function(i){var e=document.getElementById(i);return e?(e.value||''):'';};
  var q=v('q').toLowerCase(),fs=v('fs'),fn=v('fn'),fa=v('fa'),fst=v('fst'),fc=v('fc'),ft=v('ft');
