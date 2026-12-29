@@ -351,7 +351,7 @@ test('photos to approve: when their files fail, Main and Decide say so; Try agai
   await expect(page.locator('#decideCard')).toContainText('1 temperature photo to approve');
 });
 
-test('the temperature photo files are asked for only after the page has loaded and settled', async ({ page, guard }) => {
+test('the temperature photo files are fetched only after the page has loaded and settled', async ({ page, guard }) => {
   await setUp(page, guard);
   await page.evaluate(() => go('map'));
   await page.reload();
