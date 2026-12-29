@@ -10,10 +10,6 @@
 //         style for spacing"); one joined control (buttons with no side lines of their own) is fine
 //   wide  a control, label, picture or table that runs past its card or the screen (3 Dec 2026, the owner: "some are cut off
 //         as too wide"); one inside a box that scrolls sideways is fine, and a fixed bar is measured against the screen
-//   subject a detail, edit or record view (its own Back, a "Back to X" in a detail header, or marked data-detail) must show its subject's name in its largest
-//         heading, marked data-subject (staff/lib/detail-head.js), at least as big and bold (600) as any other heading in
-//         the view; a header marked data-expect-photo (the subject has a main photo) must show it. On where asked
-//         ({subject: true})
 //   dead  a status chip with a count or a flag (3 late, 1 due, missing, not yet, 2 of 5) that is not a button or link and
 //         sits in none: it must open the place to fix it (4 Dec 2026). On where asked ({dead: true}): CD Hub
 //   help  at most one help line (.help, [data-help]) shown under each heading, 20 words or fewer; no shown sentence names a file, table,
