@@ -3,6 +3,7 @@
 // - A file whose Drive modifiedTime is unchanged since the last read on this device is not read again (the folder list is always live).
 // - Compliance shows a read up to 5 minutes old at once, always with "As of <time>" and Refresh; older waits for the live read.
 const { test, expect } = require('../support/test');
+const { pinTestDay } = require('../support/test-day');
 
 const signIn = async (page) => {
   await expect(page.locator('#signinbtn')).toBeEnabled();
@@ -60,7 +61,7 @@ test.describe('CD Hub: Compliance speed', () => {
   });
 
   test('second open uses the kept read: Compliance shows at once with "As of", unchanged files are not read again', async ({ page, guard }) => {
-    await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
+    await pinTestDay(page);
     await page.goto('cdhub/#/compliance');
     await signIn(page);
     await fullRead(page);

@@ -1,5 +1,6 @@
 // Job screen on the staff page. Pretend rooms, dogs, tags and jobs; fake code and fake save address only.
 const { test, expect } = require('../support/test');
+const { pinTestDay } = require('../support/test-day');
 
 test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED/] });   // the no-signal test cuts sends off on purpose
 
@@ -548,7 +549,7 @@ test('a save refused as a repeat says so once, in plain words', async ({ page })
 });
 
 test('Part done needs a note, saves as part_done and shows on the card, not as done', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
+  await pinTestDay(page);
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   await page.locator('[data-group="Grooming"]').click();
