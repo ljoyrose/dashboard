@@ -7,7 +7,7 @@
    the first time a dog card needs them (index.html dietNeed), never on first open. It uses the hub's own helpers
    (esc, todayLondon, sinkSend, showSave, CD ...) and keeps the rows in DIET.rows. */
 function dietNow(d){ var D=window.BLDDiet; return D?D.current(DIET.rows||[],d.id,todayLondon()):null; }
-function dietCardLine(d){ var x=dietNow(d); return x?'<div class="meta" data-k="diet"><span>'+esc(BLDDiet.line(x))+'</span></div>':'<div class="meta" data-k="diet-room" aria-hidden="true"><span>\u00a0</span></div>'; }
+function dietCardLine(d){ var x=dietNow(d); return x?'<div class="meta" data-k="diet"><span title="'+esc(BLDDiet.line(x))+'">'+esc(BLDDiet.line(x))+'</span></div>':'<div class="meta" data-k="diet-room" aria-hidden="true"><span>\u00a0</span></div>'; }
 function dietMeals(d){ var cur=dietNow(d); if(cur&&+cur.meals>0) return +cur.meals;
  try{ return window.BLDDue?BLDDue.timesPerDay(T['BLD-breeding_rule.csv']||[],'feeding',todayLondon(),{births:[d.dob||'']}):1; }catch(e){ return 1; } }
 function dietHint(d,meals){ var D=window.BLDDiet, w=d.weights&&d.weights.length?d.weights[d.weights.length-1]:null; if(!D||!w) return '';
