@@ -13,7 +13,8 @@ function bbSaveSetup(table,f){
 /* Breed Better: the animal's own status (owner only, append only): a new subject_status row from a date; the page's copy gets it,
    so Breed Better and the hub's lists read the new status at once */
 function bbSaveStatus(f){
- return sinkPost('subject_status',f).then(function(j){ var r=bbSaved(j);
+ return sinkPost('subject_status',f).then(function(j){ if(j&&j.ok&&j.result&&j.result.status==='queued'&&typeof presWait==='function') presWait('subject_status',{subject_id:f.subject_id,state:f.state,from_date:f.from_date});
+  var r=bbSaved(j);
   (T['BLD-subject_status.csv']=T['BLD-subject_status.csv']||[]).push({id:r.id,subject_id:f.subject_id,state:r.state||f.state,from_date:f.from_date,set_on:r.at||''}); }); }
 /* Breed Better Add and Edit (the owner, 4 Dec 2026): a new animal through the owner-only subject_create (its first status row,
    Active from today, comes with it); name, sex and date of birth through dog_details. The page's copy is updated too. */
