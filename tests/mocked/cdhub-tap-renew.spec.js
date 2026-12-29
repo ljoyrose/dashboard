@@ -1,6 +1,7 @@
 // In the last 10 minutes of the sign-in, the next tap on the page (not in a box being typed in) renews it quietly, once per
 // sign-in, in a browser tab and in the installed app. Invented rooms; pretend Google sign-in.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
+const { unfold } = require('../support/fold-open');
 
 async function open(page, guard, app) {
   if (app) await page.addInitScript(() => { const m = window.matchMedia.bind(window); window.matchMedia = (q) => (/display-mode: *standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : m(q)); });
@@ -36,6 +37,8 @@ test('installed app: a tap in the last 10 minutes renews the sign-in; a refused 
 test('a tap into a reading box, or one long before the end, never starts a renewal @regression', async ({ page, guard }) => {
   await open(page, guard, false);
   await page.evaluate(() => { window.__GIS_MODE = 'silent-ok'; });
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await unfold(page.locator('#main .tmp input'));
   const before = await calls(page);
   await page.locator('#main h2').first().click();   // 10 minutes or more left
   await nearEnd(page);

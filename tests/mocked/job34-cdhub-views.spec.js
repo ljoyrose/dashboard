@@ -1,4 +1,5 @@
 const { tabClick, openView, compOpen } = require('../support/tabs');
+const { unfold, openDevice } = require('../support/fold-open');
 // JOB 34 (group B): CD Hub buttons, links and states that no other spec proves yet.
 // Gap map: kept outside the repo. Every dog, litter and buyer here is invented (Test Dog One, Sample Buyer, @example.test).
 const { test, expect, HUBS, IDS, fixture, DRIVE } = require('../fixtures/job34/load');
@@ -140,17 +141,19 @@ test.describe('CD Hub: entry boxes on The round and Areas (saving not set up, so
   test('a temperature with 2 decimals is refused (1 decimal place only); one number asks for the other and does not save', async ({ page, guard }) => {
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'round');
+    await openDevice(page);
     await expect(page.locator('#sinkcard')).toContainText('Saving on this device: off');
     const box = page.locator('.tmin').first();
+    await unfold(box);
     const area = await box.getAttribute('data-area'), slot = await box.getAttribute('data-slot');
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="${slot}"]`);
     await box.fill('12.34');
     await box.blur();
-    await expect(msg.locator('.tsay')).toHaveText('Min: 1 decimal place only, e.g. 18.5');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('Min: 1 decimal place only, e.g. 18.5');
     await expect(box).toHaveClass(/\bbad\b/);
     await box.fill('12.5');
     await box.blur();
-    await expect(msg.locator('.tsay')).toHaveText('type max too, then it saves');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('type max too, then it saves');
     await expect(box).not.toHaveClass(/\bbad\b/);
   });
 
@@ -158,6 +161,7 @@ test.describe('CD Hub: entry boxes on The round and Areas (saving not set up, so
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'round');
     const racc = page.locator('.racc').first();
+    await unfold(racc);
     const ra = await racc.getAttribute('data-area');
     const rv = await racc.locator('option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean));
     await racc.selectOption(rv[rv.length - 1]);
@@ -180,17 +184,19 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
     await tab(page, 'round');
     const mn = page.locator('.tmin[data-slot="am"]').first();
     const area = await mn.getAttribute('data-area');
+    await unfold(mn);
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
     await mn.fill('18.2'); await mn.blur();
     await mx.fill('12.4'); await mx.blur();
     await expect(msg).toHaveAttribute('role', 'alert');
-    await expect(msg.locator('.tsay')).toHaveText('The lowest reading cannot be higher than the highest reading.');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('The lowest reading cannot be higher than the highest reading.');
     await expect(mn).toHaveClass(/\bbad\b/);
     await expect(mx).toHaveClass(/\bbad\b/);
     expect(sent).toHaveLength(0);
     await mx.fill('21.4'); await mx.blur();
-    await expect(msg.locator('.sv-line')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);   // the status words exactly; Amend may follow
+    await expect(msg.locator('[data-saved="good"]')).toBeVisible();
+    await expect(msg.locator('.sv-line')).toHaveText(/^\d{1,2}:\d\d [AP]M$/);
     await expect(mn).not.toHaveClass(/\bbad\b/);
     await expect(msg).not.toHaveAttribute('role', 'alert');
     expect(sent).toHaveLength(1);
@@ -201,10 +207,11 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
     await tab(page, 'round');
     const mn = page.locator('.tmin[data-slot="pm"]').first();
     const area = await mn.getAttribute('data-area');
+    await unfold(mn);
     await mn.fill('20.0'); await mn.blur();
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="pm"]`);
     await mx.fill('19.9'); await mx.blur();
-    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="pm"] .tsay`)).toHaveText('The lowest reading cannot be higher than the highest reading.');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('The lowest reading cannot be higher than the highest reading.');
   });
 
   test('a saved reading with max below min fails the Room temperatures data check and is flagged on The round', async ({ page, guard }) => {
@@ -218,7 +225,7 @@ test.describe('CD Hub: max lower than min = min and max typed the wrong way roun
     await tab(page, 'round');
     await page.locator('#rdate').fill('2026-01-15');
     await page.locator('#rdate').dispatchEvent('change');
-    await expect(page.locator('.tmsg[data-area="area-2"][data-slot="am"]')).toContainText('max lower than min');
+    await expect(page.locator('.tnote[data-area="area-2"][data-slot="am"]')).toContainText('max lower than min');
     await expect(page.locator('#kept-readings')).toContainText('max lower than min');
   });
 
@@ -404,20 +411,21 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'round');
     const empty = page.locator('.tmsg .rempty[data-slot="am"]').first();
+    await unfold(empty);
     const area = await empty.getAttribute('data-area');
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
     const mn = page.locator(`.tmin[data-area="${area}"][data-slot="am"]`);
     await mn.focus(); await mn.blur();   // touched and left blank
     await expect(msg.locator('.rempty')).toBeVisible();
-    await expect(msg.locator('.tsay')).toHaveCount(0);
+    await expect(page.locator('#house-toast'), 'no hint').toBeHidden();
     await mn.fill('11.3'); await mn.blur();
-    await expect(msg.locator('.tsay')).toHaveText('type max too, then it saves');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('type max too, then it saves');
     await expect(msg.locator('.rempty')).toBeVisible();
     await mn.fill(''); await mn.blur();   // both blank again: the button alone
-    await expect(msg.locator('.tsay')).toHaveCount(0);
+    await expect(page.locator('#house-toast'), 'no hint').toBeHidden();
     expect(sent.length).toBe(0);
     await msg.locator('.rempty').click();
-    await expect(msg).toContainText('empty, saved');
+    await expect(msg.locator('[data-saved="good"]')).toHaveText('Empty');
     expect(sent.length).toBe(1);
   });
 
@@ -429,21 +437,24 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'round');
     const empty = page.locator('.tmsg .rempty[data-slot="am"]').first();
+    await unfold(empty);
     const area = await empty.getAttribute('data-area');
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
     await page.locator(`.tmin[data-area="${area}"][data-slot="am"]`).fill('11.3');
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await mx.fill('14.2'); await mx.blur();
-    await expect(msg).toContainText('Not saved');
+    await expect(page.locator('#house-toast .ht-t')).toContainText('Not saved');
+    await expect(page.locator('#house-toast')).toHaveClass(/\bbad\b/);
     await expect(msg.locator('.rempty')).toBeVisible();
     const n = sent.length;
     await msg.locator('.rempty').click();   // Empty refused too: the error, and Empty again
     await expect.poll(() => sent.length).toBe(n + 1);
-    await expect(msg).toContainText('Not saved');
+    await expect(page.locator('#house-toast .ht-t')).toContainText('Not saved');
+    await expect(page.locator('#house-toast')).toHaveClass(/\bbad\b/);
     await expect(msg.locator('.rempty')).toBeVisible();
     refuse = false;
     await msg.locator('.rempty').click();
-    await expect(msg).toContainText('empty, saved');
+    await expect(msg.locator('[data-saved="good"]')).toHaveText('Empty');
     await expect(msg.locator('.rempty')).toHaveCount(0);
   });
 
@@ -452,22 +463,25 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     const sent = await sink(page, (b) => ({ ok: true, result: { status: 'saved', table: b.table, id: 'rdg-test-1', at: new Date().toISOString() } }));
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'round');
+    await openDevice(page);
     await expect(page.locator('#sinkcard')).toContainText('Saving on this device: on');
     const box = page.locator('.tmin[data-slot="am"]').first();
+    await unfold(box);
     const area = await box.getAttribute('data-area');
     const msg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
     await box.fill('11.3'); await box.blur();
-    await expect(msg.locator('.tsay')).toHaveText('type max too, then it saves');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('type max too, then it saves');
     expect(sent.length).toBe(0);
     const mx = page.locator(`.tmax[data-area="${area}"][data-slot="am"]`);
     await mx.fill('14.2'); await mx.blur();
-    await expect(msg.locator('.sv-line')).toHaveText(/^Saved \d{1,2}:\d\d [AP]M$/);   // the status words exactly; Amend may follow
+    await expect(msg.locator('[data-saved="good"]')).toBeVisible();
+    await expect(msg.locator('.sv-line')).toHaveText(/^\d{1,2}:\d\d [AP]M$/);
     expect(sent.length).toBe(1);
     expect(sent[0]).toMatchObject({ v: 1, table: 'area_reading', action: 'add', code: 'test-code-1', fields: { area_id: area, min_c: '11.3', max_c: '14.2' } });
     expect(sent[0].fields.period_start).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00[+-]\d{2}:\d{2}$/);
     expect(sent[0].request_id).toMatch(/^cd[0-9a-f]{24}$/);
     await mx.fill('14.3'); await mx.blur();                         // a saved reading is never changed from here
-    await expect(msg).toContainText(/Already saved\. Wrong\? Tell|not used\. Saved: /);   // staff wording, or the signed-in Amend
+    await expect(page.locator('#house-toast .ht-t')).toContainText(/Already saved\. Wrong\? Tell|not used\. Saved: /);
     expect(sent.length).toBe(1);
   });
 
@@ -479,11 +493,14 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     await HUBS.cdhub.open(page, guard);
     await tab(page, 'round');
     const box = page.locator('.tmin[data-slot="am"]').first();
+    await unfold(box);
     const area = await box.getAttribute('data-area');
     await box.fill('11.0'); await box.blur();
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12.0');
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).blur();
-    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"] [data-saved="bad"]`)).toHaveText('Not saved: The low reading must be below the high reading.');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('Not saved: The low reading must be below the high reading.');
+    await expect(page.locator('#house-toast')).toHaveClass(/\bbad\b/);
+    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"] [data-saved="good"]`), 'nothing claims it saved').toHaveCount(0);
   });
 
   test('adding a dog to a cabin sends one move; a queued move says it is waiting for approval', async ({ page, guard }) => {
@@ -499,6 +516,7 @@ test.describe('CD Hub: The round saves through the save script (one row added, n
     });
     expect(pick, 'the test data has a dog that can be added to a cabin').not.toBeNull();
     const { area, dog } = pick;
+    await unfold(page.locator(`.radd[data-area="${area}"]`));
     await page.locator(`.radd[data-area="${area}"]`).selectOption(dog);
     await expect(page.locator(`.rsave[data-area="${area}"]`)).toContainText(/moved|waiting/i);
     expect(sent).toHaveLength(1);
@@ -543,12 +561,14 @@ test.describe('CD Hub: phone top bar Look menu (it replaced the More menu, the o
     await HUBS.cdhub.open(page, guard);
     await expect(page.locator('#moreBtn, #moreMenu')).toHaveCount(0);
     const btn = page.locator('#houseLookBtn'), menu = page.locator('#houseLook');
+    await openDevice(page);
     await btn.click();
     await expect(menu).toBeVisible();
     await expect(btn).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(btn).toHaveAttribute('aria-expanded', 'false');
+    await openDevice(page);
     await btn.click();
     await expect(menu).toBeVisible();
     await page.mouse.click(195, 760); // the lower page, well away from the header menu
