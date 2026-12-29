@@ -39,6 +39,7 @@ asOn('print link uses the menu markup and opens the print page', async ({ page }
   const href = await item.getAttribute('href');
   expect(href).toBe(await page.evaluate(() => location.origin + location.pathname.replace(/[^/]*$/, '') + 'staff/print/'));
   await page.locator('#nav button[data-go="staff"]').click();
+  await expect(page.locator('#main a.adm-card').first()).toBeVisible();
   const card = await page.evaluate(() => {
     const a = [...document.querySelectorAll('#main a.adm-card')].find((el) => (el.querySelector('span') || {}).textContent === 'Print');
     return a ? a.getAttribute('href') : '';
