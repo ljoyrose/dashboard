@@ -106,3 +106,11 @@ test('temperature print, more than 8 kept photos: every photo is on a page and n
   const r = await paper(page);
   for (const p of r.pages) { expect(p.overflow).not.toBe('hidden'); expect(p.lost, JSON.stringify(p)).toBe(0); }
 });
+
+for (const rooms of [0, 2]) {
+  test(`temperature print, ${rooms} rooms in the month: as many sheets in the PDF as pages, no blank sheet`, async ({ page, guard }) => {
+    await open(page, guard, { rooms, badDays: 0 });
+    const r = await paper(page);
+    expect(r.sheets).toBe(r.pages.length);
+  });
+}
