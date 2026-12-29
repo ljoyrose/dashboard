@@ -98,6 +98,22 @@ async function offCentrePicture(cx, cy, frac) {
   return bmp(g, PW, PH);
 }
 test.describe('CD Hub Round: read and keep a photo', () => {
+  test('the later tables landing while a photo reading is open leave its numbers and Save in place', async ({ page, guard }) => {
+    const sent = await open(page, guard, [RULE]);
+    await page.evaluate(() => go('round', false));
+    const btn = page.locator('.rphoto[data-slot="am"]').first();
+    const area = await btn.getAttribute('data-area');
+    await btn.click();
+    const box = page.locator(`[data-round-read^="${area}|am"]`);
+    await box.locator('input[data-rread="choose"]').setInputFiles({ name: 'thermo.bmp', mimeType: 'image/bmp', buffer: await thermoPicture() });
+    await expect(box.locator('[data-rread-msg]')).toContainText('Photo read min 11.3, max 13.2.');
+    await page.evaluate(() => { showTables(); redrawAfterRead(); });
+    await expect(page.locator(`.tmin[data-area="${area}"][data-slot="am"]`)).toHaveValue('11.3');
+    await expect(page.locator(`.tmax[data-area="${area}"][data-slot="am"]`)).toHaveValue('13.2');
+    await box.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => sent.map((b) => b.table || b.action)).toContain('area_reading');
+  });
+
   test('Photo on a reading line: Choose photo reads min and max, Save sends the reading, the same photo is kept with it @regression @live', async ({ page, guard }) => {
     const sent = await open(page, guard, [RULE]);
     await page.evaluate(() => go('round', false));
