@@ -3,6 +3,7 @@
 // Invented rooms; pretend save script; pretend Google sign-in.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 test.beforeEach(async ({ page }) => { await require('../support/dog-photo-world').statusNoVersion(page); });   // 19 Dec 2026: the photo outbox asks ?status
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -21,6 +22,8 @@ async function open(page, guard, rules) {
   await page.locator('#rdate').fill('2026-11-11');
   await page.locator('#rdate').dispatchEvent('change');
   await page.evaluate((r) => { T['BLD-breeding_rule.csv'] = r; }, rules);
+  await unfold(page.locator('.tmin[data-slot="am"]').first());
+  await expect(page.locator('.tmin[data-slot="am"]').first()).toBeVisible();
   return sent;
 }
 async function typeReading(page) {
@@ -67,7 +70,7 @@ test.describe('CD Hub Round: photo after a reading', () => {
     const sent = await open(page, guard, []);
     const area = await typeReading(page);
     await expect.poll(() => sent.length).toBe(1);
-    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`)).toContainText(/saved/i);
+    await expect(page.locator(`.tmsg[data-area="${area}"][data-slot="am"] [data-saved="good"]`)).toBeVisible();
     await expect(page.locator('[data-round-photo]')).toHaveCount(0);
   });
 });
@@ -182,6 +185,7 @@ test.describe('CD Hub Round: read and keep a photo', () => {
     await expect(ctl).toContainText('Photo waiting to send', { timeout: 15000 });
     expect(await page.evaluate(() => PQ.length)).toBe(1);
     expect(sent).toHaveLength(0);
+    await unfold(page.locator('.tmin[data-slot="am"]').first());
     await typeReading(page);
     await expect.poll(() => sent.map((b) => b.table || b.action)).toEqual(['area_reading', 'file_add', 'link_add']);
     expect(sent[2].fields).toMatchObject({ from_table: 'area_reading', from_id: 'ar-1', role: 'evidence' });

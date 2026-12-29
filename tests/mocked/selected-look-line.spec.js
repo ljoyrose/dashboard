@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { test: base, expect } = require('../support/test');
 const { buildWorld, IDS } = require('../support/world');
+const { openDevice } = require('../support/fold-open');
 
 const BB = path.resolve(__dirname, '..', 'fixtures', 'breed-better');
 const test = base.extend({ world: async ({}, use) => {
@@ -145,8 +146,9 @@ test('@regression Colour line applies only when picked', async ({ page }) => {
 test('@regression the Look menu lists Calm first, then Colour side line, then Colour line', async ({ page }) => {
   await open(page, 'items');
   await expect(page.locator('#itmPage')).toBeVisible();
-  await page.locator('header').getByRole('button', { name: 'Look', exact: true }).click();
-  const g = page.locator('header [role="dialog"][aria-label="Look"]').getByRole('group', { name: 'Selected' });
+  await openDevice(page);
+  await page.locator('#devicePanel').getByRole('button', { name: 'Look', exact: true }).click();
+  const g = page.locator('#devicePanel [role="dialog"][aria-label="Look"]').getByRole('group', { name: 'Selected' });
   await expect(g.getByRole('button')).toHaveText(['Calm', 'Colour side line', 'Colour line']);
   await expect(g.getByRole('button', { name: 'Calm', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
