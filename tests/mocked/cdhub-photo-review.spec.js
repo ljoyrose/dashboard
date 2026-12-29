@@ -47,7 +47,6 @@ async function setUp(page, guard, o) {
   // the photos load as real images, so the screen knows each was seen (All the rest look right needs that)
   await page.route(/\/drive\/v3\/files\/DRIVEthermoPhoto\d\?[^#]*alt=media/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
   await HUBS.cdhub.open(page, guard);
-  if (o.before) await o.before();
   await page.evaluate(() => go('compliance/compPhotos'));                          // its tab (Records), its fold open
   const box = page.locator('#compPhotos');
   await expect(box).toBeVisible();
@@ -218,8 +217,15 @@ test('a kept photo whose reading is older than the loaded readings is fetched, c
 });
 
 test('a kept photo whose older reading cannot be read: the page says so and Try again fetches it @regression', async ({ page, guard }) => {
-  await page.addInitScript(() => { window.__oldDown = true; });
-  const { box } = await setUp(page, guard, Object.assign({ before: () => page.evaluate(() => { const real = readDriveFile; window.readDriveFile = (f, ...a) => (window.__oldDown && f.name === AR ? Promise.reject(new Error('down')) : real(f, ...a)); }) }, OLD));
+  const { box } = await setUp(page, guard, OLD);
+  await expect.poll(() => page.evaluate(() => RD.all)).toBe(true);
+  await page.evaluate(() => {
+    const real = readDriveFile;
+    window.__oldDown = true;
+    window.readDriveFile = (f, ...a) => (window.__oldDown && f.name === AR ? Promise.reject(new Error('down')) : real(f, ...a));
+    T[AR] = rdRows(T[AR]);
+    prRedraw();
+  });
   await expect(box.locator('[data-old-fail]')).toHaveText('Older readings could not be read. Try again');
   await expect(card(box, 'rdg-1|fil-1')).toHaveCount(1);
   await page.evaluate(() => { window.__oldDown = false; });
