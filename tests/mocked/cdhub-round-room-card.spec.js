@@ -4,6 +4,7 @@ const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { unfold } = require('../support/fold-open');
 
 async function seed(page, dob) {
+  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
   await HUBS.cdhub.open(page);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok' && window.CD && CD.dogs && CD.dogs.length);
   await page.evaluate((dob) => {

@@ -710,6 +710,8 @@
     var doHref = escHtml(spec.doHref || '#/do');
     if (spec.error) {
       h += '<section class="card hm-fail" data-hm="fail" role="status"><h3>Could not read</h3><p class="note">' + escHtml(spec.error) + '</p></section>';
+    } else if (!rows.length && spec.wait) {
+      h += '<section class="card" data-hm="wait" role="status"><p class="note">' + escHtml(spec.wait) + '</p></section>';
     } else if (!rows.length) {
       h += '<section class="card hm-empty" data-hm="empty"><span class="hm-ok" aria-hidden="true">✓</span><h3>Nothing needs you</h3></section>';
     } else {
