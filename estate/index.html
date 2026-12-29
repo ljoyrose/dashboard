@@ -87,7 +87,7 @@
   .wnone { display: grid; gap: 8px; justify-items: start; overflow-wrap: anywhere; }
   .wnone p { margin: 0; }
   .wuse { display: none; margin: 0; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-small); overflow-wrap: anywhere; }
-  @media (max-width: 600px) { #view > :is(details.add, .tiles, [data-tiles-for]) { order: 1; } #view > .house-filters ~ :not(.wuse) { order: 2; }
+  @media (max-width: 600px) { #view > .wfind ~ :is(details.add, .tiles, [data-tiles-for]) { order: 1; } #view > .house-filters ~ :not(.wuse) { order: 2; }
     .house-filters:not(.open) + .wuse { display: flex; } .wfind .wq { flex-basis: 100%; } .wfind[data-on] ~ .tiles, .wfind[data-on] ~ [data-tiles-for] { display: none; } }
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   @media (min-width: 760px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -352,7 +352,8 @@
     return part('Soonest first', on) + part('No date', off);
   }
   function csvCell(v) {
-    var t = String(v == null ? '' : v);
+    var t = String(v == null ? '' : v).replace(/^(\d{2})\/(\d{2})\/(\d{4})(?=$| \d{2}:\d{2})/, '$3-$2-$1');
+    if (/^(0\d+|\d{12,}|\d+(\.\d+)?e[+\-]?\d+|\d{1,2}[\/\-]\d{1,4})$/i.test(t)) t = "'" + t;
     if (/^[\s\u0000-\u001f]*[=+\-@]/.test(t) || /^[\t\r\n]/.test(t)) t = "'" + t;
     return '"' + t.replace(/"/g, '""') + '"';
   }
