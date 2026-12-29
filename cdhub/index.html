@@ -3870,6 +3870,7 @@ function showTreats(id){
  if(el.scrollIntoView) el.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 var dogShown=300, unplacedShown=40, DOGFOCUS='', AREAFOCUS='', MEDDOG='', DOGQ='';   /* MEDDOG: the dog picked from the medicine table. DOGQ: a find that opens Dogs after its parts load */
+var DOGQ_ID='';
 /* one size band to its colour key (small, medium, large) */
 var SIZE_WORD={small:'Small',medium:'Medium',large:'Large'};   /* only when the owner has no size_label.* rows */
 /* the one place size is worked out: the dog's latest weight against the owner's cut-off rows. Run again after a new weight. */
@@ -5224,6 +5225,7 @@ function bindDogPhotos(){
   });
  });
 }
+function dogOnDefault(d){ var sc=statusOf(d).code; return /^active$/i.test(d.state||'') && (sc==='BI'||sc==='ST'||sc==='PU'); }
 function drawDogs(){
  var v=function(i){var e=document.getElementById(i);return e?(e.value||''):'';};
  var q=v('q').toLowerCase(),fs=v('fs'),fn=v('fn'),fa=v('fa'),fst=v('fst'),fc=v('fc'),ft=v('ft');
@@ -9332,7 +9334,11 @@ function goBody(id,push){
  if(id==='sops'&&sub) setTimeout(function(){ var r=document.querySelector('[data-sop="'+CSS.escape(sub)+'"]'); if(r&&r.scrollIntoView) r.scrollIntoView({block:'start'}); },0);
  if(id==='dogs'&&DOGPHOTO) setTimeout(function(){ var dp=DOGPHOTO, c=dp&&document.querySelector('article.dc[data-dog="'+CSS.escape(dp)+'"]'), o=c&&c.querySelector('[data-photo-open]'); if(!o) return; DOGPHOTO=''; if(c.scrollIntoView) c.scrollIntoView({block:'start'}); if(o.getAttribute('aria-expanded')!=='true') o.click(); },0);   /* Dogs still waiting for its parts: kept for its next draw */
  if(id==='dogs'){
-  if(DOGQ){ var qb=document.getElementById('q'); qb.value=DOGQ; DOGQ=''; setTimeout(function(){ qb.dispatchEvent(new Event('input')); },0); }
+  if(DOGQ){ var qb=document.getElementById('q'), qd=CD._byId[DOGQ_ID]; qb.value=DOGQ; DOGQ=''; DOGQ_ID='';
+   setTimeout(function(){
+    if(qd&&!dogOnDefault(qd)){ var qf=document.getElementById('fst'), qc=statusOf(qd).code; qf.value=qc;
+     Array.prototype.forEach.call(document.querySelectorAll('.sfb'),function(x){ x.setAttribute('aria-pressed',x.dataset.code===qc?'true':'false'); }); }
+    qb.dispatchEvent(new Event('input')); },0); }
   var fst=document.getElementById('fst');
   statusList().forEach(function(x){ var o=document.createElement('option'); o.value=x[0]; o.textContent=x[1]; fst.appendChild(o); });
   var cs={}; CD.dogs.forEach(function(d){ if(d.colour) cs[colourLabel(d)]=d; });
@@ -9587,6 +9593,7 @@ DashKit.search.register(function(q){
  (CD.dogs||[]).filter(function(d){ return hit([d.name,d.id,d.chip,d.breed].join(' ')); }).slice(0,12).forEach(function(d){
   out.push({group:L('dogs'),slot:4,title:d.name||d.id,sub:[d.sex,d.dob,d.chip?'chip '+d.chip:''].filter(Boolean).join(' · '),
    act:function(){ DOGQ=d.name||d.id; go('dogs'); focusView(); }});   /* DOGQ: filled in once Dogs has drawn (it may first wait for its parts) */
+  var hit=out[out.length-1], was=hit.act; hit.act=function(){ DOGQ_ID=d.id; was(); };
  });
  (CD.areas||[]).filter(function(a){ return hit([a.code,a.id,a.grouping].join(' ')); }).slice(0,12).forEach(function(a){
   out.push({group:L('areas'),slot:4,title:a.code||a.id,sub:a.grouping||'',act:function(){ go('areas/'+encodeURIComponent(a.id)); focusView(); }});
