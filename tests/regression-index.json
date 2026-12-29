@@ -3800,6 +3800,10 @@
   "ref": 1
  },
  {
+  "title": "a correction kept at place ${at} among other saves is sent on its own, so its link is never lost; the plain saves still go in a list @regression",
+  "ref": 1727
+ },
+ {
   "title": "animal card: a medicine marked not done is never shown or counted as given, also when it corrects a given one @regression",
   "ref": 1
  },
