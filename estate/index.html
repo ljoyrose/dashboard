@@ -74,6 +74,7 @@
   .banner.info { border-color: var(--ctl); background: var(--surface); }
   .needs { font-size: var(--fs-figure); font-weight: 600; margin: 0; }
   .hint { font-size: var(--fs-small); color: var(--muted); margin: 0; }
+  .scanned { font-size: var(--fs-small); color: var(--muted); margin: 0; }
 
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   @media (min-width: 760px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -505,7 +506,7 @@
   function lastScanned() {
     var newest = '';
     rows.forEach(function (r) { var c = String(r.checked_uk || '').trim(); if (/^\d{4}-\d{2}-\d{2}/.test(c) && c > newest) newest = c; });
-    return '<p class="hint" data-last-scanned="' + esc(newest) + '">' + (newest ? 'Last scanned ' + esc(newest) + ' UK' : 'Not scanned yet') + '</p>';
+    return '<p class="scanned" data-last-scanned="' + esc(newest) + '">' + (newest ? 'Last scanned ' + esc(newest) + ' UK' : 'Not scanned yet') + '</p>';
   }
   // C4: a domain whose row says monitor only (separate owner) never gets a suggested mail or DNS change.
   var OW = window.EstateOwnership;
