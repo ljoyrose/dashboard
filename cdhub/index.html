@@ -9275,7 +9275,7 @@ var NAV_CUR='';   /* the tab go() last marked: a later nav redraw marks the same
 function navCurrent(id){
  NAV_CUR=id; var sec=HubNav.sectionOf(id);
  Array.prototype.forEach.call(document.querySelectorAll('#nav [data-go]'),function(b){
-  var on=b.dataset.section?(sec&&b.dataset.section===sec.id):b.dataset.go===id;
+  var on=b.dataset.section?(sec&&b.dataset.section===sec.id):b.dataset.go===HubNav.menuView(id);
   if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
 }
 function go(id,push){
