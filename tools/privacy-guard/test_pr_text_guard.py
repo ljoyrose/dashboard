@@ -57,13 +57,17 @@ class CommentsCommitsBranches(unittest.TestCase):
     def m(self, msg):
         return {r for r, _ in g.check_commit(msg, DENY, ALLOW)}
 
-    def test_commit_one_technical_line(self):
-        for msg in ("Meds: parse dose units", "ref 1561: approvals log tail read", "Owner page: stamp label"):
+    def test_commit_subject(self):
+        for msg in ("ref 1561", "ref pending", "ref 7\n"):
             self.assertEqual(self.m(msg), set(), msg)
+        for msg in ("Meds: parse dose units", "ref 1561: approvals log tail read", "ref", "ref 12a", "Ref 12",
+                    "ref  12", "ref pending x", "Merge branch 'main' into claude/ref-12", "Merge pull request #1 from a/b"):
+            self.assertIn("SUBJECT", self.m(msg), msg)
 
     def test_commit_body_trailers_and_length_fail(self):
-        self.assertIn("COMMIT", self.m("Meds: units\n\nLonger body text"))
-        self.assertIn("COMMIT", self.m("Meds: units\n\nCo-Authored-By: X <noreply@anthropic.com>"))
+        self.assertIn("COMMIT", self.m("ref 12\n\nLonger body text"))
+        self.assertIn("COMMIT", self.m("ref 12\n\nCo-Authored-By: X <noreply@anthropic.com>"))
+        self.assertIn("COMMIT", self.m("ref 12\n\nClaude-Session: https://example.invalid/x"))
         self.assertIn("COMMIT", self.m("x" * 73))
 
     def test_commit_attribution_mention_deny_fail(self):
@@ -76,10 +80,90 @@ class CommentsCommitsBranches(unittest.TestCase):
         b = lambda n, num="": {r for r, _ in g.check_branch(n, DENY, ALLOW, num)}
         self.assertEqual(b("claude/ref-1565", 1565), set())
         self.assertEqual(b("claude/ref-pending-3fa9"), set())
-        for n in ("claude/temp-gap", "claude/ref-1565-extra", "claude/Owner-Fix", "claude/" + T1.lower()):
+        self.assertEqual(b("claude/ref-pending-" + "a" * 20), set())
+        for n in ("claude/temp-gap", "claude/ref-1565-extra", "claude/Owner-Fix", "claude/" + T1.lower(),
+                  "claude/ref-pending-", "claude/ref-pending-3FA9", "claude/ref-pending-3fa9-x", "r12", "main"):
             self.assertIn("BRANCH", b(n), n)
         self.assertIn("BRANCH", b("claude/ref-1565", 1566))
         self.assertIn("BRANCH", b("claude/ref-pending-3fa9", 1565))
+
+
+class CommitTextGuard(unittest.TestCase):
+    def setUp(self):
+        import subprocess, tempfile
+        import commit_text_guard as ct
+        self.ct, self.sp = ct, subprocess
+        self.dir = tempfile.mkdtemp()
+        self.git("init", "-q", "-b", "main")
+        self.commit("base", "2026-12-01T00:00:00Z")
+        self.base = self.head()
+
+    def git(self, *a, date=None):
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
+                   GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+        if date:
+            env.update(GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
+        return self.sp.run(["git", "-C", self.dir, *a], check=True, capture_output=True, text=True, env=env).stdout
+
+    def commit(self, msg, date):
+        self.git("commit", "-q", "--allow-empty", "-m", msg, date=date)
+
+    def head(self):
+        return self.git("rev-parse", "HEAD").strip()
+
+    def run_check(self, branch="claude/ref-pending-3fa9"):
+        cwd = os.getcwd()
+        os.chdir(self.dir)
+        try:
+            found, warned = self.ct.check(self.base, "HEAD", branch, DENY, ALLOW)
+        finally:
+            os.chdir(cwd)
+        return sorted({r for r, _ in found}), sorted({r for r, _ in warned})
+
+    def merge(self, msg, date):
+        self.git("checkout", "-q", "-b", "side", self.base)
+        self.commit("ref 1", "2026-12-02T00:00:00Z")
+        self.git("checkout", "-q", "-")
+        self.git("merge", "-q", "--no-ff", "-m", msg, "side", date=date)
+
+    def test_new_commits_need_ref_subject(self):
+        self.commit("ref 12", "2026-12-30T00:00:00Z")
+        self.assertEqual(self.run_check(), ([], []))
+        self.commit("Fix totals", "2026-12-30T00:00:01Z")
+        self.assertEqual(self.run_check(), (["SUBJECT"], []))
+
+    def test_older_subject_is_a_warning(self):
+        self.commit("Fix totals", "2026-12-25T00:00:00Z")
+        self.assertEqual(self.run_check(), ([], ["SUBJECT"]))
+        self.commit("ref 12\n\nbody", "2026-12-25T00:00:01Z")
+        self.assertEqual(self.run_check(), (["COMMIT"], ["SUBJECT"]))
+
+    def test_before_cutoff_is_skipped(self):
+        self.commit("Fix totals\n\nbody", "2026-12-20T00:00:00Z")
+        self.assertEqual(self.run_check(), ([], []))
+
+    def test_new_merge_needs_ref_subject(self):
+        self.git("checkout", "-q", "-b", "work")
+        self.merge("Merge branch 'side' into work", "2026-12-30T00:00:00Z")
+        self.assertEqual(self.run_check(), (["SUBJECT"], []))
+
+    def test_new_merge_with_ref_subject_passes(self):
+        self.git("checkout", "-q", "-b", "work")
+        self.merge("ref 12", "2026-12-30T00:00:00Z")
+        self.assertEqual(self.run_check(), ([], []))
+
+    def test_older_merge_is_a_warning(self):
+        self.git("checkout", "-q", "-b", "work")
+        self.merge("Merge branch 'side' into work", "2026-12-25T00:00:00Z")
+        self.assertEqual(self.run_check(), ([], ["SUBJECT"]))
+
+    def test_branch_name_by_first_commit(self):
+        self.commit("ref 12", "2026-12-25T00:00:00Z")
+        self.assertEqual(self.run_check("claude/fix-totals"), ([], ["BRANCH"]))
+        self.base = self.head()
+        self.commit("ref 12", "2026-12-30T00:00:00Z")
+        self.assertEqual(self.run_check("claude/fix-totals"), (["BRANCH"], []))
+        self.assertEqual(self.run_check("claude/ref-12"), ([], []))
 
 
 if __name__ == "__main__":

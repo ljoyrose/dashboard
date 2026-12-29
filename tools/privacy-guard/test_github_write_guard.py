@@ -100,13 +100,17 @@ class Hook(unittest.TestCase):
             self.assertEqual(hook(c), 2, c)
 
     def test_single_quoted_dollar_and_backticks_are_text(self):
-        self.assertEqual(hook("git commit -m 'Fix $HOME expansion in `run` script'"), 0)
+        self.assertEqual(hook("git commit -m 'ref 12' && echo 'Fix $HOME expansion in `run` script'"), 0)
 
     def test_commit_messages(self):
-        self.assertEqual(hook("git add -A && git commit -m 'Meds: parse dose units'"), 0)
+        self.assertEqual(hook("git add -A && git commit -m 'ref 12'"), 0)
+        self.assertEqual(hook("git commit -m 'ref pending'"), 0)
+        self.assertEqual(hook("git add -A && git commit -m 'Meds: parse dose units'"), 2)
+        self.assertEqual(hook("git merge origin/main -m 'ref 12'"), 0)
         self.assertEqual(hook("git commit -m 'Meds: units' -m 'Co-Authored-By: X'"), 2)
         self.assertEqual(hook("git merge origin/main -m 'owner decided to merge'"), 2)
-        self.assertEqual(hook("gh api repos/o/r/git/commits -f message='Fix parser' -f tree=abc"), 0)
+        self.assertEqual(hook("gh api repos/o/r/git/commits -f message='ref 12' -f tree=abc"), 0)
+        self.assertEqual(hook("gh api repos/o/r/git/commits -f message='Fix parser' -f tree=abc"), 2)
         self.assertEqual(hook("git commit -m 'Fix parser <!-- CURSOR_SUMMARY -->" + BAD + "<!-- /CURSOR_SUMMARY -->'"), 2)
 
     def test_bot_block_in_text_is_checked(self):
@@ -116,7 +120,7 @@ class Hook(unittest.TestCase):
     def test_push_checks_branch_and_new_commits(self):
         r = Repo()
         r.git("checkout", "-q", "-b", "claude/ref-12")
-        r.commit("Meds: parse dose units")
+        r.commit("ref 12")
         self.assertEqual(hook("git push -q -u origin claude/ref-12 2>&1 | tail -2", cwd=r.work), 0)
         self.assertEqual(hook("git push -u origin HEAD", cwd=r.work), 0)
         self.assertEqual(hook("git push -u origin claude/staff-temp-note", cwd=r.work), 2)
