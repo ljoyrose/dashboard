@@ -14,11 +14,12 @@
   'use strict';
   var Plain = (typeof module === 'object' && module.exports) ? require('./plain.js') : ((typeof BLDPlain !== 'undefined') ? BLDPlain : { plain: function (s) { return String(s == null ? '' : s); } });
 
-  var SYSTEM = /\b(back-?fills?|back-?filled|back-?filling|imports?|imported|importing|migrated|migration|migrating|seeded|seeding|seeds?|catch-?ups?)\b/i;
+  var STAMP = /^back-?fill(?:s|ed|ing)?\b/i, BY_SCRIPT = /^(?:imported|migrated|seeded)\s+(?:by|from)\s+(?:the\s+)?(?:script|system)\b/i;
   /* Marks of text a script wrote: record ids (clg-…, occ-…), provenance and rule wording. */
   var MARK = [
     /\b[a-z]{2,6}-(?=[a-z0-9-]*\d)[a-z0-9]+(?:-[a-z0-9]+)*\b/,
-    /\b(?:added|scheduled|derived|copied|inherited|imported|created|generated)\s+(?:by|from|in|at|with)\b/i,
+    /\b(?:added|scheduled|derived|copied|inherited|created|generated)\s+(?:by|from|in|at|with)\b/i,
+    /\bimported\s+(?:by|from|in|at|with)\s+(?:(?:the|a)\s+)?(?:script|system|file|sheet|\S+\.[a-z]{2,4}\b)/i,
     /\banswer log\b|\bvoid\b|\blicen[cs]e-schedule\b|\bsupplied to stock\b|\bpack collected\b|\(vet file\)|\bdaily job\b|\bsupply row\b|\bvet record\b|\bamount from\b|\bre-placed\b|\bwhere\?/i,
     /\b\w+-\w+ rule\b|\brule \d|\bthe [\w-]+ rule\b|\brule\)/i,
     /\bdose \d+ of \d+\b|^\s*\d+ of \d+\s*[.,;]?\s*$/i,
@@ -27,7 +28,7 @@
   ];
   var PERSON = { tapped: 1, typed: 1, site_tap: 1, scanned: 1, paper: 1, owner_note: 1 };
   /* In a note a person recorded, only a record id (a prefix and a long number), a dose count or a system-only clause is dropped. */
-  var PERSON_MARK = [/\b[a-z]{2,6}-\d{6,}/, MARK[4]];
+  var PERSON_MARK = [/\b[a-z]{2,6}-\d{6,}/, MARK[5]];
   var NEVER = { 'dispense.source': 1 };
   function marked(p, marks) { marks = marks || MARK; for (var i = 0; i < marks.length; i++) if (marks[i].test(p)) return true; return false; }
 
@@ -35,12 +36,14 @@
 
   /** True when the clause is only a system remark, plus maybe a name and a date. */
   function systemOnly(p) {
-    if (!SYSTEM.test(p)) return false;
-    var rest = p.replace(SYSTEM, ' ').replace(DATE, ' ')
-      .replace(/\b(?:by|on|from|the|a|an|and|of|to|for|via|staff|owner|system|script|row|rows|records?)\b/ig, ' ')
-      .replace(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\b/g, ' ')
-      .replace(/[^a-z0-9]+/ig, ' ').replace(/\s+/g, ' ').trim();
-    return rest.length < 3;
+    var stamp = STAMP.test(p), rest = p.replace(stamp ? STAMP : BY_SCRIPT, ' '), undated = rest.replace(DATE, ' ');
+    if (rest === p || (stamp && undated === rest)) return false;
+    return !/[a-z0-9]/i.test(undated.replace(/\b(?:by|on|from)\b/ig, ' ').replace(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\b/, ' '));
+  }
+
+  function countOnly(p) {
+    if (!marked(p, PERSON_MARK)) return false;
+    return !/[a-z0-9]/i.test(p.replace(/\b[a-z]{2,6}-\d{6,}[a-z0-9-]*/g, ' ').replace(/\bdose \d+ of \d+\b|^\s*\d+ of \d+\s*[.,;]?\s*$/ig, ' ').replace(/\bfrom\b/ig, ' '));
   }
 
   /** The text to show. '' when there is nothing a person wrote. o: {table, col, how} when known. */
@@ -57,11 +60,8 @@
     raw.split(/\s*(?:\||;|\n|\u2014)\s*|\.\s+/).forEach(function (bit) {
       var p = bit.trim();
       if (!p) return;
-      if (marked(p, person ? PERSON_MARK : MARK)) return;
-      if (!SYSTEM.test(p)) { kept.push(p); return; }
-      if (systemOnly(p)) return;
-      var cleaned = p.replace(SYSTEM, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '').trim();
-      if (cleaned) kept.push(cleaned);
+      if ((person ? countOnly(p) : marked(p)) || systemOnly(p)) return;
+      kept.push(p);
     });
     return kept.join('. ').replace(/\s{2,}/g, ' ').trim();
   }
