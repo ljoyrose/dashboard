@@ -72,3 +72,17 @@ test('one of two done: the day is part done and All done sends the one part left
   expect(await page.evaluate((d) => (T['BLD-check_log.csv'] || []).filter((r) => r.check_type_id === 'j1' && String(r.taken_at || r.happened_at).slice(0, 10) === d).length, today)).toBe(1);
   await expect(page.locator('[data-jcal="food_bowls"]').locator(`[data-day="${today}"]`)).toHaveClass(/\bpart\b/);
 });
+test('with an older job-calendar.js still held by the browser, All done today asks, saves and says so in the older words', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  await page.evaluate(() => { const now = BLDJobCal.allDoneToday; delete BLDJobCal.planWords; BLDJobCal.allDoneToday = (v, k) => { const p = now(v, k); delete p.later; delete p.parts; return p; }; });
+  const msg = page.locator('[data-jcal-all-msg]').first();
+  await page.locator('[data-jcal-all]').click();
+  await expect(msg).toContainText('Mark 1 job done for today?');
+  await expect(page.locator('[data-jcal-all-yes]')).toHaveText('Yes, mark 1 job done');
+  await page.locator('[data-jcal-all-yes]').click();
+  await expect(msg).toHaveText(/^Saved \d.*: 1 job done for today\.$/);
+  expect(sent).toHaveLength(1);
+  await page.evaluate(() => { const p = { jobs: [], items: [], skipped: [] }; BLDJobCal.allDoneToday = () => p; });
+  await page.locator('[data-jcal-all]').click();
+  await expect(msg).toHaveText('Every job is already done for today.');
+});

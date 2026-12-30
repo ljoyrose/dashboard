@@ -8490,8 +8490,8 @@ document.addEventListener('click',async function(ev){
  if(ab){ var box=ab.closest('[data-jcal-all-box]'), msg=box&&box.querySelector('[data-jcal-all-msg]'); if(!box||!msg||ab.disabled) return;
   if(ab.hasAttribute('data-jcal-all-no')){ msg.textContent=''; return; }
   var plan=BLDJobCal.allDoneToday(jobsV(),box.getAttribute('data-jcal-only')||'');
-  if(!plan.jobs.length){ msg.textContent=plan.later.length?plan.later.join(', ')+': not yet today':'Every job is already done for today.'; return; }
-  var say=BLDJobCal.planWords(plan);
+  if(!plan.jobs.length){ msg.textContent=plan.later&&plan.later.length?plan.later.join(', ')+': not yet today':'Every job is already done for today.'; return; }
+  var nj=plan.jobs.length+' job'+(plan.jobs.length===1?'':'s')+' done', say=BLDJobCal.planWords?BLDJobCal.planWords(plan):{ask:'Mark '+nj+' for today?',yes:'Yes, mark '+nj,saved:nj+' for today.'};
   if(ab.hasAttribute('data-jcal-all')){
    msg.innerHTML=esc(say.ask)+(plan.skipped.length&&!box.getAttribute('data-jcal-only')?' '+esc('Needs input: '+plan.skipped.join(', ')+'.'):'')
     +' <button class="btn" type="button" data-jcal-all-yes>'+esc(say.yes)+'</button> <button class="btn quiet" type="button" data-jcal-all-no>Cancel</button>';
