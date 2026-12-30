@@ -22,7 +22,7 @@ function setup(linkRows) {
   put('BLD-inspect_link.csv', [H.link]); put('BLD-inspect_link_subject.csv', [H.subj]); put('BLD-inspect_link_field.csv', [H.field]); put('BLD-inspect_access.csv', [H.access]);
   put('BLD-breeding_rule.csv', ['id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by,to_date',
     `brl-x1,${fx.TENANT},external.default_hours.inspector,168,2026-01-01,test,,,,`, `brl-x2,${fx.TENANT},external.max_hours.inspector,720,2026-01-01,test,,,,`]);
-  put('BLD-area.csv', ['id,tenant_id,name', `area-r1,${fx.TENANT},Test Room 1`]);
+  put('BLD-area.csv', ['id,tenant_id,code,grouping,group_sort,area_value,area_unit_id,m2_confirmed,m2_note,use,source', `area-r1,${fx.TENANT},Test Room 1,,1,,,,,,`]);
   put('BLD-area_reading.csv', ['id,tenant_id,area_id,min_c,max_c,taken_at,taken_by,corrects_id',
     `rdg-1,${fx.TENANT},area-r1,17.5,23.9,2026-10-10T08:00:00+01:00,Test Staff,`,
     `rdg-2,${fx.TENANT},area-r1,18,22,2026-10-10T16:00:00+01:00,Test Staff,`]);

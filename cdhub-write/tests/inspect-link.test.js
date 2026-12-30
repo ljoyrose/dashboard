@@ -336,7 +336,7 @@ test('fit to breed with no old file still shows the job\'s records', () => {
 function siteSetup() {
   const env = setup();
   const put = (name, lines) => { const f = env.file(name); if (f.length) { f[0].content = crlf(lines); f[0].sheet = undefined; } else env.addFile(name, crlf(lines)); };
-  put('BLD-area.csv', ['id,tenant_id,name', `area-r1,${fx.TENANT},Test Room 1`, `area-r2,${fx.TENANT},Test Room 2`]);
+  put('BLD-area.csv', ['id,tenant_id,code,grouping,group_sort,area_value,area_unit_id,m2_confirmed,m2_note,use,source', `area-r1,${fx.TENANT},Test Room 1,,1,,,,,,`, `area-r2,${fx.TENANT},Test Room 2,,2,,,,,,`]);
   put('BLD-area_reading.csv', ['id,tenant_id,area_id,min_c,max_c,taken_at,taken_by,corrects_id',
     `rdg-1,${fx.TENANT},area-r1,18,21,2026-10-10T08:00:00+01:00,Test Staff,`,
     `rdg-2,${fx.TENANT},area-r2,19,22,2026-10-12T08:00:00+01:00,Test Staff,`,
@@ -365,6 +365,20 @@ test('temperatures: every room, newest first, room names, corrected readings onl
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(Array.from(r.result.fields), ['min_c', 'max_c', 'taken_at', 'room']);
   assert.deepEqual(JSON.parse(JSON.stringify(r.result.rows)).map((x) => [x.room, x.min_c]), [['Test Room 2', '19.5'], ['Test Room 1', '18']]);
+});
+
+test('every temperature and job row says its room when the rooms have a code and no name, and a retired room has no filing mark', () => {
+  const env = siteSetup();
+  const f = env.file('BLD-area.csv')[0];
+  f.content = f.content.replace('Test Room 2', 'ZZ_Test Room 2');
+  f.sheet = undefined;
+  assert.equal(/(^|,)name(,|\r|\n)/.test(f.content.split('\n')[0]), false);
+  const m = make(env, { fields: { subject: ['name'], area_reading: ['room', 'min_c'], check_log: ['job', 'room'] } });
+  assert.equal(m.ok, true, JSON.stringify(m));
+  const temps = JSON.parse(JSON.stringify(read(env, m.result.code, 'area_reading').result.rows)).map((x) => x.room);
+  assert.deepEqual(temps, ['Test Room 2', 'Test Room 1']);
+  const jobs = JSON.parse(JSON.stringify(read(env, m.result.code, 'check_log').result.rows)).map((x) => x.room);
+  assert.deepEqual(jobs, ['', 'Test Room 1', '']);
 });
 
 test('job records: names not ids; a record about one dog only for the link dogs; site jobs always', () => {

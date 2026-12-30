@@ -194,7 +194,7 @@ function inspectSiteData_(key, tenant) {
     ((t && t.records) || []).forEach(function (r) { if ((!r.tenant_id || r.tenant_id === tenant) && r.id) out[r.id] = String(r[col] || r.name || ''); });
     return out;
   };
-  var room = names(READABLE.area.file, 'name'), job = key === 'check_log' ? names(READABLE.check_type.file, 'label') : {};
+  var room = names(READABLE.area.file, 'code'), job = key === 'check_log' ? names(READABLE.check_type.file, 'label') : {};
   var dog = key === 'check_log' ? names(READABLE.subject.file, 'name') : {};
   var dam = key === 'check_log' ? names(READABLE.litter.file, 'dam_subject_id') : {};   // a litter's mum, to scope its pups' records
   var replaced = {};
@@ -215,7 +215,7 @@ function inspectSiteData_(key, tenant) {
   var recs = f.records.filter(function (r) { return (!r.tenant_id || r.tenant_id === tenant) && !replaced[r.id]; }).map(function (r) {
     var o = {};
     for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) o[k] = r[k];
-    o.room = r.area_id ? (room[r.area_id] || '') : '';
+    o.room = r.area_id ? (room[r.area_id] || '').replace(/^ZZ_/, '') : '';
     if (key === 'area_reading') o.photo = photos[r.id] ? r.id : '';   // the reading's id: the inspector page asks for that photo; never a Drive id
     if (key === 'check_log') { o.job = job[r.check_type_id] || ''; o.dog = r.subject_id ? (dog[r.subject_id] || '') : ''; }
     o.__dam = r.litter_id ? (dam[r.litter_id] || '') : '';
