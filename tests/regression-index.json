@@ -3854,5 +3854,21 @@
  {
   "title": "room and litter cards keep every line, the limits and a phone-size code on 2 and 4 per A4 @regression",
   "ref": 1
+ },
+ {
+  "title": "an amended vaccination, ${name}: the card, the job list and every print follow the newer entry @regression",
+  "ref": 1
+ },
+ {
+  "title": "an entry that names itself as corrected still stands; only an entry another one names is left out @regression",
+  "ref": 1
+ },
+ {
+  "title": "a browser still holding the older due.js: the hub opens, the card and the job list count every entry @regression",
+  "ref": 1
+ },
+ {
+  "title": "with the older due.js the prints and the scores read every entry, as before @regression",
+  "ref": 1
  }
 ]
