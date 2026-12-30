@@ -145,7 +145,7 @@ test('@regression a photo kept aside with no row joins its row as soon as the ro
   expect(sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id)).toEqual(['row-7']);
 });
 
-test('@regression a job photo whose save is found in the records hours later joins that row by itself, not another record of the same job that day', async ({ page, guard }) => {
+test('a job photo whose save is found in the records hours later joins that row by itself, not another record of the same job that day @regression', async ({ page, guard }) => {
   const sent = await open(page, guard);
   const at = await page.evaluate(() => new Date(Date.now() - 7 * 3600000).toISOString());
   const row = (id, happened) => ({ id, check_type_id: 'ct-x', subject_id: 'sub-x', area_id: '', happened_at: happened });
