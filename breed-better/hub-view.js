@@ -200,7 +200,7 @@
     Object.keys(subjects).forEach(function (k) { if (tooYoung(showFrom, subjects[k].dob, v.today)) out.young[k] = 1; });
     var logs = null;
     var evidence = new Proxy({}, { get: function (o, name) {
-      if (name === 'BLD-vaccination') return T[name + '.csv'] && Due.standingRows(T[name + '.csv']);
+      if (name === 'BLD-vaccination' && Due && Due.standingRows) return T[name + '.csv'] && Due.standingRows(T[name + '.csv']);
       if (name !== 'BLD-check_log') return T[name + '.csv'];
       return logs || (logs = withValues(T['BLD-check_log.csv'], T['BLD-check_value.csv'], T['BLD-check_type.csv']));
     } });
@@ -1165,7 +1165,7 @@
         return;
       }
       /* Checks records carry the values typed on their forms (main, Checks records), as the calculator reads them */
-      var rows = src === 'BLD-check_log' ? (T['BLD-check_log.csv'] ? withValues(T['BLD-check_log.csv'], T['BLD-check_value.csv']) : null) : src === 'BLD-vaccination' ? T['BLD-vaccination.csv'] && Due.standingRows(T['BLD-vaccination.csv']) : T[src + '.csv'];
+      var rows = src === 'BLD-check_log' ? (T['BLD-check_log.csv'] ? withValues(T['BLD-check_log.csv'], T['BLD-check_value.csv']) : null) : src === 'BLD-vaccination' && Due && Due.standingRows ? T['BLD-vaccination.csv'] && Due.standingRows(T['BLD-vaccination.csv']) : T[src + '.csv'];
       if (!rows) return;
       var sf = t(c.subject_field) || 'subject_id', df = t(c.date_field);
       rows.forEach(function (row, i) {

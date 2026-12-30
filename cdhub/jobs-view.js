@@ -94,7 +94,7 @@
       var table = Due.ownKey(t);
       if (!table) return '';
       var best = '';
-      (table === 'vaccination' ? Due.standingRows(v.records[table]) : v.records[table] || []).forEach(function (r) {
+      (table === 'vaccination' && Due.standingRows ? Due.standingRows(v.records[table]) : v.records[table] || []).forEach(function (r) {
         var d = Due.ownDate(table, r);
         if (d && d <= v.today && d > best) best = d;
       });
