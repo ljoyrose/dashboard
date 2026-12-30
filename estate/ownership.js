@@ -1,8 +1,3 @@
-// Web Estate Hub, Stage 16: ownership and control (I6). Pure: no network, no Drive, no DOM.
-// The ownership columns live on RR_DOMAINS-AND-HOSTING and are joined to estate rows at READ TIME;
-// there is never a second list. Values are role or account LABELS only: anything that looks like an
-// email address, password, token or phone number is dropped and flagged, never returned.
-// C4: a 'monitor only' row never gets a mail or DNS change suggestion. Nothing here changes anything.
 (function (root, factory) {
   'use strict';
   var status = (typeof module === 'object' && module.exports) ? require('./status.js') : root.EstateStatus;
@@ -135,7 +130,6 @@
     return readOwnership(row);
   }
 
-  // ---- C4: suggestions ----
   function canSuggestChanges(row) { return ownershipOf(row).owner_class !== 'monitor only'; }
 
   var CHANGE_VERB = /(^|[.!?:;]\s+|\n)\s*(add|merge|delete|remove|change|publish|shorten|keep a single|update|set|move|point|replace|tighten|export|create|switch|transfer|renew|enable|disable|turn on|turn off|fix)\b/i;

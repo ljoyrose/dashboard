@@ -1,5 +1,3 @@
-// Keywords and ads accounts (Stage 9). Run: node --test tests/estate/keywords.test.js
-// Every keyword, address and account here is invented.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const K = require('../../estate/keywords.js');

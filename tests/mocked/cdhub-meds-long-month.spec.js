@@ -30,10 +30,16 @@ const paper = async (page, html) => {
     const trs = [...document.querySelectorAll('.meds-sheet tbody tr')];
     document.documentElement.style.setProperty('print-color-adjust', 'exact');
     trs.forEach((tr, i) => { tr.cells[4].style.color = 'rgb(' + Math.floor(i / 20) * 10 + ',' + (i % 20) * 10 + ',200)'; });
-    return { rows: trs.length, entries: [...document.querySelectorAll('.meds-sheet .meta')].map((m) => Number(/Entries:\s*(\d+)/.exec(m.textContent)[1])), zoom: [...document.querySelectorAll('.meds-sheet')].map((s) => Number(s.style.zoom || 1)), names: trs.map((tr) => tr.cells[4].textContent) };
+    return { rows: trs.length, entries: [...document.querySelectorAll('.meds-sheet .meta')].map((m) => Number(/Entries:\s*(\d+)/.exec(m.textContent)[1])), zoom: [...document.querySelectorAll('.meds-sheet')].map((s) => Number(s.style.zoom || 1)), names: trs.map((tr) => tr.cells[4].textContent), titles: [...document.querySelectorAll('.meds-sheet h1')].map((h) => h.textContent), heads: document.querySelectorAll('.meds-sheet thead').length };
   });
   const pdf = await page.pdf({ preferCSSPageSize: true });
   return Object.assign(look, { onPaper: inks(pdf).size, pages: pdfPages(pdf) });
+};
+const named = (p, months) => {
+  expect(p.titles).toHaveLength(p.pages.count);
+  expect(p.heads).toBe(p.pages.count);
+  expect([...new Set(p.titles)]).toEqual(months.flatMap((m) => (p.titles.includes(m + ' (continued)') ? [m, m + ' (continued)'] : [m])));
+  for (const m of months) expect(p.titles.filter((x) => x === m)).toHaveLength(1);
 };
 const everyDose = async (page, n) => {
   const rows = doses(n, '02'), lines = linesOf(rows, '2026-02');
@@ -43,6 +49,7 @@ const everyDose = async (page, n) => {
   expect(p.onPaper).toBe(n);
   expect(p.entries).toEqual([n]);
   expect(p.zoom[0]).toBeGreaterThanOrEqual(0.85);
+  named(p, ['Medicines register \u00b7 February 2026']);
   expect(p.pages.boxes.every(([w, h]) => Math.abs(w - 842) <= 2 && Math.abs(h - 595) <= 2)).toBe(true);
   return p;
 };
@@ -52,10 +59,25 @@ test('medicines register: a month with 31 doses prints every one once on A4, and
 test('medicines register: a month with 80 doses prints every one once on A4, and the heading gives the same number @regression', async ({ page }) => { await everyDose(page, 80); });
 test('medicines register: a month with 120 doses prints every one once on A4, and the heading gives the same number @regression', async ({ page }) => { await everyDose(page, 120); });
 test('medicines register: a month with 200 doses prints every one once on A4, and the heading gives the same number @regression', async ({ page }) => { await everyDose(page, 200); });
+test('medicines register: every page of a long month names the register and the month, and a month that fits is one page with no such word @regression', async ({ page }) => {
+  expect((await everyDose(page, 80)).titles.filter((x) => / \(continued\)$/.test(x)).length).toBeGreaterThan(2);
+  expect((await everyDose(page, 10)).titles).toEqual(['Medicines register \u00b7 February 2026']);
+  expect(R.toHtml(HEAD, linesOf(doses(3, '02'), '2026-02'))).toContain('"Page " counter(page) " of " counter(pages)');
+});
+test('medicines register: at every size near a full page, no line spills onto a page without its heading @regression', async ({ page }) => {
+  const odd = [];
+  for (const words of [1, 9]) for (let n = 14; n <= 38; n += 1) {
+    const rows = doses(n, '02').map((r, i) => (words === 1 ? Object.assign(r, { product: 'Pretend ' + pad(i), reason: '', vet_instruction: '', given_by: 'Pretend', batch: '' }) : i % 3 ? r : Object.assign(r, { reason: 'Pretend reason that runs on for several more lines than the others do on this sheet' })));
+    const p = await paper(page, R.toHtml(HEAD, linesOf(rows, '2026-02')));
+    if (p.onPaper !== n || p.pages.count !== p.titles.length || p.zoom[0] < 0.85) odd.push([words, n, p.onPaper, p.pages.count, p.titles.length, p.zoom[0]].join(' '));
+  }
+  expect(odd).toEqual([]);
+});
 test('medicines register: a year with a busy month prints every dose of every month @regression', async ({ page }) => {
   const quiet = linesOf(doses(11, '01'), '2026-01'), busy = linesOf(doses(80, '02'), '2026-02');
   const p = await paper(page, R.toYearHtml(HEAD, [{ month: '2026-01', lines: quiet }, { month: '2026-02', lines: busy }]));
   expect(p.onPaper).toBe(91);
   expect(p.entries).toEqual([11, 80]);
   expect(Math.min(...p.zoom)).toBeGreaterThanOrEqual(0.85);
+  named(p, ['Medicines register \u00b7 January 2026', 'Medicines register \u00b7 February 2026']);
 });
