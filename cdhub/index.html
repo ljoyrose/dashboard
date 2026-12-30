@@ -9114,7 +9114,7 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
   crop:function(file){ return photoDecode(file).then(function(src){ return !src||src.error?src:photoCrop(src,file.size?photoBytes(file.size):'',{skip:true}); }); }}, photoLoad:function(root){ return BLDPhotoLoad.fill(root); }}; }
 function impV(){ return {T:T,read:tableRead,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,gapsDraw:gapsDraw,gapsV:gapsV,gapsLoad:gapsLoad,GAPS:GAPS,status:gapsStatus,
  sink:{send:sinkSend,rid:sinkRid,bulk:SINK_BULK,fail:importFailText,many:SINK_MANY_MAX}}; }
-PAGES.imports=function(){ return CDImports.page(impV()); };
+PAGES.imports=function(){ return admOn()?CDImports.page(impV()):'<h2>Import &amp; export</h2><div class="card"><p class="mut">Only the owner sees Settings.</p></div>'; };
 function rotV(){ return {T:T,today:todayISO(),esc:esc,has:hasTable,dogs:function(){ return counts().here.length; },many:function(){ return spMany().toLowerCase(); },save:function(t,f){ return sinkPost(t,f).then(bbSaved); },redraw:function(){ go('rota',false); }}; }
 PAGES.rota=function(){ return BLDRotaView.page(rotV()); };   /* rota-view.js loads on first open of People > Rota (LAZY.rota) */
 PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
@@ -9290,7 +9290,7 @@ var NAV_CUR='';   /* the tab go() last marked: a later nav redraw marks the same
 function navCurrent(id){
  NAV_CUR=id; var sec=HubNav.sectionOf(id);
  Array.prototype.forEach.call(document.querySelectorAll('#nav [data-go]'),function(b){
-  var on=b.dataset.section?(sec&&b.dataset.section===sec.id):b.dataset.go===id;
+  var on=b.dataset.section?(sec&&b.dataset.section===sec.id):b.dataset.go===HubNav.menuView(id);
   if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
 }
 function go(id,push){
@@ -9372,7 +9372,7 @@ function goBody(id,push){
  chipsDraw(id); if(window.BLDMoveList) moveNote(id); if(id==='areas'&&window.BLDAreaWalk) BLDAreaWalk.returned();
  if(HUB_BACK_Y){ var by=HUB_BACK_Y; HUB_BACK_Y=0; setTimeout(function(){ window.scrollTo(0,by); },0); }
  if(id==='compliance') bindCompliance();
- if(id==='imports') CDImports.bind(main,impV());
+ if(id==='imports'&&admOn()) CDImports.bind(main,impV());
  if(id==='admin'){ AdminView.bind(admV()); bindNavMenu(); }
  /* #/admin/owner-url (4 Dec 2026, the owner could not find where to add the owner page address): open its fold, scroll to it, focus the box */
  if(id==='admin'&&sub==='owner-url') ownerUrlFocus(20);
