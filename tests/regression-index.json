@@ -3982,5 +3982,21 @@
  {
   "title": "a word standing in the medicine search still filters after the records land @regression",
   "ref": 1
+ },
+ {
+  "title": "Google\\'s sign-in file arriving late does not draw the page again over a half-filled dose or an open Move list @regression",
+  "ref": 1
+ },
+ {
+  "title": "Google\\'s sign-in file never arriving does not draw the page again after 10 seconds @regression",
+  "ref": 1
+ },
+ {
+  "title": "a sign-in window closed while the records are on screen keeps a half-filled dose and an open Move list @regression",
+  "ref": 1
+ },
+ {
+  "title": "signed out, the Sign in button is ready as soon as Google\\'s file arrives @regression",
+  "ref": 1
  }
 ]

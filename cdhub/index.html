@@ -1406,9 +1406,9 @@ function onCdToken(resp){
   if(hubRenewing){ hubRenewing=false; if(LOAD.state==='ok'){ hubBoxDraw(); hubFlush(); return; } }
   load();
 }
-function onCdError(e){ var t=(e&&e.type)||'';
+function onCdError(e){ var t=(e&&e.type)||''; if(LOAD.state==='ok') return;
   LOAD.err=t==='popup_failed_to_open'?'The browser blocked the sign-in window. Allow pop-ups for this page and try again.':t==='popup_closed'?'The sign-in window was closed before it finished.':'Sign-in did not complete.';
-  if(LOAD.state!=='ok') LOAD.state='signin'; render();
+  LOAD.state='signin'; render();
 }
 /* the last quiet renewal that failed, for Details for support: when, why, and installed app or browser tab */
 var RENEW_FAIL_KEY='cdhub.renew.fail';
@@ -1476,7 +1476,7 @@ function signOut(){
 }
 function initGoogle(){
   if(!auth.init()) return false;
-  render(); return true;
+  if(LOAD.state!=='ok') render(); return true;
 }
 /* Assigned before restoreShared(): a saved sign-in calls load() while this script is still running,
    and a var lower down would still be undefined (a 0ms timeout, and the read is then ignored). */
@@ -1496,7 +1496,7 @@ if(window.DashAuth) DashAuth.onChange(function(saved){
   if(!was||LOAD.state==='signin'||LOAD.state==='err') load();
 });
 (function waitGoogle(n){ if(!initGoogle() && n<100) setTimeout(function(){ waitGoogle(n+1); },100);
-  else if(!auth.ready()){ LOAD.err='Google sign-in could not load. Check the connection and reload the page.'; render(); } })(0);
+  else if(!auth.ready()&&LOAD.state!=='ok'){ LOAD.err='Google sign-in could not load. Check the connection and reload the page.'; render(); } })(0);
 /* READ_AT_ONCE: present files are read together, this many at a time, after the one folder list (never one-by-one: the
    mocked boot test fails then). The friendly line shows after BOOT_SLOW_MS; a read is given up after BOOT_READ_MS.
    First-screen and later files share ONE queue (first-screen first); a file whose Drive modifiedTime is unchanged since the

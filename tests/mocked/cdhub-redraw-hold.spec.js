@@ -19,7 +19,7 @@ async function open(page, guard) {
 }
 const meds = (page) => page.locator('#rows article.dc[data-dog="sub-x1"] details.meds');
 const form = (page) => meds(page).locator('form.med-form');
-const settled = (page) => page.waitForFunction(() => LOAD.state === 'ok' && !LOAD.copy && LOAD.later === 'ok' && !LOAD.laterCopy);
+const settled = (page) => page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && !LOAD.copy && LOAD.later === 'ok' && !LOAD.laterCopy);
 const due = (page) => page.evaluate(() => typeof HOLD !== 'undefined' && HOLD.due);
 async function readHeld(page, guard, start) {
   let release; const gate = new Promise((ok) => { release = ok; });
@@ -255,4 +255,66 @@ test('a word standing in the medicine search still filters after the records lan
   await expect(meds(page).locator('[data-med-q]')).toHaveValue('tablet');
   await expect(meds(page).locator('.med-dose[data-id="g1"]')).toBeVisible();
   await expect(meds(page).locator('.med-dose[data-id="g2"]')).toBeHidden();
+});
+
+async function googleHeld(page) {
+  let release; const gate = new Promise((ok) => { release = ok; });
+  await page.route('https://accounts.google.com/gsi/client', async (route) => { await gate; await route.fallback(); });
+  await page.reload({ waitUntil: 'commit' });
+  return release;
+}
+async function doseAndMove(page) {
+  await settled(page);
+  await page.evaluate(() => { if (SHOWN !== 'dogs/sub-x1') go('dogs/sub-x1'); });
+  await typeDose(page);
+  await page.locator('[data-cabin-move]').first().click();
+  await expect(page.locator('[data-move-panel]').first()).toBeVisible();
+}
+async function bothStay(page) {
+  await expect(form(page).locator('[name=product]')).toHaveValue('Pretend wormer');
+  await expect(page.locator('[data-move-panel]').first()).toBeVisible();
+}
+const ROOMS = csv('id,tenant_id,name,label,kind,capacity,active', ['ar-1,t,Room 1,Room 1,cabin,4,true', 'ar-2,t,Room 2,Room 2,cabin,4,true']);
+
+test('Google\'s sign-in file arriving late does not draw the page again over a half-filled dose or an open Move list @regression', async ({ page, guard }) => {
+  put(guard.world, 'BLD-area.csv', ROOMS);
+  await open(page, guard);
+  const release = await googleHeld(page);
+  await doseAndMove(page);
+  expect(await page.evaluate(() => auth.ready())).toBe(false);
+  release();
+  await expect.poll(() => page.evaluate(() => auth.ready())).toBe(true);
+  await page.waitForTimeout(300);
+  await bothStay(page);
+});
+
+test('Google\'s sign-in file never arriving does not draw the page again after 10 seconds @regression', async ({ page, guard }) => {
+  test.setTimeout(60_000);
+  put(guard.world, 'BLD-area.csv', ROOMS);
+  await open(page, guard);
+  const release = await googleHeld(page);
+  await doseAndMove(page);
+  await page.waitForTimeout(12_500);
+  await bothStay(page);
+  expect(await page.evaluate(() => LOAD.err)).toBeFalsy();
+  release();
+});
+
+test('a sign-in window closed while the records are on screen keeps a half-filled dose and an open Move list @regression', async ({ page, guard }) => {
+  put(guard.world, 'BLD-area.csv', ROOMS);
+  await open(page, guard);
+  await doseAndMove(page);
+  await page.evaluate(() => onCdError({ type: 'popup_closed' }));
+  await page.waitForTimeout(300);
+  await bothStay(page);
+});
+
+test('signed out, the Sign in button is ready as soon as Google\'s file arrives @regression', async ({ page, guard }) => {
+  let release; const gate = new Promise((ok) => { release = ok; });
+  await page.route('https://accounts.google.com/gsi/client', async (route) => { await gate; await route.fallback(); });
+  await page.goto('cdhub/', { waitUntil: 'commit' });
+  await expect(page.locator('#signinbtn')).toBeDisabled();
+  release();
+  await expect(page.locator('#signinbtn')).toBeEnabled();
+  await expect(page.locator('#signinbtn')).toHaveText('Sign in with Google');
 });
