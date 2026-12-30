@@ -1624,7 +1624,7 @@ function holdDue(){ var a=typing()?document.activeElement:null; if(a) HOLD.now=a
   HOLD.busy=performance.now();
   HOLD.timer=setInterval(function(){ var now=performance.now(); if(HOLD.due){ if(++n%60===0) pill(); if(LOAD.state!=='ok'||holding()){ HOLD.busy=now; return; } if(now-Math.max(HOLD.at,HOLD.busy)<HOLD_QUIET) return; }
    clearInterval(HOLD.timer); HOLD.timer=0; if(HOLD.due) go(SHOWN,false); },500); }
-function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(SHOWN&&holding()){ navPatch(); holdDue(); pill(); dietPaint(); try{ holdFresh(); }catch(e){} return; }
+function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(HOLD.now&&!HOLD.now.contains(document.activeElement)) HOLD.now=null; if(SHOWN&&holding()){ navPatch(); holdDue(); pill(); dietPaint(); try{ holdFresh(); }catch(e){} return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */

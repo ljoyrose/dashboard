@@ -318,3 +318,19 @@ test('signed out, the Sign in button is ready as soon as Google\'s file arrives 
   await expect(page.locator('#signinbtn')).toBeEnabled();
   await expect(page.locator('#signinbtn')).toHaveText('Sign in with Google');
 });
+
+test('a form not on the list is kept only while the cursor is in it: left before the next records land, it is drawn again @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => go('admin'));
+  const box = page.locator('#navMenu input[type=checkbox]').first();
+  await expect(box).toHaveCount(1);
+  const was = await box.isChecked();
+  const touch = () => box.evaluate((b) => { for (let d = b.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; b.focus(); b.click(); });
+  await touch();
+  await page.evaluate(() => redrawAfterRead());
+  expect(await box.isChecked()).toBe(!was);
+  await box.evaluate((b) => b.blur());
+  await page.evaluate(() => redrawAfterRead());
+  expect(await box.isChecked()).toBe(was);
+  expect(await due(page)).toBe(false);
+});
