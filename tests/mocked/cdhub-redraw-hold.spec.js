@@ -445,3 +445,40 @@ test('after midnight Amend course for a course that started yesterday still says
   await expect(meds(page).locator('form.med-cform [name=start]')).toHaveValue('2026-12-01');
   await expect(form(page).locator('[name=on]')).toHaveValue('2026-12-02');
 });
+
+test('after midnight a date changed and set back by hand stays, in every form with a date @regression', async ({ page, guard }) => {
+  await open(page, guard, '2026-12-01T23:50:00Z');
+  await page.evaluate(() => document.querySelectorAll('#rows article.dc details').forEach((d) => { d.open = true; }));
+  for (const k of ['course', 'rx', 'batch']) await opened(page, k);
+  const boxes = { 'form.med-form': 'on', 'form.med-cform': 'start', 'form.med-rxform': 'issued', 'form.med-batchform': 'received' };
+  const all = Object.entries(boxes).map(([f, n]) => meds(page).locator(`${f} [name=${n}]`)).concat([dayBox(page, '[data-weigh-form]'), dayBox(page, '[data-vax-form]')]);
+  for (const b of all) { await b.fill('2026-11-30'); await b.fill('2026-12-01'); }
+  await pastMidnight(page);
+  for (const b of all) { await expect(b).toHaveValue('2026-12-01'); expect(['', '2026-12-02']).toContain(await b.evaluate((x) => x.max)); }
+});
+
+test('after midnight a form with a half-typed number the browser cannot read keeps its date @regression', async ({ page, guard }) => {
+  await open(page, guard, '2026-12-01T23:50:00Z');
+  await page.evaluate(() => document.querySelectorAll('#rows article.dc details').forEach((d) => { d.open = true; }));
+  const kg = page.locator('#rows article.dc[data-dog="sub-x1"] [data-weigh-form] input[type=number]').first();
+  await kg.click();
+  await page.keyboard.type('12e');
+  expect(await kg.evaluate((x) => [x.value, x.validity.badInput])).toEqual(['', true]);
+  await kg.blur();
+  await pastMidnight(page);
+  await expect(dayBox(page, '[data-weigh-form]')).toHaveValue('2026-12-01');
+  await expect(form(page).locator('[name=on]')).toHaveValue('2026-12-02');
+});
+
+test('a half-typed number the browser cannot read stays when the records land @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  await page.evaluate(() => document.querySelectorAll('#rows article.dc details').forEach((d) => { d.open = true; }));
+  const kg = page.locator('#rows article.dc[data-dog="sub-x1"] [data-weigh-form] input[type=number]').first();
+  await kg.click();
+  await page.keyboard.type('12e');
+  await kg.blur();
+  expect(await page.evaluate(() => holdTyped().length)).toBe(1);
+  await page.evaluate(() => load());
+  await settled(page);
+  expect(await kg.evaluate((x) => x.validity.badInput)).toBe(true);
+});

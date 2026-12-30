@@ -1585,7 +1585,7 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-function holdVal(c){ return c.type==='checkbox'||c.type==='radio'?c.checked:c.type==='file'?c.files.length:c.value; }
+function holdVal(c){ return c.type==='checkbox'||c.type==='radio'?c.checked:c.type==='file'?c.files.length:c.validity&&c.validity.badInput?'\u0000':c.value; }
 function holdBox(e){ var c=e.target; return c&&c.matches&&c.matches('#main input,#main textarea,#main select')&&!c.matches(HOLD_FIND)?c:null; }
 document.addEventListener('focusin',function(e){ var c=holdBox(e); if(c&&!HOLD.was.has(c)) HOLD.was.set(c,holdVal(c)); },true);
 ['input','change'].forEach(function(k){ document.addEventListener(k,function(e){ var c=holdBox(e); if(!c) return;
@@ -1630,7 +1630,7 @@ var DAY_SEEN=todayLondon(), DAY_FORMS='form.med-form,form.med-cform,form.med-rxf
 function dayTurn(){ var d=todayLondon(), was=DAY_SEEN; if(d===was) return; DAY_SEEN=d;
   document.querySelectorAll('#main input[type=date]').forEach(function(x){ if(x.max===was) x.max=d;
    var f=x.closest(DAY_FORMS); if(!f||f.hasAttribute('data-corrects')||x.defaultValue!==was||x.value!==was) return;
-   var touched=false; HOLD.els.forEach(function(c){ if(f.contains(c)&&holdVal(c)!==HOLD.was.get(c)) touched=true; }); if(touched) return;
+   var touched=false; HOLD.els.forEach(function(c){ if(f.contains(c)&&(c.type==='date'||holdVal(c)!==HOLD.was.get(c))) touched=true; }); if(touched) return;
    var put=function(b,v){ b.defaultValue=v; b.value=v; if(HOLD.was.has(b)) HOLD.was.set(b,v); }; put(x,d);
    if(f.matches('form.med-rxform')&&f.until&&f.until.value===medRxUntil(was)) put(f.until,medRxUntil(d));
    if(f.matches('form.med-cform')&&typeof medPlanWords==='function') medPlanWords(f); }); }

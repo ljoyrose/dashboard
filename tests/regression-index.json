@@ -4062,5 +4062,17 @@
  {
   "title": "after midnight Amend course for a course that started yesterday still says yesterday @regression",
   "ref": 1
+ },
+ {
+  "title": "after midnight a date changed and set back by hand stays, in every form with a date @regression",
+  "ref": 1
+ },
+ {
+  "title": "after midnight a form with a half-typed number the browser cannot read keeps its date @regression",
+  "ref": 1
+ },
+ {
+  "title": "a half-typed number the browser cannot read stays when the records land @regression",
+  "ref": 1
  }
 ]
