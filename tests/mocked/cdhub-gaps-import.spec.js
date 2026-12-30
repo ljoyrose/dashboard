@@ -363,7 +363,7 @@ test('Import & export, Import a file: items are checked, one already on file is 
   await importFile(page, 'items', 'items.csv', ITEMS + 'T-001,Pretend item one,test_kind,,,,,,,,\nT-002,Pretend item two,test_kind,,,,,01/02/2025,,,\nT-003,,test_kind,,,,,,,,\n');
   await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
   await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('1');
-  await expect(page.locator('[data-imp-bad]')).toHaveText('Row 5: needed: name');
+  await expect(page.locator('[data-imp-bad]')).toHaveText('Row 5 has no name. Add one to import it.');
   expect(bodies).toEqual([]);   // nothing saved before the press
   await page.locator('[data-imp-go]').click();
   await expect(page.locator('[data-imp-run-msg]')).toHaveText('Saved 1, not saved 0.');
@@ -817,7 +817,7 @@ test('a record-type file: a row with no date is shown as a problem and never sen
   await tablesOn(page, { occupancy: true });
   await choose(page, 'stays.csv', 'subject,subject_id,area,area_id,classification_note,moved_in,moved_out\nDog A,,,area-2,,,\nDog B,,,area-1,,2026-12-01,\n');
   await expect(page.locator('[data-imp-counts]')).toContainText('1 ready');
-  await expect(page.locator('[data-imp-bad]')).toHaveText('Row 2: needed: Date');
+  await expect(page.locator('[data-imp-bad]')).toHaveText('Row 2 has no date. Add one to import it.');
   await page.locator('[data-imp-go]').click();
   await expect(page.locator('[data-imp-run-msg]')).toContainText('Saved 1, not saved 0.');
   expect(sent(bodies).filter((x) => x.table === 'occupancy').map((x) => x.fields.moved_in)).toEqual(['2026-12-01']);
