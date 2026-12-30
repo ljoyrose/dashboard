@@ -1001,7 +1001,7 @@ test('Send on old readings when the records cannot be looked up says so, and sen
   }, SINK);
   const bar = page.locator('#hub-outbox');
   await bar.locator('[data-outbox-send-old]').click();
-  await expect(bar.locator('[data-outbox-old-msg]')).toContainText('could not be looked up');
+  await expect(bar.locator('[data-outbox-old-msg]')).toContainText('Not sent: records not read. Send again?');
   expect(sent.filter((b) => b.action === 'add' || b.action === 'add_many')).toHaveLength(0);
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem('cdhub.outbox')))).toHaveLength(1);
 });

@@ -3908,7 +3908,7 @@
   "ref": 1
  },
  {
-  "title": "Send on a kept job looks first: the records cannot be read, it stays and says Press Send again; a Send whose answer was lost is found on the next press, not saved twice @regression",
+  "title": "Send on a kept job looks first: the records cannot be read, it stays and says Send failed; a Send whose answer was lost is found on the next press, not saved twice @regression",
   "ref": 1
  },
  {

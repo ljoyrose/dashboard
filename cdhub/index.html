@@ -6894,7 +6894,7 @@ function hubFlush(o){
     if(st==='alike'&&!(o&&o.only)){ var was=it.body.table==='area_reading'?tempDupAnswer(it.body.fields||{},{}):{}; if(/^already /.test(was.message||'')) hubRefuse(it.id,{ok:false,code:'DUPLICATE',message:was.message}); else hubOnFile(it.id,false,hit.removed); continue; }
     if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,was:hit.ids||[],at:it.at}}); continue; }
     if(st==='alike') hubPointAtNewest(it,hit.newest);
-    if(st!=='missing'&&st!=='alike'&&!(hit.far&&o&&(o.old||o.only))){ if(o&&o.old) hubOldMsg='Not sent: the records could not be looked up just now. Press Send again.'; hubRetry(60000); continue; }
+    if(st!=='missing'&&st!=='alike'&&!(hit.far&&o&&(o.old||o.only))){ if(o&&o.old) hubOldMsg='Not sent: records not read. Send again?'; hubRetry(60000); continue; }
    }
    if(batch.length&&!(plain(it)&&plain(batch[0])&&sinkHot(it.body)===sinkHot(batch[0].body)&&batch.length<SINK_MANY_MAX)) await sendBatch();
    if(hubStop||hubFlushRun!==mine) break;

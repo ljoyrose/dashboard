@@ -16,8 +16,8 @@ test('on the staff page a dose or a job held back because one is on file names t
     { id: 'r2-kept-02', at, onFile: true, tried: true, body: { request_id: 'r2-kept-02', table: 'check_log', action: 'add', fields: { check_type_id: 'cty-x2', subject_id: 'sub-x1', area_id: 'area-x3', outcome: 'ok', happened_at: '2026-07-01T07:00:00Z' } } }]]);
   await page.goto('cdhub/staff/');
   const dose = page.locator('[data-outbox-on-file="r1-kept-01"]'), job = page.locator('[data-outbox-on-file="r2-kept-02"]'), row = (x) => page.locator('#outbox .row', { has: x });
-  await expect(dose).toHaveText('Not sent: Dog A, Pretend tablet, 1 tablet, ' + DAY + '. A dose of this medicine is already on file for that day. Send only if this was another dose.');
-  await expect(job).toHaveText(/^Not sent: Pretend feed, Dog A, Room 1, .* 8:00.AM\. This job is already on file for that day\. Could not send\. Press Send again\.$/);
+  await expect(dose).toHaveText('Not sent: Dog A, Pretend tablet, 1 tablet, ' + DAY + '. On file: a dose that day. Another dose?');
+  await expect(job).toHaveText(/^Not sent: Pretend feed, Dog A, Room 1, .* 8:00.AM\. Send failed\. On file: this job that day\. Done again\?$/);
   await page.reload();
   await expect(dose).toContainText('Dog A');
   expect(saved).toEqual([]);

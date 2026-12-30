@@ -156,9 +156,9 @@
     var a = ((item && item.body) || {}).action;
     return ids.length > 1 && a !== 'add_site' && a !== 'add_session' ? [] : ids;
   }
-  var SAYS = { dispense: 'A dose of this medicine is already on file for that day. Send only if this was another dose.',
-    check_log: 'This job is already on file for that day. Send only if this was another time.', area_reading: 'A reading is already on file for that time. Send only if this one is different.' };
-  function says(item) { var s = SAYS[(item.body || {}).table] || ''; if (item.removed) s = 'This was saved, then removed. Send only to save it again.'; else if (str(((item.body || {}).fields || {}).corrects_id)) s = 'This record has since been changed. Send only to use this change instead.'; return item.tried ? s.replace(/Send only .*$/, 'Could not send. Press Send again.') : s; }
+  var SAYS = { dispense: 'On file: a dose that day. Another dose?',
+    check_log: 'On file: this job that day. Done again?', area_reading: 'On file: a reading for that time. Another reading?' };
+  function says(item) { var s = SAYS[(item.body || {}).table] || ''; if (item.removed) s = 'Saved, then removed. Save again?'; else if (str(((item.body || {}).fields || {}).corrects_id)) s = 'Changed after this. Use this one?'; return item.tried ? ('Send failed. ' + s).trim() : s; }
   /** Read the records a day at a time, from the day before the first press to today; stop at the first match. */
   function check(item, read, today, hit, now) {
     now = now || Date.now();

@@ -37,7 +37,7 @@ async function world(page, body, age, o = {}) {
   return w;
 }
 
-const SAID = { dose: 'Not sent: Dog A, Pretend tablet, 1 tablet, ', job: 'This job is already on file for that day. Send only if this was another time.', reading: 'already recorded as' };
+const SAID = { dose: 'Not sent: Dog A, Pretend tablet, 1 tablet, ', job: 'On file: this job that day. Done again?', reading: 'already recorded as' };
 const people = (guard) => {
   put(guard.world, 'BLD-subject.csv', csv('id,name,sex,dob,kind,neuter_status', ['sub-a,Dog A,F,2022-03-01,Adult,entire']));
   put(guard.world, 'BLD-check_type.csv', csv('id,tenant_id,type_key,label,target,active,effective_from', ['j1,t,feed,Pretend feed,dog,true,2020-01-01']));
@@ -58,7 +58,7 @@ Object.keys(KIND).forEach((kind) => ['the same', 'changed'].forEach((value) => [
   if (kind === 'reading' && value === 'changed') await expect(w.bar.locator('[data-outbox-refused]')).toContainText(SAID.reading);
   if (!decide) return;
   await expect(line).toContainText(SAID[kind]);
-  if (kind === 'dose') await expect(line).toContainText('A dose of this medicine is already on file for that day. Send only if this was another dose.');
+  if (kind === 'dose') await expect(line).toContainText('On file: a dose that day. Another dose?');
   else await expect(line).toContainText('Not sent: Pretend feed, Dog A, ');
   await page.evaluate(() => hubFlush({ ask: true, old: true }));
   expect(w.sent).toEqual(['rid-typed-0002']);
@@ -87,7 +87,7 @@ test('a dose put back with Undo whose records cannot be read is kept and not sen
   await w.remove(); await w.undo(); await w.send();
   expect(w.sent).toEqual([]);
   expect(await w.kept('cdhub.outbox')).toEqual(['rid-kept-0001']);
-  await expect(w.bar).toContainText('Not sent: the records could not be looked up just now.');
+  await expect(w.bar).toContainText('Not sent: records not read. Send again?');
 });
 
 test('a dose with a lost answer, never removed, goes again with its own number although a dose is on file: nobody is told to add it again @regression', async ({ page }) => {
@@ -114,7 +114,7 @@ test('a dose marked not given does not hold back the one put back with Undo; one
   w.rows.push({ t: 'dispense', r: Object.assign({ id: 'd1' }, b.fields) }, { t: 'dispense', r: Object.assign({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' }, b.fields) });
   await w.remove(); await w.undo(); await w.send();
   expect(w.sent).toEqual([]);
-  await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('This was saved, then removed. Send only to save it again.');
+  await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('Saved, then removed. Save again?');
   await w.bar.locator('[data-outbox-decide-remove]').click();
   w.rows.splice(0, 2, { t: 'dispense', r: Object.assign({ id: 'd3', outcome: 'not_given' }, b.fields) });
   await w.undo(); await w.send();
@@ -129,23 +129,23 @@ test('a dose marked not given does not hold back the one put back with Undo; one
   await page.evaluate(() => hubFlush({ ask: true, old: true }));
   await expect.poll(() => w.kept('cdhub.outbox')).toEqual(kept ? ['rid-kept-0001'] : []);
   if (kept) await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('Pretend feed, Dog A, ');
-  if (kept) await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('This was saved, then removed. Send only to save it again.');
+  if (kept) await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('Saved, then removed. Save again?');
   expect(w.sent).toEqual([]);
 }));
 
-test('Send on a kept job looks first: the records cannot be read, it stays and says Press Send again; a Send whose answer was lost is found on the next press, not saved twice @regression', async ({ page, guard }) => {
+test('Send on a kept job looks first: the records cannot be read, it stays and says Send failed; a Send whose answer was lost is found on the next press, not saved twice @regression', async ({ page, guard }) => {
   people(guard);
   const w = await world(page, KIND.job[0](Date.now() - 7 * H), 7);
   await w.remove(); await w.type(KIND.job[1]); await w.undo(); await w.send();
   const line = w.bar.locator('[data-outbox-on-file]'), go = w.bar.locator('[data-outbox-decide]');
   await expect(line).toContainText(SAID.job);
   w.o.noRead = true; await go.click();
-  await expect(line).toContainText('This job is already on file for that day. Could not send. Press Send again.');
-  await expect(line).not.toContainText('Send only');
+  await expect(line).toContainText('Send failed. On file: this job that day. Done again?');
+  await expect(line).toHaveText(/ Done again\?$/);
   expect(w.sent).toEqual(['rid-typed-0002']);
   w.o.noRead = false; w.o.lose = true; await go.click();
   await expect.poll(() => w.sent).toEqual(['rid-typed-0002', 'rid-kept-0001']);
-  await expect(line).toContainText('Press Send again.');
+  await expect(go).toHaveText('Send'); await expect(line).toContainText('Send failed.');
   await go.click();
   await expect.poll(() => w.kept('cdhub.outbox')).toEqual([]);
   expect(w.sent).toEqual(['rid-typed-0002', 'rid-kept-0001']);
@@ -182,7 +182,7 @@ test('a line for an entry held because one is on file names the animal and the j
   const row = Object.assign({}, mine[0], { id: 'c2', taken_at: new Date().toISOString() }, k === 'item' ? { item: 'present' } : { exceptions: '', covered_ids: 'sub-a' });
   w.rows.push({ t: 'check_log', r: row });
   await page.evaluate(() => hubFlush({ ask: true }));
-  await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('This record has since been changed. Send only to use this change instead.');
+  await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('Changed after this. Use this one?');
   expect(w.sent).toEqual([]);
   if (last) {
     w.rows.push({ t: 'check_log', r: Object.assign({}, row, { id: 'c3', corrects_id: 'c2', note: 'Pretend' }) });
@@ -194,7 +194,7 @@ test('a line for an entry held because one is on file names the animal and the j
   }
   w.rows.push({ t: 'check_log', r: Object.assign({}, row, { id: 'c3', corrects_id: 'c2', outcome: 'void' }) });
   await page.evaluate(() => { const a = hubList(HUB_BOX); a.forEach((x) => { delete x.onFile; }); hubPut(HUB_BOX, a); return hubFlush({ ask: true }); });
-  await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('This was saved, then removed. Send only to save it again.');
+  await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('Saved, then removed. Save again?');
   await expect(w.bar.locator('[data-outbox-on-file]')).not.toContainText('changed');
   expect(w.sent).toEqual([]);
   await page.evaluate((f) => { const a = hubList(HUB_BOX); a.forEach((x) => { x.body.fields = f; }); hubPut(HUB_BOX, a); }, mine[0]);
