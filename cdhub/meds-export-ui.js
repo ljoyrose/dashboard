@@ -28,7 +28,7 @@
   function lib() {
     if (root.BLDMedsExport) return Promise.resolve(root.BLDMedsExport);
     return new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = 'meds-export.js';
+      var s = document.createElement('script'); s.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src('meds-export.js') : 'meds-export.js');
       s.onload = function () { root.BLDMedsExport ? ok(root.BLDMedsExport) : no(new Error('meds-export.js')); };
       s.onerror = function () { no(new Error('meds-export.js')); };
       document.head.appendChild(s);

@@ -35,7 +35,7 @@
   function lib() {
     if (root.BLDMedsImport) return Promise.resolve(root.BLDMedsImport);
     return new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = 'meds-import.js';
+      var s = document.createElement('script'); s.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src('meds-import.js') : 'meds-import.js');
       s.onload = function () { root.BLDMedsImport ? ok(root.BLDMedsImport) : no(new Error('meds-import.js')); };
       s.onerror = function () { no(new Error('meds-import.js')); };
       document.head.appendChild(s);
@@ -87,7 +87,7 @@
   /** meds-pdf.js by script tag and the vendored pdf.js by dynamic import, both from this site only. */
   function pdfLibs() {
     var mp = root.BLDMedsPdf ? Promise.resolve(root.BLDMedsPdf) : new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = 'meds-pdf.js';
+      var s = document.createElement('script'); s.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src('meds-pdf.js') : 'meds-pdf.js');
       s.onload = function () { root.BLDMedsPdf ? ok(root.BLDMedsPdf) : no(new Error('meds-pdf.js')); }; s.onerror = function () { no(new Error('meds-pdf.js')); };
       document.head.appendChild(s);
     });

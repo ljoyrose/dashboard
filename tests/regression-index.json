@@ -3888,6 +3888,18 @@
   "ref": 1
  },
  {
+  "title": "three publishes in one browser: the one live now, then two versioned ones; page and scripts always of one publish, with and without signal @regression",
+  "ref": 1
+ },
+ {
+  "title": "with ver.js missing or from an older publish, every later load falls back to its plain address and the page still works @regression",
+  "ref": 1
+ },
+ {
+  "title": "a private hub page with ver.js missing: the shared section menu still loads, from its plain address @regression",
+  "ref": 1
+ },
+ {
   "title": "animal card: a medicine marked not done is never shown or counted as given, also when it corrects a given one @regression",
   "ref": 1
  },
