@@ -368,17 +368,25 @@
     return '"' + t.replace(/"/g, '""') + '"';
   }
   var CLIENT_COLS = ['kind', 'url_or_domain', 'platform', 'dns_host', 'live_status', 'http_code', 'ssl_expires', 'domain_expires', 'spf', 'dkim', 'dmarc', 'gsc_verified', 'merchant_center', 'ga4', 'gtm', 'meta_pixel', 'feed', 'checked_uk'];
+  function csvWord(r, c) {
+    var v = String(r[c] == null ? '' : r[c]).trim(), mail = ['spf', 'dkim', 'dmarc', 'mx'];
+    if (c === 'live_status') return v || E.STATUS_WORD['not checked'];
+    if (v) return r[c];
+    if (mail.indexOf(c) !== -1 && (r.kind === 'email-domain' || mail.some(function (k) { return r[k]; }))) return 'not yet read';
+    if (view === 'shops' && r.kind === 'shop' && (c === 'feed' || c === 'merchant_center')) return SH.NOT_REPORTED;
+    return '';
+  }
   function csvTable() {
-    var pick = function (cols, list) { return [cols].concat(list.map(function (r) { return cols.map(function (c) { return r[c]; }); })); };
+    var pick = function (cols, list) { return [cols].concat(list.map(function (r) { return cols.map(function (c) { return csvWord(r, c); }); })); };
     if (view === 'client') return pick(CLIENT_COLS, V.clientView(rows, filters.client || ''));
     var list = E.applyFilters(rows, filters);
     if (view === 'mail') {
       var cards = foundCards(list), ids = cards.length ? cards[0].checks.map(function (k) { return k.id; }) : [];
-      return [['domain', 'faults'].concat(ids)].concat(cards.map(function (c) { return [c.domain, c.faults.join('; ')].concat(c.checks.map(function (k) { return k.value.replace(/^present · (?=not checked$)/i, ''); })); }));
+      return [['domain', 'faults'].concat(ids)].concat(cards.map(function (c) { return [c.domain, (c.faults.length ? (c.monitorOnly ? ['Monitor only'] : []).concat(c.faults) : c.unread ? [E.STATUS_WORD['not checked']] : []).concat(c.lost ? ['Forward ' + c.lost] : []).join('; ')].concat(c.checks.map(function (k) { return k.value; })); }));
     }
     if (view === 'access') {
       var by = {}, found = searched(list); found.forEach(function (r) { by[r.key] = r; });
-      return [['url_or_domain', 'kind', 'owner_role', 'roles']].concat(V.accessRows(found).map(function (a) { var r = by[a.key] || {}; return [r.url_or_domain || a.key, r.kind, r.owner_role, a.roles.join('; ')]; }));
+      return [['url_or_domain', 'kind', 'owner_role', 'roles']].concat(V.accessRows(found).map(function (a) { var r = by[a.key] || {}; var said = a.roles.length || r.owner_role ? a.roles : ['no roles noted']; return [r.url_or_domain || a.key, r.kind, r.owner_role, said.concat(a.hidden ? [a.hidden + ' hidden (looked like a login)'] : []).join('; ')]; }));
     }
     var shown = inView(searched(list)), sk = showOf();
     if (sk) shown = shown.filter(SHOW[sk][1]);
@@ -705,7 +713,22 @@
     Object.keys(READ).forEach(function (id) { if (out[id] && !UNREAD.test(out[id]) && !READ[id].test(String(out[id]).trim())) out[id] = 'not checked'; });
     return out;
   }
-  function mailCards(list) { return M && M.domainCards ? M.domainCards(list, mailTabs['Mail map'].rows, mailTabs['Mail switch'].rows, today()) : []; }
+  function readCard(c) {
+    if (!OW) c.fix = '';
+    if (monitorOnly(c.domain)) { c.fix = ''; c.monitorOnly = true; }
+    c.checks.forEach(function (k) {
+      var said = k.value.replace(/^present · /, '');
+      if (UNREAD.test(said)) { k.level = 'unread'; k.value = said; }
+      else if (k.level === 'ok' && (/^(not found|missing)/i.test(said) || (k.id === 'mx' && said === 'none'))) k.level = 'absent';
+    });
+    c.unread = c.checks.some(function (k) { return k.level === 'unread' && ['dkim', 'dmarc', 'spf', 'mx'].indexOf(k.id) !== -1; });
+    var by = {}; c.checks.forEach(function (k) { by[k.id] = k; });
+    if (by.dkim.level === 'absent' && by.mx.level === 'ok' && !M.forwardChain({ mx: by.mx.value.replace(/^present · /, '') })) c.unread = true;
+    c.lost = targetKnown(c.domain) ? '' : c.notes.filter(function (n) { return /^target unknown/.test(n); })[0] || '';
+    if (c.lost) c.unread = true;
+    return c;
+  }
+  function mailCards(list) { return M && M.domainCards ? M.domainCards(list, mailTabs['Mail map'].rows, mailTabs['Mail switch'].rows, today()).map(readCard) : []; }
   var READ = { dkim: /^(found|not found|missing)\b/i, dmarc: /^(none|quarantine|reject|weak|missing|two records)$/i, spf: /^(pass|broken|missing|fail|two records)$/i,
     mx: /^none( \(sends no mail\))?$|\.[a-z]{2,}$|^(google workspace|microsoft 365|zoho|fastmail|protonmail|mimecast|ionos|siteground|webwave|improvmx|forwardemail|namecheap private email|namecheap email forwarding|cloudflare email routing)$/i };
   function targetKnown(domain) {
@@ -715,20 +738,6 @@
   function mailPage(list) {
     var one = domOf(), cards = one ? mailCards(list) : foundCards(list), all = esc(hashFor('mail', filters)), pool = mailCards(rows).length;
     if (one) cards = cards.filter(function (c) { return c.domain === one; });
-    cards.forEach(function (c) {
-      if (!OW) c.fix = '';
-      if (monitorOnly(c.domain)) { c.fix = ''; c.monitorOnly = true; }
-      c.checks.forEach(function (k) {
-        var said = k.value.replace(/^present · /, '');
-        if (UNREAD.test(said)) { k.level = 'unread'; k.value = said; }
-        else if (k.level === 'ok' && (/^(not found|missing)/i.test(said) || (k.id === 'mx' && said === 'none'))) k.level = 'absent';
-      });
-      c.unread = c.checks.some(function (k) { return k.level === 'unread' && ['dkim', 'dmarc', 'spf', 'mx'].indexOf(k.id) !== -1; });
-      var by = {}; c.checks.forEach(function (k) { by[k.id] = k; });
-      if (by.dkim.level === 'absent' && by.mx.level === 'ok' && !M.forwardChain({ mx: by.mx.value.replace(/^present · /, '') })) c.unread = true;
-      c.lost = targetKnown(c.domain) ? '' : c.notes.filter(function (n) { return /^target unknown/.test(n); })[0] || '';
-      if (c.lost) c.unread = true;
-    });
     var bad = cards.filter(function (c) { return c.faults.length && !c.monitorOnly; }).length;
     var h = '<p class="needs">DNS &amp; Email</p><p class="hint">' + (one ? 'One domain. <a href="' + all + '">Show all</a>' : 'Read only. Every fix here is an owner-only DNS change, made by hand.') + '</p>' +
       tabLine('Mail map') + tabLine('Mail switch') + (one ? '' : findBar(cards.length, pool)) + filterRow({ none: !cards.length && !one, button: !!one });
