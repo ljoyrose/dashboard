@@ -1,0 +1,155 @@
+const { test, expect } = require('../support/test');
+const { IDS } = require('../support/world');
+const { build } = require('../fixtures/factory/state');
+
+const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const HUBS = {
+  food: { hash: '#/do', word: 'Sample order', box: '#view [data-note="LOWPROFIT-9001"]', main: /:batchGet/,
+    card: ['LOWPROFIT-9001', 'profit', 'Orders', 'Sample order #9001', JSON.stringify({ red: true }), ago(20)],
+    body: (c) => ({ valueRanges: [{ values: [c] }, { values: [['order_no']] }, { values: [['si_no']] }, { values: [['tla']] }, { values: [['key', 'value', 'note']] }, { values: [['statement_date']] }] }) },
+  marketplace: { hash: '#/decide', word: 'Sample mug', box: '#view [data-note="CST|SKU-1"]', main: /!A2:L$/,
+    card: ['CST|SKU-1', 'cost', 'Other', 'Sample mug', JSON.stringify({ item_sku: 'SKU-1', suppliers: ['Sample Supplier'], last_supplier: 'Sample Supplier' }), ago(5)],
+    body: (c) => ({ values: [c] }) },
+};
+
+async function open(page, hub) {
+  const h = HUBS[hub], s = { calls: [], wait: null, status: 200 };
+  await page.clock.install();
+  await page.route(/googleapis\.com\/drive\/v3\/files\/[\w-]+\?alt=media/, (route) => { s.calls.push('file'); return route.fulfill({ status: 200, contentType: 'text/csv', body: 'listing_id,image_url\n' }); });
+  await page.route(/googleapis\.com\/drive\/v3\/(about|files)\?/, (route) => json(route, { files: [], user: { emailAddress: 'sample@example.test' } }));
+  await page.route(/^https:\/\/sheets\.googleapis\.com\//, async (route) => {
+    const url = decodeURIComponent(route.request().url());
+    s.calls.push(url);
+    const status = s.status;
+    if (s.wait && h.main.test(url)) await s.wait;
+    if (/Cards!A2:L$/.test(url)) return json(route, { values: [] });
+    return json(route, h.main.test(url) ? h.body(h.card) : { values: [] }, status);
+  });
+  await page.goto(hub + '/' + h.hash);
+  await page.locator('#view [data-action="signin"]').click();
+  await expect(page.locator(h.box)).toBeVisible();
+  await page.waitForTimeout(200);
+  return s;
+}
+async function other(context) {
+  const tab = await context.newPage();
+  await tab.goto('estate/');
+  await tab.waitForFunction(() => !!(window.DashAuth && DashAuth.read()));
+  return tab;
+}
+const cleared = async (page, hub) => {
+  await expect(page.locator('#view [data-action="signin"]')).toBeVisible();
+  const html = await page.locator('body').innerHTML();
+  expect(html).not.toContain(HUBS[hub].word);
+  expect(html).not.toContain('half typed');
+};
+const typed = async (page, hub) => { await page.locator(HUBS[hub].box).click(); await page.keyboard.type('half typed'); };
+
+for (const hub of Object.keys(HUBS)) {
+  test.describe(hub + ': the sign-in ends in another tab', () => {
+    test('a sign-out clears the rows and the typed text at once, and nothing is read afterwards', async ({ page, context }) => {
+      const s = await open(page, hub);
+      await typed(page, hub);
+      const tab = await other(context);
+      await tab.evaluate(() => DashAuth.clear());
+      await cleared(page, hub);
+      await expect(page.locator('#tabs')).toBeHidden();
+      const n = s.calls.length;
+      await page.clock.runFor(11 * 60000);
+      await page.waitForTimeout(200);
+      expect(s.calls.slice(n)).toEqual([]);
+      await cleared(page, hub);
+    });
+
+    test('a read already on its way does not bring the rows back', async ({ page, context }) => {
+      const s = await open(page, hub);
+      let send; s.wait = new Promise((r) => { send = r; });
+      const n = s.calls.length;
+      await page.locator('#refresh').click();
+      await expect.poll(() => s.calls.length).toBeGreaterThan(n);
+      const tab = await other(context);
+      await tab.evaluate(() => DashAuth.clear());
+      await cleared(page, hub);
+      send();
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(300);
+      await cleared(page, hub);
+      await expect(page.locator('#banner')).toBeHidden();
+      s.wait = new Promise(() => {});
+      await page.locator('#view [data-action="signin"]').click();
+      await expect(page.locator('#view')).toContainText('Reading');
+      await expect(page.locator('body')).not.toContainText(HUBS[hub].word);
+    });
+
+    test('a late refusal of the old sign-in does not end the new one', async ({ page, context, allowedConsole }) => {
+      allowedConsole.push(/status of 401/);
+      const s = await open(page, hub);
+      let send; s.wait = new Promise((r) => { send = r; }); s.status = 401;
+      const n = s.calls.length;
+      await page.locator('#refresh').click();
+      await expect.poll(() => s.calls.filter((u) => HUBS[hub].main.test(u)).length).toBeGreaterThan(1);
+      expect(s.calls.length).toBeGreaterThan(n);
+      const tab = await other(context), was = await tab.evaluate(() => DashAuth.read());
+      await tab.evaluate(() => DashAuth.clear());
+      await cleared(page, hub);
+      s.wait = null; s.status = 200;
+      await tab.evaluate((w) => DashAuth.save('NEW-SAMPLE-TOKEN', Date.now() + 3e6, w.scope), was);
+      await expect(page.locator(HUBS[hub].box)).toBeVisible();
+      send();
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(300);
+      await expect(page.locator(HUBS[hub].box)).toBeVisible();
+      await expect(page.locator(HUBS[hub].box)).toHaveValue('');
+    });
+
+    test('a sign-in marked as expired clears the page too; the typed text comes back with the new sign-in', async ({ page, context }) => {
+      const s = await open(page, hub);
+      await typed(page, hub);
+      const tab = await other(context);
+      const was = await tab.evaluate(() => DashAuth.read());
+      await tab.evaluate(() => DashAuth.markExpired());
+      await cleared(page, hub);
+      const n = s.calls.length;
+      await page.clock.runFor(6 * 60000);
+      expect(s.calls.slice(n)).toEqual([]);
+      await tab.evaluate((w) => DashAuth.save('NEW-SAMPLE-TOKEN', Date.now() + 3e6, w.scope), was);
+      await expect(page.locator(HUBS[hub].box)).toHaveValue('half typed');
+    });
+  });
+}
+
+test('marketplace: an open drop-off code goes with the sign-out', async ({ page, context }) => {
+  await open(page, 'marketplace');
+  await page.evaluate(() => { const q = document.getElementById('qr'); q.innerHTML = '<div class="code">half typed</div>'; q.className = 'qr'; });
+  const tab = await other(context);
+  await tab.evaluate(() => DashAuth.clear());
+  await cleared(page, 'marketplace');
+  await expect(page.locator('#qr')).toBeHidden();
+});
+
+test('factory: a refused sign-in clears the rows at once while the cursor stays in a box; the text comes back', async ({ page, context, guard, allowedConsole }) => {
+  allowedConsole.push(/status of 401/);
+  await page.clock.install();
+  guard.world.folder(IDS.factoryLogs, 'AF logs (sample)');
+  guard.world.file('af-steady', 'af-state.json', JSON.stringify(build(Date.now())), { parents: [IDS.factoryLogs], mimeType: 'application/json' });
+  await page.goto('factory/#/app/links');
+  await expect(page.locator('#signInBtn')).toBeEnabled();
+  await page.locator('#signInBtn').click();
+  await expect(page.locator('#appPick')).toBeVisible();
+  await page.locator('#view [data-addlink-open]').first().click();
+  const box = page.locator('#view .addlink input').first();
+  await box.fill('https://example.test/mock');
+  await page.addStyleTag({ content: 'html.dash-locked #view .addlink input{visibility:visible!important}' });
+  await page.evaluate(() => { window.__GIS_MODE = 'error'; });
+  let bad = true;
+  await page.route(/\/files\/af-steady\?/, (route) => (bad ? json(route, {}, 401) : route.fallback()));
+  await page.evaluate(() => { document.querySelector('#view .addlink input').focus(); document.getElementById('refreshBtn').click(); });
+  await expect(page.locator('#view .addlink')).toHaveCount(0, { timeout: 3000 });
+  bad = false;
+  const tab = await other(context), was = await tab.evaluate(() => DashAuth.read());
+  await tab.evaluate((w) => DashAuth.save(w.access_token, Date.now() + 3e6, w.scope), was);
+  await expect(page.locator('html')).not.toHaveClass(/dash-locked/);
+  await page.locator('#refreshBtn').click();
+  await expect(box).toHaveValue('https://example.test/mock');
+});

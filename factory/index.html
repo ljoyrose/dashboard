@@ -465,7 +465,7 @@
     if (!S) render();   // J34-F83: show "Reading…" while the first read runs, not the sign-in card again
     Promise.all([findFile(F.logs, F.state).then(function (f) { return media(f.id).then(function (r) { return r.json(); }); }), window.DashOwner ? window.DashOwner.ready() : null])
       .then(function (got) { var j = got[0]; setOwner(); S = j; err = null; allTasks(); applyPend(); var nf = 0; (j.failed || []).forEach(function (f) { if (sent[f.taskId]) { delete sent[f.taskId]; nf++; } }); if (nf) { saveSent(); banner(nf + ' click' + (nf > 1 ? 's' : '') + ' not applied. Click again.'); } $('stamp').textContent = String(j.mode).toUpperCase() === 'LIVE' ? '' : 'Test'; redraw('read'); })
-      .catch(function (e) { err = e.message; redraw('read'); });
+      .catch(function (e) { err = e.message; if (accessToken) return redraw('read'); var n = draws; redraw('saved'); if (draws === n) render(); });
   }
   function cardFor(t) {
     var m = String(t.desc || '').match(/\/d\/([A-Za-z0-9_-]{20,})/);
@@ -1542,7 +1542,9 @@
   function doFoot() { var n = sendsAll().filter(isOpen).length; return n ? '<p class="muted" style="margin:0"><a href="#/prompts" data-prompts-link><i class="ti ti-send"></i> Prompts ' + cnt(n) + '</a></p>' : ''; }
   var plain = { paint: function (html) { $('view').innerHTML = html; }, redraw: function () { render(); }, quiet: function () { return false; } };
   var screen = DashKit.steady ? DashKit.steady($('view'), function () { render(); }) : plain, redraw = screen.redraw, paint = screen.paint;
+  var draws = 0;
   function render() {
+    draws += 1;
     var route = hashParts().path;
     if (!/^(me|item|app|today|prompts|queue|card|room|health|stuck|docs|all|new|problem|decide|do|rooms)$/.test(route[0])) route = ['rooms'];   // J34c-F02: an unknown address is Rooms, tab lit
     Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (a) { var here = route[0] === 'me' && route[1] === 'all' ? 'mine' : route[0]; a.setAttribute('aria-current', a.getAttribute('data-nav') === here || (/^(card|room|health|stuck|all|queue|new|problem)$/.test(route[0]) && a.getAttribute('data-nav') === 'rooms') ? 'page' : 'false'); });

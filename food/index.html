@@ -209,8 +209,9 @@ a.tile:hover {background:var(--hov)} }
     pack: { name: 'Pack at home', yes: 'Packed', what: 'Fish Treats you send yourself: Parcel2Go for 1-2 units, InPost for 3-4.' },
     alert: { name: 'Engine problem', yes: 'Seen', what: 'The food engine hit a problem. It keeps trying every 15 minutes.' }
   };
-  var token = null, me = '', data = { cards: [], orders: [], invoices: [], products: [], settings: {}, statements: [], dds: [], codes: [], pricelists: [] }, view = 'home', filter = 'sale', q = '', showAll = false, loaded = false, failed = '', focusKey = '';
+  var token = null, me = '', data = blank(), ended = 0, view = 'home', filter = 'sale', q = '', showAll = false, loaded = false, failed = '', focusKey = '';
   var noteDraft = {};   // typed notes, this page only, until Save note or an answer writes them
+  function blank() { return { cards: [], orders: [], invoices: [], products: [], settings: {}, statements: [], dds: [], codes: [], pricelists: [] }; }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function banner(t, info) { var b = $('banner'); b.textContent = t; b.className = 'banner' + (info ? ' info' : ''); }
@@ -237,9 +238,9 @@ a.tile:hover {background:var(--hov)} }
 
   /* ---------- Google Sheets ---------- */
   function api(url, init) {
-    init = init || {}; init.headers = Object.assign({ Authorization: 'Bearer ' + token }, init.headers || {});
+    var used = token; init = init || {}; init.headers = Object.assign({ Authorization: 'Bearer ' + used }, init.headers || {});
     return fetch(url, init).then(function (r) {
-      if (r.status === 401) { token = null; render(); throw new Error('Sign-in expired. Sign in again.'); }
+      if (r.status === 401) { if (token === used) { token = null; render(); } throw new Error('Sign-in expired. Sign in again.'); }
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(why(r.status, (j.error && j.error.message) || '')); });
       return r.json();
     });
@@ -255,7 +256,9 @@ a.tile:hover {background:var(--hov)} }
     if (!F || !F.bookId) { banner('Not set up yet: the GA Hub settings are not in config.js.', true); return; }
     if (!token) { render(); return; }
     if (!loaded) render();   // J34-F61: say it is reading while the first read runs, not the sign-in card again
+    var mine = ended;
     api(base() + ':batchGet?' + RANGES.map(function (r) { return 'ranges=' + encodeURIComponent(r); }).join('&')).then(function (j) {
+      if (mine !== ended) return;
       var vr = (j.valueRanges || []).map(function (x) { return x.values || []; });
       data.cards = (vr[0] || []).map(function (v, i) { var o = { _row: i + 2 }; CARD_COLS.forEach(function (c, k) { o[c] = v[k] || ''; }); return o; })
         .filter(function (o) { return !/^PACK-/.test(o.key); });   // G7: Fish Treats postage to-dos live in the Marketplace hub (Do now > Post), not told twice
@@ -265,10 +268,10 @@ a.tile:hover {background:var(--hov)} }
       data.codes = table(vr[7]).filter(function (c) { return String(c.active).toUpperCase() !== 'N'; });
       data.dds = table(vr[6]).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
       loaded = true; failed = ''; $('banner').className = 'banner hidden'; redraw('read');
-    }).catch(function (e) { failed = e.message; banner('Could not load: ' + e.message); redraw('read'); });
+    }).catch(function (e) { if (mine !== ended) return; failed = e.message; banner('Could not load: ' + e.message); redraw('read'); });
     // Brands view: GA price lists the engine saved (PriceLists tab). Read on its own so a missing tab never stops the page.
-    api(base() + '/' + encodeURIComponent('PriceLists!A1:F')).then(function (j) { data.pricelists = table(j.values || []); if (view === 'brands') redraw('read'); }).catch(function () { data.pricelists = []; });
-    if (!me) api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (j) { me = (j.user && j.user.emailAddress) || ''; }).catch(function () {});
+    api(base() + '/' + encodeURIComponent('PriceLists!A1:F')).then(function (j) { if (mine !== ended) return; data.pricelists = table(j.values || []); if (view === 'brands') redraw('read'); }).catch(function () { if (mine === ended) data.pricelists = []; });
+    if (!me) api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (j) { if (mine === ended) me = (j.user && j.user.emailAddress) || ''; }).catch(function () {});
   }
   // Write the 4 answer cells (G:J) of the card with this key: answer, note, time, who. Column H is the note
   // (blank when the box is empty). Who is the signed-in account already in `me`. Check the key before and after.
@@ -717,7 +720,9 @@ a.tile:hover {background:var(--hov)} }
   }
   var plain = { paint: function (html) { $('view').innerHTML = html; }, redraw: function () { render(); }, quiet: function () { return false; } };
   var screen = DashKit.steady ? DashKit.steady($('view'), function () { render(); }) : plain, redraw = screen.redraw, paint = screen.paint;
+  var draws = 0;
   function render() {
+    draws += 1;
     DashKit.signButton($('signin'), !!token);
     $('tabs').classList.toggle('hidden', !token); $('refresh').classList.toggle('hidden', !token);
     document.querySelectorAll('nav.tabs a').forEach(function (a) { if (a.getAttribute('data-nav') === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -733,13 +738,20 @@ a.tile:hover {background:var(--hov)} }
     var f = !screen.quiet() && focusKey && view === 'do' && document.querySelector('#view .card.focus'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'start' });
   }
 
+  function drop(keepText) {
+    token = null; me = ''; loaded = false; failed = ''; data = blank(); ended += 1;
+    if (keepText) { var n = draws; redraw('saved'); if (draws !== n) return; }
+    else { noteDraft = {}; q = ''; $('banner').className = 'banner hidden'; $('banner').textContent = ''; }
+    render();
+  }
+
   /* ---------- taps ---------- */
   function find(key) { return data.cards.filter(function (r) { return r.key === key; })[0]; }
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button, a'); if (!t) return;
     var a = t.getAttribute('data-action');
     if (a === 'signin') { if (!auth.ready()) return banner('Google sign-in is still loading. Try again in a moment.'); return auth.requestInteractive(OWNER ? { login_hint: OWNER } : {}); }
-    if (a === 'signout') { token = null; loaded = false; failed = ''; noteDraft = {}; DashAuth.clear(); data = { cards: [], orders: [], invoices: [], products: [], settings: {}, statements: [], dds: [], codes: [], pricelists: [] }; return render(); }
+    if (a === 'signout') { DashAuth.clear(); return drop(false); }
     if (a === 'refresh') return load();
     if (a === 'reorder') { var ro = $('reorder'); if (ro) ro.scrollIntoView({ block: 'start' }); return; }
     if (a === 'all') { showAll = !showAll; return render(); }
@@ -778,6 +790,11 @@ a.tile:hover {background:var(--hov)} }
     },
     onError: function () { banner('Sign-in did not complete.'); }, onSilentFail: function () {} });
   var saved = DashAuth.valid(); if (saved && DashAuth.hasScope(saved, SCOPE)) { token = saved.access_token; }
+  DashAuth.onChange(function (sv) {
+    if (!sv) return drop(DashAuth.expired());
+    if (!DashAuth.hasScope(sv, SCOPE)) return;
+    var was = token; token = sv.access_token; if (!was) load();
+  });
   route(); load(); setInterval(function () { if (token) load(); }, 5 * 60000);
   var tries = 0;
   (function wait() { if (auth.init()) { render(); return; } if (++tries > 100) { banner('Google sign-in did not load.'); return; } setTimeout(wait, 100); })();
