@@ -118,27 +118,25 @@
     var e = head.esc || function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
     var title = list.span === 'week' ? 'Due list · week of ' + dlDay(list.from) + ' – ' + dlDay(list.to, true) : 'Due list · ' + dlDay(list.from, true);
     var h = '<header class="dl-top"><div><h2>' + e(title) + '</h2></div>'
-      + '<div class="dl-meta">' + (head.kennel ? 'Kennel: ' + e(head.kennel) + '<br>' : '') + (list.late + list.due) + ' due · ' + list.late + ' late</div></header>';
+      + '<div class="dl-meta">' + (head.kennel ? 'Kennel: ' + e(head.kennel) + '<br>' : '') + (list.late + list.due) + ' due · ' + list.late + ' late<br>Printed ' + e(head.printed || '') + '</div></header>';
     var words = list.words || dlWords();
     h += list.groups.map(function (g) { return dlGroupHtml(e, g, false, words); }).join('');   // nothing due: no line (the page does not print an empty sheet)
     if (list.coming.length) {   // an empty section is left out, no "nothing" line (the owner's print rules, 2 Dec 2026)
       h += '<h3 class="dl-soon" data-dl-coming>Coming up (next 7 days, to ' + e(dlDay(list.coming_to)) + ')</h3>'
         + list.coming.map(function (g) { return dlGroupHtml(e, g, true, words); }).join('');
     }
-    h += '<footer class="dl-foot"><span>Printed ' + e(head.printed || '') + '</span><span class="dl-pages"></span></footer>';   // records only: no legend, no app attribution (owner print rules, 8 Dec 2026)
     return h;
   }
   /* Print look: A4 portrait, one sheet per page where it fits; the footer page count comes from CSS counters. */
   var DUE_LIST_CSS = '#dlReport{display:none;font:9.5pt/1.3 system-ui,sans-serif;color:var(--ink)}'
     + '#dlReport .dl-top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--ink);padding-bottom:3mm;margin-bottom:4mm}'
     + '#dlReport h2{font-size:15pt;margin:0}#dlReport .dl-meta{text-align:right;font-size:9pt}'
-    + '#dlReport .dl-job{break-inside:avoid;margin-bottom:4mm}#dlReport .dl-jh{display:flex;justify-content:space-between;background:var(--card);padding:1.5mm 2mm;border:1px solid var(--line);border-bottom:0}'
+    + '#dlReport .dl-job{margin-bottom:4mm}#dlReport .dl-jh{break-after:avoid}#dlReport thead{display:table-header-group}#dlReport tr{break-inside:avoid}#dlReport .dl-jh{display:flex;justify-content:space-between;background:var(--card);padding:1.5mm 2mm;border:1px solid var(--line);border-bottom:0}'
     + '#dlReport table{width:100%;border-collapse:collapse;table-layout:fixed}#dlReport th,#dlReport td{border:1px solid var(--line);padding:1.4mm 2mm;text-align:left}'
     + '#dlReport th{font-size:8pt;font-weight:600}#dlReport .dl-box{width:11mm;text-align:center}#dlReport .dl-tick{display:inline-block;width:4.5mm;height:4.5mm;border:1.2px solid var(--ink)}'
     + '#dlReport .dl-state{width:40mm}#dlReport .dl-x{width:28mm}#dlReport .dl-who{width:32mm}#dlReport .dl-late{font-weight:600}'
-    + '#dlReport .dl-soon{font-size:11pt;margin:5mm 0 2mm}#dlReport .dl-foot{display:flex;justify-content:space-between;font-size:8pt;border-top:1px solid var(--line);padding-top:2mm;margin-top:4mm}'
-    + '@media print{@page{size:A4 portrait;margin:12mm 12mm 14mm}body.dl-printing>*:not(#dlReport){display:none!important}body.dl-printing #dlReport{display:block}'
-    + '#dlReport .dl-foot{position:fixed;bottom:0;left:0;right:0;background:var(--paper)}#dlReport .dl-pages:after{content:"Page " counter(page) " of " counter(pages)}}';
+    + '#dlReport .dl-soon{font-size:11pt;margin:5mm 0 2mm}'
+    + '@media print{@page{size:A4 portrait;margin:12mm 12mm 14mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt system-ui,sans-serif}}body.dl-printing>*:not(#dlReport){display:none!important}body.dl-printing #dlReport{display:block}}';
 
   /* Compliance > Jobs: Today / This week and Print due list (owner 2 Dec 2026). The hub loads this file with Compliance
      (LAZY.dl) and the Jobs card draws the row from here, so none of it is on the first load. */
@@ -150,19 +148,24 @@
      kennelNow, esc, dmy, todayISO, clockNow) and the species words (spW, spG, spGs, dogWord, capFirst). */
   function printFromPage(g, doc) {
     var s = doc.getElementById('dlSpan'), msg = doc.getElementById('dlMsg');
-    if (!doc.getElementById('dlCss')) { var st = doc.createElement('style'); st.id = 'dlCss'; st.textContent = DUE_LIST_CSS; doc.head.appendChild(st); }
     var box = doc.getElementById('dlReport'); if (!box) { box = doc.createElement('section'); box.id = 'dlReport'; doc.body.appendChild(box); }
     var words = { animal: [g.capFirst(g.spW('common_name', 'animal')), g.dogWord(1), g.dogWord(2)], group: [g.capFirst(g.spG()), g.spG(), g.spGs()] };
     var list = dueList(g.compJobsV(), { span: s && s.value === 'week' ? 'week' : 'today', words: words });
     if (!list.groups.length && !list.coming.length) { if (msg) msg.textContent = 'Nothing due or late ' + (list.span === 'week' ? 'this week' : 'today') + '. Nothing printed.'; return; }   /* never an empty sheet (owner print rules) */
     var wd = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short' }).format(new Date());
     box.innerHTML = dueListHtml({ kennel: g.kennelNow(), printed: wd + ' ' + g.dmy(g.todayISO()) + ', ' + g.clockNow(), esc: g.esc }, list);
+    var old = doc.getElementById('dlCss'); if (old) old.remove();
+    var st = doc.createElement('style'); st.id = 'dlCss'; st.textContent = DUE_LIST_CSS; doc.head.appendChild(st);
     doc.body.classList.add('dl-printing'); if (msg) msg.textContent = 'Printing ' + (list.late + list.due) + ' due (' + list.late + ' late). Choose \u201cSave as PDF\u201d to keep a copy.';
     g.print();
   }
   if (typeof document !== 'undefined' && typeof window !== 'undefined') {
     document.addEventListener('click', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('#dlPrint')) printFromPage(window, document); });
-    window.addEventListener('afterprint', function () { document.body.classList.remove('dl-printing'); });
+    window.addEventListener('afterprint', function () {
+      if (!document.body.classList.contains('dl-printing')) return;
+      document.body.classList.remove('dl-printing');
+      ['dlCss', 'dlReport'].forEach(function (id) { var el = document.getElementById(id); if (el) el.remove(); });
+    });
   }
 
   return { dueList: dueList, dueListHtml: dueListHtml, DUE_LIST_CSS: DUE_LIST_CSS, words: dlWords, buttonHtml: buttonHtml };
