@@ -31,6 +31,7 @@
 <script src="due-groups.js"></script>
 <script src="staff/lib/show-note.js"></script>
 <script src="staff/lib/kept-check.js"></script>
+<script src="staff/lib/form-diff.js"></script>
 <script src="meds-rows.js"></script>
 <script src="med-course.js"></script>
 <script src="check-rules.js"></script>
@@ -4280,17 +4281,17 @@ function playGroupsHtml(){
  return '<details class="card dcs pgroups" data-k="play-groups-list"'+(PG.open||PG.msg?' open':'')+'><summary><span class="dcs-label">Play groups ('+gs.length+')</span></summary><div class="dcs-bd">'
   +gs.map(function(g){ var ids=groupLinks(g.id).map(function(l){ return l.from_id; });
    var names=ids.map(function(id){ var o=CD._byId&&CD._byId[id]; return '<a href="#/dogs/'+esc(id)+'">'+esc(o&&o.name||id)+'</a>'; });
-   var edit=PG.open===g.id?'<div class="pg-set" data-pg-set="'+esc(g.id)+'">'+pgDogs().map(function(d){ return '<label class="dcs-row"><input type="checkbox" value="'+esc(d.id)+'"'+(ids.indexOf(d.id)>=0?' checked':'')+'> '+esc(d.name||d.id)+'</label>'; }).join('')
+   var edit=PG.open===g.id?'<div class="pg-set" data-pg-set="'+esc(g.id)+'" data-was="'+esc(ids.join('|'))+'">'+pgDogs().map(function(d){ return '<label class="dcs-row"><input type="checkbox" value="'+esc(d.id)+'"'+(ids.indexOf(d.id)>=0?' checked':'')+'> '+esc(d.name||d.id)+'</label>'; }).join('')
      +'<button type="button" class="btn" data-pg-save="'+esc(g.id)+'">Save members</button> <button type="button" class="btn quiet" data-pg-open="">Cancel</button></div>':'';
    return '<div class="pg" data-pg="'+esc(g.id)+'"><b>'+esc(groupWord(g))+'</b> <span class="mut">('+ids.length+')</span>: '+(names.length?names.join(', '):'<span class="mut">no dogs yet</span>')
     +(can&&PG.open!==g.id?' <button type="button" class="cb" data-pg-open="'+esc(g.id)+'">Set members</button>':'')+edit+'</div>'; }).join('')
   +'<p class="mut" data-pg-msg role="status">'+esc(PG.msg)+'</p></div></details>';
 }
 async function pgSave(gid,box){
- var want={}; Array.prototype.forEach.call(box.querySelectorAll('input[type=checkbox]'),function(x){ if(x.checked) want[x.value]=1; });
- var have=groupLinks(gid), had={}, day=todayISO(), links=T['BLD-links.csv']=T['BLD-links.csv']||[], done=0, bad='';
- have.forEach(function(l){ had[l.from_id]=l; });
- var adds=Object.keys(want).filter(function(id){ return !had[id]; }), ends=have.filter(function(l){ return !want[l.from_id]; });
+ if(!window.BLDFormDiff){ PG.msg=notSavedMsg({}); go(SHOWN,false); return; }
+ var now=[], was=String(box.getAttribute('data-was')||'').split('|').filter(Boolean); Array.prototype.forEach.call(box.querySelectorAll('input[type=checkbox]'),function(x){ if(x.checked) now.push(x.value); });
+ var have=groupLinks(gid), day=todayISO(), links=T['BLD-links.csv']=T['BLD-links.csv']||[], done=0, bad='';
+ var df=BLDFormDiff.ticks(was,now,have.map(function(l){ return l.from_id; })), adds=df.add, ends=have.filter(function(l){ return df.end.indexOf(l.from_id)>=0; });
  if(!adds.length&&!ends.length){ PG.open=''; PG.msg='Nothing changed.'; go(SHOWN,false); return; }
  Array.prototype.forEach.call(box.querySelectorAll('button'),function(b){ b.disabled=true; });
  var msg=document.querySelector('[data-pg-msg]'); if(msg) msg.textContent='Saving…';

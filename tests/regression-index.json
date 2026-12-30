@@ -4016,6 +4016,18 @@
   "ref": 1
  },
  {
+  "title": "play groups: a member someone else added while my cursor was on a tick is not ended by my save @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups: a member someone else ended is not ended again, and mine still goes @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups: a tick put back before saving sends nothing; one the script already has is never called saved @regression",
+  "ref": 1
+ },
+ {
   "title": "a change saved from a held form after someone else changed the same row names the old row, is refused, and says so: ${name} @regression",
   "ref": 1
  },
@@ -4025,6 +4037,10 @@
  },
  {
   "title": "every page opens by its address with Google's sign-in file there first, signed out and signed in: ${width} by ${height} @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups: a dog taken out and put back on the same day is told not saved, as the script keeps the end date @regression",
   "ref": 1
  }
 ]
