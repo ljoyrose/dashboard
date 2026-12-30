@@ -9,9 +9,9 @@
  * Look: no fill at rest, pale grey (--hov) on hover or tap, no outline; colour sits in lines and icons only.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'), require('../cdhub/staff/lib/detail-head.js'), require('./add-dog.js'));
-  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels, root.BLDDetailHead, root.BBAddDog);
-}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels, DH, AddDog) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./score.js'), require('./dna-panel.js'), require('../cdhub/staff/lib/viewer-levels.js'), require('../cdhub/staff/lib/detail-head.js'), require('./add-dog.js'), require('../cdhub/staff/lib/due.js'));
+  else root.BBHubView = factory(root.BreedBetterScore, root.BBDnaPanel, root.BLDViewerLevels, root.BLDDetailHead, root.BBAddDog, root.BLDDue);
+}(typeof self !== 'undefined' ? self : this, function (Score, Dna, Levels, DH, AddDog, Due) {
   'use strict';
   /* The product's name on screen comes from one constant, BB_NAME in cdhub/hub-nav.js (renamed 8 Dec 2026); file, table
      and function names keep "bb". Read at use, so a test can set it. */
@@ -200,6 +200,7 @@
     Object.keys(subjects).forEach(function (k) { if (tooYoung(showFrom, subjects[k].dob, v.today)) out.young[k] = 1; });
     var logs = null;
     var evidence = new Proxy({}, { get: function (o, name) {
+      if (name === 'BLD-vaccination') return T[name + '.csv'] && Due.standingRows(T[name + '.csv']);
       if (name !== 'BLD-check_log') return T[name + '.csv'];
       return logs || (logs = withValues(T['BLD-check_log.csv'], T['BLD-check_value.csv'], T['BLD-check_type.csv']));
     } });
@@ -1164,7 +1165,7 @@
         return;
       }
       /* Checks records carry the values typed on their forms (main, Checks records), as the calculator reads them */
-      var rows = src === 'BLD-check_log' ? (T['BLD-check_log.csv'] ? withValues(T['BLD-check_log.csv'], T['BLD-check_value.csv']) : null) : T[src + '.csv'];
+      var rows = src === 'BLD-check_log' ? (T['BLD-check_log.csv'] ? withValues(T['BLD-check_log.csv'], T['BLD-check_value.csv']) : null) : src === 'BLD-vaccination' ? T['BLD-vaccination.csv'] && Due.standingRows(T['BLD-vaccination.csv']) : T[src + '.csv'];
       if (!rows) return;
       var sf = t(c.subject_field) || 'subject_id', df = t(c.date_field);
       rows.forEach(function (row, i) {

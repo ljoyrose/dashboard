@@ -646,7 +646,7 @@
     return { date: w.date, time: w.time, what: what, who: whoV, outcome: outcome, note: note, _undated: !w.date };
   }
 
-  function tableLines(source, ctx) {
+  function tableLines(source, ctx, every) {
     var id = source.id, rows = [];
     if (id === 'items') return itemLines(ctx);
     if (id === 'credential') return credentialLines(ctx);
@@ -654,7 +654,11 @@
     else if (id === 'microchip_registration') rows = rowsOf(ctx, 'BLD-microchip_registration.csv');
     else if (id === 'fit_to_breed') rows = rowsOf(ctx, 'BLD-fit_to_breed.csv');
     else if (id === 'weight') rows = rowsOf(ctx, 'BLD-weight.csv');
-    else if (id === 'vaccination') rows = rowsOf(ctx, 'BLD-vaccination.csv');
+    else if (id === 'vaccination') {
+      var all = rowsOf(ctx, 'BLD-vaccination.csv'), now = Due.standingRows(all);
+      if (!every) rows = now;
+      else return all.map(function (r) { var l = shaped(id, r, ctx); if (now.indexOf(r) < 0) l.note = [l.note, 'replaced by a newer entry'].filter(Boolean).join(', '); return l; });
+    }
     else if (id === 'health_screen') rows = rowsOf(ctx, 'BLD-health_screen.csv');
     else if (id === 'clinical_note') rows = rowsOf(ctx, 'BLD-clinical_note.csv');
     else if (id === 'dna_result') rows = rowsOf(ctx, 'BLD-dna_result.csv');
@@ -1095,7 +1099,7 @@
   }
   function csvRow(cells) { return cells.map(csvCell).join(','); }
 
-  function linesOf(source, ctx, choice) {
+  function linesOf(source, ctx, choice, every) {
     var months = monthsFor(choice), allow = {};
     months.forEach(function (mo) { allow[mo.ym] = 1; });
     var year = choice.period === 'year';
@@ -1126,7 +1130,7 @@
       });
       return { columns: LIST5, lines: flat, meds: false };
     }
-    var all = source.kind === 'check' ? logsFor(source, ctx).map(function (l) { return checkLine(l, ctx); }) : tableLines(source, ctx);
+    var all = source.kind === 'check' ? logsFor(source, ctx).map(function (l) { return checkLine(l, ctx); }) : tableLines(source, ctx, every);
     return { columns: columnsFor(source), lines: all.filter(keep), meds: false };
   }
 
@@ -1139,7 +1143,7 @@
     var period = choice.period === 'year' ? String(choice.year) : ymOf(parseInt(choice.year, 10), parseInt(choice.month, 10));
     var blocks = [];
     sources.forEach(function (source) {
-      var got = linesOf(source, ctx, choice);
+      var got = linesOf(source, ctx, choice, true);
       var head = [
         [source.label, kennelName(ctx)],
         ['Period', choice.period === 'year' ? String(choice.year) : monthWords(period)],
