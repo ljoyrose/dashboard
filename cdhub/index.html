@@ -1498,8 +1498,8 @@ if(window.DashAuth) DashAuth.onChange(function(saved){
   var was=TOKEN; TOKEN=saved.access_token; TOKEN_EXP=saved.expires_at;
   if(!was||LOAD.state==='signin'||LOAD.state==='err') load();
 });
-(function waitGoogle(n){ if(!initGoogle() && n<100) setTimeout(function(){ waitGoogle(n+1); },100);
-  else if(!auth.ready()&&LOAD.state!=='ok'){ LOAD.err='Google sign-in could not load. Check the connection and reload the page.'; render(); } })(0);
+setTimeout(function waitGoogle(n){ if(!initGoogle() && n<100) setTimeout(function(){ waitGoogle(n+1); },100);
+  else if(!auth.ready()&&LOAD.state!=='ok'){ LOAD.err='Google sign-in could not load. Check the connection and reload the page.'; render(); } },0,0);
 /* READ_AT_ONCE: present files are read together, this many at a time, after the one folder list (never one-by-one: the
    mocked boot test fails then). The friendly line shows after BOOT_SLOW_MS; a read is given up after BOOT_READ_MS.
    First-screen and later files share ONE queue (first-screen first); a file whose Drive modifiedTime is unchanged since the
