@@ -658,7 +658,7 @@
     else if (id === 'fit_to_breed') rows = rowsOf(ctx, 'BLD-fit_to_breed.csv');
     else if (id === 'weight') rows = rowsOf(ctx, 'BLD-weight.csv');
     else if (id === 'vaccination') {
-      var all = rowsOf(ctx, 'BLD-vaccination.csv'), now = Due.standingRows(all);
+      var all = rowsOf(ctx, 'BLD-vaccination.csv'), now = Due.standingRows ? Due.standingRows(all) : all;
       if (!every) rows = now;
       else return all.map(function (r) { var l = shaped(id, r, ctx); if (now.indexOf(r) < 0) l.note = [l.note, 'replaced by a newer entry'].filter(Boolean).join(', '); return l; });
     }

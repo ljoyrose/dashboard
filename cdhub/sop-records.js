@@ -259,7 +259,7 @@
     });
     var tables = ctx.tables || {};
     (specOf(name).files || []).forEach(function (file) {
-      (file === 'BLD-vaccination.csv' && Due ? Due.standingRows(tables[file]) : tables[file] || []).forEach(function (r) {
+      (file === 'BLD-vaccination.csv' && Due && Due.standingRows ? Due.standingRows(tables[file]) : tables[file] || []).forEach(function (r) {
         if (!r || !inMonth(r, ym)) return;
         lines.push(fileLine(file, r, ctx));
       });
