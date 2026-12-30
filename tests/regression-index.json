@@ -3870,5 +3870,21 @@
  {
   "title": "with the older due.js the prints and the scores read every entry, as before @regression",
   "ref": 1
+ },
+ {
+  "title": "an import whose answer was lost, then answered already saved with the row id: the proof joins that row by itself @regression",
+  "ref": 1
+ },
+ {
+  "title": "Undo pressed while the photo queue is still writing sends the proof on at once, not a minute later @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job photo whose save is found in the records hours later joins that row by itself, not another record of the same job that day @regression",
+  "ref": 1
+ },
+ {
+  "title": "a photo of one appliance joins the test of that appliance alone, and stays aside when only another one of that minute is on file @regression",
+  "ref": 1
  }
 ]
