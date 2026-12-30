@@ -4297,8 +4297,7 @@ async function pgSave(gid,box){
  for(var i=0;i<adds.length&&!bad;i++){
   var f={from_table:'subject',from_id:adds[i],role:'member_of',to_table:'group',to_id:gid,from_date:day,source:''};
   var j=await sinkAct('link_add',f);
-  var dup=j&&j.ok===false&&j.code==='DUPLICATE';
-  if(dup||(j.ok&&j.result&&j.result.status==='saved')){ links.push(Object.assign({id:(dup?j.duplicate_of:j.result.id)||'',to_date:''},f)); done++; } else bad=(j&&j.message)||'not saved';
+  if(j.ok&&j.result&&j.result.status==='saved'){ links.push(Object.assign({id:j.result.id||'',to_date:''},f)); done++; } else bad=(j&&j.message)||'not saved';
  }
  for(var k=0;k<ends.length&&!bad;k++){
   var e=await sinkAct('link_end',{id:ends[k].id,to_date:day,reason:'Removed from play group'});
