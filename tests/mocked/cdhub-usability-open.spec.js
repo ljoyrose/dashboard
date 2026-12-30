@@ -28,17 +28,33 @@ async function fresh(page, hash) {
   await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
   await page.evaluate(() => window.scrollTo(0, 0));
 }
-async function check(page, name, root) {
-  await expect(page.locator(root).first()).toBeVisible();
-  await page.evaluate((r) => document.querySelector(r).scrollIntoView({ block: 'center' }), root);
-  await page.waitForTimeout(200);
-  const found = (await page.evaluate(`(${U})(${JSON.stringify(root)})`)).map((o) => `${name}: ${o.rule}: ${o.el} "${o.text}": ${o.got}`);
+async function still(page, root) {
+  await page.evaluate((r) => new Promise((done) => {
+    let last = '', same = 0;
+    (function look() {
+      const b = document.querySelector(r).getBoundingClientRect(), now = [b.top, b.left, b.height, window.scrollY].join();
+      same = now === last ? same + 1 : 0; last = now;
+      if (same >= 15) done(); else requestAnimationFrame(look);
+    })();
+  }), root);
+}
+async function hidden(page, name, root) {
   const covered = await page.evaluate((r) => Array.from(document.querySelector(r).querySelectorAll('button, a[href], input, select, textarea, summary')).filter((c) => {
     const b = c.getBoundingClientRect(); if (!b.width || !b.height || b.top < 0 || b.bottom > innerHeight) return false;
     const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
     return t && !c.contains(t) && !(c.labels && [...c.labels].some((l) => l.contains(t)));
   }).map((c) => (c.getAttribute('aria-label') || c.textContent || c.name || c.tagName).trim().slice(0, 30)), root);
-  return found.concat(covered.map((c) => `${name}: covered: "${c}" is under something else`));
+  return covered.map((c) => `${name}: covered: "${c}" is under something else`);
+}
+async function check(page, name, root) {
+  await expect(page.locator(root).first()).toBeVisible();
+  await still(page, root);
+  const landed = await hidden(page, name + ' as it opens', root);
+  await page.evaluate((r) => document.querySelector(r).scrollIntoView({ block: 'center' }), root);
+  await still(page, root);
+  await page.waitForTimeout(200);
+  const found = (await page.evaluate(`(${U})(${JSON.stringify(root)})`)).map((o) => `${name}: ${o.rule}: ${o.el} "${o.text}": ${o.got}`);
+  return landed.concat(found, await hidden(page, name, root));
 }
 
 for (const run of RUNS) {
@@ -61,9 +77,8 @@ for (const run of RUNS) {
       await fresh(page, '#/dogs/' + dog);
       await page.locator('[data-cabin-move]').first().evaluate((b) => b.click());
       bad.push(...await check(page, 'move', '[data-move-panel]'));
-      await fresh(page, '#/compliance');
-      await page.evaluate(() => document.querySelectorAll('#main details').forEach((d) => { d.open = true; }));
-      await page.locator('[data-med-import]').first().evaluate((b) => b.click());
+      await fresh(page, '#/compliance/compMeds');
+      await page.locator('#compMeds [data-med-import]').click({ timeout: 15000 });
       bad.push(...await check(page, 'import', '.mip-in'));
       expect(bad).toEqual([]);
     });
