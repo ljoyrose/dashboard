@@ -4,6 +4,7 @@
 // Invented dogs and rows only (the job34 world); pretend save script; clock fixed at 09:30 UK on 1 Dec 2026.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 
 const COURSE_HEAD = 'id,tenant_id,subject_id,product,dose_volume,route,times,start_on,days,end_on,prescription_id,note,corrects_id,change_reason,end_reason,set_by,set_at';
 
@@ -47,6 +48,8 @@ test('the Round shows due doses in the dog room; Not given saves its reason @reg
   await expect(slot).toHaveCount(2);
   const card = page.locator('.card[data-area]').filter({ has: page.locator(`[data-here="${dog}"]`) });
   await expect(card.locator('[data-k="round-med"]')).toHaveCount(1);
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await unfold(slot);
   await slot.nth(1).getByRole('button', { name: 'Not given' }).click();
   const f = slot.nth(1).locator('form.med-sform');
   await f.locator('select[name=why]').selectOption('Dog was sick');

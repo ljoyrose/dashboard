@@ -1,6 +1,7 @@
 // CD Hub core: rooms and dogs agree on the hub, the staff list and the print page. Invented rows only.
 // Fails on a wrong count, a retired room showing, a fields line counted as a cabin, or a dog in the wrong room.
 const { tabClick } = require('../support/tabs');
+const { pinTestDay } = require('../support/test-day');
 const { partsFor } = require('../support/lazy');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
 
@@ -49,6 +50,7 @@ function put(world, name, content) {
 
 test.describe('CD Hub core: rooms and dogs', () => {
   test('hub: On site and Areas agree with the rows', async ({ page, guard }) => {
+    await pinTestDay(page);
     const w = guard.world;
     put(w, 'BLD-area.csv', AREA);
     put(w, 'BLD-subject.csv', SUBJECT);
@@ -159,12 +161,15 @@ test.describe('CD Hub core: rooms and dogs', () => {
     const one = await page.evaluate(() => dogWord(1));   // the species word (no species on these records: the neutral word)
     await expect(card.locator('h4')).toHaveText('1 ' + one + ' not yet placed');
     await expect(card).toContainText('in Room D (day pen)');
+    await card.locator('.house-fold').first().click();
+    await expect(card.locator('.house-fold').first()).toHaveAttribute('aria-expanded', 'true');
     await card.getByRole('button', { name: /^Pretend Adult Two.*, move$/ }).click();
     await expect(card.locator('[data-move-panel]')).toBeVisible();
     // the list says what it is: a dog's name opens "Move <dog> to:" (the owner 30 Nov: it read as a stray section)
     await expect(card.locator('[data-move-panel] .movehead')).toContainText('Move Pretend Adult Two to:');
     await expect(card.locator('[data-move-panel] [data-move-to="ar-d"]')).toHaveCount(0);   // never offered the day pen
-    await expect(page.locator('#kept-readings h3')).toHaveText('Readings');
+    await expect(page.locator('#kept-readings h3')).toHaveText('Readings 4 to take');
+    await expect(page.locator('#kept-readings h3 [data-take-n]')).toHaveText('4 to take');
   });
 
   test('The round: present shows pressed at once, with no redraw and no jump to the top (the owner 15 Nov)', async ({ page, guard }) => {
@@ -178,8 +183,12 @@ test.describe('CD Hub core: rooms and dogs', () => {
     await page.setViewportSize({ width: 375, height: 500 });
     await HUBS.cdhub.open(page, guard);
     await tabClick(page, '#nav button[data-go="round"]');
+    const room = page.locator('.rcabins > .card[data-area]', { has: page.locator('button[data-here]') }).last();
+    await room.locator('.house-fold').first().click();
+    await expect(room.locator('.house-fold').first()).toHaveAttribute('aria-expanded', 'true');
     const here = page.locator('button[data-here]').last(), not = page.locator('button[data-nothere]').last();
     await here.scrollIntoViewIfNeeded();
+    await here.evaluate((b) => b.scrollIntoView({ block: 'center' }));
     await page.evaluate(() => { window.__marker = document.querySelector('#main').firstElementChild; });
     const y0 = await page.evaluate(() => window.scrollY);
     expect(y0).toBeGreaterThan(0);

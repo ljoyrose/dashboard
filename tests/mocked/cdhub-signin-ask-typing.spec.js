@@ -2,6 +2,7 @@
 // Invented rooms; pretend save script; pretend Google sign-in.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK } = require('../support/dog-photo-world');
+const { unfold } = require('../support/fold-open');
 test.use({ viewport: { width: 390, height: 800 } });
 
 test('the Sign in again box waits while a Round reading is being typed, keeps focus and value, and shows once the box is left @regression', async ({ page, guard }) => {
@@ -11,6 +12,8 @@ test('the Sign in again box waits while a Round reading is being typed, keeps fo
   await page.evaluate(() => go('round'));
   const boxes = page.locator('#main .tmp input');
   const last = boxes.nth((await boxes.count()) - 1);
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await unfold(last);
   await last.scrollIntoViewIfNeeded();
   await last.click();
   await last.type('1');
@@ -33,6 +36,8 @@ test('moving from one reading box to the next keeps the Sign in again box waitin
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
   await page.evaluate(() => go('round'));
   const boxes = page.locator('#main .tmp input');
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await unfold(boxes.nth(0));
   await boxes.nth(0).click();
   await page.evaluate(() => { SINK_GOOGLE_NO = true; hubOwnerSignInAsk(); });
   await boxes.nth(1).click();
@@ -47,6 +52,8 @@ test('while the Sign in again box waits for typing to end, the outbox line says 
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); }, SINK);
   await page.evaluate(() => go('round'));
   const first = page.locator('#main .tmp input').first();
+  await page.waitForFunction(() => LOAD.later === 'ok');
+  await unfold(first);
   await first.click();
   await page.evaluate(() => { SINK_GOOGLE_NO = true; hubOwnerSignInAsk(); });
   await expect(page.locator('#hub-outbox [data-outbox-signin-later]')).toHaveText('Sign in again to send.');

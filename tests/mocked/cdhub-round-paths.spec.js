@@ -3,6 +3,7 @@
 const { test, expect } = require('../support/test');
 const { IDS } = require('../support/world');
 const { tabClick } = require('../support/tabs');
+const { unfold, openDevice } = require('../support/fold-open');
 
 const signIn = async (page) => {
   await expect(page.locator('#signinbtn')).toBeEnabled();
@@ -163,23 +164,26 @@ test.describe('CD Hub: The round controls', () => {
     await page.locator('#rdate').dispatchEvent('change');
     await expect(page.locator('#kept-readings')).toContainText('Test Cabin A');
     const savedMin = page.locator('.tmin[data-area="area-1"][data-slot="am"]');
+    await page.waitForFunction(() => LOAD.later === 'ok');
+    await unfold(savedMin);
     await savedMin.fill('11.0');
     await savedMin.blur();
-    await expect(page.locator('.tmsg[data-area="area-1"][data-slot="am"]')).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);   // signed in
+    await expect(page.locator('#house-toast .ht-t')).toContainText(/^(\S+ not used\. )?Saved: [^ ]+\./);
 
     await page.locator('#rdate').fill('2026-11-11');
     await page.locator('#rdate').dispatchEvent('change');
     const amMin = page.locator('.tmin[data-slot="am"]').first();
     const area = await amMin.getAttribute('data-area');
     const amMsg = page.locator(`.tmsg[data-area="${area}"][data-slot="am"]`);
+    await unfold(amMin);
     await amMin.fill('12.34');
     await amMin.blur();
-    await expect(amMsg.locator('.tsay')).toHaveText('Min: 1 decimal place only, e.g. 18.5');   // names its box (17 Dec 2026)
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('Min: 1 decimal place only, e.g. 18.5');
     await amMin.fill('18.2');
     await amMin.blur();
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).fill('12.4');
     await page.locator(`.tmax[data-area="${area}"][data-slot="am"]`).blur();
-    await expect(amMsg.locator('.tsay')).toHaveText('The lowest reading cannot be higher than the highest reading.');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('The lowest reading cannot be higher than the highest reading.');
     await expect(amMsg).toHaveAttribute('role', 'alert');
     expect(sent, 'a swapped pair must not be posted').toHaveLength(0);
 
@@ -190,7 +194,8 @@ test.describe('CD Hub: The round controls', () => {
     await pmMin.blur();
     await pmMax.fill('16.0');
     await pmMax.blur();
-    await expect(pmMsg.locator('.tsay')).toHaveText('the PM reading can be saved from 12:00');
+    await expect(page.locator('#house-toast .ht-t')).toHaveText('the PM reading can be saved from 12:00');
+    await expect(pmMsg.locator('[data-saved]'), 'the slot claims nothing').toHaveCount(0);
     expect(sent).toHaveLength(0);
 
     const flap = page.locator('.racc[data-area="area-1"]');
@@ -234,6 +239,7 @@ test.describe('CD Hub: The round controls', () => {
       CD._cnt = null;
       go('round', false);
     });
+    await unfold(page.locator('[data-unshow="more"]'));
     await expect(page.locator('[data-unshow="more"]')).toBeVisible();
     await page.locator('[data-unshow="more"]').click();
     await expect(page.locator('[data-unshow="all"]')).toBeVisible();
@@ -241,6 +247,7 @@ test.describe('CD Hub: The round controls', () => {
     await expect(page.locator('[data-unshow="all"]')).toHaveCount(0);
     await expect(page.locator('#main')).toContainText('Extra Dog 99');
 
+    await openDevice(page);
     await page.locator('#sinkoff').click();
     await expect(page.locator('#sinkcard')).toContainText('Saving on this device: off');
     await page.locator('#sinkurl').fill('https://example.test/not-a-script');
@@ -254,6 +261,8 @@ test.describe('CD Hub: The round controls', () => {
     await page.route(/https:\/\/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export\?/, (route) =>
       route.fulfill({ status: 200, contentType: 'text/csv', body: 'on_date,reading_kind,max_temp,min_temp\n2026-01-15,sample,12.0,4.0\n' }));
     await page.clock.resume();   // the history page waits on timers; a paused clock leaves it on 'Getting temperatures'
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#devicePanel')).toBeHidden();
     await page.locator('#main a[href="./history.html"]').click();
     await expect(page).toHaveURL(/history\.html/);
     await expect(page.getByRole('link', { name: 'Back to the round' })).toBeVisible();

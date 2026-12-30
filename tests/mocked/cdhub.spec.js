@@ -1,6 +1,9 @@
 const { test, expect, buildWorld } = require('../support/test');
+const OWNER = require('../support/owner');
 const { tabClick, tabTo, openView } = require('../support/tabs');
+const { openDevice } = require('../support/fold-open');
 const { IDS, WANT_BLD, FIX } = require('../support/world');
+const { londonDay } = require('../support/london-day');
 const fs = require('fs');
 const path = require('path');
 
@@ -35,12 +38,14 @@ test.describe('CD Hub: loads', () => {
     await expect(page.locator('#main')).toContainText('Read-only. One sign-in for the whole site.');
     await expect(page.locator('#main')).not.toContainText(/from Drive|live from/i);
     await signIn(page);
-    const stores = await page.evaluate(() => ({ local: Object.keys(localStorage), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)) }));
-    expect(stores.local).toEqual([stores.key]);
+    const stores = await page.evaluate((k) => ({ local: Object.keys(localStorage).sort(), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)), kept: JSON.parse(localStorage.getItem(k)) }), OWNER.STORE_KEY);
+    expect(stores.local).toEqual([stores.key, OWNER.STORE_KEY].sort());
+    expect(stores.kept.values).toEqual({ money: { owner: OWNER.EMAIL } });
     expect(stores.session).toBe(0);
     expect(Object.keys(stores.saved).sort()).toEqual(['access_token', 'expires_at', 'scope']); // no refresh token, no secret
     expect(await context.cookies()).toEqual([]);
-    await page.locator('header button[data-signout]').click();
+    await openDevice(page);
+    await page.locator('#devicePanel button[data-signout]').click();
     expect(await page.evaluate(() => sessionStorage.length + localStorage.length)).toBe(0);
     await expect.poll(() => page.evaluate(async () => !!(await copyGet()))).toBe(false);
   });
@@ -223,7 +228,7 @@ test.describe('CD Hub: navigation', () => {
     await expect(page.locator('#nav .house-more a[href="./history.html"]')).toHaveText('Temps');
     await expect(page.locator('#nav button[data-reload], #nav button[data-signout]')).toHaveCount(0);
     await expect(page.locator('header button[data-reload]')).toHaveCount(1);
-    await expect(page.locator('header button[data-signout]')).toHaveCount(1);
+    await expect(page.locator('#devicePanel button[data-signout]')).toHaveCount(1);
   });
 
   test('Assocs and Table map are off the bar and More (13 Nov) but still open by link', async ({ page }) => {
@@ -284,7 +289,8 @@ test.describe('CD Hub: navigation', () => {
   test('Sign out forgets everything and shows the sign-in card again', async ({ page }) => {
     await page.goto('cdhub/');
     await signIn(page);
-    await page.locator('header button[data-signout]').click();
+    await openDevice(page);
+    await page.locator('#devicePanel button[data-signout]').click();
     await expect(page.locator('#main')).toContainText('Sign in to see the tables');
     await expect(page.locator('#livepill')).toHaveText('signed out');
     await expect(page.locator('#main')).not.toContainText('Test Dog One');
@@ -366,7 +372,7 @@ test.describe('CD Hub: things that go wrong', () => {
 // Invented data only: the sample BLD tables, plus rows added inside a test (invented names, no real dogs or buyers).
 // ---------------------------------------------------------------------------------------------------------------
 const LOOK_TABS = ['map', 'work', 'shape', 'today', 'round', 'dogs', 'areas', 'litters', 'buyers', 'sops'];
-const iso = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+const iso = londonDay;
 const setFile = (world, name, content) => {
   const f = world.files.find((x) => x.name === name);
   if (f) { f.content = content; f.size = String(content.length); }
@@ -625,10 +631,11 @@ test.describe('CD Hub house look', () => {
     await expect(page.locator('header button[data-reload]')).toHaveAttribute('aria-label', 'Refresh');
     await expect(page.locator('header button[data-reload]')).toBeVisible();
     await expect(page.locator('header button[data-signout]')).toBeHidden();
+    await openDevice(page);
     await page.locator('#houseLookBtn').click();
     await expect(page.locator('#houseLook')).toBeVisible();
     await expect(page.locator('#houseLook [data-house-mread]')).toHaveText(/^Read \d{1,2}:\d\d [AP]M$/);
-    await expect(page.locator('#houseLook').getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+    await expect(page.locator('#devicePanel').getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#houseLook')).toBeHidden();
     await expect(page.locator('header .srchbtn')).toBeVisible();
@@ -1062,7 +1069,7 @@ test('CD Hub: The round shows a Readings card (from BLD-area_reading.csv), not a
   await page.goto('cdhub/');
   await signIn(page);
   await openTab(page, 'round');
-  await expect(page.locator('#kept-readings h3')).toHaveText('Readings');
+  await expect(page.locator('#kept-readings h3')).toHaveText('Readings 4 to take');
   await expect(page.locator('#arrive-reading')).toHaveCount(0);
   await page.locator('#rdate').fill('2026-01-15');
   await page.locator('#rdate').dispatchEvent('change');
