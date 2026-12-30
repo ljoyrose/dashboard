@@ -574,7 +574,7 @@ test('a job with no interval is never a daily miss; the interval in force that d
   assert.equal(g.marks.a1['2026-03-04'], '');
   assert.equal(g.asNeeded, true);
   assert.equal(Y.missedFor(c, '2026-03', TODAY).filter((m) => m.label === 'Room stripped').length, 0);
-  assert.match(Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:room_strip'], today: TODAY }, c).html, /March 2026 · As needed/);
+  assert.doesNotMatch(Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:room_strip'], today: TODAY }, c).html, /missed <b>[1-9]/);
   const daily = Object.assign({}, c, { tables: { 'BLD-check_setting.csv': [{ id: 'cs1', type_key: 'room_strip', every_days: '1', from_date: '2026-03-10' }] } });
   const g2 = Y.gridMonth(src, '2026-03', daily);
   assert.equal(g2.marks.a1['2026-03-09'], '');

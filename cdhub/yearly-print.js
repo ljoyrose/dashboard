@@ -1041,7 +1041,7 @@
         months.forEach(function (mo) {
           var g = gridMonth(source, mo.ym, ctx);
           if (!g.entries.length) return;
-          var title = monthWords(mo.ym) + (g.asNeeded ? ' · As needed' : '');
+          var title = monthWords(mo.ym);
           var one = sheet(source, mo.ym, source.layout, ctx.kennel, source.label, title, gridHtml(source, g, ctx), ctx.printed);
           pages.push({ id: source.id, month: mo.ym, layout: source.layout, html: one });
           html += one;
