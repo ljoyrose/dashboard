@@ -3938,5 +3938,77 @@
  {
   "title": "a whole litter move is sent for the dam and every pup when the second batch of records lands between two saves @regression",
   "ref": 1
+ },
+ {
+  "title": "a half-filled dose stays when the records land, and a dose given meanwhile shows beside it: ${name} @regression",
+  "ref": 1
+ },
+ {
+  "title": "an open Move list stays when the records land @regression",
+  "ref": 1
+ },
+ {
+  "title": "leaving the page ends the wait: the held redraw never brings back the page that was left @regression",
+  "ref": 1
+ },
+ {
+  "title": "typing is never dropped by a time limit; a form open but unchanged lets go after it @regression",
+  "ref": 1
+ },
+ {
+  "title": "the dose saved from a held form is sent once, stays on the list, and the page is drawn again after it @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job done by someone else while a form is half filled shows as done on the card, and the form stays @regression",
+  "ref": 1
+ },
+ {
+  "title": "each listed form keeps what was typed when the records land: ${name} @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups are never held${beside ? ', nor kept old beside a half-filled dose' : ''}: a member added by someone else is not ended by my ticks @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dog's details are never held${beside ? ', nor kept old beside a half-filled dose' : ''}: a name changed by someone else is not sent back @regression",
+  "ref": 1
+ },
+ {
+  "title": "while part of the page waits, the read mark shows the age of what is drawn, not a fresh tick @regression",
+  "ref": 1
+ },
+ {
+  "title": "a word standing in the medicine search still filters after the records land @regression",
+  "ref": 1
+ },
+ {
+  "title": "Google\\'s sign-in file arriving late does not draw the page again over a half-filled dose or an open Move list @regression",
+  "ref": 1
+ },
+ {
+  "title": "Google\\'s sign-in file never arriving does not draw the page again after 10 seconds @regression",
+  "ref": 1
+ },
+ {
+  "title": "a sign-in window closed while the records are on screen keeps a half-filled dose and an open Move list @regression",
+  "ref": 1
+ },
+ {
+  "title": "signed out, the Sign in button is ready as soon as Google\\'s file arrives @regression",
+  "ref": 1
+ },
+ {
+  "title": "a form not on the list is kept only while the cursor is in it: left before the next records land, it is drawn again @regression",
+  "ref": 1
+ },
+ {
+  "title": "a change saved from a held form after someone else changed the same row names the old row, is refused, and says so: ${name} @regression",
+  "ref": 1
+ },
+ {
+  "title": "the hub opens when Google\\'s sign-in file is there before the page\\'s own script, signed out and signed in @regression",
+  "ref": 1
  }
 ]
