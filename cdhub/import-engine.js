@@ -181,7 +181,7 @@
   }
   function dupOf(t, f, cols) {   // a whole-row match keeps a datetime's time: two doses on one day are two records
     var w = whole(t);
-    return (cols || dupCols(t)).map(function (k) { var x = String(f[k] == null ? '' : f[k]).trim(), ty = t.input[k] && t.input[k].type; return ty === 'date' || (!w && /date/.test(ty)) ? x.slice(0, 10) : x; }).join('|');
+    return (cols || dupCols(t)).map(function (k) { var x = String(f[k] == null ? '' : f[k]).trim(), ty = t.input[k] && t.input[k].type; if (ty === 'idlist') return x.split('|').map(function (i) { return i.trim(); }).filter(function (i, n, all) { return i && all.indexOf(i) === n; }).sort().join('|'); if (k === 'time_given') return /^part:/i.test(x) ? x.toLowerCase() : ''; return ty === 'date' || (!w && /date/.test(ty)) ? x.slice(0, 10) : x; }).join('|');
   }
 
   /** {key, rows, error, off}: error = nothing can be imported (the heading, approval or a switch); rows = every data row. */
