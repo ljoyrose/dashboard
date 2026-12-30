@@ -9,7 +9,7 @@ files=$(sed -n 's/^ *cp -r \(.*\) _site\/$/\1/p' .github/workflows/pages.yml | h
 rm -rf _site && mkdir _site
 # shellcheck disable=SC2086 # the list is meant to split on spaces
 cp -r $files _site/
-for f in index.html auth.js config.js toolkit.js sw.js manifest.webmanifest money/core.js; do
+for f in index.html auth.js config.js ver.js toolkit.js sw.js manifest.webmanifest money/core.js; do
   test -f "_site/$f" || { echo "Missing _site/$f" >&2; exit 1; }
 done
 node tools/build-site/version.mjs _site

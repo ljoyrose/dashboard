@@ -60,7 +60,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const root = process.argv[2];
   if (!root || !fs.existsSync(root)) { console.error('Usage: node tools/build-site/version.mjs <site folder>'); process.exit(1); }
   try {
-    const v = commitId();
-    console.log('Versioned ' + versionSite(root, v) + ' script and style addresses with ?v=' + v);
+    const v = commitId(), n = versionSite(root, v);
+    if (!n) throw new Error('No script or style address was versioned');
+    console.log('Versioned ' + n + ' script and style addresses with ?v=' + v);
   } catch (e) { console.error(e.message); process.exit(1); }
 }
