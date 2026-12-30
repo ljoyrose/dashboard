@@ -27,7 +27,7 @@
   function loadReader() {
     if (window.BLDTempReader) return Promise.resolve(window.BLDTempReader);
     if (!readerP) readerP = new Promise(function (ok) {
-      var s = document.createElement('script'); s.src = BASE + 'reader.js';
+      var s = document.createElement('script'); s.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src(BASE + 'reader.js') : BASE + 'reader.js');
       s.onload = function () { ok(window.BLDTempReader || null); }; s.onerror = function () { readerP = null; ok(null); };
       document.head.appendChild(s);
     });
@@ -38,7 +38,7 @@
   function loadEvidence() {
     if (window.BLDTempEvidence) return Promise.resolve(window.BLDTempEvidence);
     if (!evidenceP) evidenceP = new Promise(function (ok) {
-      var s = document.createElement('script'); s.src = BASE + 'evidence.js';
+      var s = document.createElement('script'); s.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src(BASE + 'evidence.js') : BASE + 'evidence.js');
       s.onload = function () { ok(window.BLDTempEvidence || null); }; s.onerror = function () { evidenceP = null; ok(null); };
       document.head.appendChild(s);
     });
@@ -49,7 +49,7 @@
   function loadImport() {
     if (window.BLDTempImport) return Promise.resolve(window.BLDTempImport);
     if (!importP) importP = new Promise(function (ok) {
-      var s = document.createElement('script'); s.src = BASE + 'readings-import.js';
+      var s = document.createElement('script'); s.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src(BASE + 'readings-import.js') : BASE + 'readings-import.js');
       s.onload = function () { ok(window.BLDTempImport || null); }; s.onerror = function () { importP = null; ok(null); };
       document.head.appendChild(s);
     });
