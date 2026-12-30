@@ -12,7 +12,7 @@ async function open(page, hash, o = {}) {
   const s = { rows: BEFORE, reads: 0 };
   await page.clock.install();
   if (o.old) await page.route(/\/toolkit\.js/, async (route) => { const r = await route.fetch(); const t = await r.text(); expect(t).toContain('steady: steady, '); await route.fulfill({ response: r, body: t.replace('steady: steady, ', '') }); });
-  await page.route(/\/config\.js$/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: CONFIG.replace(/estate: \{\s*sheetId: ''/, "estate: {\n      sheetId: 'SHEET_TEST'") }));
+  await page.route(/\/config\.js$/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: CONFIG.replace(/estate: \{\s*sheetId: '',\s*requestsFolderId: ''/, "estate: {\n      sheetId: 'SHEET_TEST',\n      requestsFolderId: 'REQ_TEST'") }));
   await page.route(/^https:\/\/sheets\.googleapis\.com\//, (route) => {
     const url = decodeURIComponent(route.request().url());
     if (!/\/values\//.test(url)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sheets: [{ properties: { title: 'Properties' } }] }) });
@@ -36,6 +36,7 @@ async function open(page, hash, o = {}) {
 }
 const total = (page) => page.locator('[data-count="Live"]');
 const down = (page) => page.locator('[data-count="Down"]');
+const details = (page, n) => page.locator('details[data-tr-details]').filter({ has: page.locator(`[data-tr-key="item${n}.example.com"]`) });
 const fresh = (page) => expect(down(page)).toHaveText('1');
 const held = (page) => expect(down(page)).toHaveText('0');
 
@@ -112,6 +113,61 @@ test('an Add box left with the cursor in it: the refresh runs within a minute an
   await expect(box).toHaveValue('abcXd');
 });
 
+test('after a save the Add box stays open with an empty address, other boxes keep their text, and open Traffic details stay open', async ({ page }) => {
+  await page.route(/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"NEWFILE"}' }));
+  const s = await open(page, 'all');
+  await details(page, 3).locator('summary').click();
+  await page.locator('[data-action="addtoggle"]').click();
+  await page.locator('[data-add="input"]').fill('new.example.org');
+  await page.locator('[data-add="company"]').fill('Sample Co');
+  await page.locator('[data-add="client"]').fill('Client A');
+  await page.locator('[data-action="add"]').click();
+  const settled = async () => {
+    await expect(page.locator('#addMsg')).toContainText('Queued: new.example.org');
+    await expect(page.locator('details.add')).toHaveAttribute('open', '');
+    await expect(page.locator('[data-add="input"]')).toHaveValue('');
+    await expect(page.locator('[data-add="company"]')).toHaveValue('Sample Co');
+    await expect(page.locator('[data-add="client"]')).toHaveValue('Client A');
+    await expect(details(page, 3)).toHaveAttribute('open', '');
+    await expect(page.locator('details[data-tr-details][open]')).toHaveCount(1);
+  };
+  await settled();
+  await page.evaluate(() => document.activeElement.blur());
+  await s.refresh();
+  await fresh(page);
+  await settled();
+});
+
+test('opening and shutting the Add box, or a refused address, leaves Traffic details open and the text kept', async ({ page }) => {
+  await open(page, 'all');
+  await details(page, 3).locator('summary').click();
+  const box = page.locator('details.add'), toggle = page.locator('[data-action="addtoggle"]');
+  await toggle.click();
+  await expect(box).toHaveAttribute('open', '');
+  await page.locator('[data-add="input"]').fill('not a domain');
+  await page.locator('[data-add="company"]').fill('Sample Co');
+  await page.locator('[data-action="add"]').click();
+  await expect(page.locator('#addMsg')).toContainText('Not added');
+  await expect(box).toHaveAttribute('open', '');
+  await toggle.click();
+  await expect(box).not.toHaveAttribute('open', '');
+  await toggle.click();
+  await expect(page.locator('[data-add="input"]')).toHaveValue('not a domain');
+  await expect(page.locator('[data-add="company"]')).toHaveValue('Sample Co');
+  await expect(details(page, 3)).toHaveAttribute('open', '');
+});
+
+test('Traffic details that were closed again stay closed after a refresh', async ({ page }) => {
+  const s = await open(page, 'all');
+  await details(page, 2).locator('summary').click();
+  await details(page, 4).locator('summary').click();
+  await details(page, 2).locator('summary').click();
+  await s.refresh();
+  await fresh(page);
+  await expect(details(page, 2)).not.toHaveAttribute('open', '');
+  await expect(details(page, 4)).toHaveAttribute('open', '');
+});
+
 test('a tap held through a refresh still works, and the new rows follow', async ({ page }) => {
   const s = await open(page, 'all');
   const tile = await page.locator('.tile[data-show="live"]').boundingBox();
@@ -126,28 +182,28 @@ test('a tap held through a refresh still works, and the new rows follow', async 
 
 test('open Traffic details stay open on the same site when a refresh changes the order', async ({ page }) => {
   const s = await open(page, 'all?sort=cert');
-  const d = (n) => page.locator(`details[data-tr-details="item${n}.example.com"]`);
+  const d = (n) => details(page, n);
   await d(2).locator('summary').click();
   await s.refresh([site(9, { ssl_expires: '2020-01-01' })].concat(AFTER));
   await fresh(page);
-  await expect(page.locator('details[data-tr-details]').first()).toHaveAttribute('data-tr-details', 'item9.example.com');
+  await expect(page.locator('[data-tr-key]').first()).toHaveAttribute('data-tr-key', 'item9.example.com');
   await expect(d(2)).toHaveAttribute('open', '');
   await expect(page.locator('details[data-tr-details][open]')).toHaveCount(1);
 });
 
 test('search: typing carries on through a refresh, which then shows; open details stay', async ({ page }) => {
   const s = await open(page, 'all');
-  await page.locator('details[data-tr-details="item5.example.com"] summary').click();
+  await details(page, 5).locator('summary').click();
   const box = page.locator('[data-find]');
   await box.click();
   await page.keyboard.type('item');
-  await expect(page.locator('details[data-tr-details="item5.example.com"]')).toHaveAttribute('open', '');
+  await expect(details(page, 5)).toHaveAttribute('open', '');
   await s.refresh();
   await held(page);
   await page.clock.fastForward(61000);
   await fresh(page);
   await expect(box).toBeFocused();
-  await expect(page.locator('details[data-tr-details="item5.example.com"]')).toHaveAttribute('open', '');
+  await expect(details(page, 5)).toHaveAttribute('open', '');
   await page.keyboard.type('5');
   await expect(page.locator('[data-found]')).toHaveText('1 of 7');
 });

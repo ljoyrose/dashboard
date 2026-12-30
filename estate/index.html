@@ -389,22 +389,19 @@
   function navLinks() { document.querySelectorAll('nav.tabs a').forEach(function (a) { a.setAttribute('href', hashFor(a.getAttribute('data-nav'), filters)); }); }
   var plain = { paint: function (h) { $('view').innerHTML = h; }, redraw: function () { render(); } };
   var screen = DashKit.steady ? DashKit.steady($('view'), function () { render(); }) : plain, kept = 0;
-  ['pointerdown', 'keydown'].forEach(function (n) {
-    $('view').addEventListener(n, function (e) { if (e.target.tagName === 'SELECT' && e.key !== 'Escape' && e.key !== 'Tab') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
-  });
   function paint(h) {
     var v = $('view'), el = document.activeElement, bar = el && el.matches && el.matches('[data-find]') ? el.closest('.wfind') : null, box = document.createElement('div');
     if (!bar || bar.parentNode !== v) return screen.paint(h + '<!--' + kept + '-->');
     box.innerHTML = h;
     var next = box.querySelector('.wfind');
     if (!next) return screen.paint(h + '<!--' + kept + '-->');
-    var open = Array.prototype.map.call(v.querySelectorAll('details[data-tr-details][open]'), function (d) { return d.getAttribute('data-tr-details'); });
+    var open = Array.prototype.map.call(v.querySelectorAll('details[open] [data-tr-key]'), function (d) { return d.getAttribute('data-tr-key'); });
     kept++;
     Array.prototype.slice.call(v.childNodes).forEach(function (n) { if (n !== bar) n.remove(); });
     while (box.firstChild !== next) v.insertBefore(box.firstChild, bar);
     next.remove();
     while (box.firstChild) v.appendChild(box.firstChild);
-    v.querySelectorAll('details[data-tr-details]').forEach(function (d) { if (open.indexOf(d.getAttribute('data-tr-details')) !== -1) d.open = true; });
+    v.querySelectorAll('[data-tr-key]').forEach(function (d) { if (open.indexOf(d.getAttribute('data-tr-key')) !== -1) d.closest('details').open = true; });
     if (el.value !== q) el.value = q;
     bar.toggleAttribute('data-on', next.hasAttribute('data-on'));
     var n = bar.querySelector('[data-found]'), t = next.querySelector('[data-found]').textContent; if (n.textContent !== t) n.textContent = t;
@@ -469,7 +466,7 @@
     var steps = function (s) { return '<p class="owner-step">Owner-only step' + (s.property ? ' (Script Property ' + esc(s.property) + ')' : ' (typed by hand)') + '</p><ol data-tr-steps>' + s.steps.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>'; };
     if (!t.connected) {
       return '<div class="traffic" data-traffic="' + esc(r.key) + '" data-level="none"><div class="tline"><span class="badge" data-tr="none"><b>Traffic</b>stats not connected</span></div>' +
-        '<details class="tdet" data-tr-details="' + esc(r.key) + '"><summary aria-controls="' + id + '">Traffic details</summary><div id="' + id + '"><dl>' +
+        '<details class="tdet" data-tr-details><summary aria-controls="' + id + '"><span data-tr-key="' + esc(r.key) + '">Traffic details</span></summary><div id="' + id + '"><dl>' +
         '<dt>Status</dt><dd>Stats not connected' + (trafficProblem ? ': ' + esc(trafficProblem) : extraMissing.Traffic ? ': no Traffic tab yet' : '') + '</dd><dt>Source</dt><dd>' + esc(t.source) + '</dd></dl>' + steps(t.setup) + '</div></details></div>';
     }
     var cls = t.level === 'red' ? ' no' : t.level === 'amber' ? ' soon' : '', pct = t.pct === null ? null : Math.max(0, Math.min(100, t.pct));
@@ -479,7 +476,7 @@
       '<span class="badge' + cls + '" data-tr="use"><b>Use</b>' + esc(t.use_word) + '</span>' + bar +
       '<span class="badge" data-tr="visits"><b>Visits</b>' + esc(t.visits_word) + '</span></div>' +
       '<span class="tmeta" data-tr="meta">' + esc(meta.join(' · ')) + '</span>' +
-      '<details class="tdet" data-tr-details="' + esc(r.key) + '"><summary aria-controls="' + id + '">Traffic details</summary><div id="' + id + '"><dl>' +
+      '<details class="tdet" data-tr-details><summary aria-controls="' + id + '"><span data-tr-key="' + esc(r.key) + '">Traffic details</span></summary><div id="' + id + '"><dl>' +
       '<dt>Period</dt><dd>' + esc(t.period_word) + (t.period && !t.current ? ' (not this month)' : '') + '</dd>' +
       '<dt>Visits</dt><dd>' + esc(t.visits_word) + '</dd>' +
       '<dt>Used</dt><dd>' + esc(t.used_gb === null ? 'not reported' : TR.gbWord(t.used_gb)) + '</dd>' +
@@ -516,9 +513,9 @@
   }
   function add() {
     var built = A.buildRequest({ input: addDraft.input, company: addDraft.company, brand: addDraft.brand, client: addDraft.client, kind: addDraft.kind, by: 'estate page', now: new Date() });
-    if (!built.ok) { addMsg = 'Not added: ' + built.reason + '.'; return render(); }
-    if (example || !ES.requestsFolderId) { addMsg = 'Example only: nothing was sent. Add works once the estate engine is installed.'; return render(); }
-    addBusy = true; addMsg = 'Sending…'; render();
+    if (!built.ok) { addMsg = 'Not added: ' + built.reason + '.'; return screen.redraw('saved'); }
+    if (example || !ES.requestsFolderId) { addMsg = 'Example only: nothing was sent. Add works once the estate engine is installed.'; return screen.redraw('saved'); }
+    addBusy = true; addMsg = 'Sending…'; screen.redraw('saved');
     withWrite(function () {
       upload(built.request, built.fileName).then(function () {
         addBusy = false; addMsg = 'Queued: ' + built.request.target.key + '. The engine scans it and adds the row within about 15 minutes.';
@@ -747,7 +744,7 @@
       return setTimeout(function () { var i = document.querySelector('[data-find]'); if (i) i.focus(); }, 50);
     }
     if (a === 'clear' || a === 'clearf') { location.hash = hashFor(view, {}); }
-    if (a === 'addtoggle') { e.preventDefault(); addOpen = !addOpen; return render(); }
+    if (a === 'addtoggle') { e.preventDefault(); addOpen = !addOpen; return screen.redraw('saved', { add: 'input' }); }
     if (a === 'add') return add();
   });
   document.addEventListener('input', function (e) {
@@ -779,7 +776,7 @@
     onToken: function (resp) {
       if (resp.error) return banner('Sign-in did not complete.');
       token = resp.access_token; DashAuth.save(token, DashAuth.expiryFrom(resp.expires_in), resp.scope || SCOPE);
-      if (pendingWrite) { var p = pendingWrite; pendingWrite = null; if (DashAuth.hasScope(DashAuth.valid(), WRITE)) return p(); addBusy = false; addMsg = 'Google blocked saving. Tap Add again and choose Allow.'; return render(); }
+      if (pendingWrite) { var p = pendingWrite; pendingWrite = null; if (DashAuth.hasScope(DashAuth.valid(), WRITE)) return p(); addBusy = false; addMsg = 'Google blocked saving. Tap Add again and choose Allow.'; return screen.redraw('saved'); }
       load();
     },
     onError: function () { banner('Sign-in did not complete.'); }, onSilentFail: function () {} });
