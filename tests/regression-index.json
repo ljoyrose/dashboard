@@ -3842,5 +3842,9 @@
  {
   "title": "Undo pressed while the photo queue is still writing sends the proof on at once, not a minute later @regression",
   "ref": 1
+ },
+ {
+  "title": "@regression a job photo whose save is found in the records hours later joins that row by itself, not another record of the same job that day",
+  "ref": 1
  }
 ]

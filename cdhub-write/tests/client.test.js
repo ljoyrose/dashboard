@@ -1397,6 +1397,21 @@ test('kept-check: a daily check is found by check type, dog and day; a whole-sit
   assert.equal(K.needsCheck(item({ table: 'link', action: 'link_end' }), Date.parse('2026-11-25T00:00:00Z')), false);
 });
 
+test('kept-check: the row a kept job entry was saved as is named only when dog, place, part of the day and minute all agree @regression', async () => {
+  const K = require('../../cdhub/staff/lib/kept-check.js');
+  const at = '2026-11-19T09:00:20Z', row = (id, over) => Object.assign({ id, check_type_id: 'cty-1', subject_id: 'sub-a', area_id: '', time_given: 'part:1', happened_at: '2026-11-19T09:00:20+00:00' }, over);
+  const plain = { at, body: { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-1', subject_id: 'sub-a', time_given: 'part:1', happened_at: at } } };
+  assert.deepEqual(K.rowIds(plain, [row('l1', { happened_at: '2026-11-19T17:00:00Z' }), row('l2', { subject_id: 'sub-b' }), row('l3', { time_given: 'part:2' }), row('l4', { area_id: 'area-a' }), row('l5')]), ['l5']);
+  assert.deepEqual(K.rowIds({ at, body: { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-1', subject_id: 'sub-a' } } }, [row('l5')]), []);
+  const site = { at, body: { table: 'check_log', action: 'add_site', fields: { check_type_id: 'cty-1', dog_ids: 'sub-a|sub-b', happened_at: at } } };
+  assert.deepEqual(K.rowIds(site, [row('m1'), row('m2', { subject_id: 'sub-b' }), row('m3', { subject_id: 'sub-c' }), row('m4', { subject_id: '', covered_ids: 'sub-b|sub-d' })]), ['m1', 'm2', 'm4']);
+  assert.deepEqual(K.rowIds({ at, body: { table: 'area_reading', fields: { area_id: 'area-a', period_start: at } } }, [{ id: 'r1', area_id: 'area-a', period_start: at }]), []);
+  const hit = {};
+  assert.equal(await K.check(plain, async () => ({ ok: true, rows: [row('l5')] }), '2026-11-19', hit), 'found');
+  assert.deepEqual(hit.ids, ['l5']);
+  assert.equal(await K.check(plain, async () => ({ ok: true, rows: [row('l5')] }), '2026-11-19'), 'found');
+});
+
 // the owner 29 Nov 2026: an import of missed readings sent one request per row (17-37 s each live)
 test('submitMany: one add_many request for a list; each item kept until its own answer; old script falls back one by one; no answer keeps all @regression', async () => {
   const local = memStore(); const posts = []; let mode = 'many'; let release; let gate = null;

@@ -6796,7 +6796,7 @@ function hubDelivered(item,j){
  jcalDelivered(item,j);
  if(item.body.table==='area_reading') hubAsideCover(f,j);
  if(j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id],j.result.status==='queued');   /* photos waiting for it */
- if(j&&j.ok&&j.result&&j.result.was) pqRidSaved(item.id,[j.result.was]);
+ var was=[].concat(j&&j.ok&&j.result&&j.result.was||[]); if(was.length) pqRidSaved(item.id,was);
  medsImportDelivered(item,j); cardAfterDelivered(item.id,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
  turnSettled(item,j);
@@ -6845,9 +6845,9 @@ async function hubCheckOld(g){
  if(!window.BLDKeptCheck) return; var now=Date.now(); if(now-hubOldAt<HUB_OLD_EVERY) return; hubOldAt=now;
  var old=hubOldToCheck(now).slice(0,20);
  for(var i=0;i<old.length;i++){ if(hubStop) return; var it=old[i]; hubInFlight[it.id]=1; var st;
-  try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
+  var hit={}; try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); },'',hit); }catch(e){ st='unknown'; }
   delete hubInFlight[it.id];
-  if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); } } }
+  if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,was:hit.ids||[],at:it.at}}); } } }
 function hubFlush(o){
  /* SEND NOW WHILE A SEND RUNS (the owner 4 Dec 2026, 06:06: the button said "Sending…" while the bar still said "held on
     this phone, not sent"): Send now ends the stop at once, even while an earlier send is still waiting; a send that can no
@@ -6887,9 +6887,9 @@ function hubFlush(o){
       could not check = kept, not sent this time. */
    if(window.BLDKeptCheck&&BLDKeptCheck.needsCheck(it,Date.now())){
     hubInFlight[it.id]=1; var st;
-    try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
+    var hit={}; try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); },'',hit); }catch(e){ st='unknown'; }
     delete hubInFlight[it.id];
-    if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); continue; }
+    if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,was:hit.ids||[],at:it.at}}); continue; }
     if(st!=='missing'){ if(o&&o.old) hubOldMsg='Not sent: the records could not be looked up just now. Press Send again.'; hubRetry(60000); continue; }
    }
    if(batch.length&&!(plain(it)&&plain(batch[0])&&sinkHot(it.body)===sinkHot(batch[0].body)&&batch.length<SINK_MANY_MAX)) await sendBatch();

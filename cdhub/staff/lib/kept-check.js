@@ -58,8 +58,17 @@
     }
     return false;
   }
+  function rowIds(item, rows) {
+    var b = item.body || {}, f = b.fields || {}, at = Date.parse(f.happened_at), dogs = list(f.dog_ids);
+    if (b.table !== 'check_log' || isNaN(at)) return [];
+    return (rows || []).filter(function (r) {
+      if (!str(r.id) || !(Math.abs(Date.parse(r.happened_at) - at) < 60000) || !found(item, [r])) return false;
+      if (b.action === 'add_site' || b.action === 'add_session') return dogs.length > 0 || str(r.subject_id) === '';
+      return str(r.litter_id) === str(f.litter_id) && str(r.time_given) === str(f.time_given);
+    }).map(function (r) { return str(r.id); });
+  }
   /** Read the records a day at a time, from the day before the first press to today; stop at the first match. */
-  function check(item, read, today) {
+  function check(item, read, today, hit) {
     var b = item.body || {}, f = b.fields || {};
     var end = today || day(new Date().toISOString()), from = shift(day(item.at) || end, -1);
     if (shift(from, MAX_DAYS) < end) from = shift(end, -MAX_DAYS);
@@ -69,12 +78,12 @@
       if (b.table === 'area_reading' && f.area_id) q.area_id = f.area_id;
       return Promise.resolve(read(b.table, q)).then(function (r) {
         if (!r || !r.ok) return 'unknown';
-        if (found(item, r.rows || [])) return 'found';
+        if (found(item, r.rows || [])) { if (hit) hit.ids = rowIds(item, r.rows || []); return 'found'; }
         if (r.truncated) return 'unknown';   // more rows that day than one read returns: cannot be sure
         return one(shift(d, 1));
       }, function () { return 'unknown'; });
     }
     return one(from);
   }
-  return { CHECK_AFTER_MS: CHECK_AFTER_MS, needsCheck: needsCheck, found: found, check: check, slot: slot };
+  return { CHECK_AFTER_MS: CHECK_AFTER_MS, needsCheck: needsCheck, found: found, rowIds: rowIds, check: check, slot: slot };
 }));
