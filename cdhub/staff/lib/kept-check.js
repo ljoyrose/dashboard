@@ -58,8 +58,24 @@
     }
     return false;
   }
+  function text(v) { return str(v).toLowerCase().replace(/\s+/g, ' '); }
+  function sameRecord(item, r) {
+    var b = (item && item.body) || {}, f = b.fields || {}, at = Date.parse(f.happened_at);
+    if (b.table !== 'check_log' || isNaN(at) || !r) return false;
+    if (!(Math.abs(Date.parse(r.happened_at) - at) < 60000) || !found(item, [r])) return false;
+    if (str(r.item_id) !== str(f.item_id) || text(r.item) !== text(f.item)) return false;
+    if (b.action === 'add_site' || b.action === 'add_session') return list(f.dog_ids).length > 0 || str(r.subject_id) === '';
+    return str(r.litter_id) === str(f.litter_id) && str(r.time_given) === str(f.time_given);
+  }
+  function rowIds(item, rows) {
+    var gone = {};
+    (rows || []).forEach(function (r) { if (r && str(r.corrects_id)) gone['#' + str(r.corrects_id)] = 1; });
+    var ids = (rows || []).filter(function (r) { return r && str(r.id) && !gone['#' + str(r.id)] && str(r.outcome) !== 'void' && sameRecord(item, r); }).map(function (r) { return str(r.id); });
+    var a = ((item && item.body) || {}).action;
+    return ids.length > 1 && a !== 'add_site' && a !== 'add_session' ? [] : ids;
+  }
   /** Read the records a day at a time, from the day before the first press to today; stop at the first match. */
-  function check(item, read, today) {
+  function check(item, read, today, hit) {
     var b = item.body || {}, f = b.fields || {};
     var end = today || day(new Date().toISOString()), from = shift(day(item.at) || end, -1);
     if (shift(from, MAX_DAYS) < end) from = shift(end, -MAX_DAYS);
@@ -69,12 +85,12 @@
       if (b.table === 'area_reading' && f.area_id) q.area_id = f.area_id;
       return Promise.resolve(read(b.table, q)).then(function (r) {
         if (!r || !r.ok) return 'unknown';
-        if (found(item, r.rows || [])) return 'found';
+        if (found(item, r.rows || [])) { if (hit) hit.ids = rowIds(item, r.rows || []); return 'found'; }
         if (r.truncated) return 'unknown';   // more rows that day than one read returns: cannot be sure
         return one(shift(d, 1));
       }, function () { return 'unknown'; });
     }
     return one(from);
   }
-  return { CHECK_AFTER_MS: CHECK_AFTER_MS, needsCheck: needsCheck, found: found, check: check, slot: slot };
+  return { CHECK_AFTER_MS: CHECK_AFTER_MS, needsCheck: needsCheck, found: found, sameRecord: sameRecord, rowIds: rowIds, check: check, slot: slot };
 }));
