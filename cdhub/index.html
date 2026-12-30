@@ -3280,7 +3280,7 @@ document.addEventListener('click',function(e){
  var b=e.target.closest&&e.target.closest('[data-med-act]'); if(!b) return;
  var box=b.closest('details.meds'), dogId=box&&box.getAttribute('data-dog'); if(!dogId) return;
  var act=b.getAttribute('data-med-act');
- if(act==='add'){ var f=box.querySelector('form.med-form'); if(f){ f.scrollIntoView({block:'start',behavior:'smooth'}); var p=f.querySelector('input[name=product]'); if(p) p.focus({preventScroll:true}); } return; }
+ if(act==='add'){ var f=box.querySelector('form.med-form'); if(f){ var bar=box.querySelector('.med-bar'); f.style.scrollMarginTop=(bar?bar.offsetHeight:0)+'px'; f.scrollIntoView({block:'start',behavior:'smooth'}); var p=f.querySelector('input[name=product]'); if(p) p.focus({preventScroll:true}); } return; }
  var row=b.closest('.med-dose'), t=row&&medFind(dogId,row.getAttribute('data-id')); if(!t) return;
  if(act==='proof'){ var host=row.querySelector('.med-acts'); medProof(host,t.id,{product:medName(t),given_on:t.on}); return; }
  medChangeForm(row,dogId,t,act);
