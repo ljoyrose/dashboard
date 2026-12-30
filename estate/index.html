@@ -21,6 +21,7 @@
 <script src="../config.js"></script>
 <script src="../toolkit.js"></script>
 <script src="../auth.js"></script>
+<script src="../cdhub/staff/lib/date-words.js"></script>
 <script src="core.js"></script>
 <script src="reader.js"></script>
 <script src="add.js"></script>
@@ -222,7 +223,16 @@
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function banner(t, info) { var b = $('banner'); if (!t) { b.className = 'banner hidden'; return; } b.textContent = t; b.className = 'banner' + (info ? ' info' : ''); }
-  function ukDate(s) { var d = E.parseDay(s); return d === null ? String(s || '') : new Date(d).toISOString().slice(0, 10).split('-').reverse().join('/'); }
+  if (window.BLDDates) BLDDates.setLocale([{ language_tag: 'en-GB' }]);
+  function ukDate(s) {
+    var d = E.parseDay(s); if (d === null) return String(s || '');
+    var iso = new Date(d).toISOString().slice(0, 10);
+    return window.BLDDates ? BLDDates.long(iso) : iso.split('-').reverse().join('/');
+  }
+  function ukTime(s) {
+    var m = /^\S+?[ ,T]+([01]?\d|2[0-3]):([0-5]\d)/.exec(String(s || '').trim());
+    return ukDate(s) + (m && E.parseDay(s) !== null ? ', ' + (m[1] % 12 || 12) + ':' + m[2] + (m[1] < 12 ? ' am' : ' pm') : '');
+  }
   function today() { return new Date(); }
 
   function load() {
@@ -337,7 +347,7 @@
       check('Search Console', r.gsc_verified) + check('Merchant Center', r.merchant_center) + check('GA4', r.ga4) + check('Tag Manager', r.gtm) + check('Meta pixel', r.meta_pixel) +
       check('Feed', r.feed) + check('Keywords', r.keywords_tracked) + check('Access', r.access_note) + check('Flag', r.flag, true) +
       (mail.length ? '<span class="badge no"><b>Email</b>' + esc(mail.join(', ')) + '</span>' : '') +
-      '</div>' + (view !== 'client' && TR.isSite(r) ? trafficBlock(r) : '') + (r.checked_uk ? '<span class="m">Checked ' + esc(r.checked_uk) + '</span>' : '') + '</div>';
+      '</div>' + (view !== 'client' && TR.isSite(r) ? trafficBlock(r) : '') + (r.checked_uk ? '<span class="m">Checked ' + esc(ukTime(r.checked_uk)) + '</span>' : '') + '</div>';
   }
   // Traffic this month for one site: use against quota (number, % and bar), visits, period, source, last updated, and a
   // details fold. No stats: "Traffic stats not connected" and the the owner-only setup step. Free plans stay free: no upgrade words.
@@ -351,7 +361,7 @@
     }
     var cls = t.level === 'red' ? ' no' : t.level === 'amber' ? ' soon' : '', pct = t.pct === null ? null : Math.max(0, Math.min(100, t.pct));
     var bar = pct === null ? '' : '<span class="tbar" data-level="' + t.level + '" role="img" aria-label="' + pct + '% of the monthly quota used"><i style="width:' + pct + '%"></i></span>';
-    var meta = [t.period_word + (t.period && !t.current ? ' (not this month)' : ''), t.source, (t.stale ? 'stale: ' : 'updated ') + (t.updated || 'no date')];
+    var meta = [t.period_word + (t.period && !t.current ? ' (not this month)' : ''), t.source, (t.stale ? 'stale: ' : 'updated ') + (ukTime(t.updated) || 'no date')];
     return '<div class="traffic" data-traffic="' + esc(r.key) + '" data-level="' + t.level + '"' + (pct !== null ? ' data-pct="' + t.pct + '"' : '') + '><div class="tline">' +
       '<span class="badge' + cls + '" data-tr="use"><b>Use</b>' + esc(t.use_word) + '</span>' + bar +
       '<span class="badge" data-tr="visits"><b>Visits</b>' + esc(t.visits_word) + '</span></div>' +
@@ -362,7 +372,7 @@
       '<dt>Used</dt><dd>' + esc(t.used_gb === null ? 'not reported' : TR.gbWord(t.used_gb)) + '</dd>' +
       '<dt>Quota</dt><dd>' + esc(t.quota_gb === null ? 'not given' : TR.gbWord(t.quota_gb) + ' a month') + '</dd>' +
       '<dt>Used %</dt><dd>' + (pct === null ? 'no quota given' : t.pct + '%' + (t.level !== 'ok' ? ' · ' + esc(TR.LEVEL_WORD[t.level]) : '')) + '</dd>' +
-      '<dt>Last updated</dt><dd>' + esc(t.updated || 'no date') + (t.stale ? ' (stale: over ' + TR.STALE_DAYS + ' days)' : '') + '</dd>' +
+      '<dt>Last updated</dt><dd>' + esc(ukTime(t.updated) || 'no date') + (t.stale ? ' (stale: over ' + TR.STALE_DAYS + ' days)' : '') + '</dd>' +
       '<dt>Source</dt><dd>' + esc(t.source) + '</dd>' + (t.note ? '<dt>Note</dt><dd>' + esc(t.note) + '</dd>' : '') + '</dl>' +
       (t.visits === null || t.used_gb === null ? steps(t.setup) : '') + '</div></details></div>';
   }
@@ -451,7 +461,7 @@
       (clients.length ? clients.map(function (c) { return '<a class="btn" href="#/client?client=' + encodeURIComponent(c) + '">' + esc(c) + '</a>'; }).join('') : '<p class="empty">No clients yet.</p>') + '</div></div>';
     var res = V.resellerReport(list, today());
     h += '<p class="grp">Resellers<span class="sr"> · </span><span class="cnt">' + res.length + '</span></p><div class="card" data-card="resellers">' +
-      (res.length ? res.map(function (x) { return '<div class="prop"><div class="pline"><span class="addr">' + esc(x.url_or_domain || x.key) + '</span><span class="m">' + esc(x.reseller) + '</span></div><div class="badges">' + (x.fee_monthly ? '<span class="badge"><b>Monthly</b>' + esc(x.fee_monthly) + '</span>' : '') + (x.renewal ? '<span class="badge' + (x.days_to_go !== null && x.days_to_go <= 30 ? ' soon' : '') + '"><b>Renews</b>' + esc(x.renewal) + (x.days_to_go !== null ? ' (' + x.days_to_go + ' days)' : '') + '</span>' : '') + '</div></div>'; }).join('') : '<p class="empty">No resold properties noted.</p>') +
+      (res.length ? res.map(function (x) { return '<div class="prop"><div class="pline"><span class="addr">' + esc(x.url_or_domain || x.key) + '</span><span class="m">' + esc(x.reseller) + '</span></div><div class="badges">' + (x.fee_monthly ? '<span class="badge"><b>Monthly</b>' + esc(x.fee_monthly) + '</span>' : '') + (x.renewal ? '<span class="badge' + (x.days_to_go !== null && x.days_to_go <= 30 ? ' soon' : '') + '"><b>Renews</b>' + esc(ukDate(x.renewal)) + (x.days_to_go !== null ? ' (' + x.days_to_go + ' days)' : '') + '</span>' : '') + '</div></div>'; }).join('') : '<p class="empty">No resold properties noted.</p>') +
       '</div>';
     return h;
   }
@@ -507,7 +517,7 @@
   function lastScanned() {
     var newest = '';
     rows.forEach(function (r) { var c = String(r.checked_uk || '').trim(); if (/^\d{4}-\d{2}-\d{2}/.test(c) && c > newest) newest = c; });
-    return '<p class="scanned" data-last-scanned="' + esc(newest) + '">' + (newest ? 'Last scanned ' + esc(newest) + ' UK' : 'Not scanned yet') + '</p>';
+    return '<p class="scanned" data-last-scanned="' + esc(newest) + '">' + (newest ? 'Last scanned ' + esc(ukTime(newest)) + ' UK' : 'Not scanned yet') + '</p>';
   }
   var OW = window.EstateOwnership;
   function monitorOnly(domain) {
