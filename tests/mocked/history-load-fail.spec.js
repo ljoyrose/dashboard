@@ -95,3 +95,34 @@ test('a year change that fails halfway draws nothing from it, and Save as PDF, P
   expect(await page.evaluate(() => [window.__printed, window.__downloads, LOAD_OK])).toEqual([0, 0, false]);
   await expect(page.locator('#rpPanel:not([hidden]), [data-rp-panel]:not([hidden])')).toHaveCount(0);
 });
+
+for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-area.csv', 'BLD-thermometer.csv', 'BLD-requirement.csv']) {
+  test('a partial search answer (incompleteSearch) for ' + name + ' is a failed load, never "absent"', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/load failed|not found|search incomplete|Failed to load resource|500|Pretend failure/);
+    world(guard);
+    await page.route((url) => /googleapis\.com\/drive\/v3\/files\?/.test(url.href) && decodeURIComponent(url.search).indexOf("name='" + name + "'") >= 0,
+      (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ incompleteSearch: true, files: [] }) }));
+    await go(page);
+    await failed(page);
+  });
+}
+
+test('two files with the exact name of a list: a failed load, not the first one', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/load failed|more than one|Failed to load resource/);
+  world(guard);
+  const a0 = guard.world.files.find((x) => x.name === 'BLD-area_reading.csv');
+  guard.world.file('bld-readings-2', 'BLD-area_reading.csv', READINGS, { parents: a0.parents.slice(), driveId: a0.driveId, mimeType: 'text/csv' });
+  await go(page);
+  await failed(page);
+});
+
+test('the lookup asks every drive, as the hub does, and finds the right file in the folder', async ({ page, guard }) => {
+  world(guard);
+  const asked = [];
+  page.on('request', (r) => { if (/googleapis\.com\/drive\/v3\/files\?/.test(r.url())) asked.push(decodeURIComponent(r.url())); });
+  await go(page);
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  const reading = asked.filter((u) => u.indexOf("name='BLD-area_reading.csv'") >= 0);
+  expect(reading.length).toBeGreaterThan(0);
+  expect(reading.every((u) => /corpora=allDrives/.test(u) && /incompleteSearch/.test(u))).toBe(true);
+});

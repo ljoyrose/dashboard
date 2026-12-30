@@ -343,8 +343,11 @@ function gjson(url){
 /* First non-trashed match (the query already sets trashed=false). Returns the file, including mimeType. */
 function findDriveFile(name){
   var q="'"+FOLDER_ID+"' in parents and name='"+name+"' and trashed=false";
-  var url=DRIVE_API+'?q='+encodeURIComponent(q)+'&fields=files(id,name,mimeType)&supportsAllDrives=true&includeItemsFromAllDrives=true';
-  var once=function(){ return gjson(url).then(function(r){ var f=r.files||[]; if(!f.length&&r.incompleteSearch) throw new Error(name+': search incomplete'); return f.length?f[0]:null; }); };
+  var url=DRIVE_API+'?q='+encodeURIComponent(q)+'&fields='+encodeURIComponent('incompleteSearch,files(id,name,mimeType)')+'&supportsAllDrives=true&includeItemsFromAllDrives=true&corpora=allDrives';
+  var once=function(){ return gjson(url).then(function(r){ var f=(r.files||[]).filter(function(x){ return x&&x.name===name; });
+    if(r.incompleteSearch) throw new Error(name+': search incomplete');
+    if(f.length>1) throw new Error(name+': more than one file of that name');
+    return f.length?f[0]:null; }); };
   return once().then(function(f){ return f||once(); },function(){ return once(); });
 }
 async function sureCsv(name){
