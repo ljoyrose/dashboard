@@ -75,7 +75,7 @@
     /* Remove / Undo (M16, 17 Dec 2026): set aside on this phone, never dropped or sent; Undo (last 8 days) sends on */
     function aside(id) { jobs.forEach(function (j) { if (j.id === id) { j.aside = new Date().toISOString(); j.why = 'removed'; put(j); } }); changed(); }   // by the person: only Undo brings it back
     function asideList() { var now = Date.now(); return jobs.filter(function (j) { return j.aside && now - Date.parse(j.aside) < 8 * 864e5; }); }
-    function undoAside(id) { asideList().forEach(function (j) { if (!id || j.id === id) { delete j.aside; delete j.why; put(j); } }); changed(); return run(); }
+    function undoAside(id) { asideList().forEach(function (j) { if (!id || j.id === id) { delete j.aside; delete j.why; put(j); } }); changed(); return busy ? busy.then(run) : run(); }
     /** no row to join, nothing waiting and no fields to look it up by: kept aside on this device, never deleted (17 Dec 2026, "nothing lost silently") */
     function noRow(j) { if (!j.aside && !j.hold) { j.aside = new Date().toISOString(); j.why = 'no row'; changed(); } }   // the screens are told at once
     function drop(id) { for (var i = jobs.length - 1; i >= 0; i--) if (jobs[i].id === id) jobs.splice(i, 1); changed(); return del(id); }
@@ -240,7 +240,7 @@
       /* queued for the owner's approval: the row is not in the records yet, so its photos wait for that row (awaits); a photo
          added later finds it by its fields once approved (Bugbot, PR 1499) */
       if (r.status === 'queued') { one1.ridQueued(item.id, item.body.table, r.ids && r.ids.length ? r.ids : [r.id]); return; }
-      one1.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id]);
+      one1.ridSaved(item.id, r.ids && r.ids.length ? r.ids : [r.id || r.was]);
     });
     one1.ready = one1.load();
     return one1;

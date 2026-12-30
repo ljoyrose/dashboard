@@ -27,8 +27,8 @@ const current = [H,
 const sale = [['Sale group', 'Name', 'Sex', 'Price', 'COI', 'Colour', 'Status'],
   ['1', 'Dog Alpha', 'F', '9999', '5.1%', 'Apricot', 'For sale'],
   ['1', 'Dog Bravo', 'F', '9999', '4.0%', 'Black', 'For sale'],
-  ['1', 'Dog Charlie', 'M', '9999', '3.2%', 'Chocolate', 'Viewing booked'],
-  ['2', 'Dog Delta/Echo', 'F', '8888', '6.5%', 'Cream', ''],
+  ['1', 'Dog Golf', 'M', '9999', '3.2%', 'Chocolate', 'Viewing booked'],
+  ['2', 'Dog Delta/Hotel', 'F', '8888', '6.5%', 'Cream', ''],
   ['Individual (neutered)', 'Dog Foxtrot', 'M', '7777', '2.0%', 'Black', 'Agreed']
 ];
 module.exports = { current, sale };

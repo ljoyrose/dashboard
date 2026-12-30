@@ -417,3 +417,29 @@ test('a photo added again with the id of a job still in the box is the same job:
   assert.equal(j2, j1);
   assert.equal(box.count(), 1);
 });
+
+test('a job photo joins the row its kept save turned out to be, named in the answer @regression', async () => {
+  const { shared } = B; let told; const links = [], kept = new Set(['rid-1']);
+  const save = { act: async () => ({ ok: true, id: 'file-1' }), linkAdd: async (f) => { links.push(f.from_id); return { ok: true, id: 'lnk' }; },
+    outbox: { has: (r) => kept.has(r), refused: () => [], aside: () => [], onDelivered: (fn) => { told = fn; } } };
+  const box = shared(save); await box.ready;
+  await box.add({ rids: ['rid-1'], date: '2026-12-04', file: { kind: 'photo' } });
+  kept.delete('rid-1');
+  told({ id: 'rid-1', body: { table: 'check_log' } }, { ok: true, result: { status: 'saved', repeat: true, was: 'log-was' } });
+  await box.run();
+  assert.deepEqual(links, ['log-was']);
+  assert.equal(box.count(), 0);
+});
+
+test('Undo pressed while the box is sending goes on as soon as that send ends, not a minute later @regression', async () => {
+  let go; const gate = new Promise((r) => { go = r; }), s = sender({ file: async () => { await gate; return { ok: true, id: 'file-1' }; } });
+  const b = B.create({ indexedDB: null, localStorage: store(), send: s.send });
+  await b.add({ hold: true, ids: ['chk-1'], date: '2026-12-04', file: { kind: 'photo' } });
+  const early = b.jobs()[0]; early.hold = false; early.aside = new Date().toISOString(); early.why = 'removed';
+  const first = b.add({ ids: ['chk-2'], date: '2026-12-04', file: { kind: 'photo' } });
+  await new Promise((r) => setTimeout(r, 5));
+  const undone = b.undoAside();
+  go(); await first; await undone;
+  assert.deepEqual(s.calls.filter((c) => c[0] === 'link').map((c) => c[1]), ['chk-2', 'chk-1']);
+  assert.equal(b.count(), 0);
+});
