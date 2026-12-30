@@ -446,13 +446,14 @@
     if (it.sire) rows.push(['Sire', it.sire]);
     if (it.pups) rows.push(['Pups', String(it.pups)]);
     if (it.room) rows.push(['Room', it.room]);
-    return h('article', { class: 'dcard lcard', 'data-litter': l.id, style: col ? '--c:' + col : '' }, [
+    var jobs = jobList(['litter']);
+    return h('article', Object.assign({ class: 'dcard lcard', 'data-litter': l.id, style: col ? '--c:' + col : '' }, jobs && jobs.childNodes.length > 5 ? { 'data-many': '1' } : {}), [
       h('div', { class: 'band' }, [h('span', { class: 'who' }, [h('b', { text: it.label })]), born ? h('small', { 'data-k': 'born' }, ['Born', h('br'), dmy(born)]) : null]),
       h('div', { class: 'dbody' }, [
         h('div', { class: 'cside' }, [photoBox(dam),
           h('dl', {}, rows.map(function (r) { return h('div', { 'data-k': r[0] }, [h('dt', { text: r[0] }), h('dd', { text: r[1] })]); }))]),
         h('div', { class: 'code', html: BLDQr.svg(qrBase() + '#s/' + tag, 'QR code for ' + it.label) }),
-        jobList(['litter']),
+        jobs,
         h('small', { class: 'tag', text: tag })])]);
   }
   function jobList(kinds) { var js = jobsFor(kinds); return js.length ? h('ul', { class: 'lst', 'data-k': 'jobs' }, js.sort(function (a, b) { return String(a.label).localeCompare(String(b.label)); })
@@ -520,11 +521,11 @@
     var rows = lim.any ? ['small', 'medium', 'large'].map(function (k) {
       var n = lim.dogs[k], c = sizeColour(k), word = sizeWord(k), icons = [];
       for (var i = 0; i < n; i++) icons.push(h('i', { html: DOG }));
-      return n > 0 ? h('div', { class: 'szrow', 'data-size': k, style: c ? '--c:' + c : '' }, [h('b', { text: word }), h('span', { class: 'dogs' }, icons), h('span', { class: 'n', text: '= ' + n })])
+      return n > 0 ? h('div', Object.assign({ class: 'szrow', 'data-size': k, style: c ? '--c:' + c : '' }, n > 5 ? { 'data-many': '1' } : {}), [h('b', { text: word }), h('span', { class: 'dogs' }, icons), h('span', { class: 'n', text: '= ' + n })])
         : h('div', { class: 'szrow none', 'data-size': k, style: c ? '--c:' + c : '' }, [h('b', { text: word }), h('small', { text: 'No ' + word.toLowerCase() + ' dogs' })]);
     }) : [h('p', { class: 'nolim', 'data-k': 'no-limits', text: 'No limits set for ' + (acc ? acc + ' access' : 'this room') + '. Ask.' })];
     return h('article', { class: 'rcard', 'data-room': it.id }, [
-      h('h2', { class: 'name', text: it.label }), h('div', { class: 'rainbow' }),
+      h('h2', { class: 'name' + nameFit(it.label), text: it.label }), h('div', { class: 'rainbow' }),
       h('dl', { class: 'facts' }, [
         fact('access', 'Access', acc ? acc.charAt(0).toUpperCase() + acc.slice(1) + ' access' : 'Not set'),
         fact('area', 'Room size', roomSize(a) || '–'),
