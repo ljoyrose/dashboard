@@ -3820,6 +3820,22 @@
   "ref": 1724
  },
  {
+  "title": "only a failure that comes back 90 days ahead and goes away today is a date fault @regression",
+  "ref": 1
+ },
+ {
+  "title": "the date check fails when no test ran or the run broke, and passes only when tests ran and none failed @regression",
+  "ref": 1
+ },
+ {
+  "title": "the weekly run looks 90 days ahead, checks every part and never touches the nightly result @regression",
+  "ref": 1
+ },
+ {
+  "title": "on a quiet week the nightly run skips the browser and the weekly date run does not @regression",
+  "ref": 1
+ },
+ {
   "title": "animal card: a medicine marked not done is never shown or counted as given, also when it corrects a given one @regression",
   "ref": 1
  },
