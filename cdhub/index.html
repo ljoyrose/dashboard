@@ -2774,8 +2774,9 @@ function outdoorDeg(min,max){ return outdoorBit(min)+'\u2013'+outdoorBit(max)+'\
 function outdoorForDay(date){
  var rows=(CD.outdoor||[]).filter(function(r){ return (r.on||'').slice(0,10)===date; });
  if(!rows.length) return null;
- var got=rows.filter(function(r){ return r.kind && r.kind!=='forecast'; });
- return got[0]||rows[0];
+ var kind=function(k){ return rows.filter(function(r){ return r.kind===k; })[0]; };
+ var other=rows.filter(function(r){ return !/^(actual|today|forecast|climate_normal|missing)$/.test(r.kind||''); })[0];
+ return kind('actual')||kind('today')||other||(date>=todayISO()?kind('forecast'):null)||null;
 }
 /* Same words as Temperature history: "7.5 / 1.7 °C, rain 0 mm". */
 function outdoorLine(date){
@@ -2847,7 +2848,7 @@ function tempsCard(){
  var date=CD._roundDate||todayISO(), A=liveCabins(), N=A.length;
  var has=function(slot){ return A.filter(function(a){ var t=(ROUND[roundKey(date,a.id)]||{})['t_'+slot]; return t&&(t.min||t.max||t.empty); }).length; };
  var am=has('am'), pm=has('pm');
- var out=(CD.outdoor||[]).filter(function(r){ return (r.on||'').slice(0,10)===date; })[0];
+ var out=outdoorForDay(date);
  var row=function(t,v,s,state){ var cls=state===true||state==='ok'?' ok':state==='cold'?' cold':state==='hot'?' late':''; return '<div class="mrow"><span class="ic'+cls+'" aria-hidden="true"></span><span class="t">'+t+(s?'<small>'+s+'</small>':'')+'</span><span class="v">'+v+'</span></div>'; };
  var outState=function(r){ var o=r?tempState(r.min,r.max):''; return o==='warm'?'hot':o; };
  var cold=0, hot=0, swap=0, unk=0, mt=0, warm=0; A.forEach(function(a){ var r=ROUND[roundKey(date,a.id)]||{}, bd=roomBand(a.id,date);

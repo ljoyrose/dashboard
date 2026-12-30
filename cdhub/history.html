@@ -547,13 +547,21 @@ async function loadAreaData(){
   AREA_STATUS={};
 }
 
+function outsideDays(rows){
+  var rank={actual:2,today:1}, by={};
+  rows.forEach(function(r){
+    if(!r.on_date||/^(forecast|climate_normal|missing)$/.test(r.reading_kind||'')) return;
+    var was=by[r.on_date];
+    if(!was||(rank[r.reading_kind]||0)>=(rank[was.reading_kind]||0)) by[r.on_date]=r;
+  });
+  return by;
+}
 async function loadData(){
   pill('Live');
   try{
     var txt=await gget(EXPORT_URL);
     var rows=parseCSV(txt);
-    DAYS={};
-    rows.forEach(function(r){if(r.on_date)DAYS[r.on_date]=r;});
+    DAYS=outsideDays(rows);
     await loadAreaData();
     pill('Up to date','ok');
     el('cdSignout').classList.remove('hidden');
@@ -563,8 +571,7 @@ async function loadData(){
     try{
       var txt2=await gget(DRIVE_EXPORT);
       var rows2=parseCSV(txt2);
-      DAYS={};
-      rows2.forEach(function(r){if(r.on_date)DAYS[r.on_date]=r;});
+      DAYS=outsideDays(rows2);
       await loadAreaData();
       pill('Up to date','ok');
       el('cdSignout').classList.remove('hidden');
