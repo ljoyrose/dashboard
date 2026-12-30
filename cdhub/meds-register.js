@@ -258,14 +258,19 @@
       + body
       + '</section>';   // records only: no gaps commentary and no sign-off line (owner print rules, 8 Dec 2026)
   }
-  var SHEET_CSS = '@page{size:A4 landscape;margin:8mm}'
+  var SHEET_CSS = '@page{size:A4 landscape;margin:8mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:9px system-ui,sans-serif;color:#111}}'
     + 'body{font:11px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#111;background:#fff;margin:16px}'
     + 'h1{font-size:16px;margin:0 0 4px}.meta{margin:0 0 10px}.meta span{margin-right:16px}'
     + 'table{border-collapse:collapse;width:100%}th,td{border:1px solid #595959;padding:3px 5px;text-align:left;vertical-align:top}'
     + 'th{background:#ECEAE6}thead{display:table-header-group}tr{break-inside:avoid}.nr{font-style:italic;color:#555}'
     + '.meds-sheet{width:281mm;box-sizing:border-box}'
     + '@media print{.noprint{display:none}body{margin:0}.meds-sheet{page-break-after:always;break-after:page}.meds-sheet:last-child{page-break-after:auto;break-after:auto}}';
-  var SHEET_FIT = '<script>(function(){var done=0;function fit(){var max=194*96/25.4,nodes=document.querySelectorAll(".meds-sheet"),i,h;for(i=0;i<nodes.length;i++){nodes[i].style.zoom="";h=nodes[i].scrollHeight;if(h>max&&max/h>=0.85)nodes[i].style.zoom=String(Math.floor(max/h*1000)/1000);}}'
+  var SHEET_FIT = '<script>(function(){var done=0;function split(s,max){var t=s.querySelector("table"),b=t.tBodies[0],rows=[].slice.call(b.rows),name=s.querySelector("h1").textContent,top=s.getBoundingClientRect().top,used=b.getBoundingClientRect().top-top,at=b,last=s;'
+    + 'var hs=rows.map(function(r){return r.getBoundingClientRect().height;});'
+    + 'for(var i=0;i<rows.length;i++){var need=hs[i]+(rows[i+1]&&rows[i+1].hasAttribute("data-note")?hs[i+1]:0);if(at.rows.length&&!rows[i].hasAttribute("data-note")&&used+need>max){'
+    + 'var n=s.cloneNode(false),h=document.createElement("h1"),c=t.cloneNode(false);h.textContent=name+" (continued)";c.appendChild(t.tHead.cloneNode(true));at=c.appendChild(document.createElement("tbody"));n.appendChild(h);n.appendChild(c);last.parentNode.insertBefore(n,last.nextSibling);last=n;used=at.getBoundingClientRect().top-n.getBoundingClientRect().top;}'
+    + 'at.appendChild(rows[i]);used+=hs[i];}}'
+    + 'function fit(){var max=194*96/25.4,nodes=document.querySelectorAll(".meds-sheet"),i,h;for(i=0;i<nodes.length;i++){nodes[i].style.zoom="";h=nodes[i].scrollHeight;if(h>max){var z=Math.min(1,Math.floor(max/h*100)/100);while(z>=0.85){nodes[i].style.zoom=String(z);if(nodes[i].getBoundingClientRect().height<=max - 12)break;z=Math.round((z-0.01)*100)/100;}if(z<0.85){nodes[i].style.zoom="";split(nodes[i],max - 12);}}}}'
     + 'function go(){if(done)return;done=1;fit();setTimeout(function(){window.print();},300);}'
     + 'if(document.readyState==="complete")go();else window.addEventListener("load",go);}());<\/script>';
 
