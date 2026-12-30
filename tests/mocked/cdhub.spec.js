@@ -939,6 +939,7 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await signIn(page);
     await openTab(page, 'dogs');
     const card = (name) => page.locator('.dc', { has: page.locator('.nm', { hasText: name }) });
+    const uk = (iso) => page.evaluate((d) => ukDate(d), iso);
     const line = (c) => c.locator('details.meds [data-k="med-rxs"] [data-k="med-rx-old"]');
     for (const n of ['Test Dog One', 'Test Dog Two', 'Test Pup One']) {
       await card(n).locator('details.meds > summary').click();
@@ -946,7 +947,8 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
       await expect(card(n).locator('details.more')).not.toContainText('Rx');
     }
     const one = card('Test Dog One');
-    await expect(line(one)).toHaveText('PrescriptionExpired 6 Nov 2026Rx');
+    await expect(line(one).locator('b')).toHaveText('Prescription');
+    await expect(line(one).locator('.pill')).toHaveText('Expired ' + await uk('2026-11-06'));
     const rx = one.getByRole('link', { name: 'Rx' });
     await expect(rx).toHaveAttribute('href', 'https://example.test/rx/sample-one');
     await expect(rx).toHaveAttribute('target', '_blank');
@@ -958,15 +960,15 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     expect(look).toEqual({ h: 36, fs: '14px', fw: '600', r: '12px', bw: '1px' });
     const two = card('Test Dog Two');
     await expect(two.getByRole('link', { name: 'Rx' })).toHaveAttribute('href', 'https://example.test/rx/sample-two');
-    await expect(line(two)).toHaveText('PrescriptionRx');
+    await expect(line(two).locator('b')).toHaveText('Prescription');
+    await expect(line(two).locator('.pill')).toHaveCount(0);
     const pup = card('Test Pup One');
-    await expect(line(pup)).toHaveText('PrescriptionExpired 2 Mar 2026');
+    await expect(line(pup).locator('.pill')).toHaveText('Expired ' + await uk('2026-03-02'));
     await expect(pup.getByRole('link', { name: 'Rx' })).toHaveCount(0);
 
-    for (const [iso, words] of [[await page.evaluate(() => todayLondon()), 'Valid to '], ['2099-01-02', 'Valid to 2 Jan 2099']]) {
-      const text = await page.evaluate((on) => { const e = document.createElement('div'); e.innerHTML = medRxOldHtml({ rxExpiry: on }); return e.textContent; }, iso);
-      expect(text).toContain('Prescription' + words);
-    }
+    const pill = (iso) => page.evaluate((on) => { const e = document.createElement('div'); e.innerHTML = medRxOldHtml({ rxExpiry: on }); return e.querySelector('.pill').textContent; }, iso);
+    expect(await pill(await page.evaluate(() => todayLondon()))).toMatch(/^Valid to /);
+    expect(await pill('2099-01-02')).toBe('Valid to ' + await uk('2099-01-02'));
 
     setRx(guard.world, {
       'sub-test-dog-1': { exp: '', url: '' },
