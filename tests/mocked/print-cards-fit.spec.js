@@ -35,11 +35,17 @@ test('room and litter cards keep every line, the limits and a phone-size code on
       const m = await page.locator(sel).first().evaluate((el) => {
         const r = el.getBoundingClientRect(), q = el.querySelector('.code svg').getBoundingClientRect();
         const out = [...el.querySelectorAll('.szrow, .szrow .n, li, .foot, .tag')].filter((x) => x.getClientRects().length && x.getBoundingClientRect().bottom > r.bottom + 1).map((x) => x.textContent);
-        return { out, qr: q.width / (96 / 25.4), n: [...el.querySelectorAll('.szrow .n')].map((x) => x.textContent) };
+        const rights = [...el.querySelectorAll('.szrow')].map((row) => Math.round(row.getBoundingClientRect().right - row.querySelector('.n').getBoundingClientRect().right));
+        const small = [...el.querySelectorAll('.facts dt, .facts small')].map((x) => parseFloat(getComputedStyle(x).fontSize)).filter((f) => f < 10.6);
+        return { out, rights, small, qr: q.width / (96 / 25.4), n: [...el.querySelectorAll('.szrow .n')].map((x) => x.textContent) };
       });
       expect(m.out, kind + ' ' + layout).toEqual([]);
       expect(m.qr, kind + ' ' + layout).toBeGreaterThanOrEqual(25);
-      if (kind === 'Room cards') expect(m.n).toEqual(['= 9', '= 5', '= 2']);
+      if (kind === 'Room cards') {
+        expect(m.n).toEqual(['= 9', '= 5', '= 2']);
+        expect(Math.max(...m.rights) - Math.min(...m.rights), layout).toBeLessThan(3);
+        expect(m.small, layout).toEqual([]);
+      }
     }
   }
 });

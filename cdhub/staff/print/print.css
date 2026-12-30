@@ -198,7 +198,7 @@
 @media print{
  .sheet.rooms.per4 .rcard{padding:3mm 4mm;gap:1.5mm}
  .sheet.rooms.per4 .rcard .name{font-size:26px;line-height:1.1}.sheet.rooms.per4 .rcard .name.n2{font-size:20px}.sheet.rooms.per4 .rcard .name.n3{font-size:16px}
- .sheet.rooms.per4 .rcard .facts dt{font-size:9px}.sheet.rooms.per4 .rcard .facts dd{font-size:12px}.sheet.rooms.per4 .rcard .facts small{font-size:9px}
+ .sheet.rooms.per4 .rcard .facts dt{font-size:11px}.sheet.rooms.per4 .rcard .facts dd{font-size:12px}.sheet.rooms.per4 .rcard .facts small{font-size:11px}
  .sheet.rooms.per4 .rcard .rbody{display:flex;flex-direction:column;align-items:stretch;gap:2mm}
  .sheet.rooms.per4 .rcard .rows{gap:1.5mm}
  .sheet.rooms.per4 .szrow,.sheet.rooms.per2 .szrow{grid-template-columns:auto 1fr auto;grid-template-rows:auto;padding:1mm 2mm}
@@ -207,6 +207,7 @@
  .sheet.rooms.per4 .szrow b{grid-column:auto;font-size:13px}.sheet.rooms.per4 .szrow.none small{grid-column:auto;font-size:11px}
  .sheet.rooms.per4 .szrow .dogs i svg{width:18px;height:14px}.sheet.rooms.per4 .szrow .n{font-size:20px}
  .sheet.rooms.per2 .szrow[data-many] .dogs,.sheet.rooms.per4 .szrow[data-many] .dogs{display:none}
+ .sheet.rooms.per2 .szrow[data-many] .n,.sheet.rooms.per4 .szrow[data-many] .n{grid-column:3}
  .sheet.rooms.per4 .rcard .code{align-self:center;width:34mm;height:34mm}
  .sheet.rooms.per4 .rcard .code svg{width:34mm;height:34mm;max-width:none}
  .sheet.rooms.per4 .rcard .foot{font-size:12px}
