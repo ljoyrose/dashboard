@@ -122,8 +122,11 @@
   var PRIORITY = { urgent: 0, high: 1, normal: 2, low: 3 };
   /** True when a register row's state is not closed, done or answered. */
   function isOpen(r) { return !/^closed|^done|^answered/i.test(r.state || ''); }
-  /** True when a register row's owner starts with the owner. */
-  function isLisa(r) { return /^lisa\b/i.test(r.owner || ''); }
+  function ownKey() { return root.DashOwner ? root.DashOwner.key() : ''; }
+  function isOwner(r) {
+    var k = ownKey();
+    return !!k && new RegExp('^' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(r.owner || '');
+  }
   /** True when a register row's kind is todo, question or decision. */
   function isTask(r) { return /^(todo|question|decision)$/i.test(r.kind || ''); }
   /** Reads a register row's trigger_or_event: 'ready', 'waits for <ID>', or another short state. */
@@ -144,7 +147,7 @@
   /** Open register tasks owned by the owner, each with its ready state. Sorted ready first, then by priority, then by id. */
   function yourTurn(data) {
     var all = data.register || [];
-    return all.filter(function (r) { return isOpen(r) && isLisa(r) && isTask(r); }).map(function (r) {
+    return all.filter(function (r) { return isOpen(r) && isOwner(r) && isTask(r); }).map(function (r) {
       return { r: r, ready: ready(r, all) };
     }).sort(function (a, b) {
       var ra = a.ready === 'ready' ? 0 : 1, rb = b.ready === 'ready' ? 0 : 1;
@@ -349,7 +352,7 @@
       }
     });
     (data.register || []).filter(function (r) { return isOpen(r) && /urgent/i.test(r.priority || '') && isTask(r); }).forEach(function (r) {
-      items.push({ level: 'risk', text: r.subject, who: r.owner, ent: r.entity, tag: isLisa(r) ? 'Your turn · urgent' : 'Waiting on ' + r.owner, href: '#/register/' + r.id, src: 'MON-REGISTER ' + r.id });
+      items.push({ level: 'risk', text: r.subject, who: r.owner, ent: r.entity, tag: isOwner(r) ? 'Your turn · urgent' : 'Waiting on ' + r.owner, href: '#/register/' + r.id, src: 'MON-REGISTER ' + r.id });
     });
     var stale = (money || []).filter(function (m) { return m.bankStale; });
     if (stale.length) {
@@ -448,9 +451,10 @@
     opts = opts || {};
     var rd = new Reader(getToken), today = todayISO();
     var res = { readAt: Date.now(), today: today, data: {}, meta: {}, ents: [], files: {}, money: [], problems: [] };
-    return rd.about().then(function (a) {
+    return Promise.all([rd.about(), root.DashOwner ? root.DashOwner.ready() : null]).then(function (got) {
+      var a = got[0];
       res.email = a.user && a.user.emailAddress || '';
-      res.gate = res.email.toLowerCase() === CFG.owner ? 'ok' : 'denied';
+      res.gate = CFG.owner && res.email.toLowerCase() === String(CFG.owner).toLowerCase() ? 'ok' : 'denied';
       if (res.gate !== 'ok') return res;
       var keys = Object.keys(CFG.folders).filter(function (k) { return k !== 'drop'; });
       return Promise.all(keys.map(function (k) {
@@ -560,7 +564,7 @@
     CFG: CFG, INDEX: INDEX, LEDGER: LEDGER, XERO: XERO, STALE_DAYS: STALE_DAYS,
     parseCSV: parseCSV, parseTable: parseTable, provDate: provDate,
     todayISO: todayISO, addDays: addDays, daysBetween: daysBetween, nextDue: nextDue, daysTo: daysTo, sev: sev, isISO: isISO,
-    isOpen: isOpen, isLisa: isLisa, isTask: isTask, ready: ready, yourTurn: yourTurn,
+    isOpen: isOpen, isOwner: isOwner, isTask: isTask, ready: ready, yourTurn: yourTurn,
     entities: entities, entityMoney: entityMoney, monthRows: monthRows, n: n, sum: sum,
     datesView: datesView, overdueDates: overdueDates, dueWithin: dueWithin, intakeOverdue: intakeOverdue, needsNow: needsNow,
     ruleDeadlines: ruleDeadlines, addMonths: addMonths, forecastPoints: forecastPoints,
