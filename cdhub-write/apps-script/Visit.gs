@@ -136,6 +136,8 @@ function sinkVisitTypeSave_(req) {
       return !!m && !!lists && lists.indexOf(m[1]) >= 0;
     }, 500);
     if (!fields) errors.fields = 'Each field must be on one of the chosen lists.';
+    var shut = (fields || []).map(function (s) { return VISIT_.FIELD_RE.exec(s); }).filter(function (m) { return !outsideMaySee_(m[1], m[2]); }).map(function (m) { return m[2]; });
+    if (shut.length) errors.fields = outsideNever_(shut);
     var years = String(f.data_years == null ? '' : f.data_years).trim();
     if (years && (!/^\d{1,2}$/.test(years))) errors.data_years = 'Years as a whole number.';
     var jobs = visitList_(f.record_jobs, function (s) { return VISIT_.JOB_RE.test(s); });
@@ -237,7 +239,7 @@ function visitState_(r, nowMs) {
 
 /** fields ['table.col', 'table.col:last4'] to field rows [list, col, redaction]; each list must be one a link may show. */
 function visitFieldRows_(fields, bad) {
-  var out = [], seen = {}, cache = {};
+  var out = [], seen = {}, cache = {}, shut = [];
   (fields || []).forEach(function (s) {
     var m = VISIT_.FIELD_RE.exec(s);
     if (!m || !inspectListOk_(m[1])) throw bad('fields', 'A visit cannot show that list.');
@@ -245,10 +247,12 @@ function visitFieldRows_(fields, bad) {
     var f = cache[m[1]];
     if (!f) throw bad('fields', 'That list does not exist yet.');
     if (m[2] === 'tenant_id' || f.header.indexOf(m[2]) < 0) throw bad('fields', 'One of the ticked fields was not found. Reload the page.');
+    if (!outsideMaySee_(m[1], m[2])) { shut.push(m[2]); return; }
     if (seen[m[1] + '.' + m[2]]) return;
     seen[m[1] + '.' + m[2]] = true;
     out.push([m[1], m[2], m[3] ? 'last4' : '']);
   });
+  if (shut.length) throw bad('fields', outsideNever_(shut));
   if (!out.length) throw bad('fields', 'Tick at least one field.');
   if (out.length > INSPECT.MAX_FIELDS) throw bad('fields', 'Too many fields ticked.');
   return out;
