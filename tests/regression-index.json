@@ -3934,5 +3934,9 @@
  {
   "title": "with an older copy of the register file in the browser Print still opens the register @regression",
   "ref": 1
+ },
+ {
+  "title": "after + Add dose at ${width} by ${height}, the first boxes and the buttons that stay in sight are all reachable @regression",
+  "ref": 1
  }
 ]

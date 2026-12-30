@@ -84,3 +84,32 @@ for (const run of RUNS) {
     });
   });
 }
+
+for (const [width, height] of [[412, 900], [701, 900], [860, 900], [860, 400], [1440, 900]]) {
+  test(`after + Add dose at ${width} by ${height}, the first boxes and the buttons that stay in sight are all reachable @regression`, async ({ page }) => {
+    const dog = await signIn(page, width);
+    await page.setViewportSize({ width, height });
+    await fresh(page, '#/dogs/' + dog);
+    const card = page.locator(`#rows article.dc[data-dog="${dog}"] details.meds`);
+    await card.locator(':scope > summary').click();
+    await card.locator('[data-med-act="add"]').first().click();
+    await still(page, 'form.med-form');
+    const look = () => card.evaluate((box) => {
+      const open = (c) => { const b = c.getBoundingClientRect(), t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!t && c.contains(t); };
+      const bar = box.querySelector('.med-bar');
+      return {
+        boxes: ['on', 'product', 'dose', 'route'].filter((n) => !open(box.querySelector(`form.med-form [name="${n}"]`))),
+        stays: getComputedStyle(bar).position === 'sticky',
+        buttons: [...bar.querySelectorAll('button')].filter((b) => !open(b)).map((b) => b.textContent),
+      };
+    });
+    const landed = await look();
+    expect(landed.boxes).toEqual([]);
+    expect(landed.stays).toBe(height > 500);
+    if (!landed.stays) return;
+    expect(landed.buttons).toEqual([]);
+    await page.evaluate(() => window.scrollBy(0, 150));
+    await still(page, 'form.med-form');
+    expect((await look()).buttons).toEqual([]);
+  });
+}
