@@ -179,8 +179,13 @@
     });
     return m;
   }
+  function standingRows(rows) {
+    var gone = {}; (rows || []).forEach(function (r) { var c = String((r && r.corrects_id) || '').trim(); if (c && c !== String(r.id || '').trim()) gone[c] = 1; });
+    return (rows || []).filter(function (r) { return r && !gone[String(r.id || '').trim()]; });
+  }
   function ownRows(records, table) {
     records = records || {};
+    if (table === 'vaccination') return standingRows(records.vaccination);
     if (table !== 'dispense' && table !== 'parasites') return records[table] || [];
     var all = records.dispense || [], gone = {}, MR = typeof BLDMedRows !== 'undefined' ? BLDMedRows : null, paired = copyLinks(records.links);
     var byId = {};
@@ -246,6 +251,22 @@
     var n = parseInt(s, 10);
     return n > 0 ? n : null;
   }
+  function everyOn(types, settings, day) {
+    var rows = [].concat(types || []).filter(Boolean), t = null, s = null;
+    rows.forEach(function (r) {
+      var f = String(r.effective_from || '').slice(0, 10), e = String(r.to_date || '').slice(0, 10);
+      if ((f && f > day) || (e && e < day)) return;
+      if (!t || f >= String(t.effective_from || '').slice(0, 10)) t = r;
+    });
+    t = t || rows[0];
+    if (!t) return null;
+    (settings || []).forEach(function (r) {
+      if (r.type_key !== t.type_key || !r.from_date || r.from_date > day || (r.to_date && r.to_date < day)) return;
+      if (!s || r.from_date >= s.from_date) s = r;
+    });
+    return everyDays(s && String(s.every_days || '').trim() !== '' ? s.every_days : t.every_days);
+  }
+  function owedDaily(types, settings, day) { return everyOn(types, settings, day) === 1; }
   function includesOf(row) {
     return String(row.includes || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean);
   }
@@ -746,7 +767,7 @@
     var rules = (opts && opts.rules) || [], settings = (opts && opts.settings) || [], records = (opts && opts.records) || {}, todayCount = {}, dogToday = {}, iso = isoRooms(opts && opts.areas);
     var P = opts && opts.prep, all = !(P && P.types === types && P.logs === logs && P.today === today && P.sig === sigOf(types, logs, visits, settings) && sameList(P.visits, visits) && sameList(P.settings, settings));
     if (all) P = prepare(types, logs, today, visits, opts);
-    var starts = P.starts, sc = scoper(settings, today), settingNow = sc.settingNow, scoped = sc.scoped;
+    var starts = P.starts, sc = scoper(settings, today), scoped = sc.scoped;
     var done = {};              // type_key -> { date, by }
     var dogDone = {}, dnn = {};   // per-dog whole-site job: type_key -> { dog id -> last date }; dnn: not needed
     function dmark(key, id, date, nn) { var m = dogDone[key] = dogDone[key] || {}; if (!m[id] || date > m[id]) { m[id] = date; dnn[key + id] = nn; } else if (date === m[id] && !nn) dnn[key + id] = 0; }
@@ -848,11 +869,7 @@
       if (best) mark(j.type_key, best, '');
       if (nToday) todayCount[j.type_key] = Math.max(todayCount[j.type_key] || 0, nToday);
     }
-    function everyNow(j) {
-      var best = settingNow(j.type_key);
-      if (best && String(best.every_days || '').trim() !== '') return everyDays(best.every_days);
-      return everyDays(j.every_days);
-    }
+    function everyNow(j) { return everyOn(j, settings, today); }
     return P.jobs.filter(function (j) {
       var s = scoped(j);
       if (!appliesTo(s, target, iso)) return false;
@@ -990,5 +1007,5 @@
     });
   }
 
-  return { forTarget: forTarget, prepare: prepare, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, adultsOnly: adultsOnly, leavePupsOut: leavePupsOut, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
+  return { forTarget: forTarget, standingRows: standingRows, vaxStanding: standingRows, prepare: prepare, dueTargets: dueTargets, timesPerDay: timesPerDay, ageDates: ageDates, groupsOf: groupsOf, visitOf: visitOf, perDogRoom: perDogRoom, perDogSite: perDogSite, dogsFor: dogsFor, subjectsFor: subjectsFor, onSite: onSite, excludeJuvenile: excludeJuvenile, adultsOnly: adultsOnly, leavePupsOut: leavePupsOut, isJuvenile: isJuvenile, ownKey: ownKey, ownRows: ownRows, ownDate: ownDate, arrivedOn: arrivedOn, lateText: lateText, lateSince: lateSince, LATE_CAP: LATE_CAP, jobsInForce: jobsInForce, everyDays: everyDays, everyOn: everyOn, owedDaily: owedDaily, londonDate: londonDate, mealBands: mealBands, mealBandText: mealBandText, checkMealRows: checkMealRows, timesRules: timesRules, ruleValue: ruleValue, families: families, mainOf: mainOf, familyKeyOf: familyKeyOf, familyIds: familyIds, canonKey: canonKey, isRound: isRound, includesOn: includesOn, siteWide: siteWide, notHereDays: notHereDays };
 }));
