@@ -3834,5 +3834,17 @@
  {
   "title": "on a quiet week the nightly run skips the browser and the weekly date run does not @regression",
   "ref": 1
+ },
+ {
+  "title": "a page left open says the right day after midnight, and on both nights the clocks change @regression",
+  "ref": 1
+ },
+ {
+  "title": "the day follows the time zone it is given, also after a change to another and back @regression",
+  "ref": 1
+ },
+ {
+  "title": "working out the day ten thousand times makes one date tool, not ten thousand @regression",
+  "ref": 1
  }
 ]
