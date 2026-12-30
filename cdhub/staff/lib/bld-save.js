@@ -453,12 +453,18 @@
       var a = outboxRead(); a.forEach(function (x) { if (x.id === id) { x.onFile = true; x.tried = !!tried; if (removed != null) x.removed = !!removed; } });
       outboxWrite(a); outboxNotify();
     }
+    function pointAtNewest(item, id) {
+      if (!id || id === item.body.fields.corrects_id) return;
+      item.body.fields.corrects_id = id;
+      outboxWrite(outboxRead().map(function (x) { return x.id === item.id ? Object.assign({}, x, { body: item.body }) : x; }));
+    }
     function sendKept(item, decided, asked) {
       if (inFlight[item.id]) return inFlight[item.id];
       var hit = {}, K = keptLib(), checkFirst = !(decided && item.body.table === 'dispense') && !!(K && K.needsCheck(item, Date.now()));
       var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }, '', hit) : Promise.resolve('missing')).then(function (state) {
         if (state === 'found') { authWait = null; coverAside(item.body); dropEntry(item.id); dropCache(item.body.table); delivered(item, { ok: true, result: { status: 'saved', repeat: true, earlier_try: true, ids: hit.ids || [] } }); return; }
         if (state === 'alike' && !decided) { markOnFile(item.id, false, hit.removed); return; }
+        if (state === 'alike') pointAtNewest(item, hit.newest);
         if (state === 'unknown' && !(hit.far && (decided || asked))) { scheduleRetry(60000); return; }
         var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
         return oneAtATime(function () { return postOnce(body); })

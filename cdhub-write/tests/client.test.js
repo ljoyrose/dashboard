@@ -2015,6 +2015,37 @@ const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z'
   });
 });
 
+test('a waiting change of a record someone else changed since: Send makes it the one that stands, once, on the script itself, also after a lost answer @regression', async () => {
+  const { standardEnv, req, save } = require('./harness'), fx = require('./fixtures'), now = Date.now();
+  for (const [last, session] of [['concern', false], ['concern', true]]) for (const lose of [false, true]) {
+    const env = standardEnv({ nowMs: now, props: { READ_ENABLED: 'true', TABLE_ON_check_type: 'true', TABLE_ON_check_log: 'true' } }), T = env.ctx.TABLES, owner = env.codes.owner, tag = last + session + lose;
+    env.addFile('BLD-check_type.csv', fx.headerOnly(Array.from(T.check_type.columns))); env.addFile('BLD-check_log.csv', fx.headerOnly(Array.from(T.check_log.columns)));
+    env.file('BLD-field_visibility.csv')[0].content = fx.VIS_HEADER + '\r\n' + READS.OWNER.check_log.columns.concat('*').map((c, i) => `fv-${i},${fx.TENANT},check_log,${c},aud-admin,yes,,,t,2020-01-01,t`).join('\r\n') + '\r\n';
+    const job = save(env, req(env, { code: owner, table: 'check_type', fields: Object.assign({ type_key: session ? 'round_presence' : 'job_x', label: 'Job x', target: 'none', effective_from: '2020-01-01' }, session ? { site_scope: 'per_dog', not_in_areas: 'none', every_days: '1' } : {}) }));
+    assert.equal(job.ok, true, JSON.stringify(job));
+    const act = session ? 'add_session' : 'add', at = new Date(now - 7 * 3600000).toISOString(), f = (o) => Object.assign({ check_type_id: job.result.id, outcome: 'ok', happened_at: at }, session ? { dog_ids: 'sub-test-b' } : {}, o);
+    const put = (o) => save(env, req(env, { code: owner, table: 'check_log', action: act, fields: f(o) }));
+    const c1 = put({}), c2 = put({ corrects_id: c1.result && c1.result.id, note: 'Pretend' }), c3 = put({ corrects_id: c2.result && c2.result.id, outcome: last });
+    assert.deepEqual([c1.ok, c2.ok, c3.ok], [true, true, true], tag + JSON.stringify([c1, c2, c3]));
+    const local = memStore(), mine = f({ corrects_id: c1.result.id, note: 'Mine' }), posts = []; let lost = lose;
+    local.setItem('bld.outbox', JSON.stringify([{ id: 'r-kept-0001', at, body: { v: 1, request_id: 'r-kept-0001', table: 'check_log', action: act, fields: mine } }]));
+    const s = BLDSave.create({ localStorage: local, sessionStorage: null, fetch: async (url, init = {}) => {
+      if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, version: '1.0.0', saveEnabled: true, readEnabled: true, tables: [{ key: 'check_log', file: 'f', on: true, mode: 'direct' }], proposed: [] }) };
+      const b = JSON.parse(init.body);
+      if (b.action === 'read') { let r; try { r = { ok: true, result: JSON.parse(JSON.stringify(env.ctx.sinkRead_(b))) }; } catch (e) { r = env.ctx.errorBody_(e); } return { json: async () => r }; }
+      posts.push(b.fields.corrects_id); const r = save(env, b); if (lost) { lost = false; env.cache = {}; throw new Error('Pretend'); } return { json: async () => r };
+    } });
+    s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setCode(owner);
+    await s.outbox.flush({ old: true });
+    assert.deepEqual([posts, s.outbox.items().map((x) => x.onFile)], [[], [true]], tag + ' waits');
+    await s.outbox.sendAnyway('r-kept-0001'); if (lose) { assert.equal(s.outbox.count(), 1); await s.outbox.sendAnyway('r-kept-0001'); }
+    assert.deepEqual([posts, s.outbox.count(), s.outbox.refused().length], [[c3.result.id], 0, 0], tag);
+    const rows = Array.from(env.ctx.csvRecords_(env.text('BLD-check_log.csv')).records), gone = rows.map((r) => r.corrects_id);
+    assert.deepEqual(rows.filter((r) => !gone.includes(r.id)).map((r) => r.note), ['Mine'], tag + ' stands alone');
+    assert.equal(rows.filter((r) => r.note === 'Mine').length, 1, tag + ' once');
+  }
+});
+
 const KEPT_KINDS = (when) => ({ check_log: { check_type_id: 'j1', subject_id: 'sub-a', outcome: 'ok', happened_at: when }, dispense: { subject_id: 'sub-a', given_on: when.slice(0, 10), product: 'Pretend tablet', dose_volume: '1 tablet' }, area_reading: { area_id: 'area-1', min_c: '19', max_c: '21', period_start: when.slice(0, 10) + 'T00:00:00+00:00' } });
 async function keptPhone(table, ageMin, { rows = [], noRead, answer, undo = true, item, more, net = {} } = {}) {
   const at = new Date(Date.now() - ageMin * 60000).toISOString(), fields = Object.assign(KEPT_KINDS(at)[table], more), local = memStore(), posts = [];

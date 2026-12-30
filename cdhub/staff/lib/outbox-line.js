@@ -116,7 +116,7 @@
         var r = el(doc, 'div', 'row'); r.appendChild(p); r.appendChild(send); r.appendChild(rm); box.appendChild(r);
       });
       onFile.forEach(function (x) {
-        var K = root.BLDKeptCheck, p4 = el(doc, 'p', '', 'Not sent: ' + what(x.fields, x.table, true) + '. ' + (K ? K.says({ tried: x.tried, removed: x.removed, body: { table: x.table } }) : ''));
+        var K = root.BLDKeptCheck, p4 = el(doc, 'p', '', 'Not sent: ' + what(x.fields, x.table, true) + '. ' + (K ? K.says({ tried: x.tried, removed: x.removed, body: { table: x.table, fields: x.fields } }) : ''));
         p4.setAttribute('data-outbox-on-file', x.id);
         var go4 = btn(doc, 'Send', false, function () { go4.disabled = true; save.outbox.sendAnyway(x.id); });
         var r4 = el(doc, 'div', 'row'); r4.appendChild(p4); r4.appendChild(go4); r4.appendChild(btn(doc, 'Remove', true, function () { save.outbox.remove(x.id); })); box.appendChild(r4);

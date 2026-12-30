@@ -166,7 +166,7 @@ test('a line for an entry held because one is on file names the animal and the j
   await expect.poll(() => w.kept('cdhub.outbox')).toEqual([]);
 })));
 
-[['one animal is not here', 'item'], ['a whole round', 'exceptions']].forEach(([what, k]) => test(`Present round, ${what}: a change with an unclear answer is not dropped when another change of the same round is on file @regression`, async ({ page, guard }) => {
+[['one animal is not here', 'item'], ['a whole round', 'exceptions']].forEach(([what, k]) => [false, true].forEach((last) => test(`Present round, ${what}: a change with an unclear answer is not dropped when another change of the same round is on file; ${last ? 'Send makes it the change of the newest record, once' : 'found on file since, it is settled'} @regression`, async ({ page, guard }) => {
   people(guard);
   const w = await world(page, KIND.job[0](Date.now()), 1);
   await page.evaluate(() => hubPut(HUB_BOX, []));
@@ -182,10 +182,18 @@ test('a line for an entry held because one is on file names the animal and the j
   const row = Object.assign({}, mine[0], { id: 'c2', taken_at: new Date().toISOString() }, k === 'item' ? { item: 'present' } : { exceptions: '', covered_ids: 'sub-a' });
   w.rows.push({ t: 'check_log', r: row });
   await page.evaluate(() => hubFlush({ ask: true }));
-  await expect(w.bar.locator('[data-outbox-on-file]')).toHaveCount(1);
+  await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('This record has since been changed. Send only to use this change instead.');
   expect(w.sent).toEqual([]);
+  if (last) {
+    w.rows.push({ t: 'check_log', r: Object.assign({}, row, { id: 'c3', corrects_id: 'c2', note: 'Pretend' }) });
+    await w.bar.locator('[data-outbox-decide]').click();
+    await expect.poll(() => w.kept('cdhub.outbox')).toEqual([]);
+    expect(w.sent).toHaveLength(1);
+    expect(w.rows.slice(2).map((x) => x.r.corrects_id)).toEqual(['c3']);
+    return;
+  }
   w.rows[0].r = Object.assign({}, mine[0], { id: 'c2', covered_ids: '', taken_at: row.taken_at });
   await w.bar.locator('[data-outbox-decide]').click();
   await expect.poll(() => w.kept('cdhub.outbox')).toEqual([]);
   expect(w.sent).toEqual([]);
-}));
+})));

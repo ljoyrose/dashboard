@@ -97,6 +97,10 @@
     var from = b.table === 'dispense' ? Date.parse(day(b.fields.given_on)) : Date.parse(item.at) - 60000;
     return !m || from >= now - m[1] * 86400000;
   }
+  function newestOf(all, id) {
+    for (var n = 0; n < 50; n++) { var next = all.filter(function (r) { return str(r.corrects_id) === id && str(r.id) && str(r.id) !== id; }).pop(); if (!next) break; id = str(next.id); }
+    return id;
+  }
   function sameChange(item, r) {
     var b = item.body, f = b.fields || {};
     function same(k) { return words(f[k]) === words(r[k]); }
@@ -112,6 +116,7 @@
     if (same.length) return same.some(function (x) { return !x.gone; }) ? 'found' : ask(same);
     if (str(f.corrects_id)) {
       like = all.filter(function (r) { return str(r.corrects_id) === str(f.corrects_id); });
+      if (hit) hit.newest = newestOf(all, str(f.corrects_id));
       return like.some(function (r) { return sameChange(item, r); }) ? 'found' : like.length ? 'alike' : 'missing';
     }
     if (b.table === 'dispense') {
@@ -151,7 +156,7 @@
   }
   var SAYS = { dispense: 'A dose of this medicine is already on file for that day. Send only if this was another dose.',
     check_log: 'This job is already on file for that day. Send only if this was another time.', area_reading: 'A reading is already on file for that time. Send only if this one is different.' };
-  function says(item) { var s = SAYS[(item.body || {}).table] || ''; if (item.removed) s = 'This was saved, then removed. Send only to save it again.'; return item.tried ? s.replace(/Send only .*$/, 'Could not send. Press Send again.') : s; }
+  function says(item) { var s = SAYS[(item.body || {}).table] || ''; if (str(((item.body || {}).fields || {}).corrects_id)) s = 'This record has since been changed. Send only to use this change instead.'; else if (item.removed) s = 'This was saved, then removed. Send only to save it again.'; return item.tried ? s.replace(/Send only .*$/, 'Could not send. Press Send again.') : s; }
   /** Read the records a day at a time, from the day before the first press to today; stop at the first match. */
   function check(item, read, today, hit, now) {
     now = now || Date.now();

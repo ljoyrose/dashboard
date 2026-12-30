@@ -4100,11 +4100,19 @@
   "ref": 1
  },
  {
-  "title": "Present round, one animal is not here: a change with an unclear answer is not dropped when another change of the same round is on file @regression",
+  "title": "Present round, one animal is not here: a change with an unclear answer is not dropped when another change of the same round is on file; found on file since, it is settled @regression",
   "ref": 1
  },
  {
-  "title": "Present round, a whole round: a change with an unclear answer is not dropped when another change of the same round is on file @regression",
+  "title": "Present round, one animal is not here: a change with an unclear answer is not dropped when another change of the same round is on file; Send makes it the change of the newest record, once @regression",
+  "ref": 1
+ },
+ {
+  "title": "Present round, a whole round: a change with an unclear answer is not dropped when another change of the same round is on file; found on file since, it is settled @regression",
+  "ref": 1
+ },
+ {
+  "title": "Present round, a whole round: a change with an unclear answer is not dropped when another change of the same round is on file; Send makes it the change of the newest record, once @regression",
   "ref": 1
  },
  {

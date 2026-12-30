@@ -6839,6 +6839,8 @@ var HUB_OLD_EVERY=10*60000, hubOldAt=0;
 var hubOldMsg='', hubFlushOld=false;
 function hubOldCheckable(b){ b=b||{}; return (b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }
 function hubOnFile(id,tried,removed){ var a=hubList(HUB_BOX); a.forEach(function(x){ if(x.id===id){ x.onFile=true; x.tried=!!tried; if(removed!=null) x.removed=!!removed; } }); hubPut(HUB_BOX,a); }
+function hubPointAtNewest(it,id){ if(!id||id===it.body.fields.corrects_id) return; it.body.fields.corrects_id=id;
+ hubPut(HUB_BOX,hubList(HUB_BOX).map(function(x){ return x.id===it.id?Object.assign({},x,{body:it.body}):x; })); }
 function hubOldToCheck(now){ return hubList(HUB_BOX).filter(function(x){ var b=x.body||{};
  return !x.onFile&&now-Date.parse(x.at)>=HUB_BOX_AUTO&&!hubInFlight[x.id]&&(b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }); }
 async function hubCheckOld(g){
@@ -6891,6 +6893,7 @@ function hubFlush(o){
     delete hubInFlight[it.id];
     if(st==='alike'&&!(o&&o.only)){ var was=it.body.table==='area_reading'?tempDupAnswer(it.body.fields||{},{}):{}; if(/^already /.test(was.message||'')) hubRefuse(it.id,{ok:false,code:'DUPLICATE',message:was.message}); else hubOnFile(it.id,false,hit.removed); continue; }
     if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,was:hit.ids||[],at:it.at}}); continue; }
+    if(st==='alike') hubPointAtNewest(it,hit.newest);
     if(st!=='missing'&&st!=='alike'&&!(hit.far&&o&&(o.old||o.only))){ if(o&&o.old) hubOldMsg='Not sent: the records could not be looked up just now. Press Send again.'; hubRetry(60000); continue; }
    }
    if(batch.length&&!(plain(it)&&plain(batch[0])&&sinkHot(it.body)===sinkHot(batch[0].body)&&batch.length<SINK_MANY_MAX)) await sendBatch();
