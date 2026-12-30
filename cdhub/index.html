@@ -1580,7 +1580,9 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-var HOLD={was:new WeakMap(),els:new Set(),at:-1e9,busy:0,due:false,timer:0}, HOLD_MAX=30*60000, HOLD_QUIET=4000, HOLD_TAP=1000, HOLD_FIND='[type=search],#fs,#fn,#fa,#fst,#fc,#ft,[data-find-sort],[data-med-p]';
+var HOLD={was:new WeakMap(),els:new Set(),at:-1e9,busy:0,due:false,timer:0,now:null,drawn:''}, HOLD_MAX=30*60000, HOLD_QUIET=4000, HOLD_FIND='[type=search],#fs,#fn,#fa,#fst,#fc,#ft,[data-find-sort],[data-med-p]',
+ HOLD_FORMS='form.med-form,form.med-cform,form.med-rxform,form.med-batchform,form.med-change,form.med-stop,form.med-sform,form.med-rxoff,form.med-bend,[data-weigh-form],[data-vax-form],#main[data-view="round"] .tmp',
+ HOLD_OPENS={course:'form.med-cform',rx:'form.med-rxform',batch:'form.med-batchform'};
 function holdVal(c){ return c.type==='checkbox'||c.type==='radio'?c.checked:c.type==='file'?c.files.length:c.value; }
 function holdBox(e){ var c=e.target; return c&&c.matches&&c.matches('#main input,#main textarea,#main select')&&!c.matches(HOLD_FIND)?c:null; }
 document.addEventListener('focusin',function(e){ var c=holdBox(e); if(c&&!HOLD.was.has(c)) HOLD.was.set(c,holdVal(c)); },true);
@@ -1589,12 +1591,15 @@ document.addEventListener('focusin',function(e){ var c=holdBox(e); if(c&&!HOLD.w
 ['pointerdown','click','keydown','input'].forEach(function(k){ document.addEventListener(k,function(e){ if(e.target&&e.target.closest&&e.target.closest('#main')) HOLD.at=performance.now(); },true); });
 function holdSaved(c){ var f=c.closest('form.med-form'), b=f&&f.querySelector('button[type=submit]'); return !!(b&&b.disabled&&!f.hasAttribute('data-med-rid')); }
 function holdParts(){ var out=[]; HOLD.els.forEach(function(c){ if(!c.isConnected){ HOLD.els.delete(c); return; }
-   if(holdVal(c)!==HOLD.was.get(c)&&!c.closest('[hidden]')&&!holdSaved(c)) out.push(c.closest('form')||c); });
+   if(holdVal(c)===HOLD.was.get(c)||c.closest('[hidden]')||holdSaved(c)) return;
+   var f=c.closest(HOLD_FORMS)||(HOLD.now&&HOLD.now.contains(c)?HOLD.now:null); if(f) out.push(f); });
   document.querySelectorAll('#main [data-move-panel],#main [data-proof-for],#main [data-photo-menu]:not([hidden]),#main [data-med-rid],#main [data-cabin-move][aria-busy],#main [data-round-read],#main .tcorr-form').forEach(function(p){ out.push(p); });
   return out; }
 function holding(){ return performance.now()-HOLD.at<HOLD_MAX&&(typing()||holdParts().length>0); }
-function holdKey(n){ return n.nodeType!==1?'':[n.tagName,n.id].concat(['data-k','data-id','data-dog','data-cur','data-at','data-jcal'].map(function(k){ return n.getAttribute(k)||''; }),n.tagName==='DETAILS'&&n.querySelector('summary span')?n.querySelector('summary span').textContent:'').join('|'); }
-function drawAround(old,now,keep){ var ns=[].slice.call(now.childNodes), at=0, open={};
+function holdKey(n){ if(n.nodeType!==1) return ''; var a=[n.id].concat(['data-k','data-id','data-dog','data-cur','data-at','data-jcal','data-rx','data-batch'].map(function(k){ return n.getAttribute(k)||''; })), t=n.tagName==='DETAILS'&&n.querySelector('summary span');
+  return [n.tagName,a.join('')?a.join('|'):n.className,t?t.textContent:''].join('|'); }
+function drawAround(old,now,keep){ var ns=[].slice.call(now.childNodes), at=0, open={}, os=[].slice.call(old.childNodes), same=function(l,k){ return l.filter(function(x){ return holdKey(x)===k; }).length; };
+  if(os.some(function(o){ return keep.some(function(k){ return o.contains(k); })&&(same(os,holdKey(o))>1||same(ns,holdKey(o))>1); })) return;
   [].forEach.call(old.children,function(o){ if(o.tagName==='DETAILS') open[holdKey(o)]=o.open; });
   ns.forEach(function(n){ var k=holdKey(n); if(n.tagName==='DETAILS'&&k in open) n.open=open[k]; });
   [].slice.call(old.childNodes).forEach(function(o){ if(!keep.some(function(k){ return o===k||o.contains(k); })){ o.remove(); return; }
@@ -1603,17 +1608,21 @@ function drawAround(old,now,keep){ var ns=[].slice.call(now.childNodes), at=0, o
     while(at<i) old.insertBefore(ns[at++],o);
     at=i+1; if(keep.indexOf(o)<0) drawAround(o,ns[i],keep); });
   while(at<ns.length) old.appendChild(ns[at++]); }
-function holdFresh(){ var keep=holdParts(), a=document.activeElement; if(typing()) keep.push(a.closest('form')||a);
+function holdFresh(){ var keep=holdParts(), a=document.activeElement; if(typing()) keep.push(HOLD.now||a);
   function put(el,html){ if(!el) return; var t=document.createElement('template'); t.innerHTML=html; var n=t.content.firstElementChild; if(!n) return;
     if(keep.some(function(k){ return el.contains(k); })) drawAround(el,n,keep); else el.replaceWith(n); }
-  document.querySelectorAll('#main details.meds').forEach(function(m){ var d=CD._byId&&CD._byId[m.getAttribute('data-dog')], b=m.querySelector('.dcs-bd'); if(d&&b) put(b,'<div class="dcs-bd">'+medsBody(d)+'</div>'); });
+  document.querySelectorAll('#main details.meds').forEach(function(m){ var d=CD._byId&&CD._byId[m.getAttribute('data-dog')], b=m.querySelector('.dcs-bd'); if(!d||!b) return; var F=['[data-med-q]','[data-med-p]'], was=F.map(function(q){ var x=b.querySelector(q); return x?x.value:''; });
+   put(b,'<div class="dcs-bd">'+medsBody(d)+'</div>'); put(m.querySelector(':scope > summary > [data-k="meds"]'),medsHead(d)); F.forEach(function(q,i){ var x=b.querySelector(q); if(x&&was[i]){ x.value=was[i]; if(x.selectedIndex===-1) x.value=''; } }); medFilter(m);
+   Object.keys(HOLD_OPENS).forEach(function(k){ var o=m.querySelector('.med-bar [data-med-act="'+k+'"]'); if(o) o.setAttribute('aria-expanded',String(!!m.querySelector(HOLD_OPENS[k]+':not([hidden])'))); }); });
   document.querySelectorAll('#main .dc[data-dog] [data-k="daily"]').forEach(function(b){ var d=CD._byId&&CD._byId[b.getAttribute('data-dog')]; if(d) put(b,dogDaysHtml(d)); });
+  var g=document.querySelector('#main [data-k="play-groups-list"]'); if(g&&!g.contains(a)) g.outerHTML=playGroupsHtml();
+  document.querySelectorAll('#main [data-dog-edit-host]:not([hidden])').forEach(function(h){ var c=h.closest('[data-dog]'), d=c&&CD._byId&&CD._byId[c.getAttribute('data-dog')]; if(d&&!h.contains(a)){ h.innerHTML=dEditForm(d)+dietFormSlot(d); colMount(h,d); } });
   put(document.getElementById('jobCals'),jobCalHtml()); if(SHOWN==='round') put(document.getElementById('roundJobs'),roundJobsHtml()); }
-function holdDue(){ HOLD.due=true; if(HOLD.timer) return;
+function holdDue(){ var a=typing()?document.activeElement:null; if(a) HOLD.now=a.closest(HOLD_FORMS)||a.closest('form')||a; HOLD.due=true; if(HOLD.timer) return; var n=0;
   HOLD.busy=performance.now();
-  HOLD.timer=setInterval(function(){ var now=performance.now(); if(HOLD.due){ if(LOAD.state!=='ok'||holding()){ HOLD.busy=now; return; } if(now-Math.max(HOLD.at,HOLD.busy)<HOLD_QUIET) return; }
+  HOLD.timer=setInterval(function(){ var now=performance.now(); if(HOLD.due){ if(++n%60===0) pill(); if(LOAD.state!=='ok'||holding()){ HOLD.busy=now; return; } if(now-Math.max(HOLD.at,HOLD.busy)<HOLD_QUIET) return; }
    clearInterval(HOLD.timer); HOLD.timer=0; if(HOLD.due) go(SHOWN,false); },500); }
-function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(SHOWN&&(holding()||performance.now()-HOLD.at<HOLD_TAP)){ navPatch(); pill(); dietPaint(); holdFresh(); holdDue(); return; }
+function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(SHOWN&&holding()){ navPatch(); holdDue(); pill(); dietPaint(); try{ holdFresh(); }catch(e){} return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
@@ -3205,6 +3214,7 @@ function medDoseHtml(t){
   +(t.dsp&&t.id?'<div class="med-acts"><button type="button" class="cb" data-med-act="amend">Amend</button><button type="button" class="cb med-rm" data-med-act="remove">Remove</button><button type="button" class="cb" data-med-act="proof">Add proof</button></div>':'')
  +'</div>';
 }
+function medsHead(d){ return '<span class="dcs-label" data-k="meds">'+(d.treats.length?'<b>'+d.treats.length+'</b> medication'+(d.treats.length!==1?'s':'')+lastOn(d.treats):'<span class="mut">no medications</span>')+'</span>'; }
 function medsBody(d){
  var all=d.treats||[], gone=(CD.dispenseRemoved||{})[d.id]||[], today=todayLondon(), mon=today.slice(0,7);
  var thisMonth=all.filter(function(t){ return String(t.on||'').slice(0,7)===mon; }).length;
@@ -5360,7 +5370,7 @@ function drawDogs(){
 
     +'<details class="dcs meds" data-dog="'+esc(d.id)+'"><summary>'
       +'<svg class="ricon" aria-hidden="true"><use href="#i-pill"/></svg>'
-      +'<span class="dcs-label" data-k="meds">'+(d.treats.length?'<b>'+d.treats.length+'</b> medication'+(d.treats.length!==1?'s':'')+lastOn(d.treats):'<span class="mut">no medications</span>')+'</span>'
+      +medsHead(d)
     +'</summary><div class="dcs-bd">'+medsBody(d)+'</div></details>'
 
 
@@ -9257,7 +9267,8 @@ function chipsDraw(id){
 function pill(){
  var p=document.getElementById('livepill');
  p.removeAttribute('data-read'); p.title='';
- if(LOAD.state==='ok'&&(LOAD.copy||LOAD.stale)){
+ if(LOAD.state==='ok'&&HOLD.due&&!LOAD.copy&&!LOAD.stale){ p.className='live'; p.textContent=agoText(HOLD.drawn||LOAD.storedAt); }
+ else if(LOAD.state==='ok'&&(LOAD.copy||LOAD.stale)){
   /* the device copy: plain words, so no one takes it for a live read */
   var ago=agoText(LOAD.storedAt);
   p.className='live'+(LOAD.stale?' bad':''); p.textContent=LOAD.stale?'read failed · '+ago:ago;
@@ -9338,7 +9349,7 @@ function go(id,push){
  finally{ go.depth--; }
 }
 function goBody(id,push){
- HOLD.due=false;
+ HOLD.due=false; HOLD.now=null; HOLD.drawn=LOAD.storedAt;
  var keepY=(push===false&&SHOWN===String(id||''))?window.scrollY:0;   /* redraw of the same page keeps its place */
  var prevShown=SHOWN, leaveY=window.scrollY; pill(); SHOWN=LOAD.state==='ok'?String(id||''):''; if(LOAD.state!=='ok') chipsDraw('');   /* a page drawn before the rows land is not kept: the start row decides once they do */
  var full=String(id||''), qi=full.indexOf('?');

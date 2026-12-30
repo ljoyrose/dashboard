@@ -135,3 +135,116 @@ test('a job done by someone else while a form is half filled shows as done on th
   expect(await page.evaluate(() => T['BLD-check_log.csv'].length)).toBe(1);
   await expect(daily).toContainText('done today · 1 of 1');
 });
+
+const COURSE = 'id,tenant_id,subject_id,product,dose_volume,route,times,start_on,days,end_on,prescription_id,note,corrects_id,change_reason,end_reason,set_by,set_at';
+const LINK = 'id,tenant_id,from_table,from_id,role,to_table,to_id,from_date,to_date';
+const opened = (page, act) => meds(page).locator(`[data-med-act="${act}"]`).first().click();
+const LISTED = {
+  'start a course': ['form.med-cform [name=product]', (page) => opened(page, 'course')],
+  'amend a course': ['form.med-cform [name=dose]', (page) => opened(page, 'camend')],
+  'stop a course': ['form.med-stop select', (page) => opened(page, 'cstop')],
+  'a dose not given': ['form.med-sform select', (page) => meds(page).locator('[data-med-slot="not_given"]').first().click()],
+  'a prescription': ['form.med-rxform [name=vet]', (page) => opened(page, 'rx')],
+  'a batch received': ['form.med-batchform [name=product]', (page) => opened(page, 'batch')],
+  'amend a dose': ['form.med-change [name=why]', (page) => opened(page, 'amend')],
+  'remove a dose': ['form.med-change select', (page) => opened(page, 'remove')],
+  'a new weight': ['[data-weigh-form] [name=kg]', async () => {}],
+  'a new vaccination': ['[data-vax-form] [name=product]', async () => {}],
+};
+for (const [name, [field, start]] of Object.entries(LISTED)) {
+  test(`each listed form keeps what was typed when the records land: ${name} @regression`, async ({ page, guard }) => {
+    put(guard.world, 'BLD-med_course.csv', csv(COURSE, ['mcr-1,t,sub-x1,Pretend tablet,1 tablet,Oral,08:00|18:00,2026-11-30,7,,,,,,,Staff A,2026-11-30T07:00:00Z']));
+    await open(page, guard);
+    const land = await readHeld(page, guard, () => STARTS['the Refresh button'](page));
+    await page.evaluate(() => document.querySelectorAll('#rows article.dc details').forEach((d) => { d.open = true; }));
+    await start(page);
+    const box = page.locator(`#rows article.dc[data-dog="sub-x1"] ${field}`).first();
+    let want;
+    if (await box.evaluate((x) => x.tagName === 'SELECT')) { await box.selectOption({ index: 1 }); want = await box.inputValue(); } else { want = name === 'a new weight' ? '12.4' : 'Pretend'; await box.fill(want); }
+    await box.blur();
+    await land();
+    await expect(box).toHaveValue(want);
+    await expect(meds(page).locator('.med-dose[data-id="g2"]')).toHaveCount(1);
+    expect(await due(page)).toBe(true);
+    if (/course$/.test(name) && name !== 'stop a course') await expect(meds(page).locator('.med-bar [data-med-act="course"]')).toHaveAttribute('aria-expanded', 'true');
+  });
+}
+
+async function sends(page) {
+  const sent = [];
+  await page.route(SINK + '?status=1', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, version: '1.0.0', switches: [], tables: [] }) }));
+  await page.route(SINK, async (route) => { const b = JSON.parse(route.request().postData() || '{}'); sent.push(b); await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'n' + sent.length } }) }); });
+  return sent;
+}
+
+for (const beside of [false, true]) {
+  test(`play groups are never held${beside ? ', nor kept old beside a half-filled dose' : ''}: a member added by someone else is not ended by my ticks @regression`, async ({ page, guard }) => {
+    put(guard.world, 'BLD-group.csv', csv('id,tenant_id,name,kind,sort', ['pg1,t,Group 1,play,1']));
+    put(guard.world, 'BLD-links.csv', csv(LINK, []));
+    await open(page, guard);
+    const sent = await sends(page);
+    await page.evaluate(() => { PG.open = 'pg1'; go('dogs'); });
+    const set = page.locator('[data-pg-set="pg1"]');
+    await expect(set).toBeVisible();
+    const land = await readHeld(page, guard, () => STARTS['the Refresh button'](page));
+    put(guard.world, 'BLD-links.csv', csv(LINK, ['l2,t,subject,sub-x2,member_of,group,pg1,2026-12-01,']));
+    if (beside) await typeDose(page);
+    await set.locator('input[value="sub-x1"]').check();
+    await set.locator('input[value="sub-x1"]').blur();
+    await land();
+    expect(await due(page)).toBe(beside);
+    if (beside) await expect(form(page).locator('[name=product]')).toHaveValue('Pretend wormer');
+    await expect(set.locator('input[value="sub-x2"]')).toBeChecked();
+    await set.locator('input[value="sub-x1"]').check();
+    await set.locator('[data-pg-save]').click();
+    await expect.poll(() => sent.filter((b) => /link_/.test(b.action)).length).toBeGreaterThan(0);
+    await page.waitForTimeout(400);
+    expect(sent.filter((b) => b.action === 'link_end')).toHaveLength(0);
+  });
+
+  test(`a dog's details are never held${beside ? ', nor kept old beside a half-filled dose' : ''}: a name changed by someone else is not sent back @regression`, async ({ page, guard }) => {
+    await open(page, guard);
+    const sent = await sends(page);
+    const land = await readHeld(page, guard, () => STARTS['the Refresh button'](page));
+    put(guard.world, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-x1,t,Dog New,Female,2021-01-01,Breeding Female,entire', 'sub-x2,t,Dog B,Female,2021-01-01,Breeding Female,entire']));
+    const card = page.locator('#rows article.dc[data-dog="sub-x1"]'), edit = card.locator('[data-dedit-form]');
+    if (beside) await typeDose(page);
+    await card.locator('[data-dog-edit]').click();
+    await edit.locator('[name=dob]').fill('2021-02-02');
+    await edit.locator('[name=dob]').blur();
+    await land();
+    expect(await due(page)).toBe(beside);
+    if (!beside) await card.locator('[data-dog-edit]').click();
+    await expect(edit.locator('[name=name]')).toHaveValue('Dog New');
+    await edit.locator('[name=dob]').fill('2021-02-02');
+    await edit.locator('button[type=submit]').click();
+    await expect.poll(() => sent.filter((b) => b.action === 'dog_details').length).toBe(1);
+    expect(JSON.stringify(sent)).not.toContain('Dog A');
+  });
+}
+
+test('while part of the page waits, the read mark shows the age of what is drawn, not a fresh tick @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  const pill = page.locator('#livepill');
+  await expect(pill).toContainText('\u2713');
+  const land = await readHeld(page, guard, () => STARTS['the Refresh button'](page));
+  await typeDose(page);
+  await page.clock.setFixedTime(new Date('2026-12-01T09:42:00Z'));
+  await land();
+  await expect(pill).toHaveText('updated 12 min ago');
+  await expect(meds(page).locator('summary [data-k="meds"]').first()).toContainText('2 medications');
+  await page.evaluate(() => go(SHOWN, false));
+  await expect(pill).toContainText('\u2713');
+});
+
+test('a word standing in the medicine search still filters after the records land @regression', async ({ page, guard }) => {
+  await open(page, guard);
+  const land = await readHeld(page, guard, () => STARTS['the Refresh button'](page));
+  await typeDose(page);
+  await meds(page).locator('[data-med-q]').fill('tablet');
+  await meds(page).locator('[data-med-q]').blur();
+  await land();
+  await expect(meds(page).locator('[data-med-q]')).toHaveValue('tablet');
+  await expect(meds(page).locator('.med-dose[data-id="g1"]')).toBeVisible();
+  await expect(meds(page).locator('.med-dose[data-id="g2"]')).toBeHidden();
+});

@@ -3962,5 +3962,25 @@
  {
   "title": "a job done by someone else while a form is half filled shows as done on the card, and the form stays @regression",
   "ref": 1
+ },
+ {
+  "title": "each listed form keeps what was typed when the records land: ${name} @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups are never held${beside ? ', nor kept old beside a half-filled dose' : ''}: a member added by someone else is not ended by my ticks @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dog's details are never held${beside ? ', nor kept old beside a half-filled dose' : ''}: a name changed by someone else is not sent back @regression",
+  "ref": 1
+ },
+ {
+  "title": "while part of the page waits, the read mark shows the age of what is drawn, not a fresh tick @regression",
+  "ref": 1
+ },
+ {
+  "title": "a word standing in the medicine search still filters after the records land @regression",
+  "ref": 1
  }
 ]
