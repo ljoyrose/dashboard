@@ -4100,6 +4100,14 @@
   "ref": 1
  },
  {
+  "title": "Present round, one animal is not here: a change with an unclear answer is not dropped when another change of the same round is on file @regression",
+  "ref": 1
+ },
+ {
+  "title": "Present round, a whole round: a change with an unclear answer is not dropped when another change of the same round is on file @regression",
+  "ref": 1
+ },
+ {
   "title": "on the staff page a dose or a job held back because one is on file names the animal, what it was and when it was given, never an id or the time it was typed; Send sends it, Remove keeps it aside @regression",
   "ref": 1
  }

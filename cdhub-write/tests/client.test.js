@@ -1987,6 +1987,23 @@ const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z'
     assert.equal(await look(role, 'check_log', fix, [logRow({}), done]), 'found');
     assert.equal(await look(role, 'check_log', fix, [logRow({})]), 'missing', 'the row to change is not the change');
     assert.equal(await look(role, 'check_log', fix, [logRow({}), logRow({ id: 'c2', corrects_id: 'c1', outcome: 'concern' })]), 'alike');
+    const mine = Object.assign({}, FEED, { corrects_id: 'c1', outcome: 'recorded' }), other = (o) => [logRow({}), logRow(Object.assign({ id: 'c2' }, mine, o))];
+    assert.equal(await look(role, 'check_log', mine, other({})), 'found', 'the very same change');
+    for (const [k, a, b] of [['item', 'present', 'not here'], ['exceptions', 'sub-b:not_here', 'sub-c:not_here'], ['subject_id', 'sub-a', 'sub-b'], ['area_id', 'area-1', 'area-2'], ['item_id', 'itm-a', 'itm-b'], ['litter_id', 'lit-a', 'lit-b'], ['note_for_id', 'clg-a', 'clg-b'], ['time_given', 'part:1', 'part:2'], ['note', 'Pretend', ''], ['amount', '5', '6'], ['happened_at', '2026-12-01T07:00:00Z', '2026-12-01T09:00:00Z']]) {
+      const m = Object.assign({}, mine, { [k]: a });
+      assert.equal(await look(role, 'check_log', m, other({ [k]: b })), 'alike', k + ': another change of the same row');
+      assert.equal(await look(role, 'check_log', m, other({ [k]: a })), 'found', k + ': the same change');
+    }
+    assert.equal(await look(role, 'check_log', Object.assign({}, mine, { happened_at: '2026-12-01T09:00:00Z' }), other({ subject_id: 'sub-b' })), 'alike', 'one moves the time, the other changed the animal');
+    assert.equal(await look(role, 'check_log', Object.assign({}, mine, { exceptions: 'sub-b:not_here' }), other({ exceptions: 'sub-b:not_here' }), { answer: (r) => { r.rows.forEach((x) => delete x.exceptions); } }), 'alike', 'its column is not given');
+    const round = { check_type_id: 'feed', outcome: 'recorded', happened_at: FEED.happened_at, dog_ids: 'sub-a|sub-b', exceptions: 'sub-b:not_here' }, done2 = (o) => logRow(Object.assign({ subject_id: '', outcome: 'recorded', covered_ids: 'sub-a', exceptions: 'sub-b:not_here' }, o)), act = { action: 'add_session' };
+    assert.equal(await look(role, 'check_log', round, [done2({})], act), 'found', 'a round with one not here');
+    assert.equal(await look(role, 'check_log', round, [done2({ exceptions: 'sub-b:not_here:Pretend' })], act), 'alike');
+    assert.equal(await look(role, 'check_log', Object.assign({}, round, { dog_ids: 'sub-b' }), [done2({ covered_ids: '' })], act), 'found', 'nobody was there');
+    const again = Object.assign({}, round, { corrects_id: 'c1' });
+    assert.equal(await look(role, 'check_log', again, [done2({}), done2({ id: 'c2', corrects_id: 'c1' })], act), 'found');
+    assert.equal(await look(role, 'check_log', again, [done2({}), done2({ id: 'c2', corrects_id: 'c1', covered_ids: 'sub-c' })], act), 'alike');
+    assert.equal(await look(role, 'check_log', again, [done2({})], act), 'missing');
     const old = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok', happened_at: '2026-10-02T07:00:00Z' }, at = { item: { at: '2026-10-02T07:00:00Z' } }, row = logRow(Object.assign({ taken_at: '2026-10-02T07:00:10Z' }, old));
     assert.equal(await look(role, 'check_log', old, [row], at), 'found');
     assert.equal(await look(role, 'check_log', old, [], at), 'missing');

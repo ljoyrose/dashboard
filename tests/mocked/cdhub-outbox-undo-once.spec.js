@@ -17,6 +17,7 @@ async function world(page, body, age, o = {}) {
     const d = JSON.parse(q.postData() || '{}');
     if (d.action === 'read') return J(o.noRead && d.table === body.table ? { ok: false, code: 'NOT_ALLOWED', message: 'Pretend' } : ['dispense', 'check_log', 'area_reading'].includes(d.table) ? readAs('OWNER', d.table, w.rows.filter((r) => r.t === d.table).map((r) => r.r), d.filter) : { ok: true, result: { table: d.table, rows: [], truncated: false } });
     const one = (x) => { w.sent.push(x.request_id); w.rows.push({ t: x.table, r: Object.assign({ id: 'r' + w.rows.length, taken_at: new Date(Date.now() - (o.gap || 0) * 60000).toISOString() }, x.fields) }); return { ok: true, result: { status: 'saved', id: 'r' + w.rows.length } }; };
+    if (o.unclear) { o.unclear = false; return J({ ok: false, code: 'UNEXPECTED', message: 'Pretend' }); }
     if (o.lose) { o.lose = false; one(d); return route.fulfill({ status: 200, contentType: 'text/html', body: 'Pretend' }); }
     return J(d.action === 'add_many' ? { ok: true, result: { items: d.items.map((x) => Object.assign({ request_id: x.request_id }, one(x))) } } : one(d));
   });
@@ -164,3 +165,27 @@ test('a line for an entry held because one is on file names the animal and the j
   await expect.poll(() => w.sent).toEqual(['rid-kept-0001']);
   await expect.poll(() => w.kept('cdhub.outbox')).toEqual([]);
 })));
+
+[['one animal is not here', 'item'], ['a whole round', 'exceptions']].forEach(([what, k]) => test(`Present round, ${what}: a change with an unclear answer is not dropped when another change of the same round is on file @regression`, async ({ page, guard }) => {
+  people(guard);
+  const w = await world(page, KIND.job[0](Date.now()), 1);
+  await page.evaluate(() => hubPut(HUB_BOX, []));
+  w.sent.length = 0; w.rows.length = 0; w.o.unclear = true;
+  const mine = await page.evaluate(async (one) => {
+    const date = todayISO(), pt = { id: 'j1' };
+    if (one) await presenceSave('area-1', 'sub-a', 'not', date, pt, null, 'c1');
+    else { presenceType = () => pt; const d = presentGet(date); d.seen = { 'sub-a': 'not' }; d.sent = d.sent || {}; d.why = {}; d.fix = 'c1'; d.first = ''; presentPut(date, d); await presentSend(date); }
+    return hubList(HUB_BOX).map((x) => x.body.fields);
+  }, k === 'item');
+  expect(mine).toHaveLength(1);
+  expect([mine[0].corrects_id, mine[0].item || mine[0].exceptions]).toEqual(['c1', k === 'item' ? 'not here' : 'sub-a:not_here']);
+  const row = Object.assign({}, mine[0], { id: 'c2', taken_at: new Date().toISOString() }, k === 'item' ? { item: 'present' } : { exceptions: '', covered_ids: 'sub-a' });
+  w.rows.push({ t: 'check_log', r: row });
+  await page.evaluate(() => hubFlush({ ask: true }));
+  await expect(w.bar.locator('[data-outbox-on-file]')).toHaveCount(1);
+  expect(w.sent).toEqual([]);
+  w.rows[0].r = Object.assign({}, mine[0], { id: 'c2', covered_ids: '', taken_at: row.taken_at });
+  await w.bar.locator('[data-outbox-decide]').click();
+  await expect.poll(() => w.kept('cdhub.outbox')).toEqual([]);
+  expect(w.sent).toEqual([]);
+}));

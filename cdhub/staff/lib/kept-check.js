@@ -33,6 +33,8 @@
     var at = Date.parse(item.at);
     return !isNaN(at) && (now == null ? Date.now() : now) - at >= CHECK_AFTER_MS;
   }
+  function named(v) { return list(v).map(function (x) { return x.split(':')[0]; }); }
+  function dogsOf(r) { return [str(r.subject_id)].concat(list(r.covered_ids), named(r.exceptions)).filter(Boolean); }
   var THING = ['item_id', 'item', 'litter_id', 'note_for_id'];
   function sameThing(f, r) {
     return THING.every(function (k) { return words((f || {})[k]) === words((r || {})[k]); });
@@ -55,7 +57,7 @@
         if (str(r.check_type_id) !== str(f.check_type_id) || !sameThing(f, r) || (day(r.happened_at) || day(r.taken_at)) !== d) return false;
         if (b.action === 'add_site' || b.action === 'add_session') {
           if (!dogs.length) return !str(r.subject_id);
-          var have = [str(r.subject_id)].concat(list(r.covered_ids));
+          var have = dogsOf(r);
           return dogs.some(function (x) { return have.indexOf(x) >= 0; });
         }
         return str(r.subject_id) === str(f.subject_id) && str(r.area_id) === str(f.area_id);
@@ -95,6 +97,14 @@
     var from = b.table === 'dispense' ? Date.parse(day(b.fields.given_on)) : Date.parse(item.at) - 60000;
     return !m || from >= now - m[1] * 86400000;
   }
+  function sameChange(item, r) {
+    var b = item.body, f = b.fields || {};
+    function same(k) { return words(f[k]) === words(r[k]); }
+    if (b.table === 'area_reading') return slot(f.period_start) === slot(r.period_start) && ['area_id', 'thermometer_id', 'mitigation_note', 'room_empty'].every(same) && sameText(f, r, ['min_c', 'max_c', 'spot_c'], true);
+    if (!['check_type_id', 'area_id', 'subject_id', 'time_given', 'outcome', 'note', 'amount', 'exceptions'].concat(THING).every(same) || timeOf(item, r) !== 'same') return false;
+    var out = named(f.exceptions), mine = list(f.dog_ids).filter(function (d) { return out.indexOf(d) < 0; }), theirs = list(r.covered_ids);
+    return mine.slice().sort().join('|') === theirs.slice().sort().join('|');
+  }
   function judge(item, all, hit) {
     var b = item.body || {}, f = b.fields || {}, rows = everSaved(all), like, same;
     function ask(list) { if (hit) hit.removed = list.every(function (x) { return x.gone; }); return 'alike'; }
@@ -102,7 +112,7 @@
     if (same.length) return same.some(function (x) { return !x.gone; }) ? 'found' : ask(same);
     if (str(f.corrects_id)) {
       like = all.filter(function (r) { return str(r.corrects_id) === str(f.corrects_id); });
-      return like.some(function (r) { return sameText(f, r, b.table === 'area_reading' ? ['min_c', 'max_c'] : ['outcome', 'note', 'amount'], b.table === 'area_reading'); }) ? 'found' : like.length ? 'alike' : 'missing';
+      return like.some(function (r) { return sameChange(item, r); }) ? 'found' : like.length ? 'alike' : 'missing';
     }
     if (b.table === 'dispense') {
       like = rows.filter(function (x) {
@@ -119,9 +129,9 @@
       return same.some(function (x) { return !x.gone; }) ? 'found' : like.length ? ask(like) : 'missing';
     }
     like = like.filter(function (x) { return !(x.gone && timeOf(item, x.r) === 'other'); });
-    same = like.filter(function (x) { return !x.gone && timeOf(item, x.r) === 'same' && sameText(f, x.r, ['outcome', 'note', 'amount']); });
+    same = like.filter(function (x) { return !x.gone && timeOf(item, x.r) === 'same' && sameText(f, x.r, ['outcome', 'note', 'amount', 'exceptions']); });
     var dogs = b.action === 'add_site' || b.action === 'add_session' ? list(f.dog_ids) : [], there = [];
-    same.forEach(function (x) { there = there.concat(str(x.r.subject_id), list(x.r.covered_ids)); });
+    same.forEach(function (x) { there = there.concat(dogsOf(x.r)); });
     if (same.length && dogs.every(function (d) { return there.indexOf(d) >= 0; })) return 'found';
     return !item.undone && like.every(function (x) { return timeOf(item, x.r) === 'other'; }) || !like.length ? 'missing' : ask(like);
   }
