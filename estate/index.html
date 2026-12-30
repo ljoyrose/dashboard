@@ -21,6 +21,7 @@
 <script src="../config.js"></script>
 <script src="../toolkit.js"></script>
 <script src="../auth.js"></script>
+<script src="../cdhub/staff/lib/date-words.js"></script>
 <script src="core.js"></script>
 <script src="reader.js"></script>
 <script src="add.js"></script>
@@ -235,7 +236,16 @@
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function banner(t, info) { var b = $('banner'); if (!t) { b.className = 'banner hidden'; return; } b.textContent = t; b.className = 'banner' + (info ? ' info' : ''); }
-  function ukDate(s) { var d = E.parseDay(s); return d === null ? String(s || '') : new Date(d).toISOString().slice(0, 10).split('-').reverse().join('/'); }
+  if (window.BLDDates) BLDDates.setLocale([{ language_tag: 'en-GB' }]);
+  function ukDate(s) {
+    var d = E.parseDay(s); if (d === null) return String(s || '');
+    var iso = new Date(d).toISOString().slice(0, 10);
+    return window.BLDDates ? BLDDates.long(iso) : iso.split('-').reverse().join('/');
+  }
+  function ukTime(s) {
+    var m = /^\S+?[ ,T]+([01]?\d|2[0-3]):([0-5]\d)/.exec(String(s || '').trim());
+    return ukDate(s) + (m && E.parseDay(s) !== null ? ', ' + (m[1] % 12 || 12) + ':' + m[2] + (m[1] < 12 ? ' am' : ' pm') : '');
+  }
   function today() { return new Date(); }
 
   function load() {
@@ -243,7 +253,7 @@
     if (!token) { loaded = false; if (example) banner('Example rows after sign-in: the RR_WEB-ESTATE sheet is not set up yet, so nothing is read or sent.', true); return render(); }
     R.read({ sheetId: ES.sheetId, token: token }).then(function (out) {
       if (out.state === 'signed-out' || /sign-in expired/.test(out.problems[0] || '')) { token = null; DashAuth.markExpired(); }
-      rows = out.rows; loaded = out.ok; readProblem = out.ok ? '' : (out.problems.join('. ') || 'the sheet could not be read');
+      rows = out.rows.map(readOnly); loaded = out.ok; readProblem = out.ok ? '' : (out.problems.join('. ') || 'the sheet could not be read');
       if (out.ok) loadExtra();
       banner(out.ok ? (out.problems.length ? out.problems.join('. ') + '.' : '') : 'Could not show the estate: ' + out.problems.join('. ') + '.', out.ok);
       render();
@@ -277,7 +287,9 @@
     });
   }
 
-  function needsLook(r) { return E.rank(r, today()) <= 2 || E.emailProblems(r).length > 0; }
+  function monitorRow(r) { var t = E.normaliseTarget(r.url_or_domain); return t.ok && monitorOnly(t.domain.replace(/^www\./, '')); }
+  function mailToFix(r) { return monitorRow(r) ? [] : E.emailProblems(r); }
+  function needsLook(r) { return E.rank(r, today()) <= 2 || mailToFix(r).length > 0; }
   function inView(list) {
     if (view === 'look') return list.filter(needsLook);
     if (view === 'unchecked') return list.filter(function (r) { return E.statusOf(r) === 'not checked'; });
@@ -287,7 +299,7 @@
   // Each tile opens the list of what it counts (the owner, 2 Nov): #/<view>?show=down, kept with the filters already picked.
   var SHOW = { live: ['Live', function (r) { return E.statusOf(r) === 'live'; }], down: ['Down', function (r) { return E.statusOf(r) === 'down'; }],
     blocked: ['Blocked to scripts', function (r) { return E.statusOf(r) === 'blocked'; }], unchecked: ['Not checked', function (r) { var s = E.statusOf(r); return s === 'not checked' || s === 'parked'; }],
-    expiring: ['Expiring in 60 days', function (r) { return E.expiringSoon(r, today(), 60); }], email: ['Email checks failing', function (r) { return E.emailProblems(r).length > 0; }] };
+    expiring: ['Expiring in 60 days', function (r) { return E.expiringSoon(r, today(), 60); }], email: ['Email checks failing', function (r) { return mailToFix(r).length > 0; }] };
   // One property, opened from a Main row: #/look?key=<key> shows just that row.
   function keyOf() { var m = /[?&]key=([^&]+)/.exec(location.hash); return m ? decodeURIComponent(m[1]) : ''; }
   function showOf() { var m = /[?&]show=(\w+)/.exec(location.hash); return m && SHOW[m[1]] ? m[1] : ''; }
@@ -299,7 +311,7 @@
   function tiles(list) {
     var c = E.summarise(list, today());
     return '<div class="tiles">' + tile('Live', c.live, '', 'live') + tile('Down', c.down, 'down', 'down') + tile('Blocked to scripts', c.blocked, 'amber', 'blocked') +
-      tile('Not checked', c.notChecked + c.parked, '', 'unchecked') + tile('Expiring in 60 days', c.expiring, 'amber', 'expiring') + tile('Email checks failing', c.emailFailing, 'failed', 'email') + '</div>';
+      tile('Not checked', c.notChecked + c.parked, '', 'unchecked') + tile('Expiring in 60 days', c.expiring, 'amber', 'expiring') + tile('Email checks failing', list.filter(function (r) { return mailToFix(r).length; }).length, 'failed', 'email') + '</div>';
   }
   var SORTS = [['', 'Worst first'], ['expiry', 'Next expiry'], ['domain', 'Domain expiry'], ['cert', 'Certificate expiry']];
   function param(name) {
@@ -370,7 +382,7 @@
     var list = E.applyFilters(rows, filters);
     if (view === 'mail') {
       var cards = foundCards(list), ids = cards.length ? cards[0].checks.map(function (k) { return k.id; }) : [];
-      return [['domain', 'faults'].concat(ids)].concat(cards.map(function (c) { return [c.domain, (c.faults.length ? c.faults : c.unread ? [E.STATUS_WORD['not checked']] : []).concat(c.lost ? ['Forward ' + c.lost] : []).join('; ')].concat(c.checks.map(function (k) { return k.value; })); }));
+      return [['domain', 'faults'].concat(ids)].concat(cards.map(function (c) { return [c.domain, (c.faults.length ? (c.monitorOnly ? ['Monitor only'] : []).concat(c.faults) : c.unread ? [E.STATUS_WORD['not checked']] : []).concat(c.lost ? ['Forward ' + c.lost] : []).join('; ')].concat(c.checks.map(function (k) { return k.value; })); }));
     }
     if (view === 'access') {
       var by = {}, found = searched(list); found.forEach(function (r) { by[r.key] = r; });
@@ -429,7 +441,7 @@
   var M = window.EstateMail, ST = window.EstateStatus;
   function mailExtra(r) {
     var h = '';
-    if (r.mx) h += check('MX', M && M.mxLabel ? M.mxLabel(r.mx) : r.mx, /^none$/i.test(String(r.mx)));
+    if (r.mx) h += check('MX', M && M.mxLabel && !UNREAD.test(r.mx) ? M.mxLabel(r.mx) : r.mx, /^none$/i.test(String(r.mx)));
     if (M && M.forwardChain) {
       var f = M.forwardChain(r);
       if (f && !(f.unknown && targetKnown(E.normaliseTarget(r.url_or_domain).domain))) h += check('Forward', f.text, !!f.flag);
@@ -457,7 +469,7 @@
       check('Search Console', r.gsc_verified) + check('Merchant Center', r.merchant_center) + check('GA4', r.ga4) + check('Tag Manager', r.gtm) + check('Meta pixel', r.meta_pixel) +
       check('Feed', r.feed) + check('Keywords', r.keywords_tracked) + check('Access', r.access_note) + check('Flag', r.flag, true) +
       (mail.length ? '<span class="badge no"><b>Email</b>' + esc(mail.join(', ')) + '</span>' : '') +
-      '</div>' + (view !== 'client' && TR.isSite(r) ? trafficBlock(r) : '') + (r.checked_uk ? '<span class="m">Checked ' + esc(r.checked_uk) + '</span>' : '') + '</div>';
+      '</div>' + (view !== 'client' && TR.isSite(r) ? trafficBlock(r) : '') + (r.checked_uk ? '<span class="m">Checked ' + esc(ukTime(r.checked_uk)) + '</span>' : '') + '</div>';
   }
   // Traffic this month for one site: use against quota (number, % and bar), visits, period, source, last updated, and a
   // details fold. No stats: "Traffic stats not connected" and the the owner-only setup step. Free plans stay free: no upgrade words.
@@ -471,7 +483,7 @@
     }
     var cls = t.level === 'red' ? ' no' : t.level === 'amber' ? ' soon' : '', pct = t.pct === null ? null : Math.max(0, Math.min(100, t.pct));
     var bar = pct === null ? '' : '<span class="tbar" data-level="' + t.level + '" role="img" aria-label="' + pct + '% of the monthly quota used"><i style="width:' + pct + '%"></i></span>';
-    var meta = [t.period_word + (t.period && !t.current ? ' (not this month)' : ''), t.source, (t.stale ? 'stale: ' : 'updated ') + (t.updated || 'no date')];
+    var meta = [t.period_word + (t.period && !t.current ? ' (not this month)' : ''), t.source, (t.stale ? 'stale: ' : 'updated ') + (ukTime(t.updated) || 'no date')];
     return '<div class="traffic" data-traffic="' + esc(r.key) + '" data-level="' + t.level + '"' + (pct !== null ? ' data-pct="' + t.pct + '"' : '') + '><div class="tline">' +
       '<span class="badge' + cls + '" data-tr="use"><b>Use</b>' + esc(t.use_word) + '</span>' + bar +
       '<span class="badge" data-tr="visits"><b>Visits</b>' + esc(t.visits_word) + '</span></div>' +
@@ -482,7 +494,7 @@
       '<dt>Used</dt><dd>' + esc(t.used_gb === null ? 'not reported' : TR.gbWord(t.used_gb)) + '</dd>' +
       '<dt>Quota</dt><dd>' + esc(t.quota_gb === null ? 'not given' : TR.gbWord(t.quota_gb) + ' a month') + '</dd>' +
       '<dt>Used %</dt><dd>' + (pct === null ? 'no quota given' : t.pct + '%' + (t.level !== 'ok' ? ' · ' + esc(TR.LEVEL_WORD[t.level]) : '')) + '</dd>' +
-      '<dt>Last updated</dt><dd>' + esc(t.updated || 'no date') + (t.stale ? ' (stale: over ' + TR.STALE_DAYS + ' days)' : '') + '</dd>' +
+      '<dt>Last updated</dt><dd>' + esc(ukTime(t.updated) || 'no date') + (t.stale ? ' (stale: over ' + TR.STALE_DAYS + ' days)' : '') + '</dd>' +
       '<dt>Source</dt><dd>' + esc(t.source) + '</dd>' + (t.note ? '<dt>Note</dt><dd>' + esc(t.note) + '</dd>' : '') + '</dl>' +
       (t.visits === null || t.used_gb === null ? steps(t.setup) : '') + '</div></details></div>';
   }
@@ -573,7 +585,7 @@
       (clients.length ? clients.map(function (c) { return '<a class="btn" href="#/client?client=' + encodeURIComponent(c) + '">' + esc(c) + '</a>'; }).join('') : '<p class="empty">No clients yet.</p>') + '</div></div>';
     var res = V.resellerReport(list, today());
     h += '<p class="grp">Resellers<span class="sr"> · </span><span class="cnt">' + res.length + '</span></p><div class="card" data-card="resellers">' +
-      (res.length ? res.map(function (x) { return '<div class="prop"><div class="pline"><span class="addr">' + esc(x.url_or_domain || x.key) + '</span><span class="m">' + esc(x.reseller) + '</span></div><div class="badges">' + (x.fee_monthly ? '<span class="badge"><b>Monthly</b>' + esc(x.fee_monthly) + '</span>' : '') + (x.renewal ? '<span class="badge' + (x.days_to_go !== null && x.days_to_go <= 30 ? ' soon' : '') + '"><b>Renews</b>' + esc(x.renewal) + (x.days_to_go !== null ? ' (' + x.days_to_go + ' days)' : '') + '</span>' : '') + '</div></div>'; }).join('') : '<p class="empty">No resold properties noted.</p>') +
+      (res.length ? res.map(function (x) { return '<div class="prop"><div class="pline"><span class="addr">' + esc(x.url_or_domain || x.key) + '</span><span class="m">' + esc(x.reseller) + '</span></div><div class="badges">' + (x.fee_monthly ? '<span class="badge"><b>Monthly</b>' + esc(x.fee_monthly) + '</span>' : '') + (x.renewal ? '<span class="badge' + (x.days_to_go !== null && x.days_to_go <= 30 ? ' soon' : '') + '"><b>Renews</b>' + esc(ukDate(x.renewal)) + (x.days_to_go !== null ? ' (' + x.days_to_go + ' days)' : '') + '</span>' : '') + '</div></div>'; }).join('') : '<p class="empty">No resold properties noted.</p>') +
       '</div>';
     return h;
   }
@@ -593,7 +605,8 @@
   // or an unknown forward target; nameservers changed when a previous set is known (tag lost is scan to scan).
   // Shown here only. Each becomes a suggested RR_OPEN-WORK row in the progress slip, never written by code.
   function alertsCard(list) {
-    var al = AL.alerts(list, today());
+    var watched = {}; list.forEach(function (r) { if (monitorRow(r)) watched[r.key] = true; });
+    var al = AL.alerts(list, today()).filter(function (a) { return !(watched[a.key] && ['dmarc', 'spf', 'dkim', 'mx', 'forward', 'forward-loop'].indexOf(a.kind) !== -1); });
     if (!al.length) return '';   // one empty line per view (the owner, 2 Nov): no alerts, no Alerts card
     return '<p class="grp">Alerts<span class="sr"> · </span><span class="cnt">' + al.length + '</span></p><div class="card" data-card="alerts">' + al.map(function (a) {
       return '<div class="prop" data-alert="' + esc(a.kind) + '" data-level="' + esc(a.level) + '" data-akey="' + esc(a.key) + '"><div class="pline"><span class="dot" style="--c:var(--ljr-' + (a.level === 'red' ? 2 : 3) + ')" aria-hidden="true"></span><span class="addr">' + esc(a.text) + '</span></div></div>';
@@ -606,13 +619,13 @@
     var now = today(), out = [];
     rows.forEach(function (r) {
       var k = E.rank(r, now), label = r.url_or_domain || r.key;
-      if (k > 2 && !E.emailProblems(r).length) return;
+      if (k > 2 && !mailToFix(r).length) return;
       var d = E.expiresIn(r, now), addr = E.normaliseTarget(label), site = /^https?:\/\//.test(label) && addr.ok ? addr.url : '';
       var row = '#/look?key=' + encodeURIComponent(r.key);
       out.push({ kind: k === 0 || (k === 1 && d != null && d <= 7) ? 'late' : k === 1 && d === 0 ? 'today' : 'wait', sort: d,
-        why: k === 0 ? 'down' : k === 1 && d != null && d < 0 ? 'expired' : E.emailProblems(r).length ? 'failed' : '',   // broken: the black count
+        why: k === 0 ? 'down' : k === 1 && d != null && d < 0 ? 'expired' : mailToFix(r).length ? 'failed' : '',
         text: label.replace(/^https?:\/\//, '') + (k === 0 ? ': down' : k === 1 ? ': expires ' + (d < 0 ? (-d) + ' days ago' : d === 0 ? 'today' : 'in ' + d + ' days') : k === 2 ? ': blocked' : ': email checks'),
-        sub: k === 3 || (k < 3 && E.emailProblems(r).length) ? E.emailProblems(r).join(', ') : [r.company, r.brand].filter(Boolean).join(' · '),
+        sub: k === 3 || (k < 3 && mailToFix(r).length) ? mailToFix(r).join(', ') : [r.company, r.brand].filter(Boolean).join(' · '),
         href: row, act: k === 0 || k === 2 ? 'Check site' : k === 1 ? 'Renew' : 'Fix email', actHref: (k === 0 || k === 2) && site ? site : row, actExt: !!((k === 0 || k === 2) && site) });
     });
     return out;
@@ -629,14 +642,23 @@
   function lastScanned() {
     var newest = '';
     rows.forEach(function (r) { var c = String(r.checked_uk || '').trim(); if (/^\d{4}-\d{2}-\d{2}/.test(c) && c > newest) newest = c; });
-    return '<p class="scanned" data-last-scanned="' + esc(newest) + '">' + (newest ? 'Last scanned ' + esc(newest) + ' UK' : 'Not scanned yet') + '</p>';
+    return '<p class="scanned" data-last-scanned="' + esc(newest) + '">' + (newest ? 'Last scanned ' + esc(ukTime(newest)) + ' UK' : 'Not scanned yet') + '</p>';
   }
   var OW = window.EstateOwnership;
+  var owners = {}, ownersFor = null;
   function monitorOnly(domain) {
-    return rows.some(function (r) {
-      var t = E.normaliseTarget(r.url_or_domain);
-      return t.ok && t.domain.replace(/^www\./, '') === domain && OW && OW.ownerClass(r.owner_role) === 'monitor only';
-    });
+    if (!OW) return false;
+    if (ownersFor !== rows) {
+      ownersFor = rows; owners = {};
+      rows.forEach(function (r) {
+        var t = E.normaliseTarget(r.url_or_domain), c = OW.ownerClass(r.owner_role);
+        if (t.ok && c !== 'unknown') { var k = t.domain.replace(/^www\./, ''); (owners[k] = owners[k] || []).push(c); }
+      });
+    }
+    for (var d = domain; d.indexOf('.') !== -1; d = d.slice(d.indexOf('.') + 1)) {
+      if (owners[d]) return owners[d].indexOf('monitor only') !== -1;
+    }
+    return false;
   }
   function page() { return lastScanned() + pageBody(); }
   function pageBody() {
@@ -682,7 +704,7 @@
   var UNREAD = /^\s*not checked\s*$/i;
   function readOnly(row) {
     var out = Object.assign({}, row);
-    Object.keys(READ).forEach(function (id) { if (out[id] && !UNREAD.test(out[id]) && !READ[id].test(String(out[id]).trim())) out[id] = { word: '' }; });
+    Object.keys(READ).forEach(function (id) { if (out[id] && !UNREAD.test(out[id]) && !READ[id].test(String(out[id]).trim())) out[id] = 'not checked'; });
     return out;
   }
   function readCard(c) {
@@ -691,13 +713,16 @@
     c.checks.forEach(function (k) {
       var said = k.value.replace(/^present · /, '');
       if (UNREAD.test(said)) { k.level = 'unread'; k.value = said; }
+      else if (k.level === 'ok' && (/^(not found|missing)/i.test(said) || (k.id === 'mx' && said === 'none'))) k.level = 'absent';
     });
     c.unread = c.checks.some(function (k) { return k.level === 'unread' && ['dkim', 'dmarc', 'spf', 'mx'].indexOf(k.id) !== -1; });
+    var by = {}; c.checks.forEach(function (k) { by[k.id] = k; });
+    if (by.dkim.level === 'absent' && by.mx.level === 'ok' && !M.forwardChain({ mx: by.mx.value.replace(/^present · /, '') })) c.unread = true;
     c.lost = targetKnown(c.domain) ? '' : c.notes.filter(function (n) { return /^target unknown/.test(n); })[0] || '';
     if (c.lost) c.unread = true;
     return c;
   }
-  function mailCards(list) { return M && M.domainCards ? M.domainCards(list.map(readOnly), mailTabs['Mail map'].rows, mailTabs['Mail switch'].rows, today()).map(readCard) : []; }
+  function mailCards(list) { return M && M.domainCards ? M.domainCards(list, mailTabs['Mail map'].rows, mailTabs['Mail switch'].rows, today()).map(readCard) : []; }
   var READ = { dkim: /^(found|not found|missing)\b/i, dmarc: /^(none|quarantine|reject|weak|missing|two records)$/i, spf: /^(pass|broken|missing|fail|two records)$/i,
     mx: /^none( \(sends no mail\))?$|\.[a-z]{2,}$|^(google workspace|microsoft 365|zoho|fastmail|protonmail|mimecast|ionos|siteground|webwave|improvmx|forwardemail|namecheap private email|namecheap email forwarding|cloudflare email routing)$/i };
   function targetKnown(domain) {
@@ -707,19 +732,19 @@
   function mailPage(list) {
     var one = domOf(), cards = one ? mailCards(list) : foundCards(list), all = esc(hashFor('mail', filters)), pool = mailCards(rows).length;
     if (one) cards = cards.filter(function (c) { return c.domain === one; });
-    var bad = cards.filter(function (c) { return c.faults.length; }).length;
+    var bad = cards.filter(function (c) { return c.faults.length && !c.monitorOnly; }).length;
     var h = '<p class="needs">DNS &amp; Email</p><p class="hint">' + (one ? 'One domain. <a href="' + all + '">Show all</a>' : 'Read only. Every fix here is an owner-only DNS change, made by hand.') + '</p>' +
       tabLine('Mail map') + tabLine('Mail switch') + (one ? '' : findBar(cards.length, pool)) + filterRow({ none: !cards.length && !one, button: !!one });
     if (!cards.length && !one && narrowed()) return h + noMatch(pool);
     if (!cards.length) return h + '<div class="card" data-empty-one><p class="empty">' + (one ? 'Nothing here' : 'No mail domains yet.') + '</p></div>';
     h += '<p class="grp">Domains<span class="sr"> · </span><span class="cnt" data-mail-faulty="' + bad + '">' + cards.length + '</span></p>';
     return h + cards.map(function (c) {
-      var lv = { bad: ' no', soon: ' soon', ok: ' ok', unread: '' };
+      var lv = { bad: ' no', soon: ' soon', ok: ' ok', unread: '', absent: '' };
       return '<div class="card mailc" data-mail-domain="' + esc(c.domain) + '" data-faults="' + c.faults.length + '">' +
-        '<div class="pline"><span class="badge st' + (c.faults.length ? ' no' : c.unread ? '' : ' ok') + '">' + (c.faults.length ? c.faults.length + ' to fix' : c.unread ? E.STATUS_WORD['not checked'] : 'All clear') + '</span>' +
+        '<div class="pline"><span class="badge st' + (!c.faults.length ? (c.unread ? '' : ' ok') : c.monitorOnly ? '' : ' no') + '">' + (!c.faults.length ? (c.unread ? E.STATUS_WORD['not checked'] : 'All clear') : c.monitorOnly ? 'Monitor only' : c.faults.length + ' to fix') + '</span>' +
         (one ? '<span class="addr">' + esc(c.domain) + '</span>' : '<a class="addr" href="#/mail?d=' + encodeURIComponent(c.domain) + '">' + esc(c.domain) + '</a>') + '</div>' +
         '<div class="badges">' + c.checks.map(function (k) { return '<span class="badge' + lv[k.level] + '" data-check="' + k.id + '" data-level="' + k.level + '"><b>' + k.name + '</b>' + esc(k.value) + '</span>'; }).join('') + (c.lost ? '<span class="badge" data-forward-note><b>Forward</b>' + esc(c.lost) + '</span>' : '') + '</div>' +
-        '<p class="m" data-switch="' + esc(c.progress.cls) + '"' + (c.progress.step ? ' data-step="' + c.progress.step + '"' : '') + '>Move to Workspace: ' + esc(c.progress.text) + '</p>' +
+        (c.monitorOnly || !OW ? '' : '<p class="m" data-switch="' + esc(c.progress.cls) + '"' + (c.progress.step ? ' data-step="' + c.progress.step + '"' : '') + '>Move to Workspace: ' + esc(c.progress.text) + '</p>') +
         (c.faults.length ? '<ul class="mfaults">' + c.faults.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' : '') +
         (c.monitorOnly ? '<p class="m" data-monitor-only>Monitor only: separate owner. No changes suggested.</p>' : '') +
         (c.fix ? '<div class="mfix" data-fix><b>Owner-only DNS change</b>' + c.fix.split('\n').map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' : '') +
@@ -733,7 +758,7 @@
     var now = today(), b = $('n-look'), n = list.filter(needsLook).length;
     var why = list.some(function (r) { return E.statusOf(r) === 'down'; }) ? 'down'
       : list.some(function (r) { var d = E.expiresIn(r, now); return d != null && d < 0; }) ? 'expired'
-      : list.some(function (r) { return E.emailProblems(r).length > 0; }) ? 'failed'
+      : list.some(function (r) { return mailToFix(r).length > 0; }) ? 'failed'
       : list.some(function (r) { var d = E.expiresIn(r, now); return E.rank(r, now) === 1 && d != null && d <= 7; }) ? 'late' : '';
     var k = DashKit.count.kind(n, why);
     b.classList.toggle('need', k === 'late'); b.classList.toggle('broken', k === 'broken');
@@ -743,7 +768,7 @@
     document.querySelectorAll('nav.tabs a').forEach(function (a) { if (a.getAttribute('data-nav') === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     var list = E.applyFilters(rows, filters), look = list.filter(needsLook).length, unc = list.filter(function (r) { return E.statusOf(r) === 'not checked'; }).length;
     $('tabs').classList.toggle('hidden', view === 'client');
-    $('n-mail').textContent = (M && M.domainCards ? mailCards(list).filter(function (c) { return c.faults.length; }).length : 0) || '';
+    $('n-mail').textContent = (M && M.domainCards ? mailCards(list).filter(function (c) { return c.faults.length && !monitorOnly(c.domain); }).length : 0) || '';
     $('n-all').textContent = list.length || ''; $('n-shops').textContent = list.filter(function (r) { return r.kind === 'shop'; }).length || ''; $('n-look').textContent = look || ''; lookBadge(list); $('n-unchecked').textContent = unc || '';
     $('stamp').textContent = ES.live ? '' : 'TEST';
     var ready = typeof auth !== 'undefined' && auth.ready();

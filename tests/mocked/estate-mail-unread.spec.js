@@ -76,12 +76,12 @@ test('a domain that sends no mail can be All clear; no MX is still a fault', asy
   await expect(page.locator('[data-mail-faulty]')).toHaveAttribute('data-mail-faulty', '1');
 });
 
-test('watched-only domains: Not checked when unread, All clear when read, a fault still counts', async ({ page }) => {
+test('watched-only domains: Not checked when unread, All clear when read, Monitor only with a fault', async ({ page }) => {
   const w = { owner_role: 'monitor only', company: 'Other Co' };
   await open(page, [mail('wpart', { ...w, dkim: '' }), mail('wfull', w), mail('wfault', { ...w, spf: 'missing', dkim: '' })]);
   await notChecked(page, 'wpart');
   await expect(pill(page, 'wfull')).toHaveText('All clear');
-  await expect(pill(page, 'wfault')).toHaveText('1 to fix');
+  await expect(pill(page, 'wfault')).toHaveText('Monitor only');
 });
 
 test('a single domain page says the same, and a card not read is not counted as faulty', async ({ page }) => {
@@ -167,7 +167,7 @@ for (const id of ['dkim', 'dmarc', 'spf', 'mx']) {
       await notChecked(page, 'odd' + i);
       const c = card(page, 'odd' + i).locator(`[data-check="${id}"]`);
       await expect(c).toHaveAttribute('data-level', 'unread');
-      await expect(c).toHaveText(id.toUpperCase() + (/^not checked$/i.test(ODD[i]) ? ODD[i] : 'not yet read'));
+      await expect(c).toHaveText(id.toUpperCase() + (/^not checked$/i.test(ODD[i]) ? ODD[i] : 'not checked'));
     }
   });
 }
@@ -176,7 +176,7 @@ test('every answer the scan can write still counts as read', async ({ page }) =>
   const names = [...fs.readFileSync(path.join(__dirname, '..', '..', 'estate', 'mail.js'), 'utf8').matchAll(/\{ re: [^\n]*name: '([^']+)'(, forwarding: true)?/g)].filter((m) => !m[2]).map((m) => m[1]);
   expect(names.length).toBeGreaterThan(6);
   const rows = names.concat(['example.org', 'none (sends no mail)']).map((mx, i) => mail('mx' + i, { mx }))
-    .concat(['none', 'quarantine', 'reject'].map((dmarc, i) => mail('dmarc' + i, { dmarc })), ['found', 'found (s1, k1)'].map((dkim, i) => mail('dkim' + i, { dkim })), [mail('nokey', { mx: 'Microsoft 365', dkim: 'not found' })]);
+    .concat(['none', 'quarantine', 'reject'].map((dmarc, i) => mail('dmarc' + i, { dmarc })), ['found', 'found (s1, k1)'].map((dkim, i) => mail('dkim' + i, { dkim })));
   await open(page, rows);
   for (const r of rows) await expect(pill(page, r.url_or_domain.split('.')[0])).toHaveText('All clear');
 });
@@ -186,7 +186,7 @@ test('the starter list writes yes or no for SPF: grey and Not checked, never gre
   for (const n of ['yes', 'no', 'list', 'failed']) {
     await notChecked(page, n);
     await expect(card(page, n)).toHaveAttribute('data-faults', '0');
-    await expect(card(page, n).locator('[data-check="spf"]')).toHaveText('SPFnot yet read');
+    await expect(card(page, n).locator('[data-check="spf"]')).toHaveText('SPFnot checked');
     await expect(card(page, n).locator('[data-check="spf"]')).not.toHaveClass(/\b(ok|no|soon)\b/);
   }
   await expect(pill(page, 'fault')).toHaveText('1 to fix');
@@ -212,4 +212,53 @@ test('sends no mail with a real fault, or a plain no MX: to fix', async ({ page 
   const cases = [{ spf: 'missing' }, { spf: 'broken' }, { dmarc: 'missing' }, { dmarc: 'weak' }, { spf: 'two records', dkim: '' }, { mx: 'none' }];
   await open(page, cases.map((c, i) => mail('q' + i, { ...QUIET, ...c })));
   for (let i = 0; i < cases.length; i++) await expect(pill(page, 'q' + i)).toHaveText('1 to fix');
+});
+
+test('something not found that is not a fault is grey, never green', async ({ page }) => {
+  await open(page, [mail('nokey', { mx: 'Microsoft 365', dkim: 'not found' }), mail('quiet', { mx: 'none (sends no mail)', dkim: 'not found' }), mail('watch', { dmarc: 'none' }), mail('bad', { spf: 'missing', dmarc: 'missing', dkim: 'not found', mx: 'none' })]);
+  const level = async (n, id, want, look) => {
+    const c = card(page, n).locator(`[data-check="${id}"]`);
+    await expect(c).toHaveAttribute('data-level', want);
+    await expect(c).toHaveClass(look ? new RegExp('\\b' + look + '\\b') : /^badge$/);
+  };
+  await level('nokey', 'dkim', 'absent', '');
+  await level('nokey', 'spf', 'ok', 'ok');
+  await level('nokey', 'mx', 'ok', 'ok');
+  await level('quiet', 'dkim', 'absent', '');
+  await level('quiet', 'mx', 'absent', '');
+  await level('watch', 'dmarc', 'ok', 'ok');
+  for (const n of ['quiet', 'watch']) await expect(pill(page, n)).toHaveText('All clear');
+  await notChecked(page, 'nokey');
+  for (const id of ['spf', 'dmarc', 'mx']) await level('bad', id, 'bad', 'no');
+  await level('bad', 'dkim', 'absent', '');
+  await expect(card(page, 'nokey').locator('[data-check="dkim"]')).toHaveText('DKIMnot found');
+});
+
+test('an unknown word is not a fault on any page', async ({ page }) => {
+  await open(page, [mail('odd', { spf: 'lookup failed', mx: 'lookup failed', dmarc: 'missing answer' }), mail('bad', { spf: 'missing' })], HEADER, 'all');
+  for (const h of ['all', 'home', 'look', 'mail']) {
+    await page.goto('estate/#/' + h);
+    await expect(page.locator('#view')).not.toContainText(/lookup failed|missing answer|present · not checked/);
+    await expect(page.locator('#n-mail')).toHaveText('1');
+  }
+  await page.goto('estate/#/all');
+  const odd = page.locator('.prop').filter({ hasText: 'odd.example.net' });
+  await expect(odd).toContainText('SPFnot checked');
+  await expect(odd).not.toContainText(/SPF missing|DMARC missing/);
+  await page.goto('estate/#/look');
+  await expect(page.locator('#view')).toContainText('bad.example.net');
+  await expect(page.locator('#view')).not.toContainText('odd.example.net');
+});
+
+test('DKIM not found: Not checked with another mail provider, a fault with Google, no matter when no mail is sent', async ({ page }) => {
+  const other = ['Microsoft 365', 'Zoho', 'example.org'];
+  await open(page, other.map((mx, i) => mail('o' + i, { mx, dkim: 'not found' })).concat([mail('google', { mx: 'Google Workspace', dkim: 'not found' }), mail('quiet', QUIET), mail('fault', { mx: 'Zoho', dkim: 'not found', spf: 'missing' })]));
+  for (let i = 0; i < other.length; i++) {
+    await notChecked(page, 'o' + i);
+    await expect(card(page, 'o' + i).locator('[data-check="dkim"]')).toHaveText('DKIMnot found');
+    await expect(card(page, 'o' + i)).toHaveAttribute('data-faults', '0');
+  }
+  await expect(pill(page, 'google')).toHaveText('1 to fix');
+  await expect(pill(page, 'quiet')).toHaveText('All clear');
+  await expect(pill(page, 'fault')).toHaveText('1 to fix');
 });
