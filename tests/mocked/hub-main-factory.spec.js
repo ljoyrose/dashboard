@@ -2,6 +2,7 @@
 // action), then Questions · Gates · Live (the Dashboard's Apps tile numbers, worked out the same way), each a link to its filtered
 // list; "–" when the state cannot be read; ONE "Nothing needs you" when nothing waits. Pretend Google and Drive; the data is
 // tests/fixtures/factory/state.js (invented).
+const { londonDay } = require('../support/london-day');
 const { test, expect } = require('../support/test');
 const OWNER = require('../support/owner');
 const { build } = require('../fixtures/factory/state');
@@ -28,8 +29,7 @@ async function open(page, guard, { change, fail, width = 1280, scheme = 'light' 
 function lively(st) {
   const now = Date.now();
   st.lists.apps.push(Object.assign({}, st.lists.apps[1], { id: 'app000008', name: 'Sample Live App', status: '8 operate', tags: [], updated: now - 36e5 }));
-  const d = new Date(); d.setHours(17, 0, 0, 0);
-  st.lists.work[1].due = d.getTime();
+  st.lists.work[1].due = Date.parse(londonDay(0) + 'T16:00:00Z');
 }
 
 test.describe('Apps Main', () => {
