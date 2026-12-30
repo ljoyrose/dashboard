@@ -177,7 +177,7 @@
     + '#rpPanel label{display:flex;align-items:center;gap:6px;min-height:40px}#rpPanel select{min-height:40px}#rpPanel .row{display:flex;gap:8px;flex-wrap:wrap}'
     + '#report{display:none}#report.rp-measure{display:block;position:absolute;left:-10000px;top:0;width:281mm}'
     + '#report{color:var(--ink);font:9px/1.25 system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-    + '#report .rp-page{width:281mm;box-sizing:border-box;overflow:hidden}'
+    + '#report .rp-page{width:281mm;box-sizing:border-box}'
     + '#report .rp-head{display:flex;justify-content:space-between;font-size:13px;border-bottom:1px solid var(--ink);margin-bottom:4px}'
     + '#report .rp-foot{display:flex;justify-content:space-between;margin-top:6px;font-size:8px}#report .rp-tot{margin:4px 0}'
     + '#report .rp-t{width:100%;border-collapse:collapse;table-layout:fixed}'
@@ -191,7 +191,7 @@
     + '#report .rp-g .rh{height:calc(var(--c) * 0.6);color:var(--muted);font-size:calc(var(--c) * 0.4)}#report .rd.none,#report .rd.empty{color:var(--muted)}#report .rd.done{background:var(--ljr-5);color:var(--paper)}#report .rd.out{background:var(--ljr-3);font-weight:700}#report .rd.miss{outline:1.5px solid var(--ljr-3);outline-offset:-1.5px;font-weight:700}'
     + '#report .rk{display:inline-block;width:10px;text-align:center;font-style:normal}#report .rk.done{background:var(--ljr-5);color:var(--paper)}#report .rk.out{background:var(--ljr-3)}#report .rk.miss{outline:1.5px solid var(--ljr-3)}'
     + '@media print{@page{size:A4 landscape;margin:8mm}html,body.rp-printing{background:none!important}body.rp-printing>*:not(#report){display:none!important}body.rp-printing #report{display:block}'
-    + '#report .rp-page{height:194mm;page-break-after:always;break-after:page;break-inside:avoid}#report .rp-page:last-child{page-break-after:auto;break-after:auto}}';
+    + '#report .rp-page{display:flow-root;min-height:194mm;page-break-after:always;break-after:page;break-inside:avoid}#report .rp-page:last-child{page-break-after:auto;break-after:auto}}';
   function panel() {
     var p = document.getElementById('rpPanel');
     if (p) return p;
@@ -241,10 +241,37 @@
     window.addEventListener('afterprint', function () { document.body.classList.remove('rp-printing'); });
     return p;
   }
+  var MIN_ZOOM = 0.85;
+  function spill(pg, limit) {
+    for (var guard = 0; guard < 200 && pg.scrollHeight > limit; guard++) {
+      var list = pg.querySelector('.rp-out ul');
+      if (!list || list.children.length < 2) return;
+      var next = document.createElement('section');
+      next.className = 'rp-page';
+      next.setAttribute('data-rp', pg.getAttribute('data-rp') || '');
+      next.setAttribute('data-rp-cont', '1');
+      var hd = pg.querySelector('.rp-head'), title = pg.querySelector('.rp-out > b'), ft = pg.querySelector('.rp-foot');
+      if (hd) next.appendChild(hd.cloneNode(true));
+      var box = document.createElement('div');
+      box.className = 'rp-out';
+      if (title) { var t = title.cloneNode(true); t.textContent += ' (continued)'; box.appendChild(t); }
+      var ul = document.createElement('ul');
+      box.appendChild(ul);
+      next.appendChild(box);
+      if (ft) next.appendChild(ft.cloneNode(true));
+      pg.parentNode.insertBefore(next, pg.nextSibling);
+      var each = list.lastElementChild.getBoundingClientRect().height || 1;
+      var move = Math.max(1, Math.min(list.children.length - 1, Math.ceil((pg.scrollHeight - limit) / each)));
+      while (move-- > 0) ul.insertBefore(list.lastElementChild, ul.firstChild);
+      while (pg.scrollHeight > limit && list.children.length > 1) ul.insertBefore(list.lastElementChild, ul.firstChild);
+      pg = next;
+    }
+  }
   /* Any page still taller than the sheet is shrunk to fit it (long "outside the limit" lists, very many rooms). */
   function fit(rep) {
     rep.classList.add('rp-measure');
     var max = PAGE_H * 96 / 25.4;
+    Array.prototype.slice.call(rep.querySelectorAll('.rp-page')).forEach(function (pg) { spill(pg, max / MIN_ZOOM); });
     rep.querySelectorAll('.rp-page').forEach(function (pg) {
       pg.style.zoom = '';
       var h = pg.scrollHeight;

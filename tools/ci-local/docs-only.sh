@@ -14,7 +14,9 @@ set -u
 event="${1:-${GITHUB_EVENT_NAME:-push}}"
 ref="${2:-${GITHUB_REF:-}}"
 browser=true
-if [ "${REPO_PRIVATE:-false}" = true ] && { [ "$event" = push ] || [ "$event" = pull_request ] || [ "$event" = merge_group ]; }; then
+if [ -n "${ALWAYS_BROWSER:-}" ]; then
+  browser=true
+elif [ "${REPO_PRIVATE:-false}" = true ] && { [ "$event" = push ] || [ "$event" = pull_request ] || [ "$event" = merge_group ]; }; then
   browser=false
 elif [ "$event" = schedule ] && [ "${NIGHTLY_SKIP_IDLE:-false}" = true ]; then
   last=$(git log -1 --format=%ct HEAD 2>/dev/null || echo 0)
