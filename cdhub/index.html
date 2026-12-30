@@ -6211,9 +6211,6 @@ function roundTakeN(aid,date){ if(date!==todayISO()) return 0; var x=ROUND[round
 function roundJobsLeft(date){ if(date!==todayISO()||typeof BLDJobCal==='undefined'||!BLDJobCal.roomLeft||!LAZY.jobcal.ready()) return {}; return BLDJobCal.roomLeft(compJobsV()); }
 function roundRoomN(dogs,todo){ var b=[]; if(dogs) b.push(dogs+' '+dogWord(dogs)); if(todo) b.push(todo+' to do'); return b.join(' \u00b7 '); }
 function dogWord(n){ return n===1?spW('common_name','animal').toLowerCase():spMany().toLowerCase(); }
-/* Why a dog is on the "not yet placed" card (OV11 14 Nov, Joy in 4.3): its latest occupancy row points at a place
-   the round leaves out on this day. The reason comes from the need rows in force (room.no_dogs, room.no_overnight,
-   room.in_use), never from room names. Tapping the name opens the same capacity-checked "place in" list as a move. */
 function unplacedWhy(d,date){
  var row=window.BLDOccupancy&&BLDOccupancy.rowOn?BLDOccupancy.rowOn(T['BLD-occupancy.csv']||[],d.id,date):null;
  var aid=row?row.area_id:'', a=aid?(CD.allAreas||CD.areas||[]).filter(function(x){ return x.id===aid; })[0]:null;
