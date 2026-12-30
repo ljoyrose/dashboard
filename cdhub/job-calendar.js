@@ -496,9 +496,6 @@
     return f;
   }
 
-  /** "All done today": every daily job in force (dailyKeys) not yet done today, as save items for ONE list save (jobItems): a whole-site job is one add_site (as its Done today button sends);
-      a per-dog job is one plain add per dog not yet done today; a room job one per room in use; a litter job one per litter. A job that asks for a note, an item or an amount is left
-      out (it keeps its own Done today) and named in skipped. Returns {jobs:[keys], items:[{key, action, fields}], skipped:[labels]}. */
   function needsInput(t, v) {
     var yes = function (x) { return /^(true|yes|1)$/i.test(String(x == null ? '' : x).trim()); };
     if (yes(t.note_required) || yes(t.asks_item) || yes(t.asks_amount) || /^required$/i.test(String(t.evidence == null ? '' : t.evidence).trim())) return true;   // a photo needed: its own Done
