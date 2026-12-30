@@ -118,7 +118,11 @@ var OUTSIDE_MAY_SEE_ = {
 function outsideMaySee_(list, col) {
   return Object.prototype.hasOwnProperty.call(OUTSIDE_MAY_SEE_, list) && OUTSIDE_MAY_SEE_[list].indexOf(col) >= 0;
 }
-function outsideNever_(col) { return 'This is never shared outside the business: ' + String(col).replace(/_/g, ' ') + '. Untick it.'; }
+function outsideNever_(col) {
+  var c = String(col), what = /(^|_)(by|vet|attributed_to|vet_name|practice)$/.test(c) || c === 'vet_name' ? 'people\u2019s names' : /reason$/.test(c) ? 'reason' : /notes?$/.test(c) ? 'notes'
+    : /^source|_source$|^raw_name$|as_imported$|as_stated$/.test(c) ? 'where it came from' : /(_url|^photo|document_id)$/.test(c) ? 'files' : '';
+  return 'This is never shared outside the business' + (what ? ': ' + what : '') + '. Untick it.';
+}
 
 /** A list a link may show? Never a score list, whatever anyone ticks. */
 function inspectListOk_(key) {

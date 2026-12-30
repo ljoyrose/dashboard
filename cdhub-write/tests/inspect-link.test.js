@@ -463,9 +463,11 @@ test('people, reasons, sources, notes and any column nobody has allowed are not 
     assert.ok(Array.from(lists[t]).includes(OPEN[t]), t);
     PRIVATE[t].forEach((c) => {
       const r = make(env, { fields: { subject: ['name'], [t]: [c] } });
-      assert.equal(r.code, 'INVALID', t + '.' + c); assert.match(r.fields.fields, new RegExp('never shared outside the business: ' + c.replace(/_/g, ' ')));
+      assert.equal(r.code, 'INVALID', t + '.' + c); assert.match(r.fields.fields, /^This is never shared outside the business(: (people\u2019s names|reason|notes|where it came from|files))?\. Untick it\.$/);
     });
   });
+  const say = env.ctx.outsideNever_;
+  assert.deepEqual(['attributed_to', 'taken_by', 'vet_name', 'end_reason', 'mitigation_note', 'source_text', 'document_id', 'made_up_later'].map((c) => say(c).slice(41)), [': people\u2019s names. Untick it.', ': people\u2019s names. Untick it.', ': people\u2019s names. Untick it.', ': reason. Untick it.', ': notes. Untick it.', ': where it came from. Untick it.', ': files. Untick it.', '. Untick it.']);
   assert.equal(env.file('BLD-inspect_link.csv')[0].content.trim().split(/\r?\n/).length, 1);
 });
 
