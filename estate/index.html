@@ -538,6 +538,10 @@
   function mailPage(list) {
     var cards = mailCards(list), one = domOf(), all = esc(E.filterHash('mail', filters));
     if (one) cards = cards.filter(function (c) { return c.domain === one; });
+    cards.forEach(function (c) {
+      c.checks.forEach(function (k) { if (/\bnot (checked|yet read)$/i.test(k.value)) { k.level = 'unread'; k.value = k.value.replace(/^present · /, ''); } });
+      c.unread = c.checks.some(function (k) { return k.level === 'unread' && ['dkim', 'dmarc', 'spf', 'mx'].indexOf(k.id) !== -1; });
+    });
     var bad = cards.filter(function (c) { return c.faults.length; }).length;
     var h = '<p class="needs">DNS &amp; Email</p><p class="hint">' + (one ? 'One domain. <a href="' + all + '">Show all</a>' : 'Read only. Every fix here is an owner-only DNS change, made by hand.') + '</p>' +
       tabLine('Mail map') + tabLine('Mail switch') + filterRow();
@@ -546,7 +550,7 @@
     return h + cards.map(function (c) {
       var lv = { bad: ' no', soon: ' soon', ok: ' ok', unread: '' };
       return '<div class="card mailc" data-mail-domain="' + esc(c.domain) + '" data-faults="' + c.faults.length + '">' +
-        '<div class="pline"><span class="badge st' + (c.faults.length ? ' no' : ' ok') + '">' + (c.faults.length ? c.faults.length + ' to fix' : 'All clear') + '</span>' +
+        '<div class="pline"><span class="badge st' + (c.faults.length ? ' no' : c.unread ? '' : ' ok') + '">' + (c.faults.length ? c.faults.length + ' to fix' : c.unread ? E.STATUS_WORD['not checked'] : 'All clear') + '</span>' +
         (one ? '<span class="addr">' + esc(c.domain) + '</span>' : '<a class="addr" href="#/mail?d=' + encodeURIComponent(c.domain) + '">' + esc(c.domain) + '</a>') + '</div>' +
         '<div class="badges">' + c.checks.map(function (k) { return '<span class="badge' + lv[k.level] + '" data-check="' + k.id + '" data-level="' + k.level + '"><b>' + k.name + '</b>' + esc(k.value) + '</span>'; }).join('') + '</div>' +
         '<p class="m" data-switch="' + esc(c.progress.cls) + '"' + (c.progress.step ? ' data-step="' + c.progress.step + '"' : '') + '>Move to Workspace: ' + esc(c.progress.text) + '</p>' +

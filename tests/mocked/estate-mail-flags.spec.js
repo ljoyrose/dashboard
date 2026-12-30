@@ -51,6 +51,7 @@ test('DNS and mail flags show on the property and in Needs a look', async ({ pag
   await expect(chip(page.locator('.prop[data-key="fwd.example"]'), 'Forward')).toContainText('2 hops');
   await expect(chip(page.locator('.prop[data-key="fwd.example"]'), 'Forward')).toHaveClass(/no/);
   await expect(chip(page.locator('.prop[data-key="unk.example"]'), 'Forward')).toContainText('target unknown, needs registrar export');
+  await expect(chip(page.locator('.prop[data-key="unk.example"]'), 'Forward')).not.toHaveClass(/\bno\b/);
   await expect(chip(red, 'Registrar')).toContainText('Example Registrar');
   await expect(chip(red, 'Nameservers')).toContainText('ns1.example.net');
   await expect(chip(red, 'Nameservers')).toHaveClass(/no/);
@@ -64,7 +65,7 @@ test('DNS and mail flags show on the property and in Needs a look', async ({ pag
   await expect(card.locator('[data-akey="amber.example"][data-alert="dkim"]')).toContainText('DKIM missing');
   await expect(card.locator('[data-akey="nomx.example"][data-alert="mx"]')).toContainText('no MX');
   await expect(card.locator('[data-akey="fwd.example"][data-alert="forward"]')).toContainText('2 hops');
-  await expect(card.locator('[data-akey="unk.example"][data-alert="forward"]')).toContainText('target unknown, needs registrar export');
+  await expect(card.locator('[data-akey="unk.example"]')).toHaveCount(0);
   await expect(card.locator('[data-akey="red.example"][data-alert="ns"]')).toContainText('nameservers changed from ns1.other.test');
   await expect(card.locator('[data-akey="okmx.example"]')).toHaveCount(0);
   expect(methods.every((m) => m === 'GET')).toBe(true);
