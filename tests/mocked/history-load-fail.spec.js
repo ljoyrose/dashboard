@@ -1,4 +1,3 @@
-// Temperatures page: a list that does not load is never drawn as an empty month. Pretend Drive only; invented rows.
 const { test, expect } = require('../support/test');
 
 const LOADED = { timeout: 20000 };
