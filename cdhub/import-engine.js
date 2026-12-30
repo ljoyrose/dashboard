@@ -38,6 +38,7 @@
   };
   var APPROVE_FIRST = { person: 'people', household: 'households' };
   function classOf(key) { for (var c in CLASS) if (CLASS[c].indexOf(key) >= 0) return c; return 'NEVER'; }
+  var DAY_COL = { check_log: 'happened_at', area_reading: 'period_start', readings: 'taken_at', occupancy: 'moved_in', occupancy_out: 'moved_in' };
   var DATES = 'dates as 17/11/2026 or 2026-11-17';
   var WORD = { bool: 'yes or no', count: 'a whole number 0-999', number: 'a number, e.g. 21.4', temp: 'degrees C, e.g. 21.4', idlist: 'ids split by |' };
   var MAX_ROWS = 5000, MAX_TEXT = 500, TEMP_MIN = -30, TEMP_MAX = 60;   // the script's LIMITS (Config.gs)
@@ -109,7 +110,7 @@
     var t = spec && spec.tables && spec.tables[key]; if (!t || classOf(key) === 'NEVER') return null;
     var need = [], allowed = [], fixed = (o && o.fixed) || {};
     fields(t, o).forEach(function (f) {
-      if (f.def.required) need.push(f.nameCol ? f.nameCol + ' or ' + f.name : f.name);
+      if (f.def.required || f.name === DAY_COL[key]) need.push(f.nameCol ? f.nameCol + ' or ' + f.name : f.name);
       if (f.def.type === 'enum') allowed.push(f.name + ': ' + f.def.values.join(' / '));
       else if (WORD[f.def.type]) allowed.push(f.name + ': ' + WORD[f.def.type]);
     });
@@ -257,6 +258,7 @@
       if (fs.some(function (f) { return f.def.type === 'datetime' && x.fields[f.name] && x.fields[f.name].slice(0, 10) < weekAgo; })) x.fields.confirm_unusual = 'yes';
       var dk = dupOf(t, x.fields, dc);
       if (have[dk]) { x.state = 'have'; x.why = 'already on file'; return; }
+      if (DAY_COL[key] && !x.fields[DAY_COL[key]]) { x.why = 'needed: Date'; return; }
       if (seen[dk] && !whole(t)) { x.why = 'repeated in this file (row ' + seen[dk] + ')'; return; }
       if (seen[dk]) { x.same = seen[dk]; out.same = (out.same || 0) + 1; }   // two doses on one day can be real: flagged, not blocked
       else seen[dk] = x.line;
