@@ -181,7 +181,7 @@ test('switch progress: step N of 10, step 9 only from live checks, classes', () 
   assert.equal(M.switchProgress(eight, false).step, 9, 'a hand tick on step 9 is ignored when checks fail');
   assert.match(M.switchProgress(eight, null).text, /step 9 of 10.*not yet read/);
   assert.equal(M.switchProgress(eight, true).text, 'all steps done');
-  assert.equal(M.switchProgress(row('', 'done'), true).text, 'class: not set');
+  assert.equal(M.switchProgress(row('', 'done'), true).text, 'class: Lisa to say');
   assert.equal(M.switchProgress(row('keep own mail'), true).text, 'keeps its own mail: checks only');
   assert.equal(M.switchProgress(undefined, true).text, 'not on the Mail switch tab');
   assert.equal(M.switchProgress(row('brand alias', 'n/a', 'DONE'), null).step, 3);

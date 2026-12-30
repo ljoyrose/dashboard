@@ -380,7 +380,7 @@
   function switchProgress(switchRow, checksGreen) {
     if (!switchRow) return { cls: 'unknown', text: 'not on the Mail switch tab', step: null, of: 10 };
     var cls = classWord(switchRow['class']);
-    if (cls === 'unknown') return { cls: cls, text: 'class: not set', step: null, of: 10 };
+    if (cls === 'unknown') return { cls: cls, text: 'class: Lisa to say', step: null, of: 10 };
     if (cls === 'keep') return { cls: cls, text: 'keeps its own mail: checks only', step: null, of: 10 };
     if (cls === 'primary') return { cls: cls, text: 'primary Workspace domain', step: null, of: 10 };
     var steps = MAIL_SWITCH_STEPS.map(function (name, i) {
