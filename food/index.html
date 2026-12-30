@@ -264,10 +264,10 @@ a.tile:hover {background:var(--hov)} }
       data.statements = table(vr[5]).sort(function (a, b) { return String(b.statement_date).localeCompare(String(a.statement_date)); });
       data.codes = table(vr[7]).filter(function (c) { return String(c.active).toUpperCase() !== 'N'; });
       data.dds = table(vr[6]).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
-      loaded = true; failed = ''; $('banner').className = 'banner hidden'; render();
-    }).catch(function (e) { failed = e.message; banner('Could not load: ' + e.message); render(); });
+      loaded = true; failed = ''; $('banner').className = 'banner hidden'; redraw('read');
+    }).catch(function (e) { failed = e.message; banner('Could not load: ' + e.message); redraw('read'); });
     // Brands view: GA price lists the engine saved (PriceLists tab). Read on its own so a missing tab never stops the page.
-    api(base() + '/' + encodeURIComponent('PriceLists!A1:F')).then(function (j) { data.pricelists = table(j.values || []); if (view === 'brands') render(); }).catch(function () { data.pricelists = []; });
+    api(base() + '/' + encodeURIComponent('PriceLists!A1:F')).then(function (j) { data.pricelists = table(j.values || []); if (view === 'brands') redraw('read'); }).catch(function () { data.pricelists = []; });
     if (!me) api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (j) { me = (j.user && j.user.emailAddress) || ''; }).catch(function () {});
   }
   // Write the 4 answer cells (G:J) of the card with this key: answer, note, time, who. Column H is the note
@@ -281,8 +281,8 @@ a.tile:hover {background:var(--hov)} }
       var old = [cur[6] || '', cur[7] || '', cur[8] || '', cur[9] || ''];
       return put([value, noteText, at, who]).then(function () { return api(url('Cards!A' + r._row)); })
         .then(function (k) { if (((k.values || [[]])[0] || [])[0] !== r.key) return put(old).then(function () { throw new Error('the list changed: refresh and tap again'); }); })
-        .then(function () { r.answer = value; r.note = noteText; r.answered_at = at; r.answered_by = who; delete noteDraft[r.key]; render(); });
-    }).catch(function (e) { banner('Not saved: ' + e.message); render(); });   // J34-F60: redraw so the button can be tapped again
+        .then(function () { r.answer = value; r.note = noteText; r.answered_at = at; r.answered_by = who; delete noteDraft[r.key]; redraw('saved', r.key); });
+    }).catch(function (e) { banner('Not saved: ' + e.message); redraw('saved'); });
   }
   // A note and no answer: append one row on Comments (at, key, title, text, by). Never writes the header row.
   function saveComment(r, text) {
@@ -292,8 +292,8 @@ a.tile:hover {background:var(--hov)} }
     return api(base() + '/' + encodeURIComponent('Comments!A:E') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ values: [[new Date().toISOString(), r.key, r.title || '', note, me]] })
-    }).then(function () { delete noteDraft[r.key]; banner('Note saved.', true); render(); })
-      .catch(function (e) { banner('Not saved: ' + e.message); render(); });
+    }).then(function () { delete noteDraft[r.key]; banner('Note saved.', true); redraw('saved', r.key); })
+      .catch(function (e) { banner('Not saved: ' + e.message); redraw('saved'); });
   }
 
   /* ---------- views ---------- */
@@ -715,6 +715,8 @@ a.tile:hover {background:var(--hov)} }
     }
     return h;
   }
+  var plain = { paint: function (html) { $('view').innerHTML = html; }, redraw: function () { render(); }, quiet: function () { return false; } };
+  var screen = DashKit.steady ? DashKit.steady($('view'), function () { render(); }) : plain, redraw = screen.redraw, paint = screen.paint;
   function render() {
     DashKit.signButton($('signin'), !!token);
     $('tabs').classList.toggle('hidden', !token); $('refresh').classList.toggle('hidden', !token);
@@ -725,10 +727,10 @@ a.tile:hover {background:var(--hov)} }
     $('stamp').textContent = F && F.live ? '' : 'TEST';
     var ready = typeof auth !== 'undefined' && auth.ready();
     $('signin').disabled = !token && !ready;
-    if (!token) { $('view').innerHTML = '<div class="card"><h2>Sign in to see the GA Hub</h2><button class="btn main big" type="button" data-action="signin"' + (ready ? '' : ' disabled') + '>Sign in</button></div>'; return; }
-    if (!loaded && !failed) { $('view').innerHTML = '<div class="card"><p class="what">Reading the GA workbook…</p></div>'; return; }
-    $('view').innerHTML = view === 'orders' ? pageOrders() : view === 'invoices' ? pageInvoices() : view === 'products' ? pageProducts() : view === 'ga' ? pageGa() : view === 'do' ? pageDo() : view === 'review' ? pageReview() : view === 'brands' ? pageBrands() : pageHome();
-    var f = focusKey && view === 'do' && document.querySelector('#view .card.focus'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'start' });
+    if (!token) { paint('<div class="card"><h2>Sign in to see the GA Hub</h2><button class="btn main big" type="button" data-action="signin"' + (ready ? '' : ' disabled') + '>Sign in</button></div>'); return; }
+    if (!loaded && !failed) { paint('<div class="card"><p class="what">Reading the GA workbook…</p></div>'); return; }
+    paint(view === 'orders' ? pageOrders() : view === 'invoices' ? pageInvoices() : view === 'products' ? pageProducts() : view === 'ga' ? pageGa() : view === 'do' ? pageDo() : view === 'review' ? pageReview() : view === 'brands' ? pageBrands() : pageHome());
+    var f = !screen.quiet() && focusKey && view === 'do' && document.querySelector('#view .card.focus'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'start' });
   }
 
   /* ---------- taps ---------- */
