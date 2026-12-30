@@ -1043,7 +1043,7 @@ function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ ret
 function socSoon(){ var z=LAZY.soc; if(z.ask||z.ready()||!currentLitters().length) return; z.ask=1;
  var run=function(){ setTimeout(function(){ BLDLazy.load(z.src).then(function(){ CD._needs=null; if(LOAD.state!=='ok') return;
   navPatch();
-  var main=function(){ if(SHOWN!=='map') return; if(typing()) addEventListener('focusout',function(){ setTimeout(main,0); },{once:true}); else go('map',false); }; main(); },function(){ z.ask=0; });   /* only Main is drawn again: another page keeps what is open on it */ },2000); };   /* 2 s after the page's own load: not part of first open */
+  var main=function(){ if(SHOWN!=='map') return; if(holding()) holdDue(); else go('map',false); }; main(); },function(){ z.ask=0; });   /* only Main is drawn again: another page keeps what is open on it */ },2000); };   /* 2 s after the page's own load: not part of first open */
  if(document.readyState==='complete') run(); else addEventListener('load',run,{once:true}); }
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
@@ -1580,8 +1580,40 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-function inHand(){ return !!document.querySelector('#main [data-round-read],#main .tcorr-form'); }
-function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()||inHand()){ navPatch(); pill(); dietPaint(); return; }
+var HOLD={was:new WeakMap(),els:new Set(),at:-1e9,busy:0,due:false,timer:0}, HOLD_MAX=30*60000, HOLD_QUIET=4000, HOLD_TAP=1000, HOLD_FIND='[type=search],#fs,#fn,#fa,#fst,#fc,#ft,[data-find-sort],[data-med-p]';
+function holdVal(c){ return c.type==='checkbox'||c.type==='radio'?c.checked:c.type==='file'?c.files.length:c.value; }
+function holdBox(e){ var c=e.target; return c&&c.matches&&c.matches('#main input,#main textarea,#main select')&&!c.matches(HOLD_FIND)?c:null; }
+document.addEventListener('focusin',function(e){ var c=holdBox(e); if(c&&!HOLD.was.has(c)) HOLD.was.set(c,holdVal(c)); },true);
+['input','change'].forEach(function(k){ document.addEventListener(k,function(e){ var c=holdBox(e); if(!c) return;
+  if(!HOLD.was.has(c)) HOLD.was.set(c,c.type==='checkbox'||c.type==='radio'?!c.checked:c.type==='file'?0:c.tagName==='SELECT'?null:c.defaultValue); HOLD.els.add(c); },true); });
+['pointerdown','click','keydown','input'].forEach(function(k){ document.addEventListener(k,function(e){ if(e.target&&e.target.closest&&e.target.closest('#main')) HOLD.at=performance.now(); },true); });
+function holdSaved(c){ var f=c.closest('form.med-form'), b=f&&f.querySelector('button[type=submit]'); return !!(b&&b.disabled&&!f.hasAttribute('data-med-rid')); }
+function holdParts(){ var out=[]; HOLD.els.forEach(function(c){ if(!c.isConnected){ HOLD.els.delete(c); return; }
+   if(holdVal(c)!==HOLD.was.get(c)&&!c.closest('[hidden]')&&!holdSaved(c)) out.push(c.closest('form')||c); });
+  document.querySelectorAll('#main [data-move-panel],#main [data-proof-for],#main [data-photo-menu]:not([hidden]),#main [data-med-rid],#main [data-cabin-move][aria-busy],#main [data-round-read],#main .tcorr-form').forEach(function(p){ out.push(p); });
+  return out; }
+function holding(){ return performance.now()-HOLD.at<HOLD_MAX&&(typing()||holdParts().length>0); }
+function holdKey(n){ return n.nodeType!==1?'':[n.tagName,n.id].concat(['data-k','data-id','data-dog','data-cur','data-at','data-jcal'].map(function(k){ return n.getAttribute(k)||''; }),n.tagName==='DETAILS'&&n.querySelector('summary span')?n.querySelector('summary span').textContent:'').join('|'); }
+function drawAround(old,now,keep){ var ns=[].slice.call(now.childNodes), at=0, open={};
+  [].forEach.call(old.children,function(o){ if(o.tagName==='DETAILS') open[holdKey(o)]=o.open; });
+  ns.forEach(function(n){ var k=holdKey(n); if(n.tagName==='DETAILS'&&k in open) n.open=open[k]; });
+  [].slice.call(old.childNodes).forEach(function(o){ if(!keep.some(function(k){ return o===k||o.contains(k); })){ o.remove(); return; }
+    var k=holdKey(o), i=-1; for(var j=at;j<ns.length;j++) if(holdKey(ns[j])===k){ i=j; break; }
+    if(i<0) return;
+    while(at<i) old.insertBefore(ns[at++],o);
+    at=i+1; if(keep.indexOf(o)<0) drawAround(o,ns[i],keep); });
+  while(at<ns.length) old.appendChild(ns[at++]); }
+function holdFresh(){ var keep=holdParts(), a=document.activeElement; if(typing()) keep.push(a.closest('form')||a);
+  function put(el,html){ if(!el) return; var t=document.createElement('template'); t.innerHTML=html; var n=t.content.firstElementChild; if(!n) return;
+    if(keep.some(function(k){ return el.contains(k); })) drawAround(el,n,keep); else el.replaceWith(n); }
+  document.querySelectorAll('#main details.meds').forEach(function(m){ var d=CD._byId&&CD._byId[m.getAttribute('data-dog')], b=m.querySelector('.dcs-bd'); if(d&&b) put(b,'<div class="dcs-bd">'+medsBody(d)+'</div>'); });
+  document.querySelectorAll('#main .dc[data-dog] [data-k="daily"]').forEach(function(b){ var d=CD._byId&&CD._byId[b.getAttribute('data-dog')]; if(d) put(b,dogDaysHtml(d)); });
+  put(document.getElementById('jobCals'),jobCalHtml()); if(SHOWN==='round') put(document.getElementById('roundJobs'),roundJobsHtml()); }
+function holdDue(){ HOLD.due=true; if(HOLD.timer) return;
+  HOLD.busy=performance.now();
+  HOLD.timer=setInterval(function(){ var now=performance.now(); if(HOLD.due){ if(LOAD.state!=='ok'||holding()){ HOLD.busy=now; return; } if(now-Math.max(HOLD.at,HOLD.busy)<HOLD_QUIET) return; }
+   clearInterval(HOLD.timer); HOLD.timer=0; if(HOLD.due) go(SHOWN,false); },500); }
+function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(SHOWN&&(holding()||performance.now()-HOLD.at<HOLD_TAP)){ navPatch(); pill(); dietPaint(); holdFresh(); holdDue(); return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
@@ -9306,6 +9338,7 @@ function go(id,push){
  finally{ go.depth--; }
 }
 function goBody(id,push){
+ HOLD.due=false;
  var keepY=(push===false&&SHOWN===String(id||''))?window.scrollY:0;   /* redraw of the same page keeps its place */
  var prevShown=SHOWN, leaveY=window.scrollY; pill(); SHOWN=LOAD.state==='ok'?String(id||''):''; if(LOAD.state!=='ok') chipsDraw('');   /* a page drawn before the rows land is not kept: the start row decides once they do */
  var full=String(id||''), qi=full.indexOf('?');

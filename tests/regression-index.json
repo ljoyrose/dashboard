@@ -3938,5 +3938,29 @@
  {
   "title": "a whole litter move is sent for the dam and every pup when the second batch of records lands between two saves @regression",
   "ref": 1
+ },
+ {
+  "title": "a half-filled dose stays when the records land, and a dose given meanwhile shows beside it: ${name} @regression",
+  "ref": 1
+ },
+ {
+  "title": "an open Move list stays when the records land @regression",
+  "ref": 1
+ },
+ {
+  "title": "leaving the page ends the wait: the held redraw never brings back the page that was left @regression",
+  "ref": 1
+ },
+ {
+  "title": "an untouched open form does not hold the page, and a form left alone for the limit lets go @regression",
+  "ref": 1
+ },
+ {
+  "title": "the dose saved from a held form is sent once, stays on the list, and the page is drawn again after it @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job done by someone else while a form is half filled shows as done on the card, and the form stays @regression",
+  "ref": 1
  }
 ]
