@@ -26,7 +26,7 @@
   /** A kept temperature reading or daily check, first pressed 6 hours or more ago, or one the script answered UNEXPECTED. */
   function needsCheck(item, now) {
     var b = (item && item.body) || {};
-    if (b.table === 'dispense') { if ((b.action && b.action !== 'add') || (b.fields || {}).corrects_id || ((b.fields || {}).course_id && b.fields.planned_at)) return false; }
+    if (b.table === 'dispense') { if (!item.undone || (b.action && b.action !== 'add') || (b.fields || {}).corrects_id || ((b.fields || {}).course_id && b.fields.planned_at)) return false; }
     else if (b.table !== 'area_reading' && b.table !== 'check_log') return false;
     if (b.action && b.action !== 'add' && b.action !== 'add_site' && b.action !== 'add_session') return false;
     if (item.checkFirst) return true;   // the script answered "may or may not have saved" (UNEXPECTED, 1 Dec 2026)
@@ -66,16 +66,28 @@
     return rows.filter(function (r) { return !over['#' + str(r.id)] && !str(r.end_reason) && !/^(void|not_given)$/i.test(str(r.outcome)); });
   }
   function part(v) { v = words(v); return v.indexOf('part:') === 0 ? v : ''; }
-  function sameTime(item, r) {
-    var h = Date.parse(((item.body || {}).fields || {}).happened_at), t = Date.parse(r.happened_at || r.taken_at), at = Date.parse(item.at);
-    if (!isNaN(h)) return Math.floor(Date.parse(r.happened_at) / 60000) === Math.floor(h / 60000);
-    return !isNaN(at) && !isNaN(t) && t - at > -60000 && t - at < 300000;
+  function timeOf(item, r) {
+    var h = Date.parse(((item.body || {}).fields || {}).happened_at), at = Date.parse(item.at), t;
+    if (!isNaN(h)) { t = Date.parse(r.happened_at); return isNaN(t) ? '?' : Math.floor(t / 60000) === Math.floor(h / 60000) ? 'same' : 'other'; }
+    t = Date.parse(r.happened_at || r.taken_at);
+    if (isNaN(at) || isNaN(t)) return '?';
+    return t - at < -60000 || t - at > 1800000 ? 'other' : t - at < 300000 ? 'same' : '?';
   }
   function sameText(f, r, keys, number) {
     return keys.every(function (k) {
-      if (r[k] === undefined || f[k] === undefined) return true;
+      if (r[k] === undefined) return !str(f[k]);
       return number && str(r[k]) && str(f[k]) ? Number(r[k]) === Number(f[k]) : str(r[k]) === str(f[k]);
     });
+  }
+  var NEEDS = { check_log: ['id', 'check_type_id', 'subject_id', 'area_id', 'outcome', 'happened_at', 'taken_at', 'corrects_id', 'covered_ids'],
+    dispense: ['id', 'subject_id', 'given_on', 'product', 'outcome', 'corrects_id', 'end_reason'], area_reading: ['area_id', 'period_start'] };
+  function seesColumns(item, r) {
+    return !Array.isArray(r.fields) || !r.fields.length || NEEDS[item.body.table].every(function (c) { return r.fields.indexOf(c) >= 0; });
+  }
+  function seesDays(item, r, now) {
+    var m = /last (\d+) days/.exec(str(r.scope)), b = item.body;
+    var from = b.table === 'dispense' ? Date.parse(day(b.fields.given_on)) : Date.parse(item.at) - 60000;
+    return !m || from >= now - m[1] * 86400000;
   }
   function judge(item, all) {
     var b = item.body || {}, f = b.fields || {}, rows = inForce(all), like, same;
@@ -90,24 +102,25 @@
     like = rows.filter(function (r) { return found(item, [r]) && !(part(r.time_given) && part(f.time_given) && part(r.time_given) !== part(f.time_given)); });
     if (!like.length) return 'missing';
     if (b.table === 'area_reading') return like.some(function (r) { return sameText(f, r, ['min_c', 'max_c'], true) && sameText(f, r, ['room_empty']); }) ? 'found' : 'alike';
-    same = like.filter(function (r) { return sameTime(item, r) && sameText(f, r, ['outcome', 'note']); });
-    var dogs = b.action === 'add_site' || b.action === 'add_session' ? list(f.dog_ids) : [];
-    var there = [];
+    same = like.filter(function (r) { return timeOf(item, r) === 'same' && sameText(f, r, ['outcome', 'note']); });
+    var dogs = b.action === 'add_site' || b.action === 'add_session' ? list(f.dog_ids) : [], there = [];
     same.forEach(function (r) { there = there.concat(str(r.subject_id), list(r.covered_ids)); });
-    return same.length && dogs.every(function (d) { return there.indexOf(d) >= 0; }) ? 'found' : 'alike';
+    if (same.length && dogs.every(function (d) { return there.indexOf(d) >= 0; })) return 'found';
+    return !item.undone && like.every(function (r) { return timeOf(item, r) === 'other'; }) ? 'missing' : 'alike';
   }
-  var SAYS = { dispense: 'A dose of this medicine is already on file for that day. If this was another dose, add it again.',
-    check_log: 'This job is already on file for that day. If this was another time, add it again.' };
-  function says(item) { return SAYS[(item.body || {}).table] || 'already on file'; }
+  var SAYS = { dispense: 'A dose of this medicine is already on file for that day. Send only if this was another dose.',
+    check_log: 'This job is already on file for that day. Send only if this was another time.', area_reading: 'A reading is already on file for that time. Send only if this one is different.' };
+  function says(item) { return SAYS[(item.body || {}).table] || ''; }
   /** Read the records a day at a time, from the day before the first press to today; stop at the first match. */
-  function check(item, read, today) {
+  function check(item, read, today, now) {
+    now = now || Date.now();
     var b = item.body || {}, f = b.fields || {};
     if (b.table === 'dispense') {
       var on = day(f.given_on), to = today || day(new Date().toISOString());
       return !on ? Promise.resolve('unknown') : Promise.resolve(read(b.table, { from: shift(on, -MAX_DAYS), to: on > to ? on : to })).then(function (r) {
-        if (!r || !r.ok) return 'unknown';
+        if (!r || !r.ok || !seesColumns(item, r)) return 'unknown';
         var is = judge(item, r.rows || []);
-        return is === 'missing' && r.truncated ? 'unknown' : is;
+        return is === 'missing' && (r.truncated || !seesDays(item, r, now)) ? 'unknown' : is;
       }, function () { return 'unknown'; });
     }
     var all = [], cut = false;
@@ -118,9 +131,9 @@
       var q = { from: d, to: d };
       if (b.table === 'area_reading' && f.area_id) q.area_id = f.area_id;
       return Promise.resolve(read(b.table, q)).then(function (r) {
-        if (!r || !r.ok) return 'unknown';
+        if (!r || !r.ok || !seesColumns(item, r)) return 'unknown';
         all = all.concat(r.rows || []);
-        if (r.truncated) cut = true;
+        if (r.truncated || !seesDays(item, r, now)) cut = true;
         return one(shift(d, 1));
       }, function () { return 'unknown'; });
     }

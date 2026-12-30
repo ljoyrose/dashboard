@@ -3848,99 +3848,99 @@
   "ref": 1
  },
  {
-  "title": "a dose removed after 5.5 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a dose removed after 5.5 hours, typed again the same, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a dose removed after 5.5 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a dose removed after 5.5 hours, typed again the same, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a dose removed after 7 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a dose removed after 7 hours, typed again the same, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a dose removed after 7 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a dose removed after 7 hours, typed again the same, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a dose removed after 5.5 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a dose removed after 5.5 hours, typed again changed, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a dose removed after 5.5 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a dose removed after 5.5 hours, typed again changed, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a dose removed after 7 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a dose removed after 7 hours, typed again changed, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a dose removed after 7 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a dose removed after 7 hours, typed again changed, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 5.5 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a job removed after 5.5 hours, typed again the same, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 5.5 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a job removed after 5.5 hours, typed again the same, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 7 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a job removed after 7 hours, typed again the same, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 7 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a job removed after 7 hours, typed again the same, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 5.5 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a job removed after 5.5 hours, typed again changed, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 5.5 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a job removed after 5.5 hours, typed again changed, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 7 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a job removed after 7 hours, typed again changed, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 7 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a job removed after 7 hours, typed again changed, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 5.5 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a reading removed after 5.5 hours, typed again the same, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 5.5 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a reading removed after 5.5 hours, typed again the same, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 7 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a reading removed after 7 hours, typed again the same, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 7 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a reading removed after 7 hours, typed again the same, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 5.5 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a reading removed after 5.5 hours, typed again changed, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 5.5 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a reading removed after 5.5 hours, typed again changed, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 7 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
+  "title": "a reading removed after 7 hours, typed again changed, then Undo and Send 1 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 7 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
+  "title": "a reading removed after 7 hours, typed again changed, then Undo and Send 31 min later: nothing goes twice by itself and nothing is dropped unseen @regression",
   "ref": 1
  },
  {
@@ -3948,23 +3948,35 @@
   "ref": 1
  },
  {
-  "title": "a dose whose records cannot be read is kept and not sent @regression",
+  "title": "a dose put back with Undo whose records cannot be read is kept and not sent @regression",
   "ref": 1
  },
  {
-  "title": "the morning feed waits and only the evening one is on file: it is never dropped, after 7 hours @regression",
+  "title": "a dose with a lost answer, never removed, goes again with its own number although a dose is on file: nobody is told to add it again @regression",
   "ref": 1
  },
  {
-  "title": "the morning feed waits and only the evening one is on file: it is never dropped, after an unclear answer @regression",
+  "title": "the morning feed waits and only the evening one is on file: it is sent, not dropped, after 7 hours @regression",
   "ref": 1
  },
  {
-  "title": "a dose on file that was removed since, or marked not given, does not hold back the waiting one @regression",
+  "title": "the morning feed waits and only the evening one is on file: it is sent, not dropped, after an unclear answer @regression",
   "ref": 1
  },
  {
-  "title": "on the staff page a dose or a job held back as already on file names the animal, what it was and when it was given, never an id or the time it was typed, until OK @regression",
+  "title": "a dose on file that was removed since, or marked not given, does not hold back the one put back with Undo @regression",
+  "ref": 1
+ },
+ {
+  "title": "Send on a kept job looks first: the records cannot be read, it stays and says Press Send again; a Send whose answer was lost is found on the next press, not saved twice @regression",
+  "ref": 1
+ },
+ {
+  "title": "on the staff page a dose or a job held back because one is on file names the animal, what it was and when it was given, never an id or the time it was typed; Send sends it, Remove keeps it aside @regression",
+  "ref": 1
+ },
+ {
+  "title": "a line for an entry held because one is on file names the animal and the job after the page is opened again @regression",
   "ref": 1
  }
 ]

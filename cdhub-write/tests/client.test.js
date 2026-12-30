@@ -1772,85 +1772,139 @@ test('outbox: a queued resend covers nothing; a saved one with a thermometer cov
   assert.equal(s.outbox.aside().length, 0);
 });
 
-test('kept-check: only the same entry is found; the same job, medicine or slot with another time or words is alike; rows no longer in force do not count @regression', async () => {
-  const K = require('../../cdhub/staff/lib/kept-check.js'), at = '2026-12-01T07:00:00Z', today = '2026-12-01';
-  const go = (table, fields, rows, more = {}) => K.check(Object.assign({ id: 'r-kept-0001', at, body: { table, action: more.action || 'add', fields } }, more.item), async (t, q) => ({ ok: true, truncated: !!more.cut, rows: rows.filter((r) => { const d = String(r.given_on || r.taken_at || '').slice(0, 10); return d >= q.from && d <= q.to; }) }), today);
-  const feed = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok', happened_at: '2026-12-01T07:00:00Z' };
-  const row = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z' }, feed, o);
-  const job = (...rows) => go('check_log', feed, rows);
-  assert.equal(await job(row({})), 'found');
-  assert.equal(await job(row({ happened_at: '2026-12-01T08:00:30+01:00' })), 'found', 'the same minute');
-  assert.equal(await job(row({ happened_at: '2026-12-01T17:00:00Z' })), 'alike', 'the evening one');
-  assert.equal(await job(row({ happened_at: '' })), 'alike', 'no time to compare');
-  assert.equal(await job(row({ outcome: 'concern' })), 'alike');
-  assert.equal(await job(row({ subject_id: 'sub-b' })), 'missing');
-  assert.equal(await job(row({}), row({ id: 'c2', corrects_id: 'c1', outcome: 'void', taken_at: '2026-12-01T18:00:00Z' })), 'missing', 'void');
-  assert.equal(await job(row({ request_id: 'r-kept-0001', outcome: 'void', happened_at: '2026-12-01T17:00:00Z' })), 'found', 'its own id, also on a row removed since');
-  const am = Object.assign({}, feed, { time_given: 'part:am' });
-  assert.equal(await go('check_log', am, [row({ happened_at: '2026-12-01T17:00:00Z', time_given: 'part:pm' })]), 'missing', 'another part of the day is another record');
-  assert.equal(await go('check_log', am, [row({ happened_at: '2026-12-01T17:00:00Z', time_given: 'part:am' })]), 'alike');
-  const now = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok' };
-  assert.equal(await go('check_log', now, [row({ happened_at: '', taken_at: '2026-12-01T07:01:00Z' })]), 'found', 'pressed now: saved within minutes of the press');
-  assert.equal(await go('check_log', now, [row({ happened_at: '', taken_at: '2026-12-01T17:00:00Z' })]), 'alike');
-  const site = { check_type_id: 'feed', outcome: 'ok', dog_ids: 'sub-a|sub-b', happened_at: feed.happened_at };
-  assert.equal(await go('check_log', site, [row({}), row({ id: 'c2', subject_id: 'sub-b' })], { action: 'add_site' }), 'found');
-  assert.equal(await go('check_log', site, [row({})], { action: 'add_site' }), 'alike', 'one of the two only');
-  assert.equal(await go('check_log', site, [row({ subject_id: '', covered_ids: 'sub-a|sub-b', happened_at: '2026-12-01T17:00:00Z' })], { action: 'add_session' }), 'alike');
-  assert.equal(await go('check_log', site, [row({ subject_id: '', covered_ids: 'sub-a|sub-b' })], { action: 'add_session' }), 'found');
 
-  const dose = { subject_id: 'sub-a', given_on: today, product: 'Pretend tablet', dose_volume: '1 tablet' }, d = (o) => Object.assign({ id: 'd1' }, dose, o), med = (...rows) => go('dispense', dose, rows);
-  assert.equal(await med(d({ request_id: 'r-kept-0001' })), 'found');
-  assert.equal(await med(d({ request_id: 'r-kept-0001' }), d({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' })), 'found', 'its own, removed since: never sent again');
-  assert.equal(await med(d({ dose_volume: '2 tablets', product: ' pretend  TABLET' })), 'alike');
-  assert.equal(await med(d({}), d({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' })), 'missing', 'removed');
-  assert.equal(await med(d({}), d({ id: 'd2', corrects_id: 'd1', product: 'Another' })), 'missing', 'corrected to another medicine');
-  assert.equal(await med(d({ outcome: 'not_given' })), 'missing', 'not given');
-  assert.equal(await med(d({ given_on: '2026-11-30' })), 'missing');
-  assert.equal(await go('dispense', dose, [], { cut: true }), 'unknown');
-  assert.equal(K.needsCheck({ checkFirst: true, body: { table: 'dispense', fields: Object.assign({ course_id: 'mcr-1', planned_at: '2026-12-01T08:00' }, dose) } }), false, 'the script refuses a second one of a planned dose');
+test('outbox on the staff page: Send on a kept job looks for the same minute and result first, so a Send whose answer was lost is not a second job; a dose goes under its own number; without a look-up a job stays kept and says so @regression', async () => {
+  for (const table of ['check_log', 'dispense']) {
+    const p = await keptPhone(table, 420, { rows: [], net: {} }), row = () => p.s.outbox.items()[0];
+    p.rows.push(Object.assign({ id: 'x1', taken_at: new Date().toISOString() }, p.fields, { outcome: table === 'dispense' ? 'given' : 'concern' }));
+    await p.s.outbox.flush({ old: true });
+    assert.deepEqual([p.posts.length, row().onFile, row().tried], [0, true, false], table);
+    p.net.noRead = table === 'check_log'; p.net.lose = true;
+    await p.s.outbox.sendAnyway('r-kept-0001');
+    assert.deepEqual([p.posts.length, row().onFile, row().tried], [table === 'check_log' ? 0 : 1, true, true], table + ' no look-up or no answer');
+    p.net.noRead = false;
+    if (table === 'check_log') { await p.s.outbox.sendAnyway('r-kept-0001'); assert.deepEqual([p.posts.length, row().tried], [1, true], 'the answer is lost'); }
+    await p.s.outbox.sendAnyway('r-kept-0001');
+    assert.deepEqual([p.posts, p.s.outbox.count()], [table === 'check_log' ? ['r-kept-0001'] : ['r-kept-0001', 'r-kept-0001'], 0], table + ' settled');
+  }
+});
+const { READS, readAs } = require('../../tests/support/read-shapes.js');
+test('the pretend read of the page tests answers as the script itself does for each role: the same columns, days and words for the days @regression', () => {
+  const { standardEnv } = require('./harness'), fx = require('./fixtures'), now = Date.UTC(2026, 11, 1, 10);
+  Object.keys(READS).forEach((role) => Object.keys(READS[role]).forEach((table) => {
+    const e = standardEnv({ nowMs: now, props: { READ_ENABLED: 'true' } }), spec = e.ctx.TABLES[table], head = Array.from(new Set(['id', 'tenant_id'].concat(Array.from(spec.columns), Array.from(spec.moreColumns || []), READS[role][table].columns).filter(Boolean)));
+    const at = (d) => new Date(now - d * 86400000).toISOString(), rows = [0.5, 5, 20, 500].map((d, i) => Object.assign(Object.fromEntries(head.map((c) => [c, ''])), { id: 'x' + i, tenant_id: fx.TENANT, area_id: 'area-t1', subject_id: 'sub-test-a', taken_at: at(d), happened_at: at(d), period_start: at(d), given_on: at(d).slice(0, 10), outcome: 'ok', min_c: '19', max_c: '21', product: 'Pretend' }));
+    const old = e.drive.findIndex((f) => f.title === spec.file); if (old >= 0) e.drive.splice(old, 1);
+    e.addFile(spec.file, [head.join(',')].concat(rows.map((r) => head.map((c) => r[c]).join(','))).join('\r\n') + '\r\n');
+    const v = e.file('BLD-field_visibility.csv')[0], aud = role === 'OWNER' ? 'aud-admin' : 'aud-staff', days = READS[role][table].days;
+    v.content = fx.VIS_HEADER + '\r\n' + READS[role][table].columns.concat('*').map((c, i) => `fv-${i},${fx.TENANT},${table},${c},${aud},yes,${c === '*' && days ? 'rows_days<=' + days : ''},,t,2026-11-12,t`).join('\r\n') + '\r\n';
+    const real = JSON.parse(JSON.stringify(e.ctx.sinkRead_({ v: 1, action: 'read', code: role === 'OWNER' ? e.codes.owner : e.codes.staff, table }))), mine = readAs(role, table, rows, null, now).result;
+    assert.deepEqual([real.fields.slice().sort(), real.scope, real.truncated, real.count], [mine.fields.slice().sort(), mine.scope, mine.truncated, mine.count], role + ' ' + table);
+    assert.deepEqual(real.rows.map((r) => r.id || r.period_start), mine.rows.map((r) => r.id || r.period_start), role + ' ' + table);
+  }));
+});
 
-  const temp = { area_id: 'area-1', min_c: '19', max_c: '21', period_start: '2026-12-01T00:00:00+00:00' }, t = (o) => Object.assign({ id: 't1', taken_at: at }, temp, o);
-  assert.equal(await go('area_reading', temp, [t({ min_c: '19.0' })]), 'found');
-  assert.equal(await go('area_reading', temp, [t({ max_c: '25' })]), 'alike');
-  assert.equal(await go('area_reading', temp, [t({ max_c: '25' }), t({ id: 't2', corrects_id: 't1' })]), 'found', 'the corrected one counts');
+const LOOK_NOW = Date.parse('2026-12-01T18:00:00Z');
+const look = (role, table, fields, rows, more = {}) => require('../../cdhub/staff/lib/kept-check.js').check(Object.assign({ id: 'r-kept-0001', at: '2026-12-01T07:00:00Z', body: { table, action: more.action || 'add', fields } }, more.item),
+  async (t, q) => { const r = readAs(role, t, rows, q, LOOK_NOW); if (more.answer) more.answer(r.result); return Object.assign({ ok: r.ok }, r.result); }, '2026-12-01', LOOK_NOW);
+const FEED = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok', happened_at: '2026-12-01T07:00:00Z' }, UNDONE = { item: { undone: true, checkFirst: true } };
+const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z' }, FEED, o);
+
+['OWNER', 'STAFF'].forEach((role) => {
+  test('kept-check with what the script gives the ' + role.toLowerCase() + ': jobs. The same entry is found; a waiting morning feed is sent although the evening one is on file; after Undo the person decides @regression', async () => {
+    const job = (rows, more, f) => look(role, 'check_log', f || FEED, rows, more), evening = logRow({ happened_at: '2026-12-01T17:00:00Z' });
+    assert.equal(await job([logRow({})]), 'found');
+    assert.equal(await job([logRow({ happened_at: '2026-12-01T08:00:30+01:00' })]), 'found', 'the same minute');
+    assert.equal(await job([evening]), 'missing', 'not on file: it is sent');
+    assert.equal(await job([evening], UNDONE), 'alike');
+    assert.equal(await job([logRow({ happened_at: '' })]), 'alike', 'no time to compare');
+    assert.equal(await job([logRow({ outcome: 'concern' })]), 'alike');
+    assert.equal(await job([logRow({ note: 'Pretend' })]), 'alike');
+    assert.equal(await job([logRow({ subject_id: 'sub-b' })], UNDONE), 'missing');
+    assert.equal(await job([logRow({}), logRow({ id: 'c2', corrects_id: 'c1', outcome: 'void' })], UNDONE), 'missing', 'void');
+    assert.equal(await job([logRow({}), logRow({ id: 'c2', corrects_id: 'c1', outcome: 'concern' })], UNDONE), 'alike', 'corrected');
+    const am = Object.assign({}, FEED, { time_given: 'part:am' });
+    assert.equal(await job([logRow({ happened_at: '2026-12-01T17:00:00Z', time_given: 'part:pm' })], UNDONE, am), 'missing', 'another part of the day is another record');
+    assert.equal(await job([logRow({ happened_at: '2026-12-01T17:00:00Z', time_given: 'part:am' })], UNDONE, am), 'alike');
+    const now = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok' }, taken = (t) => [logRow({ happened_at: '', taken_at: t })];
+    assert.equal(await job(taken('2026-12-01T07:01:00Z'), {}, now), 'found', 'pressed now: saved within minutes of the press');
+    assert.equal(await job(taken('2026-12-01T06:40:00Z'), {}, now), 'missing', 'on file before the press');
+    assert.equal(await job(taken('2026-12-01T07:15:00Z'), {}, now), 'alike', 'cannot tell');
+    assert.equal(await job(taken('2026-12-01T17:00:00Z'), {}, now), 'missing');
+    const site = { check_type_id: 'feed', outcome: 'ok', dog_ids: 'sub-a|sub-b', happened_at: FEED.happened_at }, act = (a, u) => Object.assign({ action: a }, u ? UNDONE : {});
+    assert.equal(await job([logRow({}), logRow({ id: 'c2', subject_id: 'sub-b' })], act('add_site'), site), 'found');
+    assert.equal(await job([logRow({})], act('add_site'), site), 'alike', 'one of the two only');
+    assert.equal(await job([logRow({ subject_id: '', covered_ids: 'sub-a|sub-b' })], act('add_session'), site), 'found');
+    assert.equal(await job([logRow({ subject_id: '', covered_ids: 'sub-a|sub-b', happened_at: '2026-12-01T17:00:00Z' })], act('add_session'), site), 'missing');
+    assert.equal(await job([logRow({ subject_id: '', covered_ids: 'sub-a|sub-b', happened_at: '2026-12-01T17:00:00Z' })], act('add_session', 1), site), 'alike');
+    assert.equal(await job([], { answer: (r) => { r.fields = r.fields.filter((c) => c !== 'corrects_id'); } }), 'unknown', 'a column it needs is not given');
+    assert.equal(await job([], { answer: (r) => { r.truncated = true; } }), 'unknown', 'cut short');
+  });
+
+  test('kept-check with what the script gives the ' + role.toLowerCase() + ': a dose is looked up only after Undo, and then never called saved or missing on a guess @regression', async () => {
+    const K = require('../../cdhub/staff/lib/kept-check.js'), dose = { subject_id: 'sub-a', given_on: '2026-12-01', product: 'Pretend tablet', dose_volume: '1 tablet' }, d = (o) => Object.assign({ id: 'd1' }, dose, o), med = (rows, f) => look(role, 'dispense', f || dose, rows, UNDONE);
+    const late = Date.parse('2026-12-05T00:00:00Z'), it = (o, f) => Object.assign({ at: '2026-12-01T07:00:00Z', body: { table: 'dispense', action: 'add', fields: Object.assign({}, dose, f) } }, o);
+    assert.equal(K.needsCheck(it({ checkFirst: true, unsure: true }), late), false, 'no answer, or an unclear one: sent again with its own number, which the script knows');
+    assert.equal(K.needsCheck(it(UNDONE.item), late), true);
+    assert.equal(K.needsCheck(it(UNDONE.item, { course_id: 'mcr-1', planned_at: '2026-12-01T08:00' }), late), false, 'the script refuses a second one of a planned dose');
+    assert.equal(await med([d({})]), 'alike'); assert.equal(await med([d({ dose_volume: '2 tablets', product: ' pretend  TABLET' })]), 'alike');
+    assert.equal(await med([]), 'missing');
+    assert.equal(await med([d({}), d({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' })]), 'missing', 'removed');
+    assert.equal(await med([d({}), d({ id: 'd2', corrects_id: 'd1', product: 'Another' })]), 'missing', 'corrected to another medicine');
+    assert.equal(await med([d({ outcome: 'not_given' })]), 'missing', 'not given');
+    const older = Object.assign({}, dose, { given_on: '2026-11-10' });
+    assert.equal(await med([d({ given_on: '2026-11-10' })], older), role === 'OWNER' ? 'alike' : 'unknown', 'older than this role may read');
+    assert.equal(await med([], older), role === 'OWNER' ? 'missing' : 'unknown');
+  });
+
+  test('kept-check with what the script gives the ' + role.toLowerCase() + ': a reading on file for the slot is found only when its numbers can be seen and are the same @regression', async () => {
+    const temp = { area_id: 'area-1', min_c: '19', max_c: '21', period_start: '2026-12-01T00:00:00+00:00' }, t = (o) => Object.assign({ id: 't1', taken_at: '2026-12-01T07:00:10Z' }, temp, o), at = (h) => ({ item: { at: h } });
+    assert.equal(await look(role, 'area_reading', temp, [t({ min_c: '19.0' })]), role === 'OWNER' ? 'found' : 'alike');
+    assert.equal(await look(role, 'area_reading', temp, [t({ max_c: '25' })]), 'alike');
+    assert.equal(await look(role, 'area_reading', temp, []), 'missing');
+    assert.equal(await look(role, 'area_reading', temp, [], at('2026-11-29T07:00:00Z')), role === 'OWNER' ? 'missing' : 'unknown', 'staff see one day');
+  });
 });
 
 const KEPT_KINDS = (when) => ({ check_log: { check_type_id: 'j1', subject_id: 'sub-a', outcome: 'ok', happened_at: when }, dispense: { subject_id: 'sub-a', given_on: when.slice(0, 10), product: 'Pretend tablet', dose_volume: '1 tablet' }, area_reading: { area_id: 'area-1', min_c: '19', max_c: '21', period_start: when.slice(0, 10) + 'T00:00:00+00:00' } });
-async function keptPhone(table, ageMin, { rows = [], noRead, answer, undo = true } = {}) {
+async function keptPhone(table, ageMin, { rows = [], noRead, answer, undo = true, item, net = {} } = {}) {
   const at = new Date(Date.now() - ageMin * 60000).toISOString(), fields = KEPT_KINDS(at)[table], local = memStore(), posts = [];
-  local.setItem('bld.outbox', JSON.stringify([{ id: 'r-kept-0001', at, body: { v: 1, request_id: 'r-kept-0001', table, action: 'add', fields } }]));
+  local.setItem('bld.outbox', JSON.stringify([Object.assign({ id: 'r-kept-0001', at, body: { v: 1, request_id: 'r-kept-0001', table, action: 'add', fields } }, item)]));
   const f = async (url, init = {}) => {
     if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, version: '1.0.0', saveEnabled: true, readEnabled: true, tables: [{ key: table, file: 'f', on: true, mode: 'direct' }], proposed: [] }) };
     const b = JSON.parse(init.body);
-    if (b.action === 'read') return { json: async () => (noRead ? { ok: false, code: 'NOT_ALLOWED', message: 'Pretend' } : { ok: true, result: { table, fields: [], rows, count: rows.length, truncated: false } }) };
-    posts.push(b.request_id); return { json: async () => (answer && posts.length === 1 ? answer : { ok: true, result: { status: 'saved', id: 'x' } }) };
+    if (b.action === 'read') return { json: async () => (noRead || net.noRead ? { ok: false, code: 'NOT_ALLOWED', message: 'Pretend' } : readAs('STAFF', b.table, rows, b.filter)) };
+    posts.push(b.request_id); if (net.lose) { net.lose = false; rows.push(Object.assign({ id: 'x9', taken_at: new Date().toISOString() }, b.fields)); throw new Error('Pretend'); } return { json: async () => (answer && posts.length === 1 ? answer : { ok: true, result: { status: 'saved', id: 'x' } }) };
   };
   const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
   s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setCode('ABC');
   if (undo) { s.outbox.remove('r-kept-0001'); s.outbox.undoAside(); }
-  return { s, posts, fields, at, state: () => [posts.length, s.outbox.count(), s.outbox.refused().map((x) => x.message).join()] };
+  return { s, posts, fields, at, rows, net, state: () => [posts.length, s.outbox.count(), s.outbox.items().filter((x) => x.onFile).length, s.outbox.refused().length] };
 }
-const SAID = { dispense: 'A dose of this medicine is already on file for that day. If this was another dose, add it again.', check_log: 'This job is already on file for that day. If this was another time, add it again.', area_reading: 'already on file' };
 
-test('outbox: Remove, typed again, Undo and Send on the staff page, 1 and 31 minutes, 5 and a half and 7 hours after the first press: one stays, and other words are listed as Not saved @regression', async () => {
-  for (const table of Object.keys(SAID)) for (const age of [1, 31, 330, 420]) {
-    const run = async (change, o) => { const p = await keptPhone(table, age, Object.assign({ rows: [] }, o)); if (change) o.rows.push(Object.assign({ id: 'x1', taken_at: new Date().toISOString() }, p.fields, change)); await p.s.outbox.flush({ old: true }); return p.state(); };
+test('outbox on the staff page: Remove, typed again, Undo and Send, 1 and 31 minutes, 5 and a half and 7 hours after the first press: nothing goes twice by itself, nothing is dropped, and the person can still send it @regression', async () => {
+  for (const table of ['check_log', 'dispense', 'area_reading']) for (const age of [1, 31, 330, 420]) {
+    const run = async (change, o) => { const p = await keptPhone(table, age, o); if (change) p.rows.push(Object.assign({ id: 'x1', taken_at: new Date().toISOString() }, p.fields, change)); await p.s.outbox.flush({ old: true }); await p.s.outbox.flush({ old: true }); return p; };
     const tag = table + ' ' + age + ' min';
-    assert.deepEqual(await run({}, { rows: [] }), table === 'dispense' ? [0, 0, SAID.dispense] : [0, 0, ''], tag);
-    assert.deepEqual(await run({ outcome: 'concern', max_c: '25', dose_volume: '2 tablets' }, { rows: [] }), [0, 0, SAID[table]], tag + ' changed');
-    assert.deepEqual(await run(null, { rows: [] }), [1, 0, ''], tag + ' not in the records');
-    assert.deepEqual(await run(null, { rows: [], noRead: true }), [0, 1, ''], tag + ' cannot be read');
+    assert.deepEqual((await run({}, { rows: [] })).state(), table === 'check_log' ? [0, 0, 0, 0] : [0, 1, 1, 0], tag);
+    const p = await run({ outcome: table === 'dispense' ? 'given' : 'concern', max_c: '25' }, { rows: [] });
+    assert.deepEqual(p.state(), [0, 1, 1, 0], tag + ' changed');
+    await p.s.outbox.sendAnyway('r-kept-0001');
+    assert.deepEqual([p.posts, p.s.outbox.count()], [['r-kept-0001'], 0], tag + ' the person decides');
+    assert.deepEqual((await run(null, { rows: [] })).state(), [1, 0, 0, 0], tag + ' not in the records');
+    assert.deepEqual((await run(null, { rows: [], noRead: true })).state(), [0, 1, 0, 0], tag + ' cannot be read');
   }
 });
 
-test('outbox: the morning feed waits on the staff page and only the evening one is on file: never dropped, after 7 hours and after an unclear answer @regression', async () => {
-  const evening = (p) => Object.assign({ id: 'c9', taken_at: new Date().toISOString() }, p.fields, { happened_at: p.at.slice(0, 11) + (p.at.slice(11, 13) === '23' ? '12:00:00Z' : '23:30:00Z') });
-  const rows = [], a = await keptPhone('check_log', 420, { rows, undo: false }); rows.push(evening(a));
-  await a.s.outbox.flush({ old: true });
-  assert.deepEqual(a.state(), [0, 0, SAID.check_log]);
-  const rows2 = [], b = await keptPhone('check_log', 60, { rows: rows2, undo: false, answer: { ok: false, code: 'UNEXPECTED', message: 'Pretend' } }); rows2.push(evening(b));
-  await b.s.outbox.flush(); assert.equal(b.s.outbox.count(), 1);
-  await b.s.outbox.flush();
-  assert.deepEqual(b.state(), [1, 0, SAID.check_log]);
-  assert.equal(b.s.outbox.refused()[0].fields.happened_at, b.at);
+test('outbox on the staff page: a lost or unclear answer. A dose goes again with its own number; a waiting morning feed goes although the evening one is on file; the same job on file is not sent again @regression', async () => {
+  const unclear = { ok: false, code: 'UNEXPECTED', message: 'Pretend' };
+  for (const [age, answer] of [[420, null], [60, unclear]]) {
+    const go = async (table, row) => { const p = await keptPhone(table, age, { rows: [], undo: false, answer }); if (row) p.rows.push(Object.assign({ id: 'x1', taken_at: new Date().toISOString() }, p.fields, row(p))); await p.s.outbox.flush({ old: true }); if (answer) await p.s.outbox.flush({ old: true }); return p; };
+    const n = answer ? 2 : 1, dose = await go('dispense', () => ({}));
+    assert.deepEqual([dose.posts, dose.state().slice(1)], [Array(n).fill('r-kept-0001'), [0, 0, 0]], 'dose ' + age);
+    const evening = await go('check_log', (p) => ({ happened_at: p.at.slice(0, 11) + (p.at.slice(11, 13) === '23' ? '12:00:00Z' : '23:30:00Z') }));
+    assert.deepEqual(evening.state(), [n, 0, 0, 0], 'morning feed ' + age);
+    const same = await go('check_log', () => ({}));
+    assert.deepEqual(same.state(), [n - 1, 0, 0, 0], 'same job ' + age);
+  }
 });

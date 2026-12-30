@@ -1720,7 +1720,7 @@ async function load(){
   /* rows per table as this read found them, the same read as the manifest: the manifest check uses these only */
   var rc={}; first.concat(later).forEach(function(t){ var rows=(r1.tables[t]||r2.tables[t]); rc[t.replace('BLD-','').replace('.csv','')]=t===AR&&RD.total!=null&&!RD.all?RD.total:rows?rows.length:0; });
   LOAD.rowCounts=rc;
-  LOAD.later='ok'; LOAD.laterCopy=false; LOAD.laterErr=''; LOAD.files=first.length+later.length; if(hubList(HUB_REFUSED).length) hubBoxDraw();
+  LOAD.later='ok'; LOAD.laterCopy=false; LOAD.laterErr=''; LOAD.files=first.length+later.length; if(hubList(HUB_REFUSED).length||hubList(HUB_BOX).some(function(x){ return x.onFile; })) hubBoxDraw();
   showTables(); redrawAfterRead();
   copyPut({at:storedAt,tables:tablesForCopy(),notes:notes,files:LOAD.files,manifestLine:LOAD.manifestLine,mod:READ_MOD,txt:READ_TXT,rd:{from:RD.from,total:RD.total}});
 }
@@ -6825,7 +6825,7 @@ function hubQuietRenew(){
 setInterval(hubQuietRenew,60000);
 /* one read for the check before a resend: {ok, rows, truncated}; never waits for saves */
 function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
- return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
+ return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated,fields:j.result.fields,scope:j.result.scope}:{ok:false}; },function(){ return {ok:false}; }); }
 /* OLD ENTRIES CHECKED, NOT SENT: an entry kept over 5 hours is never sent by itself; on the automatic
    sends (at most every 10 minutes) one that can be looked up (a temperature, a daily check) is looked for in the records.
    Found = saved, it leaves the box. Not found or not checked = it stays; only Send (checking again first) sends it. */
@@ -6834,9 +6834,10 @@ var HUB_OLD_EVERY=10*60000, hubOldAt=0;
    confirmed", Send pressed and nothing visible happened; it had never reached the records). Each press now ends in words:
    could not sign in, no signal, or the records could not be looked up, so it was not sent. Empty = nothing to say. */
 var hubOldMsg='', hubFlushOld=false;
-function hubOldCheckable(b){ b=b||{}; if(b.table==='dispense') return !!(window.BLDKeptCheck&&BLDKeptCheck.needsCheck({body:b,checkFirst:true})); return (b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }
+function hubOldCheckable(b){ b=b||{}; return (b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }
+function hubOnFile(id,tried){ var a=hubList(HUB_BOX); a.forEach(function(x){ if(x.id===id){ x.onFile=true; x.tried=!!tried; } }); hubPut(HUB_BOX,a); }
 function hubOldToCheck(now){ return hubList(HUB_BOX).filter(function(x){ var b=x.body||{};
- return now-Date.parse(x.at)>=HUB_BOX_AUTO&&!hubInFlight[x.id]&&(b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }); }
+ return !x.onFile&&now-Date.parse(x.at)>=HUB_BOX_AUTO&&!hubInFlight[x.id]&&(b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }); }
 async function hubCheckOld(g){
  if(!window.BLDKeptCheck) return; var now=Date.now(); if(now-hubOldAt<HUB_OLD_EVERY) return; hubOldAt=now;
  var old=hubOldToCheck(now).slice(0,20);
@@ -6853,7 +6854,7 @@ function hubFlush(o){
  if(hubFlushing) return hubFlushing;
  if(o&&o.ask){ hubStop=false; hubStopSave(''); }
  if(sinkManyLive){ hubFlushing=sinkManyIdle().then(function(){ hubFlushing=null; return hubFlush(o); }); hubBoxDraw(); return hubFlushing; }   /* after the list save */
- var now=Date.now(), due=hubList(HUB_BOX).filter(function(x){ return ((o&&o.old)||now-Date.parse(x.at)<HUB_BOX_AUTO)&&(!x.held||(o&&o.ask)); });   /* a held entry (switched off) goes only on Send now */
+ var now=Date.now(), due=hubList(HUB_BOX).filter(function(x){ if(o&&o.only) return x.id===o.only; return !x.onFile&&((o&&o.old)||now-Date.parse(x.at)<HUB_BOX_AUTO)&&(!x.held||(o&&o.ask)); });
  due=due.filter(function(x){ return sinkHot(x.body); }).concat(due.filter(function(x){ return !sinkHot(x.body); }));   /* temps first, each group oldest first */
  var checkOld=!(o&&o.old)&&!!window.BLDKeptCheck&&now-hubOldAt>=HUB_OLD_EVERY&&hubOldToCheck(now).length>0;
  if(!due.length&&!checkOld) return Promise.resolve(hubList(HUB_BOX).length);
@@ -6881,13 +6882,13 @@ function hubFlush(o){
    /* CHECK BEFORE RESEND (the owner 29 Nov 2026): first pressed 6 hours or more ago, the script may have forgotten its
       request id, so a resend could save it twice. Look in the records first (kept-check.js): found = saved, nothing sent;
       could not check = kept, not sent this time. */
-   if(window.BLDKeptCheck&&(BLDKeptCheck.needsCheck(it,Date.now())||Date.now()-Date.parse(it.at)>=HUB_BOX_AUTO&&BLDKeptCheck.needsCheck(Object.assign({},it,{checkFirst:true})))){
+   if(!(o&&o.only&&it.body.table==='dispense')&&window.BLDKeptCheck&&(BLDKeptCheck.needsCheck(it,Date.now())||Date.now()-Date.parse(it.at)>=HUB_BOX_AUTO&&BLDKeptCheck.needsCheck(Object.assign({},it,{checkFirst:true})))){
     hubInFlight[it.id]=1; var st;
     try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
     delete hubInFlight[it.id];
-    if(st==='alike'){ var was=it.body.table==='area_reading'?tempDupAnswer(it.body.fields||{},{}):{}; hubRefuse(it.id,{ok:false,code:'DUPLICATE',message:/^already /.test(was.message||'')?was.message:BLDKeptCheck.says(it)}); continue; }
+    if(st==='alike'&&!(o&&o.only)){ var was=it.body.table==='area_reading'?tempDupAnswer(it.body.fields||{},{}):{}; if(/^already /.test(was.message||'')) hubRefuse(it.id,{ok:false,code:'DUPLICATE',message:was.message}); else hubOnFile(it.id); continue; }
     if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); continue; }
-    if(st!=='missing'){ if(o&&o.old) hubOldMsg='Not sent: the records could not be looked up just now. Press Send again.'; hubRetry(60000); continue; }
+    if(st!=='missing'&&st!=='alike'){ if(o&&o.old) hubOldMsg='Not sent: the records could not be looked up just now. Press Send again.'; hubRetry(60000); continue; }
    }
    if(batch.length&&!(plain(it)&&plain(batch[0])&&sinkHot(it.body)===sinkHot(batch[0].body)&&batch.length<SINK_MANY_MAX)) await sendBatch();
    if(hubStop||hubFlushRun!==mine) break;
@@ -6963,7 +6964,7 @@ function hubAsideClose(){ var last=''; hubAsideList().concat(hubAsideShown(1).ma
 function hubUndoAside(){ var a=hubAsideShown();
  hubAsideShown(1).forEach(function(j){ delete j.aside; delete j.why; pqPut(j); pqRedraw(j); });   /* its Round slot shows it waiting again */
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
-  var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; if(p[1]==='box') y.checkFirst=true; return y; });
+  var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; if(p[1]==='box'){ y.checkFirst=true; y.undone=true; delete y.onFile; } return y; });
   if(back.length) hubPut(p[0],now.concat(back)); });
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); pqRun(); }   /* after the refusals are back */
 function hubAskRow(list,what){ return '<div class="hob-row" data-outbox-ask><span>Remove '+list.length+' '+what+': '+esc(hubKinds(list))+'? They are not in the records.</span>'
@@ -6996,7 +6997,10 @@ function hubWhatWaits(items,now){ var by={}, order=[], oldest=now;
  items.forEach(function(x){ var w=hubWhatOf(x.body); if(!by[w]){ by[w]=0; order.push(w); } by[w]++; var t=Date.parse(x.at); if(!isNaN(t)&&t<oldest) oldest=t; });
  return order.map(function(w){ return by[w]>1?w+' \u00d7'+by[w]:w; }).join(', ')+' \u00b7 waiting '+hubAgeText(now-oldest); }
 function hubWho(id){ var who=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===id; })[0]; return who&&who.name||''; }
-function hubJob(x){ var f=x.fields||{}, w=hubWhatOf(x); if(x.table==='check_log'&&x.code==='DUPLICATE'&&f.subject_id) { var ct=(T['BLD-check_type.csv']||[]).filter(function(c){ return c.id===f.check_type_id; })[0]; return [ct&&ct.label,hubWho(f.subject_id)].filter(Boolean).join(', '); } if(x.table==='dispense'){ return [hubWho(f.subject_id),f.product,f.dose_volume,f.given_on?dmyShort(f.given_on):''].filter(Boolean).join(', '); } if(/^Present/.test(w)) return w; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
+function hubEntry(b){ var f=b.fields||{}, one=function(t,id){ return (T[t]||[]).filter(function(r){ return r.id===id; })[0]||{}; }, on=f.happened_at||(b.table==='area_reading'?f.period_start:'');
+ return (b.table==='dispense'?[hubWho(f.subject_id),f.product,f.dose_volume,f.given_on?dmyShort(f.given_on):'']
+  :[b.table==='area_reading'?'Temperatures':one('BLD-check_type.csv',f.check_type_id).label,hubWho(f.subject_id),f.area_id?hubRoomCode(f.area_id):'',on?dmyShort(String(on).slice(0,10))+(b.table==='area_reading'?'':' '+clockOf(on)):'']).filter(Boolean).join(', '); }
+function hubJob(x){ var f=x.fields||{}, w=hubWhatOf(x); if(x.table==='dispense') return hubEntry(x); if(/^Present/.test(w)) return w; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
 function hubGroups(rf){
  var map={}, order=[];
  rf.forEach(function(x){ var errs=x.errors||{}, ek=Object.keys(errs).sort().join(',');
@@ -7042,7 +7046,7 @@ function hubChipText(items,rf,photos){ var parts=[items.length+' held'], why={},
 function hubBoxDraw(){
  var box=document.getElementById('hub-outbox');
  if(!box){ if(!document.body) return; box=document.createElement('div'); box.id='hub-outbox'; box.setAttribute('role','status'); box.setAttribute('aria-live','polite'); document.body.insertBefore(box,document.body.firstChild); }
- var items=hubList(HUB_BOX), rf=hubList(HUB_REFUSED), now=Date.now();
+ var items=hubList(HUB_BOX), rf=hubList(HUB_REFUSED), now=Date.now(), onFile=items.filter(function(x){ return x.onFile; }); items=items.filter(function(x){ return !x.onFile; });
  var fresh=items.filter(function(x){ return now-Date.parse(x.at)<HUB_BOX_AUTO; }), old=items.length-fresh.length, h='', signIn=fresh.length&&!hubCanSend();
  /* HELD, NOT "PAUSED" (the owner 3 Dec 2026: after Stop sending the bar still said "1 paused. not sent yet" with Stop sending
     still there, so it looked as if stopping did nothing). Stopped: say it is held here until Send now, and offer only that. */
@@ -7052,7 +7056,7 @@ function hubBoxDraw(){
  /* R4: why it waits, from the last answer for each entry (plain words, each once) */
  var whys=[]; fresh.forEach(function(x){ var w=x.why==='busy'&&stopWhy==='busy'?'Busy '+HUB_BUSY_STOP+' times: stopped trying':HUB_WHY_WORDS[x.why]; if(w&&whys.indexOf(w)<0) whys.push(w); });
  /* Hide (4 Dec 2026): the box as its chip for this visit, still sending; it opens when there is something to do */
- var pqN=pqLive().length, act=signIn||rf.length>0||!!hubAsk||!!hubOwnerSignInAsk.later;
+ var pqN=pqLive().length, act=signIn||rf.length>0||onFile.length>0||!!hubAsk||!!hubOwnerSignInAsk.later;
  var hid=!hubStop&&!act&&hubHidden(), chip=(hubStop&&!hubChipOpen||hid)&&(items.length>0||rf.length>0);
  var hideB=hubStop?'<button type="button" class="btn quiet" data-outbox-chip-close>Hide</button>':!act&&items.length?'<button type="button" class="btn quiet" data-outbox-hide>Hide</button>':'';
  if(chip){ box.innerHTML='<div class="hob-row"><button type="button" class="hob-chip" data-outbox-chip aria-expanded="false" title="Show what is kept">'+esc(hid?items.length+' waiting \u00b7 '+(fresh.length?'sending':'not confirmed'):hubChipText(items,rf.length,pqN)+' \u00b7 paused')+'</button></div>';
@@ -7078,8 +7082,9 @@ function hubBoxDraw(){
   +'<button type="button" class="btn" data-outbox-send-old'+(oldBusy?' disabled':'')+'>'+(oldBusy?'Sending…':'Send')+'</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button>'+(fresh.length||hubFlushing?'':hideB)+'</div>'
   +(hubAsk==='old'?hubAskRow(oldItems,'not sent'):'');
  if(old) h+=hubOldKinds(oldItems);
+ onFile.forEach(function(x){ var b=x.body||{}; h+='<div class="hob-row"><span data-outbox-on-file="'+esc(x.id)+'">Not sent: '+esc(hubEntry(b))+'. '+esc(window.BLDKeptCheck?BLDKeptCheck.says(x):'')+(x.tried?' Press Send again.':'')+'</span><button type="button" class="btn" data-outbox-decide="'+esc(x.id)+'">Send</button><button type="button" class="btn quiet" data-outbox-decide-remove="'+esc(x.id)+'">Remove</button></div>'; });
  hubGroups(rf).forEach(function(g,i,gs){
-  var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=g.items.every(function(x){ return x.table==='dispense'||x.code==='DUPLICATE'; })?'':hubSpan(g.items), n=g.items.length;
+  var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=g.items.every(function(x){ return x.table==='dispense'; })?'':hubSpan(g.items), n=g.items.length;
   var ids=g.items.map(function(x){ return x.id; }).join('|'), ph=pqNs(ids.split('|')).length;
   var detail=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' ')+': '+g.errors[k]; }).join(' ')||g.message;
   var days=g.items.map(function(x){ var at=(x.fields||{}).happened_at; return at?dmyShort(at.slice(0,10))+' '+clockOf(at):''; }).filter(Boolean).filter(function(v,i,a){ return a.indexOf(v)===i; });
@@ -7119,11 +7124,13 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
   /* a send already under way (the timer) is waited for first, so the press is never swallowed by it */
   var goOld=function(){ hubFlushOld=true; return hubFlush({old:true,ask:true}); };
   Promise.resolve(hubFlushing).then(goOld,goOld).then(function(){ hubFlushOld=false; hubBoxDraw(); },function(){ hubFlushOld=false; hubOldMsg=hubOldMsg||'Not sent. Press Send again.'; hubBoxDraw(); }); }
+ else if(t.hasAttribute('data-outbox-decide')){ t.disabled=true; t.textContent='Sending…'; var one=t.getAttribute('data-outbox-decide'), go=function(){ return hubFlush({only:one,ask:true}); }, after=function(){ if(hubList(HUB_BOX).some(function(x){ return x.id===one; })) hubOnFile(one,true); hubBoxDraw(); }; Promise.resolve(hubFlushing).then(go,go).then(after,after); }
+ else if(t.hasAttribute('data-outbox-decide-remove')){ var drop=t.getAttribute('data-outbox-decide-remove'); hubSetAside(hubList(HUB_BOX).filter(function(x){ return x.id===drop; }),'box'); hubDrop(drop); }
  else if(t.hasAttribute('data-outbox-remove-old')){ hubAsk='old'; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-clear')){ hubAsk='refused'; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-ask-no')){ hubAsk=''; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-ask-yes')){ var now=Date.now(), was=hubAsk; hubAsk='';
-  if(was==='old'){ var all=hubList(HUB_BOX), gone=all.filter(function(x){ return now-Date.parse(x.at)>=HUB_BOX_AUTO; }); hubSetAside(gone,'box'); hubPut(HUB_BOX,all.filter(function(x){ return gone.indexOf(x)<0; })); }
+  if(was==='old'){ var all=hubList(HUB_BOX), gone=all.filter(function(x){ return !x.onFile&&now-Date.parse(x.at)>=HUB_BOX_AUTO; }); hubSetAside(gone,'box'); hubPut(HUB_BOX,all.filter(function(x){ return gone.indexOf(x)<0; })); }
   else if(was==='refused'){ hubSetAside(hubList(HUB_REFUSED),'refused'); hubPut(HUB_REFUSED,[]); } }
  else if(t.hasAttribute('data-outbox-undo')){ hubUndoAside(); }
  else if(t.hasAttribute('data-outbox-aside-close')){ hubAsideClose(); }
