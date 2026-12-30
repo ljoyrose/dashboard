@@ -1,6 +1,3 @@
-// Web Estate Hub, Stage 15 (I5): dangling-record / subdomain-takeover check. Pure: no network, no Drive, no DOM.
-// The engine gathers DNS records and an HTTP probe elsewhere; this file only classifies them.
-// It only REPORTS. It never suggests deleting a record: keep or retire is a human decision.
 (function (root, factory) {
   'use strict';
   var api = factory();

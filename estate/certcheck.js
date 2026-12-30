@@ -1,7 +1,3 @@
-// Web Estate Hub, Stage 14: two-source certificate check (I4). Pure: no network, no Drive, no DOM.
-// Source (a) is the engine's live TLS read (row.ssl_expires); source (b) is the certificate transparency log
-// (crt.sh JSON, fetched elsewhere and handed in). A TLS read taken from a cloud session is never trusted:
-// its egress gateway re-signs every certificate, so that read is treated as absent, with the reason given.
 (function (root, factory) {
   'use strict';
   var api = factory();

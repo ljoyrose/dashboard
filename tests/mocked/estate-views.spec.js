@@ -1,5 +1,3 @@
-// Web Estate Access tab and client view (30 Oct 2026): role names only, never a login; a client view shows one
-// client's rows with no other client, no other company and no internal note. Pretend Google; invented rows.
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');

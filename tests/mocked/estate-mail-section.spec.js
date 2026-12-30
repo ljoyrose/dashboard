@@ -1,5 +1,3 @@
-// Web Estate "DNS & Email" section (#/mail, JOB 6.3). Pretend Google; every domain and address is invented
-// (example.com, example.net, example.org, example.test). Read only: every request must be a GET.
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');

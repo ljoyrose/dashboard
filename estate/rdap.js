@@ -1,7 +1,3 @@
-// Web Estate Hub, Stage 13: registration expiry via RDAP (I3), no registrar login. Pure: no network, no Drive, no DOM.
-// The engine fetches rdapUrl(domain); this file only routes a domain to its registry, reads the JSON reply
-// and fills an empty renewal date on a RR_DOMAINS-AND-HOSTING row. It never overwrites a value already there.
-// The server map is a small static copy of IANA bootstrap knowledge; the bootstrap file is never fetched.
 (function (root, factory) {
   'use strict';
   var api = factory();
