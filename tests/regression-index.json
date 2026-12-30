@@ -3810,14 +3810,30 @@
  {
   "title": "medicines register: a year with a busy month prints every dose of every month @regression",
   "ref": 1
-  },
-  {
+ },
+ {
   "title": "a correction kept at place ${at} among other saves is sent on its own, so its link is never lost; the plain saves still go in a list @regression",
   "ref": 1727
  },
  {
   "title": "the later tables landing while a photo reading is open leave its numbers and Save in place @regression",
   "ref": 1724
+ },
+ {
+  "title": "only a failure that comes back 90 days ahead and goes away today is a date fault @regression",
+  "ref": 1
+ },
+ {
+  "title": "the date check fails when no test ran or the run broke, and passes only when tests ran and none failed @regression",
+  "ref": 1
+ },
+ {
+  "title": "the weekly run looks 90 days ahead, checks every part and never touches the nightly result @regression",
+  "ref": 1
+ },
+ {
+  "title": "on a quiet week the nightly run skips the browser and the weekly date run does not @regression",
+  "ref": 1
  },
  {
   "title": "an amended vaccination, ${name}: the card, the job list and every print follow the newer entry @regression",
