@@ -30,7 +30,8 @@ async function openGaps(page, guard, logs = [], readings = [], occupancy = ['sub
   put(w, 'BLD-area_reading.csv', csv('id,tenant_id,area_id,thermometer_id,reading_type,min_c,max_c,period_start,taken_at,taken_by,corrects_id', readings));
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
-  await tabClick(page, '#nav button[data-go="imports"]');   /* More > Import & export (moved from Compliance, 7 Dec 2026) */
+  await tabClick(page, '#nav button[data-go="admin"]');
+  await page.locator('#main .adm-card[data-go="imports"]').click();
   await expect(page.locator('#impImport')).toBeVisible();
   await expect(page.locator('[data-fold="impImport"]')).toHaveJSProperty('open', true);
   await page.evaluate((url) => { window.sinkGate = async () => ({ ok: true, url, code: 'pretend-staff-1' }); }, SINK);
@@ -300,7 +301,7 @@ test('Import missing records, Download a template: each button saves its tab as 
   }
 });
 
-test('Import & export sits under More for the owner, holds one Import fold, and Compliance no longer does @live', async ({ page, guard }) => {
+test('Import & export opens from its button on Settings for the owner, holds one Import fold, and Compliance no longer does @live', async ({ page, guard }) => {
   await openGaps(page, guard);
   await expect(page.locator('main h2').first()).toHaveText('Import & export');
   await expect(page.locator('[data-fold="impImport"]')).toHaveJSProperty('open', true);
@@ -363,7 +364,7 @@ test('Import & export, Import a file: items are checked, one already on file is 
   await importFile(page, 'items', 'items.csv', ITEMS + 'T-001,Pretend item one,test_kind,,,,,,,,\nT-002,Pretend item two,test_kind,,,,,01/02/2025,,,\nT-003,,test_kind,,,,,,,,\n');
   await expect(page.locator('[data-imp-counts] [data-n="ready"] b')).toHaveText('1');
   await expect(page.locator('[data-imp-counts] [data-n="have"] b')).toHaveText('1');
-  await expect(page.locator('[data-imp-bad]')).toHaveText('Row 5: needed: name');
+  await expect(page.locator('[data-imp-bad]')).toHaveText('Row 5 has no name. Add one to import it.');
   expect(bodies).toEqual([]);   // nothing saved before the press
   await page.locator('[data-imp-go]').click();
   await expect(page.locator('[data-imp-run-msg]')).toHaveText('Saved 1, not saved 0.');
@@ -810,4 +811,15 @@ test('Import a file holding two sections (two heading rows): nothing is checked 
   await expect(page.locator('[data-gaps-go]')).toHaveCount(0);
   await expect(page.locator('[data-imp-go]')).toHaveCount(0);
   expect(bodies).toEqual([]);
+});
+
+test('a record-type file: a row with no date is shown as a problem and never sent; the dated row beside it is saved @regression', async ({ page, guard }) => {
+  const bodies = await openGaps(page, guard);
+  await tablesOn(page, { occupancy: true });
+  await choose(page, 'stays.csv', 'subject,subject_id,area,area_id,classification_note,moved_in,moved_out\nDog A,,,area-2,,,\nDog B,,,area-1,,2026-12-01,\n');
+  await expect(page.locator('[data-imp-counts]')).toContainText('1 ready');
+  await expect(page.locator('[data-imp-bad]')).toHaveText('Row 2 has no date. Add one to import it.');
+  await page.locator('[data-imp-go]').click();
+  await expect(page.locator('[data-imp-run-msg]')).toContainText('Saved 1, not saved 0.');
+  expect(sent(bodies).filter((x) => x.table === 'occupancy').map((x) => x.fields.moved_in)).toEqual(['2026-12-01']);
 });
