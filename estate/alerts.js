@@ -1,6 +1,3 @@
-// Web Estate Hub, Stage 11: alerts and suggested open-work rows. Pure: no network, no Drive, no DOM.
-// Suggested rows are for the slip only; code never writes them anywhere. Reuses estate/core.js.
-// Nothing here changes DNS, a registrar or a mailbox.
 (function (root, factory) {
   'use strict';
   var core = (typeof module === 'object' && module.exports) ? require('./core.js') : root.EstateCore;

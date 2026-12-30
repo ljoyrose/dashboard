@@ -1,5 +1,3 @@
-// Stage 4: live, down and SSL. Run: node --test tests/estate/status.test.js
-// Every name is invented (example.com, example.co.uk, .test). Today is pinned so dates never drift.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const S = require('../../estate/status.js');
