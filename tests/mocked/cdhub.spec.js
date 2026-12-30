@@ -946,7 +946,7 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
       await expect(card(n).locator('details.more')).not.toContainText('Rx');
     }
     const one = card('Test Dog One');
-    await expect(line(one)).toHaveText('Prescription6 Nov 2026Rx');
+    await expect(line(one)).toHaveText('PrescriptionExpired 6 Nov 2026Rx');
     const rx = one.getByRole('link', { name: 'Rx' });
     await expect(rx).toHaveAttribute('href', 'https://example.test/rx/sample-one');
     await expect(rx).toHaveAttribute('target', '_blank');
@@ -960,8 +960,13 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await expect(two.getByRole('link', { name: 'Rx' })).toHaveAttribute('href', 'https://example.test/rx/sample-two');
     await expect(line(two)).toHaveText('PrescriptionRx');
     const pup = card('Test Pup One');
-    await expect(line(pup)).toHaveText('Prescription2 Mar 2026');
+    await expect(line(pup)).toHaveText('PrescriptionExpired 2 Mar 2026');
     await expect(pup.getByRole('link', { name: 'Rx' })).toHaveCount(0);
+
+    for (const [iso, words] of [[await page.evaluate(() => todayLondon()), 'Valid to '], ['2099-01-02', 'Valid to 2 Jan 2099']]) {
+      const text = await page.evaluate((on) => { const e = document.createElement('div'); e.innerHTML = medRxOldHtml({ rxExpiry: on }); return e.textContent; }, iso);
+      expect(text).toContain('Prescription' + words);
+    }
 
     setRx(guard.world, {
       'sub-test-dog-1': { exp: '', url: '' },

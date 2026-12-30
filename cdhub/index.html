@@ -3420,7 +3420,7 @@ function medRxChip(dogId,rxId){
 }
 function medRxOldHtml(d){
  var on=ukDate(d.rxExpiry), href=safeUrl(d.rxUrl); if(!on&&!href) return '';
- return '<div class="med-rx" data-k="med-rx-old"><div class="dcs-row"><b>Prescription</b>'+(on?'<span class="mut">'+esc(on)+'</span>':'')
+ return '<div class="med-rx" data-k="med-rx-old"><div class="dcs-row"><b>Prescription</b>'+(!on?'':d.rxExpiry<todayLondon()?'<span class="pill med-chip-warn">Expired '+esc(on)+'</span>':'<span class="pill med-chip-ok">Valid to '+esc(on)+'</span>')
   +(href?'<a class="cb" href="'+esc(href)+'" target="_blank" rel="noopener" aria-label="'+esc('Rx for '+(d.name||'this dog'))+'">Rx</a>':'')+'</div></div>';
 }
 function medRxHtml(d){
