@@ -6899,7 +6899,7 @@ function hubFlush(o){
      the look-ups never hold up the next send. */
   if(checkOld&&!hubStop&&hubFlushRun===mine) hubCheckOld(g).then(hubBoxDraw,hubBoxDraw);
  })();
- var end=function(){ if(hubFlushRun===mine){ hubFlushRun=null; hubFlushing=null; } hubBoxDraw(); return hubList(HUB_BOX).length; };
+ var end=function(){ if(hubFlushRun===mine){ hubFlushRun=null; hubFlushing=null; } hubBoxDraw(); hubMore(); return hubList(HUB_BOX).length; };
  hubFlushing=p.then(end,end);
  return hubFlushing; }
 /* A SEND THAT NEVER ENDS IS LET GO (2 Dec 2026: "Sending..." for 22 minutes): a request cut off while the phone slept may
@@ -6917,6 +6917,9 @@ function hubGateLimited(){ var t; return Promise.race([sinkGate(),new Promise(fu
 function hubAgeRefresh(){ var el=document.querySelector('#hub-outbox [data-outbox-what]'); if(!el) return; var now=Date.now();
  var fresh=hubList(HUB_BOX).filter(function(x){ return now-Date.parse(x.at)<HUB_BOX_AUTO; }); if(fresh.length) el.textContent=hubWhatWaits(fresh,now); }
 setInterval(hubAgeRefresh,30000);
+var hubAgainWanted=false;
+function hubSignal(){ if(hubStop) return; hubLetGo(); hubAgainWanted=!!hubFlushing||Object.keys(hubInFlight).length>0; hubFlush(); }
+function hubMore(){ if(!hubAgainWanted||hubStop||hubFlushing||Object.keys(hubInFlight).length) return; hubAgainWanted=false; if(hubList(HUB_BOX).length) hubFlush(); }
 function hubTick(){ hubAgeRefresh(); if(document.hidden||hubStop||!hubList(HUB_BOX).length) return; if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); }
 setInterval(hubTick,30000);
 document.addEventListener('visibilitychange',function(){ if(document.hidden) hubHiddenAt=Date.now(); });
@@ -7129,7 +7132,7 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
   BLDLazy.load(['outbox-again.js']).then(function(){ return BLDOutboxAgain.again(t,aid); },function(){ t.textContent='Could not load: select again'; }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
-window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
+window.addEventListener('online',hubSignal);
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&!hubStop){ if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); } });
 window.addEventListener('pageshow',function(){ if(!hubStop){ if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); } });
@@ -7239,7 +7242,7 @@ async function sinkSend(body){
   if(!settled) return later0?{ok:false,code:'BAD_REQUEST',kept:true,later:true,requestId:rid,message:HUB_PRESENT_LATER}:HUB_SIGN_IN[j&&j.code]?{ok:false,code:j.code,kept:true,signIn:true,requestId:rid,message:HUB_SIGNIN_MSG}:{ok:false,code:(j&&j.code)||'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG};
   return j;
  }catch(e){ if(!held) return hubNotKept({code:'NETWORK',requestId:rid}); hubRetry(60000); return {ok:false,code:'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG}; }
- finally{ delete hubInFlight[rid]; hubBoxDraw(); }
+ finally{ delete hubInFlight[rid]; hubBoxDraw(); hubMore(); }
 }
 /* ONE TAP, LISTS OF 6 (3 Dec 2026, "All done today"): each item is kept on this phone first, then they go as add_many lists of at
    most SINK_MANY_MAX (6), one after another. A list of 17 once held the lane 6 minutes and nothing landed (the script's own
@@ -7307,7 +7310,7 @@ async function sinkSendMany(bodies,onPart){
    part.forEach(function(b,k){ var i=c+k; delete hubInFlight[b.request_id]; out[i]=answer(b,i,j,by[b.request_id]); at.push(i); });
    if(onPart) try{ onPart(at,at.map(function(i){ return out[i]; })); }catch(e){} }   /* each list on the page as it answers */
   return out;
- } finally { bodies.forEach(function(b){ delete hubInFlight[b.request_id]; }); if(!--sinkManyLive) sinkManyWait.splice(0).forEach(function(r){ r(); }); hubBoxDraw(); }
+ } finally { bodies.forEach(function(b){ delete hubInFlight[b.request_id]; }); if(!--sinkManyLive) sinkManyWait.splice(0).forEach(function(r){ r(); }); hubBoxDraw(); hubMore(); }
 }
 async function sinkPost(table,fields,rid){
  return sinkSend({table:table,action:'add',fields:fields,request_id:rid||undefined});

@@ -3842,5 +3842,65 @@
  {
   "title": "room and litter cards keep every line, the limits and a phone-size code on 2 and 4 per A4 @regression",
   "ref": 1
+ },
+ {
+  "title": "the signal comes back while the failing first try is still ending: the kept entry goes at once after it, once, with the same request id @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose removed after 5.5 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose removed after 7 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose removed after 5.5 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose removed after 7 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job removed after 5.5 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job removed after 7 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job removed after 5.5 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job removed after 7 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 5.5 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 7 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 5.5 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 7 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose never typed again is sent once after Undo; another medicine the same day does not stop it @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose whose records cannot be read is kept and not sent @regression",
+  "ref": 1
  }
 ]

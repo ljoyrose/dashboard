@@ -454,7 +454,7 @@
       var K = keptLib(), checkFirst = !!(K && K.needsCheck(item, Date.now()));
       var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }) : Promise.resolve('missing')).then(function (state) {
         if (state === 'found') { authWait = null; coverAside(item.body); dropEntry(item.id); dropCache(item.body.table); return; }
-        if (state === 'alike') { if (refuseEntry(item.id, { code: 'DUPLICATE', message: 'already on file' })) dropEntry(item.id); return; }
+        if (state === 'alike') { refuseEntry(item.id, { code: 'DUPLICATE', message: 'already on file' }); dropEntry(item.id); return; }
         if (state === 'unknown') { scheduleRetry(60000); return; }
         var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
         return oneAtATime(function () { return postOnce(body); })
