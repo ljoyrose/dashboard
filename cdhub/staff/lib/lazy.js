@@ -14,7 +14,7 @@
     if (seen[src]) return seen[src];
     seen[src] = new Promise(function (ok, no) {
       var s = document.createElement('script');
-      s.src = V ? src + '?v=' + V.toString(36) : src;
+      s.src = typeof BLDVer === 'object' && BLDVer && BLDVer.v ? BLDVer.src(src) : V ? src + '?v=' + V.toString(36) : src;
       s.async = false;
       s.onload = function () { done[src] = true; ok(src); };
       s.onerror = function () { delete seen[src]; if (s.parentNode) s.parentNode.removeChild(s); no(new Error('Could not load ' + src)); };

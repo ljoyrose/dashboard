@@ -160,7 +160,7 @@
 
   function specs() {
     if (SPEC) return Promise.resolve(SPEC);
-    return fetch('import-specs.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    return fetch((typeof BLDVer === 'object' && BLDVer ? BLDVer.src('import-specs.json') : 'import-specs.json'), { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) { SPEC = j; return j; });
   }
 

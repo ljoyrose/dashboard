@@ -23,7 +23,7 @@ async function open(page, rows) {
 
 test('the newest scan time shows; a monitor-only domain gets no suggested change', async ({ page }) => {
   await open(page, ROWS);
-  await expect(page.locator('[data-last-scanned]')).toHaveText('Last scanned 2026-12-29 06:10 UK');
+  await expect(page.locator('[data-last-scanned]')).toHaveText('Last scanned 29 Dec 2026, 6:10 am UK');
   const mine = page.locator('[data-mail-domain="mine.example.com"]');
   const theirs = page.locator('[data-mail-domain="theirs.example.net"]');
   await expect(mine.locator('[data-fix]')).toHaveCount(1);

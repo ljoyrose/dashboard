@@ -3888,6 +3888,18 @@
   "ref": 1
  },
  {
+  "title": "three publishes in one browser: the one live now, then two versioned ones; page and scripts always of one publish, with and without signal @regression",
+  "ref": 1
+ },
+ {
+  "title": "with ver.js missing or from an older publish, every later load falls back to its plain address and the page still works @regression",
+  "ref": 1
+ },
+ {
+  "title": "a private hub page with ver.js missing: the shared section menu still loads, from its plain address @regression",
+  "ref": 1
+ },
+ {
   "title": "animal card: a medicine marked not done is never shown or counted as given, also when it corrects a given one @regression",
   "ref": 1
  },
@@ -4004,11 +4016,31 @@
   "ref": 1
  },
  {
+  "title": "play groups: a member someone else added while my cursor was on a tick is not ended by my save @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups: a member someone else ended is not ended again, and mine still goes @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups: a tick put back before saving sends nothing; one the script already has is never called saved @regression",
+  "ref": 1
+ },
+ {
   "title": "a change saved from a held form after someone else changed the same row names the old row, is refused, and says so: ${name} @regression",
   "ref": 1
  },
  {
   "title": "the hub opens when Google\\'s sign-in file is there before the page\\'s own script, signed out and signed in @regression",
+  "ref": 1
+ },
+ {
+  "title": "every page opens by its address with Google's sign-in file there first, signed out and signed in: ${width} by ${height} @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups: a dog taken out and put back on the same day is told not saved, as the script keeps the end date @regression",
   "ref": 1
  }
 ]

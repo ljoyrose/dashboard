@@ -2,9 +2,9 @@
 // when offline. It never stores Google Drive data, the sign-in token, or anything from another address:
 // Google requests are not touched (no respondWith), so they go straight to the network as before.
 var CACHE = 'ljr-shell-v18'; // v18: Jobs and SOP done tick with a day. v17: yearly print grids, temperatures, medicines and SOP print view. v16: SOP Checked today and Print records, and CD Hub check settings. v15 was used on both. v14: CD Hub demo mode (?demo=1). v13: CD Hub and the staff page share one kept code and address; switch-off kept as cdhub.save.off. v12: CD Hub dog size from the one helper shared with the print cards. v11: CD Hub panel reads the kept code; manifest sent with the sign-in cookie. v10: Dashboard Tech (More > Tech). v9: CD Hub tab list. v8: SOP category and role on the public index. Bump this when the page files change.
-var CACHE = 'ljr-shell-v41';
+var CACHE = 'ljr-shell-v42';
 var SHELL = [
-  './', 'index.html', 'auth.js', 'config.js', 'toolkit.js', 'tokens.css', 'house.css', 'manifest.webmanifest',
+  './', 'index.html', 'auth.js', 'config.js', 'ver.js', 'toolkit.js', 'tokens.css', 'house.css', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png',
   'money/', 'money/index.html', 'money/core.js', 'cdhub/', 'cdhub/index.html', 'cdhub/toast.js', 'cdhub/hub-nav.js', 'cdhub/due-groups.js', 'cdhub/outbox-photos.js', 'cdhub/keep-rest.js', 'cdhub/photo-evidence.js', 'cdhub/move-list.js', 'cdhub/area-walk.js', 'cdhub/staff/lib/photo-rows.js', 'cdhub/staff/lib/photo-outbox.js', 'cdhub/staff/modules/jobs/photos.js', 'cdhub/sop-index.json', 'cdhub/asset-types.json', 'cdhub/asset-type-icons.svg', 'studio/', 'studio/index.html',
   'factory/', 'factory/index.html', 'food/', 'food/index.html', 'marketplace/', 'marketplace/index.html',
@@ -29,7 +29,7 @@ var LATER = [
   'cdhub/sop-records.js', 'cdhub/staff/lib/area-link.js', 'cdhub/staff/lib/area-temp-line.js',
   'cdhub/staff/lib/capacity.js', 'cdhub/staff/lib/date-words.js', 'cdhub/staff/lib/detail-head.js',
   'cdhub/staff/lib/diet.js', 'cdhub/staff/lib/display.js', 'cdhub/staff/lib/due.js', 'cdhub/staff/lib/file-name.js',
-  'cdhub/staff/lib/gallery.js', 'cdhub/staff/lib/kept-check.js', 'cdhub/staff/lib/lazy.js', 'cdhub/staff/lib/links.js',
+  'cdhub/staff/lib/form-diff.js', 'cdhub/staff/lib/gallery.js', 'cdhub/staff/lib/kept-check.js', 'cdhub/staff/lib/lazy.js', 'cdhub/staff/lib/links.js',
   'cdhub/staff/lib/list-sort.js', 'cdhub/staff/lib/needs.js', 'cdhub/staff/lib/occupancy.js',
   'cdhub/staff/lib/photo-load.js', 'cdhub/staff/lib/plain.js', 'cdhub/staff/lib/show-note.js',
   'cdhub/staff/lib/tables.js', 'cdhub/staff/lib/temp-judge.js', 'cdhub/staff/lib/temp-pair.js',
@@ -41,7 +41,7 @@ var BASE = self.registration ? new URL(self.registration.scope) : new URL('./', 
 var ALLOWED = SHELL.concat(LATER).map(function (p) { return new URL(p, BASE).pathname; });
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(SHELL.map(function (p) { return keep(c, p); })); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(SHELL.map(function (p) { return keep(c, p); })).then(function () { return Promise.all(LATER.map(function (p) { return caches.match(new URL(p, BASE).href).then(function (had) { return had && keep(c, p).catch(function () {}); }); })); }); }).then(function () { return self.skipWaiting(); }));
 });
 // One file into the new kept copy. A file already kept by an older version is asked for with its ETag: unchanged (304), the
 // old copy is reused and nothing is downloaded again. Any failure fails the install, as addAll did.
@@ -67,7 +67,7 @@ self.addEventListener('message', function (e) {
   if (e.data !== 'warm') return;
   e.waitUntil(caches.open(CACHE).then(function (c) {
     return LATER.reduce(function (p, f) { return p.then(function () { var u = new URL(f, BASE).pathname;
-      return c.match(u).then(function (hit) { return hit || fetch(u).then(function (res) { if (res.ok && res.type === 'basic') return c.put(u, res); }); }).catch(function () {}); }); }, Promise.resolve());
+      return c.match(u).then(function (hit) { return hit || fetch(u, { cache: 'no-store' }).then(function (res) { if (res.ok && res.type === 'basic') return c.put(u, res); }); }).catch(function () {}); }); }, Promise.resolve());
   }));
 });
 self.addEventListener('fetch', function (e) {

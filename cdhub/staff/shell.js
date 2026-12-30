@@ -39,7 +39,7 @@
   var boxP = null;
   window.BLDStaffPhotoBox = function () {
     return BLDStaffPhotoBox.p = boxP = boxP || new Promise(function (ok) {
-      var sc = document.createElement('script'); sc.src = 'lib/photo-outbox.js';
+      var sc = document.createElement('script'); sc.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src('lib/photo-outbox.js') : 'lib/photo-outbox.js');
       sc.onload = function () { var b = BLDPhotoOutbox.shared(save); if (b && line) b.ready.then(line.draw); ok(b); };
       sc.onerror = function () { boxP = null; sc.remove(); ok(null); }; document.head.appendChild(sc);
     });
@@ -540,7 +540,7 @@
     if (scriptP[src]) return scriptP[src];
     scriptP[src] = new Promise(function (done) {
       var s = document.createElement('script');
-      s.src = src;
+      s.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src(src) : src);
       s.async = false;
       s.onload = s.onerror = function () { pauseRoute--; done(); };
       pauseRoute++;
