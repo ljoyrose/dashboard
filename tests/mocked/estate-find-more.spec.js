@@ -53,10 +53,10 @@ async function saved(page) {
 const row = (list, n) => list.find((r) => (r.domain || r.url_or_domain).includes(n + '.example.com'));
 
 test('the mail CSV says in faults what the card says', async ({ page }) => {
-  await open(page, 'mail', [m('good'), m('lost', { mx: 'Namecheap email forwarding' }), m('no', { spf: 'no' }), m('gap', { mx: 'not checked', dkim: '' }), m('watched', { owner_role: 'monitor only', dmarc: 'missing' }), m('fault', { spf: 'missing' }), m('both', { mx: 'Namecheap email forwarding', dmarc: 'missing' })]);
-  await expect(page.locator('[data-mail-domain]')).toHaveCount(7);
+  await open(page, 'mail', [m('good'), m('lost', { mx: 'Namecheap email forwarding' }), m('no', { spf: 'no' }), m('gap', { mx: 'not checked', dkim: '' }), m('watched', { owner_role: 'monitor only', dmarc: 'missing' }), m('nokey', { mx: 'Zoho', dkim: 'not found' }), m('quiet', { mx: 'none (sends no mail)', dkim: 'not found' }), m('fault', { spf: 'missing' }), m('both', { mx: 'Namecheap email forwarding', dmarc: 'missing' })]);
+  await expect(page.locator('[data-mail-domain]')).toHaveCount(9);
   const list = await saved(page);
-  const want = { good: '', lost: 'Not checked; Forward target unknown, needs registrar export', no: 'Not checked', gap: 'Not checked', watched: 'DMARC missing', fault: 'SPF missing', both: 'DMARC missing; Forward target unknown, needs registrar export' };
+  const want = { good: '', lost: 'Not checked; Forward target unknown, needs registrar export', no: 'Not checked', gap: 'Not checked', watched: 'Monitor only; DMARC missing', nokey: 'Not checked', quiet: '', fault: 'SPF missing', both: 'DMARC missing; Forward target unknown, needs registrar export' };
   for (const n of Object.keys(want)) {
     const c = page.locator(`[data-mail-domain="${n}.example.com"]`), r = row(list, n), pill = await c.locator('.badge.st').innerText();
     expect(r.faults, n).toBe(want[n]);

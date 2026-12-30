@@ -308,7 +308,7 @@ var AdminView = (function () {
     if (typeof VisitView !== 'undefined') { VisitView.bind(v); if (S.tag) { VisitView.rescan(v, S.tag); S.tag = ''; } return true; }
     if (!visLoading && typeof document !== 'undefined') {
       visLoading = true;
-      var sc = document.createElement('script'); sc.src = 'visits.js';
+      var sc = document.createElement('script'); sc.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src('visits.js') : 'visits.js');
       sc.onload = function () { v.rerender(true); };
       sc.onerror = function () { visLoading = false; S.visErr = 'Visits did not load. Try again.'; v.rerender(true); };
       document.head.appendChild(sc);
@@ -356,7 +356,7 @@ var AdminView = (function () {
         else {
           var fill = function (html) { var box = document.getElementById('adm-qr-box'); if (box) box.innerHTML = html; };
           if (!document.getElementById('adm-qrjs')) {
-            var sc = document.createElement('script'); sc.id = 'adm-qrjs'; sc.src = 'staff/lib/qr.js';
+            var sc = document.createElement('script'); sc.id = 'adm-qrjs'; sc.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src('staff/lib/qr.js') : 'staff/lib/qr.js');
             sc.onload = function () { if (S.qr && typeof BLDQr !== 'undefined') fill(qrHtml()); };
             sc.onerror = function () { S.qrFailed = true; sc.parentNode.removeChild(sc); fill('<p class="mut">The QR drawer did not load. Check the connection, then press Hide QR and Show QR again.</p>'); };
             document.head.appendChild(sc);
@@ -481,7 +481,7 @@ var AdminView = (function () {
   function futureHtml(v) {
     if (!S.future && !S.futureErr) {
       S.future = 'loading';
-      fetch('admin-future.json', { cache: 'no-cache' }).then(function (r) { return r.json(); })
+      fetch((typeof BLDVer === 'object' && BLDVer ? BLDVer.src('admin-future.json') : 'admin-future.json'), { cache: 'no-cache' }).then(function (r) { return r.json(); })
         .then(function (j) { S.future = j && j.jobs || []; v.rerender(); })
         .catch(function () { S.future = null; S.futureErr = 'The list did not load.'; v.rerender(); });
     }

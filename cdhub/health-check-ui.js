@@ -39,7 +39,7 @@
   function lib() {
     if (root.BLDHealthCheck) return Promise.resolve(root.BLDHealthCheck);
     return new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = BASE + 'health-check.js';
+      var s = document.createElement('script'); s.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src(BASE + 'health-check.js') : BASE + 'health-check.js');
       s.onload = function () { root.BLDHealthCheck ? ok(root.BLDHealthCheck) : no(new Error('health-check.js')); };
       s.onerror = function () { no(new Error('health-check.js')); };
       document.head.appendChild(s);

@@ -169,7 +169,7 @@
     if (WK || WK_OFF) return WK;
     try {
       if (typeof Worker === 'undefined' || !HERE) throw new Error('no worker');
-      WK = new Worker(HERE.replace(/[^/]*$/, 'read-worker.js'));
+      WK = new Worker((typeof BLDVer === 'object' && BLDVer ? BLDVer.src(HERE.replace(/[^/]*$/, 'read-worker.js')) : HERE.replace(/[^/]*$/, 'read-worker.js')));
       WK.onmessage = function (e) { var d = e.data || {}, f = WK_WAIT[d.id]; delete WK_WAIT[d.id]; if (f) f(d.error ? null : d.r, !!d.error); };
       WK.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); offWorker(); };
     } catch (e) { WK = null; WK_OFF = true; }
