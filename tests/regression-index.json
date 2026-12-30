@@ -3820,6 +3820,10 @@
   "ref": 1724
  },
  {
+  "title": "a record-type file: a row with no date is shown as a problem and never sent; the dated row beside it is saved @regression",
+  "ref": 1
+ },
+ {
   "title": "only a failure that comes back 90 days ahead and goes away today is a date fault @regression",
   "ref": 1
  },
@@ -3833,6 +3837,38 @@
  },
  {
   "title": "on a quiet week the nightly run skips the browser and the weekly date run does not @regression",
+  "ref": 1
+ },
+ {
+  "title": "a page left open says the right day after midnight, and on both nights the clocks change @regression",
+  "ref": 1
+ },
+ {
+  "title": "the day follows the time zone it is given, also after a change to another and back @regression",
+  "ref": 1
+ },
+ {
+  "title": "working out the day ten thousand times makes one date tool, not ten thousand @regression",
+  "ref": 1
+ },
+ {
+  "title": "room and litter cards keep every line, the limits and a phone-size code on 2 and 4 per A4 @regression",
+  "ref": 1
+ },
+ {
+  "title": "an amended vaccination, ${name}: the card, the job list and every print follow the newer entry @regression",
+  "ref": 1
+ },
+ {
+  "title": "an entry that names itself as corrected still stands; only an entry another one names is left out @regression",
+  "ref": 1
+ },
+ {
+  "title": "a browser still holding the older due.js: the hub opens, the card and the job list count every entry @regression",
+  "ref": 1
+ },
+ {
+  "title": "with the older due.js the prints and the scores read every entry, as before @regression",
   "ref": 1
  },
  {
