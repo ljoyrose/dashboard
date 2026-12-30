@@ -3952,7 +3952,7 @@
   "ref": 1
  },
  {
-  "title": "an untouched open form does not hold the page, and a form left alone for the limit lets go @regression",
+  "title": "typing is never dropped by a time limit; a form open but unchanged lets go after it @regression",
   "ref": 1
  },
  {

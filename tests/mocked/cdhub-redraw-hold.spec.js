@@ -91,7 +91,7 @@ test('leaving the page ends the wait: the held redraw never brings back the page
   expect(await page.evaluate(() => SHOWN.split('/')[0])).toBe('compliance');
 });
 
-test('an untouched open form does not hold the page, and a form left alone for the limit lets go @regression', async ({ page, guard }) => {
+test('typing is never dropped by a time limit; a form open but unchanged lets go after it @regression', async ({ page, guard }) => {
   await open(page, guard);
   let land = await readHeld(page, guard, () => STARTS['the Refresh button'](page));
   await meds(page).locator(':scope > summary').click();
@@ -102,9 +102,17 @@ test('an untouched open form does not hold the page, and a form left alone for t
   await typeDose(page);
   await page.evaluate(() => redrawAfterRead());
   expect(await due(page)).toBe(true);
-  await page.evaluate(() => { HOLD.at -= HOLD_MAX; HOLD.busy -= HOLD_QUIET; });
+  const wait = () => page.evaluate(() => { HOLD.at -= HOLD_MAX; HOLD.busy -= HOLD_QUIET; });
+  await wait();
+  await page.waitForTimeout(1200);
+  expect(await due(page)).toBe(true);
+  await expect(form(page).locator('[name=product]')).toHaveValue('Pretend wormer');
+  await form(page).locator('[name=product]').fill('');
+  await form(page).locator('[name=dose]').fill('');
+  await page.waitForTimeout(1200);
+  expect(await due(page)).toBe(true);
+  await wait();
   await expect.poll(() => due(page)).toBe(false);
-  await expect(form(page).locator('[name=product]')).toHaveValue('');
 });
 
 test('the dose saved from a held form is sent once, stays on the list, and the page is drawn again after it @regression', async ({ page, guard }) => {
