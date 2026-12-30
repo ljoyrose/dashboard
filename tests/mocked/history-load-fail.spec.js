@@ -160,3 +160,14 @@ for (const [what, answer] of [['refused', { status: 500, contentType: 'applicati
     await failed(page);
   });
 }
+
+for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-area.csv', 'BLD-thermometer.csv', 'BLD-requirement.csv', 'BLD-subject.csv', 'BLD-occupancy.csv', 'BLD-area_link.csv', 'BLD-breeding_rule.csv']) {
+  test('a partial search answer that still holds exactly one ' + name + ': it is used, and the page loads', async ({ page, guard }) => {
+    world(guard);
+    const f = guard.world.files.find((x) => x.name === name);
+    await page.route((url) => /googleapis\.com\/drive\/v3\/files\?/.test(url.href) && decodeURIComponent(url.search).indexOf("name='" + name + "'") >= 0,
+      (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ incompleteSearch: true, files: [{ id: f.id, name: f.name, mimeType: f.mimeType }] }) }));
+    await go(page);
+    await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  });
+}
