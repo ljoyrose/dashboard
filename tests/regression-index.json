@@ -4006,5 +4006,9 @@
  {
   "title": "a change saved from a held form after someone else changed the same row names the old row, is refused, and says so: ${name} @regression",
   "ref": 1
+ },
+ {
+  "title": "the hub opens when Google\\'s sign-in file is there before the page\\'s own script, signed out and signed in @regression",
+  "ref": 1
  }
 ]

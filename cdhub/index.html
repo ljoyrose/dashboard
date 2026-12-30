@@ -1128,6 +1128,9 @@ document.addEventListener('change',function(ev){
 });
 function jobsHist(t){ return BLDJobsView.historyHtml(jobsV(),t,'<svg class="ricon" aria-hidden="true"><use href="#i-clipboard"/></svg>'); }
 var T={}, LOAD={state:'boot',err:null,storedAt:null,notes:[]};
+var HOLD={was:new WeakMap(),els:new Set(),at:-1e9,busy:0,due:false,timer:0,now:null,drawn:''}, HOLD_MAX=30*60000, HOLD_QUIET=4000, HOLD_FIND='[type=search],#fs,#fn,#fa,#fst,#fc,#ft,[data-find-sort],[data-med-p]',
+ HOLD_FORMS='form.med-form,form.med-cform,form.med-rxform,form.med-batchform,form.med-change,form.med-stop,form.med-sform,form.med-rxoff,form.med-bend,[data-weigh-form],[data-vax-form],[data-proof-for],#main[data-view="round"] .tmp',
+ HOLD_OPENS={course:'form.med-cform',rx:'form.med-rxform',batch:'form.med-batchform'};
 var DB=null, ROUND={}, ACCESS={}, DBERR=null;
 
 function hn(t,o){ return window.BLDShowNote?BLDShowNote.human(t,o):''; }   /* what a person typed; a script's text stays off the screen (staff/lib/show-note.js) */
@@ -1580,9 +1583,6 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-var HOLD={was:new WeakMap(),els:new Set(),at:-1e9,busy:0,due:false,timer:0,now:null,drawn:''}, HOLD_MAX=30*60000, HOLD_QUIET=4000, HOLD_FIND='[type=search],#fs,#fn,#fa,#fst,#fc,#ft,[data-find-sort],[data-med-p]',
- HOLD_FORMS='form.med-form,form.med-cform,form.med-rxform,form.med-batchform,form.med-change,form.med-stop,form.med-sform,form.med-rxoff,form.med-bend,[data-weigh-form],[data-vax-form],[data-proof-for],#main[data-view="round"] .tmp',
- HOLD_OPENS={course:'form.med-cform',rx:'form.med-rxform',batch:'form.med-batchform'};
 function holdVal(c){ return c.type==='checkbox'||c.type==='radio'?c.checked:c.type==='file'?c.files.length:c.value; }
 function holdBox(e){ var c=e.target; return c&&c.matches&&c.matches('#main input,#main textarea,#main select')&&!c.matches(HOLD_FIND)?c:null; }
 document.addEventListener('focusin',function(e){ var c=holdBox(e); if(c&&!HOLD.was.has(c)) HOLD.was.set(c,holdVal(c)); },true);

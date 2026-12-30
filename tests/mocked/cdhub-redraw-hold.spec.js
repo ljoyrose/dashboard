@@ -362,3 +362,14 @@ for (const [name, w] of Object.entries(REFUSED)) {
     expect(await page.evaluate((n) => T[n].length, w.file)).toBe(rows);
   });
 }
+
+test('the hub opens when Google\'s sign-in file is there before the page\'s own script, signed out and signed in @regression', async ({ page, guard }) => {
+  await page.addInitScript(require('../support/gis-stub'));
+  await page.goto('cdhub/');
+  await expect(page.locator('#signinbtn')).toBeEnabled();
+  expect(await page.evaluate(() => typeof HOLD_FORMS + typeof HOLD_OPENS)).toBe('stringobject');
+  await open(page, guard);
+  await page.reload();
+  await settled(page);
+  await expect(meds(page)).toHaveCount(1);
+});
