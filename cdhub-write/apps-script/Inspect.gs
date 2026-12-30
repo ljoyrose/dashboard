@@ -112,16 +112,21 @@ var OUTSIDE_MAY_SEE_ = {
   health_screen: ['test', 'grade', 'result', 'tested_on', 'valid_until'],
   fit_to_breed: ['assessed_on', 'done_on', 'outcome', 'clinical_finding', 'history_finding', 'handling_finding', 'conformation_meets', 'bcs', 'valid_until'],
   litter: ['dob', 'born_on'],
-  area_reading: ['room', 'reading_type', 'min_c', 'max_c', 'spot_c', 'period_start', 'taken_at', 'in_range', 'photo'],
+  area_reading: ['room', 'reading_type', 'min_c', 'max_c', 'spot_c', 'period_start', 'taken_at', 'in_range', 'room_empty', 'photo'],
   check_log: ['job', 'room', 'dog', 'outcome', 'amount', 'happened_at', 'taken_at']
 };
 function outsideMaySee_(list, col) {
   return Object.prototype.hasOwnProperty.call(OUTSIDE_MAY_SEE_, list) && OUTSIDE_MAY_SEE_[list].indexOf(col) >= 0;
 }
-function outsideNever_(col) {
-  var c = String(col), what = /(^|_)(by|vet|attributed_to|vet_name|practice)$/.test(c) || c === 'vet_name' ? 'people\u2019s names' : /reason$/.test(c) ? 'reason' : /notes?$/.test(c) ? 'notes'
+function outsideWord_(col) {
+  var c = String(col);
+  return /(^|_)(by|vet|practice)$|^attributed_to$|^vet_name$/.test(c) ? 'people\u2019s names' : /reason$/.test(c) ? 'reason' : /notes?$/.test(c) ? 'notes'
     : /^source|_source$|^raw_name$|as_imported$|as_stated$/.test(c) ? 'where it came from' : /(_url|^photo|document_id)$/.test(c) ? 'files' : '';
-  return 'This is never shared outside the business' + (what ? ': ' + what : '') + '. Untick it.';
+}
+function outsideNever_(cols) {
+  var words = [];
+  cols.forEach(function (c) { var w = outsideWord_(c); if (w && words.indexOf(w) < 0) words.push(w); });
+  return 'Some of what is ticked stays inside the business. Untick it' + (words.length ? ': ' + words.join(', ') : '') + '.';
 }
 
 /** A list a link may show? Never a score list, whatever anyone ticks. */
@@ -479,7 +484,7 @@ function sinkInspectMake_(spec, adminEmail) {
   subj.records.forEach(function (r) { if (!r.tenant_id || r.tenant_id === tenant) known[r.id] = true; });
   subjects.forEach(function (s) { if (!ID_RE_.test(s) || !known[s]) throw bad('subjects', 'One of the ticked dogs was not found. Reload the page.'); });
 
-  var fieldRows = [], fields = spec.fields;
+  var fieldRows = [], shut = [], fields = spec.fields;
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) throw bad('fields', 'Tick at least one field.');
   Object.keys(fields).forEach(function (list) {
     if (!inspectListOk_(list)) throw bad('fields', 'A link cannot show that list.');
@@ -493,13 +498,14 @@ function sinkInspectMake_(spec, adminEmail) {
       var red = w && typeof w === 'object' ? String(w.redaction || '') : '';
       if (!name || name === 'tenant_id' || f.header.indexOf(name) < 0) throw bad('fields', 'One of the ticked fields was not found. Reload the page.');
       if (/score/i.test(name)) throw bad('fields', 'A link never shows scores.');
-      if (!outsideMaySee_(list, name)) throw bad('fields', outsideNever_(name));
+      if (!outsideMaySee_(list, name)) shut.push(name);
       if (INSPECT.REDACTIONS.indexOf(red) < 0) throw bad('fields', 'That way of hiding part of a value is not known.');
       if (done[name]) return;
       done[name] = true;
       fieldRows.push([list, name, red]);
     });
   });
+  if (shut.length) throw bad('fields', outsideNever_(shut));
   if (!fieldRows.length) throw bad('fields', 'Tick at least one field.');
   // 18 Nov 2026: optional first and last day of records shown (temperatures and job records); blank = all
   var dataFrom = String(spec.data_from_date || '').trim(), dataTo = String(spec.data_to_date || '').trim();

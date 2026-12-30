@@ -463,12 +463,21 @@ test('people, reasons, sources, notes and any column nobody has allowed are not 
     assert.ok(Array.from(lists[t]).includes(OPEN[t]), t);
     PRIVATE[t].forEach((c) => {
       const r = make(env, { fields: { subject: ['name'], [t]: [c] } });
-      assert.equal(r.code, 'INVALID', t + '.' + c); assert.match(r.fields.fields, /^This is never shared outside the business(: (people\u2019s names|reason|notes|where it came from|files))?\. Untick it\.$/);
+      assert.equal(r.code, 'INVALID', t + '.' + c); assert.match(r.fields.fields, /^Some of what is ticked stays inside the business\. Untick it(: (people\u2019s names|reason|notes|where it came from|files))?\.$/);
     });
   });
-  const say = env.ctx.outsideNever_;
-  assert.deepEqual(['attributed_to', 'taken_by', 'vet_name', 'end_reason', 'mitigation_note', 'source_text', 'document_id', 'made_up_later'].map((c) => say(c).slice(41)), [': people\u2019s names. Untick it.', ': people\u2019s names. Untick it.', ': people\u2019s names. Untick it.', ': reason. Untick it.', ': notes. Untick it.', ': where it came from. Untick it.', ': files. Untick it.', '. Untick it.']);
+  const all = make(env, { fields: { subject: ['name'], health_screen: ['test', 'attributed_to', 'source_text', 'made_up_later'], subject_status: ['end_reason'], fit_to_breed: ['vet_name', 'notes', 'document_id'] } });
+  assert.equal(all.fields.fields, 'Some of what is ticked stays inside the business. Untick it: people\u2019s names, where it came from, reason, notes, files.');
   assert.equal(env.file('BLD-inspect_link.csv')[0].content.trim().split(/\r?\n/).length, 1);
+});
+
+test('a room marked empty goes out with its reading, so blank temperatures are not taken for a missed one @regression', () => {
+  const env = setup();
+  const f = env.file('BLD-area_reading.csv')[0]; f.sheet = undefined;
+  f.content = crlf(['id,tenant_id,area_id,min_c,max_c,taken_at,taken_by,corrects_id,room_empty', `r-1,${fx.TENANT},area-t1,,,2026-10-10T08:00:00Z,zz9,,yes`]);
+  assert.ok(Array.from(env.ctx.sinkInspectChoices_().lists.area_reading).includes('room_empty'));
+  const m = make(env, { fields: { subject: ['name'], area_reading: ['min_c', 'room_empty'] } });
+  assert.deepEqual(JSON.parse(JSON.stringify(read(env, m.result.code, 'area_reading').result.rows)), [{ min_c: '', room_empty: 'yes' }]);
 });
 
 test('a link made before the lock, with private columns saved on it, no longer sends them; a list with nothing else on it is not shown @regression', () => {

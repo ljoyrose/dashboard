@@ -424,9 +424,9 @@ test('a visit type or a pass that asks for a private column is refused by name, 
   f.content = L.map((l, i) => l + (i ? ',private words' : ',source')).join('\r\n') + '\r\n';
   const t = typeId(e), types = e.ctx.store_read_('BLD-grant_type.csv', true).records.length, n = e.ctx.store_read_('BLD-inspect_link.csv', true).records.length;
   const a = post(e, 'grant_type_save', Object.assign({}, INSPECTOR, { type_key: 'other', lists: 'subject', fields: 'subject.name|subject.source' }));
-  assert.equal(a.code, 'INVALID'); assert.match(a.fields.fields, /never shared outside the business: where it came from/);
+  assert.equal(a.code, 'INVALID'); assert.match(a.fields.fields, /^Some of what is ticked stays inside the business\. Untick it: where it came from\.$/);
   const b = give(e, { grant_type_id: t, fields: 'subject.name|subject.source' });
-  assert.equal(b.code, 'INVALID'); assert.match(b.fields.fields, /never shared outside the business: where it came from/);
+  assert.equal(b.code, 'INVALID'); assert.match(b.fields.fields, /^Some of what is ticked stays inside the business\. Untick it: where it came from\.$/);
   assert.equal(e.ctx.store_read_('BLD-grant_type.csv', true).records.length, types);
   assert.equal(e.ctx.store_read_('BLD-inspect_link.csv', true).records.length, n);
 });
