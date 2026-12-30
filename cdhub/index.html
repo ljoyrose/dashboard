@@ -8319,7 +8319,9 @@ function bindMeds(){ var p=document.getElementById('medsPrint'), c=document.getE
  var medsCard=p.closest('#compMeds'); if(medsCard) medsCard.addEventListener('change',function(){ var year=document.getElementById('medsPeriod'), monthSel=document.getElementById('medsMonth'); if(monthSel&&year) monthSel.disabled=year.value==='year'; if(shown) show(); });   /* a shown list follows the month picked */
  p.addEventListener('click',function(){ var R=window.BLDMedsRegister;
   if(!R){ say('Getting the register ready. Press Print again.'); medsLib().catch(function(){ say('Not opened: the register could not load. Try again.'); }); return; }
-  var x=medsMake(R), html=x.sheets?R.toYearHtml(x.head,x.sheets):R.toHtml(x.head,x.lines);
+  var x=medsMake(R);
+  if(!medsPrinted(R,x.lines).length){ say('No medicines recorded '+(x.period==='year'?'in '+x.year:'this month')+'. Nothing printed.'); return; }
+  var html=x.sheets?R.toYearHtml(x.head,x.sheets):R.toHtml(x.head,x.lines);
   window.__medsPrint=html; var w=window.open('meds-print.html','_blank');   /* meds-print.html prints window.__medsPrint */
   var np=medsPrinted(R,x.lines).length;
   if(w) say('Opened '+np+' entr'+(np===1?'y':'ies')+' to print.');
