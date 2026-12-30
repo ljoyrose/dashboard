@@ -1,5 +1,3 @@
-// Stage 10: access roles, the client view and the reseller report. Run: node --test tests/estate/views.test.js
-// Rows are invented (tests/fixtures/estate/rows.js). Today is pinned so days never drift.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const E = require('../../estate/core.js');

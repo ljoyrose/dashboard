@@ -1,5 +1,3 @@
-// Web Estate Hub, Stage 10: who has access, the client view and the reseller report. Pure: no network, no Drive, no DOM.
-// Reuses estate/core.js. Every example in the tests is invented; no estate row ever lives in this repo.
 (function (root, factory) {
   'use strict';
   var core = (typeof module === 'object' && module.exports) ? require('./core.js') : root.EstateCore;

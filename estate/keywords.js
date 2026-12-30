@@ -1,6 +1,3 @@
-// Web Estate Hub: keywords and ads accounts (Stage 9). Pure: no network, no Drive, no DOM.
-// Keyword rows come from a private sheet tab typed by hand. A source with no rows is "not connected"; a blank or 0
-// position is "no position", never shown as a real rank.
 (function (root, factory) {
   'use strict';
   var api = factory();

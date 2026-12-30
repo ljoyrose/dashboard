@@ -1,5 +1,3 @@
-// Web Estate alerts (30 Oct 2026): down, SSL or domain inside 30 days, DMARC missing and two SPF records are listed on
-// "Needs a look"; shown only, never written anywhere by the page. Pretend Google; invented rows.
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');

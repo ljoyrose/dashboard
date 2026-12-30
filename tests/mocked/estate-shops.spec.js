@@ -1,5 +1,3 @@
-// Web Estate "Shops & ads" tab (30 Oct 2026): a card per shop with product count, channels and feed from the private
-// Shops tab; "not reported" when there is no report; ClickFunnels funnels by workspace. Pretend Google; invented rows.
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');

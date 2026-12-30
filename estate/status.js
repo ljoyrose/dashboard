@@ -1,8 +1,3 @@
-// Web Estate Hub, Stage 4: live, down and SSL. Pure logic; the engine (Apps Script) does the fetching.
-// No network, no Drive, no DOM. Turns one HTTP/TLS result into a status word, picks a certificate expiry
-// from Certificate Transparency rows, and reads a domain's renewal date from a registrar CSV.
-// Rule: ClickFunnels "live mode" means live payments, not a visible page. It is never a status here;
-// the status comes only from the HTTP/TLS result.
 (function (root, factory) {
   'use strict';
   var api = factory();

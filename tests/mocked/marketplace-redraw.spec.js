@@ -95,4 +95,41 @@ test.describe('Marketplace: a background read never loses a tap or typed text', 
     await expect(box(page, 2)).toHaveValue('5.20');
     await expect(box(page, 2)).toBeFocused();
   });
+
+  test('a menu that was just opened, with nothing chosen yet, is left alone by a read for a minute', async ({ page }) => {
+    await page.clock.install();
+    const s = { rows: [cost(1)] };
+    await start(page, '#/decide', s);
+    await page.locator('#view details', { hasText: 'More (optional)' }).locator('summary').click();
+    const menu = page.locator('#view [data-costcur]').first();
+    await menu.dispatchEvent('pointerdown');
+    await menu.focus();
+    await menu.dispatchEvent('pointerup');
+    await menu.evaluate((e) => { window.oldMenu = e; });
+    s.rows = [cost(1), cost(2)];
+    const n = s.reads;
+    await page.evaluate(() => document.getElementById('refresh').click());
+    await expect.poll(() => s.reads).toBe(n + 1);
+    await page.waitForTimeout(300);
+    await page.clock.runFor(5000);
+    expect(await page.evaluate(() => window.oldMenu.isConnected)).toBe(true);
+    await page.clock.runFor(61000);
+    await expect.poll(() => page.evaluate(() => window.oldMenu.isConnected)).toBe(false);
+  });
+
+  test('two cards with the same title: after a new one comes in first, the part that was open is still the one open', async ({ page }) => {
+    const twin = (n) => { const r = cost(n); r[3] = 'Sample mug'; return r; };
+    const s = { rows: [twin(1), twin(2)] };
+    await start(page, '#/decide', s);
+    await page.locator('#view [data-action="all"]').click();
+    const fold = (n) => page.locator(`#view details:has([data-costcode="CST|SKU-${n}"])`);
+    await fold(1).locator('summary').click();
+    await expect(fold(1)).toHaveAttribute('open', '');
+    s.rows = [twin(3), twin(1), twin(2)];
+    await reread(page, s);
+    await expect(fold(3)).toHaveCount(1);
+    await expect(fold(1)).toHaveAttribute('open', '');
+    await expect(fold(3)).not.toHaveAttribute('open', '');
+    await expect(fold(2)).not.toHaveAttribute('open', '');
+  });
 });
