@@ -1043,7 +1043,7 @@ function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ ret
 function socSoon(){ var z=LAZY.soc; if(z.ask||z.ready()||!currentLitters().length) return; z.ask=1;
  var run=function(){ setTimeout(function(){ BLDLazy.load(z.src).then(function(){ CD._needs=null; if(LOAD.state!=='ok') return;
   navPatch();
-  var main=function(){ if(SHOWN!=='map') return; if(holding()) holdDue(); else go('map',false); }; main(); },function(){ z.ask=0; });   /* only Main is drawn again: another page keeps what is open on it */ },2000); };   /* 2 s after the page's own load: not part of first open */
+  var main=function(){ if(SHOWN!=='map') return; if(typing()) addEventListener('focusout',function(){ setTimeout(main,0); },{once:true}); else go('map',false); }; main(); },function(){ z.ask=0; });   /* only Main is drawn again: another page keeps what is open on it */ },2000); };   /* 2 s after the page's own load: not part of first open */
  if(document.readyState==='complete') run(); else addEventListener('load',run,{once:true}); }
 Object.keys(LAZY).forEach(function(k){ LAZY[k].files.forEach(wantLater); });
 /* The parts a view still waits for; starts loading them and opens the view again once they have run. */
