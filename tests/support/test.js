@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const gisStub = require('./gis-stub');
 const { buildWorld } = require('./world');
+const OWNER = require('./owner');
 const dateShift = require('./date-shift');
 
 // Outside addresses the pages use for looks only. Answered with empty files so they never hit the internet.
@@ -24,12 +25,13 @@ const test = base.test.extend({
   world: [async ({}, use) => use(buildWorld()), { option: false }],
   gisMode: ['ok', { option: true }],
   moneyToday: ['2026-03-10', { option: true }], // pins "today" in the Money code so fixture dates stay valid
+  ownerStore: [true, { option: true }],
 
   // Console messages that are allowed in a particular test (regex list). Push to it inside the test.
   allowedConsole: async ({}, use) => use([]),
 
   guard: [
-    async ({ page, context, world, gisMode, moneyToday, allowedConsole }, use) => {
+    async ({ page, context, world, gisMode, moneyToday, allowedConsole, ownerStore }, use) => {
       const problems = [];
       const outside = [];
       const consoleSeen = [];
@@ -41,6 +43,9 @@ const test = base.test.extend({
         ({ mode, today }) => { window.__GIS_MODE = mode; window.__MONEY_TODAY = today; },
         { mode: gisMode, today: moneyToday }
       );
+      if (ownerStore) await context.addInitScript(({ key, email }) => {
+        try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), values: { money: { owner: email } } })); } catch (e) {}
+      }, { key: OWNER.STORE_KEY, email: OWNER.EMAIL });
       // Google sign-in stand-in
       await context.route('https://accounts.google.com/gsi/client', (route) =>
         route.fulfill({ status: 200, contentType: 'text/javascript', body: gisStub })

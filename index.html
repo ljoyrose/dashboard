@@ -28,6 +28,7 @@
 (function (root) {
   'use strict';
   var FILES = 'https://www.googleapis.com/drive/v3/files';
+  var ownerReady = function () { return root.DashOwner ? root.DashOwner.ready() : Promise.resolve(); };
   var SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   var DAY = 864e5;
 
@@ -189,7 +190,8 @@
   function apps(io, cfg) {
     var FC = cfg.factory || {};
     if (!FC.logsFolderId) return Promise.resolve(none());
-    return readJson(io, FC.logsFolderId, 'af-state.json').then(function (S) {
+    return Promise.all([readJson(io, FC.logsFolderId, 'af-state.json'), ownerReady()]).then(function (got) {
+      var S = got[0], OWN = root.DashOwner ? root.DashOwner.key() : '';
       var L = S.lists || {}, test = function (t) { return /^(TEST-|ZZ_DELETE_)/i.test(t.name || ''); };
       var isOpen = function (t) { return !/^(done|closed|complete|cancelled|retired|killed|decided|verified|proved live|to decide done)$/i.test(t.status); };
       var tags = function (t) { return t.tags || []; };
@@ -202,7 +204,7 @@
       });
       var sendIds = Object.keys(next).map(function (k) { return next[k].t.id; });
       var mine = [].concat(L.work || [], L.sends || [], L.incidents || []).filter(function (t) {
-        return isOpen(t) && !test(t) && tags(t).indexOf('lisa-done') < 0 && tags(t).indexOf('queued') < 0 && (tags(t).indexOf('who-lisa') >= 0 || sendIds.indexOf(t.id) >= 0);
+        return isOpen(t) && !test(t) && (!OWN || tags(t).indexOf(OWN + '-done') < 0) && tags(t).indexOf('queued') < 0 && ((OWN && tags(t).indexOf('who-' + OWN) >= 0) || sendIds.indexOf(t.id) >= 0);
       });
       var stage = function (a) { var m = String(a.status || '').match(/^(\d)/); return m ? +m[1] : /^(rescue|operate)$/i.test(a.status) ? 8 : -1; };
       var probe = (S.health || []).filter(function (h) { return h.job === 'leakProbe'; })[0];
@@ -1448,13 +1450,13 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     var head = (rows[0] || []).map(function (h) { return String(h).trim(); });
     var col = function (r, name) { var i = head.indexOf(name); return i < 0 ? '' : String(r[i] == null ? '' : r[i]).trim(); };
     if (head.indexOf('project_status') < 0) throw new Error('The hub Sheet has no project_status column');
-    var out = { stuck: 0, waiting: 0, running: 0, open: 0 };
+    var out = { stuck: 0, waiting: 0, running: 0, open: 0 }, OWNC = window.DashOwner ? window.DashOwner.name() : '';
     rows.slice(1).forEach(function (r) {
       if (col(r, 'status_u45') !== 'LIVE' || col(r, 'kind') === 'reserved' || !/^\d+$/.test(col(r, 'number'))) return;
       var st = col(r, 'project_status'), owner = col(r, 'owner_tag');
       if (st === 'Done' || st === 'Parked') return;
       out.open++;
-      if (st === 'Waiting on Lisa') out.waiting++;
+      if (OWNC && st === 'Waiting on ' + OWNC) out.waiting++;
       else if (st === 'Blocked' || !owner || /^no owner$/i.test(owner)) out.stuck++;
       if (st === 'Running') out.running++;
     });
@@ -1492,7 +1494,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
       run('cf', getFolder(CF_FOLDER_ID).then(function (root) {
         return walkTree(CF_FOLDER_ID, root.name || 'Cf overskill').then(function (t) { t.folder = root; return t; });
       })),
-      PH_URL && PH_SHEET ? run('ph', loadPh()) : Promise.resolve(),
+      PH_URL && PH_SHEET ? run('ph', (window.DashOwner ? window.DashOwner.ready() : Promise.resolve()).then(loadPh)) : Promise.resolve(),
       window.MoneyCore ? run('money', window.MoneyCore.loadAll(function () { return accessToken; })) : Promise.resolve(),
       window.HubRead ? run('hubs', window.HubRead.load({ get: apiGet, text: apiText, need: needScripts }, CFG)) : Promise.resolve()
     ]).then(function () {
@@ -2011,14 +2013,13 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     });
   }
 
-  // ---- PC-Personal / lisah Personal: files in MY Drive that already exist, byte for byte (MD5 + size), in a shared drive ----
   var PCP_PREFIX = 'ZZ_DELETE_DRIVE_';
   function pcpFresh(status, log) {
     return { status: status, log: log, email: '', mine: 0, matches: [], matchBytes: 0, marked: null, binned: null, error: '', candidates: [], binStatus: 'idle', ledgerOk: true, ledgerNote: '', stats: emptyKeeperStats(), failedDrives: [], keeper: null, skippedMarked: 0, personalUnsure: 0, personalNoChecksum: 0 };
   }
   var P = pcpFresh('idle', '');
   function pcpLabel() {
-    return P.email && P.email === ((CFG.money || {}).owner || '') ? 'PC-Personal' : /@(gmail|googlemail)\.com$/i.test(P.email || '') ? 'lisah Personal' : (P.email || 'Personal drive');   // by account type: the business account (config.js) or a personal Gmail
+    return P.email && P.email === ((CFG.money || {}).owner || '') ? 'PC-Personal' : /@(gmail|googlemail)\.com$/i.test(P.email || '') ? DashOwner.key() + 'h Personal' : (P.email || 'Personal drive');
   }
   function pcpAllPages(params, each, tok) {
     var n = 0;
@@ -3425,7 +3426,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     if (!window.confirm('Write ' + items.length + ' ledger row' + (items.length === 1 ? '' : 's') + ' for these Canva designs? Nothing moves yet. The rows record the last-modified time and page count the tidy bot checks before any move.')) return;
     var now = Date.now(), day = ukNameStamp(now).slice(0, 10);
     var text = 'date,old_name,file_id,merged_into,agent,surface\n' + items.map(function (f) {
-      return [day, f.name, f.id, 'Canva ZZ_BIN (bot move), then Canva trash by Lisa (30 days); ' + canvaCheckText(f), 'dashboard Canva card', 'canva-' + f.account].map(csvCell).join(',');
+      return [day, f.name, f.id, 'Canva ZZ_BIN (bot move), then Canva trash by ' + (DashOwner.name() || 'the owner') + ' (30 days); ' + canvaCheckText(f), 'dashboard Canva card', 'canva-' + f.account].map(csvCell).join(',');
     }).join('\n') + '\n';
     busy = true; render();
     driveUpload(SLIP_PREFIX + ukNameStamp(now) + '_01.csv', 'text/csv', text).then(function () {

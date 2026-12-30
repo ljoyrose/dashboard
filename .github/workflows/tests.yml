@@ -17,7 +17,12 @@ on:
   merge_group: # if a merge queue is ever switched on for main, the required check still reports there
   schedule:
     - cron: '17 3 * * *' # every night 03:17 UTC (about 03:17/04:17 UK time)
+    - cron: '41 1 * * 0'
   workflow_dispatch:
+    inputs:
+      days:
+        description: Run the tests this many days ahead
+        default: ''
 
 permissions:
   contents: read
@@ -28,6 +33,7 @@ concurrency:
 
 env:
   CI: 'true'
+  DATE_SHIFT_DAYS: ${{ github.event.schedule == '41 1 * * 0' && '90' || inputs.days }}
 
 jobs:
   # The suite runs in 8 parallel shards (Playwright --shard, two lanes), then ONE job merges the results. Only that merge job is called
@@ -73,6 +79,7 @@ jobs:
         run: bash tools/ci-local/docs-only.sh
         env:
           REPO_PRIVATE: ${{ github.event.repository.private }}
+          ALWAYS_BROWSER: ${{ env.DATE_SHIFT_DAYS }}
           NIGHTLY_SKIP_IDLE: 'true' # a nightly run with no new commit on main for 26 hours skips the browser
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -100,7 +107,7 @@ jobs:
         run: bash tools/ci-local/browser-deps.sh deps # drops a third-party apt source that 403s; tries twice
 
       - name: Run tests (this shard of the desktop suite and the small phone-sized set)
-        if: steps.scope.outputs.browser == 'true'
+        if: steps.scope.outputs.browser == 'true' && env.DATE_SHIFT_DAYS == ''
         # The desktop suite includes the route crawl (tests/mocked/route-crawl.spec.js): every top-level page,
         # and every hash route, tab, chip and SOP row, must stay on this origin and paint without hanging.
         run: npx playwright test ${{ matrix.projects }} ${{ matrix.lane == 'crawl' && format('--shard={0}/{1}', matrix.shard, matrix.of) || '' }} --reporter=blob,dot
@@ -108,6 +115,19 @@ jobs:
           PW_LANE: ${{ matrix.lane }}
           PW_PART: ${{ matrix.shard }}/${{ matrix.of }} # rest: this part's files by measured time (tests/support/lanes.js); crawl: ignored
           PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/report-${{ matrix.lane }}-${{ matrix.shard }}.zip
+
+      - name: Run this part on a later date
+        if: env.DATE_SHIFT_DAYS != '' && matrix.lane == 'rest'
+        continue-on-error: true
+        run: npx playwright test ${{ matrix.projects }} --retries=0 --reporter=json,dot
+        env:
+          PW_LANE: rest
+          PW_PART: ${{ matrix.shard }}/${{ matrix.of }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: date-check/run.json
+
+      - name: Run each failure again, alone, on the later date and today
+        if: env.DATE_SHIFT_DAYS != '' && matrix.lane == 'rest'
+        run: node tests/support/date-check.js date-check/run.json
 
       - name: Docs-only branch or private-repo push - run the checks that need no browser (secret scan, CI guards)
         if: steps.scope.outputs.browser == 'false' && matrix.lane == 'rest' && matrix.shard == 1
@@ -193,7 +213,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/results.json
 
       - name: Write the short summary
-        if: always()
+        if: ${{ always() && env.DATE_SHIFT_DAYS == '' }}
         run: node tests/support/summary.js test-results/results.json
 
       - name: Keep the full report (screenshots and recordings of any failure)
@@ -217,22 +237,37 @@ jobs:
       # the run's own built-in token opens ONE GitHub Issue (GitHub emails the owner) and closes it when green again.
       - name: Red on a scheduled run? Open or update the one issue
         continue-on-error: true # bookkeeping must never change the result of the tests
-        if: ${{ failure() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+        if: ${{ failure() && env.DATE_SHIFT_DAYS == '' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
         run: 'node tests/support/report-issue.js --state red --label tests-red --title-prefix "cdhub: check failed" --results test-results/results.json'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Green again? Close the issue
         continue-on-error: true
-        if: ${{ success() && github.ref == 'refs/heads/main' }}
+        if: ${{ success() && env.DATE_SHIFT_DAYS == '' && github.ref == 'refs/heads/main' }}
         run: node tests/support/report-issue.js --state green --label tests-red
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # Optional extra: opens the three real web addresses (signed out) to check the live site is up.
   # Weekly and on demand only. Never blocks anything: a red tick here is a hint, not a failure of the code.
+
+      - name: A date fault? Open or update the one issue
+        continue-on-error: true
+        if: ${{ failure() && env.DATE_SHIFT_DAYS != '' && github.ref == 'refs/heads/main' }}
+        run: node tests/support/report-issue.js --state red --label date-check-red
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: No date fault? Close the issue
+        continue-on-error: true
+        if: ${{ success() && env.DATE_SHIFT_DAYS != '' && github.ref == 'refs/heads/main' }}
+        run: node tests/support/report-issue.js --state green --label date-check-red
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   live-smoke:
     name: Live site check (optional, never blocks)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.event.schedule != '41 1 * * 0' && !inputs.days
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     continue-on-error: true
