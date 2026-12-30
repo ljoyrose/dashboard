@@ -10,6 +10,7 @@ const { foodBook, marketRows, setLook } = require('../support/hubs');
 const { tabClick } = require('../support/tabs');
 const { steadyRows, numberGroup } = require('../support/hub-main');
 const { IDS } = require('../support/world');
+const { londonDay } = require('../support/london-day');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHEETS = /^https:\/\/sheets\.googleapis\.com\/v4\/spreadsheets\//;
@@ -84,7 +85,7 @@ async function seed(page, guard, { foodAnswer = food(), market = true, apps = tr
   }
   if (studio) {
     const st = require('../fixtures/studio/state').build(Date.now());
-    st.assets.push(Object.assign({}, st.assets[2], { id: 'sa-today', title: 'Sample talk today', eventDate: new Date().toISOString().slice(0, 10) }));
+    st.assets.push(Object.assign({}, st.assets[2], { id: 'sa-today', title: 'Sample talk today', eventDate: londonDay(0) }));
     guard.world.folder(CFG.studio.logsFolderId, 'Studio logs (sample)');
     guard.world.file('studio-state-sample', CFG.studio.stateFile, JSON.stringify(st), { parents: [CFG.studio.logsFolderId], mimeType: 'application/json' });
   }
