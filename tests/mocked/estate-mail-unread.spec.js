@@ -5,15 +5,16 @@ const F = require('../fixtures/estate/rows.js');
 
 const CONFIG = fs.readFileSync(path.join(__dirname, '..', '..', 'config.js'), 'utf8');
 const HEADER = F.HEADER.concat(['mx']);
+const M = require('../../estate/mail.js');
 const FULL = { mx: 'Google Workspace', spf: 'pass', dkim: 'found', dmarc: 'reject' };
 const mail = (name, o) => ({ key: `email-domain:${name}.example.net`, kind: 'email-domain', company: 'Sample Co', url_or_domain: `${name}.example.net`, checked_uk: '2026-12-28 06:05', ...FULL, ...o });
 
-async function open(page, rows, header = HEADER, hash = 'mail') {
+async function open(page, rows, header = HEADER, hash = 'mail', map = null) {
   await page.route(/\/config\.js$/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: CONFIG.replace(/estate: \{\s*sheetId: ''/, "estate: {\n      sheetId: 'SHEET_TEST'") }));
   await page.route(/^https:\/\/sheets\.googleapis\.com\//, (route) => {
     const url = decodeURIComponent(route.request().url());
-    if (!/\/values\//.test(url)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sheets: [{ properties: { title: 'Properties' } }] }) });
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ values: F.values(header, rows) }) });
+    if (!/\/values\//.test(url)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sheets: ['Properties'].concat(map ? ['Mail map'] : []).map((title) => ({ properties: { title } })) }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ values: map && /\/values\/'?Mail map/.test(url) ? [M.MAIL_MAP_COLUMNS].concat(map) : F.values(header, rows) }) });
   });
   await page.goto('estate/#/' + hash);
   await page.locator('#view [data-action="signin"]').click();
@@ -67,9 +68,8 @@ test('a sheet with no mx column: Not checked', async ({ page }) => {
   await notChecked(page, 'nocol');
 });
 
-test('forwarding with no known target, and a domain that sends no mail, can both be All clear', async ({ page }) => {
-  await open(page, [mail('fwd', { mx: 'Namecheap email forwarding', dkim: 'not found' }), mail('quiet', { mx: 'none (sends no mail)', dkim: 'not found' }), mail('nomx', { mx: 'none' })]);
-  await expect(pill(page, 'fwd')).toHaveText('All clear');
+test('a domain that sends no mail can be All clear; no MX is still a fault', async ({ page }) => {
+  await open(page, [mail('quiet', { mx: 'none (sends no mail)', dkim: 'not found' }), mail('nomx', { mx: 'none' })]);
   await expect(pill(page, 'quiet')).toHaveText('All clear');
   await expect(card(page, 'quiet').locator('[data-check="mx"]')).toHaveText('MXnone');
   await expect(pill(page, 'nomx')).toHaveText('1 to fix');
@@ -105,4 +105,56 @@ test('when the owner list loads, only a domain of our own gets a suggested chang
   await open(page, [mail('mine', { spf: 'missing' }), mail('theirs', { spf: 'missing', owner_role: 'monitor only', company: 'Other Co' })]);
   await expect(card(page, 'mine').locator('[data-fix]')).toHaveCount(1);
   await expect(card(page, 'theirs').locator('[data-fix]')).toHaveCount(0);
+});
+
+const FWD = { mx: 'Namecheap email forwarding', dkim: 'not found' };
+const NOTE = 'Forwardtarget unknown, needs registrar export';
+const HEAD = HEADER.concat(['forward_chain']);
+
+test('forwarding with no known target: Not checked with a grey note, and not a fault', async ({ page }) => {
+  await open(page, [mail('fwd', FWD), mail('cloud', { ...FWD, mx: 'Cloudflare Email Routing' }), mail('plain')]);
+  for (const n of ['fwd', 'cloud']) {
+    await notChecked(page, n);
+    await expect(card(page, n)).toHaveAttribute('data-faults', '0');
+    await expect(card(page, n).locator('[data-forward-note]')).toHaveText(NOTE);
+    await expect(card(page, n).locator('[data-forward-note]')).not.toHaveClass(/\b(ok|no|soon)\b/);
+  }
+  await expect(pill(page, 'plain')).toHaveText('All clear');
+  await expect(card(page, 'plain').locator('[data-check="forward"]')).toContainText('Mail map not read');
+  await expect(page.locator('[data-forward-note]')).toHaveCount(2);
+  await expect(page.locator('[data-mail-faulty]')).toHaveAttribute('data-mail-faulty', '0');
+  await expect(page.locator('#n-mail')).toHaveText('');
+});
+
+test('forwarding with no known target on the All page: the same grey note, no failing count, no alert', async ({ page }) => {
+  await open(page, [mail('fwd', FWD), mail('plain')], HEADER, 'all');
+  const row = page.locator('.prop[data-key="email-domain:fwd.example.net"]');
+  await expect(row.locator('.badge').filter({ hasText: 'target unknown' })).toHaveText(NOTE);
+  await expect(row.locator('.badge').filter({ hasText: 'target unknown' })).not.toHaveClass(/\b(ok|no|soon)\b/);
+  await expect(page.locator('[data-count="Email checks failing"]')).toHaveText('0');
+  await page.locator('nav.tabs a[data-nav="look"]').click();
+  await expect(page.locator('[data-card="alerts"]')).toHaveCount(0);
+});
+
+test('forwarding with a known target: All clear and no note, from the row or from the Mail map', async ({ page }) => {
+  await open(page, [mail('row', { ...FWD, forward_chain: 'row.example.net to inbox.example.com' }), mail('map', FWD), mail('part', FWD), mail('none', FWD)], HEAD, 'mail',
+    [['a@map.example.net', 'forward', 'Namecheap', 'b@example.com', 'bot'], ['b@example.com', 'mailbox', 'Gmail', '', 'bot'], ['a@part.example.net', 'forward', 'Namecheap', '', 'bot']]);
+  for (const n of ['row', 'map']) {
+    await expect(pill(page, n)).toHaveText('All clear');
+    await expect(card(page, n).locator('[data-forward-note]')).toHaveCount(0);
+  }
+  await expect(pill(page, 'part')).toHaveText('1 to fix');
+  await notChecked(page, 'none');
+  await page.goto('estate/#/all');
+  await expect(page.locator('.prop[data-key="email-domain:map.example.net"]')).toBeVisible();
+  await expect(page.locator('.prop[data-key="email-domain:map.example.net"] .badge').filter({ hasText: 'target unknown' })).toHaveCount(0);
+  await expect(page.locator('.prop[data-key="email-domain:none.example.net"] .badge').filter({ hasText: 'target unknown' })).toHaveCount(1);
+});
+
+test('forwarding with no known target and a real fault: the fault wins and the note stays', async ({ page }) => {
+  await open(page, [mail('both', { ...FWD, dmarc: 'missing' })]);
+  await expect(pill(page, 'both')).toHaveText('1 to fix');
+  await expect(pill(page, 'both')).toHaveClass(/\bno\b/);
+  await expect(card(page, 'both').locator('[data-forward-note]')).toHaveText(NOTE);
+  await expect(page.locator('[data-mail-faulty]')).toHaveAttribute('data-mail-faulty', '1');
 });
