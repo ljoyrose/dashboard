@@ -334,3 +334,31 @@ test('a form not on the list is kept only while the cursor is in it: left before
   expect(await box.isChecked()).toBe(was);
   expect(await due(page)).toBe(false);
 });
+
+const REFUSED = {
+  'amend a dose': { file: 'BLD-dispense.csv', theirs: [DOSE, OLD.concat('g3,t,sub-x1,2026-11-02,Pretend tablet,2 tablets,oral,Staff B,,,g1,by Staff B,,,,')], act: 'amend', form: 'form.med-change', box: '[name=why]', table: 'dispense', of: 'g1', says: 'That dose has already been amended or removed. Change the newer one.' },
+  'remove a dose': { file: 'BLD-dispense.csv', theirs: [DOSE, OLD.concat('g3,t,sub-x1,2026-11-02,Pretend tablet,1 tablet,oral,Staff B,,Entered in error,g1,,,,,')], act: 'remove', form: 'form.med-change', box: 'select', table: 'dispense', of: 'g1', says: 'That dose has already been amended or removed. Change the newer one.' },
+  'stop a course': { file: 'BLD-med_course.csv', theirs: [COURSE, ['mcr-1,t,sub-x1,Pretend tablet,1 tablet,Oral,08:00|18:00,2026-11-30,7,,,,,,,Staff A,2026-11-30T07:00:00Z', 'mcr-2,t,sub-x1,Pretend tablet,1 tablet,Oral,08:00|18:00,2026-11-30,7,2026-12-01,,,mcr-1,,Vet stopped it,Staff B,2026-12-01T08:00:00Z']], act: 'cstop', form: 'form.med-stop', box: 'select', table: 'med_course', of: 'mcr-1', says: 'That course has already been changed. Change the newer one.' },
+};
+for (const [name, w] of Object.entries(REFUSED)) {
+  test(`a change saved from a held form after someone else changed the same row names the old row, is refused, and says so: ${name} @regression`, async ({ page, guard }) => {
+    put(guard.world, 'BLD-med_course.csv', csv(COURSE, ['mcr-1,t,sub-x1,Pretend tablet,1 tablet,Oral,08:00|18:00,2026-11-30,7,,,,,,,Staff A,2026-11-30T07:00:00Z']));
+    await open(page, guard);
+    const sent = [];
+    await page.route(SINK, async (route) => { const b = JSON.parse(route.request().postData() || '{}'); if (b.table === w.table) sent.push(b.fields); await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'INVALID', message: w.says, fields: { corrects_id: w.says } }) }); });
+    const land = await readHeld(page, guard, () => STARTS['the Refresh button'](page));
+    if (w.file === 'BLD-dispense.csv') put(guard.world, w.file, csv(w.theirs[0], w.theirs[1].concat(OTHER))); else put(guard.world, w.file, csv(...w.theirs));
+    await meds(page).locator(':scope > summary').click();
+    await opened(page, w.act);
+    const f = meds(page).locator(w.form), box = f.locator(w.box).first();
+    if (await box.evaluate((x) => x.tagName === 'SELECT')) await box.selectOption({ index: 1 }); else await box.fill('Pretend reason');
+    await box.blur();
+    await land();
+    const rows = await page.evaluate((n) => T[n].length, w.file);
+    await f.locator('button[type=submit]').click();
+    await expect(f).toContainText(w.says);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].corrects_id).toBe(w.of);
+    expect(await page.evaluate((n) => T[n].length, w.file)).toBe(rows);
+  });
+}
