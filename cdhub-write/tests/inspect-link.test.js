@@ -456,7 +456,7 @@ function privateWorld() {
   return env;
 }
 
-test('people, reasons, sources, notes and any column nobody has allowed are not offered for a link, and refused by name if asked for @regression', () => {
+test('people, reasons, sources, notes and any column nobody has allowed are not offered for a link, and refused in plain words if sent @regression', () => {
   const env = privateWorld(), lists = env.ctx.sinkInspectChoices_().lists;
   Object.keys(PRIVATE).forEach((t) => {
     assert.deepEqual(Array.from(lists[t]).filter((c) => PRIVATE[t].includes(c) || /_id$|^id$/.test(c)), [], t);
