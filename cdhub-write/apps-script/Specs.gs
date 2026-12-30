@@ -576,6 +576,11 @@ var TABLES = {
     // the checked columns to be read. Nothing here rewrites an existing row.
     fastAppend: true,
     dupDateCols: ['happened_at'],   // S2: a different day written on paper is a different record   // outcome: a concern, not done or part done after a done is a new record, not a repeat (the owner 13 Nov 2026)
+    dupOther: function (r, clean) {
+      var text = function (v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+      if (clean.outcome !== 'recorded' || !text(clean.note) || clean.amount || clean.item || clean.item_id || clean.covered_ids || clean.exceptions) return false;
+      return r.note === undefined || text(r.note) !== text(clean.note);
+    },
     dupSkip: function (r) { return r.outcome === 'note'; },   // a note is in addition to done: never a duplicate, never blocks one
     stamp: function (row, ctx) { row.taken_at = ctx.nowIso; row.taken_by = ctx.who; },
     checkRow: function (row, errors, lookups) {
