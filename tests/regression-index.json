@@ -3820,6 +3820,10 @@
   "ref": 1724
  },
  {
+  "title": "a record-type file: a row with no date is shown as a problem and never sent; the dated row beside it is saved @regression",
+  "ref": 1
+ },
+ {
   "title": "only a failure that comes back 90 days ahead and goes away today is a date fault @regression",
   "ref": 1
  },
@@ -3833,6 +3837,102 @@
  },
  {
   "title": "on a quiet week the nightly run skips the browser and the weekly date run does not @regression",
+  "ref": 1
+ },
+ {
+  "title": "a page left open says the right day after midnight, and on both nights the clocks change @regression",
+  "ref": 1
+ },
+ {
+  "title": "the day follows the time zone it is given, also after a change to another and back @regression",
+  "ref": 1
+ },
+ {
+  "title": "working out the day ten thousand times makes one date tool, not ten thousand @regression",
+  "ref": 1
+ },
+ {
+  "title": "room and litter cards keep every line, the limits and a phone-size code on 2 and 4 per A4 @regression",
+  "ref": 1
+ },
+ {
+  "title": "an amended vaccination, ${name}: the card, the job list and every print follow the newer entry @regression",
+  "ref": 1
+ },
+ {
+  "title": "an entry that names itself as corrected still stands; only an entry another one names is left out @regression",
+  "ref": 1
+ },
+ {
+  "title": "a browser still holding the older due.js: the hub opens, the card and the job list count every entry @regression",
+  "ref": 1
+ },
+ {
+  "title": "with the older due.js the prints and the scores read every entry, as before @regression",
+  "ref": 1
+ },
+ {
+  "title": "an import whose answer was lost, then answered already saved with the row id: the proof joins that row by itself @regression",
+  "ref": 1
+ },
+ {
+  "title": "Undo pressed while the photo queue is still writing sends the proof on at once, not a minute later @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job photo whose save is found in the records hours later joins that row by itself, not another record of the same job that day @regression",
+  "ref": 1
+ },
+ {
+  "title": "a photo of one appliance joins the test of that appliance alone, and stays aside when only another one of that minute is on file @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: a medicine marked not done is never shown or counted as given, also when it corrects a given one @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: a part-done medicine is listed with its words and counted, but is not the last given; a concern is given, with its word @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: a corrected medicine shows once, on its corrected date and with its corrected amount @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: the same when the correction stands above the old row @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: the job stays due by its last full dose, before and after @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: a full dose and a part dose of the same day both show, and the full one is the last given @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: full and part doses of the same day, with the rows in the other order @regression",
+  "ref": 1
+ },
+ {
+  "title": "with an older copy of the medicine rows file in the browser the hub opens, and the card and the register list what was given @regression",
+  "ref": 1
+ },
+ {
+  "title": "with an older copy of the register file in the browser the register still opens @regression",
+  "ref": 1
+ },
+ {
+  "title": "medicines register: every page of a long month names the register and the month, and a month that fits is one page with no such word @regression",
+  "ref": 1
+ },
+ {
+  "title": "medicines register: at every size near a full page, no line spills onto a page without its heading @regression",
+  "ref": 1
+ },
+ {
+  "title": "with an older copy of the register file in the browser Print still opens the register @regression",
   "ref": 1
  }
 ]

@@ -418,3 +418,15 @@ test('delegation: from_date / to_date are whole London days; a visit given under
   e.nowMs = Date.parse('2026-10-17T09:00:00+01:00');
   assert.equal(asStaff('1').code, 'NOT_ALLOWED');   // the permission has ended
 });
+
+test('a visit type or a pass that asks for a private column is refused by name, and nothing is saved @regression', () => {
+  const e = denv(), f = e.file('BLD-subject.csv')[0], L = f.content.split(/\r?\n/).filter(Boolean);
+  f.content = L.map((l, i) => l + (i ? ',private words' : ',source')).join('\r\n') + '\r\n';
+  const t = typeId(e), types = e.ctx.store_read_('BLD-grant_type.csv', true).records.length, n = e.ctx.store_read_('BLD-inspect_link.csv', true).records.length;
+  const a = post(e, 'grant_type_save', Object.assign({}, INSPECTOR, { type_key: 'other', lists: 'subject', fields: 'subject.name|subject.source' }));
+  assert.equal(a.code, 'INVALID'); assert.match(a.fields.fields, /^Some of what is ticked stays inside the business\. Untick it: where it came from\.$/);
+  const b = give(e, { grant_type_id: t, fields: 'subject.name|subject.source' });
+  assert.equal(b.code, 'INVALID'); assert.match(b.fields.fields, /^Some of what is ticked stays inside the business\. Untick it: where it came from\.$/);
+  assert.equal(e.ctx.store_read_('BLD-grant_type.csv', true).records.length, types);
+  assert.equal(e.ctx.store_read_('BLD-inspect_link.csv', true).records.length, n);
+});

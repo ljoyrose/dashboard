@@ -933,7 +933,7 @@ test('a "no" row beats a "yes" row for the same column (area_reading.mitigation_
 test('a role sees only the rows the owner allowed: own_rows_days<=14 means my own entries from the last 14 days', () => {
   const env = withRead();
   assert.equal(save(env, req(env, { fields: { area_id: 'area-t1', min_c: '20', max_c: '22' } })).ok, true);                         // Sam, day 0
-  assert.equal(save(env, req(env, { code: env.codes.owner, fields: { area_id: 'area-t2', min_c: '19', max_c: '21' } })).ok, true);  // Olive, day 0
+  assert.equal(save(env, req(env, { code: env.codes.owner, fields: { area_id: 'area-t2', min_c: '19', max_c: '21' } })).ok, true);
   let r = read(env, { table: 'area_reading' });
   assert.equal(r.result.count, 1);                                                  // Sam sees Sam's only
   assert.equal(r.result.rows[0].taken_by, 'Sam Staff');

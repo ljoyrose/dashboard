@@ -1,6 +1,3 @@
-// Web Estate Hub, Stage 5 (Add): pure logic for the Add box. Builds the one request file the page drops into the
-// requests folder; the RR_WEB-ESTATE engine reads it, checks it again and writes one Properties row.
-// No network, no Drive, no DOM. Every example in the tests is invented (example.com style).
 (function (root, factory) {
   'use strict';
   var core = (typeof module === 'object' && module.exports) ? require('./core.js') : root.EstateCore;
@@ -23,7 +20,6 @@
   var FUNNEL_HOSTS = ['myclickfunnels.com', 'clickfunnels.com', 'cf2.com'];
   var APP_HOSTS = ['lovable.app', 'base44.app', 'overskill.app', 'vercel.app', 'netlify.app'];
 
-  // A first guess at the row kind from the address alone. the owner can always pick another kind in the Add box.
   function guessKind(target) {
     var t = typeof target === 'string' || target == null ? EstateCore.normaliseTarget(target) : target;
     if (!t || !t.ok) return 'site';

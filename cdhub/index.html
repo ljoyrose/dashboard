@@ -1764,17 +1764,15 @@ function build(){
       reason:r.reason,src:hn(r.source,{table:'dispense',col:'source'}),need:hn(r.ruling_needed),who:String(r.given_by||'').trim(),note:hn(r.note),
       id:r.id||'',fix:r.corrects_id||'',batch:r.batch||'',useBy:r.batch_use_by||'',dsp:1}); });
   var medType={}; (T['BLD-check_type.csv']||[]).forEach(function(t){ if(window.BLDMedRows&&BLDMedRows.isMedCheck(t)) medType[t.id]=t; });
+  function isCopied(r){ return !!copiedDose[String(r.id||'').toLowerCase()]; }
+  function onCard(r){ return !!medType[r.check_type_id]&&!!r.subject_id&&!!doseOn(r.happened_at||r.taken_at)&&!doseEnded(r)&&!(r.outcome==='note'&&r.note_for_id)&&!BLDMedRows.procedureDrug(r.item,r.note); }
+  var MR=window.BLDMedRows||{}, doseOf=MR.doseOf||function(r){ return /^(not_done|not_given|void|note)$|needed$/.test(String(r&&r.outcome||'').toLowerCase())?'not':'given'; }, doseWord=MR.doseWord||function(){ return ''; };
+  var carried=MR.carriedBy?MR.carriedBy(T['BLD-check_log.csv']||[],function(c){ return isCopied(c)||onCard(c); }):function(){ return ''; };
   (T['BLD-check_log.csv']||[]).forEach(function(r){
-    var t=medType[r.check_type_id]; if(!t) return;
-    if(doseEnded(r)) return;
-    if(r.outcome==='note'&&r.note_for_id||/needed$/.test(r.outcome)) return;
-    if(String(t.type_key||'').toLowerCase()!=='medicine'&&(r.outcome==='not_done'||r.outcome==='part_done')) return;
-    if(copiedDose[String(r.id||'').toLowerCase()]) return;
-    if(BLDMedRows.procedureDrug(r.item,r.note)) return;
-    var on=doseOn(r.happened_at||r.taken_at), k=BLDMedRows.doseKey(r.subject_id,on,r.item);
+    if(!medType[r.check_type_id]||!onCard(r)||isCopied(r)||doseOf(r)==='not'||carried(r.id)) return;
+    var on=doseOn(r.happened_at||r.taken_at), k=doseOf(r)==='part'?'':BLDMedRows.doseKey(r.subject_id,on,r.item);
     if(k&&seenDose[k]) return; if(k) seenDose[k]=1;
-    if(!r.subject_id) return;
-    (DSP[r.subject_id]=DSP[r.subject_id]||[]).push({on:on,product:r.item||'',pres:'',dose:r.amount||'',band:'',kg:'',basis:'',route:'',
+    (DSP[r.subject_id]=DSP[r.subject_id]||[]).push({on:on,product:r.item||'',pres:'',dose:r.amount||'',part:doseOf(r)==='part',word:doseWord(r),band:'',kg:'',basis:'',route:'',
       reason:'',src:'',need:'',who:String(r.given_by||r.taken_by||'').trim(),note:hn(r.note,{table:'check_log',col:'note',how:r.how_recorded})});
   });
   Object.keys(DSP).forEach(function(k){ DSP[k].sort(byDateDesc); });
@@ -1786,7 +1784,7 @@ function build(){
     (DNA[r.subject_id]=DNA[r.subject_id]||[]).push({code:r.marker_code,genotype:r.genotype,
       copies:r.copies,interp:r.interpretation,need:r.ruling_needed,lab:r.lab||'',on:r.tested_on||''}); });
   CD.dna=DNA;
-  var VAC={}, VACA={}; (T['BLD-vaccination.csv']||[]).forEach(function(r){ if(!r.subject_id) return;
+  var VAC={}, VACA={}; (BLDDue.standingRows?BLDDue.standingRows(T['BLD-vaccination.csv']):T['BLD-vaccination.csv']||[]).forEach(function(r){ if(!r.subject_id) return;
     var arch=!!String(r.voided_on||'').trim();   /* Archive (owner, 17 Nov 2026): the row stays in the sheet, marked voided_on, shown under Archived */
     ((arch?VACA:VAC)[r.subject_id]=(arch?VACA:VAC)[r.subject_id]||[]).push({id:r.id||'',vet:r.practice||r.administered_by||'',card:r.certificate_media_id||'',on:r.given_on||'',kind:r.event_kind||'',product:r.product_shorthand||r.product||'',
       covers:r.diseases_covered||'',titre:r.titre_result||'',protective:r.titre_protective||'',due:r.next_due_on_card||'',dueSrc:r.next_due_source||''}); });
@@ -2008,7 +2006,9 @@ function wGraph(h){ if(!h||h.length<2) return '';
   +'<polyline points="'+pts+'" class="wg-line"/>'
   +h.map(function(x,i){ return '<circle cx="'+X(x,i).toFixed(1)+'" cy="'+Y(x).toFixed(1)+'" r="2.5" class="wg-dot"><title>'+esc(dmy(x.on)+' '+x.kg+' kg')+'</title></circle>'; }).join('')
   +'</svg><p class="mut wg-cap"><span>'+esc(dmy(f.on))+' \u00b7 '+f.kg+' kg</span><span>'+mn+'\u2013'+mx+' kg</span><span>'+esc(dmy(l.on))+' \u00b7 '+l.kg+' kg</span></p>'; }
-function todayLondon(){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }catch(e){ return new Date().toISOString().slice(0,10); } }
+var DAY_FMT={};
+function dayFmt(zone){ return DAY_FMT[zone]||(DAY_FMT[zone]=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'})); }
+function todayLondon(){ try{ return dayFmt('Europe/London').format(new Date()); }catch(e){ return new Date().toISOString().slice(0,10); } }
 /* One dog-card save through the save script. The staff code is checked by the script. Plain answer for an older script. */
 async function sinkAct(action,fields){
  var j=await sinkSend({action:action,fields:fields});
@@ -3159,8 +3159,10 @@ var NO_WHY='No reason given';   /* reasons are optional; this marker keeps an en
 var MED_END_REASONS=['Not given: dog refused','Entered on the wrong dog','Entered twice','Wrong medicine entered','Vet stopped it'];
 function medMonthName(iso){ var m=/^(\d{4})-(\d{2})/.exec(iso||''); return m?['January','February','March','April','May','June','July','August','September','October','November','December'][+m[2]-1]+' '+m[1]:'No date'; }
 function medName(t){ return medUnnamed(t.product,t.need)?'Not named':(t.product||'Not named'); }
+function doseWords(t){ return [t.dose,t.word].filter(Boolean).join(', '); }
 function medDoseHtml(t){
  var nm=medName(t), rt=capFirst(t.route), sub=[t.dose,rt].filter(Boolean).map(esc).join(' · ');   /* rows hold oral or Oral: shown Oral */
+ if(t.word) sub=[doseWords(t),rt].filter(Boolean).map(esc).join(' · ');
  var extra=(t.batch?'batch '+esc(t.batch):'')+(t.useBy?(t.batch?' · ':'')+'use by '+esc(useByWords(t.useBy)):'');
  return '<div class="med-dose" data-k="dose" data-id="'+esc(t.id||'')+'" data-q="'+esc((nm+' '+(t.batch||'')+' '+(t.note||'')).toLowerCase())+'" data-p="'+esc(nm.toLowerCase())+'">'
   +'<div class="dcs-row"><span class="mut">'+esc(dmy(t.on))+'</span><b>'+esc(nm)+'</b>'+(sub?'<span class="mut">'+sub+'</span>':'')
@@ -3174,10 +3176,11 @@ function medDoseHtml(t){
 function medsBody(d){
  var all=d.treats||[], gone=(CD.dispenseRemoved||{})[d.id]||[], today=todayLondon(), mon=today.slice(0,7);
  var thisMonth=all.filter(function(t){ return String(t.on||'').slice(0,7)===mon; }).length;
+ var full=all.filter(function(t){ return !t.part; })[0];
  var since=new Date(Date.now()-30*864e5).toISOString().slice(0,10), recent={}, order=[];
- all.forEach(function(t){ if(String(t.on||'')<since) return; var k=medName(t); if(!recent[k]){ recent[k]=t; order.push(k); } });
+ all.forEach(function(t){ if(String(t.on||'')<since) return; var k=medName(t); if(!recent[k]) order.push(k); if(!recent[k]||recent[k].part&&!t.part) recent[k]=t; });
  var h='<div class="med-bar"><button type="button" class="btn med-add" data-med-act="add">+ Add dose</button><button type="button" class="btn" data-med-act="course" aria-expanded="false">Start a course</button><button type="button" class="btn" data-med-act="rx" aria-expanded="false">+ Prescription</button><button type="button" class="btn" data-med-act="batch" aria-expanded="false">+ Batch received</button>'
-  +'<span class="mut" data-k="med-sum">'+(all.length?'Last given '+esc(dmyShort(all[0].on))+' · '+thisMonth+' this month':'Nothing given yet')+'</span></div>';
+  +'<span class="mut" data-k="med-sum">'+(all.length?(full?'Last given '+esc(dmyShort(full.on))+' · ':'')+thisMonth+' this month':'Nothing given yet')+'</span></div>';
  h+='<form class="dcs-form med-form" onsubmit="return saveMed(event,\''+esc(d.id)+'\',\''+esc(d.id.replace(/^sub-/,''))+'\',this)">'
   +'<div class="dcs-row">'
    +'<label>Date<input type="date" name="on" value="'+today+'" max="'+today+'"></label>'
@@ -3201,7 +3204,7 @@ function medsBody(d){
  +'</form>';
  h+='<div data-k="med-cform-host"></div><div data-k="med-rxform-host"></div><div data-k="med-batchform-host"></div>'+medCoursesHtml(d)+medRxHtml(d)+medStockHtml(d);   /* the course form is drawn when asked for, so the add form stays the only form on the card */
  if(order.length) h+='<div class="med-now" data-k="med-recent"><b>Last 30 days</b>'+order.map(function(k){ var t=recent[k];
-   return '<div class="dcs-row"><b>'+esc(k)+'</b>'+(t.dose?'<span class="mut">'+esc(t.dose)+'</span>':'')+'<span class="mut">last '+esc(dmyShort(t.on))+'</span></div>'; }).join('')+'</div>';
+   return '<div class="dcs-row"><b>'+esc(k)+'</b>'+(doseWords(t)?'<span class="mut">'+esc(doseWords(t))+'</span>':'')+'<span class="mut">'+(t.part?'':'last ')+esc(dmyShort(t.on))+'</span></div>'; }).join('')+'</div>';
  if(!all.length&&!gone.length) return h+'<span class="mut" data-k="med-empty">No medicines yet. Add the first one above.</span>';
  var names={}; all.forEach(function(t){ names[medName(t)]=1; });
  h+='<div class="med-find"><input type="search" placeholder="Find a medicine, batch or note" aria-label="Find in medicines" data-med-q>'
@@ -3850,7 +3853,7 @@ function showTreats(id){
   var unk=/NOT STATED/.test(r.product||'');
   h+='<tr><td>'+esc(dmy(r.on))+'</td>'
    +'<td>'+(unk?'<span class="pill no">not stated</span>':'<b>'+esc(r.product)+'</b>'+(r.pres?'<br><span class="mut">'+esc(r.pres)+'</span>':''))+'</td>'
-   +'<td>'+(r.dose?'<b>'+esc(r.dose)+'</b>':'<span class="mut">\u2014</span>')+'</td>'
+   +'<td>'+(doseWords(r)?'<b>'+esc(doseWords(r))+'</b>':'<span class="mut">\u2014</span>')+'</td>'
    +'<td class="mut">'+(r.kg?esc(r.kg)+' kg on the day'+(r.band?', band '+esc(r.band):''):(r.need?esc(r.need):''))+'</td>'
    +'<td class="mut">'+esc(hideSource(r.src))+'</td></tr>'; }
  h+='</tbody></table></div>'
@@ -3880,7 +3883,7 @@ function sizeDot(b){ var c=CD.sizeColour&&CD.sizeColour[sizeKey(b)]; return c?'<
 function wtChange(dl){ if(dl===null||dl===undefined||isNaN(dl)) return '';
  var r=Math.round(dl*10)/10; if(!r) return 'no change · ';   /* 4 Dec 2026 (the owner): "= 0.0" read oddly */
  return (r>0?'↑ ':'↓ ')+Math.abs(r).toFixed(1)+' · '; }
-function lastOn(rows){ var last=''; (rows||[]).forEach(function(r){ if(r.on&&r.on>last) last=r.on; });
+function lastOn(rows){ var last=''; (rows||[]).forEach(function(r){ if(r.on&&r.on>last&&!r.part) last=r.on; });
  return last?' <span class="mut">· last '+esc(dmyShort(last))+'</span>':''; }
 /* DNA: clear / carrier / affected from the lab's words, else the copy count. Anything else stays a plain pill. */
 function dnaMarker(r){ return (CD.markers||{})[String(r.code||'').trim().toLowerCase()]; }
@@ -5469,7 +5472,7 @@ function presenceType(date){ var rows=(T['BLD-check_type.csv']||[]).filter(isPre
 function presenceFirst(){ var rows=(T['BLD-check_type.csv']||[]).filter(isPresenceType).filter(function(r){ return String(r.active).toLowerCase()!=='false'; });
  rows.sort(function(a,b){ return String(a.effective_from||'').localeCompare(String(b.effective_from||'')); });
  return rows[0]||null; }
-function londonDayOf(iso){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso)); }catch(e){ return String(iso||'').slice(0,10); } }
+function londonDayOf(iso){ try{ return dayFmt('Europe/London').format(new Date(iso)); }catch(e){ return String(iso||'').slice(0,10); } }
 function presenceIdSet(){ var ids={};
  (T['BLD-check_type.csv']||[]).forEach(function(r){ if(!isPresenceType(r)) return; ids[r.id]=1;
   if(window.BLDDue&&BLDDue.familyIds) BLDDue.familyIds(T['BLD-check_type.csv'], r.id).forEach(function(id){ ids[id]=1; }); });
@@ -6208,9 +6211,6 @@ function roundTakeN(aid,date){ if(date!==todayISO()) return 0; var x=ROUND[round
 function roundJobsLeft(date){ if(date!==todayISO()||typeof BLDJobCal==='undefined'||!BLDJobCal.roomLeft||!LAZY.jobcal.ready()) return {}; return BLDJobCal.roomLeft(compJobsV()); }
 function roundRoomN(dogs,todo){ var b=[]; if(dogs) b.push(dogs+' '+dogWord(dogs)); if(todo) b.push(todo+' to do'); return b.join(' \u00b7 '); }
 function dogWord(n){ return n===1?spW('common_name','animal').toLowerCase():spMany().toLowerCase(); }
-/* Why a dog is on the "not yet placed" card (OV11 14 Nov, Joy in 4.3): its latest occupancy row points at a place
-   the round leaves out on this day. The reason comes from the need rows in force (room.no_dogs, room.no_overnight,
-   room.in_use), never from room names. Tapping the name opens the same capacity-checked "place in" list as a move. */
 function unplacedWhy(d,date){
  var row=window.BLDOccupancy&&BLDOccupancy.rowOn?BLDOccupancy.rowOn(T['BLD-occupancy.csv']||[],d.id,date):null;
  var aid=row?row.area_id:'', a=aid?(CD.allAreas||CD.areas||[]).filter(function(x){ return x.id===aid; })[0]:null;
@@ -6723,7 +6723,7 @@ function hubUnsure(id,j){ if(!(j&&!j.ok&&(j.code==='NETWORK'||j.code==='BAD_ANSW
 function hubAnswer(id,j,b){ if(!(j&&j.ok===false&&j.code==='DUPLICATE')) return j;
  var it=hubList(HUB_BOX).filter(function(x){ return x.id===id; })[0]; b=it?it.body:b;
  if(b&&b.table==='area_reading') return tempDupAnswer(b.fields||{},j);
- return it&&it.unsure?{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:new Date().toISOString()}}:j; }
+ return it&&it.unsure?{ok:true,result:{status:'saved',repeat:true,earlier_try:true,was:j.duplicate_of||'',at:new Date().toISOString()}}:j; }
 /* DUPLICATE IS THE RECORD'S, NOT THIS DEVICE'S (17 Dec 2026, save audit H8): a reading answered "already saved" for its slot
    is compared with the record. Same numbers: saved. Other numbers, or not on this page: Not saved, with what is recorded. */
 function tempDupAnswer(f,j){ var hr=function(t){ return Date.parse(t); }, id=j.duplicate_of||'', rec=(T['BLD-area_reading.csv']||[]).filter(function(r){ return id?r.id===id:r.area_id===f.area_id&&hr(r.period_start)===hr(f.period_start)&&(r.thermometer_id||'')===(f.thermometer_id||''); })[0];
@@ -6793,6 +6793,7 @@ function hubDelivered(item,j){
  jcalDelivered(item,j);
  if(item.body.table==='area_reading') hubAsideCover(f,j);
  if(j&&j.ok&&j.result) pqRidSaved(item.id,j.result.ids&&j.result.ids.length?j.result.ids:[j.result.id],j.result.status==='queued');   /* photos waiting for it */
+ var was=[].concat(j&&j.ok&&j.result&&j.result.was||[]); if(was.length) pqRidSaved(item.id,was);
  medsImportDelivered(item,j); cardAfterDelivered(item.id,j);
  if(window.BLDHealthCheckUI) BLDHealthCheckUI.delivered(item,j);   /* a health check that waited: its kept photo joins the saved row */
  turnSettled(item,j);
@@ -6841,9 +6842,9 @@ async function hubCheckOld(g){
  if(!window.BLDKeptCheck) return; var now=Date.now(); if(now-hubOldAt<HUB_OLD_EVERY) return; hubOldAt=now;
  var old=hubOldToCheck(now).slice(0,20);
  for(var i=0;i<old.length;i++){ if(hubStop) return; var it=old[i]; hubInFlight[it.id]=1; var st;
-  try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
+  var hit={}; try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); },'',hit); }catch(e){ st='unknown'; }
   delete hubInFlight[it.id];
-  if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); } } }
+  if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,was:hit.ids||[],at:it.at}}); } } }
 function hubFlush(o){
  /* SEND NOW WHILE A SEND RUNS (the owner 4 Dec 2026, 06:06: the button said "Sending…" while the bar still said "held on
     this phone, not sent"): Send now ends the stop at once, even while an earlier send is still waiting; a send that can no
@@ -6883,9 +6884,9 @@ function hubFlush(o){
       could not check = kept, not sent this time. */
    if(window.BLDKeptCheck&&BLDKeptCheck.needsCheck(it,Date.now())){
     hubInFlight[it.id]=1; var st;
-    try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
+    var hit={}; try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); },'',hit); }catch(e){ st='unknown'; }
     delete hubInFlight[it.id];
-    if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); continue; }
+    if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,was:hit.ids||[],at:it.at}}); continue; }
     if(st!=='missing'){ if(o&&o.old) hubOldMsg='Not sent: the records could not be looked up just now. Press Send again.'; hubRetry(60000); continue; }
    }
    if(batch.length&&!(plain(it)&&plain(batch[0])&&sinkHot(it.body)===sinkHot(batch[0].body)&&batch.length<SINK_MANY_MAX)) await sendBatch();
@@ -6961,6 +6962,7 @@ function hubUndoAside(){ var a=hubAsideShown();
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
   var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
   if(back.length) hubPut(p[0],now.concat(back)); });
+ if(PQ_BUSY) PQ_BUSY.then(pqRun);
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); pqRun(); }   /* after the refusals are back */
 function hubAskRow(list,what){ return '<div class="hob-row" data-outbox-ask><span>Remove '+list.length+' '+what+': '+esc(hubKinds(list))+'? They are not in the records.</span>'
  +'<button type="button" class="btn danger" data-outbox-ask-yes>Remove</button><button type="button" class="btn" data-outbox-ask-no>Keep</button></div>'; }
@@ -8298,24 +8300,28 @@ function medsMake(R){ var period=(document.getElementById('medsPeriod')||{}).val
  var lines=R.build(rows,{month:ym,dog:regDog,named:named});
  return {ym:ym,lines:lines,head:{kennel:kennel,month:ym,printed:printed,named:named}}; }
 /* The register on screen (no dead ends, 1 Dec 2026): one line per dose, the dog opens its card; an empty period says where to add one. */
-function medsListHtml(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
- if(!x.lines.length) return '<p class="mut" data-meds-empty>No medicines recorded '+(x.period==='year'?'in '+esc(x.year):'this month')+'. A dose is added on each card.</p><p><a class="cb" href="#/dogs">Open '+esc(spMany())+'</a></p>';
- return '<ul class="ctl" data-meds-lines>'+x.lines.map(function(l){ var d=(CD._byId||{})[l.sid];
+function medsPrinted(R,l){ return R.printed?R.printed(l):l; }
+function medsListHtml(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); }, rows=medsPrinted(R,x.lines);
+ if(!rows.length) return '<p class="mut" data-meds-empty>No medicines recorded '+(x.period==='year'?'in '+esc(x.year):'this month')+'. A dose is added on each card.</p><p><a class="cb" href="#/dogs">Open '+esc(spMany())+'</a></p>';
+ return '<ul class="ctl" data-meds-lines>'+rows.map(function(l){ var d=(CD._byId||{})[l.sid];
   return '<li data-meds-line="'+esc(l.id)+'"><b>'+c(l,'date')+(l.time&&!l.noTime?' '+esc(l.time):'')+'</b> '+(d?'<a class="cb" href="#/dogs/'+esc(l.sid)+'" data-meds-dog>'+c(l,'dog')+'</a>':c(l,'dog'))
    +' \u2014 '+c(l,'product')+', '+c(l,'dose')+(l.given_by?' <span class="mut">by '+esc(l.given_by)+'</span>':'')+'</li>'; }).join('')+'</ul>'; }
 function bindMeds(){ var p=document.getElementById('medsPrint'), c=document.getElementById('medsCsv'), msg=document.getElementById('medsMsg'); if(!p||!c) return;
  var say=function(t){ if(msg) msg.textContent=t; };
  var sh=document.getElementById('medsShow'), box=document.getElementById('medsList'), shown=false;
- var show=function(){ medsLib().then(function(R){ var x=medsMake(R); if(box) box.innerHTML=medsListHtml(R,x); shown=true; say(x.lines.length+' entr'+(x.lines.length===1?'y':'ies')+' shown.'); })
+ var show=function(){ medsLib().then(function(R){ var x=medsMake(R), ns=medsPrinted(R,x.lines).length; if(box) box.innerHTML=medsListHtml(R,x); shown=true; say(ns+' entr'+(ns===1?'y':'ies')+' shown.'); })
   .catch(function(){ say('Not shown: the register could not load. Try again.'); }); };
  if(sh) sh.addEventListener('click',show);
  medsLib().then(function(R){ var s=medsSel(R); [['medsMonth','m'],['medsYear','y']].forEach(function(x){ var el=document.getElementById(x[0]), v=el&&el.value; if(!el) return; el.innerHTML=s[x[1]]; if(el.querySelector('option[value="'+v+'"]')) el.value=v; }); }).catch(function(){});   /* fetched now, so Print can open its tab inside the press and is not blocked; then the month numbers */
  var medsCard=p.closest('#compMeds'); if(medsCard) medsCard.addEventListener('change',function(){ var year=document.getElementById('medsPeriod'), monthSel=document.getElementById('medsMonth'); if(monthSel&&year) monthSel.disabled=year.value==='year'; if(shown) show(); });   /* a shown list follows the month picked */
  p.addEventListener('click',function(){ var R=window.BLDMedsRegister;
   if(!R){ say('Getting the register ready. Press Print again.'); medsLib().catch(function(){ say('Not opened: the register could not load. Try again.'); }); return; }
-  var x=medsMake(R), html=x.sheets?R.toYearHtml(x.head,x.sheets):R.toHtml(x.head,x.lines);
+  var x=medsMake(R);
+  if(!medsPrinted(R,x.lines).length){ say('No medicines recorded '+(x.period==='year'?'in '+x.year:'this month')+'. Nothing printed.'); return; }
+  var html=x.sheets?R.toYearHtml(x.head,x.sheets):R.toHtml(x.head,x.lines);
   window.__medsPrint=html; var w=window.open('meds-print.html','_blank');   /* meds-print.html prints window.__medsPrint */
-  if(w) say('Opened '+x.lines.length+' entr'+(x.lines.length===1?'y':'ies')+' to print.');
+  var np=medsPrinted(R,x.lines).length;
+  if(w) say('Opened '+np+' entr'+(np===1?'y':'ies')+' to print.');
   else { window.__medsPrint=''; saveBlob(new Blob([html],{type:'text/html'}),R.fileName(x.ym,'html')); say('Pop-ups are blocked, so the register was downloaded to print.'); } });
  c.addEventListener('click',function(){ medsLib().then(function(R){ var x=medsMake(R);
    saveBlob(new Blob([R.toCsv(x.head,x.lines)],{type:'text/csv;charset=utf-8'}),R.fileName(x.ym,'csv')); say('Downloaded '+x.lines.length+' entr'+(x.lines.length===1?'y':'ies')+'.'); })
@@ -8897,7 +8903,7 @@ function ypCtx(R){
   itemPhoto:function(id){ var m=BLDPhotos.mainOrLatest(recPhotos('items',id)); return m?dogPhotoId(m.drive_file_id):''; },
   litterName:function(id){ var l=null; litters.forEach(function(x){ if(x.id===id) l=x; }); return l&&typeof litName==='function'?'Litter '+litName(l):''; },
   meds:R?function(ym){ var lines=R.build(R.combine(T['BLD-dispense.csv']||[],T['BLD-check_log.csv']||[],T['BLD-check_type.csv']||[],todayISO(),T['BLD-links.csv']||[]),{month:ym,dog:regDog,named:medsNamed()});
-   return {columns:R.COLUMNS,lines:lines,cell:function(l,k){ return R.paperCell(l,k); }}; }:null };
+   return {columns:R.COLUMNS,lines:medsPrinted(R,lines),all:lines,cell:function(l,k){ return R.paperCell(l,k); }}; }:null };
 }
 /* The yearly print's own address. YP.sub is held decoded ("sop-Microchip Audit"): it is encoded again, or a name with a space
    fails the address pattern in goBody and the redraw after the print script loads opens Main. */
@@ -9109,7 +9115,7 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
   crop:function(file){ return photoDecode(file).then(function(src){ return !src||src.error?src:photoCrop(src,file.size?photoBytes(file.size):'',{skip:true}); }); }}, photoLoad:function(root){ return BLDPhotoLoad.fill(root); }}; }
 function impV(){ return {T:T,read:tableRead,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,gapsDraw:gapsDraw,gapsV:gapsV,gapsLoad:gapsLoad,GAPS:GAPS,status:gapsStatus,
  sink:{send:sinkSend,rid:sinkRid,bulk:SINK_BULK,fail:importFailText,many:SINK_MANY_MAX}}; }
-PAGES.imports=function(){ return CDImports.page(impV()); };
+PAGES.imports=function(){ return admOn()?CDImports.page(impV()):'<h2>Import &amp; export</h2><div class="card"><p class="mut">Only the owner sees Settings.</p></div>'; };
 function rotV(){ return {T:T,today:todayISO(),esc:esc,has:hasTable,dogs:function(){ return counts().here.length; },many:function(){ return spMany().toLowerCase(); },save:function(t,f){ return sinkPost(t,f).then(bbSaved); },redraw:function(){ go('rota',false); }}; }
 PAGES.rota=function(){ return BLDRotaView.page(rotV()); };   /* rota-view.js loads on first open of People > Rota (LAZY.rota) */
 PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
@@ -9285,7 +9291,7 @@ var NAV_CUR='';   /* the tab go() last marked: a later nav redraw marks the same
 function navCurrent(id){
  NAV_CUR=id; var sec=HubNav.sectionOf(id);
  Array.prototype.forEach.call(document.querySelectorAll('#nav [data-go]'),function(b){
-  var on=b.dataset.section?(sec&&b.dataset.section===sec.id):b.dataset.go===id;
+  var on=b.dataset.section?(sec&&b.dataset.section===sec.id):b.dataset.go===HubNav.menuView(id);
   if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
 }
 function go(id,push){
@@ -9367,7 +9373,7 @@ function goBody(id,push){
  chipsDraw(id); if(window.BLDMoveList) moveNote(id); if(id==='areas'&&window.BLDAreaWalk) BLDAreaWalk.returned();
  if(HUB_BACK_Y){ var by=HUB_BACK_Y; HUB_BACK_Y=0; setTimeout(function(){ window.scrollTo(0,by); },0); }
  if(id==='compliance') bindCompliance();
- if(id==='imports') CDImports.bind(main,impV());
+ if(id==='imports'&&admOn()) CDImports.bind(main,impV());
  if(id==='admin'){ AdminView.bind(admV()); bindNavMenu(); }
  /* #/admin/owner-url (4 Dec 2026, the owner could not find where to add the owner page address): open its fold, scroll to it, focus the box */
  if(id==='admin'&&sub==='owner-url') ownerUrlFocus(20);
