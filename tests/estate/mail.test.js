@@ -151,6 +151,32 @@ test('MX: lowest preference wins, provider words', () => {
   assert.deepEqual(E.emailProblems({ mx: 'Google Workspace' }), []);
 });
 
+test('no MX: not a fault only when the domain says it sends no mail', () => {
+  const none = M.mxHost(NX), nul = M.mxHost(mx('0 .')), spf = (t) => M.spfWord([t]);
+  const word = (m, t) => M.mxWord(m, t === undefined ? { word: 'missing', count: 0, record: '' } : spf(t));
+  const faults = (w, more) => M.summarise({ spf: 'pass', dmarc: 'reject', mx: w, ...more }).faults;
+  const quiet = word(none, 'v=spf1 -all');
+  assert.notEqual(quiet, 'none');
+  assert.equal(word(none, ' V=SPF1  -ALL '), quiet);
+  assert.equal(word(nul), quiet);
+  assert.equal(word(nul, 'v=spf1 include:_spf.example.com -all'), quiet);
+  for (const t of ['v=spf1 ~all', 'v=spf1 ?all', 'v=spf1 a -all', 'v=spf1 include:_spf.example.com -all', undefined]) {
+    assert.equal(word(none, t), 'none', String(t));
+    assert.deepEqual(faults(word(none, t)), ['no MX']);
+  }
+  assert.equal(M.mxWord(none, M.spfWord(['v=spf1 -all', 'v=spf1 -all'])), 'none', 'two records are not a clear statement');
+  assert.equal(M.mxWord(M.mxHost(mx('1 smtp.google.com.')), spf('v=spf1 -all')), 'Google Workspace');
+  assert.deepEqual(faults(quiet), []);
+  assert.deepEqual(M.summarise({ mx: quiet }).notes, ['no MX (sends no mail)']);
+  assert.deepEqual(faults(quiet, { mail_addresses: 0 }), []);
+  assert.deepEqual(faults(quiet, { mail_addresses: 2 }), ['no MX'], 'addresses on the Mail map still need an MX');
+  assert.deepEqual(M.summarise({ mx: quiet, dmarc: 'missing' }).faults, ['DMARC missing']);
+  assert.equal(M.mxLabel(quiet), 'none', 'the page keeps its own word');
+  const card = M.domainCards([{ kind: 'email-domain', url_or_domain: 'example.com', spf: 'pass', dkim: 'not found', dmarc: 'reject', mx: quiet }], null, null, '2026-12-30')[0];
+  assert.deepEqual(card.faults, []);
+  assert.equal(card.checks.find((c) => c.id === 'mx').level, 'ok');
+});
+
 test('forward chain: hop count, flag over one hop, unknown target, absent field', () => {
   const two = M.forwardChain({ forward_chain: 'forward.example.net → box.example.org → inbox.example.com' });
   assert.equal(two.hops, 2);
@@ -167,9 +193,13 @@ test('forward chain: hop count, flag over one hop, unknown target, absent field'
   const unk = M.forwardChain({ mx: 'Namecheap email forwarding' });
   assert.equal(unk.text, 'target unknown, needs registrar export');
   assert.equal(unk.unknown, true);
-  assert.equal(unk.flag, true);
-  assert.deepEqual(E.emailProblems({ mx: 'Namecheap email forwarding' }), ['target unknown, needs registrar export']);
-  assert.deepEqual(E.emailProblems({ mx: M.mxHost(mx('10 eforward1.registrar-servers.com.')) }), ['target unknown, needs registrar export']);
+  assert.equal(unk.flag, false);
+  assert.deepEqual(E.emailProblems({ mx: 'Namecheap email forwarding' }), []);
+  for (const host of ['eforward1.registrar-servers.com.', 'route1.mx.cloudflare.net.', 'mx1.improvmx.com.', 'mx1.forwardemail.net.']) {
+    const s = M.summarise({ spf: 'pass', dkim: 'not found', dmarc: 'reject', mx: M.mxWord(M.mxHost(mx('10 ' + host)), { word: 'pass' }) });
+    assert.deepEqual(s, { faults: [], notes: ['target unknown, needs registrar export'] }, host);
+  }
+  assert.deepEqual(E.emailProblems({ mx: 'Namecheap email forwarding', spf: 'missing' }), ['SPF missing'], 'another fault still counts');
   assert.deepEqual(E.emailProblems({
     mx: 'Namecheap email forwarding',
     forward_chain: 'forward.example.net to box.example.org to inbox.example.com'
