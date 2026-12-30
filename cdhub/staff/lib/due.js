@@ -246,7 +246,6 @@
     var n = parseInt(s, 10);
     return n > 0 ? n : null;
   }
-  /** The interval in force for a job on a day: its check_setting row then (when it sets one), else its own row in force then. */
   function everyOn(types, settings, day) {
     var rows = [].concat(types || []).filter(Boolean), t = null, s = null;
     rows.forEach(function (r) {
@@ -262,7 +261,6 @@
     });
     return everyDays(s && String(s.every_days || '').trim() !== '' ? s.every_days : t.every_days);
   }
-  /** Owed every day: the interval in force that day is 1. A blank interval is never daily (jobs of The round: see isRound). */
   function owedDaily(types, settings, day) { return everyOn(types, settings, day) === 1; }
   function includesOf(row) {
     return String(row.includes || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean);
