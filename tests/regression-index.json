@@ -3834,5 +3834,13 @@
  {
   "title": "on a quiet week the nightly run skips the browser and the weekly date run does not @regression",
   "ref": 1
+ },
+ {
+  "title": "an import whose answer was lost, then answered already saved with the row id: the proof joins that row by itself @regression",
+  "ref": 1
+ },
+ {
+  "title": "Undo pressed while the photo queue is still writing sends the proof on at once, not a minute later @regression",
+  "ref": 1
  }
 ]
