@@ -396,7 +396,9 @@
   'use strict';
   var CFG = window.DASH_CONFIG, CLIENT_ID = CFG.clientId, SCOPE = CFG.scopes.read, WRITE = CFG.scopes.write;
   // The owner's ClickUp key, from config: no owner names in code (19 Dec 2026).
-  var OWN = String((CFG.money || {}).owner || '').split('@')[0].toLowerCase(), OWNC = OWN.charAt(0).toUpperCase() + OWN.slice(1);
+  var OWN = '', OWNC = '';
+  function setOwner() { OWN = String((CFG.money || {}).owner || '').split('@')[0].toLowerCase(); OWNC = OWN.charAt(0).toUpperCase() + OWN.slice(1); }
+  setOwner();
   var FC = CFG.factory || {};
   var F = { logs: FC.logsFolderId, requests: FC.requestsFolderId, state: 'af-state.json' };
   var REFRESH_MS = 5 * 60 * 1000;
@@ -461,9 +463,9 @@
   function load() {
     if (!accessToken) return;
     if (!S) render();   // J34-F83: show "Reading…" while the first read runs, not the sign-in card again
-    findFile(F.logs, F.state).then(function (f) { return media(f.id).then(function (r) { return r.json(); }); })
-      .then(function (j) { S = j; err = null; allTasks(); applyPend(); var nf = 0; (j.failed || []).forEach(function (f) { if (sent[f.taskId]) { delete sent[f.taskId]; nf++; } }); if (nf) { saveSent(); banner(nf + ' click' + (nf > 1 ? 's' : '') + ' not applied. Click again.'); } $('stamp').textContent = String(j.mode).toUpperCase() === 'LIVE' ? '' : 'Test'; render(); })
-      .catch(function (e) { err = e.message; render(); });
+    Promise.all([findFile(F.logs, F.state).then(function (f) { return media(f.id).then(function (r) { return r.json(); }); }), window.DashOwner ? window.DashOwner.ready() : null])
+      .then(function (got) { var j = got[0]; setOwner(); S = j; err = null; allTasks(); applyPend(); var nf = 0; (j.failed || []).forEach(function (f) { if (sent[f.taskId]) { delete sent[f.taskId]; nf++; } }); if (nf) { saveSent(); banner(nf + ' click' + (nf > 1 ? 's' : '') + ' not applied. Click again.'); } $('stamp').textContent = String(j.mode).toUpperCase() === 'LIVE' ? '' : 'Test'; redraw('read'); })
+      .catch(function (e) { err = e.message; redraw('read'); });
   }
   function cardFor(t) {
     var m = String(t.desc || '').match(/\/d\/([A-Za-z0-9_-]{20,})/);
@@ -619,7 +621,6 @@
   }
   // Decide rows get Yes / No, Do rows get Done. A click drops a request file; the engine updates ClickUp.
   // Rows are grouped by app (the name before the first " · "), app by app, so stages never mix.
-  // The name before " · " first; else the task's app- tag, by app id or the app's own key ("Links · …" belongs to "LJR7 Links").
   function bare(x) { return String(x.name).replace(/^TEST-/, ''); }
   function appOf(t) {
     var A = apps(), n = String(t.name).replace(/^TEST-/, ''), a = n.indexOf(' · ') > 0 ? n.split(' · ')[0] : '';
@@ -1194,7 +1195,7 @@
     ['ROLE', 0, 'Do all its people have the same access?', ['0 no sign-in', '1 everyone the same', '2 roles with different access'], 'e.g. 2 = owner and staff see different things'],
     ['BELONG', 0, 'How many businesses can one person belong to?', ['0 none', '1 one', '2 many'], 'e.g. 2 = a handler working for several kennels'],
     ['GUEST', 0, 'Can a business let an outside person in?', ['0 no', '1 a scoped view (e.g. accountant)'], 'e.g. 1 = an inspector sees the licence pages only'],
-    ['HELP', 0, 'Can someone see the app as another person sees it?', ['0 nobody', '1 ' + OWNC + ', view only, logged', '2 brand admins too, if switched on', '3 can act as the person'], 'For support: who may look through a user\'s eyes'],
+    ['HELP', 0, 'Can someone see the app as another person sees it?', ['0 nobody', function () { return '1 ' + OWNC + ', view only, logged'; }, '2 brand admins too, if switched on', '3 can act as the person'], 'For support: who may look through a user\'s eyes'],
     ['JOIN', 0, 'Who can create an account?', ['0 invite only', "1 only through a brand's address or join link", '2 anyone signed in'], 'e.g. 1 = sign up only from a kennel\'s link'],
     ['CUST', 1, "How far into the business's customers does it go?", ['0 staff only', '1 records only', '2 customers read', '3 customers write', '4 customers pay in the app'], 'e.g. 2 = puppy buyers read their pack'],
     ['PRICE', 0, 'Same price for everyone?', ['0 no pricing', '1 one list', '2 plus a trade list', '3 a price per customer'], 'Prices the business charges its customers'],
@@ -1204,7 +1205,7 @@
     ['POST', 1, 'Can a stranger put data in without signing in?', ['0 nothing', '1 link-holders only', '2 anyone'], 'e.g. 2 = a public enquiry form'],
     ['BRAND', 0, 'Whose name is on the screen?', ['0 none', '1 one brand', '2 a brand per business'], 'e.g. 2 = each kennel\'s own name and logo'],
     ['SEND', 0, "What does the app send out to systems we don't control?", ['0 nothing', '1 users download their own data', '2 pushed out automatically'], 'e.g. 2 = posts results to a registry'],
-    ['PAY', 1, 'Does money move between parties in one chain?', ['0 none', '1 ' + OWNC + ' bills the business', '2 payouts within one chain (reseller or parent body)'], 'e.g. 1 = monthly subscription to you']
+    ['PAY', 1, 'Does money move between parties in one chain?', ['0 none', function () { return '1 ' + OWNC + ' bills the business'; }, '2 payouts within one chain (reseller or parent body)'], 'e.g. 1 = monthly subscription to you']
   ];
   // [field, question, (i) example, chips or null, must answer]
   var BRIEF = [
@@ -1242,7 +1243,7 @@
     KILLS.forEach(function (k) { if (!idea.a[k[0]]) idea.a[k[0]] = 'no'; });
     var er = function (k) { return formErr[k] ? '<div class="ferr">' + esc(formErr[k]) + '</div>' : ''; };
     var part = function (p) {
-      var opts = p[3].slice(); if (!p[1]) opts.push('? not yet known');
+      var opts = p[3].map(function (o) { return typeof o === 'function' ? o() : o; }); if (!p[1]) opts.push('? not yet known');
       return '<div class="fq" id="q-' + p[0] + '"><p class="qt"><span class="code">' + p[0] + '</span>' + esc(p[2]) + info(p[4]) + (p[1] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + chipsFor(p[0], opts) + er(p[0]) + '</div>';
     };
     var at = function (c) { return PARTS.map(function (p) { return p[0]; }).indexOf(c); }, money = PARTS.slice(at('PRICE'));
@@ -1539,27 +1540,28 @@
   }
   // Under the Do list: the way into Prompts (no extra bottom tab).
   function doFoot() { var n = sendsAll().filter(isOpen).length; return n ? '<p class="muted" style="margin:0"><a href="#/prompts" data-prompts-link><i class="ti ti-send"></i> Prompts ' + cnt(n) + '</a></p>' : ''; }
+  var plain = { paint: function (html) { $('view').innerHTML = html; }, redraw: function () { render(); }, quiet: function () { return false; } };
+  var screen = DashKit.steady ? DashKit.steady($('view'), function () { render(); }) : plain, redraw = screen.redraw, paint = screen.paint;
   function render() {
     var route = hashParts().path;
     if (!/^(me|item|app|today|prompts|queue|card|room|health|stuck|docs|all|new|problem|decide|do|rooms)$/.test(route[0])) route = ['rooms'];   // J34c-F02: an unknown address is Rooms, tab lit
     Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (a) { var here = route[0] === 'me' && route[1] === 'all' ? 'mine' : route[0]; a.setAttribute('aria-current', a.getAttribute('data-nav') === here || (/^(card|room|health|stuck|all|queue|new|problem)$/.test(route[0]) && a.getAttribute('data-nav') === 'rooms') ? 'page' : 'false'); });
     $('appPick').classList.toggle('hidden', !signedIn || !S); $('appPick').setAttribute('aria-expanded', appMenu ? 'true' : 'false');
-    $('appMenu').classList.toggle('hidden', !appMenu || !S); if (appMenu && S) $('appMenu').innerHTML = vAppMenu();
+    $('appMenu').classList.toggle('hidden', !appMenu || !S); if (appMenu && S && !screen.quiet()) $('appMenu').innerHTML = vAppMenu();
     $('signInBtn').classList.toggle('hidden', signedIn);
     $('signOutBtn').classList.toggle('hidden', !signedIn);
     $('refreshBtn').classList.toggle('hidden', !signedIn);
-    var v = $('view');
-    if (!signedIn) { v.innerHTML = '<div class="card"><b>Factory</b><button class="btn main" type="button" data-action="signin">' + ic('in') + 'Sign in with Google</button></div>'; return; }
-    if (err) { v.innerHTML = '<div class="banner">' + esc(err) + '</div>' + (route[0] === 'me' && !route[1] ? vMain() : ''); return; }
-    if (!S) { v.innerHTML = '<div class="card muted">Reading…</div>'; return; }
+    if (!signedIn) { paint('<div class="card"><b>Factory</b><button class="btn main" type="button" data-action="signin">' + ic('in') + 'Sign in with Google</button></div>'); return; }
+    if (err) { paint('<div class="banner">' + esc(err) + '</div>' + (route[0] === 'me' && !route[1] ? vMain() : '')); return; }
+    if (!S) { paint('<div class="card muted">Reading…</div>'); return; }
     allTasks();
     // Menu counts: unanswered, and TEST only when that tab shows TEST.
     var waiting = function (tab) { return function (t) { return !sent[t.id] && (fsOf(tab).test || !testT(t)); }; };
     tabN('nMe', meItems().filter(waiting('me')).length); tabN('nDecide', decisions().filter(waiting('decide')).length); tabN('nDo', mine().filter(waiting('do')).length);
     var tb = barTab(); if (tb) toUrl(tb);
-    v.innerHTML = route[0] === 'me' ? (route[1] === 'all' ? list('me', meItems(), 4, 'me') : vMain()) : route[0] === 'item' ? vItem(route[1]) : route[0] === 'app' ? vApp(route[1]) :
+    paint(route[0] === 'me' ? (route[1] === 'all' ? list('me', meItems(), 4, 'me') : vMain()) : route[0] === 'item' ? vItem(route[1]) : route[0] === 'app' ? vApp(route[1]) :
       route[0] === 'today' ? vToday() : route[0] === 'prompts' ? vPrompts() : route[0] === 'queue' ? list('queue', queue(route[1]), 5, 'view') : route[0] === 'card' ? vCard(route[1]) : route[0] === 'room' ? vRoom(route[1]) : route[0] === 'health' ? vHealth() : route[0] === 'stuck' ? vApps('Stuck 14+ days', apps().filter(stuck)) : route[0] === 'docs' ? vDocs() : route[0] === 'all' ? (route[1] === 'live' ? vApps('Live', liveApps()) : vPortfolio()) : route[0] === 'new' ? vNew() : route[0] === 'problem' ? vProblem(route[1]) : route[0] === 'decide' ? (route[1] === 'questions' || route[1] === 'gates' ? '<p class="muted" data-only="' + route[1] + '" style="margin:0">' + (route[1] === 'gates' ? 'Gates' : 'Questions') + ' only · <a href="#/decide">All of Decide</a></p>' + list('decide', route[1] === 'gates' ? gatesOf() : questionsOf(), 4, 'decide') : list('decide', decisions(), 4, 'decide') + decideFoot()) :
-      route[0] === 'do' ? list('do', mine(), 4, 'do') + doFoot() : vRooms();
+      route[0] === 'do' ? list('do', mine(), 4, 'do') + doFoot() : vRooms());
   }
 
   /* Ask box → AF › requests (the engine turns it into a ClickUp task) */
@@ -1636,7 +1638,7 @@
 
   /* sign-in (same pattern as Money Hub; one sign-in shared by the site) */
   function startTimer() { stopTimer(); timer = setInterval(load, REFRESH_MS); }
-  setInterval(function () { if (Object.keys(sentF).length && S) render(); }, 6e4);
+  setInterval(function () { if (Object.keys(sentF).length && S) redraw('read'); }, 6e4);
   function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
   function expired() { stopTimer(); accessToken = null; DashAuth.markExpired(); if (!auth.requestSilent()) banner('Sign-in expired. Sign in again.'); }
   function banner(t) { $('banner').className = 'banner'; $('banner').textContent = t; }

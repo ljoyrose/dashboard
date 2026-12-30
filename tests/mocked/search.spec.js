@@ -9,20 +9,20 @@ const signIn = async (page) => {
 
 test.describe('Search', () => {
   test('home: / opens search; it finds Drive file names per shared drive and Money to-dos, each a link @regression', async ({ page, guard }) => {
-    guard.world.file('srch-1', 'Clover vaccination plan.txt', 'invented', { parents: ['drv-alpha1'], driveId: 'drv-alpha1', mimeType: 'text/plain' });
+    guard.world.file('srch-1', 'Thistle vaccination plan.txt', 'invented', { parents: ['drv-alpha1'], driveId: 'drv-alpha1', mimeType: 'text/plain' });
     await page.goto('./');
     await signIn(page);
     await page.keyboard.press('/');
     const box = page.locator('#dashSearchBox');
     await expect(box).toBeFocused();
-    await box.fill('clover');
+    await box.fill('thistle');
     const dlg = page.locator('#dashSearch');
-    await expect(dlg.locator('[data-search-group="Drive · Test Drive Alpha"]')).toContainText('Clover vaccination plan.txt');
+    await expect(dlg.locator('[data-search-group="Drive · Test Drive Alpha"]')).toContainText('Thistle vaccination plan.txt');
     await box.fill('sample task ready');
     await expect(dlg.locator('[data-search-group="Money to-dos"] a', { hasText: 'Sample task ready now' })).toHaveAttribute('href', 'money/#/register/R001');
     await expect(page.locator('#dashSearchStatus')).toContainText(/\d+ results? for "sample task ready"/);
     // Drive search stays inside the shared drives (never My Drive) and only reads
-    const calls = guard.world.calls.filter((c) => /name contains 'clover'/.test(c.query));
+    const calls = guard.world.calls.filter((c) => /name contains 'thistle'/.test(c.query));
     expect(calls.length).toBeGreaterThan(0);
     for (const c of calls) { expect(c.method).toBe('GET'); expect(c.url).toContain('corpora=drive'); }
   });

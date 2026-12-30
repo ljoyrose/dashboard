@@ -5,14 +5,17 @@
 // Every-view-access uses axe's default rules; this adds the WCAG 2.2 tags and phone width.
 // When a page is made smaller, or a KNOWN item is fixed, lower its number here so it can never creep back.
 const { test, expect } = require('../support/test');
+const fs = require('fs');
+const path = require('path');
 const AxeBuilder = require('@axe-core/playwright').default;
 const { HUBS, go } = require('../support/hubs');
-const { withGrowth, isTabIcon } = require('../support/budgets');
+const { withGrowth, ownLoad, watchLoad } = require('../support/budgets');
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 // Body bytes of the page's own files on first load, measured 30 Oct 2026 (JOB 35.2 audit). Allowed: +10%.
 // From 3 Nov 2026 a PR that adds weight adds a file in tests/budget-growth/ (see tests/support/budgets.js) instead of editing this line.
 const BYTES = withGrowth({ home: 353000, cdhub: 123700, factory: 245800, food: 154200 });
+const LATE = withGrowth({ 'cdhub-late': 156600 })['cdhub-late'];
 // cdhub 176400 > 123700 (-52700) on 4 Dec 2026: job-calendar.js (about 58 KB) loads only when Dogs, Compliance or the yearly print
 // opens. Measured 1466253 with every growth file; limit about 1.47 MB.
 // cdhub 240000 > 176400 (-63600) on 4 Dec 2026: items-view.js (about 74 KB) loads only when Items or Compliance opens. Measured 1523759
@@ -58,11 +61,9 @@ for (const p of PAGES) {
     test(`${p.key} ${width}px: no new accessibility problems, load within 10%`, async ({ page, guard }) => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width, height: width > 400 ? 900 : 844 });
-      const sizes = [];
-      page.on('requestfinished', (r) => { if (new URL(r.url()).hostname === '127.0.0.1' && !isTabIcon(r)) sizes.push(r.sizes().then((s) => s.responseBodySize).catch(() => 0)); });
+      const size = ownLoad(page);
       await p.hub.open(page, guard);
-      await page.waitForLoadState('load');
-      const bytes = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
+      const bytes = await size();
       expect(bytes, `${p.key} loads ${bytes} bytes of its own files; budget ${BYTES[p.key]} + 10%`).toBeLessThanOrEqual(Math.round(BYTES[p.key] * 1.1));
       const worse = [];
       for (const v of p.hub.views) {
@@ -76,3 +77,47 @@ for (const p of PAGES) {
     });
   }
 }
+
+test('cdhub: files that load after the page has opened never change its page size', async ({ page, guard }) => {
+  const size = ownLoad(page);
+  await HUBS.cdhub.open(page, guard);
+  const first = await size();
+  await page.waitForFunction(() => LAZY.pr.ready(), null, { timeout: 15000 });
+  await page.waitForLoadState('networkidle');
+  expect(first).toBeGreaterThan(0);
+  expect(await size()).toBe(first);
+});
+
+const settled = async (page) => {
+  await page.waitForFunction(() => LAZY.pr.ready() && LAZY.walk.ready(), null, { timeout: 15000 });
+  await page.waitForLoadState('networkidle');
+};
+
+test('cdhub: the files that load by themselves after the page has opened stay within 10% of their measured size', async ({ page, guard }) => {
+  const load = watchLoad(page);
+  await HUBS.cdhub.open(page, guard);
+  await settled(page);
+  const bytes = await load.late();
+  expect(bytes, `cdhub loads ${bytes} bytes after opening (${load.lateNames().join(', ')}); budget ${LATE} + 10%`).toBeLessThanOrEqual(Math.round(LATE * 1.1));
+  expect(bytes, `cdhub loads only ${bytes} bytes after opening; lower the ${LATE} budget`).toBeGreaterThan(LATE * 0.8);
+});
+
+test('cdhub: a late file that grows is counted as late', async ({ page, guard }) => {
+  const load = watchLoad(page);
+  const real = fs.statSync(path.join(__dirname, '..', '..', 'cdhub', 'soc-page.js')).size;
+  let extra = 0;
+  await page.route('**/cdhub/soc-page.js', async (route) => {
+    const body = await (await route.fetch()).text() + ' '.repeat(5000);
+    extra = Buffer.byteLength(body) - real;
+    await route.fulfill({ status: 200, contentType: 'text/javascript', body });
+  });
+  await HUBS.cdhub.open(page, guard);
+  await settled(page);
+  const names = load.lateNames(), others = names.filter((n) => n !== 'cdhub/soc-page.js');
+  const known = others.reduce((t, n) => t + fs.statSync(path.join(__dirname, '..', '..', n)).size, 0);
+  expect(names).toContain('cdhub/soc-page.js');
+  expect(extra).toBe(5000);
+  const over = await load.late() - known - real;
+  expect(over).toBeGreaterThanOrEqual(5000);
+  expect(over).toBeLessThan(5300);
+});

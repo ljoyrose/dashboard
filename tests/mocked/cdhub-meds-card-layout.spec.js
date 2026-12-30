@@ -141,6 +141,7 @@ test('a Remove saved with no reason picked takes the dose off the card and lists
   await dose.getByRole('button', { name: 'Remove' }).click();
   await dose.locator('form.med-change button[type=submit]').click();   // nothing picked
   await expect.poll(() => st.bodies.filter((b) => b.table === 'dispense').length).toBe(1);
+  await expect(meds.locator('[data-k="med-removed-now"]')).toBeVisible();
   // drawn again from the hub's copy: the marker keeps the Remove row a Remove
   await page.evaluate(() => { build(); go('dogs/sub-x1', false); });
   const card = page.locator('#rows article.dc details.meds');

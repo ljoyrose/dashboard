@@ -1397,6 +1397,41 @@ test('kept-check: a daily check is found by check type, dog and day; a whole-sit
   assert.equal(K.needsCheck(item({ table: 'link', action: 'link_end' }), Date.parse('2026-11-25T00:00:00Z')), false);
 });
 
+test('kept-check: the row a kept job entry was saved as is named only when dog, place, part of the day and minute all agree @regression', async () => {
+  const K = require('../../cdhub/staff/lib/kept-check.js');
+  const at = '2026-11-19T09:00:20Z', row = (id, over) => Object.assign({ id, check_type_id: 'cty-1', subject_id: 'sub-a', area_id: '', time_given: 'part:1', happened_at: '2026-11-19T09:00:20+00:00' }, over);
+  const plain = { at, body: { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-1', subject_id: 'sub-a', time_given: 'part:1', happened_at: at } } };
+  assert.deepEqual(K.rowIds(plain, [row('l1', { happened_at: '2026-11-19T17:00:00Z' }), row('l2', { subject_id: 'sub-b' }), row('l3', { time_given: 'part:2' }), row('l4', { area_id: 'area-a' }), row('l5')]), ['l5']);
+  assert.deepEqual(K.rowIds({ at, body: { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-1', subject_id: 'sub-a' } } }, [row('l5')]), []);
+  const site = { at, body: { table: 'check_log', action: 'add_site', fields: { check_type_id: 'cty-1', dog_ids: 'sub-a|sub-b', happened_at: at } } };
+  assert.deepEqual(K.rowIds(site, [row('m1'), row('m2', { subject_id: 'sub-b' }), row('m3', { subject_id: 'sub-c' }), row('m4', { subject_id: '', covered_ids: 'sub-b|sub-d' })]), ['m1', 'm2', 'm4']);
+  assert.deepEqual(K.rowIds({ at, body: { table: 'area_reading', fields: { area_id: 'area-a', period_start: at } } }, [{ id: 'r1', area_id: 'area-a', period_start: at }]), []);
+  const hit = {};
+  assert.equal(await K.check(plain, async () => ({ ok: true, rows: [row('l5')] }), '2026-11-19', hit), 'found');
+  assert.deepEqual(hit.ids, ['l5']);
+  assert.equal(await K.check(plain, async () => ({ ok: true, rows: [row('l5')] }), '2026-11-19'), 'found');
+});
+
+test('kept-check: two appliances or two medicines of one minute: only the own record is named, none when it is not there or not certain @regression', async () => {
+  const K = require('../../cdhub/staff/lib/kept-check.js');
+  const at = '2026-11-19T09:00:20Z', base = { check_type_id: 'cty-1', subject_id: '', area_id: 'area-a', item_id: '', item: '', time_given: '', happened_at: at };
+  const entry = (over) => ({ at, body: { table: 'check_log', action: 'add', fields: Object.assign({ check_type_id: 'cty-1', area_id: 'area-a', happened_at: at }, over) } });
+  const row = (id, over) => Object.assign({}, base, { id }, over);
+  const tests = [row('a', { item_id: 'itm-a' }), row('b', { item_id: 'itm-b' }), row('c', { item_id: 'itm-c' })];
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), tests), ['b']);
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), [tests[0], tests[2]]), []);
+  const dog = { subject_id: 'sub-a', area_id: '' }, meds = [row('w', Object.assign({ item: 'Pretend  WORMER' }, dog)), row('f', Object.assign({ item: 'Pretend flea' }, dog))];
+  assert.deepEqual(K.rowIds(entry(Object.assign({ item: 'pretend wormer ' }, dog)), meds), ['w']);
+  assert.deepEqual(K.rowIds(entry(Object.assign({ item: 'pretend wormer' }, dog)), [meds[1]]), []);
+  assert.deepEqual(K.rowIds(entry(dog), meds), []);
+  assert.deepEqual(K.rowIds(entry(Object.assign({ item: 'pretend wormer' }, dog)), [meds[0], Object.assign({}, meds[0], { id: 'w2' })]), []);
+  const fixed = row('b2', { item_id: 'itm-b', corrects_id: 'b', outcome: 'ok' });
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), tests.concat(fixed)), ['b2']);
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), tests.concat(Object.assign({}, fixed, { outcome: 'void' }))), []);
+  assert.equal(K.sameRecord(entry({ item_id: 'itm-b' }), tests[1]), true);
+  assert.equal(K.sameRecord(entry({ item_id: 'itm-b' }), tests[0]), false);
+});
+
 // the owner 29 Nov 2026: an import of missed readings sent one request per row (17-37 s each live)
 test('submitMany: one add_many request for a list; each item kept until its own answer; old script falls back one by one; no answer keeps all @regression', async () => {
   const local = memStore(); const posts = []; let mode = 'many'; let release; let gate = null;
@@ -1593,6 +1628,27 @@ test('outbox: a save answered UNEXPECTED is kept, not refused, and is looked up 
   assert.equal(adds.length, 1);
   assert.equal(adds[0].request_id, 'rq-unexp-0001');
   assert.equal(r.kept, 0);
+});
+
+test('outbox: a kept job entry that turns out to be saved already tells whoever waits for it which row it is: looked up, or named in the answer @regression', async () => {
+  const at = new Date(Date.now() - 7 * 3600000).toISOString();
+  const entry = (rid, when, over) => Object.assign({ id: rid, at: when, body: { action: 'add', table: 'check_log', request_id: rid, fields: { check_type_id: 'cty-1', subject_id: 'sub-a', happened_at: at } } }, over);
+  const run = async (kept, answer) => {
+    const local = memStore(); local.setItem('bld.outbox', JSON.stringify([kept]));
+    const f = async (url, init = {}) => {
+      if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, readEnabled: true, tables: [{ key: 'check_log', on: true, mode: 'direct' }], proposed: [] }) };
+      return { json: async () => answer(JSON.parse(init.body)) };
+    };
+    const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+    s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setCode('ABC');
+    const told = []; s.outbox.onDelivered((item, j) => told.push([item.id, (j.result.ids || [])[0] || j.result.was || '']));
+    await s.outbox.flush({ old: true });
+    return { told, kept: s.outbox.count() };
+  };
+  const row = { id: 'log-own', check_type_id: 'cty-1', subject_id: 'sub-a', area_id: '', happened_at: at };
+  assert.deepEqual(await run(entry('rq-old-00001', at), (b) => ({ ok: true, result: { rows: b.filter && b.action === 'read' ? [Object.assign({}, row, { id: 'log-other', happened_at: new Date(Date.parse(at) - 3600000).toISOString() }), row] : [] } })), { told: [['rq-old-00001', 'log-own']], kept: 0 });
+  const now = new Date().toISOString();
+  assert.deepEqual(await run(entry('rq-new-00001', now, { unsure: true }), () => ({ ok: false, code: 'DUPLICATE', message: 'x', duplicate_of: 'log-was' })), { told: [['rq-new-00001', 'log-was']], kept: 0 });
 });
 
 test('kept-check: an entry the script answered UNEXPECTED is checked first at any age @regression', () => {

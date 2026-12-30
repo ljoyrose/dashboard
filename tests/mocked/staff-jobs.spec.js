@@ -1,5 +1,7 @@
 // Job screen on the staff page. Pretend rooms, dogs, tags and jobs; fake code and fake save address only.
 const { test, expect } = require('../support/test');
+const { pinTestDay } = require('../support/test-day');
+const { londonDay } = require('../support/london-day');
 
 test.use({ allowedConsole: [/404|ERR_INTERNET_DISCONNECTED/] });   // the no-signal test cuts sends off on purpose
 
@@ -314,7 +316,7 @@ test('a litter code with no litter jobs goes on to Move dogs as before', async (
 
 test('a whole-site clean ticks each room\'s daily clean, but never an isolation room', async ({ page }) => {
   const types = TYPES.concat([J('site_clean', 'Whole site cleaned', 'none', { every_days: '1', site_scope: 'one_line', includes: 'clean', not_in_areas: 'area-iso' })]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonDay(0);
   const log = { id: 'clg-9', check_type_id: 'cty-site_clean', outcome: 'ok', how_recorded: 'site_tap', taken_at: today + 'T09:00:00Z' };
   const over = {
     check_type: types, check_log: [log], area: [{ id: 'area-1', code: 'R1' }, { id: 'area-iso', code: 'R2' }],
@@ -548,7 +550,7 @@ test('a save refused as a repeat says so once, in plain words', async ({ page })
 });
 
 test('Part done needs a note, saves as part_done and shows on the card, not as done', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
+  await pinTestDay(page);
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/DOG2TAG2');
   await page.locator('[data-group="Grooming"]').click();
@@ -608,7 +610,7 @@ test('Earlier (late entry) saves the real day and time, ticks the card with that
   await page.locator('[data-group="Grooming"]').click();
   const ears = page.locator('[data-job="ears"]');
   const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
-  const yesterday = london(new Date(Date.now() - 86400000)), tomorrow = london(new Date(Date.now() + 86400000));
+  const yesterday = londonDay(-1), tomorrow = londonDay(1);
   await page.getByRole('button', { name: 'Earlier: Ears' }).click();
   await expect(page.getByText('From paper')).toHaveCount(0);
   // a future day is refused on the phone, before anything is sent
@@ -639,7 +641,7 @@ test('Earlier, owner time choices: part of day, exact, not known and now each sa
   const ears = page.locator('[data-job="ears"]');
   const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
   const hm = (d) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(d);
-  const yesterday = london(new Date(Date.now() - 86400000));
+  const yesterday = londonDay(-1);
   await page.getByRole('button', { name: 'Earlier: Ears' }).click();
   const when = ears.getByLabel('When');
   await ears.getByLabel('Day done').fill(yesterday);
@@ -693,7 +695,7 @@ test('Earlier, several days: a row per room per day, each judged and saved for i
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/SITETAG2');
   const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
-  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  const day = (n) => londonDay(-n);
   await page.getByRole('button', { name: 'Earlier: several days' }).click();
   await page.getByLabel('Job').selectOption('clean');
   await page.getByLabel('First day').fill(day(2));
@@ -750,10 +752,9 @@ test('Earlier, several days: Done all counts only confirmed saves as Saved; a re
     return route.fulfill({ headers: CORS, json: { ok: true, result: { items: b.items.map((it, i) => (i === 0 ? { request_id: it.request_id, ok: true, result: { status: 'saved', id: 'clg-ok' } } : { request_id: it.request_id, ok: false, code: 'INVALID', message: 'Some details need fixing', fields: { happened_at: 'That time is in the future.' } })) } } });
   });
   await page.goto('cdhub/staff/#s/SITETAG2');
-  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
   await page.getByRole('button', { name: 'Earlier: several days' }).click();
   await page.getByLabel('Job').selectOption('clean');
-  await page.getByLabel('First day').fill(london(new Date(Date.now() - 2 * 86400000)));
+  await page.getByLabel('First day').fill(londonDay(-2));
   await page.getByLabel('Days', { exact: true }).selectOption('7');
   await page.getByRole('button', { name: 'Show' }).click();
   const rows = page.locator('.job-row');
@@ -767,7 +768,7 @@ test('Earlier, several days: Done all counts only confirmed saves as Saved; a re
 
 test('Earlier, several days: dogs as they were on each day, and a job group enters every job in it', async ({ page }) => {
   const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
-  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  const day = (n) => londonDay(-n);
   // Pretend B arrived yesterday: two days ago only Pretend A was here
   const sent = await setup(page, { occupancy: [{ subject_id: 'dog-1', area_id: 'area-1', moved_in: '2026-10-01' }, { subject_id: 'dog-2', area_id: 'area-1', moved_in: day(1) }] });
   await page.goto('cdhub/staff/#s/SITETAG2');
@@ -1191,11 +1192,10 @@ test('Earlier, several days: up to 31 days, rows in batches, Done all says how m
   const dogs = [1, 2, 3, 4].map((i) => ({ id: 'dog-' + i, name: 'Pretend ' + i }));
   const sent = await setup(page, { subject: dogs, occupancy: dogs.map((x) => ({ subject_id: x.id, area_id: 'area-1', moved_in: '2026-01-01' })) });
   await page.goto('cdhub/staff/#s/SITETAG2');
-  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
   await page.getByRole('button', { name: 'Earlier: several days' }).click();
   await expect(page.getByLabel('Days', { exact: true }).locator('option')).toHaveText(['1 day', '7 days', '14 days', '31 days']);
   await page.getByLabel('Job').selectOption('weigh');
-  await page.getByLabel('First day').fill(london(new Date(Date.now() - 30 * 86400000)));
+  await page.getByLabel('First day').fill(londonDay(-30));
   await page.getByLabel('Days', { exact: true }).selectOption('31');
   await page.getByRole('button', { name: 'Show' }).click();
   await expect(page.locator('.job-row')).toHaveCount(124);   // 4 dogs x 31 days, today included
@@ -1216,10 +1216,9 @@ test('Earlier, several days: Done all sends the rows 25 to a request (124 rows: 
   const dogs = [1, 2, 3, 4].map((i) => ({ id: 'dog-' + i, name: 'Pretend ' + i }));
   const sent = await setup(page, { subject: dogs, occupancy: dogs.map((x) => ({ subject_id: x.id, area_id: 'area-1', moved_in: '2026-01-01' })) });
   await page.goto('cdhub/staff/#s/SITETAG2');
-  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
   await page.getByRole('button', { name: 'Earlier: several days' }).click();
   await page.getByLabel('Job').selectOption('ears');
-  await page.getByLabel('First day').fill(london(new Date(Date.now() - 30 * 86400000)));
+  await page.getByLabel('First day').fill(londonDay(-30));
   await page.getByLabel('Days', { exact: true }).selectOption('31');
   await page.getByRole('button', { name: 'Show' }).click();
   await page.getByRole('button', { name: 'Done all: 124' }).click();
@@ -1234,7 +1233,7 @@ test('Earlier, several days: Done all for a per-dog whole-site job sends each ro
   const sent = await setup(page);
   await page.goto('cdhub/staff/#s/SITETAG2');
   const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
-  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  const day = (n) => londonDay(-n);
   await page.getByRole('button', { name: 'Earlier: several days' }).click();
   await page.getByLabel('Job').selectOption('walk');
   await page.getByLabel('First day').fill(day(1));
@@ -1350,7 +1349,7 @@ test('Earlier, several days: rows already in the records tick, never red @regres
     return route.fulfill({ headers: CORS, json: { ok: true, result: { items: b.items.map((it) => Object.assign({ request_id: it.request_id }, DUP)) } } });
   });
   await page.goto('cdhub/staff/#s/SITETAG2');
-  const day = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(Date.now() - n * 86400000));
+  const day = (n) => londonDay(-n);
   await page.getByRole('button', { name: 'Earlier: several days' }).click();
   await page.getByLabel('Job').selectOption('clean');
   await page.getByLabel('First day').fill(day(2));
@@ -1461,8 +1460,7 @@ test('a whole-site dog job: a dog marked not needed today shows its Not needed m
 });
 
 test('Earlier, several days: a day whose not needed was undone is open again, and Done all saves it @regression', async ({ page }) => {
-  const london = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
-  const day = (n) => london(new Date(Date.now() - n * 86400000));
+  const day = (n) => londonDay(-n);
   const sent = await setup(page, { check_log: [
     { id: 'clg-nn', check_type_id: 'cty-clean', area_id: 'area-1', outcome: 'not_needed', happened_at: day(1) + 'T09:00:00Z', taken_at: day(1) + 'T09:00:00Z' },
     { id: 'clg-un', check_type_id: 'cty-clean', area_id: 'area-1', outcome: 'needed', note_for_id: 'clg-nn', happened_at: day(1) + 'T09:00:00Z', taken_at: day(1) + 'T09:05:00Z' }] });

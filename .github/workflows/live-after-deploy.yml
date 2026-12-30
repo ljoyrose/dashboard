@@ -118,13 +118,13 @@ jobs:
       - name: Live feature check red? Open or update the one live-site issue
         if: ${{ always() && steps.features.outcome == 'failure' }}
         continue-on-error: true
-        run: 'node tests/support/report-issue.js --state red --label live-site-red --title "cdhub: live feature check failed" --sha "$DEPLOYED_SHA" --failed test-results/results.json'
+        run: 'node tests/support/report-issue.js --state red --label live-site-red --title "cdhub: live feature check failed"'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Live site red? Open or update the one live-site issue
         if: ${{ always() && steps.live.outcome == 'failure' && steps.features.outcome != 'failure' }}
         continue-on-error: true
-        run: 'node tests/support/report-issue.js --state red --label live-site-red --title-prefix "cdhub: check failed" --results smoke-results.json --note "Technical check failed." --sha "$DEPLOYED_SHA"'
+        run: 'node tests/support/report-issue.js --state red --label live-site-red --title-prefix "cdhub: check failed" --results smoke-results.json --note "Technical check failed."'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Live site fine? Close the issue
