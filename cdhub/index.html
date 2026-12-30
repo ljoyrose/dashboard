@@ -1625,6 +1625,14 @@ function holdDue(){ var a=typing()?document.activeElement:null; if(a) HOLD.now=a
   HOLD.busy=performance.now();
   HOLD.timer=setInterval(function(){ var now=performance.now(); if(HOLD.due){ if(++n%60===0) pill(); if(LOAD.state!=='ok'||holding()){ HOLD.busy=now; return; } if(now-Math.max(HOLD.at,HOLD.busy)<HOLD_QUIET) return; }
    clearInterval(HOLD.timer); HOLD.timer=0; if(HOLD.due) go(SHOWN,false); },500); }
+var DAY_SEEN=todayLondon(), DAY_FORMS='form.med-form,form.med-cform,form.med-rxform,form.med-batchform,[data-weigh-form],[data-vax-form]';
+function dayTurn(){ var d=todayLondon(), was=DAY_SEEN; if(d===was) return; DAY_SEEN=d;
+  document.querySelectorAll('#main input[type=date]').forEach(function(x){ if(x.max===was) x.max=d;
+   var f=x.closest(DAY_FORMS); if(!f||f.hasAttribute('data-corrects')||x.defaultValue!==was||x.value!==was) return;
+   var touched=false; HOLD.els.forEach(function(c){ if(f.contains(c)&&holdVal(c)!==HOLD.was.get(c)) touched=true; }); if(touched) return;
+   x.defaultValue=d; x.value=d; if(HOLD.was.has(x)) HOLD.was.set(x,d); }); }
+setInterval(dayTurn,15000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) dayTurn(); });
 function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(HOLD.now&&!HOLD.now.contains(document.activeElement)) HOLD.now=null; if(SHOWN&&holding()){ navPatch(); holdDue(); pill(); dietPaint(); try{ holdFresh(); }catch(e){ console.warn('holdFresh: '+(e&&e.message||e)); } return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).

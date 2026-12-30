@@ -4022,5 +4022,17 @@
  {
   "title": "the hub opens when Google\\'s sign-in file is there before the page\\'s own script, signed out and signed in @regression",
   "ref": 1
+ },
+ {
+  "title": "after midnight an open form nobody has typed in shows today, and a typed one keeps its date but lets today be picked @regression",
+  "ref": 1
+ },
+ {
+  "title": "after midnight a dose someone is typing keeps the day it was started @regression",
+  "ref": 1
+ },
+ {
+  "title": "after midnight the amend form of a dose or a weight dated yesterday still says yesterday @regression",
+  "ref": 1
  }
 ]

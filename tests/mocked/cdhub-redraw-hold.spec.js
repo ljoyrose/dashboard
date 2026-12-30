@@ -6,8 +6,8 @@ const OLD = ['g1,t,sub-x1,2026-11-02,Pretend tablet,1 tablet,oral,Staff A,,,,,,,
 const OTHER = 'g2,t,sub-x1,2026-12-01,Pretend wormer,2 tablets,oral,Staff B,,,,,,,,';
 const TYPE = 'id,tenant_id,type_key,label,target,every_days,effective_from,active';
 
-async function open(page, guard) {
-  await page.clock.setFixedTime(new Date('2026-12-01T09:30:00Z'));
+async function open(page, guard, at = '2026-12-01T09:30:00Z') {
+  await page.clock.setFixedTime(new Date(at));
   put(guard.world, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,neuter_status', ['sub-x1,t,Dog A,Female,2021-01-01,Breeding Female,entire', 'sub-x2,t,Dog B,Female,2021-01-01,Breeding Female,entire']));
   put(guard.world, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-x1,Active', 's2,t,sub-x2,Active']));
   put(guard.world, 'BLD-check_type.csv', csv(TYPE, ['ct-1,t,grooming,Grooming,dog,1,2024-01-01,true']));
@@ -372,4 +372,45 @@ test('the hub opens when Google\'s sign-in file is there before the page\'s own 
   await page.reload();
   await settled(page);
   await expect(meds(page)).toHaveCount(1);
+});
+
+const YESTERDAY = 'g9,t,sub-x1,2026-12-01,Pretend tablet,1 tablet,oral,Staff A,,,,,,,,';
+async function pastMidnight(page) {
+  await page.clock.setFixedTime(new Date('2026-12-02T00:05:00Z'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
+const dayBox = (page, form) => page.locator(`#rows article.dc[data-dog="sub-x1"] ${form} input[type=date]`).first();
+
+test('after midnight an open form nobody has typed in shows today, and a typed one keeps its date but lets today be picked @regression', async ({ page, guard }) => {
+  await open(page, guard, '2026-12-01T23:50:00Z');
+  await page.evaluate(() => document.querySelectorAll('#rows article.dc details').forEach((d) => { d.open = true; }));
+  await opened(page, 'batch');
+  await meds(page).locator('form.med-batchform [name=product]').fill('Pretend drops');
+  await pastMidnight(page);
+  for (const f of ['form.med-form', '[data-weigh-form]', '[data-vax-form]']) await expect(dayBox(page, f)).toHaveValue('2026-12-02');
+  const batch = meds(page).locator('form.med-batchform [name=received]');
+  await expect(batch).toHaveValue('2026-12-01');
+  await expect(batch).toHaveAttribute('max', '2026-12-02');
+  expect(await page.evaluate(() => holdParts().length)).toBe(1);
+});
+
+test('after midnight a dose someone is typing keeps the day it was started @regression', async ({ page, guard }) => {
+  await open(page, guard, '2026-12-01T23:50:00Z');
+  await typeDose(page);
+  await pastMidnight(page);
+  await expect(form(page).locator('[name=on]')).toHaveValue('2026-12-01');
+  await expect(form(page).locator('[name=on]')).toHaveAttribute('max', '2026-12-02');
+});
+
+test('after midnight the amend form of a dose or a weight dated yesterday still says yesterday @regression', async ({ page, guard }) => {
+  put(guard.world, 'BLD-weight.csv', csv('id,tenant_id,subject_id,performed_on,weight_kg,unit,body_condition_score', ['w1,t,sub-x1,2026-12-01,12.4,kg,']));
+  await open(page, guard, '2026-12-01T23:50:00Z');
+  await page.evaluate((r) => { const k = 'id,tenant_id,subject_id,given_on,product,dose_volume,route,given_by'.split(','), v = r.split(','), o = {}; k.forEach((x, i) => { o[x] = v[i]; }); T['BLD-dispense.csv'].push(o); showTables(); go(SHOWN, false); }, YESTERDAY);
+  await page.evaluate(() => document.querySelectorAll('#rows article.dc details').forEach((d) => { d.open = true; }));
+  await meds(page).locator('.med-dose[data-id="g9"] [data-med-act="amend"]').click();
+  await page.locator('#rows article.dc[data-dog="sub-x1"] [data-weigh-edit]').first().evaluate((b) => b.click());
+  await pastMidnight(page);
+  await expect(meds(page).locator('form.med-change [name=on]')).toHaveValue('2026-12-01');
+  await expect(dayBox(page, '[data-weigh-form]')).toHaveValue('2026-12-01');
+  await expect(form(page).locator('[name=on]')).toHaveValue('2026-12-02');
 });
