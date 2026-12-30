@@ -3,7 +3,7 @@
 // reached the outbox and were gone after a reload. Now the parts after it are kept as well, and the line says how many.
 // A refused part still stops the rest; a demo save keeps nothing; switched-off parts are held and the line says so. A litter move is never queued. Invented rows; pretend save script.
 const { test, expect, HUBS } = require('../fixtures/job34/load');
-const { SINK } = require('../support/dog-photo-world');
+const { SINK, csv, put } = require('../support/dog-photo-world');
 
 async function open(page, guard, answer) {
   await HUBS.cdhub.open(page, guard);
@@ -48,6 +48,7 @@ test('the parts kept after one is kept each have their own request id, the same 
 
 test('moving a litter again after a kept move goes past the dogs already moved, not stopping at the first @regression', async ({ page, guard }) => {
   await HUBS.cdhub.open(page, guard);
+  await page.waitForFunction(() => LOAD.later === 'ok');
   const sent = [];
   await page.route(SINK, (route) => {
     const b = JSON.parse(route.request().postData() || '{}'); sent.push(b);
@@ -63,6 +64,37 @@ test('moving a litter again after a kept move goes past the dogs already moved, 
   }, [area]);
   await page.evaluate(async ([a]) => { await roundAddLitter(a, 'lit-test-1', document.createElement('span')); }, [area]);
   expect(sent.filter((b) => b.table === 'occupancy').map((b) => b.fields.subject_id)).toEqual(['sub-lit-a', 'sub-lit-b']);
+});
+
+test('a whole litter move is sent for the dam and every pup when the second batch of records lands between two saves @regression', async ({ page, guard }) => {
+  const w = guard.world, born = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  put(w, 'BLD-subject.csv', csv('id,tenant_id,name,sex,dob,kind,birth_litter_id', ['sub-dam,t,Pretend Dam,Female,2021-01-01,Breeding Female,', `sub-pa,t,Pretend Pup A,Male,${born},Puppy,lit-1`, `sub-pb,t,Pretend Pup B,Male,${born},Puppy,lit-1`]));
+  put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['s1,t,sub-dam,Active', 's2,t,sub-pa,Active', 's3,t,sub-pb,Active']));
+  put(w, 'BLD-litter.csv', csv('id,tenant_id,dam_subject_id,whelped_on', [`lit-1,t,sub-dam,${born}`]));
+  put(w, 'BLD-occupancy.csv', csv('id,tenant_id,subject_id,area_id,moved_in,moved_out', []));
+  put(w, 'BLD-clinical_note.csv', csv('id,subject_id', []));
+  const slow = w.files.find((f) => f.name === 'BLD-clinical_note.csv' && !f.trashed);
+  let land; const held = new Promise((r) => { land = r; });
+  await page.route((u) => u.href.includes(slow.id), async (route) => { await held; await route.fallback(); });
+  await HUBS.cdhub.open(page, guard);
+  const sent = [], states = [];
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    if (b.table === 'occupancy') {
+      sent.push(b.fields.subject_id);
+      if (sent.length === 1) {
+        states.push(await page.evaluate(() => LOAD.later));
+        land();
+        await page.waitForFunction(() => LOAD.later === 'ok');
+        states.push('landed');
+      }
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 'saved', id: 'occ-' + sent.length } }) });
+  });
+  await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
+  await page.evaluate(() => roundAddLitter(CD.areas[0].id, 'lit-1', document.createElement('span')));
+  expect(states).toEqual(['wait', 'landed']);
+  expect(sent).toEqual(['sub-dam', 'sub-pa', 'sub-pb']);
 });
 
 test('a save of several parts with its table switched off says the parts are held until switched on, not sent when they can @regression', async ({ page, guard }) => {
