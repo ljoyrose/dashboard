@@ -1,5 +1,3 @@
-// Web Estate traffic this month (13 Nov 2026). Run: node --test tests/estate/traffic.test.js
-// Every key, source and number here is invented.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const T = require('../../estate/traffic.js');

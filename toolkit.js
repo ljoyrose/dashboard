@@ -737,5 +737,82 @@
   }
 
   // Long pages in groups (the owner, 17 Dec 2026).
-  root.DashKit = { applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY, open: foldOpenBox }, sections: function (g, o, f) { var h = (o || {}).head || 'h3'; return root.SectionMenu ? SectionMenu.html(g, o) : (f.l || document.head.append(f.l = Object.assign(document.createElement('script'), { src: (typeof BLDVer === 'object' && BLDVer ? BLDVer.src(SITE + 'section-menu.js') : SITE + 'section-menu.js'), onload: function () { SectionMenu.up(); } })), g.map(function (x, i) { return '<' + h + ' data-smf' + (i ? '' : '="' + escHtml(JSON.stringify([g.map(function (y) { return [y[0], y[2], y[3]]; }), o])) + '"') + '>' + escHtml(x[0]) + '</' + h + '>' + x[1]; }).join('') + '<!--sme-->'); } };
+  function steady(view, render) {
+    var painted = '', quiet = '', held = false, later = '', timer = null, lost = {}, done = [], typedAt = 0;
+    function typing() {
+      var e = root.document.activeElement;
+      return !!e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && view.contains(e) && Date.now() - typedAt < 60000;
+    }
+    function fold(e, near) {
+      var card = e.closest('.card'), h = card && card.querySelector('h2'), sum = e.querySelector('summary'), all = 'input,select,textarea';
+      var own = sum && Array.prototype.filter.call(sum.querySelectorAll('*'), function (x) { return Object.keys(x.dataset).length; })[0];
+      var mark = own || e.querySelector(all) || (near && near.closest('.card') === card ? near : null);
+      return [h ? h.textContent : '', mark ? JSON.stringify(mark.dataset) : '', own || !sum ? '' : sum.textContent.replace(/\d+/g, '')].join('|');
+    }
+    function key(e, near) {
+      return [e.tagName, e.type || '', e.name || '', JSON.stringify(e.dataset), e.getAttribute('aria-label') || '', e.getAttribute('href') || '', e.tagName === 'DETAILS' ? fold(e, near) : ''].join('|');
+    }
+    function each(fn) {
+      var seen = {}, near = null;
+      Array.prototype.forEach.call(view.querySelectorAll('input,select,textarea,details,button,a'), function (e) {
+        var k = key(e, near); seen[k] = (seen[k] || 0) + 1; fn(e, k + '#' + seen[k]);
+        if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)) near = e;
+      });
+    }
+    function boxes() {
+      var out = {};
+      each(function (e, k) {
+        var tick = /^(checkbox|radio)$/.test(e.type), b = {}, first = e.tagName === 'SELECT' && (e.querySelector('option[selected]') || e.options[0]);
+        if (e.tagName === 'DETAILS') b.open = e.open;
+        else if (tick && e.checked !== e.defaultChecked) b.checked = e.checked;
+        else if (first && !first.selected) b.value = e.value;
+        else if (/^(INPUT|TEXTAREA)$/.test(e.tagName) && !tick && e.type !== 'file' && e.value !== e.defaultValue) b.value = e.value;
+        if (e === root.document.activeElement) { b.on = true; try { b.at = [e.selectionStart, e.selectionEnd]; } catch (x) {} }
+        if (Object.keys(b).length) out[k] = b;
+      });
+      return out;
+    }
+    function putBack(was) {
+      each(function (e, k) {
+        var b = was[k]; if (!b) return;
+        delete was[k];
+        if ('open' in b) e.open = b.open;
+        if ('checked' in b) e.checked = b.checked;
+        if ('value' in b) { e.value = b.value; if (e.hasAttribute('data-find')) e.dispatchEvent(new root.Event('input', { bubbles: true })); }
+        if (b.on) { e.focus({ preventScroll: true }); if (b.at && b.at[0] != null) try { e.setSelectionRange(b.at[0], b.at[1]); } catch (x) {} }
+      });
+      Object.keys(was).forEach(function (k) { if (!('value' in was[k])) delete was[k]; else delete was[k].on; });
+      return was;
+    }
+    function paint(html) {
+      if (quiet === 'read' && html === painted) return;
+      var was = quiet ? Object.assign({}, lost, boxes()) : null;
+      if (was) Object.keys(was).forEach(function (k) { if (done.some(function (d) { return k.indexOf(JSON.stringify(d)) >= 0; })) delete was[k]; });
+      view.innerHTML = painted = html;
+      lost = was ? putBack(was) : {};
+    }
+    function redraw(why, saved) {
+      if (saved) done.push(saved);
+      if (held || (why === 'read' && typing())) {
+        later = later === 'saved' ? later : why;
+        if (!timer) timer = root.setTimeout(letGo, held ? 3000 : 60000);
+        return;
+      }
+      quiet = why;
+      try { render(); } finally { quiet = ''; done = []; }
+    }
+    function letGo() {
+      held = false;
+      root.clearTimeout(timer); timer = null;
+      var why = later; later = '';
+      if (why) redraw(why);
+    }
+    ['input', 'pointerdown', 'keydown'].forEach(function (n) { view.addEventListener(n, function (e) { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) typedAt = Date.now(); }, true); });
+    view.addEventListener('focusout', function () { root.setTimeout(function () { if (later && !held && !typing()) letGo(); }, 0); });
+    root.document.addEventListener('pointerdown', function () { held = true; }, true);
+    ['pointerup', 'pointercancel', 'contextmenu'].forEach(function (n) { root.document.addEventListener(n, function () { root.setTimeout(letGo, 60); }, true); });
+    root.addEventListener('blur', letGo);
+    return { paint: paint, redraw: redraw, quiet: function () { return !!quiet; } };
+  }
+  root.DashKit = { steady: steady, applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY, open: foldOpenBox }, sections: function (g, o, f) { var h = (o || {}).head || 'h3'; return root.SectionMenu ? SectionMenu.html(g, o) : (f.l || document.head.append(f.l = Object.assign(document.createElement('script'), { src: (typeof BLDVer === 'object' && BLDVer ? BLDVer.src(SITE + 'section-menu.js') : SITE + 'section-menu.js'), onload: function () { SectionMenu.up(); } })), g.map(function (x, i) { return '<' + h + ' data-smf' + (i ? '' : '="' + escHtml(JSON.stringify([g.map(function (y) { return [y[0], y[2], y[3]]; }), o])) + '"') + '>' + escHtml(x[0]) + '</' + h + '>' + x[1]; }).join('') + '<!--sme-->'); } };
 })(typeof window !== 'undefined' ? window : this);
