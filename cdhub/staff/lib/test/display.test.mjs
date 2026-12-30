@@ -20,7 +20,7 @@ assert.equal(H('Whelping (Room 3 bins)'), 'Whelping (Room 3 bins)');
 assert.equal(H('Moved (Dog A 11 Nov)'), 'Moved (Dog A 11 Nov)');
 const short = BLDDisplay.marblePupName;
 assert.equal(short('Blue merle marble', ''), 'z-b-merle');
-assert.equal(short('Marble pup', 'Blue merle'), 'z-b-merle');
+assert.equal(short('marble pup', 'Blue merle'), 'z-b-merle');
 assert.equal(short('Red merle 2', ''), 'z-r-merle-2');
 assert.equal(short('z-b-merle', ''), 'z-b-merle');
 assert.equal(short('Nell', 'solid'), '');

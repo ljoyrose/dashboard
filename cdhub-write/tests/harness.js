@@ -307,7 +307,7 @@ function standardEnv(over = {}) {
     return env.ctx.adminAddStaffCode_t();
   };
   env.codes.staff = mk('Sam Staff', 'STAFF');
-  env.codes.owner = mk('Olive Owner', 'OWNER');
+  env.codes.owner = mk('Ola Owner', 'OWNER');
   // public ids (sc-xxxxxx) of the two codes, read from the registry; the ids are not secret
   env.ids = {};
   const reg = JSON.parse(env.props.STAFF_REGISTRY);
