@@ -458,18 +458,18 @@
       item.body.fields.corrects_id = id;
       outboxWrite(outboxRead().map(function (x) { return x.id === item.id ? Object.assign({}, x, { body: item.body }) : x; }));
     }
-    function sendKept(item, decided, asked) {
+    function sendKept(item, byHand, sendOld) {
       if (inFlight[item.id]) return inFlight[item.id];
-      var hit = {}, K = keptLib(), checkFirst = !(decided && item.body.table === 'dispense') && !!(K && K.needsCheck(item, Date.now()));
+      var hit = {}, K = keptLib(), checkFirst = !(byHand && item.body.table === 'dispense') && !!(K && K.needsCheck(item, Date.now()));
       var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }, '', hit) : Promise.resolve('missing')).then(function (state) {
         if (state === 'found') { authWait = null; coverAside(item.body); dropEntry(item.id); dropCache(item.body.table); delivered(item, { ok: true, result: { status: 'saved', repeat: true, earlier_try: true, ids: hit.ids || [] } }); return; }
-        if (state === 'alike' && !decided) { markOnFile(item.id, false, hit.removed); return; }
+        if (state === 'alike' && !byHand) { markOnFile(item.id, false, hit.removed); return; }
         if (state === 'alike') pointAtNewest(item, hit.newest);
-        if (state === 'unknown' && !(hit.far && (decided || asked))) { scheduleRetry(60000); return; }
+        if (state === 'unknown' && !(hit.far && (byHand || sendOld))) { scheduleRetry(60000); return; }
         var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
         return oneAtATime(function () { return postOnce(body); })
           .then(function (j) { var a = answerFor(item.id, j); settle(item.id, a, auth); if (a && a.ok) delivered(item, a); }, function () { markUnsure(item.id); scheduleRetry(60000); });
-      }).then(function () { if (decided && outboxRead().some(function (x) { return x.id === item.id; })) markOnFile(item.id, true); });
+      }).then(function () { if (byHand && outboxRead().some(function (x) { return x.id === item.id; })) markOnFile(item.id, true); });
       inFlight[item.id] = p;
       var off = function () { delete inFlight[item.id]; };
       p.then(off, off);

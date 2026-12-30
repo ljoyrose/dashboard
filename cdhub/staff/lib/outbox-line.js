@@ -19,21 +19,21 @@
 
   function el(doc, tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(doc, text, quiet, fn) { var b = el(doc, 'button', quiet ? 'btn quiet' : 'btn', text); b.type = 'button'; b.onclick = fn; return b; }
-  var NAMES = {}, asked = {}, tries = 0, NAME_COL = { subject: ['name'], check_type: ['label'], area: ['code', 'name'] };
+  var NAMES = {}, loading = {}, tries = 0, NAME_COL = { subject: ['name'], check_type: ['label'], area: ['code', 'name'] };
   function nameOf(kind, id) { return (NAMES[kind] && NAMES[kind][id]) || ''; }
   function again(done) { if (tries < 30) { tries += 1; setTimeout(done, tries < 6 ? 1500 : 20000); } }
   function askNames(save, done) {
     if (!save || typeof save.read !== 'function') return;
     Object.keys(NAME_COL).forEach(function (kind) {
-      if (NAMES[kind] || asked[kind]) return;
-      asked[kind] = 1;
+      if (NAMES[kind] || loading[kind]) return;
+      loading[kind] = 1;
       Promise.resolve(save.read(kind)).then(function (r) {
-        asked[kind] = 0;
+        loading[kind] = 0;
         if (!r || !r.ok) { again(done); return; }
         var m = NAMES[kind] = {};
         (r.rows || []).forEach(function (x) { NAME_COL[kind].some(function (c) { return (m[x.id] = String(x[c] || '')); }); });
         done();
-      }, function () { asked[kind] = 0; again(done); });
+      }, function () { loading[kind] = 0; again(done); });
     });
   }
   function dayText(iso) { var t = Date.parse(iso + 'T12:00:00Z'); return isNaN(t) ? String(iso || '') : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(t)); }
