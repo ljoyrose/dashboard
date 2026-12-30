@@ -33,3 +33,14 @@ test('with an older copy of the register file in the browser the register still 
   const seen = await page.evaluate(() => medsLib().then((R) => { const x = { lines: R.build(R.combine([], T['BLD-check_log.csv'], T['BLD-check_type.csv'], '2026-11-24', []), { month: '2026-11', dog: () => ({ name: 'A' }), named: (n) => n }) }; return [typeof R.printed, medsListHtml(R, x).match(/data-meds-line=/g).length, ypCtx(R).meds('2026-11').lines.length]; }));
   expect(seen).toEqual(['undefined', 3, 3]);
 });
+
+test('with an older copy of the register file in the browser Print still opens the register @regression', async ({ page, guard }) => {
+  await open(page, guard, 'meds-register.js', ['printed']);
+  const said = await page.evaluate(async () => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="zz"><select id="medsPeriod"><option value="month">m</option></select><select id="medsMonth"></select><button id="medsPrint"></button><button id="medsCsv"></button><span id="medsMsg"></span></div>');
+    window.open = () => ({}); await medsLib(); bindMeds(); await new Promise((r) => setTimeout(r, 200));
+    document.getElementById('medsMonth').innerHTML = '<option value="2026-11">Nov</option>'; document.getElementById('medsPrint').click();
+    return document.getElementById('medsMsg').textContent;
+  });
+  expect(said).toBe('Opened 3 entries to print.');
+});

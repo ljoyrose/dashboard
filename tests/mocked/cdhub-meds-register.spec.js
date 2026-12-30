@@ -279,10 +279,9 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     await expect(card.locator('#medsMonth option[value="2026-04"]')).toHaveText('Apr 2026 (none)');
     await card.locator('#medsMonth').selectOption('2026-04');
     await page.waitForFunction(() => !!window.BLDMedsRegister);   // fetched when Compliance opens
-    const [pop] = await Promise.all([context.waitForEvent('page'), card.locator('#medsPrint').click()]);
-    await expect(pop.locator('h1')).toHaveCount(0);
-    await expect(pop.locator('body')).not.toContainText('No records this month.');
-    await pop.close();
+    await card.locator('#medsPrint').click();
+    await expect(card.locator('#medsMsg')).toHaveText('No medicines recorded this month. Nothing printed.');
+    expect(context.pages()).toHaveLength(1);
     const [dl] = await Promise.all([page.waitForEvent('download'), card.locator('#medsCsv').click()]);
     const csv = fs.readFileSync(await dl.path(), 'utf8').replace(/^\ufeff/, '').trim().split('\r\n');
     expect(csv[1]).toBe('Month,April 2026');
@@ -299,10 +298,12 @@ test.describe('CD Hub: Medicines register on Compliance', () => {
     const now = offered('9999-99')[0];
     await expect(page.locator('#medsMonth option')).toHaveText([label(now, 0)]);
     await page.waitForFunction(() => !!window.BLDMedsRegister);   // fetched when Compliance opens
-    const [pop] = await Promise.all([context.waitForEvent('page'), page.locator('#medsPrint').click()]);
-    await expect(pop.locator('body')).not.toContainText('No records this month.');
-    await expect(pop.locator('h1')).toHaveCount(0);
-    await pop.close();
+    await page.locator('#medsPrint').click();
+    await expect(page.locator('#medsMsg')).toHaveText('No medicines recorded this month. Nothing printed.');
+    await page.locator('#medsPeriod').selectOption('year');
+    await page.locator('#medsPrint').click();
+    await expect(page.locator('#medsMsg')).toHaveText('No medicines recorded in ' + now.slice(0, 4) + '. Nothing printed.');
+    expect(context.pages()).toHaveLength(1);
   });
 
   test('the print page opened on its own says where to go, and shows nothing', async ({ page }) => {

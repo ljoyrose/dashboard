@@ -1,5 +1,3 @@
-// Stage 16: ownership and control columns (I6) and the C4 monitor-only rule. Run: node --test tests/estate/ownership.test.js
-// Every row is invented (example.com / example.test names only).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const O = require('../../estate/ownership.js');
