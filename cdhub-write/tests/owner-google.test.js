@@ -11,10 +11,10 @@ const GMAIL_TOKEN = 'fake-token-gmail-owner-token-0000002';
 const STRANGER_TOKEN = 'fake-token-stranger-token-00000003';
 const OTHER_APP_TOKEN = 'fake-token-other-app-token-0000004';
 const google = { tokens: {
-  [OWNER_TOKEN]: { aud: HUB, email: 'owner@example.test', name: 'Olive Owner' },
+  [OWNER_TOKEN]: { aud: HUB, email: 'owner@example.test', name: 'Ola Owner' },
   [GMAIL_TOKEN]: { aud: HUB, email: 'second.owner@example.test', name: 'Second Owner' },
   [STRANGER_TOKEN]: { aud: HUB, email: 'stranger@example.test', name: 'Stranger' },
-  [OTHER_APP_TOKEN]: { aud: 'some-other-app', email: 'owner@example.test', name: 'Olive Owner' }
+  [OTHER_APP_TOKEN]: { aud: 'some-other-app', email: 'owner@example.test', name: 'Ola Owner' }
 } };
 const env0 = (props = {}) => standardEnv({ google, props: Object.assign({ MODE_area_reading: 'direct', HUB_CLIENT_ID: HUB, ADMIN_EMAILS: 'owner@example.test, Second.Owner@example.test' }, props) });
 const noCode = (env, over = {}) => { const r = req(env, over); delete r.code; return r; };
@@ -26,7 +26,7 @@ test('an owner signed in with Google saves with no code, recorded under their na
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.result.status, 'saved');
   const row = lastRow(env);
-  assert.ok(JSON.stringify(row).includes('Olive Owner'));
+  assert.ok(JSON.stringify(row).includes('Ola Owner'));
   assert.ok(!JSON.stringify(row).includes('owner@example.test'), 'the email is never written into a record');
 });
 
@@ -117,7 +117,7 @@ test('a busy Google answer is not remembered: the next save checks again and goe
   env.googleBusy = false;
   const r = save(env, req(env, { google_token: OWNER_TOKEN }));
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.ok(JSON.stringify(lastRow(env)).includes('Olive Owner'), 'saved under the owner, not the code');
+  assert.ok(JSON.stringify(lastRow(env)).includes('Ola Owner'), 'saved under the owner, not the code');
   assert.equal(r.result.saved_via, undefined);
 });
 
