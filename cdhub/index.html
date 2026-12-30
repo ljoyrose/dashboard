@@ -2008,7 +2008,9 @@ function wGraph(h){ if(!h||h.length<2) return '';
   +'<polyline points="'+pts+'" class="wg-line"/>'
   +h.map(function(x,i){ return '<circle cx="'+X(x,i).toFixed(1)+'" cy="'+Y(x).toFixed(1)+'" r="2.5" class="wg-dot"><title>'+esc(dmy(x.on)+' '+x.kg+' kg')+'</title></circle>'; }).join('')
   +'</svg><p class="mut wg-cap"><span>'+esc(dmy(f.on))+' \u00b7 '+f.kg+' kg</span><span>'+mn+'\u2013'+mx+' kg</span><span>'+esc(dmy(l.on))+' \u00b7 '+l.kg+' kg</span></p>'; }
-function todayLondon(){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }catch(e){ return new Date().toISOString().slice(0,10); } }
+var DAY_FMT={};
+function dayFmt(zone){ return DAY_FMT[zone]||(DAY_FMT[zone]=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'})); }
+function todayLondon(){ try{ return dayFmt('Europe/London').format(new Date()); }catch(e){ return new Date().toISOString().slice(0,10); } }
 /* One dog-card save through the save script. The staff code is checked by the script. Plain answer for an older script. */
 async function sinkAct(action,fields){
  var j=await sinkSend({action:action,fields:fields});
@@ -5472,7 +5474,7 @@ function presenceType(date){ var rows=(T['BLD-check_type.csv']||[]).filter(isPre
 function presenceFirst(){ var rows=(T['BLD-check_type.csv']||[]).filter(isPresenceType).filter(function(r){ return String(r.active).toLowerCase()!=='false'; });
  rows.sort(function(a,b){ return String(a.effective_from||'').localeCompare(String(b.effective_from||'')); });
  return rows[0]||null; }
-function londonDayOf(iso){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso)); }catch(e){ return String(iso||'').slice(0,10); } }
+function londonDayOf(iso){ try{ return dayFmt('Europe/London').format(new Date(iso)); }catch(e){ return String(iso||'').slice(0,10); } }
 function presenceIdSet(){ var ids={};
  (T['BLD-check_type.csv']||[]).forEach(function(r){ if(!isPresenceType(r)) return; ids[r.id]=1;
   if(window.BLDDue&&BLDDue.familyIds) BLDDue.familyIds(T['BLD-check_type.csv'], r.id).forEach(function(id){ ids[id]=1; }); });
