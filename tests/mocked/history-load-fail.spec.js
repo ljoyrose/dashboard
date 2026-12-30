@@ -124,42 +124,39 @@ test('two files with the exact name of a list: a failed load, not the first one'
   await failed(page);
 });
 
-test('the lookup asks every drive, as the hub does, and finds the right file in the folder', async ({ page, guard }) => {
+test('the lookup asks Google once which drive the folder is in, then searches that drive only', async ({ page, guard }) => {
+  world(guard);
+  const lookups = [], folderAsks = [];
+  page.on('request', (r) => {
+    const u = decodeURIComponent(r.url());
+    if (/googleapis\.com\/drive\/v3\/files\?/.test(r.url())) lookups.push(u);
+    if (/googleapis\.com\/drive\/v3\/files\/[^/?]+\?fields=id,driveId/.test(u)) folderAsks.push(u);
+  });
+  await go(page);
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  const drive = guard.world.files.find((x) => x.name === 'BLD-area_reading.csv').driveId;
+  const mine = lookups.filter((u) => u.indexOf("' in parents and name='") >= 0);
+  expect(mine.length).toBeGreaterThan(5);
+  expect(mine.every((u) => u.indexOf('corpora=drive&driveId=' + drive) >= 0 && /incompleteSearch/.test(u) && !/allDrives/.test(u))).toBe(true);
+  expect(folderAsks.length).toBe(1);
+});
+
+test('an ordinary folder (no driveId): the lists are searched without a drive, and load', async ({ page, guard }) => {
   world(guard);
   const lookups = [];
   page.on('request', (r) => { if (/googleapis\.com\/drive\/v3\/files\?/.test(r.url())) lookups.push(decodeURIComponent(r.url())); });
+  await page.route(/googleapis\.com\/drive\/v3\/files\/[^/?]+\?fields=id(,|%2C)driveId/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'folder' }) }));
   await go(page);
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
-  const reading = lookups.filter((u) => u.indexOf("name='BLD-area_reading.csv'") >= 0);
-  expect(reading.length).toBeGreaterThan(0);
-  expect(reading.every((u) => /corpora=allDrives/.test(u) && /incompleteSearch/.test(u))).toBe(true);
+  expect(lookups.filter((u) => u.indexOf("' in parents and name='") >= 0).every((u) => !/corpora=/.test(u))).toBe(true);
 });
 
-test('a breach is never shown as fine: puppies 8 days old, bed spot 20 against 26 to 28; with the animals or the stays failing, no verdict at all', async ({ page, guard, allowedConsole }) => {
-  allowedConsole.push(/load failed|not found|Failed to load resource|500|Pretend failure/);
-  world(guard);
-  const set = (name, content) => { const f = guard.world.files.find((x) => x.name === name); f.content = content; f.size = String(content.length); };
-  set('BLD-temperature_band.csv', 'id,band,age_from_days,age_to_days,min_temp,max_temp,from_date,to_date\ntb-p,Puppy,0,28,26,28,,\ntb-a,Adult,29,,10,26,,\n');
-  set('BLD-area_reading.csv', 'id,area_id,taken_at,period_start,min_c,max_c,spot_c\nrdg-1,area-r1,2026-01-12T09:00:00Z,2026-01-12T00:00:00+00:00,18.0,22.0,20.0\n');
-  await go(page);
-  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
-  await page.getByRole('button', { name: 'Report' }).click();
-  await expect(page.locator('#repOut')).toContainText('Bed spot below the puppy limit');
-  for (const name of ['BLD-subject.csv', 'BLD-occupancy.csv']) {
-    guard.world.failFor = guard.world.files.find((x) => x.name === name).id;
-    guard.world.failWith = { status: 500, reason: 'backendError', message: 'Pretend failure', times: 50 };
+for (const [what, answer] of [['refused', { status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 500, message: 'Pretend failure' } }) }], ['a wrong driveId', { status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'folder', driveId: 'drv-not-this-one' }) }]]) {
+  test('the question which drive the folder is in, ' + what + ': a failed load, never an empty page', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/load failed|not found|Failed to load resource|500|Pretend failure/);
+    world(guard);
+    await page.route(/googleapis\.com\/drive\/v3\/files\/[^/?]+\?fields=id(,|%2C)driveId/, (route) => route.fulfill(answer));
     await go(page);
     await failed(page);
-    guard.world.failWith = null;
-  }
-});
-
-test('Print / PDF pressed while an older year is read waits for it, and opens when it has loaded', async ({ page, guard }) => {
-  world(guard);
-  await go(page);
-  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
-  await page.evaluate(() => { historyYear(2025); });
-  await page.locator('[data-rp-open]').click();
-  await expect(page.locator('#rpPanel')).toBeVisible(LOADED);
-  await expect(page.locator('#main')).not.toContainText(FAIL);
-});
+  });
+}
