@@ -12,4 +12,5 @@ cp -r $files _site/
 for f in index.html auth.js config.js toolkit.js sw.js manifest.webmanifest money/core.js; do
   test -f "_site/$f" || { echo "Missing _site/$f" >&2; exit 1; }
 done
+node tools/build-site/version.mjs _site
 echo "Built _site/ from: $files"
