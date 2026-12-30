@@ -68,7 +68,7 @@ test.describe('Web Estate DNS & Email', () => {
 
     const org = page.locator('[data-mail-domain="example.org"]');
     await expect(org.locator('[data-check="spf"]')).toContainText('two records');
-    await expect(org.locator('[data-check="mx"]')).toHaveAttribute('data-level', 'ok');
+    await expect(org.locator('[data-check="mx"]')).toHaveAttribute('data-level', 'absent');
     await expect(page.locator('[data-mail-domain="example.test"] [data-check="mx"]')).toContainText('present · WebWave');
     await expect(page.locator('[data-mail-domain="example.test"] [data-switch]')).toContainText('keeps its own mail');
     await expect(page.locator('[data-mail-domain="fine.example.org"] [data-switch]')).toContainText('all steps done');
