@@ -743,13 +743,21 @@
       var e = root.document.activeElement;
       return !!e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && view.contains(e) && Date.now() - typedAt < 60000;
     }
-    function key(e) {
-      var card = e.closest('.card'), h = card && card.querySelector('h2'), sum = e.tagName === 'DETAILS' && e.querySelector('summary');
-      return [e.tagName, e.type || '', e.name || '', JSON.stringify(e.dataset), e.getAttribute('aria-label') || '', e.getAttribute('href') || '', sum ? (h ? h.textContent : '') + '|' + sum.textContent : ''].join('|');
+    function fold(e, near) {
+      var card = e.closest('.card'), h = card && card.querySelector('h2'), sum = e.querySelector('summary'), all = 'input,select,textarea';
+      var own = sum && Array.prototype.filter.call(sum.querySelectorAll('*'), function (x) { return Object.keys(x.dataset).length; })[0];
+      var mark = own || e.querySelector(all) || (near && near.closest('.card') === card ? near : null);
+      return [h ? h.textContent : '', mark ? JSON.stringify(mark.dataset) : '', own || !sum ? '' : sum.textContent.replace(/\d+/g, '')].join('|');
+    }
+    function key(e, near) {
+      return [e.tagName, e.type || '', e.name || '', JSON.stringify(e.dataset), e.getAttribute('aria-label') || '', e.getAttribute('href') || '', e.tagName === 'DETAILS' ? fold(e, near) : ''].join('|');
     }
     function each(fn) {
-      var seen = {};
-      Array.prototype.forEach.call(view.querySelectorAll('input,select,textarea,details,button,a'), function (e) { var k = key(e); seen[k] = (seen[k] || 0) + 1; fn(e, k + '#' + seen[k]); });
+      var seen = {}, near = null;
+      Array.prototype.forEach.call(view.querySelectorAll('input,select,textarea,details,button,a'), function (e) {
+        var k = key(e, near); seen[k] = (seen[k] || 0) + 1; fn(e, k + '#' + seen[k]);
+        if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)) near = e;
+      });
     }
     function boxes() {
       var out = {};
@@ -799,7 +807,7 @@
       var why = later; later = '';
       if (why) redraw(why);
     }
-    view.addEventListener('input', function () { typedAt = Date.now(); });
+    ['input', 'pointerdown', 'keydown'].forEach(function (n) { view.addEventListener(n, function (e) { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) typedAt = Date.now(); }, true); });
     view.addEventListener('focusout', function () { root.setTimeout(function () { if (later && !held && !typing()) letGo(); }, 0); });
     root.document.addEventListener('pointerdown', function () { held = true; }, true);
     ['pointerup', 'pointercancel', 'contextmenu'].forEach(function (n) { root.document.addEventListener(n, function () { root.setTimeout(letGo, 60); }, true); });
