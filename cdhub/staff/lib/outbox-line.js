@@ -19,10 +19,34 @@
 
   function el(doc, tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(doc, text, quiet, fn) { var b = el(doc, 'button', quiet ? 'btn quiet' : 'btn', text); b.type = 'button'; b.onclick = fn; return b; }
+  var NAMES = {}, asked = {}, tries = 0, NAME_COL = { subject: ['name'], check_type: ['label'], area: ['code', 'name'] };
+  function nameOf(kind, id) { return (NAMES[kind] && NAMES[kind][id]) || ''; }
+  function again(done) { if (tries < 30) { tries += 1; setTimeout(done, tries < 6 ? 1500 : 20000); } }
+  function askNames(save, done) {
+    if (!save || typeof save.read !== 'function') return;
+    Object.keys(NAME_COL).forEach(function (kind) {
+      if (NAMES[kind] || asked[kind]) return;
+      asked[kind] = 1;
+      Promise.resolve(save.read(kind)).then(function (r) {
+        asked[kind] = 0;
+        if (!r || !r.ok) { again(done); return; }
+        var m = NAMES[kind] = {};
+        (r.rows || []).forEach(function (x) { NAME_COL[kind].some(function (c) { return (m[x.id] = String(x[c] || '')); }); });
+        done();
+      }, function () { asked[kind] = 0; again(done); });
+    });
+  }
   function dayText(iso) { var t = Date.parse(iso + 'T12:00:00Z'); return isNaN(t) ? String(iso || '') : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(t)); }
+  function givenAt(iso) {
+    var t = new Date(iso), zone = root.BLD_TZ || 'Europe/London'; if (isNaN(t)) return '';
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: zone }).format(t) + ' ' + new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zone }).format(t);
+  }
+  function named(x) { return x.table === 'dispense' || (x.table === 'check_log' && x.code === 'DUPLICATE'); }
   function what(f, table, code) {
-    if (table === 'check_log' && code === 'DUPLICATE' && f) return [f.check_type_id, f.subject_id, f.area_id].filter(Boolean).map(function (v) { return String(v).replace(/^(area|cty|sub)-/, ''); }).concat(f.happened_at ? dayText(String(f.happened_at).slice(0, 10)) + ' ' + hhmm(f.happened_at) : []).join(', ');
-    if (table === 'dispense' && f && f.subject_id) return [String(f.subject_id).replace(/^sub-/, ''), f.product, f.dose_volume, dayText(f.given_on)].filter(Boolean).join(', ');
+    if (named({ table: table, code: code }) && f) {
+      return (table === 'dispense' ? [nameOf('subject', f.subject_id), f.product, f.dose_volume, f.given_on ? dayText(f.given_on) : '']
+        : [nameOf('check_type', f.check_type_id), nameOf('subject', f.subject_id), nameOf('area', f.area_id), f.happened_at ? givenAt(f.happened_at) : '']).filter(Boolean).join(', ');
+    }
     var w = (f && (f.area_id || f.check_type_id || f.subject_id)) || (table === 'breeding_rule' ? 'setting' : table) || 'entry';
     return String(w).replace(/^(area|cty|sub)-/, '');
   }
@@ -67,6 +91,7 @@
       /* photos waiting on this phone or set aside (17 Dec 2026, M16): their rows are in lib/photo-rows.js, loaded when needed */
       var po = opts.photos && opts.photos(), pn = po ? po.jobs().filter(function (j) { return !j.hold; }).length : 0;
       if (po && !po.seen) { po.seen = 1; po.listen(draw); }
+      if (rf.concat(old).some(named)) askNames(save, draw);
       box.textContent = ''; box.hidden = !items.length && !rf.length && !asideN && !pn;
       if (fresh.length) {
         var signIn = !!(save.outbox.needsSignIn && save.outbox.needsSignIn());   // 22 Nov 2026: the sign-in has ended
@@ -91,7 +116,7 @@
         var r = el(doc, 'div', 'row'); r.appendChild(p); r.appendChild(send); r.appendChild(rm); box.appendChild(r);
       });
       rf.forEach(function (x) {
-        var p2 = el(doc, 'p', '', 'Not saved: ' + what(x.fields, x.table, x.code) + ' (' + hhmm(x.at) + '). ' + (x.message || x.code || '') + ' It will not be sent again.');
+        var p2 = el(doc, 'p', '', 'Not saved: ' + what(x.fields, x.table, x.code) + (named(x) ? '. ' : ' (' + hhmm(x.at) + '). ') + (x.message || x.code || '') + ' It will not be sent again.');
         p2.setAttribute('data-outbox-refused', x.id);
         var ok = btn(doc, 'OK', true, function () { save.outbox.dismissRefused(x.id); });
         var r2 = el(doc, 'div', 'row'); r2.appendChild(p2); r2.appendChild(ok); box.appendChild(r2);

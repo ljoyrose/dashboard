@@ -68,7 +68,9 @@ test('a dose whose records cannot be read is kept and not sent @regression', asy
 });
 
 const feed = (at, more) => Object.assign({ check_type_id: 'j1', subject_id: 'sub-a', outcome: 'ok', happened_at: at }, more);
-[['after 7 hours', 7, false], ['after an unclear answer', 0.5, true]].forEach(([name, age, unclear]) => test('the morning feed waits and only the evening one is on file: it is never dropped, ' + name + ' @regression', async ({ page }) => {
+[['after 7 hours', 7, false], ['after an unclear answer', 0.5, true]].forEach(([name, age, unclear]) => test('the morning feed waits and only the evening one is on file: it is never dropped, ' + name + ' @regression', async ({ page, guard }) => {
+  put(guard.world, 'BLD-subject.csv', csv('id,name,sex,dob,kind,neuter_status', ['sub-a,Dog A,F,2022-03-01,Adult,entire']));
+  put(guard.world, 'BLD-check_type.csv', csv('id,tenant_id,type_key,label,target,active,effective_from', ['j1,t,feed,Pretend feed,dog,true,2020-01-01']));
   const at = new Date(Date.now() - age * H).toISOString(), other = at.slice(0, 11) + (at.slice(11, 13) === '23' ? '12:00:00Z' : '23:30:00Z');
   const rows = [{ t: 'check_log', r: feed(other, { id: 'c9', taken_at: new Date().toISOString() }) }];
   const w = await world(page, { table: 'check_log', fields: feed(at) }, age, { rows, item: unclear ? { checkFirst: true, unsure: true } : {} });
@@ -77,7 +79,7 @@ const feed = (at, more) => Object.assign({ check_type_id: 'j1', subject_id: 'sub
   await expect.poll(() => w.kept('cdhub.outbox.refused')).toEqual(['rid-kept-0001']);
   expect(w.sent).toEqual([]);
   await expect(w.bar.locator('[data-outbox-refused]')).toContainText('This job is already on file for that day. If this was another time, add it again.');
-  await expect(w.bar.locator('[data-outbox-refused]')).toContainText('Not saved: j1, a');
+  await expect(w.bar.locator('[data-outbox-refused]')).toContainText('Not saved: Pretend feed, Dog A for ');
 }));
 
 test('a dose on file that was removed since, or marked not given, does not hold back the waiting one @regression', async ({ page }) => {

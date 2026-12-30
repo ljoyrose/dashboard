@@ -6995,8 +6995,8 @@ function hubAgeText(ms){ var m=Math.floor(ms/60000); if(m<1) return 'under a min
 function hubWhatWaits(items,now){ var by={}, order=[], oldest=now;
  items.forEach(function(x){ var w=hubWhatOf(x.body); if(!by[w]){ by[w]=0; order.push(w); } by[w]++; var t=Date.parse(x.at); if(!isNaN(t)&&t<oldest) oldest=t; });
  return order.map(function(w){ return by[w]>1?w+' \u00d7'+by[w]:w; }).join(', ')+' \u00b7 waiting '+hubAgeText(now-oldest); }
-function hubWho(id){ var who=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===id; })[0]; return who&&who.name||String(id||'').replace(/^sub-/,''); }
-function hubJob(x){ var f=x.fields||{}, w=hubWhatOf(x); if(x.table==='check_log'&&x.code==='DUPLICATE'&&f.subject_id) return String(f.check_type_id||'').replace(/^cty-/,'')+', '+hubWho(f.subject_id); if(x.table==='dispense'){ return [hubWho(f.subject_id),f.product,f.dose_volume,f.given_on?dmyShort(f.given_on):''].filter(Boolean).join(', '); } if(/^Present/.test(w)) return w; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
+function hubWho(id){ var who=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===id; })[0]; return who&&who.name||''; }
+function hubJob(x){ var f=x.fields||{}, w=hubWhatOf(x); if(x.table==='check_log'&&x.code==='DUPLICATE'&&f.subject_id) { var ct=(T['BLD-check_type.csv']||[]).filter(function(c){ return c.id===f.check_type_id; })[0]; return [ct&&ct.label,hubWho(f.subject_id)].filter(Boolean).join(', '); } if(x.table==='dispense'){ return [hubWho(f.subject_id),f.product,f.dose_volume,f.given_on?dmyShort(f.given_on):''].filter(Boolean).join(', '); } if(/^Present/.test(w)) return w; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
 function hubGroups(rf){
  var map={}, order=[];
  rf.forEach(function(x){ var errs=x.errors||{}, ek=Object.keys(errs).sort().join(',');
@@ -7079,7 +7079,7 @@ function hubBoxDraw(){
   +(hubAsk==='old'?hubAskRow(oldItems,'not sent'):'');
  if(old) h+=hubOldKinds(oldItems);
  hubGroups(rf).forEach(function(g,i,gs){
-  var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
+  var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=g.items.every(function(x){ return x.table==='dispense'||x.code==='DUPLICATE'; })?'':hubSpan(g.items), n=g.items.length;
   var ids=g.items.map(function(x){ return x.id; }).join('|'), ph=pqNs(ids.split('|')).length;
   var detail=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' ')+': '+g.errors[k]; }).join(' ')||g.message;
   var days=g.items.map(function(x){ var at=(x.fields||{}).happened_at; return at?dmyShort(at.slice(0,10))+' '+clockOf(at):''; }).filter(Boolean).filter(function(v,i,a){ return a.indexOf(v)===i; });
