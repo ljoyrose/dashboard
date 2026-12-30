@@ -563,3 +563,47 @@ test('medicines count: a dose paired by a copy_of link and its job count once, t
   const amended = tables['BLD-dispense.csv'].concat([{ id: 'dsp-link-a', corrects_id: 'dsp-link', subject_id: 'd-a', given_on: '2026-03-05', product: 'Med C', dose_volume: '2 ml' }]);
   assert.equal(at({ 'BLD-dispense.csv': amended, 'BLD-links.csv': tables['BLD-links.csv'] }), 4);
 });
+
+test('a job with no interval is never a daily miss; the interval in force that day decides', () => {
+  const strip = { id: 'ct-s', type_key: 'room_strip', label: 'Room stripped', target: 'area', every_days: '', effective_from: '2026-01-01' };
+  const logs = [log('s1', 'ct-s', '2026-03-03', '', 'ok')].map((l) => Object.assign(l, { area_id: 'a1' }));
+  const c = ctx({ types: TYPES.concat(strip), logs: logs });
+  const src = Y.catalogue(c).find((s) => s.id === 'check:room_strip');
+  const g = Y.gridMonth(src, '2026-03', c);
+  assert.equal(g.marks.a1['2026-03-03'], 'tick');
+  assert.equal(g.marks.a1['2026-03-04'], '');
+  assert.equal(g.asNeeded, true);
+  assert.equal(Y.missedFor(c, '2026-03', TODAY).filter((m) => m.label === 'Room stripped').length, 0);
+  assert.doesNotMatch(Y.build({ period: 'month', year: 2026, month: 2, ids: ['check:room_strip'], today: TODAY }, c).html, /missed <b>[1-9]/);
+  const daily = Object.assign({}, c, { tables: { 'BLD-check_setting.csv': [{ id: 'cs1', type_key: 'room_strip', every_days: '1', from_date: '2026-03-10' }] } });
+  const g2 = Y.gridMonth(src, '2026-03', daily);
+  assert.equal(g2.marks.a1['2026-03-09'], '');
+  assert.equal(g2.marks.a1['2026-03-10'], 'miss');
+  assert.equal(g2.asNeeded, false);
+  const back = Object.assign({}, c, { types: TYPES.map((t) => t.id === 'ct-w' ? Object.assign({}, t, { every_days: '1' }) : t).concat(strip, Object.assign({}, TYPES[2], { id: 'ct-w2', every_days: '', effective_from: '2026-03-05' })), logs: [Object.assign(log('w1', 'ct-w', '2026-03-01', '', 'ok'), { area_id: 'a1' })] });
+  const w = Y.gridMonth(Y.catalogue(back).find((s) => s.id === 'check:water_bowls'), '2026-03', back);
+  assert.equal(w.marks.a1['2026-03-04'], 'miss');
+  assert.equal(w.marks.a1['2026-03-05'], '');
+});
+
+test('a room job is owed only on days its row in force is on and every 1 day', () => {
+  const base = { type_key: 'room_job', label: 'Room job', target: 'area', effective_from: '2026-01-01' };
+  const off = (r) => Object.assign({ active: 'false' }, r);
+  const cases = [
+    [[{ every_days: '1' }], '03,04,05,06,07,08,09,10'],
+    [[{ every_days: '' }], ''],
+    [[{ every_days: '0' }], ''],
+    [[{ every_days: '1' }, off({ every_days: '1', effective_from: '2026-05-06' })], '03,04,05'],
+    [[{ every_days: '1' }, { every_days: '', effective_from: '2026-05-06' }], '03,04,05'],
+    [[{ every_days: '' }, { every_days: '1', effective_from: '2026-05-06' }], '06,07,08,09,10'],
+    [[{ every_days: '' }, off({ every_days: '', effective_from: '2026-05-06' })], ''],
+    [[{ every_days: '' }, off({ every_days: '1', effective_from: '2026-05-06' })], ''],
+    [[off({ every_days: '' })], '']
+  ];
+  cases.forEach(([rows, want], n) => {
+    const types = rows.map((r, i) => Object.assign({ id: 't' + i }, base, r));
+    const logs = ['2026-05-01', '2026-05-02'].map((d, i) => ({ id: 'l' + i, check_type_id: 't0', area_id: 'a1', outcome: 'ok', happened_at: d + 'T09:00:00Z' }));
+    const c = { today: '2026-05-11', kennel: 'Sample Kennel', types: types, logs: logs, dogs: [], areas: [{ id: 'a1', name: 'Room 1', onSite: true }], tables: {}, areaName: () => 'Room 1' };
+    assert.equal(Y.missedFor(c, '2026-05', '2026-05-11').map((m) => m.date.slice(8)).join(','), want, 'case ' + (n + 1));
+  });
+});

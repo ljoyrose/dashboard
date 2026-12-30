@@ -3820,6 +3820,10 @@
   "ref": 1724
  },
  {
+  "title": "a record-type file: a row with no date is shown as a problem and never sent; the dated row beside it is saved @regression",
+  "ref": 1
+ },
+ {
   "title": "only a failure that comes back 90 days ahead and goes away today is a date fault @regression",
   "ref": 1
  },
@@ -3845,6 +3849,10 @@
  },
  {
   "title": "working out the day ten thousand times makes one date tool, not ten thousand @regression",
+  "ref": 1
+ },
+ {
+  "title": "room and litter cards keep every line, the limits and a phone-size code on 2 and 4 per A4 @regression",
   "ref": 1
  }
 ]
