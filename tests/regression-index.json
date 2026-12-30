@@ -4004,6 +4004,18 @@
   "ref": 1
  },
  {
+  "title": "play groups: a member someone else added while my cursor was on a tick is not ended by my save @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups: a member someone else ended is not ended again, and mine still goes @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups: a tick put back before saving sends nothing; one the script already has counts as done @regression",
+  "ref": 1
+ },
+ {
   "title": "a change saved from a held form after someone else changed the same row names the old row, is refused, and says so: ${name} @regression",
   "ref": 1
  },
