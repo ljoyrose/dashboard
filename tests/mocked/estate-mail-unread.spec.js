@@ -159,7 +159,7 @@ test('forwarding with no known target and a real fault: the fault wins and the n
   await expect(page.locator('[data-mail-faulty]')).toHaveAttribute('data-mail-faulty', '1');
 });
 
-const ODD = ['yes', 'no', 'error', 'timeout', 'unknown', 'not read', '?', '-', 'n/a', 'ok', 'Not Checked'];
+const ODD = ['yes', 'no', 'lookup failed', 'error', 'timeout', 'unknown', 'not read', '?', '-', 'n/a', 'ok', 'Not Checked'];
 for (const id of ['dkim', 'dmarc', 'spf', 'mx']) {
   test(`${id}: a word the scan does not use for an answer is never green and never All clear`, async ({ page }) => {
     await open(page, ODD.map((w, i) => mail('odd' + i, { [id]: w })));
@@ -167,7 +167,7 @@ for (const id of ['dkim', 'dmarc', 'spf', 'mx']) {
       await notChecked(page, 'odd' + i);
       const c = card(page, 'odd' + i).locator(`[data-check="${id}"]`);
       await expect(c).toHaveAttribute('data-level', 'unread');
-      await expect(c).toHaveText(id.toUpperCase() + ODD[i]);
+      await expect(c).toHaveText(id.toUpperCase() + (/^not checked$/i.test(ODD[i]) ? ODD[i] : 'not yet read'));
     }
   });
 }
@@ -181,3 +181,35 @@ test('every answer the scan can write still counts as read', async ({ page }) =>
   for (const r of rows) await expect(pill(page, r.url_or_domain.split('.')[0])).toHaveText('All clear');
 });
 
+test('the starter list writes yes or no for SPF: grey and Not checked, never green', async ({ page }) => {
+  await open(page, [mail('yes', { spf: 'yes' }), mail('no', { spf: 'no' }), mail('list', { spf: 'yes', dkim: '', dmarc: 'none', mx: '' }), mail('failed', { spf: 'lookup failed' }), mail('fault', { spf: 'no', dmarc: 'missing' })]);
+  for (const n of ['yes', 'no', 'list', 'failed']) {
+    await notChecked(page, n);
+    await expect(card(page, n)).toHaveAttribute('data-faults', '0');
+    await expect(card(page, n).locator('[data-check="spf"]')).toHaveText('SPFnot yet read');
+    await expect(card(page, n).locator('[data-check="spf"]')).not.toHaveClass(/\b(ok|no|soon)\b/);
+  }
+  await expect(pill(page, 'fault')).toHaveText('1 to fix');
+  await expect(page.locator('[data-mail-faulty]')).toHaveAttribute('data-mail-faulty', '1');
+  await expect(page.locator('#n-mail')).toHaveText('1');
+});
+
+const QUIET = { mx: 'none (sends no mail)', dkim: 'not found' };
+test('sends no mail and every other check good: All clear, with MX none on the card', async ({ page }) => {
+  await open(page, [mail('quiet', QUIET)]);
+  await expect(pill(page, 'quiet')).toHaveText('All clear');
+  await expect(card(page, 'quiet').locator('[data-check="mx"]')).toHaveText('MXnone');
+  await expect(page.locator('#view')).not.toContainText('sends no mail');
+});
+
+test('sends no mail but a check is unread: Not checked', async ({ page }) => {
+  const cases = [{ dkim: '' }, { dmarc: '' }, { spf: '' }, { spf: 'yes' }, { dkim: 'lookup failed' }, { dmarc: 'error' }];
+  await open(page, cases.map((c, i) => mail('q' + i, { ...QUIET, ...c })));
+  for (let i = 0; i < cases.length; i++) await notChecked(page, 'q' + i);
+});
+
+test('sends no mail with a real fault, or a plain no MX: to fix', async ({ page }) => {
+  const cases = [{ spf: 'missing' }, { spf: 'broken' }, { dmarc: 'missing' }, { dmarc: 'weak' }, { spf: 'two records', dkim: '' }, { mx: 'none' }];
+  await open(page, cases.map((c, i) => mail('q' + i, { ...QUIET, ...c })));
+  for (let i = 0; i < cases.length; i++) await expect(pill(page, 'q' + i)).toHaveText('1 to fix');
+});
