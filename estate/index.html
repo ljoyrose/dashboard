@@ -508,10 +508,13 @@
   }
   var OW = window.EstateOwnership;
   function monitorOnly(domain) {
-    return rows.some(function (r) {
-      var t = E.normaliseTarget(r.url_or_domain);
-      return t.ok && t.domain.replace(/^www\./, '') === domain && OW && OW.ownerClass(r.owner_role) === 'monitor only';
-    });
+    if (!OW) return false;
+    for (var d = domain; d.indexOf('.') !== -1; d = d.slice(d.indexOf('.') + 1)) {
+      var said = rows.filter(function (r) { var t = E.normaliseTarget(r.url_or_domain); return t.ok && t.domain.replace(/^www\./, '') === d; })
+        .map(function (r) { return OW.ownerClass(r.owner_role); }).filter(function (c) { return c !== 'unknown'; });
+      if (said.length) return said.indexOf('monitor only') !== -1;
+    }
+    return false;
   }
   function page() { return lastScanned() + pageBody(); }
   function pageBody() {
@@ -570,7 +573,7 @@
         '<div class="pline"><span class="badge st' + (c.faults.length ? ' no' : c.unread ? '' : ' ok') + '">' + (c.faults.length ? c.faults.length + ' to fix' : c.unread ? E.STATUS_WORD['not checked'] : 'All clear') + '</span>' +
         (one ? '<span class="addr">' + esc(c.domain) + '</span>' : '<a class="addr" href="#/mail?d=' + encodeURIComponent(c.domain) + '">' + esc(c.domain) + '</a>') + '</div>' +
         '<div class="badges">' + c.checks.map(function (k) { return '<span class="badge' + lv[k.level] + '" data-check="' + k.id + '" data-level="' + k.level + '"><b>' + k.name + '</b>' + esc(k.value) + '</span>'; }).join('') + '</div>' +
-        '<p class="m" data-switch="' + esc(c.progress.cls) + '"' + (c.progress.step ? ' data-step="' + c.progress.step + '"' : '') + '>Move to Workspace: ' + esc(c.progress.text) + '</p>' +
+        (c.monitorOnly || !OW ? '' : '<p class="m" data-switch="' + esc(c.progress.cls) + '"' + (c.progress.step ? ' data-step="' + c.progress.step + '"' : '') + '>Move to Workspace: ' + esc(c.progress.text) + '</p>') +
         (c.faults.length ? '<ul class="mfaults">' + c.faults.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' : '') +
         (c.monitorOnly ? '<p class="m" data-monitor-only>Monitor only: separate owner. No changes suggested.</p>' : '') +
         (c.fix ? '<div class="mfix" data-fix><b>Owner-only DNS change</b>' + c.fix.split('\n').map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' : '') +
