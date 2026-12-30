@@ -578,7 +578,7 @@
       });
       c.unread = c.checks.some(function (k) { return k.level === 'unread' && ['dkim', 'dmarc', 'spf', 'mx'].indexOf(k.id) !== -1; });
       var by = {}; c.checks.forEach(function (k) { by[k.id] = k; });
-      if (by.dkim.level === 'absent' && by.mx.level === 'ok' && !M.forwardingMx(by.mx.value.replace(/^present · /, ''))) c.unread = true;
+      if (by.dkim.level === 'absent' && by.mx.level === 'ok' && !M.forwardChain({ mx: by.mx.value.replace(/^present · /, '') })) c.unread = true;
       c.lost = targetKnown(c.domain) ? '' : c.notes.filter(function (n) { return /^target unknown/.test(n); })[0] || '';
       if (c.lost) c.unread = true;
     });
