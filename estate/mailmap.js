@@ -1,8 +1,3 @@
-// Web Estate Hub, Stage 17 (I1): address-level mail map. ONE ROW PER ADDRESS, not per domain.
-// Pure: no network, no Drive, no DOM. Real addresses live only in the private sheet; this module only processes
-// the rows it is given. Nothing here changes DNS, a registrar, a forward or a mailbox.
-// Inputs: A) forwarding rows from a registrar export (alias -> forward to), B) per-domain estate rows (MX),
-// C) login rows { address, service }. Reuses estate/mail.js for MX host words.
 (function (root, factory) {
   'use strict';
   var mail = (typeof module === 'object' && module.exports) ? require('./mail.js') : root.EstateMail;

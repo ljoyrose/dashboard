@@ -1,5 +1,3 @@
-// Web Estate page (30 Oct 2026): counts at the top, one card per property grouped by company, brand and client,
-// down and expiring first, filters kept in the URL hash, read only. Pretend Google only; every row is invented.
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');
@@ -20,8 +18,6 @@ async function withSheet(page, values) {
   });
   return seen;
 }
-// The old Home list (count tiles, filters, Add, every property) is the All tab since Hub Mains (2 Nov 2026); Main is Next,
-// Needs you and Down · Expiring · Live (tests/mocked/hub-main-others.spec.js).
 async function signIn(page, hash) {
   await page.goto('estate/' + (hash || '#/all'));
   await page.locator('#view [data-action="signin"]').click();
