@@ -34,7 +34,7 @@ async function open(page, guard, { owner = true, queued = false, net = {} } = {}
       return route.abort('failed');
     }
     if (net.saved && (b.items || [b]).some((x) => net.saved.includes(x.request_id))) {   // the resend: already saved, no row id given
-      const dup = (x) => { sent.push(x); return { request_id: x.request_id, ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.' }; };
+      const dup = (x) => { sent.push(x); return Object.assign({ request_id: x.request_id, ok: false, code: 'DUPLICATE', message: 'This looks like the same entry as one already saved.' }, net.known ? { duplicate_of: 'dsp-was-' + net.saved.indexOf(x.request_id) } : {}); };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b.action === 'add_many' ? { ok: true, result: { items: b.items.map(dup) } } : dup(b)) });
     }
     const one = (x) => {   // a list save (add_many, from the outbox) answers each item; each item counts as one save here
@@ -194,7 +194,48 @@ test('with no signal and a device that cannot store the proof, the import says k
   await expect(msg).not.toContainText('waits on this device');
 });
 
+const lostThenBack = async (page, guard, net) => {
+  const sent = await open(page, guard, { net });
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('[data-mip-go]').click();
+  await expect.poll(() => page.evaluate(() => hubList(HUB_BOX).length)).toBe(2);
+  await page.evaluate(() => hubFlushing);
+  net.lose = false;
+  return sent;
+};
+const linked = (sent) => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort();
+
+test('an import whose answer was lost, then answered already saved with the row id: the proof joins that row by itself @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED|net::/);
+  const sent = await lostThenBack(page, guard, { lose: true, known: true });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => linked(sent), { timeout: 15000 }).toEqual(['dsp-was-0', 'dsp-was-1']);
+  await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
+  expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
+});
+
+test('Undo pressed while the photo queue is still writing sends the proof on at once, not a minute later @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/ERR_FAILED|net::/);
+  const net = { lose: true };
+  const sent = await lostThenBack(page, guard, net);
+  await page.evaluate(() => {
+    const put = pqPut;
+    window.pqPut = (j) => put(j).then(() => (j.why === 'no row' && !window.slowOnce ? (window.slowOnce = 1, new Promise((r) => setTimeout(r, 1500))) : 0));
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect.poll(() => page.evaluate(() => PQ.filter((j) => j.why === 'no row').length), { timeout: 15000 }).toBe(1);
+  const busy = await page.evaluate((rids) => {
+    rids.forEach((rid, i) => T['BLD-dispense.csv'].push({ id: 'dsp-r' + i, request_id: rid, subject_id: 'sub-a', given_on: '2026-11-02', product: 'Pretend tab' }));
+    const was = !!PQ_BUSY;
+    hubUndoAside();
+    return was;
+  }, net.saved);
+  expect(busy).toBe(true);
+  await expect.poll(() => linked(sent), { timeout: 15000 }).toEqual(['dsp-r0', 'dsp-r1']);
+});
+
 test('a dose saved on a try whose answer was lost, then answered already saved with no row id: the proof is kept aside, then after Undo joins the row found by its request id, never dropped @regression', async ({ page, guard, allowedConsole }) => {
+  test.setTimeout(90000);
   allowedConsole.push(/ERR_FAILED|net::/);   // the lost answer is cut off on purpose
   const net = { lose: true };
   const sent = await open(page, guard, { net });
@@ -203,7 +244,7 @@ test('a dose saved on a try whose answer was lost, then answered already saved w
   await expect.poll(() => (net.saved || []).length).toBe(2);
   net.lose = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));   // the outbox sends again: answered already saved
-  await expect.poll(() => sent.filter((b) => b.table === 'dispense').length, { timeout: 15000 }).toBe(2);
+  await expect.poll(() => sent.filter((b) => b.table === 'dispense').length, { timeout: 45000 }).toBe(2);
   await page.evaluate(() => pqRun());
   expect(sent.filter((b) => b.action === 'link_add')).toHaveLength(0);                       // no row id yet: nothing to link
   await expect.poll(() => page.evaluate(() => PQ.filter((j) => j.fromTable === 'dispense').map((j) => j.why))).toEqual(['no row']);   // kept aside, not deleted

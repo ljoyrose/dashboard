@@ -11,9 +11,9 @@
  * Otherwise it prints this month with the Checks register (checks-register.js). Nothing here writes.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.BLDSopRecords = factory();
-}(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./staff/lib/due.js'));
+  else root.BLDSopRecords = factory(root.BLDDue);
+}(typeof self !== 'undefined' ? self : this, function (Due) {
   'use strict';
 
   /* name, known type_keys, extra tables besides BLD-check_log, yearly-print source ids (PR 788), display-only. */
@@ -259,7 +259,7 @@
     });
     var tables = ctx.tables || {};
     (specOf(name).files || []).forEach(function (file) {
-      (tables[file] || []).forEach(function (r) {
+      (file === 'BLD-vaccination.csv' && Due && Due.standingRows ? Due.standingRows(tables[file]) : tables[file] || []).forEach(function (r) {
         if (!r || !inMonth(r, ym)) return;
         lines.push(fileLine(file, r, ctx));
       });
