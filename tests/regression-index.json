@@ -4002,5 +4002,17 @@
  {
   "title": "a form not on the list is kept only while the cursor is in it: left before the next records land, it is drawn again @regression",
   "ref": 1
+ },
+ {
+  "title": "play groups: a member someone else added while my cursor was on a tick is not ended by my save @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups: a member someone else ended is not ended again, and mine still goes @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups: a tick put back before saving sends nothing; one the script already has counts as done @regression",
+  "ref": 1
  }
 ]
