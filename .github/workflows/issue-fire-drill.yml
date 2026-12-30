@@ -18,7 +18,7 @@ jobs:
   drill:
     name: Alarm fire drill (opens, reuses, closes one test issue)
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
       issues: write
@@ -44,3 +44,6 @@ jobs:
           echo "Open drill issues: $n"
           test "$n" = "0"
           echo "### ✅ The alarm works: opened, reused, closed." >> "$GITHUB_STEP_SUMMARY"
+      - name: 6. Close every drill issue still open, whatever happened above
+        if: always()
+        run: node tests/support/report-issue.js --state green --label fire-drill --sweep-ms 30000

@@ -352,7 +352,7 @@ const LIT = require('../fixtures/enquiries/litter.js');
 test('Stage 10: Litters mirrors the allocation sheet read only, with matches and flags; Sale Replies never carry a price', { skip }, () => {
   const others = { 'ALLOC-SAMPLE': { CURRENT: LIT.current, LESSONS: [['x'], ['never read']] }, 'SALE-SAMPLE': { Sheet1: LIT.sale } };
   const files = [req('FILE-S10-1', 'facebook', 'From: Buyer D1\nAny news on our girl? d1@example.com'),
-    req('FILE-S10-2', 'email', 'From: Breeder Sample\nCould we come and see Dog Charlie? breeder.s10@example.com')];
+    req('FILE-S10-2', 'email', 'From: Breeder Sample\nCould we come and see Dog Golf? breeder.s10@example.com')];
   files[1].text = JSON.stringify(Object.assign(JSON.parse(files[1].text), { enquiry_kind: 'adult-dog' }));
   const e = FAKE.load(src, { props: { ENQ_REQUESTS_FOLDER_ID: 'FOLDER-SAMPLE' }, files, others, dryRun: false });
   e.ctx.setup();
@@ -370,7 +370,7 @@ test('Stage 10: Litters mirrors the allocation sheet read only, with matches and
   assert.ok(e.tab('Log').some((r) => r.step === 'litters' && /7 pups \(2 open\), 8 deposit holders, 4 matches/.test(r.message)));
   const sr = e.tab('Sale Replies');
   assert.equal(sr.length, 1);
-  assert.equal(sr[0].group_ref, '1'); assert.equal(sr[0].dog_ref, 'Dog Charlie'); assert.equal(sr[0].sale_status, 'Viewing booked');
+  assert.equal(sr[0].group_ref, '1'); assert.equal(sr[0].dog_ref, 'Dog Golf'); assert.equal(sr[0].sale_status, 'Viewing booked');
   assert.doesNotMatch(JSON.stringify(e.book().getSheetByName('Sale Replies').rows), /9999|%|COI/);
   assert.deepEqual(e.touched, [], 'nothing but reads on the allocation and Sale sheets');
   // A second run keeps when each status started, and adds nothing.

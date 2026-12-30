@@ -57,7 +57,7 @@ test('ACCEPT: sale group cards show replies, viewings and agreed counts, "price 
   const dogs = C.saleDogsFrom(F.sale);
   const enq = [
     { key: 'K-a', person_key: 'P-a', kind: 'breeding-set', stage: 'asked', question_summary: 'Is group 1 still available?', received_uk: '2026-10-27T10:00:00' },
-    { key: 'K-b', person_key: 'P-b', kind: 'adult-dog', stage: 'viewing', question_summary: 'Could we come and see Dog Charlie?', received_uk: '2026-10-28T10:00:00' },
+    { key: 'K-b', person_key: 'P-b', kind: 'adult-dog', stage: 'viewing', question_summary: 'Could we come and see Dog Golf?', received_uk: '2026-10-28T10:00:00' },
     { key: 'K-c', person_key: 'P-c', kind: 'adult-dog', stage: 'agreed', question_summary: 'We would love Dog Foxtrot', received_uk: '2026-10-29T10:00:00' },
     { key: 'K-d', person_key: 'P-d', kind: 'adult-dog', stage: 'asked', question_summary: 'Tell me about Dog Delta please', received_uk: '2026-10-29T11:00:00' },
     { key: 'K-e', person_key: 'P-e', kind: 'puppy', stage: 'new', question_summary: 'A puppy like Dog Alpha?' }
@@ -68,7 +68,7 @@ test('ACCEPT: sale group cards show replies, viewings and agreed counts, "price 
   const g1 = cards.find((c) => c.group_ref === '1'), g2 = cards.find((c) => c.group_ref === '2'), single = cards.find((c) => /Individual/.test(c.group_ref));
   assert.deepEqual([g1.replies, g1.viewings, g1.agreed], [2, 1, 0]);
   assert.deepEqual([g2.replies, single.agreed], [1, 1]);
-  assert.equal(g1.dogs.find((d) => d.dog_ref === 'Dog Charlie').sale_status, 'Viewing booked');
+  assert.equal(g1.dogs.find((d) => d.dog_ref === 'Dog Golf').sale_status, 'Viewing booked');
   for (const c of cards) {
     assert.equal(c.price, 'price on request');
     assert.deepEqual(C.checkCard(c), [], c.group_ref);

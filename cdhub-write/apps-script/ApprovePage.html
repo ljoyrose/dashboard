@@ -303,8 +303,8 @@
   var IN_NAMES={subject:'Dog',microchip:'Microchip',health_screen:'Health tests',fit_to_breed:'Fit to Breed',litter:'Litters',subject_status:'Status',area_reading:'Temperatures',check_log:'Jobs: health checks, bowls, cleaning'};
   // Suggested set (Breed Better spec S10): name, sex, DOB, chip last 4, health and Fit to Breed results, litters with date of birth
   var IN_DEFAULT={subject:['name','sex','dob'],microchip:['chip_number'],health_screen:'*',fit_to_breed:'*',litter:['dob'],
-    area_reading:['room','reading_type','min_c','max_c','spot_c','taken_at','in_range','mitigation_note'],   // who typed it: off unless ticked
-    check_log:['job','room','dog','outcome','amount','happened_at','note']};
+    area_reading:['room','reading_type','min_c','max_c','spot_c','taken_at','in_range','room_empty'],
+    check_log:['job','room','dog','outcome','amount','happened_at']};
   // never ticked by default on any list (the owner can still tick them): who typed it and how, and old score, axis and body-condition (bcs) columns (DOCS, 20 Nov 2026)
   var IN_NEVER_DEFAULT=/(^taken_by$|^created_by$|^how_recorded$|^bcs$|score|axis)/;
   function inMsg(t){ document.getElementById('in-msg').textContent=t; }
