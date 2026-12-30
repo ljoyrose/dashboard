@@ -392,7 +392,7 @@
       var doneToday = today && today.state === 'done';
       return '<div class="jcal" data-jcal="' + e(k) + '"><div class="jcal-t"><b>' + e(c.label) + '</b>'
         + (today ? (doneToday ? '<span class="jcal-ok">' + TICK + ' Done today</span>'
-          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + doneWord(c, today) + '</button>' : '') : '')
+          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (c.perDog ? eachWord(v, k, today && today.state === 'part') : doneWord(c, today)) + '</button>' : '') : '')
         + '</div>' + (c.daily ? '' : (function (a) { return a ? '<p class="mut jcal-due" data-jcal-due="' + e(k) + '">' + e(a.text) + '</p>' : ''; }(apart(v, k))))
         + (today && !doneToday && canSave && v.evPick ? v.evPick(k) : '') + '<div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('')
         + c.cells.map(function (x) {
@@ -445,8 +445,8 @@
       return '<li class="jt-row" data-jcal-row="' + e(k) + '"' + (daily ? '' : ' data-jcal-apart') + '><span>' + e(c.label)
         + (text ? ' <span class="mut" data-jcal-due="' + e(k) + '">' + e(text) + '</span>' : '') + '</span>'
         + (t && needsInput(t, v) ? '<a class="cb" href="#/compliance/jobCals">Tick each one</a>'
-          : canSave && info[k].each ? '<span data-jcal-all-box data-jcal-only="' + e(k) + '"><button class="btn" type="button" data-jcal-all>' + (info[k].each ? (info[k].part ? 'Mark all done' : 'Done today') : doneWord(c, info[k].today)) + '</button><span class="mut" data-jcal-all-msg role="status" aria-live="polite"></span></span>'
-          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (info[k].each ? (info[k].part ? 'Mark all done' : 'Done today') : doneWord(c, info[k].today)) + '</button>' : '') + '</li>';
+          : canSave && info[k].each ? '<span data-jcal-all-box data-jcal-only="' + e(k) + '"><button class="btn" type="button" data-jcal-all>' + eachWord(v, k, info[k].part) + '</button><span class="mut" data-jcal-all-msg role="status" aria-live="polite"></span></span>'
+          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (c.perDog ? eachWord(v, k, info[k].part) : doneWord(c, info[k].today)) + '</button>' : '') + '</li>';
     }
     var rows = g.today.filter(function (x) { return x.daily; }).map(row), other = g.today.filter(function (x) { return !x.daily; }).map(row);
     var more = g.week.length || g.needed.length || g.whenNeeded.length;
@@ -586,7 +586,7 @@
     return items.filter(function (x, i) { return now.indexOf(parts[i]) >= 0; });
   }
   function allDoneToday(v, only) {
-    var out = { jobs: [], items: [], skipped: [], later: [] }, keys = dailyKeys(v);
+    var out = { jobs: [], items: [], skipped: [], later: [], parts: [] }, keys = dailyKeys(v);
     keys.forEach(function (k) {
       if (only && k !== only) return;
       var t = typeOf(v, k); if (!t) return;
@@ -596,8 +596,23 @@
       if (!items.length) { if (all.length) out.later.push(t.label || k); return; }
       Array.prototype.push.apply(out.items, items);
       out.jobs.push(k);
+      var left = {};
+      all.forEach(function (x) { if (items.indexOf(x) < 0) { var f = x.fields, id = [f.subject_id, f.area_id, f.litter_id].join('|'); left[id] = (left[id] || 0) + 1; } });
+      var most = Object.keys(left).reduce(function (m, id) { return Math.max(m, left[id]); }, 0), need = most ? Due.timesPerDay(v.rules || [], k, v.today, dayScope(v, t, v.today)) : 0;
+      if (most) out.parts.push({ key: k, label: t.label || k, got: need - most, need: need });
     });
     return out;
+  }
+  function planWords(plan) {
+    var n = plan.jobs.length - plan.parts.length, jobs = n + ' job' + (n === 1 ? '' : 's') + ' done';
+    var parts = plan.parts.map(function (p) { return p.label + ' ' + p.got + ' of ' + p.need; }).join(', ');
+    if (!parts) return { ask: 'Mark ' + jobs + ' for today?', yes: 'Yes, mark ' + jobs, saved: jobs + ' for today.' };
+    if (!n) return { ask: 'Mark ' + parts + '?', yes: plan.parts.length === 1 ? 'Yes, mark ' + plan.parts[0].got + ' of ' + plan.parts[0].need : 'Yes, mark these', saved: parts + ' done.' };
+    return { ask: 'Mark ' + jobs + ' for today, and ' + parts + '?', yes: 'Yes, mark these', saved: jobs + ' for today; ' + parts + ' done.' };
+  }
+  function eachWord(v, k, part) {
+    var p = allDoneToday(v, k).parts[0];
+    return p ? 'Done (' + p.got + ' of ' + p.need + ')' : part ? 'Mark all done' : 'Done today';
   }
 
   var CSS = '.jt-list{list-style:none;margin:0;padding:0}#roundJobs>h3{margin-top:0}.jt-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;flex-wrap:wrap;padding:6px 0}.jt-row+.jt-row{border-top:1px solid var(--line)}'
@@ -976,5 +991,5 @@
       + '</div>';
   }
 
-  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, dailyKeys: dailyKeys, jobItems: jobItems, needsInput: needsInput, todayHtml: todayHtml, roomLeft: roomLeft, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
+  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, planWords: planWords, dailyKeys: dailyKeys, jobItems: jobItems, needsInput: needsInput, todayHtml: todayHtml, roomLeft: roomLeft, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
 }));

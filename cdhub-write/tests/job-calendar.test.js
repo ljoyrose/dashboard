@@ -488,6 +488,18 @@ test('Done today on a job done twice a day sends the next part, so a second pres
   assert.equal(C.doneFields(base([], []), 'food_bowls').time_given, undefined);
 });
 
+test('a part is never called done: the question, its button and the saved line say 1 of 2; whole jobs keep their words', () => {
+  const rules = [{ rule_key: 'job.times_per_day.food_bowls', value: '2', effective_from: '2026-01-01' }, { rule_key: 'job.times_per_day.health_check_all', value: '3', effective_from: '2026-01-01' }];
+  const plan = (logs, r, keys) => { const p = C.allDoneToday(base(logs, r)); return C.planWords({ jobs: p.jobs.filter((k) => keys.includes(k)), parts: p.parts.filter((x) => keys.includes(x.key)) }); };
+  assert.deepEqual(plan([], rules, ['food_bowls']), { ask: 'Mark Food bowls washed 1 of 2?', yes: 'Yes, mark 1 of 2', saved: 'Food bowls washed 1 of 2 done.' });
+  assert.deepEqual(plan([log('1', 'cty-fb', '2026-11-17', '', { time_given: 'part:1' })], rules, ['food_bowls']), { ask: 'Mark 1 job done for today?', yes: 'Yes, mark 1 job done', saved: '1 job done for today.' });
+  assert.deepEqual(plan([], [], ['food_bowls']), { ask: 'Mark 1 job done for today?', yes: 'Yes, mark 1 job done', saved: '1 job done for today.' });
+  assert.deepEqual(C.allDoneToday(base([], rules)).parts.filter((p) => p.key === 'health_check_all').map((p) => [p.got, p.need]), [[1, 3]]);
+  assert.deepEqual(C.allDoneToday(base([log('1', 'cty-hc', '2026-11-17', 'd1', { time_given: 'part:1' })], rules)).parts.filter((p) => p.key === 'health_check_all').map((p) => [p.got, p.need]), [[1, 3]], 'one dog had its first: after the press all have one');
+  const mixed = C.planWords({ jobs: ['a', 'b', 'c'], parts: [{ label: 'Food bowls washed', got: 1, need: 2 }] });
+  assert.deepEqual(mixed, { ask: 'Mark 2 jobs done for today, and Food bowls washed 1 of 2?', yes: 'Yes, mark these', saved: '2 jobs done for today; Food bowls washed 1 of 2 done.' });
+});
+
 test('a per-dog job done twice a day: All done sends the next part for the dogs that still need it, never a second part for one dog while another waits for its first @regression', () => {
   const rules = [{ rule_key: 'job.times_per_day.health_check_all', value: '2', effective_from: '2026-01-01' }];
   const items = C.allDoneToday(base([log('1', 'cty-hc', '2026-11-17', 'd1', { time_given: 'part:1' })], rules)).items.filter((x) => x.key === 'health_check_all');
