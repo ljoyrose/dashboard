@@ -230,7 +230,7 @@
     if (!token) { loaded = false; if (example) banner('Example rows after sign-in: the RR_WEB-ESTATE sheet is not set up yet, so nothing is read or sent.', true); return render(); }
     R.read({ sheetId: ES.sheetId, token: token }).then(function (out) {
       if (out.state === 'signed-out' || /sign-in expired/.test(out.problems[0] || '')) { token = null; DashAuth.markExpired(); }
-      rows = out.rows; loaded = out.ok; readProblem = out.ok ? '' : (out.problems.join('. ') || 'the sheet could not be read');
+      rows = out.rows.map(readOnly); loaded = out.ok; readProblem = out.ok ? '' : (out.problems.join('. ') || 'the sheet could not be read');
       if (out.ok) loadExtra();
       banner(out.ok ? (out.problems.length ? out.problems.join('. ') + '.' : '') : 'Could not show the estate: ' + out.problems.join('. ') + '.', out.ok);
       render();
@@ -307,7 +307,7 @@
   var M = window.EstateMail, ST = window.EstateStatus;
   function mailExtra(r) {
     var h = '';
-    if (r.mx) h += check('MX', M && M.mxLabel ? M.mxLabel(r.mx) : r.mx, /^none$/i.test(String(r.mx)));
+    if (r.mx) h += check('MX', M && M.mxLabel && !UNREAD.test(r.mx) ? M.mxLabel(r.mx) : r.mx, /^none$/i.test(String(r.mx)));
     if (M && M.forwardChain) {
       var f = M.forwardChain(r);
       if (f && !(f.unknown && targetKnown(E.normaliseTarget(r.url_or_domain).domain))) h += check('Forward', f.text, !!f.flag);
@@ -508,10 +508,13 @@
   }
   var OW = window.EstateOwnership;
   function monitorOnly(domain) {
-    return rows.some(function (r) {
-      var t = E.normaliseTarget(r.url_or_domain);
-      return t.ok && t.domain.replace(/^www\./, '') === domain && OW && OW.ownerClass(r.owner_role) === 'monitor only';
-    });
+    if (!OW) return false;
+    for (var d = domain; d.indexOf('.') !== -1; d = d.slice(d.indexOf('.') + 1)) {
+      var said = rows.filter(function (r) { var t = E.normaliseTarget(r.url_or_domain); return t.ok && t.domain.replace(/^www\./, '') === d; })
+        .map(function (r) { return OW.ownerClass(r.owner_role); }).filter(function (c) { return c !== 'unknown'; });
+      if (said.length) return said.indexOf('monitor only') !== -1;
+    }
+    return false;
   }
   function page() { return lastScanned() + pageBody(); }
   function pageBody() {
@@ -552,10 +555,10 @@
   var UNREAD = /^\s*not checked\s*$/i;
   function readOnly(row) {
     var out = Object.assign({}, row);
-    Object.keys(READ).forEach(function (id) { if (out[id] && !UNREAD.test(out[id]) && !READ[id].test(String(out[id]).trim())) out[id] = { word: '' }; });
+    Object.keys(READ).forEach(function (id) { if (out[id] && !UNREAD.test(out[id]) && !READ[id].test(String(out[id]).trim())) out[id] = 'not checked'; });
     return out;
   }
-  function mailCards(list) { return M && M.domainCards ? M.domainCards(list.map(readOnly), mailTabs['Mail map'].rows, mailTabs['Mail switch'].rows, today()) : []; }
+  function mailCards(list) { return M && M.domainCards ? M.domainCards(list, mailTabs['Mail map'].rows, mailTabs['Mail switch'].rows, today()) : []; }
   var READ = { dkim: /^(found|not found|missing)\b/i, dmarc: /^(none|quarantine|reject|weak|missing|two records)$/i, spf: /^(pass|broken|missing|fail|two records)$/i,
     mx: /^none( \(sends no mail\))?$|\.[a-z]{2,}$|^(google workspace|microsoft 365|zoho|fastmail|protonmail|mimecast|ionos|siteground|webwave|improvmx|forwardemail|namecheap private email|namecheap email forwarding|cloudflare email routing)$/i };
   function targetKnown(domain) {
@@ -571,8 +574,11 @@
       c.checks.forEach(function (k) {
         var said = k.value.replace(/^present · /, '');
         if (UNREAD.test(said)) { k.level = 'unread'; k.value = said; }
+        else if (k.level === 'ok' && (/^(not found|missing)/i.test(said) || (k.id === 'mx' && said === 'none'))) k.level = 'absent';
       });
       c.unread = c.checks.some(function (k) { return k.level === 'unread' && ['dkim', 'dmarc', 'spf', 'mx'].indexOf(k.id) !== -1; });
+      var by = {}; c.checks.forEach(function (k) { by[k.id] = k; });
+      if (by.dkim.level === 'absent' && by.mx.level === 'ok' && !M.forwardingMx(by.mx.value.replace(/^present · /, ''))) c.unread = true;
       c.lost = targetKnown(c.domain) ? '' : c.notes.filter(function (n) { return /^target unknown/.test(n); })[0] || '';
       if (c.lost) c.unread = true;
     });
@@ -582,12 +588,12 @@
     if (!cards.length) return h + '<div class="card" data-empty-one><p class="empty">' + (one ? 'Nothing here' : 'No mail domains yet.') + '</p></div>';
     h += '<p class="grp">Domains<span class="sr"> · </span><span class="cnt" data-mail-faulty="' + bad + '">' + cards.length + '</span></p>';
     return h + cards.map(function (c) {
-      var lv = { bad: ' no', soon: ' soon', ok: ' ok', unread: '' };
+      var lv = { bad: ' no', soon: ' soon', ok: ' ok', unread: '', absent: '' };
       return '<div class="card mailc" data-mail-domain="' + esc(c.domain) + '" data-faults="' + c.faults.length + '">' +
         '<div class="pline"><span class="badge st' + (c.faults.length ? ' no' : c.unread ? '' : ' ok') + '">' + (c.faults.length ? c.faults.length + ' to fix' : c.unread ? E.STATUS_WORD['not checked'] : 'All clear') + '</span>' +
         (one ? '<span class="addr">' + esc(c.domain) + '</span>' : '<a class="addr" href="#/mail?d=' + encodeURIComponent(c.domain) + '">' + esc(c.domain) + '</a>') + '</div>' +
         '<div class="badges">' + c.checks.map(function (k) { return '<span class="badge' + lv[k.level] + '" data-check="' + k.id + '" data-level="' + k.level + '"><b>' + k.name + '</b>' + esc(k.value) + '</span>'; }).join('') + (c.lost ? '<span class="badge" data-forward-note><b>Forward</b>' + esc(c.lost) + '</span>' : '') + '</div>' +
-        '<p class="m" data-switch="' + esc(c.progress.cls) + '"' + (c.progress.step ? ' data-step="' + c.progress.step + '"' : '') + '>Move to Workspace: ' + esc(c.progress.text) + '</p>' +
+        (c.monitorOnly || !OW ? '' : '<p class="m" data-switch="' + esc(c.progress.cls) + '"' + (c.progress.step ? ' data-step="' + c.progress.step + '"' : '') + '>Move to Workspace: ' + esc(c.progress.text) + '</p>') +
         (c.faults.length ? '<ul class="mfaults">' + c.faults.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' : '') +
         (c.monitorOnly ? '<p class="m" data-monitor-only>Monitor only: separate owner. No changes suggested.</p>' : '') +
         (c.fix ? '<div class="mfix" data-fix><b>Owner-only DNS change</b>' + c.fix.split('\n').map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' : '') +
