@@ -26,5 +26,5 @@ test('@regression a row noted while another photo is still sending joins its kep
   await page.evaluate(() => pqRidSaved('rid-late', ['row-9']));                   // photo B's row is noted mid-pass
   release();
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort(), { timeout: 5000 }).toEqual(['row-1', 'row-9']);
-  expect(await page.evaluate(() => PQ.length)).toBe(0);
+  await expect.poll(() => page.evaluate(() => PQ.length)).toBe(0);
 });

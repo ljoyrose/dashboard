@@ -67,3 +67,9 @@ test('grams hint: no rule rows, no hint; a later row replaces a band from its da
   const ended = [{ rule_key: 'feed.g_per_kg.10-25', value: '12-15', effective_from: '2026-01-01', to_date: '2026-11-30' }];
   assert.equal(D.suggest(ended, '2026-12-03', 10, 1), null);
 });
+
+test('line: a blank or unreadable amount or meals says not recorded, never 0g or × 1', () => {
+  ['', 'abc', '0'].forEach((v) => assert.equal(D.line(R('d1', { grams: v })), 'Food: Food One · not recorded'));
+  ['', 'abc', '0', '2.5'].forEach((v) => assert.equal(D.line(R('d1', { meals: v })), 'Food: Food One · not recorded'));
+  assert.equal(D.line(R('d1', { grams: '50.5', meals: '1' })), 'Food: Food One · 50.5g × 1');
+});

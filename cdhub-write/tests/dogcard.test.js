@@ -87,7 +87,7 @@ test('vaccination_void (Archive): owner only, ANY row of the dog, the row stays;
   assert.equal(r.ok, true, JSON.stringify(r));
   const rows = text(e, 'BLD-vaccination.csv').trim().split(/\r?\n/);
   assert.equal(rows.length, 3);   // nothing deleted
-  assert.match(rows[1], /^vax-old,.*,\d{4}-\d{2}-\d{2}T[^,]+,Olive Owner$/);
+  assert.match(rows[1], /^vax-old,.*,\d{4}-\d{2}-\d{2}T[^,]+,Ola Owner$/);
   assert.match(rows[2], /,,$/);   // the other row is untouched
 });
 

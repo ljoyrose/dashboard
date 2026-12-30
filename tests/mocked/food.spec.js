@@ -1,6 +1,8 @@
 // GA Hub page (26 Oct 2026): Needs-you count, one main card, taps write only the 4 answer cells, Undo, tiles, Orders,
 // Invoices, Products filters and search, GA details. Pretend Google only; every row below is invented.
 const fs = require('fs');
+const { pinTestDay } = require('../support/test-day');
+const { londonDay } = require('../support/london-day');
 const path = require('path');
 const { test, expect } = require('../support/test');
 
@@ -644,7 +646,7 @@ test.describe('GA Hub page', () => {
   });
 
   test('Invoices: the newest GA direct debit from the bank shows as a tile (with its date)', async ({ page }) => {
-    await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
+    await pinTestDay(page);
     const b = book(); b.dds = [['date', 'amount', 'bank_ref', 'invoices_paid'], ['2026-10-07', '529.37', 'GA PETFOOD DDL', ''], ['2026-10-14', '512.46', 'GA PETFOOD DDL', 'SI-1000001']];
     await sheets(page, b);
     await open(page, '#/invoices');
@@ -920,7 +922,7 @@ test.describe('GA Hub house look', () => {
   });
 
   test('Main: the first card is the Next card (1px ink edge, the late order first), tab counts are rose rings, the payment date pill on Invoices shows how close it is', async ({ page }) => {
-    const b = book(); const soon = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10); b.invoices[1][8] = soon;
+    const b = book(); const soon = londonDay(3); b.invoices[1][8] = soon;
     await sheets(page, b);
     await open(page);
     const next = page.locator('#view [data-hm="next"]');

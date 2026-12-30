@@ -21,6 +21,17 @@ const PAGES = { home: 'index.html', money: 'money/index.html', cdhub: 'cdhub/ind
 
 // Hover the first few controls of each kind on the view and check the hover rule. Returns problems like audit().
 async function hoverRule(page, phone) {
+  for (let i = 0; i < 5; i++) {
+    const got = await hoverOnce(page, phone);
+    if (got !== REDRAWN) return got;
+  }
+  return [{ rule: 'hover not checked', what: 'the view', got: 'redrawn during all 5 tries' }];
+}
+const REDRAWN = 'redrawn';
+const calm = (loc) => settle(loc, 3000).then(() => true, () => false);
+const barOf = (page, sel) => page.evaluate((q) => { const e = document.querySelector(q); if (!e) return 'redrawn'; const b = e.querySelector('.bar'); return b ? b.getBoundingClientRect().width : null; }, sel);
+const nameOf = (page, sel) => page.evaluate((q) => { const e = document.querySelector(q); return e ? e.tagName.toLowerCase() + '.' + [...e.classList].join('.') + ' "' + e.textContent.trim().slice(0, 20) + '"' : 'redrawn'; }, sel);
+async function hoverOnce(page, phone) {
   if (phone) return []; // a phone has no hover
   if (await page.evaluate(() => !matchMedia('(hover: hover)').matches)) return [];   // a touch screen has no hover either
   const picks = await page.evaluate(() => {
@@ -46,24 +57,27 @@ async function hoverRule(page, phone) {
   const near = (a, b) => { const p = (c) => { const m = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(c); return m ? [m[1] * 255, m[2] * 255, m[3] * 255] : (c.match(/[\d.]+/g) || []).map(Number); }; const x = p(a), y = p(b); return Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) + Math.abs(x[2] - y[2]) <= 10; };
   for (const p of picks) {
     const loc = page.locator(p.sel);
-    if (!(await loc.count())) continue;
+    if (!(await loc.count())) return REDRAWN;
     await page.mouse.move(0, 0);
-    const bar = p.kind === 'tab' ? await loc.evaluate((e) => { const b = e.querySelector('.bar'); return b ? b.getBoundingClientRect().width : null; }) : null;
+    const bar = p.kind === 'tab' ? await barOf(page, p.sel) : null;
+    if (bar === REDRAWN) return REDRAWN;
     const before = await page.evaluate(hoverRead, p.sel);
-    if (!before) continue;
-    try { await loc.hover({ timeout: 1500 }); } catch (e) { continue; }
-    await settle(loc);
+    if (!before) return REDRAWN;
+    try { await loc.hover({ timeout: 1500 }); } catch (e) { if (!(await loc.count())) return REDRAWN; continue; }
+    if (!(await calm(loc))) return REDRAWN;
     const after = await page.evaluate(hoverRead, p.sel);
-    const what = p.kind + ' ' + p.sel + ' ' + (await loc.evaluate((e) => e.tagName.toLowerCase() + '.' + [...e.classList].join('.') + ' "' + e.textContent.trim().slice(0, 20) + '"'));
+    const name = await nameOf(page, p.sel);
+    if (!after || name === REDRAWN) return REDRAWN;
+    const what = p.kind + ' ' + p.sel + ' ' + name;
     const add = (rule, got) => out.push({ rule, what, got });
-    if (!after) continue;
     // Moved = the box changes on hover and comes back when the pointer leaves (a scroll that brought it into view is not a move).
     const differs = (a, b) => Math.abs(a.x - b.x) > 0.5 || Math.abs(a.y - b.y) > 0.5 || Math.abs(a.w - b.w) > 0.5 || Math.abs(a.h - b.h) > 0.5 || a.transform !== b.transform;
     if (differs(after, before)) {
-      await page.mouse.move(0, 0); await settle(loc);
+      await page.mouse.move(0, 0); if (!(await calm(loc))) return REDRAWN;
       const back = await page.evaluate(hoverRead, p.sel);
-      if (back && differs(after, back)) add('hover moves', `${back.x},${back.y} ${back.w}x${back.h} -> ${after.x},${after.y} ${after.w}x${after.h}`);
-      await loc.hover({ timeout: 1500 }).catch(() => {}); await settle(loc);
+      if (!back) return REDRAWN;
+      if (differs(after, back)) add('hover moves', `${back.x},${back.y} ${back.w}x${back.h} -> ${after.x},${after.y} ${after.w}x${after.h}`);
+      await loc.hover({ timeout: 1500 }).catch(() => {}); if (!(await calm(loc))) return REDRAWN;
     }
     if (p.kind === 'neutral' || p.kind === 'meaning') {
       // hover shows a thin outline. Hover = the pale grey fill plus a 1px quiet grey line inside; a meaning control keeps its own line colour.
@@ -76,7 +90,8 @@ async function hoverRule(page, phone) {
     if (p.kind === 'readonly' && (after.os !== 'none' && after.ow !== '0px') && after.outline !== before.outline) add('read-only hover', after.outline);
     if (p.kind === 'tab') {
       if ((after.os !== 'none' && after.ow !== '0px') || after.shadow !== 'none') add('tabs exempt', 'tab hover draws ' + after.outline + ' / ' + after.shadow);
-      const bar2 = await loc.evaluate((e) => { const b = e.querySelector('.bar'); return b ? b.getBoundingClientRect().width : null; });
+      const bar2 = await barOf(page, p.sel);
+      if (bar2 === REDRAWN) return REDRAWN;
       if (bar === null) add('tabs exempt', 'no colour bar above the label');
       else if (!(bar2 > bar)) add('tabs exempt', `bar does not widen on hover (${bar} -> ${bar2})`);
     }

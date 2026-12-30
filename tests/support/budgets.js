@@ -8,7 +8,7 @@ const path = require('path');
 
 const DIR = path.resolve(__dirname, '..', 'budget-growth');
 // Every page named in the two specs; a growth file may name pages from either spec, so a typo is caught here.
-const PAGES = ['home', 'cdhub', 'factory', 'food', 'marketplace', 'money', 'studio', 'privacy'];
+const PAGES = ['home', 'cdhub', 'factory', 'food', 'marketplace', 'money', 'studio', 'privacy', 'cdhub-late'];
 
 function withGrowth(base) {
   const out = Object.assign({}, base);
@@ -33,4 +33,15 @@ function isTabIcon(req) {
   return req.resourceType() === 'other' && /\/(favicon\.ico|icons\/[^/]+\.(svg|png|ico))$/i.test(new URL(req.url()).pathname);
 }
 
-module.exports = { withGrowth, isTabIcon, DIR };
+function watchLoad(page) {
+  const own = [], late = [];
+  let opening = true;
+  page.once('load', () => { opening = false; });
+  page.on('request', (r) => { if (new URL(r.url()).hostname === '127.0.0.1' && !isTabIcon(r)) (opening ? own : late).push(r); });
+  const sizeOf = async (r) => { const res = await r.response(); if (!res || await res.finished()) return 0; return (await r.sizes()).responseBodySize; };
+  const total = async (files) => { await page.waitForLoadState('load'); return (await Promise.all(files.map((r) => sizeOf(r).catch(() => 0)))).reduce((a, b) => a + b, 0); };
+  return { own: () => total(own), late: () => total(late), lateNames: () => late.map((r) => new URL(r.url()).pathname.split('/dashboard/').pop()).sort() };
+}
+const ownLoad = (page) => watchLoad(page).own;
+
+module.exports = { withGrowth, isTabIcon, ownLoad, watchLoad, DIR };

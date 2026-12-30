@@ -33,7 +33,7 @@ function world(opts) {
   const reg = JSON.parse(env.props.STAFF_REGISTRY);
   Object.keys(reg).forEach((h) => {
     const w = reg[h].who;
-    env.ids[w === 'Sam Staff' ? 'staff' : w === 'Olive Owner' ? 'owner' : w === 'Mia Manager' ? 'mgr' : w === 'Max Manager' ? 'mg2' : 'other'] = reg[h].id;
+    env.ids[w === 'Sam Staff' ? 'staff' : w === 'Ola Owner' ? 'owner' : w === 'Mia Manager' ? 'mgr' : w === 'Max Manager' ? 'mg2' : 'other'] = reg[h].id;
   });
   const managers = o.managers === undefined ? `person:${env.ids.mgr}|person:${env.ids.mg2}` : o.managers;
   const rules = [RULE_H, `brl-rota-1,${fx.TENANT},rota.managers,${managers},2026-12-01,t,,2026-12-01T00:00,t,`];
