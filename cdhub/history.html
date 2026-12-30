@@ -361,7 +361,8 @@ function findDriveFile(name){
 }
 async function sureCsv(name){
   var f=await findDriveFile(name);
-  return f?parseCSV(await readDriveFile(f)):[];
+  if(!f) throw new Error(name+' not found');
+  return parseCSV(await readDriveFile(f));
 }
 var LOAD_OK=false;
 function loadFail(){

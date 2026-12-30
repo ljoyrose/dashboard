@@ -89,7 +89,17 @@ function addCdHub(d, { skip = [], duplicate = [] } = {}) {
     d.file('bld-' + i, f, read('bld/' + f), { parents: [IDS.bld], driveId: 'drv-alpha1' });
     if (duplicate.includes(f)) d.file('bld-dup-' + i, f, read('bld/' + f), { parents: [IDS.bld], driveId: 'drv-alpha1' });
   });
+  Object.entries(STAND_INS).forEach(([f, head]) => {
+    if (skip.includes(f) || d.files.some((x) => x.name === f && x.parents.includes(IDS.bld))) return;
+    d.file('bld-stand-' + f, f, head + '\r\n', { parents: [IDS.bld], driveId: 'drv-alpha1' });
+    d.files[d.files.length - 1].standIn = true;
+  });
 }
+const STAND_INS = {
+  'BLD-requirement.csv': 'id,tenant_id,need_type,target_table,target_id,from_date,to_date,source,set_by,set_on',
+  'BLD-thermometer.csv': 'id,tenant_id,name,area_id,made_at,made_by',
+  'BLD-area_link.csv': 'id,tenant_id,from_area_id,to_area_id,from_date,to_date'
+};
 
 /** Money Hub index files + two entities' ledgers, on the Money shared drive. */
 function addMoneyHub(d) {

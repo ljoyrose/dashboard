@@ -50,7 +50,7 @@ test('a good load draws the page and says Up to date', async ({ page, guard }) =
   await expect(page.locator('#main')).not.toContainText(FAIL);
 });
 
-for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-area.csv']) {
+for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-area.csv', 'BLD-subject.csv', 'BLD-occupancy.csv', 'BLD-requirement.csv', 'BLD-thermometer.csv', 'BLD-area_link.csv', 'BLD-breeding_rule.csv']) {
   test('lookup finds nothing (twice): ' + name + ', the page says it could not load and draws nothing', async ({ page, guard, allowedConsole }) => {
     allowedConsole.push(/load failed|not found|Failed to load resource|500|Pretend failure/);
     world(guard);
@@ -167,6 +167,16 @@ for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-are
     const f = guard.world.files.find((x) => x.name === name);
     await page.route((url) => /googleapis\.com\/drive\/v3\/files\?/.test(url.href) && decodeURIComponent(url.search).indexOf("name='" + name + "'") >= 0,
       (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ incompleteSearch: true, files: [{ id: f.id, name: f.name, mimeType: f.mimeType }] }) }));
+    await go(page);
+    await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  });
+}
+
+for (const name of ['BLD-subject.csv', 'BLD-occupancy.csv', 'BLD-requirement.csv', 'BLD-thermometer.csv', 'BLD-area_link.csv', 'BLD-breeding_rule.csv']) {
+  test('a list with only its heading row reads as empty and the page opens: ' + name, async ({ page, guard }) => {
+    world(guard);
+    const f = guard.world.files.find((x) => x.name === name);
+    f.content = f.content.split('\n')[0] + '\n'; f.size = String(f.content.length);
     await go(page);
     await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
   });
