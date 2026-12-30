@@ -497,8 +497,7 @@
   }
 
   /** "All done today": every daily job in force (dailyKeys) not yet done today, as save items for ONE list save (jobItems): a whole-site job is one add_site (as its Done today button sends);
-      a per-dog job is one plain add per dog not yet done today; a room job one per room in use; a litter job one per litter. A job done n times a day (job.times_per_day) sends one row for each
-      part still to do, each with its own time_given part:<code>, so the parts are never repeats of each other. A job that asks for a note, an item or an amount is left
+      a per-dog job is one plain add per dog not yet done today; a room job one per room in use; a litter job one per litter. A job that asks for a note, an item or an amount is left
       out (it keeps its own Done today) and named in skipped. Returns {jobs:[keys], items:[{key, action, fields}], skipped:[labels]}. */
   function needsInput(t, v) {
     var yes = function (x) { return /^(true|yes|1)$/i.test(String(x == null ? '' : x).trim()); };
@@ -580,15 +579,24 @@
     }
     return out;
   }
+  function dueNow(v, k, items) {
+    var parts = items.map(function (x) { return partOf(x.fields); });
+    if (!parts.some(Boolean)) return items;
+    var at = function (c) { return String(Due.ruleValue(v.rules || [], 'job.day_part.' + c + '.at.' + k, v.today) || Due.ruleValue(v.rules || [], 'job.day_part.' + c + '.at', v.today) || '').trim(); };
+    var codes = partCodes(v, k, v.today, Due.timesPerDay(v.rules || [], k, v.today, dayScope(v, typeOf(v, k), v.today))), timed = codes.every(at);
+    var clock = new Date(v.nowIso || Date.now()).toLocaleTimeString('en-GB', { timeZone: (typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London', hour: '2-digit', minute: '2-digit' });
+    var now = timed ? codes.filter(function (c, i) { return !i || ('0' + at(c)).slice(-5) <= clock; }) : codes.filter(function (c) { return parts.indexOf(c) >= 0; }).slice(0, 1);
+    return items.filter(function (x, i) { return now.indexOf(parts[i]) >= 0; });
+  }
   function allDoneToday(v, only) {
-    var out = { jobs: [], items: [], skipped: [] }, keys = dailyKeys(v);
+    var out = { jobs: [], items: [], skipped: [], later: [] }, keys = dailyKeys(v);
     keys.forEach(function (k) {
       if (only && k !== only) return;
       var t = typeOf(v, k); if (!t) return;
       if (needsInput(t, v)) { out.skipped.push(t.label || k); return; }
       if (!only && !allDoneOn(v, k)) return;   // the job's own All done setting is off: its own Done only
-      var items = jobItems(v, k, keys);
-      if (!items.length) return;
+      var all = jobItems(v, k, keys), items = dueNow(v, k, all);
+      if (!items.length) { if (all.length) out.later.push(t.label || k); return; }
       Array.prototype.push.apply(out.items, items);
       out.jobs.push(k);
     });

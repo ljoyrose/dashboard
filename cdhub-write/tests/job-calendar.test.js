@@ -457,10 +457,10 @@ test('a site row ticks an included job on the dog card, except for a dog in a ro
   assert.notEqual(strip('d3', '2026-11-16'), 'done');   // in the isolation room that day: not covered
 });
 
-test('All done today sends each part still to do of a job done n times a day, each with its own part, and nothing once all are there @regression', () => {
+test('All done today on a job done n times a day sends only the part due now, never a later one, and nothing once all are there @regression', () => {
   const rules = [{ rule_key: 'job.times_per_day.food_bowls', value: '2', effective_from: '2026-01-01' }];
   const fb = (logs) => C.allDoneToday(base(logs, rules)).items.filter((x) => x.key === 'food_bowls').map((x) => x.fields.time_given || '');
-  assert.deepEqual(fb([]), ['part:1', 'part:2'], '0 of 2: two rows');
+  assert.deepEqual(fb([]), ['part:1'], '0 of 2, no times set: the next part only');
   assert.deepEqual(fb([log('1', 'cty-fb', '2026-11-17')]), ['part:1'], '1 of 2 (no part given): one row');
   assert.deepEqual(fb([log('1', 'cty-fb', '2026-11-17', '', { time_given: 'part:1' })]), ['part:2'], '1 of 2 (part 1 given): the other part');
   assert.deepEqual(fb([log('1', 'cty-fb', '2026-11-17'), log('2', 'cty-fb', '2026-11-17', '', { time_given: 'part:1' })]), [], '2 of 2: none');
@@ -470,7 +470,13 @@ test('All done today sends each part still to do of a job done n times a day, ea
     { rule_key: 'job.day_part.am.at', value: '08:00', effective_from: '2026-01-01' }, { rule_key: 'job.day_part.am.sort', value: '1', effective_from: '2026-01-01' },
     { rule_key: 'job.day_part.pm.at', value: '17:00', effective_from: '2026-01-01' }, { rule_key: 'job.day_part.pm.sort', value: '2', effective_from: '2026-01-01' }
   ]);
-  assert.deepEqual(C.allDoneToday(base([], named)).items.filter((x) => x.key === 'food_bowls').map((x) => x.fields.time_given), ['part:am', 'part:pm']);
+  const at = (time, logs) => C.allDoneToday(Object.assign(base(logs || [], named), { nowIso: '2026-11-17T' + time + ':00Z' })).items.filter((x) => x.key === 'food_bowls').map((x) => x.fields.time_given);
+  assert.deepEqual(at('07:30'), ['part:am'], 'before the first time: the first part');
+  assert.deepEqual(at('16:59'), ['part:am'], 'the evening has not begun');
+  assert.deepEqual(at('17:00'), ['part:am', 'part:pm'], 'both have begun and neither is recorded: both');
+  assert.deepEqual(at('09:00', [log('1', 'cty-fb', '2026-11-17', '', { time_given: 'part:am' })]), [], 'morning done, evening not begun: nothing');
+  assert.deepEqual(C.allDoneToday(Object.assign(base([log('1', 'cty-fb', '2026-11-17', '', { time_given: 'part:am' })], named), { nowIso: '2026-11-17T09:00:00Z' })).later, ['Food bowls washed'], 'named as still to come, never as done');
+  assert.deepEqual(at('18:00', [log('1', 'cty-fb', '2026-11-17', '', { time_given: 'part:am' })]), ['part:pm']);
   // a job done once a day sends one row with no part, as before
   assert.equal(C.allDoneToday(base([], [])).items.find((x) => x.key === 'food_bowls').fields.time_given, undefined);
 });
@@ -482,10 +488,10 @@ test('Done today on a job done twice a day sends the next part, so a second pres
   assert.equal(C.doneFields(base([], []), 'food_bowls').time_given, undefined);
 });
 
-test('a per-dog job done twice a day: each dog gets the parts it still needs @regression', () => {
+test('a per-dog job done twice a day: All done sends the next part for the dogs that still need it, never a second part for one dog while another waits for its first @regression', () => {
   const rules = [{ rule_key: 'job.times_per_day.health_check_all', value: '2', effective_from: '2026-01-01' }];
   const items = C.allDoneToday(base([log('1', 'cty-hc', '2026-11-17', 'd1', { time_given: 'part:1' })], rules)).items.filter((x) => x.key === 'health_check_all');
-  assert.deepEqual(items.map((x) => x.fields.subject_id + '/' + x.fields.time_given).sort(), ['d1/part:2', 'd2/part:1', 'd2/part:2']);
+  assert.deepEqual(items.map((x) => x.fields.subject_id + '/' + x.fields.time_given).sort(), ['d2/part:1']);
   const m = C.month(base([log('1', 'cty-hc', '2026-11-16', 'd1'), log('2', 'cty-hc', '2026-11-16', 'd2'), log('3', 'cty-hc', '2026-11-16', 'd1', { time_given: 'part:2' })], rules), 'health_check_all', '2026-11');
   const day = m.cells.find((c) => c.iso === '2026-11-16');
   assert.equal(day.state, 'part');

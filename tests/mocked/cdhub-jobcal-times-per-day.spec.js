@@ -1,5 +1,3 @@
-// A job done twice a day: All done today sends both parts as two rows (each with its own part), the calendar shows the day
-// part done after one and done after two, a second press sends nothing new, and a repeat answer adds no second row here.
 // Invented rows only; pretend save script.
 const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
@@ -38,14 +36,19 @@ async function open(page, guard, logs, dupFirst) {
 }
 const press = async (page) => { await page.locator('[data-jcal-all]').click(); await page.locator('[data-jcal-all-yes]').click(); };
 
-test('All done today on a job done twice a day sends two rows, one per part, and the day is done @regression', async ({ page, guard }) => {
+test('All done today on a job done twice a day sends one part a press: part done after the first, done after the second @regression', async ({ page, guard }) => {
   const sent = await open(page, guard);
   const today = londonToday();
+  const day = page.locator('[data-jcal="food_bowls"]').locator(`[data-day="${today}"]`);
   await press(page);
-  await expect(page.locator('[data-jcal="food_bowls"]').locator(`[data-day="${today}"]`)).toHaveClass(/\bdone\b/);
+  await expect(day).toHaveClass(/\bpart\b/);
   expect(sent).toHaveLength(1);
-  expect(sent[0].items.map((x) => x.fields.time_given)).toEqual(['part:1', 'part:2']);
-  expect(new Set(sent[0].items.map((x) => x.request_id)).size).toBe(2);
+  expect(sent[0].items.map((x) => x.fields.time_given)).toEqual(['part:1']);
+  await press(page);
+  await expect(day).toHaveClass(/\bdone\b/);
+  expect(sent).toHaveLength(2);
+  expect(sent[1].items.map((x) => x.fields.time_given)).toEqual(['part:2']);
+  expect(sent[0].items[0].request_id).not.toBe(sent[1].items[0].request_id);
   await expect(page.locator('[data-jcal-all]')).toHaveCount(0);
 });
 

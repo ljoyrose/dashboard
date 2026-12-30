@@ -8486,7 +8486,7 @@ document.addEventListener('click',async function(ev){
  if(ab){ var box=ab.closest('[data-jcal-all-box]'), msg=box&&box.querySelector('[data-jcal-all-msg]'); if(!box||!msg||ab.disabled) return;
   if(ab.hasAttribute('data-jcal-all-no')){ msg.textContent=''; return; }
   var plan=BLDJobCal.allDoneToday(jobsV(),box.getAttribute('data-jcal-only')||'');
-  if(!plan.jobs.length){ msg.textContent='Every job is already done for today.'; return; }
+  if(!plan.jobs.length){ msg.textContent=plan.later.length?plan.later.join(', ')+': not yet today':'Every job is already done for today.'; return; }
   var n=plan.jobs.length, nj=n+' job'+(n===1?'':'s');
   if(ab.hasAttribute('data-jcal-all')){
    msg.innerHTML=esc('Mark '+nj+' done for today?')+(plan.skipped.length&&!box.getAttribute('data-jcal-only')?' '+esc('Needs input: '+plan.skipped.join(', ')+'.'):'')
