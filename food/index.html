@@ -209,7 +209,7 @@ a.tile:hover {background:var(--hov)} }
     pack: { name: 'Pack at home', yes: 'Packed', what: 'Fish Treats you send yourself: Parcel2Go for 1-2 units, InPost for 3-4.' },
     alert: { name: 'Engine problem', yes: 'Seen', what: 'The food engine hit a problem. It keeps trying every 15 minutes.' }
   };
-  var token = null, me = '', data = blank(), ended = 0, view = 'home', filter = 'sale', q = '', showAll = false, loaded = false, failed = '', focusKey = '';
+  var token = null, me = '', last = '', parted = false, data = blank(), ended = 0, view = 'home', filter = 'sale', q = '', showAll = false, loaded = false, failed = '', focusKey = '';
   var noteDraft = {};   // typed notes, this page only, until Save note or an answer writes them
   function blank() { return { cards: [], orders: [], invoices: [], products: [], settings: {}, statements: [], dds: [], codes: [], pricelists: [] }; }
   function $(id) { return document.getElementById(id); }
@@ -240,7 +240,7 @@ a.tile:hover {background:var(--hov)} }
   function api(url, init) {
     var used = token; init = init || {}; init.headers = Object.assign({ Authorization: 'Bearer ' + used }, init.headers || {});
     return fetch(url, init).then(function (r) {
-      if (r.status === 401) { if (token === used) { token = null; render(); } throw new Error('Sign-in expired. Sign in again.'); }
+      if (r.status === 401) { if (token === used) drop(true); var out = new Error('Sign-in expired. Sign in again.'); out.out = true; throw out; }
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(why(r.status, (j.error && j.error.message) || '')); });
       return r.json();
     });
@@ -255,6 +255,7 @@ a.tile:hover {background:var(--hov)} }
   function load() {
     if (!F || !F.bookId) { banner('Not set up yet: the GA Hub settings are not in config.js.', true); return; }
     if (!token) { render(); return; }
+    if (parted) return;
     if (!loaded) render();   // J34-F61: say it is reading while the first read runs, not the sign-in card again
     var mine = ended;
     api(base() + ':batchGet?' + RANGES.map(function (r) { return 'ranges=' + encodeURIComponent(r); }).join('&')).then(function (j) {
@@ -268,7 +269,7 @@ a.tile:hover {background:var(--hov)} }
       data.codes = table(vr[7]).filter(function (c) { return String(c.active).toUpperCase() !== 'N'; });
       data.dds = table(vr[6]).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
       loaded = true; failed = ''; $('banner').className = 'banner hidden'; redraw('read');
-    }).catch(function (e) { if (mine !== ended) return; failed = e.message; banner('Could not load: ' + e.message); redraw('read'); });
+    }).catch(function (e) { if (mine === ended) failed = e.message; else if (!e.out || !parted || token) return; banner('Could not load: ' + e.message); redraw('read'); });
     // Brands view: GA price lists the engine saved (PriceLists tab). Read on its own so a missing tab never stops the page.
     api(base() + '/' + encodeURIComponent('PriceLists!A1:F')).then(function (j) { if (mine !== ended) return; data.pricelists = table(j.values || []); if (view === 'brands') redraw('read'); }).catch(function () { if (mine === ended) data.pricelists = []; });
     if (!me) api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (j) { if (mine === ended) me = (j.user && j.user.emailAddress) || ''; }).catch(function () {});
@@ -739,10 +740,27 @@ a.tile:hover {background:var(--hov)} }
   }
 
   function drop(keepText) {
-    token = null; me = ''; loaded = false; failed = ''; data = blank(); ended += 1;
-    if (keepText) { var n = draws; redraw('saved'); if (draws !== n) return; }
-    else { noteDraft = {}; q = ''; $('banner').className = 'banner hidden'; $('banner').textContent = ''; }
+    last = keepText ? me || last : ''; parted = keepText; token = null; me = ''; loaded = false; failed = ''; data = blank(); ended += 1;
+    if (!keepText) return forget();
+    var n = draws; redraw('now'); if (draws === n) render();
+  }
+  function forget() {
+    noteDraft = {}; q = ''; loaded = false; failed = ''; data = blank(); ended += 1;
+    $('banner').className = 'banner hidden'; $('banner').textContent = '';
     render();
+  }
+  function join(tok, fresh) {
+    var was = token, then = function () { if (!was || fresh) load(); };
+    token = tok;
+    if (was) then();
+    if (was ? !me : !parted) { if (!was) then(); return; }
+    if (!was) redraw('saved');
+    api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (j) { return (j.user && j.user.emailAddress) || ''; }).catch(function () { return ''; }).then(function (email) {
+      if (token !== tok || (was && (!email || email === me))) return;
+      if (!email || email !== last) forget();
+      me = email; last = ''; parted = false;
+      if (was) load(); else then();
+    });
   }
 
   /* ---------- taps ---------- */
@@ -786,14 +804,14 @@ a.tile:hover {background:var(--hov)} }
     onToken: function (resp) {
       if (resp.error) return banner('Sign-in did not complete.');
       if (window.google && google.accounts && !google.accounts.oauth2.hasGrantedAllScopes(resp, SHEETS)) { banner('Google did not give this page spreadsheet access. Tap Sign in again and tick every box Google shows.'); return; }
-      token = resp.access_token; DashAuth.save(token, DashAuth.expiryFrom(resp.expires_in), resp.scope || SCOPE); load();
+      DashAuth.save(resp.access_token, DashAuth.expiryFrom(resp.expires_in), resp.scope || SCOPE); join(resp.access_token, true);
     },
     onError: function () { banner('Sign-in did not complete.'); }, onSilentFail: function () {} });
   var saved = DashAuth.valid(); if (saved && DashAuth.hasScope(saved, SCOPE)) { token = saved.access_token; }
   DashAuth.onChange(function (sv) {
     if (!sv) return drop(DashAuth.expired());
     if (!DashAuth.hasScope(sv, SCOPE)) return;
-    var was = token; token = sv.access_token; if (!was) load();
+    if (sv.access_token !== token) join(sv.access_token);
   });
   route(); load(); setInterval(function () { if (token) load(); }, 5 * 60000);
   var tries = 0;

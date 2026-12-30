@@ -14,10 +14,10 @@ const HUBS = {
 };
 
 async function open(page, hub) {
-  const h = HUBS[hub], s = { calls: [], wait: null, status: 200 };
+  const h = HUBS[hub], s = { calls: [], wait: null, status: 200, email: 'sample@example.test' };
   await page.clock.install();
   await page.route(/googleapis\.com\/drive\/v3\/files\/[\w-]+\?alt=media/, (route) => { s.calls.push('file'); return route.fulfill({ status: 200, contentType: 'text/csv', body: 'listing_id,image_url\n' }); });
-  await page.route(/googleapis\.com\/drive\/v3\/(about|files)\?/, (route) => json(route, { files: [], user: { emailAddress: 'sample@example.test' } }));
+  await page.route(/googleapis\.com\/drive\/v3\/(about|files)\?/, (route) => json(route, { files: [], user: { emailAddress: s.email } }));
   await page.route(/^https:\/\/sheets\.googleapis\.com\//, async (route) => {
     const url = decodeURIComponent(route.request().url());
     s.calls.push(url);
@@ -44,7 +44,7 @@ const cleared = async (page, hub) => {
   expect(html).not.toContain(HUBS[hub].word);
   expect(html).not.toContain('half typed');
 };
-const typed = async (page, hub) => { await page.locator(HUBS[hub].box).click(); await page.keyboard.type('half typed'); };
+const typed = async (page, hub) => { await page.bringToFront(); await page.locator(HUBS[hub].box).click(); await page.keyboard.type('half typed'); await expect(page.locator(HUBS[hub].box)).toHaveValue('half typed'); await page.waitForTimeout(150); };
 
 for (const hub of Object.keys(HUBS)) {
   test.describe(hub + ': the sign-in ends in another tab', () => {
@@ -119,6 +119,48 @@ for (const hub of Object.keys(HUBS)) {
   });
 }
 
+for (const hub of Object.keys(HUBS)) {
+  for (const how of ['marked as expired in another tab', 'refused on this page']) {
+    test(`${hub}: a sign-in ${how}: text comes back for the same account only`, async ({ page, context, allowedConsole }) => {
+      allowedConsole.push(/status of 401/);
+      const s = await open(page, hub);
+      const tab = await other(context), was = await tab.evaluate(() => DashAuth.read());
+      const end = async () => {
+        if (/another/.test(how)) return tab.evaluate(() => DashAuth.markExpired());
+        s.status = 401;
+        await page.locator('#refresh').click();
+        await expect(page.locator('#banner')).toContainText('Sign-in expired. Sign in again.');
+        s.status = 200;
+      };
+      let n = 0;
+      const back = (email) => { s.email = email; n += 1; return tab.evaluate(([w, k]) => DashAuth.save('NEW-SAMPLE-TOKEN-' + k, Date.now() + 3e6, w.scope), [was, n]); };
+      await typed(page, hub);
+      await end();
+      await cleared(page, hub);
+      await back('sample@example.test');
+      await expect(page.locator(HUBS[hub].box)).toHaveValue('half typed');
+      await end();
+      await cleared(page, hub);
+      await back('second@example.test');
+      await expect(page.locator(HUBS[hub].box)).toHaveValue('');
+      await page.clock.runFor(6 * 60000);
+      await expect(page.locator(HUBS[hub].box)).toHaveValue('');
+    });
+  }
+
+  test(`${hub}: a different account signing in over a live one starts clean`, async ({ page, context }) => {
+    const s = await open(page, hub);
+    const tab = await other(context), was = await tab.evaluate(() => DashAuth.read());
+    await typed(page, hub);
+    await tab.evaluate((w) => DashAuth.save('NEW-SAMPLE-TOKEN-1', Date.now() + 3e6, w.scope), was);
+    await page.waitForTimeout(400);
+    await expect(page.locator(HUBS[hub].box)).toHaveValue('half typed');
+    s.email = 'second@example.test';
+    await tab.evaluate((w) => DashAuth.save('NEW-SAMPLE-TOKEN-2', Date.now() + 3e6, w.scope), was);
+    await expect(page.locator(HUBS[hub].box)).toHaveValue('');
+  });
+}
+
 test('marketplace: an open drop-off code goes with the sign-out', async ({ page, context }) => {
   await open(page, 'marketplace');
   await page.evaluate(() => { const q = document.getElementById('qr'); q.innerHTML = '<div class="code">half typed</div>'; q.className = 'qr'; });
@@ -150,6 +192,35 @@ test('factory: a refused sign-in clears the rows at once while the cursor stays 
   const tab = await other(context), was = await tab.evaluate(() => DashAuth.read());
   await tab.evaluate((w) => DashAuth.save(w.access_token, Date.now() + 3e6, w.scope), was);
   await expect(page.locator('html')).not.toHaveClass(/dash-locked/);
-  await page.locator('#refreshBtn').click();
   await expect(box).toHaveValue('https://example.test/mock');
 });
+
+for (const same of [true, false]) {
+  test('factory: after a refused sign-in, typed text ' + (same ? 'comes back for the same account' : 'and saved drafts are gone for a different account'), async ({ page, context, guard, allowedConsole }) => {
+    allowedConsole.push(/status of 401/);
+    const who = { email: 'sample@example.test' };
+    let bad = false;
+    guard.world.folder(IDS.factoryLogs, 'AF logs (sample)');
+    guard.world.file('af-steady', 'af-state.json', JSON.stringify(build(Date.now())), { parents: [IDS.factoryLogs], mimeType: 'application/json' });
+    await page.route(/\/drive\/v3\/about\?/, (route) => json(route, { user: { emailAddress: who.email } }));
+    await page.route(/\/files\/af-steady\?/, (route) => (bad ? json(route, {}, 401) : route.fallback()));
+    await page.goto('factory/#/app/links');
+    await page.locator('#signInBtn').click();
+    await expect(page.locator('#appPick')).toBeVisible();
+    await page.evaluate(() => localStorage.setItem('af-drafts', JSON.stringify({ x: 'half typed' })));
+    await page.locator('#view [data-addlink-open]').first().click();
+    const box = page.locator('#view .addlink input').first();
+    await box.fill('https://example.test/mock');
+    const tab = await other(context), was = await tab.evaluate(() => DashAuth.read());
+    bad = true;
+    await page.locator('#refreshBtn').click();
+    await expect(page.locator('#view .addlink')).toHaveCount(0);
+    bad = false;
+    if (!same) who.email = 'second@example.test';
+    await tab.evaluate((w) => DashAuth.save(w.access_token, Date.now() + 3e6, w.scope), was);
+    await expect(page.locator('#appPick')).toBeVisible();
+    if (same) await expect(box).toHaveValue('https://example.test/mock');
+    else await expect(page.locator('#view .addlink')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('af-drafts'))).toBe(same ? '{"x":"half typed"}' : null);
+  });
+}

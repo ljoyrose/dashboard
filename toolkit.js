@@ -793,7 +793,7 @@
     }
     function redraw(why, saved) {
       if (saved) done.push(saved);
-      if (held || (why === 'read' && typing())) {
+      if (why !== 'now' && (held || (why === 'read' && typing()))) {
         later = later === 'saved' ? later : why;
         if (!timer) timer = root.setTimeout(letGo, held ? 3000 : 60000);
         return;

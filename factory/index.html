@@ -442,9 +442,9 @@
 
   /* Drive */
   function drive(url, init) {
-    init = init || {}; init.headers = Object.assign({ Authorization: 'Bearer ' + accessToken }, init.headers || {});
+    var used = accessToken; init = init || {}; init.headers = Object.assign({ Authorization: 'Bearer ' + used }, init.headers || {});
     return DashKit.googleFetch(url, init).then(function (r) {
-      if (r.status === 401) { expired(); throw new Error('Sign-in expired.'); }
+      if (r.status === 401) { if (accessToken === used) expired(); throw new Error('Sign-in expired.'); }
       if (!r.ok) throw new Error('Drive said ' + r.status);
       return r;
     });
@@ -461,11 +461,13 @@
   // no-store: the browser must never show an old af-state.json (it did on 20 Oct: "data 22:48" the next morning).
   function media(id) { return drive(CFG.urls.files + '/' + id + '?alt=media&supportsAllDrives=true', { cache: 'no-store' }); }
   function load() {
-    if (!accessToken) return;
-    if (!S) render();   // J34-F83: show "Reading…" while the first read runs, not the sign-in card again
+    if (!accessToken || parted) return;
+    var used = accessToken;
+    who();
+    if (!S) redraw('saved');
     Promise.all([findFile(F.logs, F.state).then(function (f) { return media(f.id).then(function (r) { return r.json(); }); }), window.DashOwner ? window.DashOwner.ready() : null])
-      .then(function (got) { var j = got[0]; setOwner(); S = j; err = null; allTasks(); applyPend(); var nf = 0; (j.failed || []).forEach(function (f) { if (sent[f.taskId]) { delete sent[f.taskId]; nf++; } }); if (nf) { saveSent(); banner(nf + ' click' + (nf > 1 ? 's' : '') + ' not applied. Click again.'); } $('stamp').textContent = String(j.mode).toUpperCase() === 'LIVE' ? '' : 'Test'; redraw('read'); })
-      .catch(function (e) { err = e.message; if (accessToken) return redraw('read'); var n = draws; redraw('saved'); if (draws === n) render(); });
+      .then(function (got) { if (accessToken !== used) return; var j = got[0]; setOwner(); S = j; err = null; allTasks(); applyPend(); var nf = 0; (j.failed || []).forEach(function (f) { if (sent[f.taskId]) { delete sent[f.taskId]; nf++; } }); if (nf) { saveSent(); banner(nf + ' click' + (nf > 1 ? 's' : '') + ' not applied. Click again.'); } $('stamp').textContent = String(j.mode).toUpperCase() === 'LIVE' ? '' : 'Test'; redraw('read'); })
+      .catch(function (e) { if (accessToken && accessToken !== used) return; if (!accessToken && !signedIn) return; err = e.message; if (accessToken) return redraw('read'); var n = draws; redraw('now'); if (draws === n) render(); });
   }
   function cardFor(t) {
     var m = String(t.desc || '').match(/\/d\/([A-Za-z0-9_-]{20,})/);
@@ -1614,12 +1616,13 @@
     });
   }
   // Every click file says who clicked (email + device): a YES on 20 Oct could not be traced.
-  var whoAmI = null;
+  var whoAmI = null, lastWho = null, parted = false;
   function device() { var u = navigator.userAgent; return /iPhone|iPad/.test(u) ? 'iPhone/iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'other'; }
   function who() {
     if (whoAmI) return Promise.resolve(whoAmI);
+    var used = accessToken;
     return drive('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (r) { return r.json(); })
-      .then(function (j) { return (whoAmI = ((j.user && j.user.emailAddress) || '?') + ' · ' + device()); })
+      .then(function (j) { var w = ((j.user && j.user.emailAddress) || '?') + ' · ' + device(); if (accessToken === used) whoAmI = w; return w; })
       .catch(function () { return '? · ' + device(); });
   }
   function putRequest(prefix, body, folder) {
@@ -1642,19 +1645,40 @@
   function startTimer() { stopTimer(); timer = setInterval(load, REFRESH_MS); }
   setInterval(function () { if (Object.keys(sentF).length && S) redraw('read'); }, 6e4);
   function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
-  function expired() { stopTimer(); accessToken = null; DashAuth.markExpired(); if (!auth.requestSilent()) banner('Sign-in expired. Sign in again.'); }
+  function part() { lastWho = whoAmI || lastWho; whoAmI = null; parted = true; }
+  function forget() {
+    drafts = {}; asked = {}; idea = {}; prob = {}; formErr = {}; formNote = ''; openPanel = null; addLink = null; pendingAsk = null; S = null; err = null;
+    ['af-drafts', 'af-asked', 'af-idea'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    render();
+  }
+  function join(tok, then) {
+    var was = accessToken; accessToken = tok; signedIn = true;
+    if (!parted) return then();
+    if (!was) { err = null; redraw('saved'); }
+    who().then(function (w) {
+      if (accessToken !== tok) { if (!accessToken) redraw('now'); return; }
+      var known = !/^\?/.test(w);
+      if (was ? known && lastWho && w !== lastWho : !known || w !== lastWho) forget();
+      lastWho = null; parted = false; then();
+    });
+  }
+  function begin() { startTimer(); load(); }
+  function expired() { stopTimer(); part(); S = null; err = 'Sign-in expired.'; accessToken = null; DashAuth.markExpired(); if (!auth.requestSilent()) banner('Sign-in expired. Sign in again.'); }
   function banner(t) { $('banner').className = 'banner'; $('banner').textContent = t; }
   function onToken(resp) {
     if (resp.error) { banner('Sign-in did not complete.'); return; }
-    accessToken = resp.access_token; tokenExpiresAt = DashAuth.expiryFrom(resp.expires_in);
-    DashAuth.save(accessToken, tokenExpiresAt, resp.scope || SCOPE);
-    signedIn = true; $('banner').className = 'banner hidden';
+    tokenExpiresAt = DashAuth.expiryFrom(resp.expires_in);
+    DashAuth.save(resp.access_token, tokenExpiresAt, resp.scope || SCOPE);
+    $('banner').className = 'banner hidden';
+    join(resp.access_token, joined);
+  }
+  function joined() {
     if (pendingAsk && DashAuth.hasScope(DashAuth.valid(), WRITE)) { var p = pendingAsk; pendingAsk = null; p(); }
     else if (pendingAsk) { pendingAsk = null; banner('Saving was not allowed by Google. Click again and choose Allow.'); }
-    startTimer(); load();
+    begin();
   }
   function signOut() {
-    stopTimer(); var t = accessToken; accessToken = null; signedIn = false; S = null; DashAuth.clear();
+    stopTimer(); part(); var t = accessToken; accessToken = null; signedIn = false; S = null; DashAuth.clear();
     if (t && window.google && google.accounts) google.accounts.oauth2.revoke(t, function () {});
     render();
   }
@@ -1706,7 +1730,7 @@
   var saved = DashAuth.valid();
   if (saved && DashAuth.hasScope(saved, SCOPE)) { accessToken = saved.access_token; tokenExpiresAt = saved.expires_at; signedIn = true; }
   render(); if (signedIn) { startTimer(); load(); }
-  DashAuth.onChange(function (sv) { if (!sv) { if (signedIn) signOut(); return; } accessToken = sv.access_token; if (!signedIn) { signedIn = true; startTimer(); load(); } });
+  DashAuth.onChange(function (sv) { if (!sv) { if (signedIn) signOut(); return; } if (sv.access_token === accessToken) return; if (accessToken) { lastWho = whoAmI; whoAmI = null; parted = true; } join(sv.access_token, begin); });
   var tries = 0;
   (function wait() {
     if (auth.init()) { var b = $('signInBtn'); b.disabled = false; b.querySelector('span').textContent = 'Sign in'; return; }
