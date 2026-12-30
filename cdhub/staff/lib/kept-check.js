@@ -15,7 +15,7 @@
   else root.BLDKeptCheck = factory();
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var CHECK_AFTER_MS = 6 * 3600000, MAX_DAYS = 31;
+  var CHECK_AFTER_MS = 6 * 3600000, MAX_DAYS = 31, LOOK_DAYS = 400;
   function str(v) { return String(v == null ? '' : v).trim(); }
   function day(s) { var m = /^(\d{4}-\d{2}-\d{2})/.exec(str(s)); return m ? m[1] : ''; }
   function shift(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -54,7 +54,7 @@
       return (rows || []).some(function (r) {
         if (str(r.check_type_id) !== str(f.check_type_id) || !sameThing(f, r) || (day(r.happened_at) || day(r.taken_at)) !== d) return false;
         if (b.action === 'add_site' || b.action === 'add_session') {
-          if (!dogs.length) return true;   // one line for the whole site
+          if (!dogs.length) return !str(r.subject_id);
           var have = [str(r.subject_id)].concat(list(r.covered_ids));
           return dogs.some(function (x) { return have.indexOf(x) >= 0; });
         }
@@ -64,10 +64,12 @@
     return false;
   }
   function words(v) { return str(v).replace(/\s+/g, ' ').toLowerCase(); }
-  function inForce(rows) {
-    var over = {};
-    rows.forEach(function (r) { if (str(r.corrects_id)) over['#' + str(r.corrects_id)] = 1; });
-    return rows.filter(function (r) { return !over['#' + str(r.id)] && !str(r.end_reason) && !/^(void|not_given)$/i.test(str(r.outcome)); });
+  function takesOff(r) { return !!str(r.corrects_id) && (!!str(r.end_reason) || words(r.outcome) === 'void'); }
+  function everSaved(rows) {
+    var by = {};
+    rows.forEach(function (r) { var c = str(r.corrects_id); if (c) (by['#' + c] = by['#' + c] || []).push(r); });
+    function gone(r, n) { return n < 50 && (by['#' + str(r.id)] || []).some(function (c) { return c !== r && (takesOff(c) || gone(c, n + 1)); }); }
+    return rows.filter(function (r) { return !takesOff(r); }).map(function (r) { return { r: r, gone: words(r.outcome) === 'void' || (!!str(r.id) && gone(r, 0)) }; });
   }
   function part(v) { v = words(v); return v.indexOf('part:') === 0 ? v : ''; }
   function timeOf(item, r) {
@@ -93,28 +95,53 @@
     var from = b.table === 'dispense' ? Date.parse(day(b.fields.given_on)) : Date.parse(item.at) - 60000;
     return !m || from >= now - m[1] * 86400000;
   }
-  function judge(item, all) {
-    var b = item.body || {}, f = b.fields || {}, rows = inForce(all), like, same;
-    if (all.some(function (r) { return str(r.request_id) && str(r.request_id) === str(item.id); })) return 'found';
+  function judge(item, all, hit) {
+    var b = item.body || {}, f = b.fields || {}, rows = everSaved(all), like, same;
+    function ask(list) { if (hit) hit.removed = list.every(function (x) { return x.gone; }); return 'alike'; }
+    same = rows.filter(function (x) { return str(x.r.request_id) && str(x.r.request_id) === str(item.id); });
+    if (same.length) return same.some(function (x) { return !x.gone; }) ? 'found' : ask(same);
+    if (str(f.corrects_id)) {
+      like = all.filter(function (r) { return str(r.corrects_id) === str(f.corrects_id); });
+      return like.some(function (r) { return sameText(f, r, b.table === 'area_reading' ? ['min_c', 'max_c'] : ['outcome', 'note', 'amount'], b.table === 'area_reading'); }) ? 'found' : like.length ? 'alike' : 'missing';
+    }
     if (b.table === 'dispense') {
-      like = rows.filter(function (r) {
+      like = rows.filter(function (x) {
+        var r = x.r;
         return str(r.subject_id) === str(f.subject_id) && day(r.given_on) === day(f.given_on) && words(r.product) === words(f.product)
+          && (words(r.outcome) === 'not_given') === (words(f.outcome) === 'not_given')
           && !(str(r.planned_at) && str(f.planned_at) && str(r.planned_at) !== str(f.planned_at));
       });
-      return like.length ? 'alike' : 'missing';
+      return like.length ? ask(like) : 'missing';
     }
-    like = rows.filter(function (r) { return found(item, [r]) && !(part(r.time_given) && part(f.time_given) && part(r.time_given) !== part(f.time_given)); });
-    if (!like.length) return 'missing';
-    if (b.table === 'area_reading') return like.some(function (r) { return sameText(f, r, ['min_c', 'max_c'], true) && sameText(f, r, ['room_empty']); }) ? 'found' : 'alike';
-    same = like.filter(function (r) { return timeOf(item, r) === 'same' && sameText(f, r, ['outcome', 'note', 'amount']); });
+    like = rows.filter(function (x) { var r = x.r; return found(item, [r]) && !(part(r.time_given) && part(f.time_given) && part(r.time_given) !== part(f.time_given)); });
+    if (b.table === 'area_reading') {
+      same = like.filter(function (x) { return sameText(f, x.r, ['min_c', 'max_c'], true) && sameText(f, x.r, ['room_empty']); });
+      return same.some(function (x) { return !x.gone; }) ? 'found' : like.length ? ask(like) : 'missing';
+    }
+    like = like.filter(function (x) { return !(x.gone && timeOf(item, x.r) === 'other'); });
+    same = like.filter(function (x) { return !x.gone && timeOf(item, x.r) === 'same' && sameText(f, x.r, ['outcome', 'note', 'amount']); });
     var dogs = b.action === 'add_site' || b.action === 'add_session' ? list(f.dog_ids) : [], there = [];
-    same.forEach(function (r) { there = there.concat(str(r.subject_id), list(r.covered_ids)); });
+    same.forEach(function (x) { there = there.concat(str(x.r.subject_id), list(x.r.covered_ids)); });
     if (same.length && dogs.every(function (d) { return there.indexOf(d) >= 0; })) return 'found';
-    return !item.undone && like.every(function (r) { return timeOf(item, r) === 'other'; }) ? 'missing' : 'alike';
+    return !item.undone && like.every(function (x) { return timeOf(item, x.r) === 'other'; }) || !like.length ? 'missing' : ask(like);
+  }
+  function sameRecord(item, r) {
+    var b = (item && item.body) || {}, f = b.fields || {}, at = Date.parse(f.happened_at);
+    if (b.table !== 'check_log' || isNaN(at) || !r) return false;
+    if (!(Math.abs(Date.parse(r.happened_at) - at) < 60000) || !found(item, [r])) return false;
+    if (b.action === 'add_site' || b.action === 'add_session') return list(f.dog_ids).length > 0 || str(r.subject_id) === '';
+    return str(r.time_given) === str(f.time_given);
+  }
+  function rowIds(item, rows) {
+    var gone = {};
+    (rows || []).forEach(function (r) { if (r && str(r.corrects_id)) gone['#' + str(r.corrects_id)] = 1; });
+    var ids = (rows || []).filter(function (r) { return r && str(r.id) && !gone['#' + str(r.id)] && str(r.outcome) !== 'void' && sameRecord(item, r); }).map(function (r) { return str(r.id); });
+    var a = ((item && item.body) || {}).action;
+    return ids.length > 1 && a !== 'add_site' && a !== 'add_session' ? [] : ids;
   }
   var SAYS = { dispense: 'A dose of this medicine is already on file for that day. Send only if this was another dose.',
     check_log: 'This job is already on file for that day. Send only if this was another time.', area_reading: 'A reading is already on file for that time. Send only if this one is different.' };
-  function says(item) { var s = SAYS[(item.body || {}).table] || ''; return item.tried ? s.replace(/Send only .*$/, 'Could not send. Press Send again.') : s; }
+  function says(item) { var s = SAYS[(item.body || {}).table] || ''; if (item.removed) s = 'This was saved, then removed. Send only to save it again.'; return item.tried ? s.replace(/Send only .*$/, 'Could not send. Press Send again.') : s; }
   /** Read the records a day at a time, from the day before the first press to today; stop at the first match. */
   function check(item, read, today, hit, now) {
     now = now || Date.now();
@@ -123,25 +150,32 @@
       var on = day(f.given_on), to = today || day(new Date().toISOString());
       return !on ? Promise.resolve('unknown') : Promise.resolve(read(b.table, { from: shift(on, -MAX_DAYS), to: on > to ? on : to })).then(function (r) {
         if (!r || !r.ok || !seesColumns(item, r)) return 'unknown';
-        var is = judge(item, r.rows || []);
-        return is === 'missing' && (r.truncated || !seesDays(item, r, now)) ? 'unknown' : is;
+        var is = judge(item, r.rows || [], hit), far = !seesDays(item, r, now);
+        if (hit) hit.far = far;
+        return is === 'missing' && (r.truncated || far) ? 'unknown' : is;
       }, function () { return 'unknown'; });
     }
-    var all = [], cut = false;
+    var all = [], seen = {};
     var end = today || day(new Date().toISOString()), from = shift(day(item.at) || end, -1);
-    if (shift(from, MAX_DAYS) < end) from = shift(end, -MAX_DAYS);
-    function one(d) {
-      if (d > end) { var is = judge(item, all); return Promise.resolve(is === 'missing' && cut ? 'unknown' : is); }
-      var q = { from: d, to: d };
+    var span = 1, cut = false, far = false, fine = '';
+    if (shift(from, MAX_DAYS) < end) {
+      if (shift(from, LOOK_DAYS) < end) { from = shift(end, -LOOK_DAYS); far = true; }
+      span = Math.ceil((Date.parse(end) - Date.parse(from)) / 86400000 / MAX_DAYS);
+    }
+    function one(d, n) {
+      if (d > end) { var is = judge(item, all, hit); if (hit) hit.far = far; if (hit && is === 'found') hit.ids = rowIds(item, all); return Promise.resolve(is === 'missing' && (cut || far) ? 'unknown' : is); }
+      var to = shift(d, n - 1), q = { from: d, to: to > end ? end : to };
       if (b.table === 'area_reading' && f.area_id) q.area_id = f.area_id;
       return Promise.resolve(read(b.table, q)).then(function (r) {
         if (!r || !r.ok || !seesColumns(item, r)) return 'unknown';
-        all = all.concat(r.rows || []);
-        if (r.truncated || !seesDays(item, r, now)) cut = true;
-        return one(shift(d, 1));
+        if (r.truncated && n > 1) { fine = q.to; return one(d, 1); }
+        (r.rows || []).forEach(function (x) { var k = '#' + str(x.id); if (str(x.id) && seen[k]) return; seen[k] = 1; all.push(x); });
+        if (r.truncated) cut = true;
+        if (!seesDays(item, r, now)) far = true;
+        return one(shift(d, n), shift(d, n) > fine ? span : 1);
       }, function () { return 'unknown'; });
     }
-    return one(from);
+    return one(from, span);
   }
-  return { CHECK_AFTER_MS: CHECK_AFTER_MS, needsCheck: needsCheck, found: found, sameThing: sameThing, check: check, says: says, slot: slot };
+  return { CHECK_AFTER_MS: CHECK_AFTER_MS, needsCheck: needsCheck, found: found, sameThing: sameThing, sameRecord: sameRecord, rowIds: rowIds, check: check, says: says, slot: slot };
 }));

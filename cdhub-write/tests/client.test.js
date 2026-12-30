@@ -1397,6 +1397,41 @@ test('kept-check: a daily check is found by check type, dog and day; a whole-sit
   assert.equal(K.needsCheck(item({ table: 'link', action: 'link_end' }), Date.parse('2026-11-25T00:00:00Z')), false);
 });
 
+test('kept-check: the row a kept job entry was saved as is named only when dog, place, part of the day and minute all agree @regression', async () => {
+  const K = require('../../cdhub/staff/lib/kept-check.js');
+  const at = '2026-11-19T09:00:20Z', row = (id, over) => Object.assign({ id, check_type_id: 'cty-1', subject_id: 'sub-a', area_id: '', time_given: 'part:1', happened_at: '2026-11-19T09:00:20+00:00' }, over);
+  const plain = { at, body: { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-1', subject_id: 'sub-a', time_given: 'part:1', happened_at: at } } };
+  assert.deepEqual(K.rowIds(plain, [row('l1', { happened_at: '2026-11-19T17:00:00Z' }), row('l2', { subject_id: 'sub-b' }), row('l3', { time_given: 'part:2' }), row('l4', { area_id: 'area-a' }), row('l5')]), ['l5']);
+  assert.deepEqual(K.rowIds({ at, body: { table: 'check_log', action: 'add', fields: { check_type_id: 'cty-1', subject_id: 'sub-a' } } }, [row('l5')]), []);
+  const site = { at, body: { table: 'check_log', action: 'add_site', fields: { check_type_id: 'cty-1', dog_ids: 'sub-a|sub-b', happened_at: at } } };
+  assert.deepEqual(K.rowIds(site, [row('m1'), row('m2', { subject_id: 'sub-b' }), row('m3', { subject_id: 'sub-c' }), row('m4', { subject_id: '', covered_ids: 'sub-b|sub-d' })]), ['m1', 'm2', 'm4']);
+  assert.deepEqual(K.rowIds({ at, body: { table: 'area_reading', fields: { area_id: 'area-a', period_start: at } } }, [{ id: 'r1', area_id: 'area-a', period_start: at }]), []);
+  const hit = {};
+  assert.equal(await K.check(plain, async () => ({ ok: true, rows: [row('l5')] }), '2026-11-19', hit), 'found');
+  assert.deepEqual(hit.ids, ['l5']);
+  assert.equal(await K.check(plain, async () => ({ ok: true, rows: [row('l5')] }), '2026-11-19'), 'found');
+});
+
+test('kept-check: two appliances or two medicines of one minute: only the own record is named, none when it is not there or not certain @regression', async () => {
+  const K = require('../../cdhub/staff/lib/kept-check.js');
+  const at = '2026-11-19T09:00:20Z', base = { check_type_id: 'cty-1', subject_id: '', area_id: 'area-a', item_id: '', item: '', time_given: '', happened_at: at };
+  const entry = (over) => ({ at, body: { table: 'check_log', action: 'add', fields: Object.assign({ check_type_id: 'cty-1', area_id: 'area-a', happened_at: at }, over) } });
+  const row = (id, over) => Object.assign({}, base, { id }, over);
+  const tests = [row('a', { item_id: 'itm-a' }), row('b', { item_id: 'itm-b' }), row('c', { item_id: 'itm-c' })];
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), tests), ['b']);
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), [tests[0], tests[2]]), []);
+  const dog = { subject_id: 'sub-a', area_id: '' }, meds = [row('w', Object.assign({ item: 'Pretend  WORMER' }, dog)), row('f', Object.assign({ item: 'Pretend flea' }, dog))];
+  assert.deepEqual(K.rowIds(entry(Object.assign({ item: 'pretend wormer ' }, dog)), meds), ['w']);
+  assert.deepEqual(K.rowIds(entry(Object.assign({ item: 'pretend wormer' }, dog)), [meds[1]]), []);
+  assert.deepEqual(K.rowIds(entry(dog), meds), []);
+  assert.deepEqual(K.rowIds(entry(Object.assign({ item: 'pretend wormer' }, dog)), [meds[0], Object.assign({}, meds[0], { id: 'w2' })]), []);
+  const fixed = row('b2', { item_id: 'itm-b', corrects_id: 'b', outcome: 'ok' });
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), tests.concat(fixed)), ['b2']);
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), tests.concat(Object.assign({}, fixed, { outcome: 'void' }))), []);
+  assert.equal(K.sameRecord(entry({ item_id: 'itm-b' }), tests[1]), true);
+  assert.equal(K.sameRecord(entry({ item_id: 'itm-b' }), tests[0]), false);
+});
+
 // the owner 29 Nov 2026: an import of missed readings sent one request per row (17-37 s each live)
 test('submitMany: one add_many request for a list; each item kept until its own answer; old script falls back one by one; no answer keeps all @regression', async () => {
   const local = memStore(); const posts = []; let mode = 'many'; let release; let gate = null;
@@ -1593,6 +1628,27 @@ test('outbox: a save answered UNEXPECTED is kept, not refused, and is looked up 
   assert.equal(adds.length, 1);
   assert.equal(adds[0].request_id, 'rq-unexp-0001');
   assert.equal(r.kept, 0);
+});
+
+test('outbox: a kept job entry that turns out to be saved already tells whoever waits for it which row it is: looked up, or named in the answer @regression', async () => {
+  const at = new Date(Date.now() - 7 * 3600000).toISOString();
+  const entry = (rid, when, over) => Object.assign({ id: rid, at: when, body: { action: 'add', table: 'check_log', request_id: rid, fields: { check_type_id: 'cty-1', subject_id: 'sub-a', happened_at: at } } }, over);
+  const run = async (kept, answer) => {
+    const local = memStore(); local.setItem('bld.outbox', JSON.stringify([kept]));
+    const f = async (url, init = {}) => {
+      if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, readEnabled: true, tables: [{ key: 'check_log', on: true, mode: 'direct' }], proposed: [] }) };
+      return { json: async () => answer(JSON.parse(init.body)) };
+    };
+    const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+    s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setCode('ABC');
+    const told = []; s.outbox.onDelivered((item, j) => told.push([item.id, (j.result.ids || [])[0] || j.result.was || '']));
+    await s.outbox.flush({ old: true });
+    return { told, kept: s.outbox.count() };
+  };
+  const row = { id: 'log-own', check_type_id: 'cty-1', subject_id: 'sub-a', area_id: '', happened_at: at };
+  assert.deepEqual(await run(entry('rq-old-00001', at), (b) => ({ ok: true, result: { rows: b.filter && b.action === 'read' ? [Object.assign({}, row, { id: 'log-other', happened_at: new Date(Date.parse(at) - 3600000).toISOString() }), row] : [] } })), { told: [['rq-old-00001', 'log-own']], kept: 0 });
+  const now = new Date().toISOString();
+  assert.deepEqual(await run(entry('rq-new-00001', now, { unsure: true }), () => ({ ok: false, code: 'DUPLICATE', message: 'x', duplicate_of: 'log-was' })), { told: [['rq-new-00001', 'log-was']], kept: 0 });
 });
 
 test('kept-check: an entry the script answered UNEXPECTED is checked first at any age @regression', () => {
@@ -1797,6 +1853,21 @@ test('outbox on the staff page: two appliances, or two medicines, the same minut
     assert.deepEqual(p.state(), [(answer ? 1 : 0) + (same ? 0 : 1), 0, 0, 0], [k, !!answer, same].join(' '));
   }
 });
+test('outbox on the staff page: a job saved with a lost answer and changed since is settled, one taken off since waits for the person; Send past what this code may read still sends, once, with its own number @regression', async () => {
+  for (const age of [420, 1300]) for (const [last, kept] of [[{ outcome: 'void' }, true], [{ item: 'Pretend' }, false], [{ happened_at: new Date(Date.now() - (age + 120) * 60000).toISOString() }, false]]) {
+    const p = await keptPhone('check_log', age, { rows: [], undo: false });
+    p.rows.push(Object.assign({ id: 'x1', taken_at: new Date(Date.now() - 3600000).toISOString() }, p.fields), Object.assign({ id: 'x2', corrects_id: 'x1', taken_at: new Date().toISOString() }, p.fields, last));
+    await p.s.outbox.flush({ auto: true }); await p.s.outbox.flush({ old: true });
+    assert.deepEqual([p.state(), !!(p.s.outbox.items()[0] || {}).removed], [kept ? [0, 1, 1, 0] : [0, 0, 0, 0], kept], age + ' ' + JSON.stringify(last));
+  }
+  for (const [table, age, more, undo] of [['area_reading', 1800, {}, false], ['dispense', 420, { given_on: new Date(Date.now() - 20 * 86400000).toISOString().slice(0, 10) }, true]]) {
+    const p = await keptPhone(table, age, { rows: [], undo, more });
+    await p.s.outbox.flush({ auto: true }); await p.s.outbox.flush();
+    assert.deepEqual(p.state(), [0, 1, 0, 0], table + ' never by itself');
+    await p.s.outbox.flush({ old: true });
+    assert.deepEqual([p.posts, p.s.outbox.count()], [['r-kept-0001'], 0], table + ' on Send');
+  }
+});
 const { READS, readAs } = require('../../tests/support/read-shapes.js');
 test('the pretend read of the page tests answers as the script itself does for each role: the same columns, days and words for the days @regression', () => {
   const { standardEnv } = require('./harness'), fx = require('./fixtures'), now = Date.UTC(2026, 11, 1, 10);
@@ -1815,7 +1886,7 @@ test('the pretend read of the page tests answers as the script itself does for e
 
 const LOOK_NOW = Date.parse('2026-12-01T18:00:00Z');
 const look = (role, table, fields, rows, more = {}) => require('../../cdhub/staff/lib/kept-check.js').check(Object.assign({ id: 'r-kept-0001', at: '2026-12-01T07:00:00Z', body: { table, action: more.action || 'add', fields } }, more.item),
-  async (t, q) => { const r = readAs(role, t, rows, q, LOOK_NOW); if (more.answer) more.answer(r.result); return Object.assign({ ok: r.ok }, r.result); }, '2026-12-01', null, LOOK_NOW);
+  async (t, q) => { const r = readAs(role, t, rows, q, LOOK_NOW); if (more.answer) more.answer(r.result, q); return Object.assign({ ok: r.ok }, r.result); }, '2026-12-01', more.hit, LOOK_NOW);
 const FEED = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok', happened_at: '2026-12-01T07:00:00Z' }, UNDONE = { item: { undone: true, checkFirst: true } };
 const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z' }, FEED, o);
 
@@ -1830,8 +1901,8 @@ const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z'
     assert.equal(await job([logRow({ outcome: 'concern' })]), 'alike');
     assert.equal(await job([logRow({ note: 'Pretend' })]), 'alike');
     assert.equal(await job([logRow({ subject_id: 'sub-b' })], UNDONE), 'missing');
-    assert.equal(await job([logRow({}), logRow({ id: 'c2', corrects_id: 'c1', outcome: 'void' })], UNDONE), 'missing', 'void');
-    assert.equal(await job([logRow({}), logRow({ id: 'c2', corrects_id: 'c1', outcome: 'concern' })], UNDONE), 'alike', 'corrected');
+    assert.equal(await job([logRow({}), logRow({ id: 'c2', corrects_id: 'c1', outcome: 'void' })], UNDONE), 'alike', 'saved, then taken off: a person decides');
+    assert.equal(await job([logRow({}), logRow({ id: 'c2', corrects_id: 'c1', outcome: 'concern' })], UNDONE), 'found', 'saved, then corrected: the correction stands');
     const am = Object.assign({}, FEED, { time_given: 'part:am' });
     assert.equal(await job([logRow({ happened_at: '2026-12-01T17:00:00Z', time_given: 'part:pm' })], UNDONE, am), 'missing', 'another part of the day is another record');
     assert.equal(await job([logRow({ happened_at: '2026-12-01T17:00:00Z', time_given: 'part:am' })], UNDONE, am), 'alike');
@@ -1869,8 +1940,8 @@ const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z'
     assert.equal(K.needsCheck(it(UNDONE.item, { course_id: 'mcr-1', planned_at: '2026-12-01T08:00' }), late), false, 'the script refuses a second one of a planned dose');
     assert.equal(await med([d({})]), 'alike'); assert.equal(await med([d({ dose_volume: '2 tablets', product: ' pretend  TABLET' })]), 'alike');
     assert.equal(await med([]), 'missing');
-    assert.equal(await med([d({}), d({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' })]), 'missing', 'removed');
-    assert.equal(await med([d({}), d({ id: 'd2', corrects_id: 'd1', product: 'Another' })]), 'missing', 'corrected to another medicine');
+    assert.equal(await med([d({}), d({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' })]), 'alike', 'saved, then removed');
+    assert.equal(await med([d({}), d({ id: 'd2', corrects_id: 'd1', product: 'Another' })]), 'alike', 'changed to another medicine');
     assert.equal(await med([d({ outcome: 'not_given' })]), 'missing', 'not given');
     const older = Object.assign({}, dose, { given_on: '2026-11-10' });
     assert.equal(await med([d({ given_on: '2026-11-10' })], older), role === 'OWNER' ? 'alike' : 'unknown', 'older than this role may read');
@@ -1883,6 +1954,47 @@ const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z'
     assert.equal(await look(role, 'area_reading', temp, [t({ max_c: '25' })]), 'alike');
     assert.equal(await look(role, 'area_reading', temp, []), 'missing');
     assert.equal(await look(role, 'area_reading', temp, [], at('2026-11-29T07:00:00Z')), role === 'OWNER' ? 'missing' : 'unknown', 'staff see one day');
+  });
+});
+
+['OWNER', 'STAFF'].forEach((role) => {
+  test('kept-check with what the script gives the ' + role.toLowerCase() + ': an entry saved with a lost answer and changed or taken off since is never sent again by itself @regression', async () => {
+    const own = Object.assign({}, FEED, { item: 'Pretend one', amount: '5' }), first = (o) => logRow(Object.assign({ item: 'Pretend one', amount: '5' }, o)), later = (o) => Object.assign(first({ id: 'c2', corrects_id: 'c1', taken_at: '2026-12-01T12:00:00Z' }), o);
+    const nowJob = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok' }, nowRow = logRow({ happened_at: '2026-12-01T07:01:00Z', taken_at: '2026-12-01T07:01:00Z' });
+    const ask = async (rows, f, more) => { const hit = {}; return [await look(role, 'check_log', f || own, rows, Object.assign({ hit }, more)), !!hit.removed]; };
+    for (const more of [{}, UNDONE]) {
+      assert.deepEqual(await ask([first(), later({ outcome: 'void' })], own, more), ['alike', true], '1 taken off');
+      assert.deepEqual(await ask([nowRow, logRow({ id: 'c2', corrects_id: 'c1', outcome: 'void' })], nowJob, more), ['alike', true], '2 taken off, no time of its own');
+      assert.deepEqual(await ask([first(), later({ note: 'Pretend' })], own, more), ['found', false], '3 the note');
+      assert.deepEqual(await ask([first(), later({ happened_at: '2026-12-01T09:00:00Z' })], own, more), ['found', false], '4 the time');
+      assert.deepEqual(await ask([first(), later({ subject_id: 'sub-b' })], own, more), ['found', false], '5 the animal');
+      assert.deepEqual(await ask([first(), later({ happened_at: '2026-11-30T07:00:00Z' })], own, more), ['found', false], '6 the day');
+      assert.deepEqual(await ask([first(), later({ item: 'Pretend two' })], own, more), ['found', false], 'the item');
+      assert.deepEqual(await ask([first(), later({ note: 'Pretend' }), later({ id: 'c3', corrects_id: 'c2', outcome: 'void' })], own, more), ['alike', true], '7 corrected, then taken off');
+      const evening = first({ happened_at: '2026-12-01T17:00:00Z', taken_at: '2026-12-01T17:00:00Z' });
+      assert.deepEqual(await ask([evening, later({ outcome: 'void', happened_at: '2026-12-01T17:00:00Z' })], own, more), ['missing', false], '8 only the evening one was taken off');
+      assert.deepEqual(await ask([first(), later({ outcome: 'void' }), first({ id: 'c4' })], own, more), ['found', false], 'taken off and saved again');
+    }
+    const dose = { subject_id: 'sub-a', given_on: '2026-12-01', product: 'Pretend tablet', dose_volume: '1 tablet' }, d = (o) => Object.assign({ id: 'd1' }, dose, o), med = async (rows) => { const hit = {}; return [await look(role, 'dispense', dose, rows, Object.assign({ hit }, UNDONE)), !!hit.removed]; };
+    assert.deepEqual(await med([d({}), d({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' })]), ['alike', true], '9 the dose was removed');
+    assert.deepEqual(await med([d({}), d({ id: 'd2', corrects_id: 'd1', product: 'Another' })]), ['alike', false], '10 the dose was changed');
+    const temp = { area_id: 'area-1', min_c: '19', max_c: '21', period_start: '2026-12-01T00:00:00+00:00' }, t = (o) => Object.assign({ id: 't1', taken_at: '2026-12-01T07:00:10Z' }, temp, o);
+    assert.equal(await look(role, 'area_reading', temp, [t({}), t({ id: 't2', corrects_id: 't1', max_c: '25' })]), role === 'OWNER' ? 'found' : 'alike', 'a reading changed since');
+  });
+
+  test('kept-check with what the script gives the ' + role.toLowerCase() + ': a waiting change is matched by the row it changes; a job over 31 days old is looked for on its own day; past what may be read it is unknown, and says so @regression', async () => {
+    const fix = Object.assign({}, FEED, { corrects_id: 'c1', outcome: 'void' }), done = logRow({ id: 'c2', corrects_id: 'c1', outcome: 'void' });
+    assert.equal(await look(role, 'check_log', fix, [logRow({}), done]), 'found');
+    assert.equal(await look(role, 'check_log', fix, [logRow({})]), 'missing', 'the row to change is not the change');
+    assert.equal(await look(role, 'check_log', fix, [logRow({}), logRow({ id: 'c2', corrects_id: 'c1', outcome: 'concern' })]), 'alike');
+    const old = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok', happened_at: '2026-10-02T07:00:00Z' }, at = { item: { at: '2026-10-02T07:00:00Z' } }, row = logRow(Object.assign({ taken_at: '2026-10-02T07:00:10Z' }, old));
+    assert.equal(await look(role, 'check_log', old, [row], at), 'found');
+    assert.equal(await look(role, 'check_log', old, [], at), 'missing');
+    let reads = 0; const full = { answer: (r, q) => { reads += 1; r.truncated = q.from !== q.to; if (r.truncated) r.rows = []; } };
+    assert.equal(await look(role, 'check_log', old, [row], Object.assign({}, at, full)), 'found', 'a full answer is read again a day at a time');
+    assert.ok(reads < 100, String(reads));
+    const hit = {}, far = { item: { at: '2025-09-01T07:00:00Z' }, hit };
+    assert.deepEqual([await look(role, 'check_log', Object.assign({}, old, { happened_at: '2025-09-01T07:00:00Z' }), [], far), hit.far], ['unknown', true]);
   });
 });
 

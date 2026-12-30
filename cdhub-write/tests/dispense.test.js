@@ -89,7 +89,11 @@ test('with a request_id column, each dose keeps its request id and a resend afte
   assert.equal(b.ok, true, JSON.stringify(b));
   assert.equal(b.result.id, a.result.id);
   assert.equal(env.rows(FILE).length, 2);
-  const c = save(env, req(env, { table: 'dispense', fields: dose() }));   // a real second dose: a new request
+  env.nowMs += 20 * 86400000; env.cache = {};
+  const late = save(env, r1);
+  assert.equal(late.ok && late.result.id, a.result.id, JSON.stringify(late));
+  assert.equal(env.rows(FILE).length, 2);
+  const c = save(env, req(env, { table: 'dispense', fields: dose() }));
   assert.equal(c.ok, true);
   assert.equal(env.rows(FILE).length, 3);
 });

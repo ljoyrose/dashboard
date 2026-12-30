@@ -107,12 +107,30 @@ const feed = (at, more) => Object.assign({ check_type_id: 'j1', subject_id: 'sub
   await expect.poll(() => w.kept('cdhub.outbox')).toEqual([]);
 }));
 
-test('a dose on file that was removed since, or marked not given, does not hold back the one put back with Undo @regression', async ({ page }) => {
+test('a dose marked not given does not hold back the one put back with Undo; one saved and then removed waits for the person and says so @regression', async ({ page, guard }) => {
+  people(guard);
   const b = KIND.dose[0](), w = await world(page, b, 5.5);
-  w.rows.push({ t: 'dispense', r: Object.assign({ id: 'd1' }, b.fields) }, { t: 'dispense', r: Object.assign({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' }, b.fields) }, { t: 'dispense', r: Object.assign({ id: 'd3', outcome: 'not_given' }, b.fields) });
+  w.rows.push({ t: 'dispense', r: Object.assign({ id: 'd1' }, b.fields) }, { t: 'dispense', r: Object.assign({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' }, b.fields) });
   await w.remove(); await w.undo(); await w.send();
+  expect(w.sent).toEqual([]);
+  await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('This was saved, then removed. Send only to save it again.');
+  await w.bar.locator('[data-outbox-decide-remove]').click();
+  w.rows.splice(0, 2, { t: 'dispense', r: Object.assign({ id: 'd3', outcome: 'not_given' }, b.fields) });
+  await w.undo(); await w.send();
   expect(w.sent).toEqual(['rid-kept-0001']);
 });
+
+[['taken off', { outcome: 'void' }, true], ['changed to another item', { item: 'Pretend two' }, false], ['moved by two hours', 2, false]].forEach(([what, last, kept]) => test(`a job saved with a lost answer and ${what} since is never sent again by itself @regression`, async ({ page, guard }) => {
+  people(guard);
+  const at = new Date(Date.now() - 7 * H).toISOString(), now = new Date().toISOString(), change = typeof last === 'number' ? { happened_at: new Date(Date.now() - (7 + last) * H).toISOString() } : last;
+  const rows = [{ t: 'check_log', r: feed(at, { id: 'c1', taken_at: now }) }, { t: 'check_log', r: feed(at, Object.assign({ id: 'c2', corrects_id: 'c1', taken_at: now }, change)) }];
+  const w = await world(page, { table: 'check_log', fields: feed(at) }, 7, { rows });
+  await page.evaluate(() => hubFlush({ ask: true, old: true }));
+  await expect.poll(() => w.kept('cdhub.outbox')).toEqual(kept ? ['rid-kept-0001'] : []);
+  if (kept) await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('Pretend feed, Dog A, ');
+  if (kept) await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('This was saved, then removed. Send only to save it again.');
+  expect(w.sent).toEqual([]);
+}));
 
 test('Send on a kept job looks first: the records cannot be read, it stays and says Press Send again; a Send whose answer was lost is found on the next press, not saved twice @regression', async ({ page, guard }) => {
   people(guard);

@@ -3856,6 +3856,90 @@
   "ref": 1
  },
  {
+  "title": "an amended vaccination, ${name}: the card, the job list and every print follow the newer entry @regression",
+  "ref": 1
+ },
+ {
+  "title": "an entry that names itself as corrected still stands; only an entry another one names is left out @regression",
+  "ref": 1
+ },
+ {
+  "title": "a browser still holding the older due.js: the hub opens, the card and the job list count every entry @regression",
+  "ref": 1
+ },
+ {
+  "title": "with the older due.js the prints and the scores read every entry, as before @regression",
+  "ref": 1
+ },
+ {
+  "title": "an import whose answer was lost, then answered already saved with the row id: the proof joins that row by itself @regression",
+  "ref": 1
+ },
+ {
+  "title": "Undo pressed while the photo queue is still writing sends the proof on at once, not a minute later @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job photo whose save is found in the records hours later joins that row by itself, not another record of the same job that day @regression",
+  "ref": 1
+ },
+ {
+  "title": "a photo of one appliance joins the test of that appliance alone; when only another one of that minute is on file its own test is sent and it joins that @regression",
+  "ref": 1
+ },
+ {
+  "title": "@regression a job photo whose save is gone with no row and no recorded refusal is kept aside, never deleted",
+  "ref": 1
+ },
+ {
+  "title": "@regression a job photo whose save was delivered with no row id is kept aside, never deleted",
+  "ref": 1
+ },
+ {
+  "title": "@regression Undo on a job photo with no row sets it aside again on the next send, never deletes it",
+  "ref": 1
+ },
+ {
+  "title": "@regression a job photo with one row found and one save lost joins the row found, then stays aside, never deleted",
+  "ref": 1
+ },
+ {
+  "title": "@regression a photo kept aside with no row never reads as removed in the outbox",
+  "ref": 1
+ },
+ {
+  "title": "@regression a photo kept aside with no row joins its row once it is noted, after Undo, and leaves the outbox",
+  "ref": 1
+ },
+ {
+  "title": "@regression a job photo whose one save came back queued with no id, beside a row found, joins that row and stays aside",
+  "ref": 1
+ },
+ {
+  "title": "@regression a job photo whose save the records refused is kept aside as not sent, never deleted",
+  "ref": 1
+ },
+ {
+  "title": "@regression a job photo with one row found and one save refused joins the row found, then stays aside as not sent",
+  "ref": 1
+ },
+ {
+  "title": "@regression Undo clears the reason a photo was kept aside, so a later Remove reads as removed",
+  "ref": 1
+ },
+ {
+  "title": "@regression a refusal the person selected OK on still keeps its photo aside as not sent",
+  "ref": 1
+ },
+ {
+  "title": "@regression Undo puts a refusal back before the photo is looked at again: it stays not sent",
+  "ref": 1
+ },
+ {
+  "title": "@regression a photo kept aside with no row joins its row as soon as the row is noted, with no Undo",
+  "ref": 1
+ },
+ {
   "title": "the signal comes back while the failing first try is still ending: the kept entry goes at once after it, once, with the same request id @regression",
   "ref": 1
  },
@@ -3976,7 +4060,19 @@
   "ref": 1
  },
  {
-  "title": "a dose on file that was removed since, or marked not given, does not hold back the one put back with Undo @regression",
+  "title": "a dose marked not given does not hold back the one put back with Undo; one saved and then removed waits for the person and says so @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job saved with a lost answer and taken off since is never sent again by itself @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job saved with a lost answer and changed to another item since is never sent again by itself @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job saved with a lost answer and moved by two hours since is never sent again by itself @regression",
   "ref": 1
  },
  {
