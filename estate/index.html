@@ -554,6 +554,7 @@
     var cards = mailCards(list), one = domOf(), all = esc(E.filterHash('mail', filters));
     if (one) cards = cards.filter(function (c) { return c.domain === one; });
     cards.forEach(function (c) {
+      if (!OW) c.fix = '';
       if (monitorOnly(c.domain)) { c.fix = ''; c.monitorOnly = true; }
       c.checks.forEach(function (k) { if (/\bnot (checked|yet read)$/i.test(k.value)) { k.level = 'unread'; k.value = k.value.replace(/^present · /, ''); } });
       c.unread = c.checks.some(function (k) { return k.level === 'unread' && ['dkim', 'dmarc', 'spf', 'mx'].indexOf(k.id) !== -1; });

@@ -90,3 +90,19 @@ test('a single domain page says the same, and a card not read is not counted as 
   await notChecked(page, 'part');
   await expect(page.locator('[data-mail-faulty]')).toHaveAttribute('data-mail-faulty', '0');
 });
+
+test('when the owner list does not load, no domain gets a suggested change and faults still show', async ({ page }) => {
+  await page.route(/\/ownership\.js$/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+  await open(page, [mail('mine', { spf: 'missing' }), mail('theirs', { spf: 'missing', owner_role: 'monitor only', company: 'Other Co' })]);
+  for (const n of ['mine', 'theirs']) {
+    await expect(pill(page, n)).toHaveText('1 to fix');
+    await expect(card(page, n).locator('.mfaults')).toContainText('SPF missing');
+    await expect(card(page, n).locator('[data-fix]')).toHaveCount(0);
+  }
+});
+
+test('when the owner list loads, only a domain of our own gets a suggested change', async ({ page }) => {
+  await open(page, [mail('mine', { spf: 'missing' }), mail('theirs', { spf: 'missing', owner_role: 'monitor only', company: 'Other Co' })]);
+  await expect(card(page, 'mine').locator('[data-fix]')).toHaveCount(1);
+  await expect(card(page, 'theirs').locator('[data-fix]')).toHaveCount(0);
+});
