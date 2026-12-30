@@ -1030,12 +1030,13 @@ var LAZY={
  yp:{src:['yearly-print.js'],ready:function(){return typeof BLDYearlyPrint!=='undefined';},files:[]},   /* the yearly print: its page waits on the usual wait card */
  dl:{src:['staff/print/due-list.js'],ready:function(){return typeof BLDDueList!=='undefined';},files:[]},
  walk:{src:['area-walk.js'],ready:function(){ if(typeof BLDAreaWalk==='undefined') return false; BLDAreaWalk.style(); return true; },files:[]},   /* Areas: dog rows with size and chip (area walk, 20 Dec 2026) */
+ fd:{src:['staff/lib/feed-sheet.js','feeding-view.js'],ready:function(){return typeof CDFeeding!=='undefined';},files:[]},
  imp:{src:['import-engine.js','import-ui.js'],ready:function(){return typeof CDImports!=='undefined';},files:[]},   /* More > Import & export */
  rota:{src:['rota-rules.js','rota-view.js'],ready:function(){return typeof BLDRotaView!=='undefined';},files:['BLD-duty_assignment.csv','BLD-leave.csv']},   /* People > Rota */
  enq:{src:['../enquiries/core.js','../enquiries/reader.js','../enquiries/requests.js','../enquiries/examples.js','enquiries-view.js'],ready:function(){return typeof CDEnquiries!=='undefined';},
   files:['BLD-person.csv','BLD-household.csv','BLD-household_member.csv','BLD-subject_owner.csv','BLD-sale.csv','BLD-match_candidate.csv']}
 };
-var LAZY_FOR={rota:['rota'],areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['cpage','items','jobcal','dl','socif','pr'],shape:['shapep'],buyers:['buyp'],sops:['socif'],soc:['soc'],yearly:['jobcal','yp'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
+var LAZY_FOR={feeding:['fd'],rota:['rota'],areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['cpage','items','jobcal','dl','socif','pr'],shape:['shapep'],buyers:['buyp'],sops:['socif'],soc:['soc'],yearly:['jobcal','yp'],imports:['imp','jobcal']};
 addEventListener('load',function(){ setTimeout(function(){ BLDLazy.load(LAZY.walk.src).then(function(){ LAZY.walk.ready(); },function(){}); },3000); },{once:true});   /* rooms are walked on a poor signal: Areas' rows are ready before Areas opens */
 LAZY_FOR.admin=['adm']; LAZY_FOR.staff=['adm'];
 var LAZY_ERR='';
@@ -1070,9 +1071,9 @@ function compJobsV(){ var v=jobsV(), keys={}, ids={}; v.built=CD._built;
  v.types=v.types.filter(function(t){ var off=bbOnlyType(t)||!!keys[String(t.type_key||'').trim()]; if(off) ids[t.id]=1; return !off; });
  v.logs=v.logs.filter(function(r){ return !ids[r.check_type_id]; });
  return v; }
-var LATER_PAGES={rota:1,imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
+var LATER_PAGES={feeding:1,rota:1,imports:1,items:1,dogs:1,work:1,decide:1,buyers:1,shape:1,compliance:1,breed:1,enquiries:1,admin:1,staff:1,yearly:1,soc:1};
 /* LIVE_PAGES (Compliance, Yearly print): a read at most COMP_FRESH_MS old, with its "As of" time; older waits for the live read */
-var LIVE_PAGES={compliance:1,yearly:1};
+var LIVE_PAGES={compliance:1,yearly:1,feeding:1};
 var COMP_FRESH_MS=5*60*1000;   /* Compliance shows a read at most 5 minutes old, always with its "As of" time */
 function readAgeMs(){ var t=LOAD&&LOAD.storedAt?Date.parse(LOAD.storedAt):NaN; return t>0?Math.max(0,Date.now()-t):Infinity; }
 function hhmm(iso){ return new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}); }
@@ -1910,10 +1911,10 @@ function months(iso){ if(!iso||!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
  return m<0?null:m; }
 function isEntire(d){ return !/^(neutered|spayed)$/.test(d.neuter||'entire'); }
 function onPrem(d){
- if(hubGone(d)) return false;
- if(d.classification) return d.classification!=='Collected' && !d.off;
-
- return d.kind==='Pup' && !d.off && /^(active|in training)$/i.test(d.state||''); }
+ var at=presenceOn(d.id,todayISO()).state;
+ if(at==='here') return true;
+ if(at==='gone'||d.off||d.classification==='Collected') return false;
+ return !!d.classification||/^(active|in training)$/i.test(d.state||''); }
 var STATUS=[['BI','Bitch','st-bi',null],['ST','Stud','st-st',null],
  ['TR','Training','st-tr',null],
  ['LN','Litter no mum','st-ln',null],['PU','Puppy','st-pu',null],['DE','Deceased','st-de',null],['CL','Collected','st-cl',null]];
@@ -3792,12 +3793,12 @@ function tableRead(k){ var f=(window._driveFiles||[]).filter(function(x){ return
  if(st&&READ_MOD[k]===st&&typeof READ_TXT[k]=='string'&&!freshNeeded(k)) return Promise.resolve(parseCSV(READ_TXT[k]));
  return readOnceMore(function(){ return readDriveFile(f); }).then(function(t){ if(t&&t.rows) return t.rows; READ_TXT[k]=t=String(t||''); if(st) READ_MOD[k]=st; return parseCSV(t.replace(/^﻿/,'')); }); }
 function dietNeed(){ var l=window._driveFiles; if(/wait|err/.test(DIET.st)||!l||!l.length||(dietOn()&&DIET.list===l)) return; DIET.st='wait'; DIET.list=l;
- Promise.all([BLDLazy.load(['staff/lib/diet.js','diet-card.js']),dietRead()]).then(function(r){ DIET.rows=r[1]; DIET.st='ok'; dietPaint(); },function(){ DIET.st=dietOn()?'ok':'err'; dietPaint(); }); }
+ Promise.all([BLDLazy.load(['staff/lib/diet.js','diet-card.js']),dietRead()]).then(function(r){ DIET.rows=r[1]; DIET.st='ok'; DIET.good=l; dietPaint(); },function(){ DIET.st=dietOn()?'ok':'err'; dietPaint(); }); }
 function dietWait(f){ return '<div class="meta" data-diet-wait="'+(f||'')+'">'+(DIET.st=='err'?'<span>Food could not load.</span><button type="button" class="btn" style="min-height:44px" data-diet-retry>Try again</button>':'<span class="mut">Food: loading…</span>')+'</div>'; }
 function dietSlot(d){ dietNeed(); return dietOn()?CDDiet.cardLine(d):dietWait(); }
 function dietFormSlot(d){ dietNeed(); return dietOn()?CDDiet.form(d):dietWait('form'); }
-function dietPaint(){ document.querySelectorAll('[data-diet-wait]').forEach(function(el){ var a=el.closest('article.dc'),d=a&&CD._byId[a.getAttribute('data-dog')]; if(d) el.outerHTML=el.getAttribute('data-diet-wait')?dietFormSlot(d):dietSlot(d); }); }
-document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('[data-diet-retry]')){ DIET.st=''; dietPaint(); } });
+function dietPaint(){ if(SHOWN==='feeding'&&document.querySelector('[data-fd-wait]')){ go('feeding',false); return; } document.querySelectorAll('[data-diet-wait]').forEach(function(el){ var a=el.closest('article.dc'),d=a&&CD._byId[a.getAttribute('data-dog')]; if(d) el.outerHTML=el.getAttribute('data-diet-wait')?dietFormSlot(d):dietSlot(d); }); }
+document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('[data-diet-retry]')){ DIET.st=''; DIET.list=null; dietPaint(); } });
 /* A correction is a new row whose corrects_id points at the old one. The list shows only rows nothing else corrects. */
 function liveWeights(rows){ var replaced={}; (rows||[]).forEach(function(r){ if(r.corrects) replaced[r.corrects]=1; });
  return (rows||[]).filter(function(r){ return !r.id||!replaced[r.id]; }); }
@@ -6280,7 +6281,7 @@ function pageRound(){
  var h='<h2>The round</h2>'
  +'<div class="filt"><span class="rdate-out"><label class="mut" for="rdate">Date</label><input id="rdate" type="date" value="'+date+'">'
  +roundOutdoorHtml(date)+'</span>'
- +'<a class="btn" href="./history.html">Temperature history</a>'
+ +'<a class="btn" href="./history.html">Temperature history</a><a class="btn" href="#/feeding">Feeding</a>'
  +'<span class="mut" id="rstat" role="status">'+(sinkOn()?roundSavedText(date):'')+'</span></div>';
  h+='<div data-fold-shut data-fold-one>'+roundJobsHtml();
  if(presenceSessionOn(presenceType(date),date)) h+='<div class="filt" data-pall-site-row><button type="button" class="btn" data-pall-site>No changes</button><span class="mut" data-pall-site-msg role="status"></span></div>';
@@ -9117,6 +9118,7 @@ function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileR
 function impV(){ return {T:T,read:tableRead,esc:esc,today:todayISO(),saveBlob:saveBlob,compFold:compFold,gapsPreview:gapsPreview,gapsDraw:gapsDraw,gapsV:gapsV,gapsLoad:gapsLoad,GAPS:GAPS,status:gapsStatus,
  sink:{send:sinkSend,rid:sinkRid,bulk:SINK_BULK,fail:importFailText,many:SINK_MANY_MAX}}; }
 PAGES.imports=function(){ return admOn()?CDImports.page(impV()):'<h2>Import &amp; export</h2><div class="card"><p class="mut">Only the owner sees Settings.</p></div>'; };
+PAGES.feeding=function(){ return CDFeeding.page(); }; SECTIONS.push(['feeding','Feeding']);
 function rotV(){ return {T:T,today:todayISO(),esc:esc,has:hasTable,dogs:function(){ return counts().here.length; },many:function(){ return spMany().toLowerCase(); },save:function(t,f){ return sinkPost(t,f).then(bbSaved); },redraw:function(){ go('rota',false); }}; }
 PAGES.rota=function(){ return BLDRotaView.page(rotV()); };   /* rota-view.js loads on first open of People > Rota (LAZY.rota) */
 PAGES.items=function(){ return CDItems.page(itmV()); }; SECTIONS.push(['items','Items']);   /* items-view.js loads on first open of Items (LAZY.items) */
