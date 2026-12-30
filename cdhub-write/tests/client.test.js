@@ -1788,6 +1788,15 @@ test('outbox on the staff page: Send on a kept job looks for the same minute and
     assert.deepEqual([p.posts, p.s.outbox.count()], [table === 'check_log' ? ['r-kept-0001'] : ['r-kept-0001', 'r-kept-0001'], 0], table + ' settled');
   }
 });
+test('outbox on the staff page: two appliances, or two medicines, the same minute: the waiting one is sent although the other is on file, after 7 hours and after an unclear answer @regression', async () => {
+  const unclear = { ok: false, code: 'UNEXPECTED', message: 'Pretend' };
+  for (const [k, a, b] of [['item_id', 'itm-a', 'itm-b'], ['item', 'Pretend one', 'Pretend two']]) for (const answer of [null, unclear]) for (const same of [false, true]) {
+    const p = await keptPhone('check_log', answer ? 60 : 420, { rows: [], undo: false, answer, more: { [k]: b } });
+    p.rows.push(Object.assign({ id: 'x1', taken_at: new Date().toISOString() }, p.fields, { [k]: same ? b : a }));
+    await p.s.outbox.flush({ old: true }); if (answer) await p.s.outbox.flush({ old: true });
+    assert.deepEqual(p.state(), [(answer ? 1 : 0) + (same ? 0 : 1), 0, 0, 0], [k, !!answer, same].join(' '));
+  }
+});
 const { READS, readAs } = require('../../tests/support/read-shapes.js');
 test('the pretend read of the page tests answers as the script itself does for each role: the same columns, days and words for the days @regression', () => {
   const { standardEnv } = require('./harness'), fx = require('./fixtures'), now = Date.UTC(2026, 11, 1, 10);
@@ -1806,7 +1815,7 @@ test('the pretend read of the page tests answers as the script itself does for e
 
 const LOOK_NOW = Date.parse('2026-12-01T18:00:00Z');
 const look = (role, table, fields, rows, more = {}) => require('../../cdhub/staff/lib/kept-check.js').check(Object.assign({ id: 'r-kept-0001', at: '2026-12-01T07:00:00Z', body: { table, action: more.action || 'add', fields } }, more.item),
-  async (t, q) => { const r = readAs(role, t, rows, q, LOOK_NOW); if (more.answer) more.answer(r.result); return Object.assign({ ok: r.ok }, r.result); }, '2026-12-01', LOOK_NOW);
+  async (t, q) => { const r = readAs(role, t, rows, q, LOOK_NOW); if (more.answer) more.answer(r.result); return Object.assign({ ok: r.ok }, r.result); }, '2026-12-01', null, LOOK_NOW);
 const FEED = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok', happened_at: '2026-12-01T07:00:00Z' }, UNDONE = { item: { undone: true, checkFirst: true } };
 const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z' }, FEED, o);
 
@@ -1830,7 +1839,18 @@ const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z'
     assert.equal(await job(taken('2026-12-01T07:01:00Z'), {}, now), 'found', 'pressed now: saved within minutes of the press');
     assert.equal(await job(taken('2026-12-01T06:40:00Z'), {}, now), 'missing', 'on file before the press');
     assert.equal(await job(taken('2026-12-01T07:15:00Z'), {}, now), 'alike', 'cannot tell');
-    assert.equal(await job(taken('2026-12-01T17:00:00Z'), {}, now), 'missing');
+    assert.equal(await job(taken('2026-12-01T10:00:00Z'), {}, now), 'alike', 'pressed without signal, saved hours later: it may be this one');
+    assert.equal(await job([logRow({ happened_at: '2026-12-01T10:00:00Z', taken_at: '2026-12-01T10:00:00Z' })], {}, now), 'alike', 'the script gives it the time it was saved');
+    assert.equal(await job([logRow({ amount: '5' })], {}, Object.assign({}, FEED, { amount: '6' })), 'alike', 'another amount');
+    for (const [k, a, b] of [['item_id', 'itm-a', 'itm-b'], ['item', 'Pretend one', 'Pretend two'], ['litter_id', 'lit-a', 'lit-b'], ['note_for_id', 'clg-a', 'clg-b']]) {
+      const mine = Object.assign({}, FEED, { [k]: b });
+      for (const more of [{}, UNDONE, { item: { checkFirst: true, unsure: true } }]) {
+        assert.equal(await job([logRow({ [k]: a })], more, mine), 'missing', k + ': another one, the same minute');
+        assert.equal(await job([logRow({})], more, mine), 'missing', k + ': none named on file');
+        assert.equal(await job([logRow({ [k]: a }), logRow({ id: 'c2', [k]: b })], more, mine), 'found', k + ': the same one');
+      }
+      assert.equal(await job([], { answer: (r) => { r.fields = r.fields.filter((c) => c !== k); } }, mine), 'unknown', k + ' is not given');
+    }
     const site = { check_type_id: 'feed', outcome: 'ok', dog_ids: 'sub-a|sub-b', happened_at: FEED.happened_at }, act = (a, u) => Object.assign({ action: a }, u ? UNDONE : {});
     assert.equal(await job([logRow({}), logRow({ id: 'c2', subject_id: 'sub-b' })], act('add_site'), site), 'found');
     assert.equal(await job([logRow({})], act('add_site'), site), 'alike', 'one of the two only');
@@ -1867,8 +1887,8 @@ const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z'
 });
 
 const KEPT_KINDS = (when) => ({ check_log: { check_type_id: 'j1', subject_id: 'sub-a', outcome: 'ok', happened_at: when }, dispense: { subject_id: 'sub-a', given_on: when.slice(0, 10), product: 'Pretend tablet', dose_volume: '1 tablet' }, area_reading: { area_id: 'area-1', min_c: '19', max_c: '21', period_start: when.slice(0, 10) + 'T00:00:00+00:00' } });
-async function keptPhone(table, ageMin, { rows = [], noRead, answer, undo = true, item, net = {} } = {}) {
-  const at = new Date(Date.now() - ageMin * 60000).toISOString(), fields = KEPT_KINDS(at)[table], local = memStore(), posts = [];
+async function keptPhone(table, ageMin, { rows = [], noRead, answer, undo = true, item, more, net = {} } = {}) {
+  const at = new Date(Date.now() - ageMin * 60000).toISOString(), fields = Object.assign(KEPT_KINDS(at)[table], more), local = memStore(), posts = [];
   local.setItem('bld.outbox', JSON.stringify([Object.assign({ id: 'r-kept-0001', at, body: { v: 1, request_id: 'r-kept-0001', table, action: 'add', fields } }, item)]));
   const f = async (url, init = {}) => {
     if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, version: '1.0.0', saveEnabled: true, readEnabled: true, tables: [{ key: table, file: 'f', on: true, mode: 'direct' }], proposed: [] }) };

@@ -3984,11 +3984,27 @@
   "ref": 1
  },
  {
-  "title": "on the staff page a dose or a job held back because one is on file names the animal, what it was and when it was given, never an id or the time it was typed; Send sends it, Remove keeps it aside @regression",
+  "title": "a line for an entry held because one is on file names the animal and the job after the page is opened again @regression",
   "ref": 1
  },
  {
-  "title": "a line for an entry held because one is on file names the animal and the job after the page is opened again @regression",
+  "title": "two appliances, the same minute: the waiting one is sent although the other one is on file, after 7 hours @regression",
+  "ref": 1
+ },
+ {
+  "title": "two appliances, the same minute: the waiting one is sent although the other one is on file, after an unclear answer @regression",
+  "ref": 1
+ },
+ {
+  "title": "two medicines, the same minute: the waiting one is sent although the other one is on file, after 7 hours @regression",
+  "ref": 1
+ },
+ {
+  "title": "two medicines, the same minute: the waiting one is sent although the other one is on file, after an unclear answer @regression",
+  "ref": 1
+ },
+ {
+  "title": "on the staff page a dose or a job held back because one is on file names the animal, what it was and when it was given, never an id or the time it was typed; Send sends it, Remove keeps it aside @regression",
   "ref": 1
  }
 ]

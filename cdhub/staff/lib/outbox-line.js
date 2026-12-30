@@ -45,7 +45,7 @@
   function what(f, table, onFile) {
     if (named({ table: table, onFile: onFile }) && f) {
       return (table === 'dispense' ? [nameOf('subject', f.subject_id), f.product, f.dose_volume, f.given_on ? dayText(f.given_on) : '']
-        : [table === 'area_reading' ? 'Temperatures' : nameOf('check_type', f.check_type_id), nameOf('subject', f.subject_id), nameOf('area', f.area_id), f.happened_at ? givenAt(f.happened_at) : f.period_start ? dayText(String(f.period_start).slice(0, 10)) : '']).filter(Boolean).join(', ');
+        : [table === 'area_reading' ? 'Temperatures' : nameOf('check_type', f.check_type_id), f.item, nameOf('subject', f.subject_id), nameOf('area', f.area_id), f.happened_at ? givenAt(f.happened_at) : f.period_start ? dayText(String(f.period_start).slice(0, 10)) : '']).filter(Boolean).join(', ');
     }
     var w = (f && (f.area_id || f.check_type_id || f.subject_id)) || (table === 'breeding_rule' ? 'setting' : table) || 'entry';
     return String(w).replace(/^(area|cty|sub)-/, '');
@@ -116,7 +116,7 @@
         var r = el(doc, 'div', 'row'); r.appendChild(p); r.appendChild(send); r.appendChild(rm); box.appendChild(r);
       });
       onFile.forEach(function (x) {
-        var K = root.BLDKeptCheck, p4 = el(doc, 'p', '', 'Not sent: ' + what(x.fields, x.table, true) + '. ' + (K ? K.says({ body: { table: x.table } }) : '') + (x.tried ? ' Press Send again.' : ''));
+        var K = root.BLDKeptCheck, p4 = el(doc, 'p', '', 'Not sent: ' + what(x.fields, x.table, true) + '. ' + (K ? K.says({ tried: x.tried, body: { table: x.table } }) : ''));
         p4.setAttribute('data-outbox-on-file', x.id);
         var go4 = btn(doc, 'Send', false, function () { go4.disabled = true; save.outbox.sendAnyway(x.id); });
         var r4 = el(doc, 'div', 'row'); r4.appendChild(p4); r4.appendChild(go4); r4.appendChild(btn(doc, 'Remove', true, function () { save.outbox.remove(x.id); })); box.appendChild(r4);

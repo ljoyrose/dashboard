@@ -7001,7 +7001,7 @@ function hubWhatWaits(items,now){ var by={}, order=[], oldest=now;
 function hubWho(id){ var who=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===id; })[0]; return who&&who.name||''; }
 function hubEntry(b){ var f=b.fields||{}, one=function(t,id){ return (T[t]||[]).filter(function(r){ return r.id===id; })[0]||{}; }, on=f.happened_at||(b.table==='area_reading'?f.period_start:'');
  return (b.table==='dispense'?[hubWho(f.subject_id),f.product,f.dose_volume,f.given_on?dmyShort(f.given_on):'']
-  :[b.table==='area_reading'?'Temperatures':one('BLD-check_type.csv',f.check_type_id).label,hubWho(f.subject_id),f.area_id?hubRoomCode(f.area_id):'',on?dmyShort(String(on).slice(0,10))+(b.table==='area_reading'?'':' '+clockOf(on)):'']).filter(Boolean).join(', '); }
+  :[b.table==='area_reading'?'Temperatures':one('BLD-check_type.csv',f.check_type_id).label,f.item_id?one('BLD-items.csv',f.item_id).name:'',f.item,hubWho(f.subject_id),f.area_id?hubRoomCode(f.area_id):'',on?dmyShort(String(on).slice(0,10))+(b.table==='area_reading'?'':' '+clockOf(on)):'']).filter(Boolean).join(', '); }
 function hubJob(x){ var f=x.fields||{}, w=hubWhatOf(x); if(x.table==='dispense') return hubEntry(x); if(/^Present/.test(w)) return w; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
 function hubGroups(rf){
  var map={}, order=[];
@@ -7084,7 +7084,7 @@ function hubBoxDraw(){
   +'<button type="button" class="btn" data-outbox-send-old'+(oldBusy?' disabled':'')+'>'+(oldBusy?'Sending…':'Send')+'</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button>'+(fresh.length||hubFlushing?'':hideB)+'</div>'
   +(hubAsk==='old'?hubAskRow(oldItems,'not sent'):'');
  if(old) h+=hubOldKinds(oldItems);
- onFile.forEach(function(x){ var b=x.body||{}; h+='<div class="hob-row"><span data-outbox-on-file="'+esc(x.id)+'">Not sent: '+esc(hubEntry(b))+'. '+esc(window.BLDKeptCheck?BLDKeptCheck.says(x):'')+(x.tried?' Press Send again.':'')+'</span><button type="button" class="btn" data-outbox-decide="'+esc(x.id)+'">Send</button><button type="button" class="btn quiet" data-outbox-decide-remove="'+esc(x.id)+'">Remove</button></div>'; });
+ onFile.forEach(function(x){ var b=x.body||{}; h+='<div class="hob-row"><span data-outbox-on-file="'+esc(x.id)+'">Not sent: '+esc(hubEntry(b))+'. '+esc(window.BLDKeptCheck?BLDKeptCheck.says(x):'')+'</span><button type="button" class="btn" data-outbox-decide="'+esc(x.id)+'">Send</button><button type="button" class="btn quiet" data-outbox-decide-remove="'+esc(x.id)+'">Remove</button></div>'; });
  hubGroups(rf).forEach(function(g,i,gs){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=g.items.every(function(x){ return x.table==='dispense'; })?'':hubSpan(g.items), n=g.items.length;
   var ids=g.items.map(function(x){ return x.id; }).join('|'), ph=pqNs(ids.split('|')).length;

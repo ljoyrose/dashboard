@@ -121,7 +121,8 @@ test('Send on a kept job looks first: the records cannot be read, it stays and s
   const line = w.bar.locator('[data-outbox-on-file]'), go = w.bar.locator('[data-outbox-decide]');
   await expect(line).toContainText(SAID.job);
   w.o.noRead = true; await go.click();
-  await expect(line).toContainText('Press Send again.');
+  await expect(line).toContainText('This job is already on file for that day. Could not send. Press Send again.');
+  await expect(line).not.toContainText('Send only');
   expect(w.sent).toEqual(['rid-typed-0002']);
   w.o.noRead = false; w.o.lose = true; await go.click();
   await expect.poll(() => w.sent).toEqual(['rid-typed-0002', 'rid-kept-0001']);
@@ -137,3 +138,11 @@ test('a line for an entry held because one is on file names the animal and the j
   await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('Not sent: Pretend feed, Dog A, ');
   expect(w.sent).toEqual([]);
 });
+
+[['two appliances', 'item_id', 'itm-a', 'itm-b'], ['two medicines', 'item', 'Pretend one', 'Pretend two']].forEach(([what, k, a, b]) => [['after 7 hours', 7, {}], ['after an unclear answer', 0.5, { checkFirst: true, unsure: true }]].forEach(([when, age, item]) => test(`${what}, the same minute: the waiting one is sent although the other one is on file, ${when} @regression`, async ({ page }) => {
+  const at = new Date(Date.now() - age * H).toISOString(), rows = [{ t: 'check_log', r: feed(at, { id: 'c9', taken_at: new Date().toISOString(), [k]: a }) }];
+  const w = await world(page, { table: 'check_log', fields: feed(at, { [k]: b }) }, age, { rows, item });
+  await page.evaluate(() => hubFlush({ ask: true, old: true }));
+  await expect.poll(() => w.sent).toEqual(['rid-kept-0001']);
+  await expect.poll(() => w.kept('cdhub.outbox')).toEqual([]);
+})));

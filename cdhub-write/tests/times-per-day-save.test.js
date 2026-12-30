@@ -35,3 +35,18 @@ test('two parts of a job done twice a day inside 30 minutes are two rows; the sa
   env.nowMs += 5 * 60000;
   assert.equal(save(env, req(env, { table: 'check_log', fields: f(typeId, '') })).code, 'DUPLICATE');
 });
+
+test('two appliances, or two medicines, the same job, outcome and minute are two rows; the same one again is a repeat @regression', () => {
+  [['item', 'item_id', 'itm-a', 'itm-b', {}], ['none', 'item', 'Pretend one', 'Pretend two', { asks_item: 'yes', item_label: 'Pretend' }]].forEach(([target, k, a, b, more]) => {
+    const { env } = world();
+    env.addFile('BLD-items.csv', 'id,tenant_id,name,kind_key\r\nitm-a,' + fx.TENANT + ',A,pat\r\nitm-b,' + fx.TENANT + ',B,pat\r\n');
+    const t = save(env, req(env, { code: env.codes.owner, table: 'check_type', fields: Object.assign({ type_key: 'job_thing', label: 'Job thing', target, effective_from: '2026-01-01' }, more) }));
+    assert.equal(t.ok, true, JSON.stringify(t));
+    const put = (v) => save(env, req(env, { table: 'check_log', fields: Object.assign(f(t.result.id), { [k]: v }) }));
+    assert.equal(put(a).ok, true, k);
+    const other = put(b); assert.equal(other.ok, true, JSON.stringify(other));
+    env.nowMs += 60000;
+    assert.equal(put(b).code, 'DUPLICATE');
+    assert.equal(env.ctx.csvRecords_(env.text('BLD-check_log.csv')).records.map((r) => r[k]).join(','), a + ',' + b);
+  });
+});
