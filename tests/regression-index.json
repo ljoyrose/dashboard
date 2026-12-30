@@ -4012,7 +4012,7 @@
   "ref": 1
  },
  {
-  "title": "play groups: a tick put back before saving sends nothing; one the script already has counts as done @regression",
+  "title": "play groups: a tick put back before saving sends nothing; one the script already has is never called saved @regression",
   "ref": 1
  },
  {
@@ -4025,6 +4025,10 @@
  },
  {
   "title": "every page opens by its address with Google's sign-in file there first, signed out and signed in: ${width} by ${height} @regression",
+  "ref": 1
+ },
+ {
+  "title": "play groups: a dog taken out and put back on the same day is told not saved, as the script keeps the end date @regression",
   "ref": 1
  },
  {

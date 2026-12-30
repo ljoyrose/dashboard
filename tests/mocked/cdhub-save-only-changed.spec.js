@@ -53,7 +53,7 @@ test('play groups: a member someone else ended is not ended again, and mine stil
   expect(g.links()).toEqual([['link_end', 'l1']]);
 });
 
-test('play groups: a tick put back before saving sends nothing; one the script already has counts as done @regression', async ({ page, guard }) => {
+test('play groups: a tick put back before saving sends nothing; one the script already has is never called saved @regression', async ({ page, guard }) => {
   const g = await open(page, guard, [member('l1', 'sub-a')]);
   await g.tick('c').check();
   await g.tick('c').uncheck();
@@ -64,5 +64,31 @@ test('play groups: a tick put back before saving sends nothing; one the script a
   g.sent.dup = 'sub-b';
   await g.tick('b').check();
   await g.set.locator('[data-pg-save]').click();
+  await expect(page.locator('[data-pg-msg]')).toHaveText('Saved 0 of 1. Not saved: That link is already there.');
+  await expect(page.locator('[data-pg="pg1"]')).toContainText('(1)');
+});
+
+test('play groups: a dog taken out and put back on the same day is told not saved, as the script keeps the end date @regression', async ({ page, guard }) => {
+  const g = await open(page, guard, [member('l1', 'sub-a')]);
+  const rows = [{ id: 'l1', from_id: 'sub-a', to_date: '' }], day = '2026-12-01';
+  await page.route(SINK, async (route) => {
+    const b = JSON.parse(route.request().postData() || '{}');
+    let out = { ok: true, result: { status: 'saved', id: 'n1' } };
+    if (b.action === 'link_end') rows.find((r) => r.id === b.fields.id).to_date = b.fields.to_date;
+    if (b.action === 'link_add') {
+      const there = rows.find((r) => r.from_id === b.fields.from_id && (!r.to_date || r.to_date >= day));
+      if (there) out = { ok: false, code: 'DUPLICATE', message: 'That link is already there.', duplicate_of: there.id };
+      else rows.push({ id: 'n1', from_id: b.fields.from_id, to_date: '' });
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+  });
+  await g.tick('a').uncheck();
+  await g.set.locator('[data-pg-save]').click();
   await expect(page.locator('[data-pg-msg]')).toContainText('Saved 1 change.');
+  await page.locator('[data-pg="pg1"] [data-pg-open="pg1"]').click();
+  await g.tick('a').check();
+  await g.set.locator('[data-pg-save]').click();
+  await expect(page.locator('[data-pg-msg]')).toHaveText('Saved 0 of 1. Not saved: That link is already there.');
+  await expect(page.locator('[data-pg="pg1"]')).toContainText('(0)');
+  expect(rows).toEqual([{ id: 'l1', from_id: 'sub-a', to_date: day }]);
 });
