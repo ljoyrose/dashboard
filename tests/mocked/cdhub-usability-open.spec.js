@@ -113,3 +113,37 @@ for (const [width, height] of [[412, 900], [701, 900], [860, 900], [860, 400], [
     expect((await look()).buttons).toEqual([]);
   });
 }
+
+const OPENS = [['add', 'form.med-form'], ['course', 'form.med-cform'], ['rx', 'form.med-rxform'], ['batch', 'form.med-batchform']];
+for (const [width, text, keep] of [[412, 100, 9], [412, 150, 4], [860, 100, 2], [860, 150, 9], [1440, 100, 4], [1440, 150, 2]]) {
+  test(`every form the medicine buttons open starts below them: ${width} wide, text ${text}%, ${keep} buttons @regression`, async ({ page }) => {
+    test.setTimeout(60_000);
+    const dog = await signIn(page, width);
+    const bad = [], lines = [];
+    for (const [act, form] of OPENS) {
+      await fresh(page, '#/dogs/' + dog);
+      await page.evaluate((k) => { document.documentElement.style.fontSize = k + '%'; }, text);
+      const card = page.locator(`#rows article.dc[data-dog="${dog}"] details.meds`);
+      await card.locator(':scope > summary').click();
+      await expect(card.locator('.med-bar')).toBeVisible();
+      lines.push(await card.evaluate((box, [n, a]) => {
+        const all = [...box.querySelectorAll('.med-bar button')], mine = all.find((b) => b.getAttribute('data-med-act') === a);
+        const stay = [mine, ...all.filter((b) => b !== mine)].slice(0, n);
+        all.forEach((b) => { if (!stay.includes(b)) b.remove(); });
+        const last = [...box.querySelectorAll('.med-month, [data-k="med-month"]')].pop(); if (last) last.scrollIntoView({ block: 'center' });
+        return new Set(stay.filter((b) => b.isConnected).map((b) => Math.round(b.getBoundingClientRect().top))).size;
+      }, [keep, act]));
+      await card.locator(`.med-bar [data-med-act="${act}"]`).click();
+      await expect(card.locator(form)).toBeVisible();
+      await still(page, form);
+      const gap = await card.evaluate((box, f) => {
+        const bar = box.querySelector('.med-bar').getBoundingClientRect(), el = box.querySelector(f), first = document.activeElement.closest(f) ? document.activeElement : el;
+        return { gap: Math.round(first.getBoundingClientRect().top - bar.bottom), low: first.getBoundingClientRect().top > innerHeight - 70 };
+      }, form);
+      if (gap.gap < 0 || gap.low) bad.push(`${act}: ${JSON.stringify(gap)}`);
+    }
+    expect(bad).toEqual([]);
+    if (keep === 2) expect(lines.every((n) => n === 1)).toBe(true);
+    if (keep === 4) expect(lines.every((n) => n >= 2)).toBe(true);
+  });
+}

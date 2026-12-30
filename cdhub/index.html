@@ -768,7 +768,7 @@ button.dj-n:disabled{cursor:default;color:var(--ink)}
 /* dog card medicines (1 Dec 2026): add on top under a sticky bar */
 .dc:has(details.meds[open]){overflow:clip}   /* hidden would make the card a scroll box; clip still rounds the corners */
 .meds [hidden]{display:none!important}
-.meds .med-bar{position:sticky;top:var(--areas-stick,var(--house-head,56px));z-index:3;background:var(--bg);display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9em),1fr));align-items:center;gap:8px;padding:var(--house-pad);border-bottom:1px solid var(--line)}.meds .med-bar>:not(button){grid-column:1/-1}@media (max-height:500px){.meds .med-bar{position:static}}
+.meds .med-bar{position:sticky;top:var(--areas-stick,var(--house-head,56px));z-index:3;background:var(--bg);display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9em),1fr));align-items:center;gap:8px;padding:var(--house-pad);border-bottom:1px solid var(--line)}.meds .med-bar>:not(button){grid-column:1/-1}@media (max-height:500px){.meds .med-bar{position:static}}.meds form{scroll-margin-top:var(--med-under,0px)}.meds form :is(input,select,textarea){scroll-margin-top:calc(var(--med-under,0px) + 32px)}
 .meds .med-form{border-top:0;margin-top:0}.meds>.dcs-bd{gap:8px}.meds .meds-due{margin:0}.meds :is(.med-slot,.med-course,.med-batch,.med-rx):not(:has(~.med-slot,~.med-course,~.med-batch,~.med-rx)){padding-bottom:0}.meds .med-acts{margin-top:8px}
 .meds .med-now{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:var(--house-pad)}
 .meds .med-find{display:flex;gap:6px;flex-wrap:wrap}
@@ -3276,11 +3276,14 @@ async function saveMedChange(f,dogId,t,kind){
 }
 document.addEventListener('input',function(e){ var box=e.target.closest&&e.target.closest('details.meds'); if(box&&e.target.matches('[data-med-q]')) medFilter(box); });
 document.addEventListener('change',function(e){ var box=e.target.closest&&e.target.closest('details.meds'); if(box&&e.target.matches('[data-med-p]')) medFilter(box); });
+document.addEventListener('click',function(e){ var box=e.target.closest&&e.target.closest('details.meds'), bar=box&&box.querySelector('.med-bar'); if(!bar) return;
+ var st=getComputedStyle(bar), pad=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0;
+ box.style.setProperty('--med-under',(st.position==='sticky'?Math.ceil((parseFloat(st.top)||0)+bar.getBoundingClientRect().height+8-pad):0)+'px'); },true);
 document.addEventListener('click',function(e){
  var b=e.target.closest&&e.target.closest('[data-med-act]'); if(!b) return;
  var box=b.closest('details.meds'), dogId=box&&box.getAttribute('data-dog'); if(!dogId) return;
  var act=b.getAttribute('data-med-act');
- if(act==='add'){ var f=box.querySelector('form.med-form'); if(f){ var bar=box.querySelector('.med-bar'); var bs=bar&&getComputedStyle(bar), pad=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0; f.style.scrollMarginTop=(bs&&bs.position==='sticky'?(parseFloat(bs.top)||0)+bar.offsetHeight+8-pad:0)+'px'; f.scrollIntoView({block:'start',behavior:'smooth'}); var p=f.querySelector('input[name=product]'); if(p) p.focus({preventScroll:true}); } return; }
+ if(act==='add'){ var f=box.querySelector('form.med-form'); if(f){ f.scrollIntoView({block:'start',behavior:'smooth'}); var p=f.querySelector('input[name=product]'); if(p) p.focus({preventScroll:true}); } return; }
  var row=b.closest('.med-dose'), t=row&&medFind(dogId,row.getAttribute('data-id')); if(!t) return;
  if(act==='proof'){ var host=row.querySelector('.med-acts'); medProof(host,t.id,{product:medName(t),given_on:t.on}); return; }
  medChangeForm(row,dogId,t,act);

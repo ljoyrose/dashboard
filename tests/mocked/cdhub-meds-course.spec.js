@@ -216,3 +216,19 @@ test('Not given with no reason picked saves with a blank reason, and the slot le
   await expect(meds.locator('[data-k="med-saved"]')).toContainText('Not given');
   await expect(meds.locator('[data-k="med-due"] .med-slot')).toHaveCount(1);
 });
+
+for (const [width, height, text] of [[412, 900, 100], [412, 900, 150], [860, 900, 100], [860, 900, 150], [860, 400, 100], [1440, 900, 100]]) {
+  test(`Amend course opens its form below the buttons that stay in sight: ${width} by ${height}, text ${text}% @regression`, async ({ page, guard }) => {
+    await page.setViewportSize({ width, height });
+    const { meds } = await open(page, guard, RUNNING, GIVEN);
+    await page.evaluate((k) => { document.documentElement.style.fontSize = k + '%'; }, text);
+    await meds.getByRole('button', { name: 'Amend course' }).click();
+    const form = meds.locator('form.med-cform');
+    await expect(form).toBeVisible();
+    await expect.poll(() => meds.evaluate((box) => {
+      const f = box.querySelector('form.med-cform'), bar = box.querySelector('.med-bar').getBoundingClientRect(), p = f.product.getBoundingClientRect();
+      const at = document.elementFromPoint(p.left + p.width / 2, p.top + p.height / 2);
+      return at === f.product && f.getBoundingClientRect().top >= bar.bottom;
+    })).toBe(true);
+  });
+}
