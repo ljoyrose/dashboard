@@ -585,3 +585,25 @@ test('a job with no interval is never a daily miss; the interval in force that d
   assert.equal(w.marks.a1['2026-03-04'], 'miss');
   assert.equal(w.marks.a1['2026-03-05'], '');
 });
+
+test('a room job is owed only on days its row in force is on and every 1 day', () => {
+  const base = { type_key: 'room_job', label: 'Room job', target: 'area', effective_from: '2026-01-01' };
+  const off = (r) => Object.assign({ active: 'false' }, r);
+  const cases = [
+    [[{ every_days: '1' }], '03,04,05,06,07,08,09,10'],
+    [[{ every_days: '' }], ''],
+    [[{ every_days: '0' }], ''],
+    [[{ every_days: '1' }, off({ every_days: '1', effective_from: '2026-05-06' })], '03,04,05'],
+    [[{ every_days: '1' }, { every_days: '', effective_from: '2026-05-06' }], '03,04,05'],
+    [[{ every_days: '' }, { every_days: '1', effective_from: '2026-05-06' }], '06,07,08,09,10'],
+    [[{ every_days: '' }, off({ every_days: '', effective_from: '2026-05-06' })], ''],
+    [[{ every_days: '' }, off({ every_days: '1', effective_from: '2026-05-06' })], ''],
+    [[off({ every_days: '' })], '']
+  ];
+  cases.forEach(([rows, want], n) => {
+    const types = rows.map((r, i) => Object.assign({ id: 't' + i }, base, r));
+    const logs = ['2026-05-01', '2026-05-02'].map((d, i) => ({ id: 'l' + i, check_type_id: 't0', area_id: 'a1', outcome: 'ok', happened_at: d + 'T09:00:00Z' }));
+    const c = { today: '2026-05-11', kennel: 'Sample Kennel', types: types, logs: logs, dogs: [], areas: [{ id: 'a1', name: 'Room 1', onSite: true }], tables: {}, areaName: () => 'Room 1' };
+    assert.equal(Y.missedFor(c, '2026-05', '2026-05-11').map((m) => m.date.slice(8)).join(','), want, 'case ' + (n + 1));
+  });
+});
