@@ -396,7 +396,9 @@
   'use strict';
   var CFG = window.DASH_CONFIG, CLIENT_ID = CFG.clientId, SCOPE = CFG.scopes.read, WRITE = CFG.scopes.write;
   // The owner's ClickUp key, from config: no owner names in code (19 Dec 2026).
-  var OWN = String((CFG.money || {}).owner || '').split('@')[0].toLowerCase(), OWNC = OWN.charAt(0).toUpperCase() + OWN.slice(1);
+  var OWN = '', OWNC = '';
+  function setOwner() { OWN = String((CFG.money || {}).owner || '').split('@')[0].toLowerCase(); OWNC = OWN.charAt(0).toUpperCase() + OWN.slice(1); }
+  setOwner();
   var FC = CFG.factory || {};
   var F = { logs: FC.logsFolderId, requests: FC.requestsFolderId, state: 'af-state.json' };
   var REFRESH_MS = 5 * 60 * 1000;
@@ -461,8 +463,8 @@
   function load() {
     if (!accessToken) return;
     if (!S) render();   // J34-F83: show "Reading…" while the first read runs, not the sign-in card again
-    findFile(F.logs, F.state).then(function (f) { return media(f.id).then(function (r) { return r.json(); }); })
-      .then(function (j) { S = j; err = null; allTasks(); applyPend(); var nf = 0; (j.failed || []).forEach(function (f) { if (sent[f.taskId]) { delete sent[f.taskId]; nf++; } }); if (nf) { saveSent(); banner(nf + ' click' + (nf > 1 ? 's' : '') + ' not applied. Click again.'); } $('stamp').textContent = String(j.mode).toUpperCase() === 'LIVE' ? '' : 'Test'; render(); })
+    Promise.all([findFile(F.logs, F.state).then(function (f) { return media(f.id).then(function (r) { return r.json(); }); }), window.DashOwner ? window.DashOwner.ready() : null])
+      .then(function (got) { var j = got[0]; setOwner(); S = j; err = null; allTasks(); applyPend(); var nf = 0; (j.failed || []).forEach(function (f) { if (sent[f.taskId]) { delete sent[f.taskId]; nf++; } }); if (nf) { saveSent(); banner(nf + ' click' + (nf > 1 ? 's' : '') + ' not applied. Click again.'); } $('stamp').textContent = String(j.mode).toUpperCase() === 'LIVE' ? '' : 'Test'; render(); })
       .catch(function (e) { err = e.message; render(); });
   }
   function cardFor(t) {
@@ -1193,7 +1195,7 @@
     ['ROLE', 0, 'Do all its people have the same access?', ['0 no sign-in', '1 everyone the same', '2 roles with different access'], 'e.g. 2 = owner and staff see different things'],
     ['BELONG', 0, 'How many businesses can one person belong to?', ['0 none', '1 one', '2 many'], 'e.g. 2 = a handler working for several kennels'],
     ['GUEST', 0, 'Can a business let an outside person in?', ['0 no', '1 a scoped view (e.g. accountant)'], 'e.g. 1 = an inspector sees the licence pages only'],
-    ['HELP', 0, 'Can someone see the app as another person sees it?', ['0 nobody', '1 ' + OWNC + ', view only, logged', '2 brand admins too, if switched on', '3 can act as the person'], 'For support: who may look through a user\'s eyes'],
+    ['HELP', 0, 'Can someone see the app as another person sees it?', ['0 nobody', function () { return '1 ' + OWNC + ', view only, logged'; }, '2 brand admins too, if switched on', '3 can act as the person'], 'For support: who may look through a user\'s eyes'],
     ['JOIN', 0, 'Who can create an account?', ['0 invite only', "1 only through a brand's address or join link", '2 anyone signed in'], 'e.g. 1 = sign up only from a kennel\'s link'],
     ['CUST', 1, "How far into the business's customers does it go?", ['0 staff only', '1 records only', '2 customers read', '3 customers write', '4 customers pay in the app'], 'e.g. 2 = puppy buyers read their pack'],
     ['PRICE', 0, 'Same price for everyone?', ['0 no pricing', '1 one list', '2 plus a trade list', '3 a price per customer'], 'Prices the business charges its customers'],
@@ -1203,7 +1205,7 @@
     ['POST', 1, 'Can a stranger put data in without signing in?', ['0 nothing', '1 link-holders only', '2 anyone'], 'e.g. 2 = a public enquiry form'],
     ['BRAND', 0, 'Whose name is on the screen?', ['0 none', '1 one brand', '2 a brand per business'], 'e.g. 2 = each kennel\'s own name and logo'],
     ['SEND', 0, "What does the app send out to systems we don't control?", ['0 nothing', '1 users download their own data', '2 pushed out automatically'], 'e.g. 2 = posts results to a registry'],
-    ['PAY', 1, 'Does money move between parties in one chain?', ['0 none', '1 ' + OWNC + ' bills the business', '2 payouts within one chain (reseller or parent body)'], 'e.g. 1 = monthly subscription to you']
+    ['PAY', 1, 'Does money move between parties in one chain?', ['0 none', function () { return '1 ' + OWNC + ' bills the business'; }, '2 payouts within one chain (reseller or parent body)'], 'e.g. 1 = monthly subscription to you']
   ];
   // [field, question, (i) example, chips or null, must answer]
   var BRIEF = [
@@ -1241,7 +1243,7 @@
     KILLS.forEach(function (k) { if (!idea.a[k[0]]) idea.a[k[0]] = 'no'; });
     var er = function (k) { return formErr[k] ? '<div class="ferr">' + esc(formErr[k]) + '</div>' : ''; };
     var part = function (p) {
-      var opts = p[3].slice(); if (!p[1]) opts.push('? not yet known');
+      var opts = p[3].map(function (o) { return typeof o === 'function' ? o() : o; }); if (!p[1]) opts.push('? not yet known');
       return '<div class="fq" id="q-' + p[0] + '"><p class="qt"><span class="code">' + p[0] + '</span>' + esc(p[2]) + info(p[4]) + (p[1] ? '<span class="req" title="Must answer">★</span>' : '') + '</p>' + chipsFor(p[0], opts) + er(p[0]) + '</div>';
     };
     var at = function (c) { return PARTS.map(function (p) { return p[0]; }).indexOf(c); }, money = PARTS.slice(at('PRICE'));

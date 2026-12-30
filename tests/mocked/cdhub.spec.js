@@ -1,7 +1,9 @@
 const { test, expect, buildWorld } = require('../support/test');
+const OWNER = require('../support/owner');
 const { tabClick, tabTo, openView } = require('../support/tabs');
 const { openDevice } = require('../support/fold-open');
 const { IDS, WANT_BLD, FIX } = require('../support/world');
+const { londonDay } = require('../support/london-day');
 const fs = require('fs');
 const path = require('path');
 
@@ -36,8 +38,9 @@ test.describe('CD Hub: loads', () => {
     await expect(page.locator('#main')).toContainText('Read-only. One sign-in for the whole site.');
     await expect(page.locator('#main')).not.toContainText(/from Drive|live from/i);
     await signIn(page);
-    const stores = await page.evaluate(() => ({ local: Object.keys(localStorage), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)) }));
-    expect(stores.local).toEqual([stores.key]);
+    const stores = await page.evaluate((k) => ({ local: Object.keys(localStorage).sort(), session: sessionStorage.length, key: window.DashAuth.KEY, saved: JSON.parse(localStorage.getItem(window.DashAuth.KEY)), kept: JSON.parse(localStorage.getItem(k)) }), OWNER.STORE_KEY);
+    expect(stores.local).toEqual([stores.key, OWNER.STORE_KEY].sort());
+    expect(stores.kept.values).toEqual({ money: { owner: OWNER.EMAIL } });
     expect(stores.session).toBe(0);
     expect(Object.keys(stores.saved).sort()).toEqual(['access_token', 'expires_at', 'scope']); // no refresh token, no secret
     expect(await context.cookies()).toEqual([]);
@@ -369,7 +372,7 @@ test.describe('CD Hub: things that go wrong', () => {
 // Invented data only: the sample BLD tables, plus rows added inside a test (invented names, no real dogs or buyers).
 // ---------------------------------------------------------------------------------------------------------------
 const LOOK_TABS = ['map', 'work', 'shape', 'today', 'round', 'dogs', 'areas', 'litters', 'buyers', 'sops'];
-const iso = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+const iso = londonDay;
 const setFile = (world, name, content) => {
   const f = world.files.find((x) => x.name === name);
   if (f) { f.content = content; f.size = String(content.length); }

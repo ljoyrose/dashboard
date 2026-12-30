@@ -44,7 +44,6 @@
 <script src="sop-records.js"></script>
 <script src="docs-view.js"></script>
 <script src="staff/lib/viewer-levels.js"></script>
-<script src="admin.js"></script>
 <script src="staff/lib/tables.js"></script>
 <script src="work-actions.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -1013,6 +1012,7 @@ function wantLater(f){ if(WANT.indexOf(f)<0){ WANT.push(f); LATER[f]=1; } OPTION
 var LAZY={
  cpage:{src:['compliance-page.js'],ready:function(){return typeof pageCompliance==='function';},files:[]},
  shapep:{src:['shape-page.js'],ready:function(){return typeof pageShape==='function';},files:[]},
+ adm:{src:['admin.js'],ready:function(){return typeof AdminView!=='undefined';},files:['BLD-field_visibility.csv','BLD-audience.csv','BLD-inspect_link.csv','BLD-retention_setting.csv','BLD-code_register.csv','BLD-grant_type.csv','BLD-qr_tag.csv','BLD-delegation.csv','BLD-person_role.csv','BLD-grant_right.csv','BLD-check_type.csv','BLD-check_setting.csv']},
  buyp:{src:['buyers-page.js'],ready:function(){return typeof pageBuyers==='function';},files:[]},
  bb:{src:['../breed-better/score.js','../breed-better/dna-panel.js','../breed-better/add-dog.js','bb-host.js','../breed-better/hub-view.js'],ready:function(){return typeof BBHubView!=='undefined';},
   files:['BLD-score_scheme.csv','BLD-score_band.csv','BLD-score_criterion.csv','BLD-score_point.csv','BLD-score_enrolment.csv','BLD-fit_to_breed.csv','BLD-score_judgement.csv','BLD-score_assessment.csv','BLD-grade_band.csv','BLD-viewer_level.csv','BLD-check_value.csv']},
@@ -1037,6 +1037,7 @@ var LAZY={
 };
 var LAZY_FOR={rota:['rota'],areas:['walk'],breed:['bb'],dogs:['bb','enq','jobcal','socif'],enquiries:['enq'],items:['items'],compliance:['cpage','items','jobcal','dl','socif','pr'],shape:['shapep'],buyers:['buyp'],sops:['socif'],soc:['soc'],yearly:['jobcal','yp'],imports:['imp','jobcal']};   /* the dog card shows the BB section and the household line */
 addEventListener('load',function(){ setTimeout(function(){ BLDLazy.load(LAZY.walk.src).then(function(){ LAZY.walk.ready(); },function(){}); },3000); },{once:true});   /* rooms are walked on a poor signal: Areas' rows are ready before Areas opens */
+LAZY_FOR.admin=['adm']; LAZY_FOR.staff=['adm'];
 var LAZY_ERR='';
 function socWanted(){ return (T['BLD-check_type.csv']||[]).some(function(t){ return /^(socialisation|enrichment)$/.test(t.type_key)&&!/^(false|no|0)$/i.test(t.active||''); }); }
 function socSoon(){ var z=LAZY.soc; if(z.ask||z.ready()||!currentLitters().length) return; z.ask=1;
@@ -1055,7 +1056,6 @@ function lazyWait(id){
  },function(e){ LAZY_ERR=String(e&&e.message||e); if(document.getElementById('cdWait')) go(SHOWN||'map',false); });
  return 'wait';
 }
-if(typeof AdminView!=='undefined') AdminView.FILES.forEach(wantLater);   /* Admin (owner-only): admin.js */
 if(typeof CDEnquiries!=='undefined') CDEnquiries.FILES.forEach(wantLater);
 /* Joins A (the owner 17 Nov 2026): dogs moved to the archive keep their history (vaccinations, vet visits, litters). The archive
    is read so those records point at a real dog; nothing is deleted. Read after the first screen; absent is fine. */
@@ -1580,7 +1580,8 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()){ navPatch(); pill(); dietPaint(); return; }
+function inHand(){ return !!document.querySelector('#main [data-round-read],#main .tcorr-form'); }
+function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(typing()||inHand()){ navPatch(); pill(); dietPaint(); return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
@@ -2435,18 +2436,20 @@ function djPerson(){ var c=''; try{ c=staffCodeNow()||''; }catch(e){ c=''; }
 function djViewKey(){ return 'cdhub.dogjobs.view.'+djPerson(); }
 function djView(){ try{ return localStorage.getItem(djViewKey())==='one'?'one':'grouped'; }catch(e){ return 'grouped'; } }
 function djSetView(v){ try{ if(v==='one') localStorage.setItem(djViewKey(),'one'); else localStorage.removeItem(djViewKey()); }catch(e){ /* private window: this visit only */ DJ.mem=v; } }
-function ddueAll(d){
+function dueView(){ var v=jobsV(), o={rules:v.rules,settings:v.settings,records:v.records,areas:v.areas}; v.opts=function(){ if(!o.prep&&BLDDue.prepare) o.prep=BLDDue.prepare(v.types,v.logs,v.today,v.visits,o); return o; }; return v; }
+function ddueAll(d,v){
  if(!window.BLDDue||!BLDDue.forTarget||!d||!d.id||d.off||hubGone(d)) return [];
  var code=statusOf(d).code; if(code==='DE'||code==='CL') return [];
- var v=jobsV(), groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
+ v=v||dueView(); var groups=BLDDue.groupsOf?BLDDue.groupsOf(v.links,d.id,v.today):undefined;
  var target={subject_id:d.id,everyDog:true,dogArea:d.area_id||'',groups:groups,dob:d.dob||''}, since=BLDDue.arrivedOn?BLDDue.arrivedOn(d,v.occupancy||[]):'';
  if(since) target.since=since;   /* counted from the day the dog came, as on the staff Board */
- return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,{rules:v.rules,settings:v.settings,records:v.records,areas:v.areas});
+ return BLDDue.forTarget(v.types,v.logs,target,v.today,v.visits,v.opts());
 }
-function dogDaysHtml(d){
+function dogDaysHtml(d,jv){
  if(typeof BLDJobCal==='undefined'||!BLDJobCal.dogSummary||typeof BLDDogJobs==='undefined'||!d||!d.id) return '';
- var v=ddayV(); v.since={}; v.since[d.id]=BLDDue.arrivedOn?BLDDue.arrivedOn(d,(jobsV().occupancy)||[]):'';   /* a site tap covers a dog from the day it came (3 Dec 2026) */
- var s=BLDJobCal.dogSummary(v,d.id), m=BLDDogJobs.model({summary:s,jobs:ddueAll(d),types:BLDDue.jobsInForce(jobsV().types,v.today),today:v.today});
+ jv=jv||dueView();
+ var v=ddayV(); v.since={}; v.since[d.id]=BLDDue.arrivedOn?BLDDue.arrivedOn(d,jv.occupancy):'';
+ var s=BLDJobCal.dogSummary(v,d.id), m=BLDDogJobs.model({summary:s,jobs:ddueAll(d,jv),types:jv.inForce=jv.inForce||BLDDue.jobsInForce(jv.types,v.today),today:v.today});
  var msg=DDUE_MSG[d.id];
  if(!m.daily.length&&!m.repeat.length&&!s.notes.length&&!msg) return '';
  var open=DDAY.dog===d.id&&DDAY.key;
@@ -2863,7 +2866,8 @@ function mainNums(ok){
 }
 /* Main: cards and order per person from nav.home.<ROLE>.<card> rows (0 = off); no rows = the starter */
 var HOME_CARDS={
- needs:{label:'Needs you',view:'work',draw:function(){ return DashKit.hubMain({hub:'cdhub',rows:mainRows(),nums:mainNums(true),doHref:'#/work'}); }},
+ needs:{label:'Needs you',view:'work',draw:function(){ var r=mainRows(), w=r.length?'':photosWait();
+  return DashKit.hubMain({hub:'cdhub',rows:r,nums:mainNums(true),doHref:'#/work',error:w==='err'?'These records could not be read.':'',wait:w==='loading'?'Getting these records ready\u2026':''}); }},
  unplaced:{label:'Not placed',view:'today',all:'#/today/unplaced',n:function(){ return listFor('unplaced').length; },
   top:function(){ return listFor('unplaced').slice(0,3).map(function(d){ return {text:d.name||d.id,href:'#/today/unplaced'}; }); }},
  round:{label:'The round',view:'round',all:'#/round',n:function(){ var A=liveCabins(), date=CD._roundDate||todayISO();
@@ -5223,6 +5227,7 @@ function drawDogs(){
  var so=v('dsort');
  list=BLDSort.sort(list,so,{dob:function(d){return d.dob;},name:function(d){return shownDogName(d);}});
  /* foundation: record card (name line, title, 44x44 thumbnail, who-has-it ring). The rows inside are kit: animal. */
+ var jv=typeof BLDJobCal!=='undefined'&&typeof BLDDogJobs!=='undefined'?dueView():null;
  list.slice(0,dogN).forEach(function(d){
   var m=months(d.dob), st=statusOf(d);
   var cls=!d.sex?'u':((d.sex==='Male'?'m':'f')+(isEntire(d)?'e':'n'));
@@ -5330,7 +5335,7 @@ function drawDogs(){
     +'</div>'
 
     /* the owner 12 Nov 2026: layout A (weight, medications, chip) with B's sections behind More */
-    +dogDaysHtml(d)   /* the dog's jobs, grouped or one by one, with Done (the owner approved 2 Dec 2026) */
+    +dogDaysHtml(d,jv)
     +birthLitterRow(d)   /* a pup's birth litter, one tap away (not behind More) */
     +'<details class="dcs more" data-k="more"><summary><svg class="ricon" aria-hidden="true"><use href="#i-dots"/></svg><span class="dcs-label">More</span></summary><div class="dc-more">'
     +docsRow(d)
@@ -6206,9 +6211,6 @@ function roundTakeN(aid,date){ if(date!==todayISO()) return 0; var x=ROUND[round
 function roundJobsLeft(date){ if(date!==todayISO()||typeof BLDJobCal==='undefined'||!BLDJobCal.roomLeft||!LAZY.jobcal.ready()) return {}; return BLDJobCal.roomLeft(compJobsV()); }
 function roundRoomN(dogs,todo){ var b=[]; if(dogs) b.push(dogs+' '+dogWord(dogs)); if(todo) b.push(todo+' to do'); return b.join(' \u00b7 '); }
 function dogWord(n){ return n===1?spW('common_name','animal').toLowerCase():spMany().toLowerCase(); }
-/* Why a dog is on the "not yet placed" card (OV11 14 Nov, Joy in 4.3): its latest occupancy row points at a place
-   the round leaves out on this day. The reason comes from the need rows in force (room.no_dogs, room.no_overnight,
-   room.in_use), never from room names. Tapping the name opens the same capacity-checked "place in" list as a move. */
 function unplacedWhy(d,date){
  var row=window.BLDOccupancy&&BLDOccupancy.rowOn?BLDOccupancy.rowOn(T['BLD-occupancy.csv']||[],d.id,date):null;
  var aid=row?row.area_id:'', a=aid?(CD.allAreas||CD.areas||[]).filter(function(x){ return x.id===aid; })[0]:null;
@@ -6601,10 +6603,11 @@ function sinkFetch(body,url){ sinkWaiting++; var rid=body&&body.request_id||'', 
 function sinkPump(L){ if(L.pumping) return; L.pumping=true;
  /* wait until this turn's saves are queued; then one list goes */
  Promise.resolve().then(function(){ return sinkDrain(L); }); }
+function sinkFixes(b){ return !!(b.fields&&b.fields.corrects_id)&&/^(check_log|area_reading|finding)$/.test(b.table); }
 async function sinkDrain(L){ try { while(L.q.length){
   if(L===SINK_LANES.bulk){ while(sinkTodayBusy()) await new Promise(function(r){ setTimeout(r,300); }); }   /* today's saves first */
   var first=L.q[0], group=[first];
-  if(!sinkNoMany&&first.body.action==='add'){ for(var i=1;i<L.q.length&&group.length<SINK_MANY_MAX;i++){ var q=L.q[i]; if(q.body.action!=='add'||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
+  if(!sinkNoMany&&first.body.action==='add'&&!sinkFixes(first.body)){ for(var i=1;i<L.q.length&&group.length<SINK_MANY_MAX;i++){ var q=L.q[i]; if(q.body.action!=='add'||sinkFixes(q.body)||q.url!==first.url||q.body.code!==first.body.code||q.body.google_token!==first.body.google_token) break; group.push(q); } }
   L.q.splice(0,group.length);
   L.sending=group.map(function(q){ return q.body.request_id; }); sinkTell();
   if(group.length===1){ var j1; try{ j1=await sinkFetchBusy(first.body,first.url,0); }catch(e){ j1={ok:false,code:'NETWORK'}; } first.res(j1); continue; }
@@ -7820,6 +7823,8 @@ function pageDecide(){
  var n=needsToday().filter(function(x){ return x.kind==='record'; });
  var h='<h2>Decide</h2>';
  if(!(CD.work||[]).length) return h+'<div class="card acc2"><h4>The work list did not load</h4></div>';
+ var pw=n.length?'':photosWait();
+ if(pw) return h+'<section class="mcard" id="decideCard" data-photo-wait="'+pw+'"><p class="mut">'+(pw==='err'?'These records could not be read. <button data-reload="1">Try again</button>':'Getting these records ready\u2026')+'</p></section>';
  if(!n.length) return h+'<section class="mcard" id="decideCard"><p class="mut">Nothing is waiting on you.</p></section>';
  return h+'<section class="mcard need-card" id="decideCard" style="--hc:var(--ljr-1-icon)"><h3><svg class="ti" aria-hidden="true"><use href="#i-list-check"/></svg>Waiting on you'+cntPill(n.length,'')+'</h3>'
   +n.map(function(x){ return needRow(x,false); }).join('')+'</section>';
@@ -8258,9 +8263,11 @@ async function prTurnOn(){ var d=todayISO(), su=BLDPhotoReview.setUp(T['BLD-bree
 /* Temperature photos waiting for approval (To check), for Main, Today and Decide. The gate rules load once the later
    tables have landed (never on the first open); then the lists and counts are worked out again and only Main's Needs you
    card or Decide's list is drawn again in place, so nothing else on the page moves. */
-var PR_LOADING=0;
+var PR_LOADING=0, PR_ERR=0, PR_TRY=null;
+function photosWait(){ return LAZY.pr.ready()||!/^(wait|ok)$/.test(LOAD.later)?'':(PR_ERR?'err':'loading'); }
 function photosToApprove(){
- if(!LAZY.pr.ready()){ if(!PR_LOADING&&LOAD.state==='ok'&&LOAD.later==='ok'){ PR_LOADING=1; var go1=function(){ BLDLazy.load(LAZY.pr.src).then(needsRefresh,function(){}); };
+ if(!LAZY.pr.ready()){ if(PR_ERR&&PR_TRY!==LOAD) PR_ERR=PR_LOADING=0;
+  if(!PR_LOADING&&LOAD.state==='ok'&&LOAD.later==='ok'){ PR_LOADING=1; PR_TRY=LOAD; var go1=function(){ setTimeout(function(){ BLDLazy.load(LAZY.pr.src).then(needsRefresh,function(){ PR_ERR=1; needsRefresh(); }); },2000); };
    if(document.readyState==='complete') go1(); else addEventListener('load',go1,{once:true}); }   /* never part of the first load */
   return 0; }
  try{ return tpCtx().items.filter(function(x){ return x.state==='unchecked'; }).length; }catch(e){ return 0; } }
@@ -9088,8 +9095,11 @@ function enqV(){ return { T:T, token:(typeof TOKEN!=='undefined'?TOKEN:''), sink
 PAGES.enquiries=function(){ return CDEnquiries.page(enqV()); }; SECTIONS.push(['enquiries','Enquiries']);   /* loads on first open (LAZY.enq) */
 /* Admin is the owner's: shown only to a sign-in that can read the permission rows (admin.js) */
 function admV(){return {T:T,today:todayISO(),esc:esc,dmy:dmy,sinkOn:sinkOn,photoDates:function(){ return photoDatesOn(todayISO()); },hasTable:hasTable,load:LOAD,want:WANT,save:function(table,fields){ return sinkPost(table,fields); },send:sinkSend,msg:sinkMsg,rerender:function(){ if(document.getElementById('admFuture')){ var y=window.scrollY; go('admin',false); window.scrollTo(0,y); } }};}
-if(typeof AdminView!=='undefined'){ PAGES.admin=function(){return AdminView.page(admV())+navMenuCard();}; SECTIONS.push(['admin','Settings']);
- PAGES.staff=function(){return AdminView.staffPage(admV());}; SECTIONS.push(['staff','Staff']); }
+var ADM_PRE='';
+document.addEventListener('click',function(e){ var t=!LAZY.adm.ready()&&e.target.closest&&e.target.closest('[data-adm-pre]'); if(t) ADM_PRE=t.dataset.admPre; });
+function admOn(){ return (T['BLD-field_visibility.csv']||[]).length>0; }
+PAGES.admin=function(){ if(ADM_PRE){ AdminView._state.open=ADM_PRE; AdminView._state.qr=false; ADM_PRE=''; } return AdminView.page(admV())+navMenuCard(); }; SECTIONS.push(['admin','Settings']);
+PAGES.staff=function(){return AdminView.staffPage(admV());}; SECTIONS.push(['staff','Staff']);
 /* Items (ITEMS, 14 Nov 2026): the owner's item list, tests, readings, evidence and reports. Sits in Compliance. */
 /* photos: the dog card gallery for an item (galleryHtml / recThumbHtml with table 'items'), never a second copy */
 function itmV(){ return {T:T,today:todayISO(),esc:esc,dmy:ukDate,fileRules:fileRules,sinkSend:sinkSend,sinkPost:sinkPost,fileAdd:fileAddSure,redraw:function(){ go('items',false); },
@@ -9123,7 +9133,7 @@ function navHas(id){
  if(!viewOn(id)) return false;   /* switched off by the owner, or by the pack's starter */
  if(id==='temps') return true;
  if(id==='breed') return bbOn();
- if(id==='admin'||id==='qrprint'||id==='imports') return typeof AdminView!=='undefined'&&AdminView.on(T);
+ if(id==='admin'||id==='qrprint'||id==='imports') return admOn();
  return !!PAGES[id];
 }
 /* The bar for this sign-in: owner setting rows (nav.*) in force today; none = the starting layout. The hub is the owner's page. */
