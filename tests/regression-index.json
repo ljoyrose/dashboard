@@ -3888,6 +3888,42 @@
   "ref": 1
  },
  {
+  "title": "animal card: a medicine marked not done is never shown or counted as given, also when it corrects a given one @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: a part-done medicine is listed with its words and counted, but is not the last given; a concern is given, with its word @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: a corrected medicine shows once, on its corrected date and with its corrected amount @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: the same when the correction stands above the old row @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: the job stays due by its last full dose, before and after @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: a full dose and a part dose of the same day both show, and the full one is the last given @regression",
+  "ref": 1
+ },
+ {
+  "title": "animal card: full and part doses of the same day, with the rows in the other order @regression",
+  "ref": 1
+ },
+ {
+  "title": "with an older copy of the medicine rows file in the browser the hub opens, and the card and the register list what was given @regression",
+  "ref": 1
+ },
+ {
+  "title": "with an older copy of the register file in the browser the register still opens @regression",
+  "ref": 1
+ },
+ {
   "title": "a whole litter move is sent for the dam and every pup when the second batch of records lands between two saves @regression",
   "ref": 1
  }
