@@ -222,9 +222,9 @@ function dupSame_(spec, k, a, b) {
   return !isNaN(tx) && tx === ty;
 }
 
-function findDuplicate_(spec, clean, rows, nowMs, today) {
+function findDuplicate_(spec, clean, rows, nowMs, today, whole) {
   if (spec.dupSkip && spec.dupSkip(clean)) return null;          // e.g. a note added to a check already done
-  if (spec.dupNewestBy) return newestDuplicate_(spec, clean, rows, nowMs);
+  if (spec.dupNewestBy) return newestDuplicate_(spec, clean, rows, nowMs, whole);
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i], same = true;
     if (spec.dupSkip && spec.dupSkip(r)) continue;
@@ -251,7 +251,7 @@ function findDuplicate_(spec, clean, rows, nowMs, today) {
  * (the dupNewestBy columns, same dupDateCols day) inside the window, and only when that newest record matches the
  * whole dupKey. So present, not here, present saves three records; present, present is one record and a repeat.
  */
-function newestDuplicate_(spec, clean, rows, nowMs) {
+function newestDuplicate_(spec, clean, rows, nowMs, whole) {
   var best = null, bestT = -Infinity, k;
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i], same = true;
@@ -271,6 +271,7 @@ function newestDuplicate_(spec, clean, rows, nowMs) {
   for (k = 0; k < spec.dupKey.length; k++) {
     if (!dupSame_(spec, spec.dupKey[k], best, clean)) return null;
   }
+  if (spec.dupOther && spec.dupOther((whole || []).filter(function (r) { return !!r.id && r.id === best.id; })[0] || best, clean)) return null;
   return best;
 }
 
@@ -781,7 +782,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
     if (session) { kept.push(dog); return; }
     var clean = {}; for (var k in v.clean) if (Object.prototype.hasOwnProperty.call(v.clean, k)) clean[k] = v.clean[k];
     clean.subject_id = dog;
-    if (findDuplicate_(spec, clean, pool, nowMs, today)) { left.repeat++; return; }
+    if (findDuplicate_(spec, clean, pool, nowMs, today, read.target.records)) { left.repeat++; return; }
     var rowId = newId_(spec.idPrefix, read.idsPartial === true);
     while (ids[rowId]) rowId = newId_(spec.idPrefix, read.idsPartial === true);
     ids[rowId] = true;
@@ -1078,7 +1079,7 @@ function sinkProcess_(spec, req, who, now, nowMs, held) {
     if (again) return { status: 'saved', table: spec.key, file: spec.file, id: again.id || '', at: '', who: who.who, repeat: true };
   }
   if (req.action === 'add') {
-    var dup = findDuplicate_(spec, v.clean, all.concat(waiting, extra), nowMs, today) || (late ? sameSlot_(late, v.clean, all.concat(waiting, extra), nowMs) : null);
+    var dup = findDuplicate_(spec, v.clean, all.concat(waiting, extra), nowMs, today, target.records) || (late ? sameSlot_(late, v.clean, all.concat(waiting, extra), nowMs) : null);
     // a repeat of a setting already in force (dupRepeat): answered as saved, nothing written (4 Dec 2026)
     if (dup && spec.dupRepeat) {
       // in force means the setting's newest row (dupRepeatSame: same rule and day) already says this. Set 90, then 180, then
