@@ -58,14 +58,14 @@ test('a link shows only the ticked dogs and fields; chip as its last 4; other te
   const s = read(env, code, 'subject');
   assert.equal(s.ok, true, JSON.stringify(s));
   assert.deepEqual(Array.from(s.result.fields), ['id', 'name', 'sex', 'chip_number']);   // the dog's id always comes, to join the lists
-  assert.deepEqual(JSON.parse(JSON.stringify(s.result.rows)), [{ id: 'sub-test-a', name: 'Test A', sex: 'Female', chip_number: '0991' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.result.rows)), [{ id: 'n1', name: 'Test A', sex: 'Female', chip_number: '0991' }]);
   assert.equal(s.result.ends, '2026-10-20T23:59:59+01:00');
   assert.equal(s.result.redacted.chip_number, 'last4');
 
   const h = read(env, code, 'health_screen');
-  assert.deepEqual(JSON.parse(JSON.stringify(h.result.rows)), [{ subject_id: 'sub-test-a', test: 'Hips', grade: '4/5', tested_on: '2025-06-01' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.result.rows)), [{ subject_id: 'n1', test: 'Hips', grade: '4/5', tested_on: '2025-06-01' }]);
   const l = read(env, code, 'litter');
-  assert.deepEqual(JSON.parse(JSON.stringify(l.result.rows)), [{ dam_subject_id: 'sub-test-a', dob: '2024-03-03' }]);   // keyed on the dam
+  assert.deepEqual(JSON.parse(JSON.stringify(l.result.rows)), [{ dam_subject_id: 'n1', dob: '2024-03-03' }]);
 
   // a list with no ticked fields: nothing
   assert.equal(read(env, code, 'subject_status').code, 'NOT_ALLOWED');
@@ -318,7 +318,7 @@ test('fit to breed: the job\'s saved records show with the old list, valid until
   const rows = JSON.parse(JSON.stringify(r.result.rows));
   assert.deepEqual(rows.map((x) => x.done_on || x.assessed_on).sort(), ['2025-07-01', '2026-08-11', '2026-08-13']);   // the old row, and only this dog's standing ftb records
   const rec = rows.find((x) => x.done_on === '2026-08-13');
-  assert.deepEqual(rec, { subject_id: 'sub-test-a', assessed_on: '', done_on: '2026-08-13', outcome: 'ok', valid_until: '2027-08-13' });
+  assert.deepEqual(rec, { subject_id: 'n1', assessed_on: '', done_on: '2026-08-13', outcome: 'ok', valid_until: '2027-08-13' });
   assert.equal(Object.prototype.hasOwnProperty.call(rec, 'taken_by'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(rec, 'how_recorded'), false);
 });
@@ -329,7 +329,7 @@ test('fit to breed with no old file still shows the job\'s records', () => {
   env.addFile('BLD-check_log.csv', crlf(['id,tenant_id,check_type_id,subject_id,outcome,happened_at,note,taken_at,corrects_id', `clg-1,${fx.TENANT},cty-ftb-1,sub-test-a,ok,2026-08-13T12:00:00Z,n,2026-11-15T06:40:00Z,`]));
   const m = make(env, { fields: { fit_to_breed: ['done_on', 'valid_until'] } });
   const r = read(env, m.result.code, 'fit_to_breed');
-  assert.deepEqual(JSON.parse(JSON.stringify(r.result.rows)), [{ subject_id: 'sub-test-a', done_on: '2026-08-13', valid_until: '' }]);   // as needed: no end shown
+  assert.deepEqual(JSON.parse(JSON.stringify(r.result.rows)), [{ subject_id: 'n1', done_on: '2026-08-13', valid_until: '' }]);
 });
 
 // 18 Nov 2026 (CD Hub demo): temperatures and job records through the same link
@@ -494,4 +494,35 @@ test('a link made before the lock, with private columns saved on it, no longer s
     assert.doesNotMatch(JSON.stringify(r), /zz9/, t);
     PRIVATE[t].forEach((c) => assert.equal(Array.from(r.result.fields).includes(c), false, t + '.' + c));
   });
+});
+
+test('no internal id leaves on any list: animal, room, job, record, person or link; an unnamed room or job is blank, and one animal keeps one number on every list @regression', () => {
+  const env = setup(), put = (t, lines) => { const f = env.file('BLD-' + t + '.csv'), text = crlf(lines); if (f.length) { f[0].content = text; f[0].sheet = undefined; } else env.addFile('BLD-' + t + '.csv', text); }, T = fx.TENANT;
+  put('subject', ['id,tenant_id,name,sex,breed', `sub-zz9-a,${T},,Female,x`, `sub-zz9-b,${T},Pretend B,Male,x`]);
+  put('area', ['id,tenant_id,name', `area-zz9-1,${T},`, `area-zz9-2,${T},Pretend room`]);
+  put('check_type', ['id,tenant_id,type_key,label', `cty-zz9-1,${T},,`, `cty-zz9-2,${T},pretend,Pretend job`]);
+  put('subject_status', ['id,tenant_id,subject_id,state,set_by', `sst-zz9,${T},sub-zz9-b,Active,person-zz9`]);
+  put('health_screen', ['id,tenant_id,subject_id,test,document_id', `hs-zz9,${T},sub-zz9-b,eyes,doc-zz9`]);
+  put('fit_to_breed', ['id,tenant_id,subject_id,assessed_on,entered_by', `ftb-zz9,${T},sub-zz9-a,2026-10-01,person-zz9`]);
+  put('litter', ['id,tenant_id,dam_subject_id,sire_subject_id,dob', `lit-zz9,${T},sub-zz9-b,sub-zz9-a,2026-01-01`]);
+  put('microchip', ['id,tenant_id,subject_id,chip_number', `mc-zz9,${T},sub-zz9-a,900000000000001`]);
+  put('area_reading', ['id,tenant_id,area_id,min_c,max_c,taken_at,taken_by,thermometer_id,corrects_id', `rdg-zz9-1,${T},area-zz9-1,18,20,2026-10-10T08:00:00Z,person-zz9,th-zz9,`, `rdg-zz9-2,${T},area-zz9-2,18,20,2026-10-10T07:00:00Z,person-zz9,th-zz9,`]);
+  put('check_log', ['id,tenant_id,check_type_id,area_id,subject_id,outcome,happened_at,taken_by,corrects_id,litter_id', `clg-zz9-1,${T},cty-zz9-1,area-zz9-1,sub-zz9-a,ok,2026-10-10T08:00:00Z,person-zz9,,`, `clg-zz9-2,${T},cty-zz9-2,area-zz9-2,sub-zz9-b,ok,2026-10-10T07:00:00Z,person-zz9,,`]);
+  const lists = env.ctx.sinkInspectChoices_().lists, fields = {};
+  Object.keys(lists).forEach((k) => { fields[k] = Array.from(lists[k]); });
+  assert.equal(Object.keys(fields).length, 8);
+  const m = make(env, { subjects: ['sub-zz9-a', 'sub-zz9-b'], fields });
+  assert.equal(m.ok, true, JSON.stringify(m));
+  const got = {};
+  Object.keys(fields).forEach((k) => {
+    const r = read(env, m.result.code, k), text = JSON.stringify(r);
+    assert.equal(r.ok, true, k + text); assert.ok(r.result.rows.length > 0, k);
+    assert.doesNotMatch(text, /zz9|ilk-|sc-/, k);
+    got[k] = JSON.parse(JSON.stringify(r.result.rows));
+  });
+  assert.deepEqual(got.subject.map((x) => [x.id, x.sex]), [['n1', 'Female'], ['n2', 'Male']]);
+  assert.deepEqual([got.subject_status, got.health_screen, got.fit_to_breed, got.microchip].map((x) => x[0].subject_id), ['n2', 'n2', 'n1', 'n1']);
+  assert.equal(got.litter[0].dam_subject_id, 'n2');
+  assert.deepEqual(got.area_reading.map((x) => x.room), ['', 'Pretend room']);
+  assert.deepEqual(got.check_log.map((x) => [x.job, x.room, x.dog]), [['', '', ''], ['Pretend job', 'Pretend room', 'Pretend B']]);
 });

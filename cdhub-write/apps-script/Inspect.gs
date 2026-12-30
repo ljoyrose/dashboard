@@ -191,7 +191,7 @@ function inspectSiteData_(key, tenant) {
   if (!f) return null;
   var site = INSPECT_SITE[key], names = function (file, col) {
     var out = {}, t = store_read_(file, false);
-    ((t && t.records) || []).forEach(function (r) { if ((!r.tenant_id || r.tenant_id === tenant) && r.id) out[r.id] = String(r[col] || r.name || r.id); });
+    ((t && t.records) || []).forEach(function (r) { if ((!r.tenant_id || r.tenant_id === tenant) && r.id) out[r.id] = String(r[col] || r.name || ''); });
     return out;
   };
   var room = names(READABLE.area.file, 'name'), job = key === 'check_log' ? names(READABLE.check_type.file, 'label') : {};
@@ -215,7 +215,7 @@ function inspectSiteData_(key, tenant) {
   var recs = f.records.filter(function (r) { return (!r.tenant_id || r.tenant_id === tenant) && !replaced[r.id]; }).map(function (r) {
     var o = {};
     for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) o[k] = r[k];
-    o.room = r.area_id ? (room[r.area_id] || r.area_id) : '';
+    o.room = r.area_id ? (room[r.area_id] || '') : '';
     if (key === 'area_reading') o.photo = photos[r.id] ? r.id : '';   // the reading's id: the inspector page asks for that photo; never a Drive id
     if (key === 'check_log') { o.job = job[r.check_type_id] || ''; o.dog = r.subject_id ? (dog[r.subject_id] || '') : ''; }
     o.__dam = r.litter_id ? (dam[r.litter_id] || '') : '';
@@ -268,6 +268,7 @@ function sinkInspectPhoto_(req) {
   if (who.role !== ROLE_INSPECTOR) throw err_('NOT_ALLOWED', 'Photos are shown here only to an inspector link.');
   return inspectSinkPhoto_(req, who, now);
 }
+function inspectPhotoPass_(linkId, readingId) { return 'p' + textHash_(String(prop_(BLD.PROP.SALT) || '') + '|' + linkId + '|' + readingId).slice(0, 32); }
 function inspectSinkPhoto_(req, who, now) {
   var denied = err_('NOT_ALLOWED', 'This link does not show that photo.');
   var rid = String(req.reading_id || '');
@@ -276,7 +277,7 @@ function inspectSinkPhoto_(req, who, now) {
   var list = inspectSinkRead_({ table: 'area_reading' }, who, now, rid);
   if (list.fields.indexOf('photo') < 0) throw denied;
   if (!list.rows.some(function (r) { return r.photo === rid; })) throw denied;
-  var tenant = prop_(BLD.PROP.TENANT_ID), drive = inspectPhotoMap_(tenant, todayLondon_(now), null)[rid];
+  var tenant = prop_(BLD.PROP.TENANT_ID), drive = inspectPhotoMap_(tenant, todayLondon_(now), null)[list.photo_of[rid]];
   if (!drive) throw denied;
   var file = DriveApp.getFileById(drive), blob = null;
   if (req.size !== 'full') { try { blob = file.getThumbnail(); } catch (e) { blob = null; } }
@@ -335,9 +336,11 @@ function inspectSinkRead_(req, who, now, photoCheck) {   // photoCheck: a readin
     if (INSPECT.REDACTIONS.indexOf(red) < 0) { cols[r.field_name] = null; return; }   // not understood: hidden, not guessed
     if (cols[r.field_name] !== null) cols[r.field_name] = red;
   });
-  var dogs = {};
+  var dogs = {}, number = {}, count = 0, photoOf = {};
   inspectRead_(INSPECT.SUBJECT_FILE).records.forEach(function (r) {
-    if (r.tenant_id === tenant && r.link_id === link.id && r.subject_id && inspectCovers_(r, today)) dogs[r.subject_id] = true;
+    if (r.tenant_id !== tenant || r.link_id !== link.id || !r.subject_id) return;
+    if (!number[r.subject_id]) number[r.subject_id] = 'n' + (count += 1);
+    if (inspectCovers_(r, today)) dogs[r.subject_id] = true;
   });
   var access = inspectRead_(INSPECT.ACCESS_FILE);
 
@@ -376,6 +379,8 @@ function inspectSinkRead_(req, who, now, photoCheck) {   // photoCheck: a readin
     var o = {};
     fields.forEach(function (c) {
       var v = r[c] === undefined || r[c] === null ? '' : String(r[c]);
+      if (c === subjCol && !site) v = number[v] || '';
+      else if (c === 'photo' && v) { var pass = inspectPhotoPass_(link.id, v); photoOf[pass] = v; v = pass; }
       o[c] = cols[c] === 'last4' ? v.slice(-4) : v;
     });
     rows.push(o);
@@ -393,6 +398,7 @@ function inspectSinkRead_(req, who, now, photoCheck) {   // photoCheck: a readin
     table: key, fields: fields, rows: rows, count: rows.length, truncated: truncated, redacted: redacted,
     scope: 'the dogs on this link', ends: who.ends || '', as_of: londonIso_(now)
   };
+  if (photoCheck) out.photo_of = photoOf;
   var w = photoCheck ? null : inspectWords_(tenant, dogs, today);
   if (w) out.words = w;
   return out;
