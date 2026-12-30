@@ -3938,5 +3938,17 @@
  {
   "title": "a whole litter move is sent for the dam and every pup when the second batch of records lands between two saves @regression",
   "ref": 1
+ },
+ {
+  "title": "after + Add dose at ${width} by ${height}, the first boxes and the buttons that stay in sight are all reachable @regression",
+  "ref": 1
+ },
+ {
+  "title": "every form the medicine buttons open starts below them: ${width} wide, text ${text}%, ${keep} buttons @regression",
+  "ref": 1
+ },
+ {
+  "title": "Amend course opens its form below the buttons that stay in sight: ${width} by ${height}, text ${text}% @regression",
+  "ref": 1
  }
 ]
