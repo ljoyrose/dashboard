@@ -495,8 +495,8 @@ async function loadBand(){
 }
 async function loadDogs(){
   SUBJ_DOB={}; OCC_BY_DOG={}; YOUNG_CACHE={};
-  (await optionalCsv('BLD-subject.csv')).forEach(function(r){ var d=String(r.dob||'').slice(0,10); if(r.id&&/^\d{4}-\d{2}-\d{2}$/.test(d)) SUBJ_DOB[r.id]=d; });
-  (await optionalCsv('BLD-occupancy.csv')).forEach(function(r){ if(r.subject_id) (OCC_BY_DOG[r.subject_id]||(OCC_BY_DOG[r.subject_id]=[])).push(r); });   /* include leave rows so rowOn can end a stay */
+  (await sureCsv('BLD-subject.csv')).forEach(function(r){ var d=String(r.dob||'').slice(0,10); if(r.id&&/^\d{4}-\d{2}-\d{2}$/.test(d)) SUBJ_DOB[r.id]=d; });
+  (await sureCsv('BLD-occupancy.csv')).forEach(function(r){ if(r.subject_id) (OCC_BY_DOG[r.subject_id]||(OCC_BY_DOG[r.subject_id]=[])).push(r); });
 }
 async function optionalCsv(name){
   try{ var f=await findDriveFile(name); return f?parseCSV(await readDriveFile(f)):[]; }
@@ -508,9 +508,9 @@ async function loadAreaData(){
   await loadBand();
   try{
     REQ=await sureCsv('BLD-requirement.csv');
-    RULES=await optionalCsv('BLD-breeding_rule.csv');
+    RULES=await sureCsv('BLD-breeding_rule.csv');
     THERMOS=await sureCsv('BLD-thermometer.csv');
-    LINKS=await optionalCsv('BLD-area_link.csv');
+    LINKS=await sureCsv('BLD-area_link.csv');
     EVID=evidenceMap(await optionalCsv('BLD-links.csv'),await optionalCsv('BLD-files.csv')); evChgLoad(EVID);
     await loadDogs();   /* the youngest dog picks an age row (puppies under 4 weeks are judged by their own row) */
     var rf=await findDriveFile('BLD-area_reading.csv');
@@ -576,11 +576,17 @@ async function loadData(){
   }
   DAYS={};
   rows.forEach(function(r){if(r.on_date)DAYS[r.on_date]=r;});
-  try{ await loadAreaData(); }
-  catch(e){ loadFail(); return; }
-  pill('Up to date','ok');
-  el('cdSignout').classList.remove('hidden');
-  renderPage();
+  try{
+    await loadAreaData();
+    renderPage();
+    pill('Up to date','ok');
+    el('cdSignout').classList.remove('hidden');
+  }
+  catch(e){ loadFail(); }
+}
+function rpOpen(){
+  if(YEAR_P){ YEAR_P.then(function(ok){ if(ok!==false) rpOpen(); }); return; }
+  if(LOAD_OK) TempsReport.open(); else loadFail();
 }
 
 /* ---- auth ---- */
@@ -1266,7 +1272,7 @@ function renderPage(){
     +'<button class="tab" onclick="setView(\'c\',this)">Month cards</button>'
     +'<button class="tab" id="tabReport" onclick="setView(\'r\',this)">Report</button>'
     +(BACK_TO?'<a class="btn" href="./index.html#'+esc(BACK_TO)+'" data-back>Back</a>':'<a class="btn" href="./index.html#/round">Back to the round</a>')
-    +'<button class="btn" type="button" data-rp-open onclick="if(LOAD_OK)TempsReport.open();else loadFail()">Print / PDF</button>'
+    +'<button class="btn" type="button" data-rp-open onclick="rpOpen()">Print / PDF</button>'
     +'</div>'
     +'<div id="view-d" class="view on">'+buildRound(ROUND_DATE)+'</div>'
     +'<div id="view-a" class="view">'+buildHeatMap(YEAR)+'</div>'

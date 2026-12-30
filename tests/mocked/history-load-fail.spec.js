@@ -7,6 +7,10 @@ const NEEDS = 'id,tenant_id,need_type,target_table,target_id,from_date,to_date,s
 const THERMOS = 'id,name,area_id\nthm-1,Sample thermometer,area-r1\n';
 const BANDS = 'id,band,age_from_days,age_to_days,min_temp,max_temp,from_date,to_date\ntb-a,Adult,0,,10,26,,\n';
 const READINGS = 'id,area_id,taken_at,period_start,min_c,max_c\nrdg-1,area-r1,2026-01-05T09:00:00Z,2026-01-05T00:00:00+00:00,12.0,15.0\nrdg-0,area-r1,2025-11-05T09:00:00Z,2025-11-05T00:00:00+00:00,12.0,15.0\n';
+const SUBJ = 'id,tenant_id,name,sex,dob\npup-1,t,Sample pup,F,2026-01-04\n';
+const OCC = 'id,tenant_id,subject_id,area_id,off_site_kind,moved_in,moved_out\nocc-1,t,pup-1,area-r1,,2026-01-04,\n';
+const RULES = 'id,rule_key,value,effective_from\n';
+const ALINK = 'id,area_id,linked_area_id,from_date,to_date\n';
 const OUTDOOR = 'on_date,reading_kind,max_temp,min_temp\n2026-01-05,sample,5.3,-1.9\n';
 const FAIL = /Couldn\u2019t load temperatures\. Try again\./;
 
@@ -22,6 +26,10 @@ function world(guard) {
   upsert('bld-req', 'BLD-requirement.csv', NEEDS);
   upsert('bld-thermo', 'BLD-thermometer.csv', THERMOS);
   upsert('bld-band', 'BLD-temperature_band.csv', BANDS);
+  upsert('bld-subj', 'BLD-subject.csv', SUBJ);
+  upsert('bld-occ', 'BLD-occupancy.csv', OCC);
+  upsert('bld-rule', 'BLD-breeding_rule.csv', RULES);
+  upsert('bld-alink', 'BLD-area_link.csv', ALINK);
 }
 async function go(page) {
   await page.clock.setFixedTime(NOW);
@@ -52,7 +60,7 @@ for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-are
   });
 }
 
-for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-area.csv', 'BLD-thermometer.csv', 'BLD-requirement.csv']) {
+for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-area.csv', 'BLD-thermometer.csv', 'BLD-requirement.csv', 'BLD-subject.csv', 'BLD-occupancy.csv', 'BLD-area_link.csv', 'BLD-breeding_rule.csv']) {
   test('lookup error: ' + name + ', even after the quiet retry, the page says it could not load', async ({ page, guard, allowedConsole }) => {
     allowedConsole.push(/load failed|not found|Failed to load resource|500|Pretend failure/);
     world(guard);
@@ -96,7 +104,7 @@ test('a year change that fails halfway draws nothing from it, and Save as PDF, P
   await expect(page.locator('#rpPanel:not([hidden]), [data-rp-panel]:not([hidden])')).toHaveCount(0);
 });
 
-for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-area.csv', 'BLD-thermometer.csv', 'BLD-requirement.csv']) {
+for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-area.csv', 'BLD-thermometer.csv', 'BLD-requirement.csv', 'BLD-subject.csv', 'BLD-occupancy.csv', 'BLD-area_link.csv', 'BLD-breeding_rule.csv']) {
   test('a partial search answer (incompleteSearch) for ' + name + ' is a failed load, never "absent"', async ({ page, guard, allowedConsole }) => {
     allowedConsole.push(/load failed|not found|search incomplete|Failed to load resource|500|Pretend failure/);
     world(guard);
@@ -125,4 +133,33 @@ test('the lookup asks every drive, as the hub does, and finds the right file in 
   const reading = lookups.filter((u) => u.indexOf("name='BLD-area_reading.csv'") >= 0);
   expect(reading.length).toBeGreaterThan(0);
   expect(reading.every((u) => /corpora=allDrives/.test(u) && /incompleteSearch/.test(u))).toBe(true);
+});
+
+test('a breach is never shown as fine: puppies 8 days old, bed spot 20 against 26 to 28; with the animals or the stays failing, no verdict at all', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/load failed|not found|Failed to load resource|500|Pretend failure/);
+  world(guard);
+  const set = (name, content) => { const f = guard.world.files.find((x) => x.name === name); f.content = content; f.size = String(content.length); };
+  set('BLD-temperature_band.csv', 'id,band,age_from_days,age_to_days,min_temp,max_temp,from_date,to_date\ntb-p,Puppy,0,28,26,28,,\ntb-a,Adult,29,,10,26,,\n');
+  set('BLD-area_reading.csv', 'id,area_id,taken_at,period_start,min_c,max_c,spot_c\nrdg-1,area-r1,2026-01-12T09:00:00Z,2026-01-12T00:00:00+00:00,18.0,22.0,20.0\n');
+  await go(page);
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await page.getByRole('button', { name: 'Report' }).click();
+  await expect(page.locator('#repOut')).toContainText('Bed spot below the puppy limit');
+  for (const name of ['BLD-subject.csv', 'BLD-occupancy.csv']) {
+    guard.world.failFor = guard.world.files.find((x) => x.name === name).id;
+    guard.world.failWith = { status: 500, reason: 'backendError', message: 'Pretend failure', times: 50 };
+    await go(page);
+    await failed(page);
+    guard.world.failWith = null;
+  }
+});
+
+test('Print / PDF pressed while an older year is read waits for it, and opens when it has loaded', async ({ page, guard }) => {
+  world(guard);
+  await go(page);
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await page.evaluate(() => { historyYear(2025); });
+  await page.locator('[data-rp-open]').click();
+  await expect(page.locator('#rpPanel')).toBeVisible(LOADED);
+  await expect(page.locator('#main')).not.toContainText(FAIL);
 });
