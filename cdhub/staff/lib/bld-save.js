@@ -330,7 +330,7 @@
     function answerFor(id, j) {
       if (!(j && j.ok === false && j.code === 'DUPLICATE')) return j;
       var item = outboxRead().filter(function (x) { return x.id === id; })[0];
-      return item && item.unsure ? { ok: true, result: { status: 'saved', repeat: true, earlier_try: true } } : j;
+      return item && item.unsure ? { ok: true, result: { status: 'saved', repeat: true, earlier_try: true, was: j.duplicate_of || '' } } : j;
     }
     function dropEntry(id) { var a = outboxRead(), b = a.filter(function (x) { return x.id !== id; }); if (b.length !== a.length) outboxWrite(b); }
     /* REMOVED MEANS KEPT ASIDE: what the person removes, dismisses or what no longer fits the refused list is
@@ -451,9 +451,9 @@
     /** One kept entry, sent with its own request id and the code held now. Never sent twice at once from this page. */
     function sendKept(item) {
       if (inFlight[item.id]) return inFlight[item.id];
-      var K = keptLib(), checkFirst = !!(K && K.needsCheck(item, Date.now()));
-      var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }) : Promise.resolve('missing')).then(function (state) {
-        if (state === 'found') { authWait = null; coverAside(item.body); dropEntry(item.id); dropCache(item.body.table); return; }
+      var hit = {}, K = keptLib(), checkFirst = !!(K && K.needsCheck(item, Date.now()));
+      var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }, '', hit) : Promise.resolve('missing')).then(function (state) {
+        if (state === 'found') { authWait = null; coverAside(item.body); dropEntry(item.id); dropCache(item.body.table); delivered(item, { ok: true, result: { status: 'saved', repeat: true, earlier_try: true, ids: hit.ids || [] } }); return; }
         if (state === 'unknown') { scheduleRetry(60000); return; }
         var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
         return oneAtATime(function () { return postOnce(body); })
