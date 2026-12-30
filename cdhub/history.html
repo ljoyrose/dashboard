@@ -484,7 +484,7 @@ async function loadBand(){
   BANDS=[]; BAND=null;
   try{
     var f=await findDriveFile('BLD-temperature_band.csv');
-    if(!f) throw new Error('BLD-temperature_band.csv not found');
+    if(!f) throw new Error('limits not found');
     parseCSV(await readDriveFile(f)).forEach(function(r){
       var lo=num(r.min_temp),hi=num(r.max_temp);
       if(lo!==null&&hi!==null)BANDS.push({min:lo,max:hi,age_from:num(r.age_from_days),age_to:num(r.age_to_days),area_id:r.area_id||'',
@@ -514,7 +514,7 @@ async function loadAreaData(){
     EVID=evidenceMap(await optionalCsv('BLD-links.csv'),await optionalCsv('BLD-files.csv')); evChgLoad(EVID);
     await loadDogs();   /* the youngest dog picks an age row (puppies under 4 weeks are judged by their own row) */
     var rf=await findDriveFile('BLD-area_reading.csv');
-    if(!rf) throw new Error('BLD-area_reading.csv not found');
+    if(!rf) throw new Error('readings not found');
     if(rf){
       var txt=await readDriveFile(rf);
       var rows=readingsYear(txt,YEAR); RD_YEAR=YEAR; txt=null;
@@ -552,7 +552,7 @@ async function loadAreaData(){
     Object.keys(AREA_DAYS).forEach(function(d){ Object.keys(AREA_DAYS[d]).forEach(function(aid){
       var s=SPAN[aid]||(SPAN[aid]={first:d,last:d}); if(d<s.first)s.first=d; if(d>s.last)s.last=d; }); });
     var af=await findDriveFile('BLD-area.csv');
-    if(!af) throw new Error('BLD-area.csv not found');
+    if(!af) throw new Error('rooms not found');
     if(af){
       var atxt=await readDriveFile(af);
       parseCSV(atxt).forEach(function(a){

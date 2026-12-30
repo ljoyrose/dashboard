@@ -118,11 +118,11 @@ test('two files with the exact name of a list: a failed load, not the first one'
 
 test('the lookup asks every drive, as the hub does, and finds the right file in the folder', async ({ page, guard }) => {
   world(guard);
-  const asked = [];
-  page.on('request', (r) => { if (/googleapis\.com\/drive\/v3\/files\?/.test(r.url())) asked.push(decodeURIComponent(r.url())); });
+  const lookups = [];
+  page.on('request', (r) => { if (/googleapis\.com\/drive\/v3\/files\?/.test(r.url())) lookups.push(decodeURIComponent(r.url())); });
   await go(page);
   await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
-  const reading = asked.filter((u) => u.indexOf("name='BLD-area_reading.csv'") >= 0);
+  const reading = lookups.filter((u) => u.indexOf("name='BLD-area_reading.csv'") >= 0);
   expect(reading.length).toBeGreaterThan(0);
   expect(reading.every((u) => /corpora=allDrives/.test(u) && /incompleteSearch/.test(u))).toBe(true);
 });
