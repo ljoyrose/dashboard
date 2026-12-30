@@ -49,6 +49,8 @@
   };
 
   function str(v) { return String(v == null ? '' : v).trim(); }
+  var doseOf = MedRows.doseOf || function (r) { return /^(not_done|not_given|void|note)$|needed$/.test(str(r && r.outcome).toLowerCase()) ? 'not' : 'given'; };
+  var doseWord = MedRows.doseWord || function () { return ''; };
 
   /* No internal codes on paper (the owner, 23 Nov 2026). A record id looks like clg-20261118-042020-vf20 or sub-7k2q9x: 2 to 5
      letters, a hyphen, then letters and digits with at least one digit. "from <id>" is dropped whole; a bare id too. */
@@ -117,7 +119,7 @@
       if (mine.some(function (c) { return str(c.corrects_id) === str(r.id); })) notes.push('Corrected by a later record.');
       return { id: str(r.id), subject_id: str(r.subject_id), given_at: str(r.happened_at) || str(r.taken_at), product: str(r.item),
         dose_volume: amt && u && amt.indexOf(u) < 0 ? amt + ' ' + u : amt, taken_by: str(r.taken_by), given_by: str(r.given_by) || str(r.taken_by), note: notes.join(' '),
-        time_given: str(r.time_given), to_date: str(r.to_date), end_reason: str(r.end_reason), _from: 'job', _off: MedRows.doseOf(r) === 'not', _part: MedRows.doseOf(r) === 'part', _word: MedRows.doseOf(r) === 'not' ? '' : MedRows.doseWord(r),
+        time_given: str(r.time_given), to_date: str(r.to_date), end_reason: str(r.end_reason), _from: 'job', _off: doseOf(r) === 'not', _part: doseOf(r) === 'part', _word: doseOf(r) === 'not' ? '' : doseWord(r),
         how_recorded: str(r.how_recorded) };
     });
   }
@@ -327,7 +329,7 @@
     });
     var jobs = fromChecks(logs, types, today), on = {}, old = [];
     jobs.forEach(function (j) { if (when(j).date) on['#' + str(j.id)] = 1; });
-    var isOld = MedRows.carriedBy(logs, function (c) { return !!on['#' + str(c.id)] || !!copied[str(c.id).toLowerCase()]; });
+    var isOld = MedRows.carriedBy ? MedRows.carriedBy(logs, function (c) { return !!on['#' + str(c.id)] || !!copied[str(c.id).toLowerCase()]; }) : function () { return ''; };
     jobs = jobs.filter(function (j) { return !copied[String(j.id).toLowerCase()]; }).filter(function (j) { j._replaced = isOld(j.id); if (!j._replaced && !j._off) return true; old.push(j); return false; });
     (dispense || []).concat(jobs).forEach(function (r) {
       if (skip(r)) return;   // replaced by an Amend or Remove, or a course dose not given (1 Dec 2026)

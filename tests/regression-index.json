@@ -3914,5 +3914,13 @@
  {
   "title": "animal card: full and part doses of the same day, with the rows in the other order @regression",
   "ref": 1
+ },
+ {
+  "title": "with an older copy of the medicine rows file in the browser the hub opens, and the card and the register list what was given @regression",
+  "ref": 1
+ },
+ {
+  "title": "with an older copy of the register file in the browser the register still opens @regression",
+  "ref": 1
  }
 ]
