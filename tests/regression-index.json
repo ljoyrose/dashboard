@@ -4010,5 +4010,9 @@
  {
   "title": "the hub opens when Google\\'s sign-in file is there before the page\\'s own script, signed out and signed in @regression",
   "ref": 1
+ },
+ {
+  "title": "every page opens by its address with Google's sign-in file there first, signed out and signed in: ${width} by ${height} @regression",
+  "ref": 1
  }
 ]
