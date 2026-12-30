@@ -1412,6 +1412,26 @@ test('kept-check: the row a kept job entry was saved as is named only when dog, 
   assert.equal(await K.check(plain, async () => ({ ok: true, rows: [row('l5')] }), '2026-11-19'), 'found');
 });
 
+test('kept-check: two appliances or two medicines of one minute: only the own record is named, none when it is not there or not certain @regression', async () => {
+  const K = require('../../cdhub/staff/lib/kept-check.js');
+  const at = '2026-11-19T09:00:20Z', base = { check_type_id: 'cty-1', subject_id: '', area_id: 'area-a', item_id: '', item: '', time_given: '', happened_at: at };
+  const entry = (over) => ({ at, body: { table: 'check_log', action: 'add', fields: Object.assign({ check_type_id: 'cty-1', area_id: 'area-a', happened_at: at }, over) } });
+  const row = (id, over) => Object.assign({}, base, { id }, over);
+  const tests = [row('a', { item_id: 'itm-a' }), row('b', { item_id: 'itm-b' }), row('c', { item_id: 'itm-c' })];
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), tests), ['b']);
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), [tests[0], tests[2]]), []);
+  const dog = { subject_id: 'sub-a', area_id: '' }, meds = [row('w', Object.assign({ item: 'Pretend  WORMER' }, dog)), row('f', Object.assign({ item: 'Pretend flea' }, dog))];
+  assert.deepEqual(K.rowIds(entry(Object.assign({ item: 'pretend wormer ' }, dog)), meds), ['w']);
+  assert.deepEqual(K.rowIds(entry(Object.assign({ item: 'pretend wormer' }, dog)), [meds[1]]), []);
+  assert.deepEqual(K.rowIds(entry(dog), meds), []);
+  assert.deepEqual(K.rowIds(entry(Object.assign({ item: 'pretend wormer' }, dog)), [meds[0], Object.assign({}, meds[0], { id: 'w2' })]), []);
+  const fixed = row('b2', { item_id: 'itm-b', corrects_id: 'b', outcome: 'ok' });
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), tests.concat(fixed)), ['b2']);
+  assert.deepEqual(K.rowIds(entry({ item_id: 'itm-b' }), tests.concat(Object.assign({}, fixed, { outcome: 'void' }))), []);
+  assert.equal(K.sameRecord(entry({ item_id: 'itm-b' }), tests[1]), true);
+  assert.equal(K.sameRecord(entry({ item_id: 'itm-b' }), tests[0]), false);
+});
+
 // the owner 29 Nov 2026: an import of missed readings sent one request per row (17-37 s each live)
 test('submitMany: one add_many request for a list; each item kept until its own answer; old script falls back one by one; no answer keeps all @regression', async () => {
   const local = memStore(); const posts = []; let mode = 'many'; let release; let gate = null;
