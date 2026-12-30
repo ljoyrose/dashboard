@@ -55,7 +55,7 @@ test('removed saves are kept aside on this phone, never sent from there, and Und
   expect(sent.filter((b) => /"action":"(add|add_session)"/.test(b) && (b.includes('"sub-1"') || b.includes('"ct-1"')))).toEqual([]);   // ...and nothing kept aside
   await bar.locator('[data-outbox-undo]').click();
   expect((await store(page, 'cdhub.outbox')).map((x) => x.id).sort()).toEqual(['rid-chk-1', 'rid-ftb-1']);
-  expect((await store(page, 'cdhub.outbox')).find((x) => x.id === 'rid-ftb-1')).toEqual(box[0]);   // back exactly as it was
+  expect((await store(page, 'cdhub.outbox')).find((x) => x.id === 'rid-ftb-1')).toEqual(Object.assign({}, box[0], { checkFirst: true }));
   expect(await store(page, 'cdhub.outbox.aside')).toEqual([]);
   await expect(bar.locator('[data-outbox-old="2"]')).toContainText('not confirmed');
 });

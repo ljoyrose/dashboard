@@ -1771,3 +1771,32 @@ test('outbox: a queued resend covers nothing; a saved one with a thermometer cov
   await s.submit('area_reading', fields);
   assert.equal(s.outbox.aside().length, 0);
 });
+
+test('outbox: Remove, typed again, then Undo: the kept entry is looked up in the records before it goes, so one stays; other words are listed as Not saved, never dropped @regression', async () => {
+  const at = new Date().toISOString(), on = at.slice(0, 10);
+  const of = { check_log: { check_type_id: 'j1', subject_id: 'sub-a', outcome: 'ok', happened_at: at }, dispense: { subject_id: 'sub-a', given_on: on, product: 'Pretend tablet', dose_volume: '1 tablet' }, area_reading: { area_id: 'area-1', min_c: '19', max_c: '21', period_start: on + 'T00:00:00+00:00' } };
+  const run = async (table, row, noRead) => {
+    const local = memStore(), posts = [];
+    local.setItem('bld.outbox', JSON.stringify([{ id: 'r-kept-0001', at, body: { v: 1, request_id: 'r-kept-0001', table, action: 'add', fields: of[table] } }]));
+    const f = async (url, init = {}) => {
+      if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, version: '1.0.0', saveEnabled: true, readEnabled: true, tables: [{ key: table, file: 'f', on: true, mode: 'direct' }], proposed: [] }) };
+      const b = JSON.parse(init.body);
+      if (b.action === 'read') return { json: async () => (noRead ? { ok: false, code: 'NOT_ALLOWED', message: 'Pretend' } : { ok: true, result: { table, fields: [], rows: row ? [row] : [], count: row ? 1 : 0, truncated: false } }) };
+      posts.push(b.request_id); return { json: async () => ({ ok: true, result: { status: 'saved', id: 'x' } }) };
+    };
+    const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+    s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setCode('ABC');
+    s.outbox.remove('r-kept-0001'); s.outbox.undoAside();
+    await s.outbox.flush();
+    return [posts.length, s.outbox.count(), s.outbox.refused().map((x) => x.message).join()];
+  };
+  for (const table of Object.keys(of)) {
+    const same = Object.assign({ id: 'x1', taken_at: at }, of[table]);
+    assert.deepEqual(await run(table, same), table === 'dispense' ? [0, 0, 'already on file'] : [0, 0, ''], table);
+    assert.deepEqual(await run(table, Object.assign({}, same, { outcome: 'concern', max_c: '25', dose_volume: '2 tablets' })), [0, 0, 'already on file'], table + ' changed');
+    assert.deepEqual(await run(table, null), [1, 0, ''], table + ' not in the records');
+    assert.deepEqual(await run(table, null, true), [0, 1, ''], table + ' cannot be read');
+  }
+  assert.deepEqual(await run('dispense', Object.assign({ request_id: 'r-kept-0001' }, of.dispense)), [0, 0, '']);
+  assert.deepEqual(await run('dispense', Object.assign({}, of.dispense, { product: 'Another' })), [1, 0, '']);
+});

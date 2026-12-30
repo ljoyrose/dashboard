@@ -366,7 +366,7 @@
       var all = jsonList(ASIDE_KEY), now = Date.now(), back = all.filter(function (x) { return !x.coveredAt && now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; });
       [[OUTBOX_KEY, 'box'], [REFUSED_KEY, 'refused']].forEach(function (p) {
         var have = {}, cur = jsonList(p[0]); cur.forEach(function (x) { have[x.id] = 1; });
-        var add = back.filter(function (x) { return x.asideFrom === p[1] && !have[x.id]; }).map(function (x) { var y = JSON.parse(JSON.stringify(x)); delete y.asideAt; delete y.asideFrom; return y; });
+        var add = back.filter(function (x) { return x.asideFrom === p[1] && !have[x.id]; }).map(function (x) { var y = JSON.parse(JSON.stringify(x)); delete y.asideAt; delete y.asideFrom; if (p[1] === 'box') y.checkFirst = true; return y; });
         if (add.length) put(local, p[0], JSON.stringify(cur.concat(add)));
       });
       put(local, ASIDE_KEY, JSON.stringify(all.filter(function (x) { return back.indexOf(x) < 0; })));
@@ -454,6 +454,7 @@
       var K = keptLib(), checkFirst = !!(K && K.needsCheck(item, Date.now()));
       var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }) : Promise.resolve('missing')).then(function (state) {
         if (state === 'found') { authWait = null; coverAside(item.body); dropEntry(item.id); dropCache(item.body.table); return; }
+        if (state === 'alike') { if (refuseEntry(item.id, { code: 'DUPLICATE', message: 'already on file' })) dropEntry(item.id); return; }
         if (state === 'unknown') { scheduleRetry(60000); return; }
         var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
         return oneAtATime(function () { return postOnce(body); })

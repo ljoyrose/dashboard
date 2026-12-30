@@ -26,7 +26,8 @@
   /** A kept temperature reading or daily check, first pressed 6 hours or more ago, or one the script answered UNEXPECTED. */
   function needsCheck(item, now) {
     var b = (item && item.body) || {};
-    if (b.table !== 'area_reading' && b.table !== 'check_log') return false;
+    if (b.table === 'dispense') { if ((b.action && b.action !== 'add') || (b.fields || {}).corrects_id || ((b.fields || {}).course_id && b.fields.planned_at)) return false; }
+    else if (b.table !== 'area_reading' && b.table !== 'check_log') return false;
     if (b.action && b.action !== 'add' && b.action !== 'add_site' && b.action !== 'add_session') return false;
     if (item.checkFirst) return true;   // the script answered "may or may not have saved" (UNEXPECTED, 1 Dec 2026)
     var at = Date.parse(item.at);
@@ -58,9 +59,34 @@
     }
     return false;
   }
+  function sameAs(item, rows) {
+    var b = item.body || {}, f = b.fields || {};
+    var eq = function (r, k, n) { return r[k] === undefined || f[k] === undefined || (n && str(r[k]) !== '' && str(f[k]) !== '' ? Number(r[k]) === Number(f[k]) : str(r[k]) === str(f[k])); };
+    return rows.some(function (r) {
+      if (!found(item, [r])) return false;
+      return b.table === 'area_reading' ? eq(r, 'min_c', 1) && eq(r, 'max_c', 1) && eq(r, 'room_empty') : eq(r, 'outcome') && eq(r, 'note');
+    });
+  }
+  function words(v) { return str(v).replace(/\s+/g, ' ').toLowerCase(); }
+  function doseIn(item, rows) {
+    var f = (item.body || {}).fields || {}, like = false, mine = false;
+    (rows || []).forEach(function (r) {
+      if (str(r.request_id) && str(r.request_id) === str(item.id)) mine = true;
+      if (str(r.subject_id) !== str(f.subject_id) || day(r.given_on) !== day(f.given_on) || words(r.product) !== words(f.product)) return;
+      if (str(r.planned_at) && str(f.planned_at) && str(r.planned_at) !== str(f.planned_at)) return;
+      like = true;
+    });
+    return mine ? 'found' : like ? 'alike' : '';
+  }
   /** Read the records a day at a time, from the day before the first press to today; stop at the first match. */
   function check(item, read, today) {
     var b = item.body || {}, f = b.fields || {};
+    if (b.table === 'dispense') {
+      var on = day(f.given_on);
+      return !on ? Promise.resolve('unknown') : Promise.resolve(read(b.table, { from: on, to: on })).then(function (r) {
+        return !r || !r.ok ? 'unknown' : doseIn(item, r.rows || []) || (r.truncated ? 'unknown' : 'missing');
+      }, function () { return 'unknown'; });
+    }
     var end = today || day(new Date().toISOString()), from = shift(day(item.at) || end, -1);
     if (shift(from, MAX_DAYS) < end) from = shift(end, -MAX_DAYS);
     function one(d) {
@@ -69,7 +95,7 @@
       if (b.table === 'area_reading' && f.area_id) q.area_id = f.area_id;
       return Promise.resolve(read(b.table, q)).then(function (r) {
         if (!r || !r.ok) return 'unknown';
-        if (found(item, r.rows || [])) return 'found';
+        if (found(item, r.rows || [])) return sameAs(item, r.rows) ? 'found' : 'alike';
         if (r.truncated) return 'unknown';   // more rows that day than one read returns: cannot be sure
         return one(shift(d, 1));
       }, function () { return 'unknown'; });

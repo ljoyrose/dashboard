@@ -1,0 +1,64 @@
+const { test, expect } = require('../support/test');
+
+const H = 3600000, SINK = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
+const today = () => new Date().toISOString().slice(0, 10);
+const KIND = {
+  dose: [() => ({ table: 'dispense', fields: { subject_id: 'sub-a', given_on: today(), product: 'Pretend tablet', dose_volume: '1 tablet' } }), { dose_volume: '2 tablets', product: 'pretend  Tablet' }],
+  job: [(t) => ({ table: 'check_log', fields: { check_type_id: 'j1', subject_id: 'sub-a', outcome: 'ok', happened_at: new Date(t).toISOString() } }), { outcome: 'concern' }],
+  reading: [(t) => ({ table: 'area_reading', fields: { area_id: 'area-1', min_c: '19', max_c: '21', period_start: new Date(t).toISOString().slice(0, 13) + ':00:00+00:00' } }), { max_c: '23' }]
+};
+async function world(page, body, age, o = {}) {
+  const w = { sent: [], rows: [] };
+  await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
+    const q = route.request(), J = (x) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) });
+    if (q.method() !== 'POST') return J({ ok: true, saveEnabled: true, readEnabled: true, tables: [] });
+    const d = JSON.parse(q.postData() || '{}');
+    if (d.action === 'read') return J(o.noRead && d.table === body.table ? { ok: false, code: 'NOT_ALLOWED', message: 'Pretend' } : { ok: true, result: { table: d.table, rows: w.rows.filter((r) => r.t === d.table).map((r) => r.r), truncated: false } });
+    const one = (x) => { w.sent.push(x.request_id); w.rows.push({ t: x.table, r: Object.assign({ id: 'r' + w.rows.length, taken_at: new Date().toISOString() }, x.fields) }); return { ok: true, result: { status: 'saved', id: 'r' + w.rows.length } }; };
+    return J(d.action === 'add_many' ? { ok: true, result: { items: d.items.map((x) => Object.assign({ request_id: x.request_id }, one(x))) } } : one(d));
+  });
+  await page.addInitScript(([it, url]) => {
+    localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'test-code-1');
+    if (!sessionStorage.getItem('s')) { localStorage.setItem('cdhub.outbox', JSON.stringify([it])); sessionStorage.setItem('s', '1'); }
+  }, [{ id: 'rid-kept-0001', at: new Date(Date.now() - age * H).toISOString(), body: Object.assign({ v: 1, action: 'add', request_id: 'rid-kept-0001' }, body) }, SINK]);
+  await page.goto('cdhub/');
+  await page.locator('#signinbtn').click();
+  await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
+  w.bar = page.locator('#hub-outbox');
+  w.type = (change) => page.evaluate((x) => sinkSend(x), Object.assign({ action: 'add', request_id: 'rid-typed-0002' }, body, { fields: Object.assign({}, body.fields, change) }));
+  w.kept = (k) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '[]').map((x) => x.id), k);
+  w.remove = async () => { await w.bar.locator('[data-outbox-remove-old]').click(); await w.bar.locator('[data-outbox-ask]').getByRole('button', { name: 'Remove' }).click(); };
+  w.undo = () => page.evaluate(() => { T['BLD-area_reading.csv'] = []; hubUndoAside(); });
+  w.send = async () => { await w.bar.locator('[data-outbox-send-old]').click(); await expect(w.bar.locator('[data-outbox-send-old]:disabled')).toHaveCount(0); await page.waitForFunction(() => !hubFlushing); };
+  return w;
+}
+
+Object.keys(KIND).forEach((kind) => ['the same', 'changed'].forEach((value) => [5.5, 7].forEach((age) => test(`a ${kind} removed after ${age} hours, typed again ${value}, then Undo and Send: the records keep one @regression`, async ({ page }) => {
+  const w = await world(page, KIND[kind][0](Date.now() - age * H), age);
+  await w.remove();
+  expect((await w.type(value === 'changed' ? KIND[kind][1] : {})).ok).toBe(true);
+  await w.undo();
+  expect(await w.kept('cdhub.outbox')).toEqual(['rid-kept-0001']);
+  await w.send();
+  expect(w.sent).toEqual(['rid-typed-0002']);
+  expect(await w.kept('cdhub.outbox')).toEqual([]);
+  expect(await w.kept('cdhub.outbox.refused')).toEqual(kind === 'dose' || value === 'changed' ? ['rid-kept-0001'] : []);
+  if (kind === 'dose' || value === 'changed') await expect(w.bar.locator('[data-outbox-refused]')).toContainText('already on file');
+}))));
+
+test('a dose never typed again is sent once after Undo; another medicine the same day does not stop it @regression', async ({ page }) => {
+  const w = await world(page, KIND.dose[0](), 5.5);
+  await w.remove();
+  await w.type({ product: 'Another pretend tablet' });
+  await w.undo(); await w.send();
+  expect(w.sent).toEqual(['rid-typed-0002', 'rid-kept-0001']);
+  expect(await w.kept('cdhub.outbox')).toEqual([]);
+});
+
+test('a dose whose records cannot be read is kept and not sent @regression', async ({ page }) => {
+  const w = await world(page, KIND.dose[0](), 5.5, { noRead: true });
+  await w.remove(); await w.undo(); await w.send();
+  expect(w.sent).toEqual([]);
+  expect(await w.kept('cdhub.outbox')).toEqual(['rid-kept-0001']);
+  await expect(w.bar).toContainText('Not sent: the records could not be looked up just now.');
+});

@@ -6834,7 +6834,7 @@ var HUB_OLD_EVERY=10*60000, hubOldAt=0;
    confirmed", Send pressed and nothing visible happened; it had never reached the records). Each press now ends in words:
    could not sign in, no signal, or the records could not be looked up, so it was not sent. Empty = nothing to say. */
 var hubOldMsg='', hubFlushOld=false;
-function hubOldCheckable(b){ b=b||{}; return (b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }
+function hubOldCheckable(b){ b=b||{}; if(b.table==='dispense') return !!(window.BLDKeptCheck&&BLDKeptCheck.needsCheck({body:b,checkFirst:true})); return (b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }
 function hubOldToCheck(now){ return hubList(HUB_BOX).filter(function(x){ var b=x.body||{};
  return now-Date.parse(x.at)>=HUB_BOX_AUTO&&!hubInFlight[x.id]&&(b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }); }
 async function hubCheckOld(g){
@@ -6843,6 +6843,7 @@ async function hubCheckOld(g){
  for(var i=0;i<old.length;i++){ if(hubStop) return; var it=old[i]; hubInFlight[it.id]=1; var st;
   try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
   delete hubInFlight[it.id];
+  if(st==='alike') hubRefuse(it.id,{ok:false,code:'DUPLICATE',message:'already on file'});
   if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); } } }
 function hubFlush(o){
  /* SEND NOW WHILE A SEND RUNS (the owner 4 Dec 2026, 06:06: the button said "Sending…" while the bar still said "held on
@@ -6881,10 +6882,11 @@ function hubFlush(o){
    /* CHECK BEFORE RESEND (the owner 29 Nov 2026): first pressed 6 hours or more ago, the script may have forgotten its
       request id, so a resend could save it twice. Look in the records first (kept-check.js): found = saved, nothing sent;
       could not check = kept, not sent this time. */
-   if(window.BLDKeptCheck&&BLDKeptCheck.needsCheck(it,Date.now())){
+   if(window.BLDKeptCheck&&(BLDKeptCheck.needsCheck(it,Date.now())||Date.now()-Date.parse(it.at)>=HUB_BOX_AUTO&&BLDKeptCheck.needsCheck(Object.assign({},it,{checkFirst:true})))){
     hubInFlight[it.id]=1; var st;
     try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
     delete hubInFlight[it.id];
+    if(st==='alike'){ var was=it.body.table==='area_reading'?tempDupAnswer(it.body.fields||{},{}):{}; hubRefuse(it.id,{ok:false,code:'DUPLICATE',message:/^already /.test(was.message||'')?was.message:'already on file'}); continue; }
     if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); continue; }
     if(st!=='missing'){ if(o&&o.old) hubOldMsg='Not sent: the records could not be looked up just now. Press Send again.'; hubRetry(60000); continue; }
    }
@@ -6959,7 +6961,7 @@ function hubAsideClose(){ var last=''; hubAsideList().concat(hubAsideShown(1).ma
 function hubUndoAside(){ var a=hubAsideShown();
  hubAsideShown(1).forEach(function(j){ delete j.aside; delete j.why; pqPut(j); pqRedraw(j); });   /* its Round slot shows it waiting again */
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
-  var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
+  var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; if(p[1]==='box') y.checkFirst=true; return y; });
   if(back.length) hubPut(p[0],now.concat(back)); });
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); pqRun(); }   /* after the refusals are back */
 function hubAskRow(list,what){ return '<div class="hob-row" data-outbox-ask><span>Remove '+list.length+' '+what+': '+esc(hubKinds(list))+'? They are not in the records.</span>'
