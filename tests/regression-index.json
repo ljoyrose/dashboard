@@ -3838,5 +3838,9 @@
  {
   "title": "on a quiet week the nightly run skips the browser and the weekly date run does not @regression",
   "ref": 1
+ },
+ {
+  "title": "room and litter cards keep every line, the limits and a phone-size code on 2 and 4 per A4 @regression",
+  "ref": 1
  }
 ]
