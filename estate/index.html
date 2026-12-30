@@ -550,6 +550,8 @@
     return '<p class="hint" data-mail-tab="' + esc(name) + '" data-state="' + t.state + '">' + esc(name) + ' tab: ' + esc(w) + '.</p>';
   }
   function mailCards(list) { return M && M.domainCards ? M.domainCards(list, mailTabs['Mail map'].rows, mailTabs['Mail switch'].rows, today()) : []; }
+  var READ = { dkim: /^(found|not found|missing)\b/i, dmarc: /^(none|quarantine|reject|weak|missing|two records)$/i, spf: /^(pass|broken|missing|fail|two records)$/i,
+    mx: /^none$|\.[a-z]{2,}$|^(google workspace|microsoft 365|zoho|fastmail|protonmail|mimecast|ionos|siteground|webwave|improvmx|forwardemail|namecheap private email|namecheap email forwarding|cloudflare email routing)$/i };
   function targetKnown(domain) {
     var map = mailTabs['Mail map'].rows, hops = map && domain ? M.domainHops(domain.replace(/^www\./, ''), map) : [];
     return hops.length > 0 && hops.every(function (h) { return !h.unknown; });
@@ -560,7 +562,10 @@
     cards.forEach(function (c) {
       if (!OW) c.fix = '';
       if (monitorOnly(c.domain)) { c.fix = ''; c.monitorOnly = true; }
-      c.checks.forEach(function (k) { if (/\bnot (checked|yet read)$/i.test(k.value)) { k.level = 'unread'; k.value = k.value.replace(/^present · /, ''); } });
+      c.checks.forEach(function (k) {
+        var said = k.value.replace(/^present · /, '');
+        if (READ[k.id] && k.level === 'ok' && !READ[k.id].test(said)) { k.level = 'unread'; k.value = said; }
+      });
       c.unread = c.checks.some(function (k) { return k.level === 'unread' && ['dkim', 'dmarc', 'spf', 'mx'].indexOf(k.id) !== -1; });
       c.lost = targetKnown(c.domain) ? '' : c.notes.filter(function (n) { return /^target unknown/.test(n); })[0] || '';
       if (c.lost) c.unread = true;

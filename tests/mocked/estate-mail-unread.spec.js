@@ -158,3 +158,26 @@ test('forwarding with no known target and a real fault: the fault wins and the n
   await expect(card(page, 'both').locator('[data-forward-note]')).toHaveText(NOTE);
   await expect(page.locator('[data-mail-faulty]')).toHaveAttribute('data-mail-faulty', '1');
 });
+
+const ODD = ['yes', 'no', 'error', 'timeout', 'unknown', 'not read', '?', '-', 'n/a', 'ok', 'Not Checked'];
+for (const id of ['dkim', 'dmarc', 'spf', 'mx']) {
+  test(`${id}: a word the scan does not use for an answer is never green and never All clear`, async ({ page }) => {
+    await open(page, ODD.map((w, i) => mail('odd' + i, { [id]: w })));
+    for (let i = 0; i < ODD.length; i++) {
+      await notChecked(page, 'odd' + i);
+      const c = card(page, 'odd' + i).locator(`[data-check="${id}"]`);
+      await expect(c).toHaveAttribute('data-level', 'unread');
+      await expect(c).toHaveText(id.toUpperCase() + ODD[i]);
+    }
+  });
+}
+
+test('every answer the scan can write still counts as read', async ({ page }) => {
+  const names = [...fs.readFileSync(path.join(__dirname, '..', '..', 'estate', 'mail.js'), 'utf8').matchAll(/\{ re: [^\n]*name: '([^']+)'(, forwarding: true)?/g)].filter((m) => !m[2]).map((m) => m[1]);
+  expect(names.length).toBeGreaterThan(6);
+  const rows = names.concat(['example.org', 'none (sends no mail)']).map((mx, i) => mail('mx' + i, { mx }))
+    .concat(['none', 'quarantine', 'reject'].map((dmarc, i) => mail('dmarc' + i, { dmarc })), ['found', 'found (s1, k1)'].map((dkim, i) => mail('dkim' + i, { dkim })), [mail('nokey', { mx: 'Microsoft 365', dkim: 'not found' })]);
+  await open(page, rows);
+  for (const r of rows) await expect(pill(page, r.url_or_domain.split('.')[0])).toHaveText('All clear');
+});
+
