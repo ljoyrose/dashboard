@@ -4034,5 +4034,13 @@
  {
   "title": "after midnight the amend form of a dose or a weight dated yesterday still says yesterday @regression",
   "ref": 1
+ },
+ {
+  "title": "after midnight an untouched Start a course moves its plan with its start, and an untouched prescription moves Valid until @regression",
+  "ref": 1
+ },
+ {
+  "title": "after midnight Amend course for a course that started yesterday still says yesterday @regression",
+  "ref": 1
  }
 ]

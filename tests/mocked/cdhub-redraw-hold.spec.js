@@ -414,3 +414,34 @@ test('after midnight the amend form of a dose or a weight dated yesterday still 
   await expect(dayBox(page, '[data-weigh-form]')).toHaveValue('2026-12-01');
   await expect(form(page).locator('[name=on]')).toHaveValue('2026-12-02');
 });
+
+test('after midnight an untouched Start a course moves its plan with its start, and an untouched prescription moves Valid until @regression', async ({ page, guard }) => {
+  await open(page, guard, '2026-12-01T23:50:00Z');
+  await meds(page).locator(':scope > summary').click();
+  await opened(page, 'course');
+  const plan = meds(page).locator('form.med-cform [data-k="med-plan-words"]');
+  await expect(meds(page).locator('form.med-cform')).toBeVisible();
+  const before = await plan.textContent();
+  await opened(page, 'rx');
+  const rx = meds(page).locator('form.med-rxform');
+  await expect(rx.locator('[name=until]')).toHaveValue('2027-06-01');
+  await pastMidnight(page);
+  await expect(meds(page).locator('form.med-cform [name=start]')).toHaveValue('2026-12-02');
+  await expect(rx.locator('[name=issued]')).toHaveValue('2026-12-02');
+  await expect(rx.locator('[name=until]')).toHaveValue('2027-06-02');
+  const after = await plan.textContent();
+  expect(after).not.toBe(before);
+  await meds(page).locator('form.med-cform [name=start]').evaluate((x) => x.dispatchEvent(new Event('change', { bubbles: true })));
+  await expect(plan).toHaveText(after);
+});
+
+test('after midnight Amend course for a course that started yesterday still says yesterday @regression', async ({ page, guard }) => {
+  put(guard.world, 'BLD-med_course.csv', csv(COURSE, ['mcr-1,t,sub-x1,Pretend tablet,1 tablet,Oral,08:00|18:00,2026-12-01,7,,,,,,,Staff A,2026-12-01T07:00:00Z']));
+  await open(page, guard, '2026-12-01T23:50:00Z');
+  await meds(page).locator(':scope > summary').click();
+  await opened(page, 'camend');
+  await expect(meds(page).locator('form.med-cform [name=start]')).toHaveValue('2026-12-01');
+  await pastMidnight(page);
+  await expect(meds(page).locator('form.med-cform [name=start]')).toHaveValue('2026-12-01');
+  await expect(form(page).locator('[name=on]')).toHaveValue('2026-12-02');
+});
