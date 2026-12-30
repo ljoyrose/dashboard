@@ -27,7 +27,7 @@ const ready = (page, n) => expect(page.locator('.msg')).toHaveText(n + ' cards r
 test('dog cards: all ticked to start; untick one dog prints only the other; Unselect all prints nothing; Select all brings both back, no code saved twice', async ({ page }) => {
   const tables = {
     area: [{ id: 'ar-a', code: 'Room A' }], requirement: [], area_capacity: [], litter: [], breeding_rule: [], microchip: [], weight: [], check_type: [],
-    subject: [{ id: 'd1', name: 'Pretend Bramble', sex: 'Female' }, { id: 'd2', name: 'Pretend Pip', sex: 'Male' }],
+    subject: [{ id: 'd1', name: 'Pretend Bramble', sex: 'Female' }, { id: 'd2', name: 'Pretend Sorrel', sex: 'Male' }],
     occupancy: [{ subject_id: 'd1', area_id: 'ar-a', moved_in: '2026-01-01' }, { subject_id: 'd2', area_id: 'ar-a', moved_in: '2026-01-01' }],
     qr_tag: [{ tag: 'AAAA2222', kind: 'subject', ref_id: 'd1', active: 'true' }]
   };

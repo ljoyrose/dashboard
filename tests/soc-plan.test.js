@@ -208,11 +208,11 @@ test('a puppy activity needs its own litter, and the litter export includes site
   assert.match(mismatch.error, /not in this birth group/);
   const adult = S.activityFields({
     types: TYPES, kind: 'puppy', activity: 'Crate', date: TODAY, today: TODAY,
-    litter_id: 'lit-1', subject_id: 'dog-m', dogs: [{ id: 'dog-m', name: 'Marble', litter_id: '' }]
+    litter_id: 'lit-1', subject_id: 'dog-m', dogs: [{ id: 'dog-m', name: 'Fern', litter_id: '' }]
   });
   assert.match(adult.error, /not in this birth group/);
   const otherDog = { id: 'e9', check_type_id: 'cty-ex', subject_id: 'dog-m', outcome: 'ok', happened_at: '2026-04-14T09:00:00.000Z', how_recorded: 'tapped' };
-  assert.doesNotMatch(S.exportCsv(ctx({ logs: [otherDog], dogs: DOGS.concat([{ id: 'dog-m', name: 'Marble', litter_id: '' }]) }), { litter_id: 'lit-1' }), /exercise_all/);
+  assert.doesNotMatch(S.exportCsv(ctx({ logs: [otherDog], dogs: DOGS.concat([{ id: 'dog-m', name: 'Fern', litter_id: '' }]) }), { litter_id: 'lit-1' }), /exercise_all/);
   const text = S.exportCsv(ctx({ logs: [{ id: 'e1', check_type_id: 'cty-ex', outcome: 'ok', happened_at: '2026-04-14T09:00:00.000Z', note: '', how_recorded: 'site_tap' }] }), { litter_id: 'lit-1' });
   assert.match(text, /exercise_all/);
   const early = { id: 'e0', check_type_id: 'cty-ex', outcome: 'ok', happened_at: '2026-02-01T09:00:00.000Z', how_recorded: 'site_tap' };
@@ -278,11 +278,11 @@ test('a puppy photo stays socialisation, and an adult photo can use an enrichmen
   assert.equal(pup.fields.check_type_id, 'cty-soc');
   assert.equal(pup.fields.litter_id, 'lit-1');
   assert.equal(pup.fields.how_recorded, 'import');
-  const adult = S.judgeDraft({ date: '2026-04-01', subject_id: 'dog-m', note: 'Puzzle feeder', goals: ['EG1'] }, ctx({ dogs: DOGS.concat([{ id: 'dog-m', name: 'Marble', litter_id: '' }]) }));
+  const adult = S.judgeDraft({ date: '2026-04-01', subject_id: 'dog-m', note: 'Puzzle feeder', goals: ['EG1'] }, ctx({ dogs: DOGS.concat([{ id: 'dog-m', name: 'Fern', litter_id: '' }]) }));
   assert.equal(adult.state, 'ready');
   assert.equal(adult.fields.check_type_id, 'cty-enr');
   assert.equal(adult.fields.litter_id, undefined);
-  const bornHere = S.judgeDraft({ date: '2026-04-01', subject_id: 'dog-m', note: 'Puzzle feeder', goals: ['EG1'] }, ctx({ dogs: [{ id: 'dog-m', name: 'Marble', litter_id: 'lit-1', puppy: false }] }));
+  const bornHere = S.judgeDraft({ date: '2026-04-01', subject_id: 'dog-m', note: 'Puzzle feeder', goals: ['EG1'] }, ctx({ dogs: [{ id: 'dog-m', name: 'Fern', litter_id: 'lit-1', puppy: false }] }));
   assert.equal(bornHere.state, 'ready');
   assert.equal(bornHere.fields.check_type_id, 'cty-enr');
   assert.equal(bornHere.fields.litter_id, undefined);
@@ -294,20 +294,20 @@ test('a puppy photo stays socialisation, and an adult photo can use an enrichmen
   const rerun = S.previewImport(sheet, ctx({ logs: [savedEg] }));
   assert.equal(rerun.ready.length, 0);
   assert.equal(rerun.skip.length, 1);
-  const adultSheet = 'date,puppy,activity,goal,note\r\n2026-04-01,Marble,Puzzle feeder,EG1,Puzzle feeder\r\n';
-  const named = S.previewImport(adultSheet, ctx({ dogs: [{ id: 'dog-m', name: 'Marble', litter_id: 'lit-1', puppy: false }] }));
+  const adultSheet = 'date,puppy,activity,goal,note\r\n2026-04-01,Fern,Puzzle feeder,EG1,Puzzle feeder\r\n';
+  const named = S.previewImport(adultSheet, ctx({ dogs: [{ id: 'dog-m', name: 'Fern', litter_id: 'lit-1', puppy: false }] }));
   assert.equal(named.bad.length, 0);
   assert.equal(named.ready[0].fields.check_type_id, 'cty-enr');
   assert.equal(named.ready[0].fields.subject_id, 'dog-m');
   assert.equal(named.ready[0].fields.litter_id, undefined);
-  const folder = S.judgeDraft({ date: '2026-04-01', subject_id: 'dog-m', litter_id: 'lit-1', note: 'Puzzle feeder', goals: ['EG1'] }, ctx({ dogs: [{ id: 'dog-m', name: 'Marble', litter_id: 'lit-1', puppy: false }] }));
+  const folder = S.judgeDraft({ date: '2026-04-01', subject_id: 'dog-m', litter_id: 'lit-1', note: 'Puzzle feeder', goals: ['EG1'] }, ctx({ dogs: [{ id: 'dog-m', name: 'Fern', litter_id: 'lit-1', puppy: false }] }));
   assert.equal(folder.state, 'ready');
   assert.equal(folder.fields.check_type_id, 'cty-enr');
   assert.equal(folder.fields.litter_id, undefined);
   const againPhoto = S.judgeDraft({
     date: '2026-04-01', subject_id: 'dog-m', note: 'Puzzle feeder', goals: ['EG1'], name: 'IMG_0001.jpg', local: true
   }, ctx({
-    dogs: [{ id: 'dog-m', name: 'Marble', litter_id: 'lit-1', puppy: false }],
+    dogs: [{ id: 'dog-m', name: 'Fern', litter_id: 'lit-1', puppy: false }],
     logs: [Object.assign({ id: 'en-1' }, bornHere.fields)],
     files: [{ id: 'old', name: 'IMG_0001.jpg' }, { id: 'mine', name: 'IMG_0001.jpg' }],
     links: [{ from_id: 'other', to_id: 'old', role: 'evidence' }, { from_id: 'en-1', to_id: 'mine', role: 'evidence' }]
@@ -329,14 +329,14 @@ test('a puppy photo stays socialisation, and an adult photo can use an enrichmen
 });
 
 test('Drive folders suggest one dog, and a photo with no description is not ready', () => {
-  const dogs = DOGS.concat([{ id: 'dog-m', name: 'Marble', litter_id: '' }]);
-  assert.equal(S.suggestFromFolder('Marble_Social', dogs).id, 'dog-m');
-  assert.equal(S.suggestFromFolder('Marble_Social', [{ id: 'dog-m', name: 'Marble', litter_id: 'lit-1', puppy: false }]).litter_id, '');
+  const dogs = DOGS.concat([{ id: 'dog-m', name: 'Fern', litter_id: '' }]);
+  assert.equal(S.suggestFromFolder('Fern_Social', dogs).id, 'dog-m');
+  assert.equal(S.suggestFromFolder('Fern_Social', [{ id: 'dog-m', name: 'Fern', litter_id: 'lit-1', puppy: false }]).litter_id, '');
   assert.equal(S.suggestFromFolder('Puppies_Social', dogs).id, '');
   assert.equal(S.suggestFromFolder('Twins_Social', [{ id: 'a', name: 'Twins' }, { id: 'b', name: 'Twins' }]).id, '');
   const drafts = S.draftsFromDrive([
     { id: 'p1', name: 'no-date.jpg', mime: 'image/jpeg', folder: 'Puppies_Social' },
-    { id: 'p2', name: 'IMG_20260316.jpg', mime: 'image/jpeg', folder: 'Marble_Social', capture: '' }
+    { id: 'p2', name: 'IMG_20260316.jpg', mime: 'image/jpeg', folder: 'Fern_Social', capture: '' }
   ], ctx({ dogs: dogs }));
   assert.equal(drafts[0].date, '');
   assert.equal(drafts[0].subject_id, '');
