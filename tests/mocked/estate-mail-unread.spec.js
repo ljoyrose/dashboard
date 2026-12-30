@@ -76,12 +76,12 @@ test('forwarding with no known target, and a domain that sends no mail, can both
   await expect(page.locator('[data-mail-faulty]')).toHaveAttribute('data-mail-faulty', '1');
 });
 
-test('watched-only domains: Not checked when unread, All clear when read, a fault still counts', async ({ page }) => {
+test('watched-only domains: Not checked when unread, All clear when read, Monitor only with a fault', async ({ page }) => {
   const w = { owner_role: 'monitor only', company: 'Other Co' };
   await open(page, [mail('wpart', { ...w, dkim: '' }), mail('wfull', w), mail('wfault', { ...w, spf: 'missing', dkim: '' })]);
   await notChecked(page, 'wpart');
   await expect(pill(page, 'wfull')).toHaveText('All clear');
-  await expect(pill(page, 'wfault')).toHaveText('1 to fix');
+  await expect(pill(page, 'wfault')).toHaveText('Monitor only');
 });
 
 test('a single domain page says the same, and a card not read is not counted as faulty', async ({ page }) => {
