@@ -1772,31 +1772,85 @@ test('outbox: a queued resend covers nothing; a saved one with a thermometer cov
   assert.equal(s.outbox.aside().length, 0);
 });
 
-test('outbox: Remove, typed again, then Undo: the kept entry is looked up in the records before it goes, so one stays; other words are listed as Not saved, never dropped @regression', async () => {
-  const at = new Date().toISOString(), on = at.slice(0, 10);
-  const of = { check_log: { check_type_id: 'j1', subject_id: 'sub-a', outcome: 'ok', happened_at: at }, dispense: { subject_id: 'sub-a', given_on: on, product: 'Pretend tablet', dose_volume: '1 tablet' }, area_reading: { area_id: 'area-1', min_c: '19', max_c: '21', period_start: on + 'T00:00:00+00:00' } };
-  const run = async (table, row, noRead) => {
-    const local = memStore(), posts = [];
-    local.setItem('bld.outbox', JSON.stringify([{ id: 'r-kept-0001', at, body: { v: 1, request_id: 'r-kept-0001', table, action: 'add', fields: of[table] } }]));
-    const f = async (url, init = {}) => {
-      if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, version: '1.0.0', saveEnabled: true, readEnabled: true, tables: [{ key: table, file: 'f', on: true, mode: 'direct' }], proposed: [] }) };
-      const b = JSON.parse(init.body);
-      if (b.action === 'read') return { json: async () => (noRead ? { ok: false, code: 'NOT_ALLOWED', message: 'Pretend' } : { ok: true, result: { table, fields: [], rows: row ? [row] : [], count: row ? 1 : 0, truncated: false } }) };
-      posts.push(b.request_id); return { json: async () => ({ ok: true, result: { status: 'saved', id: 'x' } }) };
-    };
-    const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
-    s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setCode('ABC');
-    s.outbox.remove('r-kept-0001'); s.outbox.undoAside();
-    await s.outbox.flush();
-    return [posts.length, s.outbox.count(), s.outbox.refused().map((x) => x.message).join()];
+test('kept-check: only the same entry is found; the same job, medicine or slot with another time or words is alike; rows no longer in force do not count @regression', async () => {
+  const K = require('../../cdhub/staff/lib/kept-check.js'), at = '2026-12-01T07:00:00Z', today = '2026-12-01';
+  const go = (table, fields, rows, more = {}) => K.check(Object.assign({ id: 'r-kept-0001', at, body: { table, action: more.action || 'add', fields } }, more.item), async (t, q) => ({ ok: true, truncated: !!more.cut, rows: rows.filter((r) => { const d = String(r.given_on || r.taken_at || '').slice(0, 10); return d >= q.from && d <= q.to; }) }), today);
+  const feed = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok', happened_at: '2026-12-01T07:00:00Z' };
+  const row = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z' }, feed, o);
+  const job = (...rows) => go('check_log', feed, rows);
+  assert.equal(await job(row({})), 'found');
+  assert.equal(await job(row({ happened_at: '2026-12-01T08:00:30+01:00' })), 'found', 'the same minute');
+  assert.equal(await job(row({ happened_at: '2026-12-01T17:00:00Z' })), 'alike', 'the evening one');
+  assert.equal(await job(row({ happened_at: '' })), 'alike', 'no time to compare');
+  assert.equal(await job(row({ outcome: 'concern' })), 'alike');
+  assert.equal(await job(row({ subject_id: 'sub-b' })), 'missing');
+  assert.equal(await job(row({}), row({ id: 'c2', corrects_id: 'c1', outcome: 'void', taken_at: '2026-12-01T18:00:00Z' })), 'missing', 'void');
+  assert.equal(await job(row({ request_id: 'r-kept-0001', outcome: 'void', happened_at: '2026-12-01T17:00:00Z' })), 'found', 'its own id, also on a row removed since');
+  const am = Object.assign({}, feed, { time_given: 'part:am' });
+  assert.equal(await go('check_log', am, [row({ happened_at: '2026-12-01T17:00:00Z', time_given: 'part:pm' })]), 'missing', 'another part of the day is another record');
+  assert.equal(await go('check_log', am, [row({ happened_at: '2026-12-01T17:00:00Z', time_given: 'part:am' })]), 'alike');
+  const now = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok' };
+  assert.equal(await go('check_log', now, [row({ happened_at: '', taken_at: '2026-12-01T07:01:00Z' })]), 'found', 'pressed now: saved within minutes of the press');
+  assert.equal(await go('check_log', now, [row({ happened_at: '', taken_at: '2026-12-01T17:00:00Z' })]), 'alike');
+  const site = { check_type_id: 'feed', outcome: 'ok', dog_ids: 'sub-a|sub-b', happened_at: feed.happened_at };
+  assert.equal(await go('check_log', site, [row({}), row({ id: 'c2', subject_id: 'sub-b' })], { action: 'add_site' }), 'found');
+  assert.equal(await go('check_log', site, [row({})], { action: 'add_site' }), 'alike', 'one of the two only');
+  assert.equal(await go('check_log', site, [row({ subject_id: '', covered_ids: 'sub-a|sub-b', happened_at: '2026-12-01T17:00:00Z' })], { action: 'add_session' }), 'alike');
+  assert.equal(await go('check_log', site, [row({ subject_id: '', covered_ids: 'sub-a|sub-b' })], { action: 'add_session' }), 'found');
+
+  const dose = { subject_id: 'sub-a', given_on: today, product: 'Pretend tablet', dose_volume: '1 tablet' }, d = (o) => Object.assign({ id: 'd1' }, dose, o), med = (...rows) => go('dispense', dose, rows);
+  assert.equal(await med(d({ request_id: 'r-kept-0001' })), 'found');
+  assert.equal(await med(d({ request_id: 'r-kept-0001' }), d({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' })), 'found', 'its own, removed since: never sent again');
+  assert.equal(await med(d({ dose_volume: '2 tablets', product: ' pretend  TABLET' })), 'alike');
+  assert.equal(await med(d({}), d({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' })), 'missing', 'removed');
+  assert.equal(await med(d({}), d({ id: 'd2', corrects_id: 'd1', product: 'Another' })), 'missing', 'corrected to another medicine');
+  assert.equal(await med(d({ outcome: 'not_given' })), 'missing', 'not given');
+  assert.equal(await med(d({ given_on: '2026-11-30' })), 'missing');
+  assert.equal(await go('dispense', dose, [], { cut: true }), 'unknown');
+  assert.equal(K.needsCheck({ checkFirst: true, body: { table: 'dispense', fields: Object.assign({ course_id: 'mcr-1', planned_at: '2026-12-01T08:00' }, dose) } }), false, 'the script refuses a second one of a planned dose');
+
+  const temp = { area_id: 'area-1', min_c: '19', max_c: '21', period_start: '2026-12-01T00:00:00+00:00' }, t = (o) => Object.assign({ id: 't1', taken_at: at }, temp, o);
+  assert.equal(await go('area_reading', temp, [t({ min_c: '19.0' })]), 'found');
+  assert.equal(await go('area_reading', temp, [t({ max_c: '25' })]), 'alike');
+  assert.equal(await go('area_reading', temp, [t({ max_c: '25' }), t({ id: 't2', corrects_id: 't1' })]), 'found', 'the corrected one counts');
+});
+
+const KEPT_KINDS = (when) => ({ check_log: { check_type_id: 'j1', subject_id: 'sub-a', outcome: 'ok', happened_at: when }, dispense: { subject_id: 'sub-a', given_on: when.slice(0, 10), product: 'Pretend tablet', dose_volume: '1 tablet' }, area_reading: { area_id: 'area-1', min_c: '19', max_c: '21', period_start: when.slice(0, 10) + 'T00:00:00+00:00' } });
+async function keptPhone(table, ageMin, { rows = [], noRead, answer, undo = true } = {}) {
+  const at = new Date(Date.now() - ageMin * 60000).toISOString(), fields = KEPT_KINDS(at)[table], local = memStore(), posts = [];
+  local.setItem('bld.outbox', JSON.stringify([{ id: 'r-kept-0001', at, body: { v: 1, request_id: 'r-kept-0001', table, action: 'add', fields } }]));
+  const f = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, version: '1.0.0', saveEnabled: true, readEnabled: true, tables: [{ key: table, file: 'f', on: true, mode: 'direct' }], proposed: [] }) };
+    const b = JSON.parse(init.body);
+    if (b.action === 'read') return { json: async () => (noRead ? { ok: false, code: 'NOT_ALLOWED', message: 'Pretend' } : { ok: true, result: { table, fields: [], rows, count: rows.length, truncated: false } }) };
+    posts.push(b.request_id); return { json: async () => (answer && posts.length === 1 ? answer : { ok: true, result: { status: 'saved', id: 'x' } }) };
   };
-  for (const table of Object.keys(of)) {
-    const same = Object.assign({ id: 'x1', taken_at: at }, of[table]);
-    assert.deepEqual(await run(table, same), table === 'dispense' ? [0, 0, 'already on file'] : [0, 0, ''], table);
-    assert.deepEqual(await run(table, Object.assign({}, same, { outcome: 'concern', max_c: '25', dose_volume: '2 tablets' })), [0, 0, 'already on file'], table + ' changed');
-    assert.deepEqual(await run(table, null), [1, 0, ''], table + ' not in the records');
-    assert.deepEqual(await run(table, null, true), [0, 1, ''], table + ' cannot be read');
+  const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+  s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setCode('ABC');
+  if (undo) { s.outbox.remove('r-kept-0001'); s.outbox.undoAside(); }
+  return { s, posts, fields, at, state: () => [posts.length, s.outbox.count(), s.outbox.refused().map((x) => x.message).join()] };
+}
+const SAID = { dispense: 'A dose of this medicine is already on file for that day. If this was another dose, add it again.', check_log: 'This job is already on file for that day. If this was another time, add it again.', area_reading: 'already on file' };
+
+test('outbox: Remove, typed again, Undo and Send on the staff page, 1 and 31 minutes, 5 and a half and 7 hours after the first press: one stays, and other words are listed as Not saved @regression', async () => {
+  for (const table of Object.keys(SAID)) for (const age of [1, 31, 330, 420]) {
+    const run = async (change, o) => { const p = await keptPhone(table, age, Object.assign({ rows: [] }, o)); if (change) o.rows.push(Object.assign({ id: 'x1', taken_at: new Date().toISOString() }, p.fields, change)); await p.s.outbox.flush({ old: true }); return p.state(); };
+    const tag = table + ' ' + age + ' min';
+    assert.deepEqual(await run({}, { rows: [] }), table === 'dispense' ? [0, 0, SAID.dispense] : [0, 0, ''], tag);
+    assert.deepEqual(await run({ outcome: 'concern', max_c: '25', dose_volume: '2 tablets' }, { rows: [] }), [0, 0, SAID[table]], tag + ' changed');
+    assert.deepEqual(await run(null, { rows: [] }), [1, 0, ''], tag + ' not in the records');
+    assert.deepEqual(await run(null, { rows: [], noRead: true }), [0, 1, ''], tag + ' cannot be read');
   }
-  assert.deepEqual(await run('dispense', Object.assign({ request_id: 'r-kept-0001' }, of.dispense)), [0, 0, '']);
-  assert.deepEqual(await run('dispense', Object.assign({}, of.dispense, { product: 'Another' })), [1, 0, '']);
+});
+
+test('outbox: the morning feed waits on the staff page and only the evening one is on file: never dropped, after 7 hours and after an unclear answer @regression', async () => {
+  const evening = (p) => Object.assign({ id: 'c9', taken_at: new Date().toISOString() }, p.fields, { happened_at: p.at.slice(0, 11) + (p.at.slice(11, 13) === '23' ? '12:00:00Z' : '23:30:00Z') });
+  const rows = [], a = await keptPhone('check_log', 420, { rows, undo: false }); rows.push(evening(a));
+  await a.s.outbox.flush({ old: true });
+  assert.deepEqual(a.state(), [0, 0, SAID.check_log]);
+  const rows2 = [], b = await keptPhone('check_log', 60, { rows: rows2, undo: false, answer: { ok: false, code: 'UNEXPECTED', message: 'Pretend' } }); rows2.push(evening(b));
+  await b.s.outbox.flush(); assert.equal(b.s.outbox.count(), 1);
+  await b.s.outbox.flush();
+  assert.deepEqual(b.state(), [1, 0, SAID.check_log]);
+  assert.equal(b.s.outbox.refused()[0].fields.happened_at, b.at);
 });

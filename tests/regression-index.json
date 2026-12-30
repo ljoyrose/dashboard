@@ -3848,51 +3848,99 @@
   "ref": 1
  },
  {
-  "title": "a dose removed after 5.5 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "title": "a dose removed after 5.5 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
   "ref": 1
  },
  {
-  "title": "a dose removed after 7 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "title": "a dose removed after 5.5 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
   "ref": 1
  },
  {
-  "title": "a dose removed after 5.5 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "title": "a dose removed after 7 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
   "ref": 1
  },
  {
-  "title": "a dose removed after 7 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "title": "a dose removed after 7 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 5.5 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "title": "a dose removed after 5.5 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 7 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "title": "a dose removed after 5.5 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 5.5 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "title": "a dose removed after 7 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
   "ref": 1
  },
  {
-  "title": "a job removed after 7 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "title": "a dose removed after 7 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 5.5 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "title": "a job removed after 5.5 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 7 hours, typed again the same, then Undo and Send: the records keep one @regression",
+  "title": "a job removed after 5.5 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 5.5 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "title": "a job removed after 7 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
   "ref": 1
  },
  {
-  "title": "a reading removed after 7 hours, typed again changed, then Undo and Send: the records keep one @regression",
+  "title": "a job removed after 7 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job removed after 5.5 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job removed after 5.5 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job removed after 7 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a job removed after 7 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 5.5 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 5.5 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 7 hours, typed again the same, then Undo and Send 1 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 7 hours, typed again the same, then Undo and Send 31 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 5.5 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 5.5 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 7 hours, typed again changed, then Undo and Send 1 min later: the records keep one @regression",
+  "ref": 1
+ },
+ {
+  "title": "a reading removed after 7 hours, typed again changed, then Undo and Send 31 min later: the records keep one @regression",
   "ref": 1
  },
  {
@@ -3901,6 +3949,22 @@
  },
  {
   "title": "a dose whose records cannot be read is kept and not sent @regression",
+  "ref": 1
+ },
+ {
+  "title": "the morning feed waits and only the evening one is on file: it is never dropped, after 7 hours @regression",
+  "ref": 1
+ },
+ {
+  "title": "the morning feed waits and only the evening one is on file: it is never dropped, after an unclear answer @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose on file that was removed since, or marked not given, does not hold back the waiting one @regression",
+  "ref": 1
+ },
+ {
+  "title": "on the staff page a dose or a job held back as already on file names the animal, what it was and the day, until OK @regression",
   "ref": 1
  }
 ]

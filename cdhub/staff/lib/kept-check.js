@@ -59,48 +59,72 @@
     }
     return false;
   }
-  function sameAs(item, rows) {
-    var b = item.body || {}, f = b.fields || {};
-    var eq = function (r, k, n) { return r[k] === undefined || f[k] === undefined || (n && str(r[k]) !== '' && str(f[k]) !== '' ? Number(r[k]) === Number(f[k]) : str(r[k]) === str(f[k])); };
-    return rows.some(function (r) {
-      if (!found(item, [r])) return false;
-      return b.table === 'area_reading' ? eq(r, 'min_c', 1) && eq(r, 'max_c', 1) && eq(r, 'room_empty') : eq(r, 'outcome') && eq(r, 'note');
-    });
-  }
   function words(v) { return str(v).replace(/\s+/g, ' ').toLowerCase(); }
-  function doseIn(item, rows) {
-    var f = (item.body || {}).fields || {}, like = false, mine = false;
-    (rows || []).forEach(function (r) {
-      if (str(r.request_id) && str(r.request_id) === str(item.id)) mine = true;
-      if (str(r.subject_id) !== str(f.subject_id) || day(r.given_on) !== day(f.given_on) || words(r.product) !== words(f.product)) return;
-      if (str(r.planned_at) && str(f.planned_at) && str(r.planned_at) !== str(f.planned_at)) return;
-      like = true;
-    });
-    return mine ? 'found' : like ? 'alike' : '';
+  function inForce(rows) {
+    var over = {};
+    rows.forEach(function (r) { if (str(r.corrects_id)) over['#' + str(r.corrects_id)] = 1; });
+    return rows.filter(function (r) { return !over['#' + str(r.id)] && !str(r.end_reason) && !/^(void|not_given)$/i.test(str(r.outcome)); });
   }
+  function part(v) { v = words(v); return v.indexOf('part:') === 0 ? v : ''; }
+  function sameTime(item, r) {
+    var h = Date.parse(((item.body || {}).fields || {}).happened_at), t = Date.parse(r.happened_at || r.taken_at), at = Date.parse(item.at);
+    if (!isNaN(h)) return Math.floor(Date.parse(r.happened_at) / 60000) === Math.floor(h / 60000);
+    return !isNaN(at) && !isNaN(t) && t - at > -60000 && t - at < 300000;
+  }
+  function sameText(f, r, keys, number) {
+    return keys.every(function (k) {
+      if (r[k] === undefined || f[k] === undefined) return true;
+      return number && str(r[k]) && str(f[k]) ? Number(r[k]) === Number(f[k]) : str(r[k]) === str(f[k]);
+    });
+  }
+  function judge(item, all) {
+    var b = item.body || {}, f = b.fields || {}, rows = inForce(all), like, same;
+    if (all.some(function (r) { return str(r.request_id) && str(r.request_id) === str(item.id); })) return 'found';
+    if (b.table === 'dispense') {
+      like = rows.filter(function (r) {
+        return str(r.subject_id) === str(f.subject_id) && day(r.given_on) === day(f.given_on) && words(r.product) === words(f.product)
+          && !(str(r.planned_at) && str(f.planned_at) && str(r.planned_at) !== str(f.planned_at));
+      });
+      return like.length ? 'alike' : 'missing';
+    }
+    like = rows.filter(function (r) { return found(item, [r]) && !(part(r.time_given) && part(f.time_given) && part(r.time_given) !== part(f.time_given)); });
+    if (!like.length) return 'missing';
+    if (b.table === 'area_reading') return like.some(function (r) { return sameText(f, r, ['min_c', 'max_c'], true) && sameText(f, r, ['room_empty']); }) ? 'found' : 'alike';
+    same = like.filter(function (r) { return sameTime(item, r) && sameText(f, r, ['outcome', 'note']); });
+    var dogs = b.action === 'add_site' || b.action === 'add_session' ? list(f.dog_ids) : [];
+    var there = [];
+    same.forEach(function (r) { there = there.concat(str(r.subject_id), list(r.covered_ids)); });
+    return same.length && dogs.every(function (d) { return there.indexOf(d) >= 0; }) ? 'found' : 'alike';
+  }
+  var SAYS = { dispense: 'A dose of this medicine is already on file for that day. If this was another dose, add it again.',
+    check_log: 'This job is already on file for that day. If this was another time, add it again.' };
+  function says(item) { return SAYS[(item.body || {}).table] || 'already on file'; }
   /** Read the records a day at a time, from the day before the first press to today; stop at the first match. */
   function check(item, read, today) {
     var b = item.body || {}, f = b.fields || {};
     if (b.table === 'dispense') {
-      var on = day(f.given_on);
-      return !on ? Promise.resolve('unknown') : Promise.resolve(read(b.table, { from: on, to: on })).then(function (r) {
-        return !r || !r.ok ? 'unknown' : doseIn(item, r.rows || []) || (r.truncated ? 'unknown' : 'missing');
+      var on = day(f.given_on), to = today || day(new Date().toISOString());
+      return !on ? Promise.resolve('unknown') : Promise.resolve(read(b.table, { from: shift(on, -MAX_DAYS), to: on > to ? on : to })).then(function (r) {
+        if (!r || !r.ok) return 'unknown';
+        var is = judge(item, r.rows || []);
+        return is === 'missing' && r.truncated ? 'unknown' : is;
       }, function () { return 'unknown'; });
     }
+    var all = [], cut = false;
     var end = today || day(new Date().toISOString()), from = shift(day(item.at) || end, -1);
     if (shift(from, MAX_DAYS) < end) from = shift(end, -MAX_DAYS);
     function one(d) {
-      if (d > end) return Promise.resolve('missing');
+      if (d > end) { var is = judge(item, all); return Promise.resolve(is === 'missing' && cut ? 'unknown' : is); }
       var q = { from: d, to: d };
       if (b.table === 'area_reading' && f.area_id) q.area_id = f.area_id;
       return Promise.resolve(read(b.table, q)).then(function (r) {
         if (!r || !r.ok) return 'unknown';
-        if (found(item, r.rows || [])) return sameAs(item, r.rows) ? 'found' : 'alike';
-        if (r.truncated) return 'unknown';   // more rows that day than one read returns: cannot be sure
+        all = all.concat(r.rows || []);
+        if (r.truncated) cut = true;
         return one(shift(d, 1));
       }, function () { return 'unknown'; });
     }
     return one(from);
   }
-  return { CHECK_AFTER_MS: CHECK_AFTER_MS, needsCheck: needsCheck, found: found, check: check, slot: slot };
+  return { CHECK_AFTER_MS: CHECK_AFTER_MS, needsCheck: needsCheck, found: found, check: check, says: says, slot: slot };
 }));

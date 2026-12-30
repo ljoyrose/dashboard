@@ -1,4 +1,5 @@
 const { test, expect } = require('../support/test');
+const { csv, put } = require('../support/dog-photo-world');
 
 const H = 3600000, SINK = 'https://script.google.com/macros/s/AKfyTEST_only_123/exec';
 const today = () => new Date().toISOString().slice(0, 10);
@@ -8,19 +9,19 @@ const KIND = {
   reading: [(t) => ({ table: 'area_reading', fields: { area_id: 'area-1', min_c: '19', max_c: '21', period_start: new Date(t).toISOString().slice(0, 13) + ':00:00+00:00' } }), { max_c: '23' }]
 };
 async function world(page, body, age, o = {}) {
-  const w = { sent: [], rows: [] };
+  const w = { sent: [], rows: o.rows || [] };
   await page.route(/^https:\/\/script\.google\.com\/macros\//, (route) => {
     const q = route.request(), J = (x) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) });
     if (q.method() !== 'POST') return J({ ok: true, saveEnabled: true, readEnabled: true, tables: [] });
     const d = JSON.parse(q.postData() || '{}');
     if (d.action === 'read') return J(o.noRead && d.table === body.table ? { ok: false, code: 'NOT_ALLOWED', message: 'Pretend' } : { ok: true, result: { table: d.table, rows: w.rows.filter((r) => r.t === d.table).map((r) => r.r), truncated: false } });
-    const one = (x) => { w.sent.push(x.request_id); w.rows.push({ t: x.table, r: Object.assign({ id: 'r' + w.rows.length, taken_at: new Date().toISOString() }, x.fields) }); return { ok: true, result: { status: 'saved', id: 'r' + w.rows.length } }; };
+    const one = (x) => { w.sent.push(x.request_id); w.rows.push({ t: x.table, r: Object.assign({ id: 'r' + w.rows.length, taken_at: new Date(Date.now() - (o.gap || 0) * 60000).toISOString() }, x.fields) }); return { ok: true, result: { status: 'saved', id: 'r' + w.rows.length } }; };
     return J(d.action === 'add_many' ? { ok: true, result: { items: d.items.map((x) => Object.assign({ request_id: x.request_id }, one(x))) } } : one(d));
   });
   await page.addInitScript(([it, url]) => {
     localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'test-code-1');
     if (!sessionStorage.getItem('s')) { localStorage.setItem('cdhub.outbox', JSON.stringify([it])); sessionStorage.setItem('s', '1'); }
-  }, [{ id: 'rid-kept-0001', at: new Date(Date.now() - age * H).toISOString(), body: Object.assign({ v: 1, action: 'add', request_id: 'rid-kept-0001' }, body) }, SINK]);
+  }, [Object.assign({}, o.item, { id: 'rid-kept-0001', at: new Date(Date.now() - age * H).toISOString(), body: Object.assign({ v: 1, action: 'add', request_id: 'rid-kept-0001' }, body) }), SINK]);
   await page.goto('cdhub/');
   await page.locator('#signinbtn').click();
   await page.waitForFunction(() => window.LOAD && LOAD.later === 'ok');
@@ -33,8 +34,10 @@ async function world(page, body, age, o = {}) {
   return w;
 }
 
-Object.keys(KIND).forEach((kind) => ['the same', 'changed'].forEach((value) => [5.5, 7].forEach((age) => test(`a ${kind} removed after ${age} hours, typed again ${value}, then Undo and Send: the records keep one @regression`, async ({ page }) => {
-  const w = await world(page, KIND[kind][0](Date.now() - age * H), age);
+const SAID = { dose: 'Dog A, Pretend tablet, 1 tablet, ', job: 'This job is already on file for that day. If this was another time, add it again.', reading: 'already on file' };
+Object.keys(KIND).forEach((kind) => ['the same', 'changed'].forEach((value) => [5.5, 7].forEach((age) => [1, 31].forEach((gap) => test(`a ${kind} removed after ${age} hours, typed again ${value}, then Undo and Send ${gap} min later: the records keep one @regression`, async ({ page, guard }) => {
+  put(guard.world, 'BLD-subject.csv', csv('id,name,sex,dob,kind,neuter_status', ['sub-a,Dog A,F,2022-03-01,Adult,entire']));
+  const w = await world(page, KIND[kind][0](Date.now() - age * H), age, { gap });
   await w.remove();
   expect((await w.type(value === 'changed' ? KIND[kind][1] : {})).ok).toBe(true);
   await w.undo();
@@ -43,8 +46,9 @@ Object.keys(KIND).forEach((kind) => ['the same', 'changed'].forEach((value) => [
   expect(w.sent).toEqual(['rid-typed-0002']);
   expect(await w.kept('cdhub.outbox')).toEqual([]);
   expect(await w.kept('cdhub.outbox.refused')).toEqual(kind === 'dose' || value === 'changed' ? ['rid-kept-0001'] : []);
-  if (kind === 'dose' || value === 'changed') await expect(w.bar.locator('[data-outbox-refused]')).toContainText('already on file');
-}))));
+  if (kind === 'dose' || value === 'changed') await expect(w.bar.locator('[data-outbox-refused]')).toContainText(SAID[kind]);
+  if (kind === 'dose') await expect(w.bar.locator('[data-outbox-refused]')).toContainText('A dose of this medicine is already on file for that day. If this was another dose, add it again.');
+})))));
 
 test('a dose never typed again is sent once after Undo; another medicine the same day does not stop it @regression', async ({ page }) => {
   const w = await world(page, KIND.dose[0](), 5.5);
@@ -61,4 +65,24 @@ test('a dose whose records cannot be read is kept and not sent @regression', asy
   expect(w.sent).toEqual([]);
   expect(await w.kept('cdhub.outbox')).toEqual(['rid-kept-0001']);
   await expect(w.bar).toContainText('Not sent: the records could not be looked up just now.');
+});
+
+const feed = (at, more) => Object.assign({ check_type_id: 'j1', subject_id: 'sub-a', outcome: 'ok', happened_at: at }, more);
+[['after 7 hours', 7, false], ['after an unclear answer', 0.5, true]].forEach(([name, age, unclear]) => test('the morning feed waits and only the evening one is on file: it is never dropped, ' + name + ' @regression', async ({ page }) => {
+  const at = new Date(Date.now() - age * H).toISOString(), other = at.slice(0, 11) + (at.slice(11, 13) === '23' ? '12:00:00Z' : '23:30:00Z');
+  const rows = [{ t: 'check_log', r: feed(other, { id: 'c9', taken_at: new Date().toISOString() }) }];
+  const w = await world(page, { table: 'check_log', fields: feed(at) }, age, { rows, item: unclear ? { checkFirst: true, unsure: true } : {} });
+  if (unclear) await page.evaluate(() => hubFlush({ ask: true }));
+  else await w.send();
+  await expect.poll(() => w.kept('cdhub.outbox.refused')).toEqual(['rid-kept-0001']);
+  expect(w.sent).toEqual([]);
+  await expect(w.bar.locator('[data-outbox-refused]')).toContainText('This job is already on file for that day. If this was another time, add it again.');
+  await expect(w.bar.locator('[data-outbox-refused]')).toContainText('Not saved: j1, a');
+}));
+
+test('a dose on file that was removed since, or marked not given, does not hold back the waiting one @regression', async ({ page }) => {
+  const b = KIND.dose[0](), w = await world(page, b, 5.5);
+  w.rows.push({ t: 'dispense', r: Object.assign({ id: 'd1' }, b.fields) }, { t: 'dispense', r: Object.assign({ id: 'd2', corrects_id: 'd1', end_reason: 'Entered in error' }, b.fields) }, { t: 'dispense', r: Object.assign({ id: 'd3', outcome: 'not_given' }, b.fields) });
+  await w.send();
+  expect(w.sent).toEqual(['rid-kept-0001']);
 });

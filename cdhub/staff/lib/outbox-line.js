@@ -19,7 +19,10 @@
 
   function el(doc, tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(doc, text, quiet, fn) { var b = el(doc, 'button', quiet ? 'btn quiet' : 'btn', text); b.type = 'button'; b.onclick = fn; return b; }
-  function what(f, table) {
+  function dayText(iso) { var t = Date.parse(iso + 'T12:00:00Z'); return isNaN(t) ? String(iso || '') : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(t)); }
+  function what(f, table, code) {
+    if (table === 'check_log' && code === 'DUPLICATE' && f) return [f.check_type_id, f.subject_id, f.area_id].filter(Boolean).map(function (v) { return String(v).replace(/^(area|cty|sub)-/, ''); }).concat(f.happened_at ? dayText(String(f.happened_at).slice(0, 10)) + ' ' + hhmm(f.happened_at) : []).join(', ');
+    if (table === 'dispense' && f && f.subject_id) return [String(f.subject_id).replace(/^sub-/, ''), f.product, f.dose_volume, dayText(f.given_on)].filter(Boolean).join(', ');
     var w = (f && (f.area_id || f.check_type_id || f.subject_id)) || (table === 'breeding_rule' ? 'setting' : table) || 'entry';
     return String(w).replace(/^(area|cty|sub)-/, '');
   }
@@ -88,7 +91,7 @@
         var r = el(doc, 'div', 'row'); r.appendChild(p); r.appendChild(send); r.appendChild(rm); box.appendChild(r);
       });
       rf.forEach(function (x) {
-        var p2 = el(doc, 'p', '', 'Not saved: ' + what(x.fields, x.table) + ' (' + hhmm(x.at) + '). ' + (x.message || x.code || '') + ' It will not be sent again.');
+        var p2 = el(doc, 'p', '', 'Not saved: ' + what(x.fields, x.table, x.code) + ' (' + hhmm(x.at) + '). ' + (x.message || x.code || '') + ' It will not be sent again.');
         p2.setAttribute('data-outbox-refused', x.id);
         var ok = btn(doc, 'OK', true, function () { save.outbox.dismissRefused(x.id); });
         var r2 = el(doc, 'div', 'row'); r2.appendChild(p2); r2.appendChild(ok); box.appendChild(r2);

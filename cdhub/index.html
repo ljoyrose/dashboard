@@ -1720,7 +1720,7 @@ async function load(){
   /* rows per table as this read found them, the same read as the manifest: the manifest check uses these only */
   var rc={}; first.concat(later).forEach(function(t){ var rows=(r1.tables[t]||r2.tables[t]); rc[t.replace('BLD-','').replace('.csv','')]=t===AR&&RD.total!=null&&!RD.all?RD.total:rows?rows.length:0; });
   LOAD.rowCounts=rc;
-  LOAD.later='ok'; LOAD.laterCopy=false; LOAD.laterErr=''; LOAD.files=first.length+later.length;
+  LOAD.later='ok'; LOAD.laterCopy=false; LOAD.laterErr=''; LOAD.files=first.length+later.length; if(hubList(HUB_REFUSED).length) hubBoxDraw();
   showTables(); redrawAfterRead();
   copyPut({at:storedAt,tables:tablesForCopy(),notes:notes,files:LOAD.files,manifestLine:LOAD.manifestLine,mod:READ_MOD,txt:READ_TXT,rd:{from:RD.from,total:RD.total}});
 }
@@ -6843,7 +6843,6 @@ async function hubCheckOld(g){
  for(var i=0;i<old.length;i++){ if(hubStop) return; var it=old[i]; hubInFlight[it.id]=1; var st;
   try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
   delete hubInFlight[it.id];
-  if(st==='alike') hubRefuse(it.id,{ok:false,code:'DUPLICATE',message:'already on file'});
   if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); } } }
 function hubFlush(o){
  /* SEND NOW WHILE A SEND RUNS (the owner 4 Dec 2026, 06:06: the button said "Sending…" while the bar still said "held on
@@ -6886,7 +6885,7 @@ function hubFlush(o){
     hubInFlight[it.id]=1; var st;
     try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); }); }catch(e){ st='unknown'; }
     delete hubInFlight[it.id];
-    if(st==='alike'){ var was=it.body.table==='area_reading'?tempDupAnswer(it.body.fields||{},{}):{}; hubRefuse(it.id,{ok:false,code:'DUPLICATE',message:/^already /.test(was.message||'')?was.message:'already on file'}); continue; }
+    if(st==='alike'){ var was=it.body.table==='area_reading'?tempDupAnswer(it.body.fields||{},{}):{}; hubRefuse(it.id,{ok:false,code:'DUPLICATE',message:/^already /.test(was.message||'')?was.message:BLDKeptCheck.says(it)}); continue; }
     if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,at:it.at}}); continue; }
     if(st!=='missing'){ if(o&&o.old) hubOldMsg='Not sent: the records could not be looked up just now. Press Send again.'; hubRetry(60000); continue; }
    }
@@ -6996,7 +6995,8 @@ function hubAgeText(ms){ var m=Math.floor(ms/60000); if(m<1) return 'under a min
 function hubWhatWaits(items,now){ var by={}, order=[], oldest=now;
  items.forEach(function(x){ var w=hubWhatOf(x.body); if(!by[w]){ by[w]=0; order.push(w); } by[w]++; var t=Date.parse(x.at); if(!isNaN(t)&&t<oldest) oldest=t; });
  return order.map(function(w){ return by[w]>1?w+' \u00d7'+by[w]:w; }).join(', ')+' \u00b7 waiting '+hubAgeText(now-oldest); }
-function hubJob(x){ var f=x.fields||{}, w=hubWhatOf(x); if(/^Present/.test(w)) return w; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
+function hubWho(id){ var who=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===id; })[0]; return who&&who.name||String(id||'').replace(/^sub-/,''); }
+function hubJob(x){ var f=x.fields||{}, w=hubWhatOf(x); if(x.table==='check_log'&&x.code==='DUPLICATE'&&f.subject_id) return String(f.check_type_id||'').replace(/^cty-/,'')+', '+hubWho(f.subject_id); if(x.table==='dispense'){ return [hubWho(f.subject_id),f.product,f.dose_volume,f.given_on?dmyShort(f.given_on):''].filter(Boolean).join(', '); } if(/^Present/.test(w)) return w; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
 function hubGroups(rf){
  var map={}, order=[];
  rf.forEach(function(x){ var errs=x.errors||{}, ek=Object.keys(errs).sort().join(',');
@@ -7085,7 +7085,7 @@ function hubBoxDraw(){
   var days=g.items.map(function(x){ var at=(x.fields||{}).happened_at; return at?dmyShort(at.slice(0,10))+' '+clockOf(at):''; }).filter(Boolean).filter(function(v,i,a){ return a.indexOf(v)===i; });
   var again=/^(confirm_unusual,)?happened_at$/.test(Object.keys(g.errors).sort().join())&&g.items.every(function(x){ return /round[._]presence/.test(String((x.fields||{}).check_type_id||'')); });   /* 14 Dec 2026 */
   h+='<div class="hob-row"><span data-outbox-refused="'+esc(ids)+'">Not saved: '+esc(g.job)+(days.length?' for '+esc(days.join(', ')):'')+(n>1?' \u00b7 '+n+' times':'')+(when?' \u00b7 '+esc(when):'')
-   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))
+   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+(/[.!?]$/.test(g.message)?'':'.'):'.'))
    +(ph?' <span data-outbox-refused-photos>'+ph+' photo(s) kept aside on this device.</span>':'')+'</span>'
    +(again?'<button type="button" class="btn" data-outbox-again="'+esc(ids)+'">Send again</button>':'')
    +'<button type="button" class="btn quiet" data-outbox-why>Show what\u2019s wrong</button>'
