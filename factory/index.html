@@ -1231,7 +1231,7 @@
   ];
   var KILLS = [['FRAGILE', 'Could it give wrong answers that look right?'], ['ONESHOT', 'Would people use it once and stop?'], ['NOHOOK', 'Is there no reason to come back?']];
   var idea = (function () { try { return JSON.parse(localStorage.getItem('af-idea') || '') || {}; } catch (e) { return {}; } })();
-  function saveIdea() { idea.at = Date.now(); try { localStorage.setItem('af-idea', JSON.stringify(idea)); } catch (e) {} }
+  function saveIdea() { idea.at = Date.now(); if (!hidden) try { localStorage.setItem('af-idea', JSON.stringify(idea)); } catch (e) {} }
   var formErr = {}, formNote = '';
   function chipsFor(key, opts, q) {
     return '<div class="chips">' + opts.map(function (o) {
@@ -1273,7 +1273,7 @@
     var body = { kind: 'idea', at: new Date().toISOString(), name: idea.name.trim(), brief: brief, note: (idea.note || '').trim(), answers: idea.a, brief_parts: BRIEF.reduce(function (o, b) { o[b[0]] = b[3] ? ((idea.a || {})[b[0]] || '') : (idea[b[0]] || '').trim(); return o; }, {}) };
     withWrite(function () {
       return putRequest('idea', body).then(function () {
-        try { localStorage.removeItem('af-idea'); } catch (e) {}
+        if (!hidden) try { localStorage.removeItem('af-idea'); } catch (e) {}
         idea = {}; formNote = ''; banner('✓ ' + hm(Date.now()) + ' · card by ' + appliesBy(Date.now())); $('banner').className = 'banner info';
         location.hash = '#/rooms';
       }).catch(function (e) { formNote = 'Not sent: ' + e.message + '. Your answers are kept.'; render(); });
@@ -1504,7 +1504,8 @@
     try { var o = JSON.parse(localStorage.getItem('af-sent') || '{}'), now = Date.now(); Object.keys(o).forEach(function (k) { if (now - o[k] > 864e5) delete o[k]; }); return o; } catch (e) { return {}; }
   }
   function loadLocal(k) { try { var o = JSON.parse(localStorage.getItem(k) || '{}'), now = Date.now(); Object.keys(o).forEach(function (x) { if (o[x] && o[x].at && now - o[x].at > 2 * 864e5) delete o[x]; }); return o; } catch (e) { return {}; } }
-  function saveLocal(k, o) { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} }
+  var SAVED = ['af-drafts', 'af-asked', 'af-idea'], hidden = false;
+  function saveLocal(k, o) { if (hidden && SAVED.indexOf(k) >= 0) return; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} }
   var drafts = loadLocal('af-drafts'), asked = loadLocal('af-asked'), sentF = loadLocal('af-sentf');
   // Typing is kept as you go, so a refresh never wipes a half-written answer.
   document.addEventListener('input', function (e) {
@@ -1617,13 +1618,13 @@
     });
   }
   // Every click file says who clicked (email + device): a YES on 20 Oct could not be traced.
-  var whoAmI = null, lastWho = null, parted = false;
+  var whoAmI = null, same = '', parted = false;
   function device() { var u = navigator.userAgent; return /iPhone|iPad/.test(u) ? 'iPhone/iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'other'; }
   function who() {
     if (whoAmI) return Promise.resolve(whoAmI);
     var used = accessToken;
     return drive('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (r) { return r.json(); })
-      .then(function (j) { var w = ((j.user && j.user.emailAddress) || '?') + ' · ' + device(); if (accessToken === used) whoAmI = w; return w; })
+      .then(function (j) { var e = (j.user && j.user.emailAddress) || '', w = (e || '?') + ' · ' + device(); if (e && accessToken === used) { whoAmI = w; meet(e); } return w; })
       .catch(function () { return '? · ' + device(); });
   }
   function putRequest(prefix, body, folder) {
@@ -1646,21 +1647,35 @@
   function startTimer() { stopTimer(); timer = setInterval(load, REFRESH_MS); }
   setInterval(function () { if (Object.keys(sentF).length && S) redraw('read'); }, 6e4);
   function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
-  function part() { lastWho = whoAmI || lastWho; whoAmI = null; parted = true; }
+  function part() { whoAmI = null; parted = true; }
+  function unsave() { SAVED.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} }); }
+  function resave() { saveLocal('af-drafts', drafts); saveLocal('af-asked', asked); if (idea.at) saveLocal('af-idea', idea); }
   function forget() {
-    drafts = {}; asked = {}; idea = {}; prob = {}; formErr = {}; formNote = ''; openPanel = null; addLink = null; pendingAsk = null; S = null; err = null;
-    ['af-drafts', 'af-asked', 'af-idea'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    drafts = {}; asked = {}; idea = {}; prob = {}; formErr = {}; formNote = ''; openPanel = null; addLink = null; pendingAsk = null;
     render();
+  }
+  function meet(email) {
+    var h = 5381, was = null; for (var i = 0; i < email.length; i++) h = (h * 33 ^ email.charCodeAt(i)) >>> 0;
+    try { was = localStorage.getItem('af-who'); localStorage.setItem('af-who', String(h)); } catch (e) {}
+    same = was === null ? 'new' : was === String(h) ? 'yes' : 'no';
+    if (same === 'no') { unsave(); if (hidden) { hidden = false; resave(); } else forget(); }
+    else if (hidden && same === 'yes') {
+      hidden = false; drafts = Object.assign(loadLocal('af-drafts'), drafts); asked = Object.assign(loadLocal('af-asked'), asked);
+      if (!idea.at) idea = loadLocal('af-idea');
+      resave(); redraw('saved');
+    }
   }
   function join(tok, then) {
     var was = accessToken; accessToken = tok; signedIn = true;
     if (!parted) return then();
     if (!was) { err = null; redraw('saved'); }
-    who().then(function (w) {
+    same = '';
+    who().then(function () {
       if (accessToken !== tok) { if (!accessToken) redraw('now'); return; }
-      var known = !/^\?/.test(w);
-      if (was ? known && lastWho && w !== lastWho : !known || w !== lastWho) forget();
-      lastWho = null; parted = false; then();
+      parted = false;
+      if (same === 'no') S = null;
+      if (!was && same !== 'yes') { hidden = same !== 'no' && SAVED.some(function (k) { try { return !/^(\{\})?$/.test(localStorage.getItem(k) || ''); } catch (e) { return false; } }); forget(); }
+      then();
     });
   }
   function begin() { startTimer(); load(); }
@@ -1731,7 +1746,7 @@
   var saved = DashAuth.valid();
   if (saved && DashAuth.hasScope(saved, SCOPE)) { accessToken = saved.access_token; tokenExpiresAt = saved.expires_at; signedIn = true; }
   render(); if (signedIn) { startTimer(); load(); }
-  DashAuth.onChange(function (sv) { if (!sv) { if (signedIn) signOut(); return; } if (sv.access_token === accessToken) return; if (accessToken) { lastWho = whoAmI; whoAmI = null; parted = true; } join(sv.access_token, begin); });
+  DashAuth.onChange(function (sv) { if (!sv) { if (signedIn) signOut(); return; } if (sv.access_token === accessToken) return; if (accessToken) part(); join(sv.access_token, begin); });
   var tries = 0;
   (function wait() {
     if (auth.init()) { var b = $('signInBtn'); b.disabled = false; b.querySelector('span').textContent = 'Sign in'; return; }

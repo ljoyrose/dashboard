@@ -224,3 +224,80 @@ for (const same of [true, false]) {
     expect(await page.evaluate(() => localStorage.getItem('af-drafts'))).toBe(same ? '{"x":"half typed"}' : null);
   });
 }
+
+const KEPT = { 'af-drafts': { x: 'half typed' }, 'af-asked': { y: { text: 'half typed', at: 0 } }, 'af-idea': { name: 'half typed', at: 0 } };
+async function savedFactory(page, context, guard, o = {}) {
+  const s = { email: 'sample@example.test', refuse: 0, bad: false, seen: 0 };
+  guard.world.folder(IDS.factoryLogs, 'AF logs (sample)');
+  guard.world.file('af-steady', 'af-state.json', JSON.stringify(build(Date.now())), { parents: [IDS.factoryLogs], mimeType: 'application/json' });
+  await page.route(/\/drive\/v3\/about\?/, (route) => { s.seen += 1; if (s.refuse > 0) { s.refuse -= 1; return json(route, {}, 403); } return json(route, { user: { emailAddress: s.email } }); });
+  await page.route(/\/files\/af-steady\?/, (route) => (s.bad ? json(route, {}, 401) : route.fallback()));
+  if (o.firstRefused) s.refuse = 1;
+  await page.goto('factory/#/new');
+  await page.evaluate((k) => { const now = Date.now(); k['af-asked'].y.at = now; k['af-idea'].at = now; Object.keys(k).forEach((x) => localStorage.setItem(x, JSON.stringify(k[x]))); }, KEPT);
+  await page.reload();
+  await page.locator('#signInBtn').click();
+  await expect(page.locator('#appPick')).toBeVisible();
+  await expect.poll(() => s.seen).toBeGreaterThan(0);
+  await page.waitForTimeout(150);
+  s.saved = () => page.evaluate((ks) => ks.map((k) => localStorage.getItem(k) || ''), Object.keys(KEPT));
+  s.tab = await other(context);
+  s.was = await s.tab.evaluate(() => DashAuth.read());
+  s.end = async (how) => {
+    if (how === 'signed out') { await s.tab.evaluate(() => DashAuth.clear()); return expect(page.locator('#view [data-action="signin"]')).toBeVisible(); }
+    s.bad = true;
+    await page.locator('#refreshBtn').click();
+    await expect(page.locator('#view')).toContainText('Sign-in expired.');
+    s.bad = false;
+  };
+  s.back = async () => { await s.tab.evaluate((w) => DashAuth.save(w.access_token, Date.now() + 3e6, w.scope), s.was); await expect(page.locator('#appPick')).toBeVisible(); };
+  return s;
+}
+const all = (list) => list.every((v) => v.includes('half typed'));
+
+for (const how of ['expired', 'signed out']) {
+  test('factory: ' + how + ', the account cannot be checked once at the next sign-in: saved drafts stay, out of sight, and come back once it is known', async ({ page, context, guard, allowedConsole }) => {
+    allowedConsole.push(/status of 40[13]/);
+    const s = await savedFactory(page, context, guard);
+    await s.end(how);
+    s.refuse = 2;
+    await s.back();
+    await page.waitForTimeout(300);
+    expect(all(await s.saved())).toBe(true);
+    expect(await page.locator('#view').innerHTML()).not.toContain('half typed');
+    await page.locator('#refreshBtn').click();
+    await expect.poll(() => page.locator('#view').innerHTML()).toContain('half typed');
+    expect(all(await s.saved())).toBe(true);
+  });
+
+  test('factory: ' + how + ', checked late and a different account: saved drafts go then', async ({ page, context, guard, allowedConsole }) => {
+    allowedConsole.push(/status of 40[13]/);
+    const s = await savedFactory(page, context, guard);
+    await s.end(how);
+    s.refuse = 2; s.email = 'second@example.test';
+    await s.back();
+    await page.waitForTimeout(300);
+    expect(all(await s.saved())).toBe(true);
+    expect(await page.locator('#view').innerHTML()).not.toContain('half typed');
+    await page.locator('#refreshBtn').click();
+    await expect.poll(async () => (await s.saved()).join('')).not.toContain('half typed');
+    expect(await page.locator('#view').innerHTML()).not.toContain('half typed');
+  });
+}
+
+test('factory: an account never known before a sign-out: saved drafts are not deleted', async ({ page, context, guard, allowedConsole }) => {
+  allowedConsole.push(/status of 403/);
+  const s = await savedFactory(page, context, guard, { firstRefused: true });
+  await s.end('signed out');
+  await s.back();
+  await page.waitForTimeout(300);
+  expect(all(await s.saved())).toBe(true);
+});
+
+test('factory: the same account after a sign-out keeps its saved drafts', async ({ page, context, guard }) => {
+  const s = await savedFactory(page, context, guard);
+  await s.end('signed out');
+  await s.back();
+  await expect.poll(() => page.locator('#view').innerHTML()).toContain('half typed');
+  expect(all(await s.saved())).toBe(true);
+});
