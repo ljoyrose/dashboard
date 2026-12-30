@@ -344,7 +344,7 @@
           if (noteFor) { noteFor = null; delete entry.note_for_id; }   // a note on today's done row does not belong to an earlier day
         }
         if (!paper && !entry.note_for_id && !entry.time_given && BLDDue.timesPerDay) {   // a job done n times a day: this press is the next part, never a repeat of the last
-          var times = BLDDue.timesPerDay(rules, t.type_key, today, null);
+          var times = BLDDue.timesPerDay(rules, t.type_key, today, Object.assign({ types: types }, target));
           if (times > 1) {
             var mine = todays(t.type_key).filter(function (l) {
               return l.outcome !== 'note' && l.outcome !== 'not_done' && ['subject_id', 'area_id', 'litter_id'].every(function (k) { return String(l[k] || '') === String(entry[k] || ''); });
