@@ -136,6 +136,7 @@ function sinkVisitTypeSave_(req) {
       return !!m && !!lists && lists.indexOf(m[1]) >= 0;
     }, 500);
     if (!fields) errors.fields = 'Each field must be on one of the chosen lists.';
+    (fields || []).forEach(function (s) { var m = VISIT_.FIELD_RE.exec(s); if (!errors.fields && !outsideMaySee_(m[1], m[2])) errors.fields = outsideNever_(m[2]); });
     var years = String(f.data_years == null ? '' : f.data_years).trim();
     if (years && (!/^\d{1,2}$/.test(years))) errors.data_years = 'Years as a whole number.';
     var jobs = visitList_(f.record_jobs, function (s) { return VISIT_.JOB_RE.test(s); });
@@ -245,6 +246,7 @@ function visitFieldRows_(fields, bad) {
     var f = cache[m[1]];
     if (!f) throw bad('fields', 'That list does not exist yet.');
     if (m[2] === 'tenant_id' || f.header.indexOf(m[2]) < 0) throw bad('fields', 'One of the ticked fields was not found. Reload the page.');
+    if (!outsideMaySee_(m[1], m[2])) throw bad('fields', outsideNever_(m[2]));
     if (seen[m[1] + '.' + m[2]]) return;
     seen[m[1] + '.' + m[2]] = true;
     out.push([m[1], m[2], m[3] ? 'last4' : '']);

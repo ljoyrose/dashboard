@@ -105,6 +105,21 @@ function inspectRead_(title) {
   return f;
 }
 
+var OUTSIDE_MAY_SEE_ = {
+  subject: ['name', 'sex', 'dob', 'dod', 'breed', 'kind', 'size_band', 'coat_type', 'neuter_status', 'neuter_date', 'chip_number'],
+  microchip: ['chip_number', 'implanted_on'],
+  subject_status: ['state', 'from_date', 'to_date'],
+  health_screen: ['test', 'grade', 'result', 'tested_on', 'valid_until'],
+  fit_to_breed: ['assessed_on', 'done_on', 'outcome', 'clinical_finding', 'history_finding', 'handling_finding', 'conformation_meets', 'bcs', 'valid_until'],
+  litter: ['dob', 'born_on'],
+  area_reading: ['room', 'reading_type', 'min_c', 'max_c', 'spot_c', 'period_start', 'taken_at', 'in_range', 'photo'],
+  check_log: ['job', 'room', 'dog', 'outcome', 'amount', 'happened_at', 'taken_at']
+};
+function outsideMaySee_(list, col) {
+  return Object.prototype.hasOwnProperty.call(OUTSIDE_MAY_SEE_, list) && OUTSIDE_MAY_SEE_[list].indexOf(col) >= 0;
+}
+function outsideNever_(col) { return 'This is never shared outside the business: ' + String(col).replace(/_/g, ' ') + '. Untick it.'; }
+
 /** A list a link may show? Never a score list, whatever anyone ticks. */
 function inspectListOk_(key) {
   if (typeof key !== 'string' || /^score_/.test(key)) return false;
@@ -322,7 +337,7 @@ function inspectSinkRead_(req, who, now, photoCheck) {   // photoCheck: a readin
   var data = site ? inspectSiteData_(key, tenant) : inspectListData_(key, tenant);
   if (!data) throw err_('FILE_MISSING', 'That list does not exist yet.');
   var fields = data.header.filter(function (c) {
-    return c && c !== 'tenant_id' && !/score/i.test(c) && Object.prototype.hasOwnProperty.call(cols, c) && cols[c] !== null;   // never a score column
+    return outsideMaySee_(key, c) && Object.prototype.hasOwnProperty.call(cols, c) && cols[c] !== null;
   });
   if (!fields.length) throw denied;
   if (!site) {
@@ -421,7 +436,7 @@ function sinkInspectChoices_() {
   Object.keys(INSPECT.LISTS).forEach(function (k) {
     if (!inspectListOk_(k)) return;
     var f = INSPECT_SITE[k] ? inspectSiteData_(k, tenant) : inspectListData_(k, tenant);
-    if (f) lists[k] = f.header.filter(function (c) { return c && c !== 'tenant_id' && !/score/i.test(c); });
+    if (f) lists[k] = f.header.filter(function (c) { return outsideMaySee_(k, c); });
   });
   return {
     dogs: dogs, lists: lists, keys: INSPECT.LISTS, today: today, now: londonIso_(new Date()).slice(0, 16),
@@ -474,6 +489,7 @@ function sinkInspectMake_(spec, adminEmail) {
       var red = w && typeof w === 'object' ? String(w.redaction || '') : '';
       if (!name || name === 'tenant_id' || f.header.indexOf(name) < 0) throw bad('fields', 'One of the ticked fields was not found. Reload the page.');
       if (/score/i.test(name)) throw bad('fields', 'A link never shows scores.');
+      if (!outsideMaySee_(list, name)) throw bad('fields', outsideNever_(name));
       if (INSPECT.REDACTIONS.indexOf(red) < 0) throw bad('fields', 'That way of hiding part of a value is not known.');
       if (done[name]) return;
       done[name] = true;

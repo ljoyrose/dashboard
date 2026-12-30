@@ -172,7 +172,7 @@ test('owner page: only the signed-in owner can make, list or stop a link', () =>
   env.email = 'owner@example.test';
   const c = env.ctx.ui_inspectChoices();
   assert.equal(c.ok, true);
-  assert.deepEqual(Array.from(c.result.lists.subject), ['id', 'name', 'dob', 'sex', 'chip_number']);
+  assert.deepEqual(Array.from(c.result.lists.subject), ['name', 'dob', 'sex', 'chip_number']);
   assert.equal(c.result.lists.score_point, undefined);
   assert.equal(c.result.dogs.length, 5);
   assert.equal(c.result.page_url, '');
@@ -308,17 +308,17 @@ test('fit to breed: the job\'s saved records show with the old list, valid until
     `clg-5,${fx.TENANT},cty-ftb-1,sub-test-a,ok,2026-08-10T12:00:00Z,wrong day,2026-08-10T12:00:00Z,Owner,,import,false`,
     `clg-6,${fx.TENANT},cty-ftb-1,sub-test-a,ok,2026-08-11T12:00:00Z,corrected,2026-08-11T12:00:00Z,Owner,clg-5,import,false`]));
   const choices = env.ctx.sinkInspectChoices_();
-  assert.deepEqual(Array.from(choices.lists.fit_to_breed), ['id', 'subject_id', 'assessed_on', 'vet_name', 'done_on', 'outcome', 'note', 'valid_until']);
+  assert.deepEqual(Array.from(choices.lists.fit_to_breed), ['assessed_on', 'done_on', 'outcome', 'valid_until']);
   assert.equal(make(env, { fields: { fit_to_breed: ['done_on', 'taken_by'] } }).code, 'INVALID');   // who typed it stays the owner's
   assert.equal(make(env, { fields: { fit_to_breed: ['done_on', 'how_recorded'] } }).code, 'INVALID');
-  const m = make(env, { fields: { fit_to_breed: ['assessed_on', 'vet_name', 'done_on', 'outcome', 'note', 'valid_until'] } });
+  const m = make(env, { fields: { fit_to_breed: ['assessed_on', 'done_on', 'outcome', 'valid_until'] } });
   assert.equal(m.ok, true, JSON.stringify(m));
   const r = read(env, m.result.code, 'fit_to_breed');
   assert.equal(r.ok, true, JSON.stringify(r));
   const rows = JSON.parse(JSON.stringify(r.result.rows));
   assert.deepEqual(rows.map((x) => x.done_on || x.assessed_on).sort(), ['2025-07-01', '2026-08-11', '2026-08-13']);   // the old row, and only this dog's standing ftb records
   const rec = rows.find((x) => x.done_on === '2026-08-13');
-  assert.deepEqual(rec, { subject_id: 'sub-test-a', assessed_on: '', vet_name: '', done_on: '2026-08-13', outcome: 'ok', note: 'Fit no conditions', valid_until: '2027-08-13' });
+  assert.deepEqual(rec, { subject_id: 'sub-test-a', assessed_on: '', done_on: '2026-08-13', outcome: 'ok', valid_until: '2027-08-13' });
   assert.equal(Object.prototype.hasOwnProperty.call(rec, 'taken_by'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(rec, 'how_recorded'), false);
 });
@@ -432,4 +432,55 @@ test('a column named like a score is never offered, never accepted and never sho
   const r = read(env, m.result.code, 'health_screen');
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(Array.from(r.result.fields).includes('body_score'), false);
+});
+
+const PRIVATE = {
+  subject: ['source', 'name_as_imported', 'parents_as_stated', 'photo', 'rx_sample_file_url', 'made_up_later'],
+  subject_status: ['reason', 'end_reason', 'set_by', 'made_up_later'],
+  health_screen: ['attributed_to', 'source_text', 'certainty', 'made_up_later'],
+  fit_to_breed: ['vet_name', 'practice', 'notes', 'entered_by', 'document_id', 'made_up_later'],
+  litter: ['raw_name', 'pairing', 'attending_vet', 'sire_subject_id', 'made_up_later'],
+  microchip: ['implanted_by', 'source', 'made_up_later'],
+  area_reading: ['taken_by', 'mitigation_note', 'device_id', 'made_up_later'],
+  check_log: ['taken_by', 'note', 'exceptions', 'covered_ids', 'item', 'made_up_later']
+};
+const OPEN = { subject: 'name', subject_status: 'state', health_screen: 'test', fit_to_breed: 'assessed_on', litter: 'dob', microchip: 'chip_number', area_reading: 'min_c', check_log: 'outcome' };
+function privateWorld() {
+  const env = setup(), who = { subject: 'id', litter: 'dam_subject_id', area_reading: 'area_id' };
+  Object.keys(PRIVATE).forEach((t) => {
+    const cols = [...new Set(['id', 'tenant_id', who[t] || 'subject_id', 'happened_at', 'taken_at', 'check_type_id', 'area_id', 'corrects_id', 'litter_id', OPEN[t]].concat(t === 'subject' ? ['dob', 'sex'] : [], PRIVATE[t]))];
+    const row = cols.map((c) => (c === 'id' ? (t === 'subject' ? 'sub-test-a' : t + '-1') : c === 'tenant_id' ? fx.TENANT : c === (who[t] || 'subject_id') && t !== 'area_reading' ? 'sub-test-a' : /_at$/.test(c) ? '2026-10-10T08:00:00Z' : c === OPEN[t] ? '2024-03-03' : PRIVATE[t].includes(c) ? 'zz9 private' : ''));
+    const f = env.file('BLD-' + t + '.csv'), text = crlf([cols.join(','), row.join(',')]);
+    if (f.length) { f[0].content = text; f[0].sheet = undefined; } else env.addFile('BLD-' + t + '.csv', text);
+  });
+  return env;
+}
+
+test('people, reasons, sources, notes and any column nobody has allowed are not offered for a link, and refused by name if asked for @regression', () => {
+  const env = privateWorld(), lists = env.ctx.sinkInspectChoices_().lists;
+  Object.keys(PRIVATE).forEach((t) => {
+    assert.deepEqual(Array.from(lists[t]).filter((c) => PRIVATE[t].includes(c) || /_id$|^id$/.test(c)), [], t);
+    assert.ok(Array.from(lists[t]).includes(OPEN[t]), t);
+    PRIVATE[t].forEach((c) => {
+      const r = make(env, { fields: { subject: ['name'], [t]: [c] } });
+      assert.equal(r.code, 'INVALID', t + '.' + c); assert.match(r.fields.fields, new RegExp('never shared outside the business: ' + c.replace(/_/g, ' ')));
+    });
+  });
+  assert.equal(env.file('BLD-inspect_link.csv')[0].content.trim().split(/\r?\n/).length, 1);
+});
+
+test('a link made before the lock, with private columns saved on it, no longer sends them; a list with nothing else on it is not shown @regression', () => {
+  const env = privateWorld();
+  const m = make(env, { fields: { subject: ['name'], subject_status: ['state'], health_screen: ['test'], fit_to_breed: ['assessed_on'], litter: ['dob'], microchip: ['chip_number'], area_reading: ['min_c'] } });
+  assert.equal(m.ok, true, JSON.stringify(m));
+  const f = env.file('BLD-inspect_link_field.csv')[0], head = f.content.split(/\r?\n/)[0].split(','), link = f.content.split(/\r?\n/)[1].split(',')[head.indexOf('link_id')];
+  let n = 0;
+  Object.keys(PRIVATE).forEach((t) => PRIVATE[t].forEach((c) => { n += 1; f.content += head.map((h) => ({ id: 'old-' + n, tenant_id: fx.TENANT, link_id: link, table_name: t, field_name: c, redaction: '' }[h] || '')).join(',') + '\r\n'; }));
+  Object.keys(PRIVATE).forEach((t) => {
+    const r = read(env, m.result.code, t);
+    if (t === 'check_log') { assert.equal(r.code, 'NOT_ALLOWED'); return; }
+    assert.equal(r.ok, true, t + JSON.stringify(r)); assert.equal(r.result.rows.length, 1, t);
+    assert.doesNotMatch(JSON.stringify(r), /zz9/, t);
+    PRIVATE[t].forEach((c) => assert.equal(Array.from(r.result.fields).includes(c), false, t + '.' + c));
+  });
 });
