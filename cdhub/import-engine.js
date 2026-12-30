@@ -258,7 +258,7 @@
       if (fs.some(function (f) { return f.def.type === 'datetime' && x.fields[f.name] && x.fields[f.name].slice(0, 10) < weekAgo; })) x.fields.confirm_unusual = 'yes';
       var dk = dupOf(t, x.fields, dc);
       if (have[dk]) { x.state = 'have'; x.why = 'already on file'; return; }
-      if (DAY_COL[key] && !x.fields[DAY_COL[key]]) { x.why = 'needed: ' + DAY_COL[key]; return; }
+      if (DAY_COL[key] && !x.fields[DAY_COL[key]]) { x.why = 'needed: Date'; return; }
       if (seen[dk] && !whole(t)) { x.why = 'repeated in this file (row ' + seen[dk] + ')'; return; }
       if (seen[dk]) { x.same = seen[dk]; out.same = (out.same || 0) + 1; }   // two doses on one day can be real: flagged, not blocked
       else seen[dk] = x.line;

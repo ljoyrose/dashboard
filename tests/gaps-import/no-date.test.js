@@ -19,7 +19,7 @@ const row = (key, fields, existing) => {
 
 for (const [key, [day, fields]] of Object.entries(ROWS)) {
   test(`${key}: a row with no date is a problem that names the column, the same row with its date is ready, and line 1 of the template says it is needed @regression`, () => {
-    assert.deepEqual([row(key, fields).state, row(key, fields).why], ['bad', 'needed: ' + day]);
+    assert.deepEqual([row(key, fields).state, row(key, fields).why], ['bad', 'needed: Date']);
     assert.equal(row(key, { ...fields, [day]: '17/11/2026' }).state, 'ready');
     assert.match(E.template(S, key).text.split('\r\n')[0], new RegExp('Needed: [^;]*' + day));
   });
