@@ -1,5 +1,3 @@
-// Web Estate Hub, Stage 5 (Add). Run: node --test tests/estate/add.test.js
-// Every name here is invented (example.com / example.org / .test style). No estate row lives in this repo.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const A = require('../../estate/add.js');
