@@ -43,7 +43,7 @@ var AdminView = (function () {
     ['phone', 'Set up a device', 'qr', 5, 'Devices'], ['saving', 'This device', 'save', 5, 'Devices'],
     ['visits', 'Visits', 'inspect', 7, 'People'], ['staff', 'Add staff', 'staff', 5, 'People'], ['visitor', 'Add visitor', 'visitor', 6, 'People'],
     ['inspect', 'Inspector links', 'inspect', 7, 'People'], ['lost', 'Lost device / code', 'lost', 2, 'People'],
-    ['print', 'Print', 'print', 4, 'Tools'], ['rules', 'Rules & limits', 'rules', 3, 'Tools'],
+    ['print', 'Print', 'print', 4, 'Tools'], ['imports', 'Import & export', 'save', 4, 'Tools'], ['rules', 'Rules & limits', 'rules', 3, 'Tools'],
     ['records', 'Records kept', 'records', 0, 'Tools'], ['checks', 'Check settings', 'check', 3, 'Tools'],
     ['health', 'System health', 'health', 5, 'Tools'], ['features', 'Features on/off', 'toggle', 3, 'Tools'],
     ['display', 'Display', 'eye', 6, 'Tools']   // the owner 17 Nov 2026: display choices are settings here, not buttons on cards
@@ -469,6 +469,7 @@ var AdminView = (function () {
     if (id === 'lost') return 'Stop a code';
     if (id === 'features') return 'Turn parts on or off';
     if (id === 'print') return 'Rooms · dogs · litters';
+    if (id === 'imports') return 'CSV files';
     if (id === 'rules') { var k = {}; rows(v.T, 'BLD-breeding_rule.csv').forEach(function (r) { if (r.rule_key) k[r.rule_key] = 1; }); return Object.keys(k).length + ' rules'; }
     if (id === 'records') return rows(v.T, 'BLD-retention_setting.csv').length ? 'Per section' : 'Coming';
     if (id === 'checks') { var n = 0; rows(v.T, 'BLD-check_type.csv').forEach(function (r) { if (r.type_key && String(r.active).toLowerCase() !== 'false') n++; }); return n ? n + ' checks' : 'No checks'; }
@@ -494,6 +495,7 @@ var AdminView = (function () {
       + '<p class="mut">Most often first. Laws to check are on each job’s card when it is built.</p></details></section>';
   }
 
+  function linkOn(v, id) { var N = window.HubNav; return !N || !N.viewOn || N.viewOn({ rows: rows(v.T, 'BLD-breeding_rule.csv'), iso: v.today, id: id }); }
   function page(v) {
     if (!on(v.T)) return '<h2>Settings</h2><div class="card"><p class="mut">Only the owner sees Settings.</p></div>';
     var groups = [], seen = {};
@@ -501,7 +503,8 @@ var AdminView = (function () {
     var html = '<h2 class="adm-h">' + icon('shield') + ' Settings <span class="adm-lock">Only you</span></h2>'
       + '<p class="adm-script">' + ownerPage(v, 'Script page') + '</p>' + ownerUrlForm(v);   // the owner 15 Nov 2026: always one tap to the owner page
     groups.forEach(function (g) {
-      html += '<h3 class="adm-g">' + g + '</h3><div class="adm-grid">' + CARDS.filter(function (c) { return c[4] === g; }).map(function (c) {
+      html += '<h3 class="adm-g">' + g + '</h3><div class="adm-grid">' + CARDS.filter(function (c) { return c[4] === g && (c[0] !== 'imports' || linkOn(v, c[0])); }).map(function (c) {
+        if (c[0] === 'imports') return '<button type="button" class="adm-card adm-line l' + c[3] + '" data-go="' + c[0] + '">' + icon(c[2], 'c' + c[3]) + '<span>' + v.esc(c[1]) + '</span><small>' + sub(v, c[0]) + '</small></button>';
         var open = S.open === c[0];
         return '<button type="button" class="adm-card adm-line l' + c[3] + (open ? ' sel' : '') + (c[0] === 'phone' || c[0] === 'codes' ? ' adm-hero' : '') + '" data-adm-open="' + c[0] + '" aria-expanded="' + open + '">'
           + icon(c[2], 'c' + c[3]) + '<span>' + v.esc(c[1]) + '</span><small>' + sub(v, c[0]) + '</small></button>';
