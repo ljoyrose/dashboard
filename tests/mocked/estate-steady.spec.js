@@ -274,3 +274,24 @@ test('Sign out while typing clears the rows at once', async ({ page }) => {
   await page.evaluate(() => document.querySelector('[data-action="signout"]').click());
   await gone(page);
 });
+
+for (const [name, typed] of [['Search', { '[data-find]': 'item5.example' }], ['the Add box', { '[data-add="company"]': 'New Co', '[data-add="input"]': 'half-typed.exam' }]]) {
+  test('text half typed in ' + name + ' comes back after the sign-in expires and is renewed', async ({ page, allowedConsole }) => {
+    allowedConsole.push(/status of 401/);
+    const s = await open(page, 'all');
+    if (name !== 'Search') await page.locator('[data-action="addtoggle"]').click();
+    for (const k of Object.keys(typed)) { await page.locator(k).click(); await page.keyboard.type(typed[k]); }
+    s.expired = true;
+    const n = s.reads;
+    await page.clock.fastForward(10000);
+    await expect.poll(() => s.reads).toBeGreaterThan(n);
+    await gone(page);
+    s.expired = false;
+    await page.locator('#view [data-action="signin"]').click();
+    await expect(page.locator('#view')).toContainText('item5.example.com');
+    for (const k of Object.keys(typed)) {
+      await expect(page.locator(k)).toBeVisible();
+      await expect(page.locator(k)).toHaveValue(typed[k]);
+    }
+  });
+}
