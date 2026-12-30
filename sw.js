@@ -41,7 +41,7 @@ var BASE = self.registration ? new URL(self.registration.scope) : new URL('./', 
 var ALLOWED = SHELL.concat(LATER).map(function (p) { return new URL(p, BASE).pathname; });
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(SHELL.map(function (p) { return keep(c, p); })); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(SHELL.map(function (p) { return keep(c, p); })).then(function () { return Promise.all(LATER.map(function (p) { return caches.match(new URL(p, BASE).href).then(function (had) { return had && keep(c, p).catch(function () {}); }); })); }); }).then(function () { return self.skipWaiting(); }));
 });
 // One file into the new kept copy. A file already kept by an older version is asked for with its ETag: unchanged (304), the
 // old copy is reused and nothing is downloaded again. Any failure fails the install, as addAll did.
@@ -67,7 +67,7 @@ self.addEventListener('message', function (e) {
   if (e.data !== 'warm') return;
   e.waitUntil(caches.open(CACHE).then(function (c) {
     return LATER.reduce(function (p, f) { return p.then(function () { var u = new URL(f, BASE).pathname;
-      return c.match(u).then(function (hit) { return hit || fetch(u).then(function (res) { if (res.ok && res.type === 'basic') return c.put(u, res); }); }).catch(function () {}); }); }, Promise.resolve());
+      return c.match(u).then(function (hit) { return hit || fetch(u, { cache: 'no-store' }).then(function (res) { if (res.ok && res.type === 'basic') return c.put(u, res); }); }).catch(function () {}); }); }, Promise.resolve());
   }));
 });
 self.addEventListener('fetch', function (e) {

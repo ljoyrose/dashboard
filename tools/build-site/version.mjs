@@ -41,6 +41,13 @@ function pages(dir) {
   return found;
 }
 
+export function stampWorker(code, v) {
+  const line = /^var CACHE = '([^'\\]+)';$/gm;
+  const found = code.match(line) || [];
+  if (found.length !== 1) throw new Error('sw.js: expected one plain "var CACHE = \'...\';" line, found ' + found.length);
+  return code.replace(line, (all, name) => "var CACHE = '" + name + '-' + v + "';");
+}
+
 export function versionSite(root, v) {
   const missing = [];
   let n = 0;
@@ -53,6 +60,8 @@ export function versionSite(root, v) {
     n += r.n;
   }
   if (missing.length) throw new Error('Named in a page but not in the site:\n' + missing.join('\n'));
+  const sw = path.join(root, 'sw.js');
+  if (fs.existsSync(sw)) fs.writeFileSync(sw, stampWorker(fs.readFileSync(sw, 'utf8'), v));
   return n;
 }
 
