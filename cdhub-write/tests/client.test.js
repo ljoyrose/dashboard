@@ -1610,6 +1610,27 @@ test('outbox: a save answered UNEXPECTED is kept, not refused, and is looked up 
   assert.equal(r.kept, 0);
 });
 
+test('outbox: a kept job entry that turns out to be saved already tells whoever waits for it which row it is: looked up, or named in the answer @regression', async () => {
+  const at = new Date(Date.now() - 7 * 3600000).toISOString();
+  const entry = (rid, when, over) => Object.assign({ id: rid, at: when, body: { action: 'add', table: 'check_log', request_id: rid, fields: { check_type_id: 'cty-1', subject_id: 'sub-a', happened_at: at } } }, over);
+  const run = async (kept, answer) => {
+    const local = memStore(); local.setItem('bld.outbox', JSON.stringify([kept]));
+    const f = async (url, init = {}) => {
+      if (!init.method || init.method === 'GET') return { json: async () => ({ ok: true, saveEnabled: true, readEnabled: true, tables: [{ key: 'check_log', on: true, mode: 'direct' }], proposed: [] }) };
+      return { json: async () => answer(JSON.parse(init.body)) };
+    };
+    const s = BLDSave.create({ fetch: f, localStorage: local, sessionStorage: null });
+    s.setScriptUrl(GOOD_URL); await s.checkStatus(); s.setCode('ABC');
+    const told = []; s.outbox.onDelivered((item, j) => told.push([item.id, (j.result.ids || [])[0] || j.result.was || '']));
+    await s.outbox.flush({ old: true });
+    return { told, kept: s.outbox.count() };
+  };
+  const row = { id: 'log-own', check_type_id: 'cty-1', subject_id: 'sub-a', area_id: '', happened_at: at };
+  assert.deepEqual(await run(entry('rq-old-00001', at), (b) => ({ ok: true, result: { rows: b.filter && b.action === 'read' ? [Object.assign({}, row, { id: 'log-other', happened_at: new Date(Date.parse(at) - 3600000).toISOString() }), row] : [] } })), { told: [['rq-old-00001', 'log-own']], kept: 0 });
+  const now = new Date().toISOString();
+  assert.deepEqual(await run(entry('rq-new-00001', now, { unsure: true }), () => ({ ok: false, code: 'DUPLICATE', message: 'x', duplicate_of: 'log-was' })), { told: [['rq-new-00001', 'log-was']], kept: 0 });
+});
+
 test('kept-check: an entry the script answered UNEXPECTED is checked first at any age @regression', () => {
   const K = require('../../cdhub/staff/lib/kept-check.js');
   const now = Date.parse('2026-12-01T10:00:00Z');
