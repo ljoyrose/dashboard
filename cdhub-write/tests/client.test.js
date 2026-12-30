@@ -2001,6 +2001,18 @@ const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z'
     assert.equal(await look(role, 'check_log', round, [done2({ exceptions: 'sub-b:not_here:Pretend' })], act), 'alike');
     assert.equal(await look(role, 'check_log', Object.assign({}, round, { dog_ids: 'sub-b' }), [done2({ covered_ids: '' })], act), 'found', 'nobody was there');
     const again = Object.assign({}, round, { corrects_id: 'c1' });
+    for (const [m, first, a] of [[mine, logRow({}), {}], [again, done2({}), act]]) {
+      const by = (id, on, o) => Object.assign({}, first, { id, corrects_id: on }, o), twin = (o) => Object.assign({}, first, m, { id: 'c2', covered_ids: first.covered_ids || '' }, o), voided = (id, on) => by(id, on, { outcome: 'void' });
+      const ask = async (rows, f) => { const hit = {}; return [await look(role, 'check_log', f || m, [first].concat(rows), Object.assign({ hit }, a)), !!hit.removed]; }, off = Object.assign({}, m, { outcome: 'void' });
+      assert.deepEqual(await ask([twin()]), ['found', false], 'the same change');
+      assert.deepEqual(await ask([by('c2', 'c1', { note: 'Pretend' })]), ['alike', false], 'changed');
+      assert.deepEqual(await ask([voided('c2', 'c1')]), ['alike', true], 'removed');
+      assert.deepEqual(await ask([by('c2', 'c1', { note: 'Pretend' }), voided('c3', 'c2')]), ['alike', true], 'changed, then removed');
+      assert.deepEqual(await ask([twin(), voided('c3', 'c2')]), ['alike', true], 'the same change, then removed');
+      assert.deepEqual(await ask([voided('c2', 'c1')], off), ['found', true], 'taken off already');
+      assert.deepEqual(await ask([by('c2', 'c1', { note: 'Pretend' }), voided('c3', 'c2')], off), ['found', true], 'changed, then taken off already');
+      assert.deepEqual(await ask([by('c2', 'c1', { note: 'Pretend' })], off), ['alike', false], 'taking off a record changed since');
+    }
     assert.equal(await look(role, 'check_log', again, [done2({}), done2({ id: 'c2', corrects_id: 'c1' })], act), 'found');
     assert.equal(await look(role, 'check_log', again, [done2({}), done2({ id: 'c2', corrects_id: 'c1', covered_ids: 'sub-c' })], act), 'alike');
     assert.equal(await look(role, 'check_log', again, [done2({})], act), 'missing');

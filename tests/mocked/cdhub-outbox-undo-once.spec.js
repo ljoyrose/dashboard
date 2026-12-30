@@ -192,6 +192,13 @@ test('a line for an entry held because one is on file names the animal and the j
     expect(w.rows.slice(2).map((x) => x.r.corrects_id)).toEqual(['c3']);
     return;
   }
+  w.rows.push({ t: 'check_log', r: Object.assign({}, row, { id: 'c3', corrects_id: 'c2', outcome: 'void' }) });
+  await page.evaluate(() => { const a = hubList(HUB_BOX); a.forEach((x) => { delete x.onFile; }); hubPut(HUB_BOX, a); return hubFlush({ ask: true }); });
+  await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('This was saved, then removed. Send only to save it again.');
+  await expect(w.bar.locator('[data-outbox-on-file]')).not.toContainText('changed');
+  expect(w.sent).toEqual([]);
+  await page.evaluate((f) => { const a = hubList(HUB_BOX); a.forEach((x) => { x.body.fields = f; }); hubPut(HUB_BOX, a); }, mine[0]);
+  w.rows.length = 1;
   w.rows[0].r = Object.assign({}, mine[0], { id: 'c2', covered_ids: '', taken_at: row.taken_at });
   await w.bar.locator('[data-outbox-decide]').click();
   await expect.poll(() => w.kept('cdhub.outbox')).toEqual([]);
