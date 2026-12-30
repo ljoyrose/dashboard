@@ -6889,7 +6889,7 @@ function hubFlush(o){
       could not check = kept, not sent this time. */
    if(!(o&&o.only&&it.body.table==='dispense')&&window.BLDKeptCheck&&(BLDKeptCheck.needsCheck(it,Date.now())||Date.now()-Date.parse(it.at)>=HUB_BOX_AUTO&&BLDKeptCheck.needsCheck(Object.assign({},it,{checkFirst:true})))){
     hubInFlight[it.id]=1; var st;
-    var hit={}; try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); },'',hit); }catch(e){ st='unknown'; }
+    var hit={asks:true}; try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); },'',hit); }catch(e){ st='unknown'; }
     delete hubInFlight[it.id];
     if(st==='alike'&&!(o&&o.only)){ var was=it.body.table==='area_reading'?tempDupAnswer(it.body.fields||{},{}):{}; if(/^already /.test(was.message||'')) hubRefuse(it.id,{ok:false,code:'DUPLICATE',message:was.message}); else hubOnFile(it.id,false,hit.removed); continue; }
     if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,was:hit.ids||[],at:it.at}}); continue; }
@@ -7089,7 +7089,7 @@ function hubBoxDraw(){
   +'<button type="button" class="btn" data-outbox-send-old'+(oldBusy?' disabled':'')+'>'+(oldBusy?'Sending…':'Send')+'</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button>'+(fresh.length||hubFlushing?'':hideB)+'</div>'
   +(hubAsk==='old'?hubAskRow(oldItems,'not sent'):'');
  if(old) h+=hubOldKinds(oldItems);
- onFile.forEach(function(x){ var b=x.body||{}; h+='<div class="hob-row"><span data-outbox-on-file="'+esc(x.id)+'">Not sent: '+esc(hubEntry(b))+'. '+esc(window.BLDKeptCheck?BLDKeptCheck.says(x):'')+'</span><button type="button" class="btn" data-outbox-decide="'+esc(x.id)+'">Send</button><button type="button" class="btn quiet" data-outbox-decide-remove="'+esc(x.id)+'">Remove</button></div>'; });
+ onFile.forEach(function(x){ var b=x.body||{}; h+='<div class="hob-row"><span data-outbox-on-file="'+esc(x.id)+'">Not sent: '+esc(hubEntry(b))+'. '+esc(window.BLDKeptCheck&&BLDKeptCheck.says?BLDKeptCheck.says(x):'')+'</span><button type="button" class="btn" data-outbox-decide="'+esc(x.id)+'">Send</button><button type="button" class="btn quiet" data-outbox-decide-remove="'+esc(x.id)+'">Remove</button></div>'; });
  hubGroups(rf).forEach(function(g,i,gs){
   var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=g.items.every(function(x){ return x.table==='dispense'; })?'':hubSpan(g.items), n=g.items.length;
   var ids=g.items.map(function(x){ return x.id; }).join('|'), ph=pqNs(ids.split('|')).length;

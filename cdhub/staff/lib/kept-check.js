@@ -169,7 +169,7 @@
         if (!r || !r.ok || !seesColumns(item, r)) return 'unknown';
         var is = judge(item, r.rows || [], hit), far = !seesDays(item, r, now);
         if (hit) hit.far = far;
-        return is === 'missing' && (r.truncated || far) ? 'unknown' : is;
+        return is === 'missing' && (r.truncated || far) || is === 'alike' && !(hit && hit.asks) ? 'unknown' : is;
       }, function () { return 'unknown'; });
     }
     var all = [], seen = {};
@@ -180,7 +180,7 @@
       span = Math.ceil((Date.parse(end) - Date.parse(from)) / 86400000 / MAX_DAYS);
     }
     function one(d, n) {
-      if (d > end) { var is = judge(item, all, hit); if (hit) hit.far = far; if (hit && is === 'found') hit.ids = rowIds(item, all); return Promise.resolve(is === 'missing' && (cut || far) ? 'unknown' : is); }
+      if (d > end) { var is = judge(item, all, hit); if (hit) hit.far = far; if (hit && is === 'found') hit.ids = rowIds(item, all); return Promise.resolve(is === 'missing' && (cut || far) || is === 'alike' && !(hit && hit.asks) ? 'unknown' : is); }
       var to = shift(d, n - 1), q = { from: d, to: to > end ? end : to };
       if (b.table === 'area_reading' && f.area_id) q.area_id = f.area_id;
       return Promise.resolve(read(b.table, q)).then(function (r) {

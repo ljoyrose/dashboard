@@ -204,3 +204,16 @@ test('a line for an entry held because one is on file names the animal and the j
   await expect.poll(() => w.kept('cdhub.outbox')).toEqual([]);
   expect(w.sent).toEqual([]);
 })));
+
+test('a line held because one is on file is still drawn on the hub and the staff page when the look-up file is an older one without its sentences @regression', async ({ page }) => {
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  await page.route(/\/lib\/kept-check\.js/, async (route) => { const r = await route.fetch(); return route.fulfill({ response: r, body: (await r.text()) + ';delete BLDKeptCheck.says;' }); });
+  const w = await world(page, KIND.dose[0](), 7, { item: { onFile: true, undone: true, checkFirst: true } });
+  await expect(w.bar.locator('[data-outbox-on-file]')).toContainText('Not sent: Pretend tablet, 1 tablet, ');
+  await page.evaluate((u) => { localStorage.setItem('bld.device.code', 'FAKE-CODE-1'); localStorage.setItem('bld.scriptUrl', u); localStorage.setItem('bld.outbox', localStorage.getItem('cdhub.outbox')); }, SINK);
+  await page.goto('cdhub/staff/');
+  await expect(page.locator('#outbox [data-outbox-on-file]')).toContainText('Not sent: Pretend tablet, 1 tablet, ');
+  expect(errs).toEqual([]);
+  expect(w.sent).toEqual([]);
+});

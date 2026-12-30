@@ -1886,7 +1886,7 @@ test('the pretend read of the page tests answers as the script itself does for e
 
 const LOOK_NOW = Date.parse('2026-12-01T18:00:00Z');
 const look = (role, table, fields, rows, more = {}) => require('../../cdhub/staff/lib/kept-check.js').check(Object.assign({ id: 'r-kept-0001', at: '2026-12-01T07:00:00Z', body: { table, action: more.action || 'add', fields } }, more.item),
-  async (t, q) => { const r = readAs(role, t, rows, q, LOOK_NOW); if (more.answer) more.answer(r.result, q); return Object.assign({ ok: r.ok }, r.result); }, '2026-12-01', more.hit, LOOK_NOW);
+  async (t, q) => { const r = readAs(role, t, rows, q, LOOK_NOW); if (more.answer) more.answer(r.result, q); return Object.assign({ ok: r.ok }, r.result); }, '2026-12-01', more.old ? undefined : Object.assign(more.hit || {}, { asks: true }), LOOK_NOW);
 const FEED = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok', happened_at: '2026-12-01T07:00:00Z' }, UNDONE = { item: { undone: true, checkFirst: true } };
 const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z' }, FEED, o);
 
@@ -1958,6 +1958,16 @@ const logRow = (o) => Object.assign({ id: 'c1', taken_at: '2026-12-01T17:00:05Z'
 });
 
 ['OWNER', 'STAFF'].forEach((role) => {
+  test('kept-check with what the script gives the ' + role.toLowerCase() + ': a page that cannot ask the person is told "unknown", so an older page keeps the entry and never sends it @regression', async () => {
+    const dose = { subject_id: 'sub-a', given_on: '2026-12-01', product: 'Pretend tablet' }, now = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok' };
+    for (const [table, f, rows, more] of [['check_log', FEED, [logRow({ outcome: 'concern' })], {}], ['check_log', now, [logRow({ happened_at: '2026-12-01T10:00:00Z' })], {}], ['check_log', FEED, [logRow({}), logRow({ id: 'c2', corrects_id: 'c1', outcome: 'void' })], {}], ['dispense', dose, [Object.assign({ id: 'd1' }, dose)], UNDONE], ['area_reading', { area_id: 'area-1', min_c: '19', max_c: '21', period_start: '2026-12-01T00:00:00+00:00' }, [{ id: 't1', area_id: 'area-1', min_c: '19', max_c: '25', period_start: '2026-12-01T00:00:00+00:00', taken_at: '2026-12-01T07:00:10Z' }], {}]]) {
+      assert.equal(await look(role, table, f, rows, more), 'alike', table);
+      assert.equal(await look(role, table, f, rows, Object.assign({ old: true }, more)), 'unknown', table);
+    }
+    assert.equal(await look(role, 'check_log', FEED, [logRow({})], { old: true }), 'found');
+    assert.equal(await look(role, 'check_log', FEED, [], { old: true }), 'missing');
+  });
+
   test('kept-check with what the script gives the ' + role.toLowerCase() + ': an entry saved with a lost answer and changed or taken off since is never sent again by itself @regression', async () => {
     const own = Object.assign({}, FEED, { item: 'Pretend one', amount: '5' }), first = (o) => logRow(Object.assign({ item: 'Pretend one', amount: '5' }, o)), later = (o) => Object.assign(first({ id: 'c2', corrects_id: 'c1', taken_at: '2026-12-01T12:00:00Z' }), o);
     const nowJob = { check_type_id: 'feed', subject_id: 'sub-a', outcome: 'ok' }, nowRow = logRow({ happened_at: '2026-12-01T07:01:00Z', taken_at: '2026-12-01T07:01:00Z' });

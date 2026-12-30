@@ -460,7 +460,7 @@
     }
     function sendKept(item, byHand, sendOld) {
       if (inFlight[item.id]) return inFlight[item.id];
-      var hit = {}, K = keptLib(), checkFirst = !(byHand && item.body.table === 'dispense') && !!(K && K.needsCheck(item, Date.now()));
+      var hit = { asks: true }, K = keptLib(), checkFirst = !(byHand && item.body.table === 'dispense') && !!(K && K.needsCheck(item, Date.now()));
       var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }, '', hit) : Promise.resolve('missing')).then(function (state) {
         if (state === 'found') { authWait = null; coverAside(item.body); dropEntry(item.id); dropCache(item.body.table); delivered(item, { ok: true, result: { status: 'saved', repeat: true, earlier_try: true, ids: hit.ids || [] } }); return; }
         if (state === 'alike' && !byHand) { markOnFile(item.id, false, hit.removed); return; }
