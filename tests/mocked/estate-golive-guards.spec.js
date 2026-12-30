@@ -21,7 +21,7 @@ async function open(page, rows) {
   await page.locator('#view [data-action="signin"]').click();
 }
 
-test('C3: the newest scan time shows; C4: a monitor-only domain gets no suggested change', async ({ page }) => {
+test('the newest scan time shows; a monitor-only domain gets no suggested change', async ({ page }) => {
   await open(page, ROWS);
   await expect(page.locator('[data-last-scanned]')).toHaveText('Last scanned 2026-12-29 06:10 UK');
   const mine = page.locator('[data-mail-domain="mine.example.com"]');
@@ -33,7 +33,7 @@ test('C3: the newest scan time shows; C4: a monitor-only domain gets no suggeste
   await expect(theirs).toHaveAttribute('data-faults', /[1-9]/);
 });
 
-test('C3: rows never scanned say so', async ({ page }) => {
+test('rows never scanned say so', async ({ page }) => {
   await open(page, ROWS.map((r) => ({ ...r, checked_uk: '' })));
   await expect(page.locator('[data-last-scanned]')).toHaveText('Not scanned yet');
 });
