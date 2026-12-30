@@ -1,0 +1,98 @@
+// Temperatures page: a list that does not load is never drawn as an empty month. Pretend Drive only; invented rows.
+const { test, expect } = require('../support/test');
+
+const LOADED = { timeout: 20000 };
+const NOW = new Date('2026-01-12T20:00:00');
+const ROOMS = 'id,code,group_sort\narea-r1,R1,1\n';
+const NEEDS = 'id,tenant_id,need_type,target_table,target_id,from_date,to_date,source,set_by,set_on\n';
+const THERMOS = 'id,name,area_id\nthm-1,Sample thermometer,area-r1\n';
+const BANDS = 'id,band,age_from_days,age_to_days,min_temp,max_temp,from_date,to_date\ntb-a,Adult,0,,10,26,,\n';
+const READINGS = 'id,area_id,taken_at,period_start,min_c,max_c\nrdg-1,area-r1,2026-01-05T09:00:00Z,2026-01-05T00:00:00+00:00,12.0,15.0\nrdg-0,area-r1,2025-11-05T09:00:00Z,2025-11-05T00:00:00+00:00,12.0,15.0\n';
+const OUTDOOR = 'on_date,reading_kind,max_temp,min_temp\n2026-01-05,sample,5.3,-1.9\n';
+const FAIL = /Couldn\u2019t load temperatures\. Try again\./;
+
+function world(guard) {
+  const a0 = guard.world.files.find((x) => x.name === 'BLD-area.csv');
+  const upsert = (id, name, content) => {
+    const f = guard.world.files.find((x) => x.name === name);
+    if (f) { f.content = content; f.size = String(content.length); }
+    else guard.world.file(id, name, content, { parents: a0.parents.slice(), driveId: a0.driveId, mimeType: 'text/csv' });
+  };
+  upsert('bld-area', 'BLD-area.csv', ROOMS);
+  upsert('bld-readings', 'BLD-area_reading.csv', READINGS);
+  upsert('bld-req', 'BLD-requirement.csv', NEEDS);
+  upsert('bld-thermo', 'BLD-thermometer.csv', THERMOS);
+  upsert('bld-band', 'BLD-temperature_band.csv', BANDS);
+}
+async function go(page) {
+  await page.clock.setFixedTime(NOW);
+  await page.addInitScript(() => localStorage.setItem('ljr-dash-auth', JSON.stringify({ access_token: 'FAKE-TEST-TOKEN', expires_at: Date.now() + 1800000, scope: 'https://www.googleapis.com/auth/drive.readonly' })));
+  await page.route(/https:\/\/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export\?/, (route) => route.fulfill({ status: 200, contentType: 'text/csv', body: OUTDOOR }));
+  await page.goto('cdhub/history.html');
+}
+async function failed(page) {
+  await expect(page.locator('#main')).toContainText(FAIL, LOADED);
+  await expect(page.locator('#livepill')).not.toHaveText('Up to date');
+  await expect(page.locator('#main')).not.toContainText(/readings|No limit row/);
+}
+
+test('a good load draws the page and says Up to date', async ({ page, guard }) => {
+  world(guard);
+  await go(page);
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await expect(page.locator('#main')).not.toContainText(FAIL);
+});
+
+for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-area.csv']) {
+  test('lookup finds nothing (twice): ' + name + ', the page says it could not load and draws nothing', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/load failed|not found|Failed to load resource|500|Pretend failure/);
+    world(guard);
+    guard.world.files = guard.world.files.filter((x) => x.name !== name);
+    await go(page);
+    await failed(page);
+  });
+}
+
+for (const name of ['BLD-area_reading.csv', 'BLD-temperature_band.csv', 'BLD-area.csv', 'BLD-thermometer.csv', 'BLD-requirement.csv']) {
+  test('lookup error: ' + name + ', even after the quiet retry, the page says it could not load', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/load failed|not found|Failed to load resource|500|Pretend failure/);
+    world(guard);
+    guard.world.failFor = encodeURIComponent("name='" + name + "'").replace(/'/g, '%27');
+    guard.world.failWith = { status: 500, reason: 'backendError', message: 'Pretend failure', times: 50 };
+    await go(page);
+    await failed(page);
+  });
+  test('read error: ' + name + ', the page says it could not load', async ({ page, guard, allowedConsole }) => {
+    allowedConsole.push(/load failed|not found|Failed to load resource|500|Pretend failure/);
+    world(guard);
+    guard.world.failFor = guard.world.files.find((x) => x.name === name).id;
+    guard.world.failWith = { status: 500, reason: 'backendError', message: 'Pretend failure', times: 50 };
+    await go(page);
+    await failed(page);
+  });
+}
+
+test('one failed lookup is retried quietly: the page loads', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/load failed|not found|Failed to load resource|500|Pretend failure/);
+  world(guard);
+  guard.world.failFor = encodeURIComponent("name='BLD-area_reading.csv'").replace(/'/g, '%27');
+  guard.world.failWith = { status: 500, reason: 'backendError', message: 'Pretend failure', times: 1 };
+  await go(page);
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+});
+
+test('a year change that fails halfway draws nothing from it, and Save as PDF, Print / PDF and missing slots refuse', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/load failed|not found|Failed to load resource|500|Pretend failure/);
+  world(guard);
+  await go(page);
+  await expect(page.locator('#livepill')).toHaveText('Up to date', LOADED);
+  await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; window.__downloads = 0; const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__downloads++; else c.call(this); }; });
+  guard.world.failFor = guard.world.files.find((x) => x.name === 'BLD-area_reading.csv').id;
+  guard.world.failWith = { status: 500, reason: 'backendError', message: 'Pretend failure', times: 50 };
+  const ok = await page.evaluate(() => historyYear(2025));
+  expect(ok).toBe(false);
+  await failed(page);
+  await page.evaluate(() => { repPrint(); missDownload(); });
+  expect(await page.evaluate(() => [window.__printed, window.__downloads, LOAD_OK])).toEqual([0, 0, false]);
+  await expect(page.locator('#rpPanel:not([hidden]), [data-rp-panel]:not([hidden])')).toHaveCount(0);
+});

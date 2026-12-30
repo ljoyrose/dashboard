@@ -344,7 +344,19 @@ function gjson(url){
 function findDriveFile(name){
   var q="'"+FOLDER_ID+"' in parents and name='"+name+"' and trashed=false";
   var url=DRIVE_API+'?q='+encodeURIComponent(q)+'&fields=files(id,name,mimeType)&supportsAllDrives=true&includeItemsFromAllDrives=true';
-  return gjson(url).then(function(r){var f=r.files||[];return f.length?f[0]:null;});
+  var once=function(){ return gjson(url).then(function(r){ var f=r.files||[]; if(!f.length&&r.incompleteSearch) throw new Error(name+': search incomplete'); return f.length?f[0]:null; }); };
+  return once().then(function(f){ return f||once(); },function(){ return once(); });
+}
+async function sureCsv(name){
+  var f=await findDriveFile(name);
+  return f?parseCSV(await readDriveFile(f)):[];
+}
+var LOAD_OK=false;
+function loadFail(){
+  LOAD_OK=false;
+  pill('Couldn\u2019t load','bad');
+  var m=el('main'); if(m) m.innerHTML='<div class="boot"><p class="bootline">Couldn\u2019t load temperatures. Try again.</p>'
+    +'<button class="btn" style="margin-top:12px" onclick="loadData()">Try again</button></div>';
 }
 /* A Google Sheet of that title is exported as CSV. A real CSV file is read as media. Same errors as gget. */
 function readDriveFile(f){
@@ -469,14 +481,14 @@ async function loadBand(){
   BANDS=[]; BAND=null;
   try{
     var f=await findDriveFile('BLD-temperature_band.csv');
-    if(!f)return;
+    if(!f) throw new Error('BLD-temperature_band.csv not found');
     parseCSV(await readDriveFile(f)).forEach(function(r){
       var lo=num(r.min_temp),hi=num(r.max_temp);
       if(lo!==null&&hi!==null)BANDS.push({min:lo,max:hi,age_from:num(r.age_from_days),age_to:num(r.age_to_days),area_id:r.area_id||'',
         from_date:isoDay(r.from_date),to_date:isoDay(r.to_date)});
     });
     BAND=bandOn(TODAY_STR);
-  }catch(e){console.warn('Temperature limits load failed:',e);}
+  }catch(e){console.warn('Temperature limits load failed:',e); throw e;}
 }
 async function loadDogs(){
   SUBJ_DOB={}; OCC_BY_DOG={}; YOUNG_CACHE={};
@@ -489,15 +501,17 @@ async function optionalCsv(name){
 }
 async function loadAreaData(){
   AREA_STATUS={};
+  LOAD_OK=false;
   await loadBand();
   try{
-    REQ=await optionalCsv('BLD-requirement.csv');
+    REQ=await sureCsv('BLD-requirement.csv');
     RULES=await optionalCsv('BLD-breeding_rule.csv');
-    THERMOS=await optionalCsv('BLD-thermometer.csv');
+    THERMOS=await sureCsv('BLD-thermometer.csv');
     LINKS=await optionalCsv('BLD-area_link.csv');
     EVID=evidenceMap(await optionalCsv('BLD-links.csv'),await optionalCsv('BLD-files.csv')); evChgLoad(EVID);
     await loadDogs();   /* the youngest dog picks an age row (puppies under 4 weeks are judged by their own row) */
     var rf=await findDriveFile('BLD-area_reading.csv');
+    if(!rf) throw new Error('BLD-area_reading.csv not found');
     if(rf){
       var txt=await readDriveFile(rf);
       var rows=readingsYear(txt,YEAR); RD_YEAR=YEAR; txt=null;
@@ -535,6 +549,7 @@ async function loadAreaData(){
     Object.keys(AREA_DAYS).forEach(function(d){ Object.keys(AREA_DAYS[d]).forEach(function(aid){
       var s=SPAN[aid]||(SPAN[aid]={first:d,last:d}); if(d<s.first)s.first=d; if(d>s.last)s.last=d; }); });
     var af=await findDriveFile('BLD-area.csv');
+    if(!af) throw new Error('BLD-area.csv not found');
     if(af){
       var atxt=await readDriveFile(af);
       parseCSV(atxt).forEach(function(a){
@@ -543,38 +558,26 @@ async function loadAreaData(){
         var g=parseFloat(a.group_sort);AREA_SORT[a.id]=isNaN(g)?Infinity:g;
       });
     }
-  }catch(e){console.warn('Area data load failed:',e);}
+  }catch(e){console.warn('Area data load failed:',e); throw e;}
   AREA_STATUS={};
+  LOAD_OK=true;
 }
 
 async function loadData(){
   pill('Live');
-  try{
-    var txt=await gget(EXPORT_URL);
-    var rows=parseCSV(txt);
-    DAYS={};
-    rows.forEach(function(r){if(r.on_date)DAYS[r.on_date]=r;});
-    await loadAreaData();
-    pill('Up to date','ok');
-    el('cdSignout').classList.remove('hidden');
-    renderPage();
-  }catch(e){
-    /* try Drive API export (first sheet) as fallback */
-    try{
-      var txt2=await gget(DRIVE_EXPORT);
-      var rows2=parseCSV(txt2);
-      DAYS={};
-      rows2.forEach(function(r){if(r.on_date)DAYS[r.on_date]=r;});
-      await loadAreaData();
-      pill('Up to date','ok');
-      el('cdSignout').classList.remove('hidden');
-      renderPage();
-    }catch(e2){
-      pill('Couldn\u2019t load','bad');
-      el('main').innerHTML='<div class="boot"><p class="bootline">Couldn\u2019t load temperatures. Try again.</p>'
-        +'<button class="btn" style="margin-top:12px" onclick="loadData()">Try again</button></div>';
-    }
+  var rows;
+  try{ rows=parseCSV(await gget(EXPORT_URL)); }
+  catch(e){
+    try{ rows=parseCSV(await gget(DRIVE_EXPORT)); }
+    catch(e2){ loadFail(); return; }
   }
+  DAYS={};
+  rows.forEach(function(r){if(r.on_date)DAYS[r.on_date]=r;});
+  try{ await loadAreaData(); }
+  catch(e){ loadFail(); return; }
+  pill('Up to date','ok');
+  el('cdSignout').classList.remove('hidden');
+  renderPage();
 }
 
 /* ---- auth ---- */
@@ -1041,6 +1044,7 @@ function missCount(){
   return list;
 }
 function missDownload(){
+  if(!LOAD_OK){ loadFail(); return; }
   var list=missCount(); if(!list.length) return;
   var f=el('missFrom').value, t=el('missTo').value;
   var a=document.createElement('a');
@@ -1050,6 +1054,7 @@ function missDownload(){
 }
 /* Save as PDF: the browser's print, with only the report on the page and its name as the file name. */
 function repPrint(){
+  if(!LOAD_OK&&!YEAR_P){ loadFail(); return; }
   if(YEAR_P){ var w=el('repSay'); if(w) w.textContent='Getting older readings\u2026'; YEAR_P.then(function(ok){ if(ok!==false) repPrint(); }); return; }
   var old=document.title;
   document.title='Room temperatures '+MONTHS[REP.m]+' '+REP.y+' '+(REP.u==='all'?'all rooms':unitName(REP.u));
@@ -1221,7 +1226,7 @@ function yearRead(y){ var p=yearReadRun(y); YEAR_P=p; p.then(function(){ if(YEAR
 async function yearReadRun(y){
   var v=el('main'); if(v){ var w=document.createElement('p'); w.className='mut'; w.setAttribute('role','status'); w.setAttribute('data-old-wait',''); w.textContent='Getting older readings\u2026'; v.insertBefore(w,v.firstChild); }
   try{ await loadAreaData(); RD_YEAR=y; }
-  catch(e){ if(v){ var p=v.querySelector('[data-old-wait]'); if(p){ p.removeAttribute('data-old-wait'); p.setAttribute('data-old-fail',''); p.className=''; p.innerHTML='Older readings could not be read. <button class="btn" type="button" onclick="yearRead('+y+')">Try again</button>'; } } return false; }
+  catch(e){ loadFail(); return false; }
   if(YEAR!==y) return true;
   if(ROUND_DATE&&+ROUND_DATE.slice(0,4)!==y) ROUND_DATE=sameDayIn(y,ROUND_DATE);
   if(REP.y!==null&&REP.y!==y){ REP.m=ds(y,REP.m,1)>TODAY_STR?+TODAY_STR.slice(5,7)-1:REP.m; REP.y=y; }
@@ -1258,7 +1263,7 @@ function renderPage(){
     +'<button class="tab" onclick="setView(\'c\',this)">Month cards</button>'
     +'<button class="tab" id="tabReport" onclick="setView(\'r\',this)">Report</button>'
     +(BACK_TO?'<a class="btn" href="./index.html#'+esc(BACK_TO)+'" data-back>Back</a>':'<a class="btn" href="./index.html#/round">Back to the round</a>')
-    +'<button class="btn" type="button" data-rp-open onclick="TempsReport.open()">Print / PDF</button>'
+    +'<button class="btn" type="button" data-rp-open onclick="if(LOAD_OK)TempsReport.open();else loadFail()">Print / PDF</button>'
     +'</div>'
     +'<div id="view-d" class="view on">'+buildRound(ROUND_DATE)+'</div>'
     +'<div id="view-a" class="view">'+buildHeatMap(YEAR)+'</div>'
