@@ -12,8 +12,9 @@
 })(this, function () {
   'use strict';
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var TYPE = { A: 1, CNAME: 5, MX: 15, TXT: 16 };
+  var NO_MAIL = 'none (sends no mail)';
   var DKIM_SELECTORS = ['google', 'selector1', 'selector2', 'k1', 's1', 'default'];
 
   function answers(doh, type) {
@@ -139,7 +140,9 @@
 
   // Lowest-preference MX host as a plain provider word. 'none' when there is no MX (present is false).
   function mxHost(doh) {
-    var mx = answers(doh, TYPE.MX).map(function (a) {
+    var raw = answers(doh, TYPE.MX);
+    if (raw.length === 1 && /^\d+\s+\.$/.test(String(raw[0].data || '').trim())) { var no = mxResult('none', ''); no.refuses = true; return no; }
+    var mx = raw.map(function (a) {
       var parts = String(a.data || '').trim().split(/\s+/);
       return { pref: parseInt(parts[0], 10), host: String(parts[1] || '').toLowerCase().replace(/\.$/, '') };
     }).filter(function (r) { return r.host && !isNaN(r.pref); });
@@ -155,9 +158,15 @@
   function mxLabel(mx) {
     var w = wordOf(mx);
     if (!w) return '';
-    if (w === 'none') return 'none';
+    if (w === 'none' || w === NO_MAIL) return 'none';
     var name = (mx && typeof mx === 'object' && mx.word) ? mx.word : String(mx).trim();
     return 'present · ' + name;
+  }
+
+  function mxWord(mx, spf) {
+    var m = mx || {}, s = spf || {};
+    if (m.word !== 'none') return m.word || '';
+    return m.refuses || (s.count === 1 && /^v=spf1\s+-all$/i.test(String(s.record || '').trim())) ? NO_MAIL : 'none';
   }
 
   function forwardingMx(mx) {
@@ -186,7 +195,7 @@
     var parts = chainParts(row.forward_chain);
     if (!parts.length) {
       if (!forwardingMx(row.mx)) return null;
-      return { hops: null, chain: [], text: 'target unknown, needs registrar export', unknown: true, flag: true };
+      return { hops: null, chain: [], text: 'target unknown, needs registrar export', unknown: true, flag: false };
     }
     var hops = parts.length - 1;
     var text = parts.join(' → ') + ' (' + hops + ' hop' + (hops === 1 ? '' : 's') + ')';
@@ -226,12 +235,13 @@
     else if (dmarc === 'none') notes.push('DMARC p=none');
     if (/^missing/.test(dkim) || (/^not found/.test(dkim) && mx === 'google workspace')) faults.push('DKIM missing');
     // 2.5: no MX is a fault unless the Mail map is read and holds no address on this domain (then it is a note).
-    if (mx === 'none') {
+    if (mx === NO_MAIL && !(Number(r.mail_addresses) > 0)) notes.push('no MX (sends no mail)');
+    else if (mx === 'none' || mx === NO_MAIL) {
       if (r.mail_addresses === 0 || r.mail_addresses === '0') notes.push('no MX (no addresses on the Mail map)');
       else faults.push('no MX');
     }
     var fwd = forwardChain(r);
-    if (fwd && fwd.unknown) faults.push('target unknown, needs registrar export');
+    if (fwd && fwd.unknown) notes.push(fwd.text);
     else if (fwd && fwd.flag) faults.push('more than one forward hop');
     return { faults: faults, notes: notes };
   }
@@ -279,7 +289,6 @@
       var chain = forwardChain(r);
       out.push('Mail for ' + d + ' forwards more than once' + (chain && chain.text ? ' (' + chain.text + ')' : '') + '. Shorten it to one hop.');
     }
-    if (s.faults.indexOf('target unknown, needs registrar export') !== -1) out.push('Mail for ' + d + ' sits at a forwarding service but the target is not recorded. Export the forwards from the registrar and add them on the estate sheet.');
     if (!out.length) return 'No DNS change needed for ' + d + '.';
     return out.join('\n');
   }
@@ -473,6 +482,7 @@
     dmarcWord: dmarcWord,
     mxHost: mxHost,
     mxLabel: mxLabel,
+    mxWord: mxWord,
     forwardChain: forwardChain,
     rowFaults: rowFaults,
     googleVerified: googleVerified,
