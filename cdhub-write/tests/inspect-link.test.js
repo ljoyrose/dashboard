@@ -58,14 +58,14 @@ test('a link shows only the ticked dogs and fields; chip as its last 4; other te
   const s = read(env, code, 'subject');
   assert.equal(s.ok, true, JSON.stringify(s));
   assert.deepEqual(Array.from(s.result.fields), ['id', 'name', 'sex', 'chip_number']);   // the dog's id always comes, to join the lists
-  assert.deepEqual(JSON.parse(JSON.stringify(s.result.rows)), [{ id: 'sub-test-a', name: 'Test A', sex: 'Female', chip_number: '0991' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.result.rows)), [{ id: 'n1', name: 'Test A', sex: 'Female', chip_number: '0991' }]);
   assert.equal(s.result.ends, '2026-10-20T23:59:59+01:00');
   assert.equal(s.result.redacted.chip_number, 'last4');
 
   const h = read(env, code, 'health_screen');
-  assert.deepEqual(JSON.parse(JSON.stringify(h.result.rows)), [{ subject_id: 'sub-test-a', test: 'Hips', grade: '4/5', tested_on: '2025-06-01' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.result.rows)), [{ subject_id: 'n1', test: 'Hips', grade: '4/5', tested_on: '2025-06-01' }]);
   const l = read(env, code, 'litter');
-  assert.deepEqual(JSON.parse(JSON.stringify(l.result.rows)), [{ dam_subject_id: 'sub-test-a', dob: '2024-03-03' }]);   // keyed on the dam
+  assert.deepEqual(JSON.parse(JSON.stringify(l.result.rows)), [{ dam_subject_id: 'n1', dob: '2024-03-03' }]);
 
   // a list with no ticked fields: nothing
   assert.equal(read(env, code, 'subject_status').code, 'NOT_ALLOWED');
@@ -172,7 +172,7 @@ test('owner page: only the signed-in owner can make, list or stop a link', () =>
   env.email = 'owner@example.test';
   const c = env.ctx.ui_inspectChoices();
   assert.equal(c.ok, true);
-  assert.deepEqual(Array.from(c.result.lists.subject), ['id', 'name', 'dob', 'sex', 'chip_number']);
+  assert.deepEqual(Array.from(c.result.lists.subject), ['name', 'dob', 'sex', 'chip_number']);
   assert.equal(c.result.lists.score_point, undefined);
   assert.equal(c.result.dogs.length, 5);
   assert.equal(c.result.page_url, '');
@@ -308,17 +308,17 @@ test('fit to breed: the job\'s saved records show with the old list, valid until
     `clg-5,${fx.TENANT},cty-ftb-1,sub-test-a,ok,2026-08-10T12:00:00Z,wrong day,2026-08-10T12:00:00Z,Owner,,import,false`,
     `clg-6,${fx.TENANT},cty-ftb-1,sub-test-a,ok,2026-08-11T12:00:00Z,corrected,2026-08-11T12:00:00Z,Owner,clg-5,import,false`]));
   const choices = env.ctx.sinkInspectChoices_();
-  assert.deepEqual(Array.from(choices.lists.fit_to_breed), ['id', 'subject_id', 'assessed_on', 'vet_name', 'done_on', 'outcome', 'note', 'valid_until']);
+  assert.deepEqual(Array.from(choices.lists.fit_to_breed), ['assessed_on', 'done_on', 'outcome', 'valid_until']);
   assert.equal(make(env, { fields: { fit_to_breed: ['done_on', 'taken_by'] } }).code, 'INVALID');   // who typed it stays the owner's
   assert.equal(make(env, { fields: { fit_to_breed: ['done_on', 'how_recorded'] } }).code, 'INVALID');
-  const m = make(env, { fields: { fit_to_breed: ['assessed_on', 'vet_name', 'done_on', 'outcome', 'note', 'valid_until'] } });
+  const m = make(env, { fields: { fit_to_breed: ['assessed_on', 'done_on', 'outcome', 'valid_until'] } });
   assert.equal(m.ok, true, JSON.stringify(m));
   const r = read(env, m.result.code, 'fit_to_breed');
   assert.equal(r.ok, true, JSON.stringify(r));
   const rows = JSON.parse(JSON.stringify(r.result.rows));
   assert.deepEqual(rows.map((x) => x.done_on || x.assessed_on).sort(), ['2025-07-01', '2026-08-11', '2026-08-13']);   // the old row, and only this dog's standing ftb records
   const rec = rows.find((x) => x.done_on === '2026-08-13');
-  assert.deepEqual(rec, { subject_id: 'sub-test-a', assessed_on: '', vet_name: '', done_on: '2026-08-13', outcome: 'ok', note: 'Fit no conditions', valid_until: '2027-08-13' });
+  assert.deepEqual(rec, { subject_id: 'n1', assessed_on: '', done_on: '2026-08-13', outcome: 'ok', valid_until: '2027-08-13' });
   assert.equal(Object.prototype.hasOwnProperty.call(rec, 'taken_by'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(rec, 'how_recorded'), false);
 });
@@ -329,14 +329,14 @@ test('fit to breed with no old file still shows the job\'s records', () => {
   env.addFile('BLD-check_log.csv', crlf(['id,tenant_id,check_type_id,subject_id,outcome,happened_at,note,taken_at,corrects_id', `clg-1,${fx.TENANT},cty-ftb-1,sub-test-a,ok,2026-08-13T12:00:00Z,n,2026-11-15T06:40:00Z,`]));
   const m = make(env, { fields: { fit_to_breed: ['done_on', 'valid_until'] } });
   const r = read(env, m.result.code, 'fit_to_breed');
-  assert.deepEqual(JSON.parse(JSON.stringify(r.result.rows)), [{ subject_id: 'sub-test-a', done_on: '2026-08-13', valid_until: '' }]);   // as needed: no end shown
+  assert.deepEqual(JSON.parse(JSON.stringify(r.result.rows)), [{ subject_id: 'n1', done_on: '2026-08-13', valid_until: '' }]);
 });
 
 // 18 Nov 2026 (CD Hub demo): temperatures and job records through the same link
 function siteSetup() {
   const env = setup();
   const put = (name, lines) => { const f = env.file(name); if (f.length) { f[0].content = crlf(lines); f[0].sheet = undefined; } else env.addFile(name, crlf(lines)); };
-  put('BLD-area.csv', ['id,tenant_id,name', `area-r1,${fx.TENANT},Test Room 1`, `area-r2,${fx.TENANT},Test Room 2`]);
+  put('BLD-area.csv', ['id,tenant_id,code,grouping,group_sort,area_value,area_unit_id,m2_confirmed,m2_note,use,source', `area-r1,${fx.TENANT},Test Room 1,,1,,,,,,`, `area-r2,${fx.TENANT},Test Room 2,,2,,,,,,`]);
   put('BLD-area_reading.csv', ['id,tenant_id,area_id,min_c,max_c,taken_at,taken_by,corrects_id',
     `rdg-1,${fx.TENANT},area-r1,18,21,2026-10-10T08:00:00+01:00,Test Staff,`,
     `rdg-2,${fx.TENANT},area-r2,19,22,2026-10-12T08:00:00+01:00,Test Staff,`,
@@ -365,6 +365,20 @@ test('temperatures: every room, newest first, room names, corrected readings onl
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(Array.from(r.result.fields), ['min_c', 'max_c', 'taken_at', 'room']);
   assert.deepEqual(JSON.parse(JSON.stringify(r.result.rows)).map((x) => [x.room, x.min_c]), [['Test Room 2', '19.5'], ['Test Room 1', '18']]);
+});
+
+test('every temperature and job row says its room when the rooms have a code and no name, and a retired room has no filing mark', () => {
+  const env = siteSetup();
+  const f = env.file('BLD-area.csv')[0];
+  f.content = f.content.replace('Test Room 2', 'ZZ_Test Room 2');
+  f.sheet = undefined;
+  assert.equal(/(^|,)name(,|\r|\n)/.test(f.content.split('\n')[0]), false);
+  const m = make(env, { fields: { subject: ['name'], area_reading: ['room', 'min_c'], check_log: ['job', 'room'] } });
+  assert.equal(m.ok, true, JSON.stringify(m));
+  const temps = JSON.parse(JSON.stringify(read(env, m.result.code, 'area_reading').result.rows)).map((x) => x.room);
+  assert.deepEqual(temps, ['Test Room 2', 'Test Room 1']);
+  const jobs = JSON.parse(JSON.stringify(read(env, m.result.code, 'check_log').result.rows)).map((x) => x.room);
+  assert.deepEqual(jobs, ['', 'Test Room 1', '']);
 });
 
 test('job records: names not ids; a record about one dog only for the link dogs; site jobs always', () => {
@@ -432,4 +446,97 @@ test('a column named like a score is never offered, never accepted and never sho
   const r = read(env, m.result.code, 'health_screen');
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(Array.from(r.result.fields).includes('body_score'), false);
+});
+
+const PRIVATE = {
+  subject: ['source', 'name_as_imported', 'parents_as_stated', 'photo', 'rx_sample_file_url', 'made_up_later'],
+  subject_status: ['reason', 'end_reason', 'set_by', 'made_up_later'],
+  health_screen: ['attributed_to', 'source_text', 'certainty', 'made_up_later'],
+  fit_to_breed: ['vet_name', 'practice', 'notes', 'entered_by', 'document_id', 'made_up_later'],
+  litter: ['raw_name', 'pairing', 'attending_vet', 'sire_subject_id', 'made_up_later'],
+  microchip: ['implanted_by', 'source', 'made_up_later'],
+  area_reading: ['taken_by', 'mitigation_note', 'device_id', 'made_up_later'],
+  check_log: ['taken_by', 'note', 'exceptions', 'covered_ids', 'item', 'made_up_later']
+};
+const OPEN = { subject: 'name', subject_status: 'state', health_screen: 'test', fit_to_breed: 'assessed_on', litter: 'dob', microchip: 'chip_number', area_reading: 'min_c', check_log: 'outcome' };
+function privateWorld() {
+  const env = setup(), who = { subject: 'id', litter: 'dam_subject_id', area_reading: 'area_id' };
+  Object.keys(PRIVATE).forEach((t) => {
+    const cols = [...new Set(['id', 'tenant_id', who[t] || 'subject_id', 'happened_at', 'taken_at', 'check_type_id', 'area_id', 'corrects_id', 'litter_id', OPEN[t]].concat(t === 'subject' ? ['dob', 'sex'] : [], PRIVATE[t]))];
+    const row = cols.map((c) => (c === 'id' ? (t === 'subject' ? 'sub-test-a' : t + '-1') : c === 'tenant_id' ? fx.TENANT : c === (who[t] || 'subject_id') && t !== 'area_reading' ? 'sub-test-a' : /_at$/.test(c) ? '2026-10-10T08:00:00Z' : c === OPEN[t] ? '2024-03-03' : PRIVATE[t].includes(c) ? 'zz9 private' : ''));
+    const f = env.file('BLD-' + t + '.csv'), text = crlf([cols.join(','), row.join(',')]);
+    if (f.length) { f[0].content = text; f[0].sheet = undefined; } else env.addFile('BLD-' + t + '.csv', text);
+  });
+  return env;
+}
+
+test('people, reasons, sources, notes and any column nobody has allowed are not offered for a link, and refused in plain words if sent @regression', () => {
+  const env = privateWorld(), lists = env.ctx.sinkInspectChoices_().lists;
+  Object.keys(PRIVATE).forEach((t) => {
+    assert.deepEqual(Array.from(lists[t]).filter((c) => PRIVATE[t].includes(c) || /_id$|^id$/.test(c)), [], t);
+    assert.ok(Array.from(lists[t]).includes(OPEN[t]), t);
+    PRIVATE[t].forEach((c) => {
+      const r = make(env, { fields: { subject: ['name'], [t]: [c] } });
+      assert.equal(r.code, 'INVALID', t + '.' + c); assert.match(r.fields.fields, /^Some of what is ticked stays inside the business\. Untick it(: (people\u2019s names|reason|notes|where it came from|files))?\.$/);
+    });
+  });
+  const all = make(env, { fields: { subject: ['name'], health_screen: ['test', 'attributed_to', 'source_text', 'made_up_later'], subject_status: ['end_reason'], fit_to_breed: ['vet_name', 'notes', 'document_id'] } });
+  assert.equal(all.fields.fields, 'Some of what is ticked stays inside the business. Untick it: people\u2019s names, where it came from, reason, notes, files.');
+  assert.equal(env.file('BLD-inspect_link.csv')[0].content.trim().split(/\r?\n/).length, 1);
+});
+
+test('a room marked empty goes out with its reading, so blank temperatures are not taken for a missed one @regression', () => {
+  const env = setup();
+  const f = env.file('BLD-area_reading.csv')[0]; f.sheet = undefined;
+  f.content = crlf(['id,tenant_id,area_id,min_c,max_c,taken_at,taken_by,corrects_id,room_empty', `r-1,${fx.TENANT},area-t1,,,2026-10-10T08:00:00Z,zz9,,yes`]);
+  assert.ok(Array.from(env.ctx.sinkInspectChoices_().lists.area_reading).includes('room_empty'));
+  const m = make(env, { fields: { subject: ['name'], area_reading: ['min_c', 'room_empty'] } });
+  assert.deepEqual(JSON.parse(JSON.stringify(read(env, m.result.code, 'area_reading').result.rows)), [{ min_c: '', room_empty: 'yes' }]);
+});
+
+test('a link made before the lock, with private columns saved on it, no longer sends them; a list with nothing else on it is not shown @regression', () => {
+  const env = privateWorld();
+  const m = make(env, { fields: { subject: ['name'], subject_status: ['state'], health_screen: ['test'], fit_to_breed: ['assessed_on'], litter: ['dob'], microchip: ['chip_number'], area_reading: ['min_c'] } });
+  assert.equal(m.ok, true, JSON.stringify(m));
+  const f = env.file('BLD-inspect_link_field.csv')[0], head = f.content.split(/\r?\n/)[0].split(','), link = f.content.split(/\r?\n/)[1].split(',')[head.indexOf('link_id')];
+  let n = 0;
+  Object.keys(PRIVATE).forEach((t) => PRIVATE[t].forEach((c) => { n += 1; f.content += head.map((h) => ({ id: 'old-' + n, tenant_id: fx.TENANT, link_id: link, table_name: t, field_name: c, redaction: '' }[h] || '')).join(',') + '\r\n'; }));
+  Object.keys(PRIVATE).forEach((t) => {
+    const r = read(env, m.result.code, t);
+    if (t === 'check_log') { assert.equal(r.code, 'NOT_ALLOWED'); return; }
+    assert.equal(r.ok, true, t + JSON.stringify(r)); assert.equal(r.result.rows.length, 1, t);
+    assert.doesNotMatch(JSON.stringify(r), /zz9/, t);
+    PRIVATE[t].forEach((c) => assert.equal(Array.from(r.result.fields).includes(c), false, t + '.' + c));
+  });
+});
+
+test('no internal id leaves on any list: animal, room, job, record, person or link; an unnamed room or job is blank, and one animal keeps one number on every list @regression', () => {
+  const env = setup(), put = (t, lines) => { const f = env.file('BLD-' + t + '.csv'), text = crlf(lines); if (f.length) { f[0].content = text; f[0].sheet = undefined; } else env.addFile('BLD-' + t + '.csv', text); }, T = fx.TENANT;
+  put('subject', ['id,tenant_id,name,sex,breed', `sub-zz9-a,${T},,Female,x`, `sub-zz9-b,${T},Pretend B,Male,x`]);
+  put('area', ['id,tenant_id,name', `area-zz9-1,${T},`, `area-zz9-2,${T},Pretend room`]);
+  put('check_type', ['id,tenant_id,type_key,label', `cty-zz9-1,${T},,`, `cty-zz9-2,${T},pretend,Pretend job`]);
+  put('subject_status', ['id,tenant_id,subject_id,state,set_by', `sst-zz9,${T},sub-zz9-b,Active,person-zz9`]);
+  put('health_screen', ['id,tenant_id,subject_id,test,document_id', `hs-zz9,${T},sub-zz9-b,eyes,doc-zz9`]);
+  put('fit_to_breed', ['id,tenant_id,subject_id,assessed_on,entered_by', `ftb-zz9,${T},sub-zz9-a,2026-10-01,person-zz9`]);
+  put('litter', ['id,tenant_id,dam_subject_id,sire_subject_id,dob', `lit-zz9,${T},sub-zz9-b,sub-zz9-a,2026-01-01`]);
+  put('microchip', ['id,tenant_id,subject_id,chip_number', `mc-zz9,${T},sub-zz9-a,900000000000001`]);
+  put('area_reading', ['id,tenant_id,area_id,min_c,max_c,taken_at,taken_by,thermometer_id,corrects_id', `rdg-zz9-1,${T},area-zz9-1,18,20,2026-10-10T08:00:00Z,person-zz9,th-zz9,`, `rdg-zz9-2,${T},area-zz9-2,18,20,2026-10-10T07:00:00Z,person-zz9,th-zz9,`]);
+  put('check_log', ['id,tenant_id,check_type_id,area_id,subject_id,outcome,happened_at,taken_by,corrects_id,litter_id', `clg-zz9-1,${T},cty-zz9-1,area-zz9-1,sub-zz9-a,ok,2026-10-10T08:00:00Z,person-zz9,,`, `clg-zz9-2,${T},cty-zz9-2,area-zz9-2,sub-zz9-b,ok,2026-10-10T07:00:00Z,person-zz9,,`]);
+  const lists = env.ctx.sinkInspectChoices_().lists, fields = {};
+  Object.keys(lists).forEach((k) => { fields[k] = Array.from(lists[k]); });
+  assert.equal(Object.keys(fields).length, 8);
+  const m = make(env, { subjects: ['sub-zz9-a', 'sub-zz9-b'], fields });
+  assert.equal(m.ok, true, JSON.stringify(m));
+  const got = {};
+  Object.keys(fields).forEach((k) => {
+    const r = read(env, m.result.code, k), text = JSON.stringify(r);
+    assert.equal(r.ok, true, k + text); assert.ok(r.result.rows.length > 0, k);
+    assert.doesNotMatch(text, /zz9|ilk-|sc-/, k);
+    got[k] = JSON.parse(JSON.stringify(r.result.rows));
+  });
+  assert.deepEqual(got.subject.map((x) => [x.id, x.sex]), [['n1', 'Female'], ['n2', 'Male']]);
+  assert.deepEqual([got.subject_status, got.health_screen, got.fit_to_breed, got.microchip].map((x) => x[0].subject_id), ['n2', 'n2', 'n1', 'n1']);
+  assert.equal(got.litter[0].dam_subject_id, 'n2');
+  assert.deepEqual(got.area_reading.map((x) => x.room), ['', 'Pretend room']);
+  assert.deepEqual(got.check_log.map((x) => [x.job, x.room, x.dog]), [['', '', ''], ['Pretend job', 'Pretend room', 'Pretend B']]);
 });
