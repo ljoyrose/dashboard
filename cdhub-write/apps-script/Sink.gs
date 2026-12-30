@@ -782,7 +782,7 @@ function sinkSiteProcess_(spec, req, who, now, nowMs) {
     if (session) { kept.push(dog); return; }
     var clean = {}; for (var k in v.clean) if (Object.prototype.hasOwnProperty.call(v.clean, k)) clean[k] = v.clean[k];
     clean.subject_id = dog;
-    if (findDuplicate_(spec, clean, pool, nowMs, today)) { left.repeat++; return; }
+    if (findDuplicate_(spec, clean, pool, nowMs, today, read.target.records)) { left.repeat++; return; }
     var rowId = newId_(spec.idPrefix, read.idsPartial === true);
     while (ids[rowId]) rowId = newId_(spec.idPrefix, read.idsPartial === true);
     ids[rowId] = true;
