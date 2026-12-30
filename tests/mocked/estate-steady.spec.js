@@ -17,6 +17,7 @@ async function open(page, hash, o = {}) {
     const url = decodeURIComponent(route.request().url());
     if (!/\/values\//.test(url)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sheets: [{ properties: { title: 'Properties' } }] }) });
     s.reads++;
+    if (s.expired) return route.fulfill({ status: 401, contentType: 'application/json', body: '{}' });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ values: F.values(F.HEADER, s.rows) }) });
   });
   await page.goto('estate/#/' + hash);
@@ -239,4 +240,37 @@ test('an older saved toolkit without the guard still shows and refreshes the pag
   await s.refresh();
   await fresh(page);
   await expect(page.locator('[data-find]')).toBeFocused();
+});
+
+const gone = async (page) => {
+  await expect(page.locator('#view [data-action="signin"]')).toBeVisible({ timeout: 2000 });
+  await expect(page.locator('#view')).not.toContainText('item1.example.com');
+  await expect(page.locator('.prop')).toHaveCount(0);
+};
+for (const [name, sel, silent] of [['Search', '[data-find]'], ['the Add box', '[data-add="input"]'], ['Search, in a browser that does not say the box was left', '[data-find]', true]]) {
+  test('a sign-in that expires while someone types in ' + name + ' clears the rows at once, without waiting', async ({ page, allowedConsole }) => {
+    allowedConsole.push(/status of 401/);
+    const s = await open(page, 'all');
+    if (/add/.test(sel)) await page.locator('[data-action="addtoggle"]').click();
+    await page.locator(sel).click();
+    await page.keyboard.type('item');
+    await expect(page.locator('#view')).toContainText('item1.example.com');
+    if (silent) await page.evaluate(() => window.addEventListener('focusout', (e) => e.stopImmediatePropagation(), true));
+    s.expired = true;
+    const n = s.reads;
+    await page.clock.fastForward(10000);
+    await expect.poll(() => s.reads).toBeGreaterThan(n);
+    await gone(page);
+    await page.clock.fastForward(61000);
+    await gone(page);
+  });
+}
+
+test('Sign out while typing clears the rows at once', async ({ page }) => {
+  await open(page, 'all');
+  await page.locator('[data-find]').click();
+  await page.keyboard.type('item');
+  await expect(page.locator('#view')).toContainText('item1.example.com');
+  await page.evaluate(() => document.querySelector('[data-action="signout"]').click());
+  await gone(page);
 });

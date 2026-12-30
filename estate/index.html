@@ -256,7 +256,7 @@
       rows = out.rows.map(readOnly); loaded = out.ok; readProblem = out.ok ? '' : (out.problems.join('. ') || 'the sheet could not be read');
       if (out.ok) loadExtra();
       banner(out.ok ? (out.problems.length ? out.problems.join('. ') + '.' : '') : 'Could not show the estate: ' + out.problems.join('. ') + '.', out.ok);
-      screen.redraw('read');
+      if (token) screen.redraw('read'); else render();
     });
   }
 
