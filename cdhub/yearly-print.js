@@ -587,6 +587,8 @@
     var first = trackedFrom(all.map(function (l) { return l.date; })), marks = {}, notes = [], entries = [];
     var fam = familyRows(source, ctx), inForce = {};
     days.forEach(function (iso) { inForce[iso] = inForceOn(fam, iso); });
+    var owed = {}, setRows = rowsOf(ctx, 'BLD-check_setting.csv');
+    days.forEach(function (iso) { owed[iso] = !Due || !Due.owedDaily || Due.owedDaily(fam, setRows, iso); });
     order.forEach(function (id) {
       marks[id] = {};
       days.forEach(function (iso) {
@@ -599,7 +601,7 @@
         }).map(function (l) { return axis === 'dogs' && l.concern && l.concern[id] ? Object.assign({}, l, { outcome: 'concern' }) : l; });
         var born = byId[id].dob && iso < String(byId[id].dob).slice(0, 10);
         var away = axis === 'dogs' && byId[id].here && !byId[id].here[iso];   // not on site that day: before arrival, after leaving
-        var required = byId[id].expected && !born && !away && iso <= today && !!first && iso >= first && inForce[iso]
+        var required = byId[id].expected && !born && !away && iso <= today && !!first && iso >= first && inForce[iso] && owed[iso]
           && !(axis === 'dogs' && youngOn(type, byId[id], iso, ctx));
         var mark = markOf(hit, required);
         /* a whole-site job done n times a day is part done until it has n rows that day */
@@ -617,7 +619,8 @@
     });
     var end = days.length ? days[days.length - 1] : ym + '-01';
     var untracked = !!first && end < first;
-    return { rows: order.map(function (id) { return byId[id]; }), days: days, marks: marks, notes: notes, entries: entries, untracked: untracked };
+    var asNeeded = !days.some(function (iso) { return owed[iso]; });
+    return { rows: order.map(function (id) { return byId[id]; }), days: days, marks: marks, notes: notes, entries: entries, untracked: untracked, asNeeded: asNeeded };
   }
 
   function checkLine(l, ctx) {

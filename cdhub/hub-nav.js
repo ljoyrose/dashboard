@@ -66,6 +66,7 @@ var BB_NAME = 'Breed 7';   /* the scores product's name on screen, one place (hu
   }
   var PICKABLE = ['compliance', 'money', 'ops', 'people', 'sales', 'ideas'];
   var MAX_TABS = 3;
+  var NOT_IN_MORE = { imports: 'admin' };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -196,7 +197,7 @@ var BB_NAME = 'Breed 7';   /* the scores product's name on screen, one place (hu
     /* More: every other view of every switched-on section, in colour order, each in its section's colour
        (a view a bar tab already opens is not repeated). */
     var items = inspectItem(opts) + SECTIONS.filter(function (s) { return s.id === 'main' || lay.on[s.id]; }).map(function (s) {
-      return s.views.map(function (id) { return onBar[id] ? '' : viewItem(id, s.slot, opts, has); }).join('');
+      return s.views.map(function (id) { return onBar[id] || NOT_IN_MORE[id] ? '' : viewItem(id, s.slot, opts, has); }).join('');
     }).join('');
 
     return tabs + DK.tabs.more(opts.moreId || 'houseMore', items);
@@ -276,5 +277,5 @@ var BB_NAME = 'Breed 7';   /* the scores product's name on screen, one place (hu
       || (o.starter || []).filter(function (id) { return cards.indexOf(id) >= 0; });
   }
 
-  root.HubNav = { VIEWS: VIEWS, SECTIONS: SECTIONS, STARTER: STARTER, layout: layout, home: home, viewOn: viewOn, STARTER_OFF: STARTER_OFF, sectionOf: sectionOf, html: html, chips: chips, back: back, viewHref: viewHref };
+  root.HubNav = { VIEWS: VIEWS, SECTIONS: SECTIONS, STARTER: STARTER, layout: layout, home: home, viewOn: viewOn, STARTER_OFF: STARTER_OFF, sectionOf: sectionOf, html: html, menuView: function (id) { return NOT_IN_MORE[id] || id; }, chips: chips, back: back, viewHref: viewHref };
 })(typeof window !== 'undefined' ? window : this);
