@@ -92,16 +92,32 @@ test('the copy kept on the device holds the window only, after older rows were r
 });
 
 test('Temperature history holds the year on screen; another year button reads that year, with every year offered @regression', async ({ page, guard }) => {
-  const y = +new Date().toISOString().slice(0, 4), last = (y - 1) + '-06-15', now = dayAgo(1);
+  const y = 2026, last = '2025-06-15', now = '2026-06-14';
+  await page.clock.setFixedTime(new Date('2026-06-15T10:00:00Z'));
   put(guard.world, 'BLD-area_reading.csv', [H, row('rdg-now', now, '15.0', '22.0'), row('rdg-last', last, '15.0', '22.0'), row('rdg-old', (y - 4) + '-03-02', '15.0', '22.0')].join('\r\n') + '\r\n');
   await page.route(/https:\/\/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export\?/, (route) => route.fulfill({ status: 200, contentType: 'text/csv', body: 'date,time,room,temp\n' }));
   await HUBS.cdhub.open(page, guard);
   await page.goto('cdhub/history.html');
   await expect(page.locator('#livepill')).toHaveText('Up to date', { timeout: 20000 });
   const days = () => page.evaluate(() => Object.keys(AREA_DAYS).sort());
-  expect(await days()).toEqual(now.slice(0, 4) === String(y) ? [now] : []);
+  expect(await days()).toEqual([now]);
   await expect(page.locator('.yr-btn[data-yr="' + (y - 4) + '"]')).toHaveCount(1);   // the first year with a reading is still offered
   await page.locator('.yr-btn[data-yr="' + (y - 1) + '"]').click();
   await expect.poll(days, { timeout: 20000 }).toEqual([last]);
   await expect(page.locator('.yr-btn[data-yr="' + (y - 1) + '"]')).toHaveClass(/\bon\b/);
+});
+
+test('Temperature history on the first day of a year holds that year and the day either side; the button for the year before reads that year and its edges @regression', async ({ page, guard }) => {
+  await page.clock.setFixedTime(new Date('2027-01-01T10:00:00Z'));
+  put(guard.world, 'BLD-area_reading.csv', [H, row('rdg-eve', '2026-12-31', '15.0', '22.0'), row('rdg-new', '2027-01-01', '15.0', '22.0'), row('rdg-mid', '2026-06-15', '15.0', '22.0'), row('rdg-far', '2025-12-30', '15.0', '22.0')].join('\r\n') + '\r\n');
+  await page.route(/https:\/\/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export\?/, (route) => route.fulfill({ status: 200, contentType: 'text/csv', body: 'date,time,room,temp\n' }));
+  await HUBS.cdhub.open(page, guard);
+  await page.goto('cdhub/history.html');
+  await expect(page.locator('#livepill')).toHaveText('Up to date', { timeout: 20000 });
+  const days = () => page.evaluate(() => Object.keys(AREA_DAYS).sort());
+  expect(await days()).toEqual(['2026-12-31', '2027-01-01']);
+  await expect(page.locator('.yr-btn[data-yr="2027"]')).toHaveClass(/\bon\b/);
+  await page.locator('.yr-btn[data-yr="2026"]').click();
+  await expect.poll(days, { timeout: 20000 }).toEqual(['2026-06-15', '2026-12-31', '2027-01-01']);
+  await expect(page.locator('.yr-btn[data-yr="2025"]')).toHaveCount(1);
 });
