@@ -1577,7 +1577,7 @@ function copyPut(v){ if(DEMO) return Promise.resolve(); var w=copyWiped; return 
   try{ var tx=db.transaction('copy','readwrite'); tx.objectStore('copy').put(v,'last');
     tx.oncomplete=function(){ db.close(); if(w!==copyWiped) copyWipe(); res(); }; tx.onerror=tx.onabort=function(){ db.close(); res(); }; }catch(e){ db.close(); res(); } }); })
   .catch(function(){}); }
-function copyWipe(){ copyWiped++; READ_MOD={}; READ_TXT={}; try{ localStorage.removeItem(DOSE_KEY); }catch(e){} try{ if(window.indexedDB) indexedDB.deleteDatabase(COPY_DB); }catch(e){} }
+function copyWipe(){ copyWiped++; READ_MOD={}; READ_TXT={}; try{ if(window.indexedDB) indexedDB.deleteDatabase(COPY_DB); }catch(e){} }
 function agoText(iso){ var m=Math.floor((Date.now()-Date.parse(iso))/60000); if(!(m>=0)) return '';
   if(m<1) return 'updated just now'; if(m<60) return 'updated '+m+' min ago';
   var h=Math.floor(m/60); if(h<24) return 'updated '+h+' hr ago'; var d=Math.floor(h/24); return 'updated '+d+' day'+(d===1?'':'s')+' ago'; }
@@ -1630,7 +1630,7 @@ function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(HOLD.now
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
    A file with the same stamp in the new folder list is not read again: its kept text is used (nothing else is). */
-var DOSE_T='BLD-dispense.csv', DOSE_KEY='cdhub.doses', DOSES={}, DOSE_MEMO={};
+var DOSE_T='BLD-dispense.csv', DOSES={}, DOSE_SAVED=[], DOSE_MEMO={};
 var READ_MOD={}, READ_TXT={}, READING=0;   /* READING: the load() ticket still reading, 0 = none */
 function fileStamp(f){ return f&&f.id&&f.modifiedTime?f.id+'|'+f.modifiedTime:''; }
 /* BIG LOGS (29 Nov 2026): the job log and the room temperatures grow every day. Their CSV text is not kept or stored as
@@ -1698,7 +1698,7 @@ async function load(){
       var cr=c.rd||{}; RD.from=cr.from||''; RD.total=cr.total==null?null:cr.total;
       if(!RD.from) READ_MOD[AR]='';
       window._driveFiles=[]; window._driveIds={};
-      DOSES={at:c.doseAt==null?(c.at||''):c.doseAt};
+      DOSES={};
       showTables(); render(); showing=true;
     }
   }
@@ -1780,8 +1780,7 @@ async function load(){
   LOAD.rowCounts=rc;
   LOAD.later='ok'; LOAD.laterCopy=false; LOAD.laterErr=''; LOAD.files=first.length+later.length;
   showTables(); redrawAfterRead();
-  if(doseRead) doseForget(storedAt);
-  copyPut({at:storedAt,doseAt:DOSES.at||'',tables:tablesForCopy(),notes:notes,files:LOAD.files,manifestLine:LOAD.manifestLine,mod:READ_MOD,txt:READ_TXT,rd:{from:RD.from,total:RD.total}});
+  copyPut({at:storedAt,tables:tablesForCopy(),notes:notes,files:LOAD.files,manifestLine:LOAD.manifestLine,mod:READ_MOD,txt:READ_TXT,rd:{from:RD.from,total:RD.total}});
 }
 var CD={};
 function idx(rows,k){ var m={}; (rows||[]).forEach(function(r){ m[r[k]]=r; }); return m; }
@@ -3354,27 +3353,20 @@ var MED_ST_WORDS={history:'Before this course was added'};   /* a slot's words w
 var MED_STOP=['Vet stopped it','Side effects','Dog recovered, vet agreed','Started in error'];
 function londonNow(){ try{ var p={}; new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).forEach(function(x){ p[x.type]=x.value; });
  return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute; }catch(e){ return new Date().toISOString().slice(0,16); } }
-function doseList(k){ try{ var a=JSON.parse(localStorage.getItem(k)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
-function doseSince(at){ var t=Date.parse(at)-60000; return function(x){ return x&&x.row&&!(Date.parse(x.at)<t); }; }
-function doseForget(at){ var a=doseList(DOSE_KEY).filter(doseSince(at)); try{ if(a.length) localStorage.setItem(DOSE_KEY,JSON.stringify(a)); else localStorage.removeItem(DOSE_KEY); }catch(e){} }
-function doseKeep(id,fields){ if(!id||!fields||!fields.course_id||DEMO) return;
- var a=doseList(DOSE_KEY).filter(function(x){ return x&&x.row&&x.row.id!==id; }); a.push({at:new Date().toISOString(),row:Object.assign({id:id},fields)});
- try{ localStorage.setItem(DOSE_KEY,JSON.stringify(a.slice(-500))); }catch(e){} }
+function doseKeep(id,fields){ if(id&&fields&&fields.course_id) DOSE_SAVED=DOSE_SAVED.filter(function(x){ return x.row.id!==id; }).concat([{at:Date.now(),row:Object.assign({id:id},fields)}]); }
 function doseRows(){
- var rows=T[DOSE_T]||[], m=DOSE_MEMO, box='', kept=''; try{ box=localStorage.getItem(HUB_BOX)||''; kept=localStorage.getItem(DOSE_KEY)||''; }catch(e){}
- if(m.rows===rows&&m.n===rows.length&&m.box===box&&m.kept===kept&&m.at===DOSES.at) return m.out;
- var have={}, out=rows.slice(), add=function(r){ if(!have[r.id]){ have[r.id]=1; out.push(r); } };
+ var rows=T[DOSE_T]||[], m=DOSE_MEMO, box=''; try{ box=localStorage.getItem(HUB_BOX)||''; }catch(e){}
+ if(m.rows===rows&&m.n===rows.length&&m.box===box&&m.saved===DOSE_SAVED&&m.at===DOSES.at) return m.out;
+ var have={}, out=rows.slice(), from=Date.parse(DOSES.at)-60000, add=function(r){ if(!have[r.id]){ have[r.id]=1; out.push(r); } };
  rows.forEach(function(r){ have[r.id]=1; });
- doseList(DOSE_KEY).filter(doseSince(DOSES.at)).forEach(function(x){ add(x.row); });
+ DOSE_SAVED.forEach(function(x){ if(!(x.at<from)) add(x.row); });
  hubList(HUB_BOX).forEach(function(x){ var b=x&&x.body; if(b&&b.table==='dispense'&&(!b.action||b.action==='add')&&b.fields) add(Object.assign({id:'wait-'+x.id},b.fields)); });
- DOSE_MEMO={rows:rows,n:rows.length,box:box,kept:kept,at:DOSES.at,out:out};
+ DOSE_MEMO={rows:rows,n:rows.length,box:box,saved:DOSE_SAVED,at:DOSES.at,out:out};
  return out; }
 function dosesKnown(){
  if(DOSES.ticket&&DOSES.ticket===bootTicket) return 'ok';
- if(READING) return DOSES.ticket&&Date.now()-Date.parse(DOSES.at)<COMP_FRESH_MS?'ok':'wait';
- return DOSES.at?'copy':'err'; }
-function doseAsOf(){ if(dosesKnown()!=='copy') return ''; var day=new Date(DOSES.at).toLocaleDateString('en-CA',{timeZone:'Europe/London'});
- return ' <span class="mut" data-k="med-asof">As of '+esc((day===todayLondon()?'':dmyShort(day)+' ')+hhmm(DOSES.at))+'</span>'; }
+ if(!READING) return 'err';
+ return DOSES.ticket&&Date.now()-Date.parse(DOSES.at)<COMP_FRESH_MS?'ok':'wait'; }
 function medCoursesFor(dogId,given){
  var C=window.BLDMedCourse; if(!C) return [];
  var rows=T['BLD-med_course.csv']||[], now=londonNow(), today=now.slice(0,10), back=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
@@ -3405,13 +3397,13 @@ function medDueHtml(dogIds,o){
  var head='<div class="med-due meds-due" data-k="'+esc(o.k)+'" data-med-ids="'+esc(dogIds.join('|'))+'" data-med-title="'+esc(o.title)+'"'+(o.names?' data-med-names':'');
  var flash=CD._medFlash&&o.k!=='med-due'?CD._medFlash:''; if(flash) CD._medFlash='';
  var said=flash?'<p class="med-saved" role="status" data-k="med-saved">'+esc(flash)+'</p>':'';
- if(st==='wait'||st==='err'){
+ if(st!=='ok'){
   if(!dogIds.length||(DOSES.courses===bootTicket&&!dogIds.some(function(id){ return medDueFor(id,[]).length; }))) return said;
-  return head+' data-med-wait="'+st+'"><b>'+esc(o.title)+'</b>'+said+(st==='err'?'<p>These records could not be read. <button data-reload="1">Try again</button></p>':'<p class="mut">Getting these records ready\u2026</p>')+'</div>'; }
+  return head+' data-med-wait="'+st+'"><b>'+esc(o.title)+'</b>'+said+(st==='err'?'<p>Not loaded <button data-reload="1">Try again</button></p>':'<p class="mut">Loading\u2026</p>')+'</div>'; }
  dogIds.forEach(function(id){ due=due.concat(medDueFor(id)); });
  if(!due.length) return said;
  due.sort(function(a,b){ return a.s.at.localeCompare(b.s.at)||String(a.dog).localeCompare(String(b.dog)); });
- return head+'><b>'+esc(o.title)+doseAsOf()+'</b>'+said+due.map(function(r){
+ return head+'><b>'+esc(o.title)+'</b>'+said+due.map(function(r){
    var c=r.x.c, late=r.s.st==='missed', dog=CD._byId[r.dog];
    return '<div class="med-slot'+(late?' med-late':'')+'" data-dog="'+esc(r.dog)+'" data-course="'+esc(r.x.root)+'" data-cur="'+esc(c.id)+'" data-at="'+esc(r.s.at)+'"><div class="dcs-row"><b>'+(late?'Missed ':'Due ')+esc(r.s.at.slice(11,16))+'</b>'
     +(o.names&&dog?'<a href="#/dogs/'+esc(r.dog)+'">'+esc(dog.name)+'</a>':'')+'<span>'+esc(c.product)+' · '+esc(c.dose_volume)+'</span><span class="mut">dose '+r.n+' of '+r.x.plan.length+'</span></div>'
@@ -3424,8 +3416,8 @@ function medMissedHtml(plan,n){ if(!n) return '';
 function medKeyHtml(plan,sq){ var seen={}, k=plan.filter(function(s){ return !seen[s.st]&&(seen[s.st]=1); }).map(function(s){ return '<span><i class="mk mk-'+s.st+'"></i> '+esc(({late:'given late',later:'to come'})[s.st]||MED_ST_WORDS[s.st]||s.st.replace('_',' '))+'</span>'; }).join('');
  return '<details class="mqd" data-k="med-key"><summary aria-label="Key to the dose squares"><span class="mqs" aria-hidden="true">'+sq+'</span></summary><p class="mqs">'+k+'</p></details>'; }
 function medCoursesHtml(d){
- var h=medDueHtml([d.id],{k:'med-due',title:'Due today'}), list=medCoursesFor(d.id), known=/^(ok|copy)$/.test(dosesKnown()); if(!list.length) return h;
- h+='<div class="med-courses" data-k="med-courses"><b>Courses'+doseAsOf()+'</b>'+list.map(function(x){
+ var h=medDueHtml([d.id],{k:'med-due',title:'Due today'}), list=medCoursesFor(d.id), known=dosesKnown()==='ok'; if(!list.length) return h;
+ h+='<div class="med-courses" data-k="med-courses"><b>Courses</b>'+list.map(function(x){
   var c=x.c, p=x.prog, sq=x.plan.map(function(s){ return '<i class="mq mq-'+s.st+'" title="'+esc(medSlotWords(s.at)+': '+(MED_ST_WORDS[s.st]||s.st.replace('_',' ')))+'"></i>'; }).join('');
   return '<div class="med-course" data-k="med-course" data-cur="'+esc(c.id)+'"><div class="dcs-row"><b>'+esc(c.product)+'</b>'+medRxChip(d.id,c.prescription_id)+'<span class="mut">'+esc(c.dose_volume)+(c.route?' · '+esc(c.route):'')+' · '+esc(String(c.times||'').split('|').join(', '))+(window.BLDMedCourse.repeatWords(c)?' · '+esc(BLDMedCourse.repeatWords(c)):'')+'</span></div>'
    +'<div class="mut med-sub">From '+esc(dmyShort(c.start_on))+' to '+esc(dmyShort(x.last))+(x.stopped&&hn(c.end_reason)?' · stopped: '+esc(hn(c.end_reason)):'')+'</div>'
@@ -3467,7 +3459,7 @@ document.addEventListener('click',async function(e){
    T['BLD-med_course.csv'].push(Object.assign({id:id},fields)); medRedraw(box,dogId,'Course stopped '+clockNow()); });
   sf.why.focus(); return; }
  /* a planned dose: Given at once; Not given asks why; Given late asks the time */
- if(!/^(ok|copy)$/.test(dosesKnown())){ medDuePaint(); return; }
+ if(dosesKnown()!=='ok'){ medDuePaint(); return; }
  var slot=b.closest('.med-slot'), kind=b.getAttribute('data-med-slot'), c1=medCourseRow(slot.getAttribute('data-cur')), at=slot.getAttribute('data-at'); if(!c1) return;
  var base={subject_id:dogId,given_on:todayLondon(),product:c1.product,dose_volume:c1.dose_volume,route:String(c1.route||'').toLowerCase(),source:'',course_id:slot.getAttribute('data-course'),planned_at:at};
  if(c1.prescription_id) base.prescription_id=c1.prescription_id;

@@ -1,6 +1,5 @@
 const { test, expect, HUBS } = require('../fixtures/job34/load');
 const { SINK, csv, put } = require('../support/dog-photo-world');
-const { unfold } = require('../support/fold-open');
 
 const COURSE = 'id,tenant_id,subject_id,product,dose_volume,route,times,start_on,days,end_on,prescription_id,note,corrects_id,change_reason,end_reason,set_by,set_at';
 const DOSE = 'id,tenant_id,subject_id,given_on,product,dose_volume,route,source,course_id,planned_at,outcome,outcome_reason,corrects_id,end_reason';
@@ -52,14 +51,14 @@ test('doses arrive late: Today waits, and a dose already given never has a Given
   await HUBS.cdhub.open(page, guard);
   await page.evaluate(() => go('today'));
   await expect(block(page)).toContainText('Medicines due today');
-  await expect(block(page)).toContainText('Getting these records ready');
+  await expect(block(page)).toContainText('Loading');
   await expect(block(page).locator('button')).toHaveCount(0);
   await page.waitForTimeout(3000);
   await expect(block(page).locator('.med-slot')).toHaveCount(0);
   await release();
   await expect(block(page).locator(`.med-slot[data-dog="${dog}"]`)).toHaveCount(1);
   await expect(block(page)).toContainText('Due 18:00');
-  await expect(block(page)).not.toContainText('Getting these records ready');
+  await expect(block(page)).not.toContainText('Loading');
   expect(await page.evaluate(() => window.seenGiven)).toEqual(['18:00']);
 });
 
@@ -69,7 +68,7 @@ test('doses arrive late: The round waits in the dog room, and a room with no cou
   await HUBS.cdhub.open(page, guard);
   await page.evaluate(() => go('round'));
   await expect(block(page, 'round-med')).toHaveCount(1);
-  await expect(block(page, 'round-med')).toContainText('Getting these records ready');
+  await expect(block(page, 'round-med')).toContainText('Loading');
   await expect(block(page, 'round-med').locator('button')).toHaveCount(0);
   await release();
   await expect(block(page, 'round-med').locator(`.med-slot[data-dog="${dog}"]`)).toHaveCount(1);
@@ -93,11 +92,11 @@ test('doses refused and no copy: the block says so with Try again, and has no do
   guard.world.failWith = { status: 403, reason: 'forbidden', message: 'Sample refusal' };
   await HUBS.cdhub.open(page, guard);
   await page.evaluate(() => go('today'));
-  await expect(block(page)).toContainText('These records could not be read.');
+  await expect(block(page)).toContainText('Not loaded');
   await expect(block(page).getByRole('button')).toHaveText(['Try again']);
   await page.evaluate(() => load());
   await page.waitForFunction(() => !READING);
-  await expect(block(page)).toContainText('These records could not be read.');
+  await expect(block(page)).toContainText('Not loaded');
   expect(await page.evaluate(() => window.seenGiven)).toEqual([]);
   guard.world.failFor = null; guard.world.failWith = null;
   await block(page).getByRole('button', { name: 'Try again' }).click();
@@ -124,9 +123,9 @@ test('the copy is older than a dose already given: nothing is offered until the 
   change(guard.world, 'BLD-dispense.csv', csv(DOSE, [given(dog, '08:00')]));
   const release = await hold(page, guard.world, 'BLD-dispense.csv');
   await page.reload();
-  await expect(block(page)).toContainText('Getting these records ready');
+  await expect(block(page)).toContainText('Loading');
   await page.waitForFunction(() => LOAD.laterCopy === true);
-  await expect(block(page)).toContainText('Getting these records ready');
+  await expect(block(page)).toContainText('Loading');
   await expect(block(page).locator('button')).toHaveCount(0);
   await release();
   await expect(block(page).locator('.med-slot')).toHaveCount(1);
@@ -142,51 +141,81 @@ test('the copy and the courses still coming: the same wait on the dog card, with
   await page.goto('cdhub/#/dogs/' + dog);
   await page.reload();
   const card = page.locator(`details.meds[data-dog="${dog}"]`);
-  await expect(card.locator('[data-k="med-due"]')).toContainText('Getting these records ready');
+  await expect(card.locator('[data-k="med-due"]')).toContainText('Loading');
   await expect(card.locator('[data-k="med-course"]')).toHaveCount(1);
   await expect(card.locator('[data-k="med-progress"],[data-k="med-key"]')).toHaveCount(0);
   await release();
   await expect(card.locator('[data-k="med-progress"]')).toContainText('1 of 6 given');
 });
 
-test('no signal with a copy: the doses show with the time of the copy, and a dose can still be recorded and counts @regression', async ({ page, guard, allowedConsole }) => {
+test('no signal with a copy: no dose is offered from the copy, and the block says Not loaded @regression', async ({ page, guard, allowedConsole }) => {
+  const { dog } = await ready(page, guard);
+  await HUBS.cdhub.open(page, guard);
+  await settled(page);
+  await noDrive(page, allowedConsole);
+  await page.goto('cdhub/#/today');
+  await page.reload();
+  await expect(block(page)).toContainText('Not loaded');
+  await expect(block(page).getByRole('button')).toHaveText(['Try again']);
+  await page.evaluate(() => go('round'));
+  await expect(block(page, 'round-med').first()).toContainText('Not loaded');
+  await page.evaluate((d) => go('dogs/' + d), dog);
+  const card = page.locator(`details.meds[data-dog="${dog}"]`);
+  await expect(card.locator('[data-k="med-due"]')).toContainText('Not loaded');
+  await expect(card.locator('[data-k="med-progress"]')).toHaveCount(0);
+  await expect(card.locator('form.med-form')).toHaveCount(1);
+  expect(await page.evaluate(() => window.seenGiven)).toEqual([]);
+});
+
+test('a dose waiting to send on this device counts as given once the list is read, and still counts after it is sent @regression', async ({ page, guard, allowedConsole }) => {
+  allowedConsole.push(/net::ERR_FAILED/);
   const { dog, st } = await ready(page, guard);
   await HUBS.cdhub.open(page, guard);
   await settled(page);
   await page.evaluate(() => { location.hash = '#/today'; });
-  await page.clock.setFixedTime(new Date('2026-12-01T09:50:00Z'));
-  await noDrive(page, allowedConsole);
-  st.down = true;
-  await page.reload();
-  await expect(block(page).locator('[data-k="med-asof"]')).toHaveText('As of 09:30');
   const slots = block(page).locator(`.med-slot[data-dog="${dog}"]`);
   await expect(slots).toHaveCount(2);
-  await unfold(slots);
+  st.down = true;
   await slots.nth(0).getByRole('button', { name: /^Given:/ }).click();
   await expect(slots.nth(0)).toContainText('Not sent yet');
   await page.reload();
-  await expect(block(page).locator('[data-k="med-asof"]')).toBeVisible();
-  await expect(slots).toHaveCount(1);
   await expect(block(page)).toContainText('Due 18:00');
+  await expect(slots).toHaveCount(1);
+  expect(await page.evaluate(() => window.seenGiven)).toEqual(['18:00']);
   st.down = false;
   await page.evaluate(() => hubFlush({ ask: true }));
   await expect.poll(() => st.bodies.filter((b) => b.table === 'dispense').length).toBe(1);
+  await expect.poll(() => page.evaluate(() => hubList(HUB_BOX).length)).toBe(0);
   await page.evaluate(() => go('today'));
   await expect(slots).toHaveCount(1);
 });
 
-test('a dose saved here after the copy was made counts when the page opens with no signal @regression', async ({ page, guard, allowedConsole }) => {
-  const { dog, st } = await ready(page, guard);
+test('a refresh that fails: the doses on screen give way to Not loaded @regression', async ({ page, guard, allowedConsole }) => {
+  await ready(page, guard);
   await HUBS.cdhub.open(page, guard);
   await settled(page);
-  await page.evaluate(() => { location.hash = '#/today'; });
-  const slots = block(page).locator(`.med-slot[data-dog="${dog}"]`);
-  await slots.nth(0).getByRole('button', { name: /^Given:/ }).click();
-  await expect.poll(() => st.bodies.length).toBe(1);
-  await expect(slots).toHaveCount(1);
+  await page.evaluate(() => go('today'));
+  await expect(block(page).locator('.med-slot')).toHaveCount(2);
   await noDrive(page, allowedConsole);
-  await page.reload();
-  await expect(block(page).locator('[data-k="med-asof"]')).toBeVisible();
+  await page.evaluate(() => { HOLD.at = -1e9; return load(); });
+  await expect(block(page)).toContainText('Not loaded');
+  await expect(block(page).locator('.med-slot')).toHaveCount(0);
+});
+
+test('a dose saved while an older list is still coming stays given when that list lands @regression', async ({ page, guard }) => {
+  const { dog } = await ready(page, guard);
+  await HUBS.cdhub.open(page, guard);
+  await settled(page);
+  await page.evaluate(() => go('today'));
+  const slots = block(page).locator(`.med-slot[data-dog="${dog}"]`);
+  const release = await hold(page, guard.world, 'BLD-dispense.csv');
+  change(guard.world, 'BLD-dispense.csv', csv(DOSE, []));
+  await page.evaluate(() => { load(); });
+  await page.waitForFunction(() => LOAD.laterCopy === true);
+  await slots.nth(0).getByRole('button', { name: /^Given:/ }).click();
+  await expect(slots).toHaveCount(1);
+  await release();
+  await page.waitForFunction(() => !READING);
   await expect(slots).toHaveCount(1);
 });
 
@@ -196,7 +225,6 @@ test('doses read and none given: every dose due today is offered @regression', a
   await page.evaluate(() => go('today'));
   await expect(block(page).locator('.med-slot')).toHaveCount(2);
   await expect(block(page).getByRole('button', { name: /^Given:/ })).toHaveCount(2);
-  await expect(block(page).locator('[data-k="med-asof"]')).toHaveCount(0);
 });
 
 test('the list of given doses is not in the folder: no dose is called due @regression', async ({ page, guard }) => {
@@ -205,6 +233,6 @@ test('the list of given doses is not in the folder: no dose is called due @regre
   await HUBS.cdhub.open(page, guard);
   await page.waitForFunction(() => !READING);
   await page.evaluate(() => go('today'));
-  await expect(block(page)).toContainText('These records could not be read.');
+  await expect(block(page)).toContainText('Not loaded');
   await expect(block(page).locator('.med-slot')).toHaveCount(0);
 });

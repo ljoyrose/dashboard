@@ -4076,11 +4076,19 @@
   "ref": 1
  },
  {
-  "title": "no signal with a copy: the doses show with the time of the copy, and a dose can still be recorded and counts @regression",
+  "title": "no signal with a copy: no dose is offered from the copy, and the block says Not loaded @regression",
   "ref": 1
  },
  {
-  "title": "a dose saved here after the copy was made counts when the page opens with no signal @regression",
+  "title": "a dose waiting to send on this device counts as given once the list is read, and still counts after it is sent @regression",
+  "ref": 1
+ },
+ {
+  "title": "a refresh that fails: the doses on screen give way to Not loaded @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose saved while an older list is still coming stays given when that list lands @regression",
   "ref": 1
  },
  {
