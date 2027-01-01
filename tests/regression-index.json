@@ -4098,5 +4098,21 @@
  {
   "title": "the list of given doses is not in the folder: no dose is called due @regression",
   "ref": 1
+ },
+ {
+  "title": "staff page, courses get no answer: Not loaded, never as if no medicine were due @regression",
+  "ref": 1
+ },
+ {
+  "title": "staff page, a dose given by someone else shows as given when the dog is opened again @regression",
+  "ref": 1
+ },
+ {
+  "title": "staff page, a dose waiting to send on this phone counts as given when the dog is opened again @regression",
+  "ref": 1
+ },
+ {
+  "title": "staff page, given doses not read, ${name}: Not loaded with Try again, and no Given button @regression",
+  "ref": 1
  }
 ]

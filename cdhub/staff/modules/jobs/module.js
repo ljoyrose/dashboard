@@ -78,6 +78,7 @@
     var sp1 = String(spW('n', 'dog')).toLowerCase(), spN = String(spW('p', sp1 + 's')).toLowerCase(), spG = String(spW('g', 'litter')).toLowerCase();
     var spCap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); }, spGs = spG + (/(s|x|z|ch|sh)$/.test(spG) ? 'es' : 's');
     function moves() { c.go('mv/' + tag); }
+    function readNow(key) { return c.save.read(key, undefined, { fresh: true }).then(function (r) { return r.ok ? r : { ok: false, rows: [], code: r.code, message: r.message }; }); }
     host.textContent = 'Loading...';
     BLDChecks.register(c.save);
     if (c.addTable) c.addTable('dispense', { label: 'Medicines given', file: 'BLD-dispense.csv', fields: {
@@ -89,7 +90,7 @@
     // whole wait gives up after 45 s with Try again (shell limit).
     (c.limit || function (p) { return p; })(Promise.all([c.data(), c.readOptional('check_type'), c.readOptional('check_log'), tag ? c.readOptional('qr_tag') : { ok: true, rows: [] }, c.readOptional('litter'), c.readOptional('check_field'), c.readOptional('breeding_rule'), c.readOptional('check_setting'),
       tag ? c.readOptional('area_capacity') : { ok: true, rows: [] }, tag ? c.readOptional('area_access') : { ok: true, rows: [] }, c.readOptional('weight'),
-      c.readOptional('links'), c.readOptional('med_course'), c.readOptional('dispense')]), host, function () { open(host, c); }).then(function (v) {
+      c.readOptional('links'), readNow('med_course'), readNow('dispense')]), host, function () { open(host, c); }).then(function (v) {
       var medRows = v[v.length - 2] || {}, doseRows = v[v.length - 1] || {};   // medicine courses (optional; none read = no block)
       var EP = window.BLDEvidencePhoto; if (EP && EP.useRows) EP.useRows((v[6] && v[6].rows) || [], c.today);   // proof spots follow file.types / file.max_bytes
       /* a visitor's records count here only when stamped counts_due true: this screen does not read the visit's grant */
@@ -253,6 +254,7 @@
       });
       Object.keys(latestField).forEach(function (k) { var r = latestField[k]; if (isOn(r)) (formOf[r.type_key] = formOf[r.type_key] || []).push(r); });
       Object.keys(formOf).forEach(function (k) { formOf[k].sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0) || String(a.label).localeCompare(String(b.label)); }); });
+      if (medLost()) hid.push('medicine doses due');
       if (tag && !hid.length && !BLDDue.forTarget(types, logs, target, today, null, dueOpts).length && !medDue().length) { moves(); return; }   // a dose due, or a list not readable, keeps the jobs screen
 
       host.appendChild(h('h2', { text: title }));
@@ -673,11 +675,13 @@
          with the course and the slot. Needs read access to med_course and dispense; with none, a line says so. */
       var MED_WHY = ['Dog refused', 'Dog was sick', 'Vet said skip', 'None left', 'Dog not on site'];
       function medNow() { var p = ldn(new Date()); return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute; }
+      function medWaiting() { return c.save.outbox ? c.save.outbox.items().filter(function (x) { return x.table === 'dispense'; }).map(function (x) { return Object.assign({ id: 'wait-' + x.id }, x.fields); }) : []; }
+      function medLost() { return !medRows.ok && ['NOT_ALLOWED', 'FILE_MISSING', 'FILE_NOT_ALLOWED', 'READ_OFF', 'NO_CODE', 'BAD_CODE', 'TABLE_OFF'].indexOf(medRows.code) < 0; }
       function medDue() {
         var C = window.BLDMedCourse, rows = medRows.rows || [];
         if (!C || !medRows.ok || !rows.length) return [];
         var here = {}; (target.dogs || []).forEach(function (x) { here[x.id] = 1; }); if (target.subject_id) here[target.subject_id] = 1;
-        var now = medNow(), miss = C.missedAfter(rules, today), doses = doseRows.rows || [], gone = {}, out = [];
+        var now = medNow(), miss = C.missedAfter(rules, today), doses = (doseRows.rows || []).concat(medWaiting()), gone = {}, out = [];
         doses.forEach(function (r) { if (r.corrects_id) gone[r.corrects_id] = 1; });
         doses = doses.filter(function (r) { return !gone[r.id]; });
         Object.keys(here).forEach(function (dog) {
@@ -722,8 +726,13 @@
         return card;
       }
       function medBlock() {
-        var due = medDue(); if (!due.length) return;
+        var due = medDue(), lost = medLost() || (due.length && !doseRows.ok); if (!due.length && !lost) return;
         list.appendChild(h('h3', { class: 'med-due-h', text: 'Medicines due' }));
+        if (lost) {
+          list.appendChild(h('p', { class: 'msg warn', 'data-k': 'med-lost', text: 'Not loaded' }));
+          list.appendChild(h('button', { class: 'btn quiet', type: 'button', text: 'Try again', onclick: function () { open(host, c); } }));
+          return;
+        }
         due.forEach(function (m) { list.appendChild(medCard(m)); });
       }
       function draw() {
