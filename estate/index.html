@@ -250,14 +250,14 @@
   function today() { return new Date(); }
 
   function load() {
-    if (example && token) { rows = EXAMPLE.slice(); extra.Traffic = EXAMPLE_TRAFFIC.slice(); extraMissing.Traffic = false; loaded = true; banner('Example rows: sheet not set up yet.', true); return render(); }
+    if (example && token) { rows = EXAMPLE.slice(); extra.Traffic = EXAMPLE_TRAFFIC.slice(); extraMissing.Traffic = false; loaded = true; banner('Example rows: sheet not set up yet.', true); return screen.redraw('read'); }
     if (!token) { loaded = false; if (example) banner('Example rows after sign-in: the RR_WEB-ESTATE sheet is not set up yet, so nothing is read or sent.', true); return render(); }
     R.read({ sheetId: ES.sheetId, token: token }).then(function (out) {
       if (out.state === 'signed-out' || /sign-in expired/.test(out.problems[0] || '')) { token = null; DashAuth.markExpired(); }
       rows = out.rows.map(readOnly); loaded = out.ok; readProblem = out.ok ? '' : (out.problems.join('. ') || 'the sheet could not be read');
       if (out.ok) loadExtra();
       banner(out.ok ? (out.problems.length ? out.problems.join('. ') + '.' : '') : 'Could not show the estate: ' + out.problems.join('. ') + '.', out.ok);
-      render();
+      if (token) screen.redraw('read'); else render();
     });
   }
 
@@ -272,7 +272,7 @@
           var got = r.rows || [];
           if (tab === 'Traffic' && got.length) { var hc = TR.checkHeader(Object.keys(got[0])); trafficProblem = hc.ok ? '' : hc.problems.join('. '); if (!hc.ok) got = []; }
           if (tab === 'Traffic' && !r.ok && r.problem) trafficProblem = r.problem;
-          extra[tab] = got; extraMissing[tab] = !r.ok || r.missing; render();
+          extra[tab] = got; extraMissing[tab] = !r.ok || r.missing; screen.redraw('read');
         });
       });
       // Private mail tabs: read only, through the header contracts in mail.js. A changed header shows nothing from that tab.
@@ -281,10 +281,10 @@
         R.readTab(o, t[0], true).then(function (r) {
           if (!r.ok || r.missing) mailTabs[t[0]] = { state: r.missing ? 'missing' : 'error', rows: null, problem: r.problem || '' };
           else { var c = M[t[1]](r.values); mailTabs[t[0]] = { state: c.ok ? 'ok' : 'bad-header', rows: c.ok ? c.rows : null, problem: c.problems.join('. ') }; }
-          render();
+          screen.redraw('read');
         });
       });
-      render();
+      screen.redraw('read');
     });
   }
 
@@ -406,15 +406,21 @@
     return cards.filter(function (c) { return hit[c.domain]; });
   }
   function navLinks() { document.querySelectorAll('nav.tabs a').forEach(function (a) { a.setAttribute('href', hashFor(a.getAttribute('data-nav'), filters)); }); }
+  var plain = { paint: function (h) { $('view').innerHTML = h; }, redraw: function () { render(); } };
+  var screen = DashKit.steady ? DashKit.steady($('view'), function () { render(); }) : plain, kept = 0;
   function paint(h) {
     var v = $('view'), el = document.activeElement, bar = el && el.matches && el.matches('[data-find]') ? el.closest('.wfind') : null, box = document.createElement('div');
+    if (!bar || bar.parentNode !== v) return screen.paint(h + '<!--' + kept + '-->');
     box.innerHTML = h;
     var next = box.querySelector('.wfind');
-    if (!bar || !next || bar.parentNode !== v) { v.innerHTML = h; return; }
+    if (!next) return screen.paint(h + '<!--' + kept + '-->');
+    var open = Array.prototype.map.call(v.querySelectorAll('details[open] [data-tr-key]'), function (d) { return d.getAttribute('data-tr-key'); });
+    kept++;
     Array.prototype.slice.call(v.childNodes).forEach(function (n) { if (n !== bar) n.remove(); });
     while (box.firstChild !== next) v.insertBefore(box.firstChild, bar);
     next.remove();
     while (box.firstChild) v.appendChild(box.firstChild);
+    v.querySelectorAll('[data-tr-key]').forEach(function (d) { if (open.indexOf(d.getAttribute('data-tr-key')) !== -1) d.closest('details').open = true; });
     if (el.value !== q) el.value = q;
     bar.toggleAttribute('data-on', next.hasAttribute('data-on'));
     var n = bar.querySelector('[data-found]'), t = next.querySelector('[data-found]').textContent; if (n.textContent !== t) n.textContent = t;
@@ -479,7 +485,7 @@
     var steps = function (s) { return '<p class="owner-step">Owner-only step' + (s.property ? ' (Script Property ' + esc(s.property) + ')' : ' (typed by hand)') + '</p><ol data-tr-steps>' + s.steps.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>'; };
     if (!t.connected) {
       return '<div class="traffic" data-traffic="' + esc(r.key) + '" data-level="none"><div class="tline"><span class="badge" data-tr="none"><b>Traffic</b>stats not connected</span></div>' +
-        '<details class="tdet" data-tr-details><summary aria-controls="' + id + '">Traffic details</summary><div id="' + id + '"><dl>' +
+        '<details class="tdet" data-tr-details><summary aria-controls="' + id + '"><span data-tr-key="' + esc(r.key) + '">Traffic details</span></summary><div id="' + id + '"><dl>' +
         '<dt>Status</dt><dd>Stats not connected' + (trafficProblem ? ': ' + esc(trafficProblem) : extraMissing.Traffic ? ': no Traffic tab yet' : '') + '</dd><dt>Source</dt><dd>' + esc(t.source) + '</dd></dl>' + steps(t.setup) + '</div></details></div>';
     }
     var cls = t.level === 'red' ? ' no' : t.level === 'amber' ? ' soon' : '', pct = t.pct === null ? null : Math.max(0, Math.min(100, t.pct));
@@ -489,7 +495,7 @@
       '<span class="badge' + cls + '" data-tr="use"><b>Use</b>' + esc(t.use_word) + '</span>' + bar +
       '<span class="badge" data-tr="visits"><b>Visits</b>' + esc(t.visits_word) + '</span></div>' +
       '<span class="tmeta" data-tr="meta">' + esc(meta.join(' · ')) + '</span>' +
-      '<details class="tdet" data-tr-details><summary aria-controls="' + id + '">Traffic details</summary><div id="' + id + '"><dl>' +
+      '<details class="tdet" data-tr-details><summary aria-controls="' + id + '"><span data-tr-key="' + esc(r.key) + '">Traffic details</span></summary><div id="' + id + '"><dl>' +
       '<dt>Period</dt><dd>' + esc(t.period_word) + (t.period && !t.current ? ' (not this month)' : '') + '</dd>' +
       '<dt>Visits</dt><dd>' + esc(t.visits_word) + '</dd>' +
       '<dt>Used</dt><dd>' + esc(t.used_gb === null ? 'not reported' : TR.gbWord(t.used_gb)) + '</dd>' +
@@ -526,14 +532,14 @@
   }
   function add() {
     var built = A.buildRequest({ input: addDraft.input, company: addDraft.company, brand: addDraft.brand, client: addDraft.client, kind: addDraft.kind, by: 'estate page', now: new Date() });
-    if (!built.ok) { addMsg = 'Not added: ' + built.reason + '.'; return render(); }
-    if (example || !ES.requestsFolderId) { addMsg = 'Example only: nothing was sent. Add works once the estate engine is installed.'; return render(); }
-    addBusy = true; addMsg = 'Sending…'; render();
+    if (!built.ok) { addMsg = 'Not added: ' + built.reason + '.'; return screen.redraw('saved'); }
+    if (example || !ES.requestsFolderId) { addMsg = 'Example only: nothing was sent. Add works once the estate engine is installed.'; return screen.redraw('saved'); }
+    addBusy = true; addMsg = 'Sending…'; screen.redraw('saved');
     withWrite(function () {
       upload(built.request, built.fileName).then(function () {
         addBusy = false; addMsg = 'Queued: ' + built.request.target.key + '. The engine scans it and adds the row within about 15 minutes.';
-        addDraft.input = ''; render();
-      }).catch(function (e) { addBusy = false; addMsg = 'Not sent: ' + e.message + '.'; render(); });
+        addDraft.input = ''; screen.redraw('saved', { add: 'input' });
+      }).catch(function (e) { addBusy = false; addMsg = 'Not sent: ' + e.message + '.'; screen.redraw('saved'); });
     });
   }
   // Shops & ads: a card per shop (report from the free listings job, else "not reported"), then funnels by workspace.
@@ -775,8 +781,8 @@
     var ready = typeof auth !== 'undefined' && auth.ready();
     DashKit.signButton($('signin'), !!token); $('signin').classList.remove('hidden'); $('signin').disabled = !token && !ready;
     $('refresh').classList.toggle('hidden', !token);
-    if (!token) { $('view').innerHTML = '<div class="card"><h2>Sign in to see the Web Estate</h2><button class="btn main big" type="button" data-action="signin"' + (ready ? '' : ' disabled') + '>Sign in</button></div>'; return; }
-    if (!loaded && !rows.length && (view !== 'home' || !readProblem)) { $('view').innerHTML = '<div class="card"><p class="hint">Loading…</p></div>'; return; }
+    if (!token) { paint('<div class="card"><h2>Sign in to see the Web Estate</h2><button class="btn main big" type="button" data-action="signin"' + (ready ? '' : ' disabled') + '>Sign in</button></div>'); return; }
+    if (!loaded && !rows.length && (view !== 'home' || !readProblem)) { paint('<div class="card"><p class="hint">Loading…</p></div>'); return; }
     paint(page());
   }
 
@@ -792,7 +798,7 @@
       return setTimeout(function () { var i = document.querySelector('[data-find]'); if (i) i.focus(); }, 50);
     }
     if (a === 'clear' || a === 'clearf') { location.hash = hashFor(view, {}); }
-    if (a === 'addtoggle') { e.preventDefault(); addOpen = !addOpen; return render(); }
+    if (a === 'addtoggle') { e.preventDefault(); addOpen = !addOpen; return screen.redraw('saved', { add: 'input' }); }
     if (a === 'add') return add();
   });
   document.addEventListener('input', function (e) {
@@ -824,7 +830,7 @@
     onToken: function (resp) {
       if (resp.error) return banner('Sign-in did not complete.');
       token = resp.access_token; DashAuth.save(token, DashAuth.expiryFrom(resp.expires_in), resp.scope || SCOPE);
-      if (pendingWrite) { var p = pendingWrite; pendingWrite = null; if (DashAuth.hasScope(DashAuth.valid(), WRITE)) return p(); addBusy = false; addMsg = 'Google blocked saving. Tap Add again and choose Allow.'; return render(); }
+      if (pendingWrite) { var p = pendingWrite; pendingWrite = null; if (DashAuth.hasScope(DashAuth.valid(), WRITE)) return p(); addBusy = false; addMsg = 'Google blocked saving. Tap Add again and choose Allow.'; return screen.redraw('saved'); }
       load();
     },
     onError: function () { banner('Sign-in did not complete.'); }, onSilentFail: function () {} });
