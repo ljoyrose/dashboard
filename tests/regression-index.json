@@ -3196,6 +3196,10 @@
   "ref": 1630
  },
  {
+  "title": "Temperature history on the first day of a year holds that year and the day either side; the button for the year before reads that year and its edges @regression",
+  "ref": 1630
+ },
+ {
   "title": "hub with ${n} readings: first screen under ${first / 1000} s and memory under ${heap} MB, also when opened again from the copy @regression",
   "ref": 1630
  },
