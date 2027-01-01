@@ -4046,5 +4046,49 @@
  {
   "title": "play groups: a dog taken out and put back on the same day is told not saved, as the script keeps the end date @regression",
   "ref": 1
+ },
+ {
+  "title": "doses arrive late: Today waits, and a dose already given never has a Given button @regression",
+  "ref": 1
+ },
+ {
+  "title": "doses arrive late: The round waits in the dog room, and a room with no course says nothing @regression",
+  "ref": 1
+ },
+ {
+  "title": "doses shown as soon as their own list lands, though another list is still coming @regression",
+  "ref": 1
+ },
+ {
+  "title": "doses refused and no copy: the block says so with Try again, and has no dose buttons @regression",
+  "ref": 1
+ },
+ {
+  "title": "another list refused: the doses that were read still show @regression",
+  "ref": 1
+ },
+ {
+  "title": "the copy is older than a dose already given: nothing is offered until the fresh list lands @regression",
+  "ref": 1
+ },
+ {
+  "title": "the copy and the courses still coming: the same wait on the dog card, with no counts @regression",
+  "ref": 1
+ },
+ {
+  "title": "no signal with a copy: the doses show with the time of the copy, and a dose can still be recorded and counts @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose saved here after the copy was made counts when the page opens with no signal @regression",
+  "ref": 1
+ },
+ {
+  "title": "doses read and none given: every dose due today is offered @regression",
+  "ref": 1
+ },
+ {
+  "title": "the list of given doses is not in the folder: no dose is called due @regression",
+  "ref": 1
  }
 ]
