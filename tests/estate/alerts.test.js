@@ -1,5 +1,3 @@
-// Stage 11: alerts and suggested open-work rows. Run: node --test tests/estate/alerts.test.js
-// Rows are invented (tests/fixtures/estate/rows.js). Today is pinned so days never drift.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const E = require('../../estate/core.js');
@@ -62,7 +60,7 @@ test('tag lost since last scan is listed; never-found or not-checked is not', ()
   assert.deepEqual(A.alerts(now, TODAY), [], 'no previous scan, no tag alert');
 });
 
-test('mail flags: weak DMARC, broken SPF, missing Google DKIM, no MX, forward hops, unknown target', () => {
+test('mail flags: weak DMARC, broken SPF, missing Google DKIM, no MX, forward hops; an unknown target is not an alert', () => {
   const list = A.alerts([
     { key: 'weak.example', dmarc: 'weak', spf: 'pass' },
     { key: 'broken.example', spf: 'broken', dmarc: 'reject' },
@@ -79,7 +77,7 @@ test('mail flags: weak DMARC, broken SPF, missing Google DKIM, no MX, forward ho
   assert.match(text('dkim.example'), /DKIM missing/);
   assert.match(text('nomx.example'), /no MX/);
   assert.match(text('fwd.example'), /2 hops/);
-  assert.match(text('unk.example'), /target unknown, needs registrar export/);
+  assert.equal(text('unk.example'), '');
   assert.equal(list.filter((a) => a.key === 'one.example').length, 0, 'one hop is shown on the row, not alerted');
   assert.equal(list.filter((a) => a.key === 'ms.example').length, 0, 'DKIM not found is not a fault off Google Workspace');
   list.forEach((a) => assert.equal(a.level, 'amber'));

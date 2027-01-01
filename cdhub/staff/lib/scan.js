@@ -29,7 +29,7 @@
     if (qrP) return qrP;
     qrP = new Promise(function (ok, no) {
       var s = document.createElement('script');
-      s.src = QR_SRC;
+      s.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src(QR_SRC) : QR_SRC);
       s.onload = function () { if (root.jsQR) ok(root.jsQR); else { qrP = null; no(new Error('qr')); } };
       s.onerror = function () { qrP = null; no(new Error('qr')); };
       document.head.appendChild(s);

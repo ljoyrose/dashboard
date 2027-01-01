@@ -406,6 +406,7 @@ test.describe('CD Hub dog card, 12 Nov 2026 fixes', () => {
     await max.fill('13,2'); await max.blur();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toMatchObject({ table: 'area_reading', fields: { area_id: area, min_c: '11.3', max_c: '13.2' } });
+    await expect(page.locator('#kept-readings')).toContainText('11.3\u201313.2');
     // a row typed straight into the sheet as text, and one with max blank: both are problems, never hidden
     const st = await page.evaluate(() => ({ text: tempState('24.1', '25,3', { min: 10, max: 30 }), half: tempState('26.4', '', { min: 10, max: 30 }), ok: tempState('24.1', '25.3', { min: 10, max: 30 }) }));
     expect(st).toEqual({ text: 'unread', half: 'unread', ok: 'ok' });

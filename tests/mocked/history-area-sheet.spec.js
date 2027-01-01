@@ -68,7 +68,7 @@ function expectListed(world, name) {
   const lists = world.calls.filter((c) => c.path === '/files' && c.query.includes("name='" + name + "'"));
   expect(lists.length).toBeGreaterThan(0);
   for (const c of lists) {
-    expect(c.url).toContain('fields=files(id,name,mimeType)');
+    expect(decodeURIComponent(c.url)).toContain('fields=incompleteSearch,files(id,name,mimeType)');
     expect(c.query).toContain('trashed=false');
   }
 }

@@ -1,4 +1,3 @@
-// Web Estate Hub: shop and funnel logic (Stages 7 and 8). Pure: no network, no Drive, no DOM.
 // Tag words follow core.js: a word and a count, never an id. Missing shop facts say "not reported", never "ok" or 0.
 // Every example in the tests is invented; no estate row ever lives in this repo.
 (function (root, factory) {
@@ -11,10 +10,9 @@
   'use strict';
 
   var NOT_REPORTED = 'not reported';
-  var MC_LINKED = 'linked (per Lisa, not machine-checked)';
+  var MC_LINKED = /^linked \((?:per [^(),]+, )?not machine-checked\)$/i;
   var PLATFORM_APPS = ['Google & YouTube app', 'Facebook & Instagram app', 'Shopify web pixels', 'ClickFunnels'];
 
-  // ---- Stage 7: tags ----
   // readTags() result -> words only. loaded_by names the platform app that injects the tags, or '' when none seen.
   function tagSummary(tags, checked) {
     var t = tags || {};
@@ -31,8 +29,6 @@
   function blank(v) { return v === undefined || v === null || String(v).trim() === ''; }
   function foundCount(v) { var m = /found \((\d+)\)/i.exec(String(v || '')); return m ? +m[1] : 0; }
 
-  // The first test shop's row must carry all of these. Returns the names of the blank or failed fields; [] = all pass.
-  // Merchant Center and target country are facts the owner gives (not machine-checked); SSL and DMARC come from scans.
   function firstTestRowCheck(row, today) {
     var r = row || {}, out = [];
     if (core.statusOf(r) !== 'live') out.push('live_status');
@@ -41,14 +37,13 @@
     var gb = String(r.target_country || '').trim().toUpperCase() === 'GB' ||
       /\bGB\b/.test(String(r.access_note || '')) || /\bGB\b/.test(String(r.feed || ''));
     if (!gb) out.push('target_country');
-    if (String(r.merchant_center || '').trim() !== MC_LINKED) out.push('merchant_center');
+    if (!MC_LINKED.test(String(r.merchant_center || '').trim())) out.push('merchant_center');
     var d = core.daysUntil(r.ssl_expires, today);
     if (d === null || d <= 0) out.push('ssl_expires');
     if (!/missing/i.test(String(r.dmarc || ''))) out.push('dmarc');
     return out;
   }
 
-  // ---- Stage 8: shop card ----
   function word(v) {
     if (blank(v)) return NOT_REPORTED;
     if (Array.isArray(v)) return v.length ? v.join(', ') : NOT_REPORTED;
@@ -71,7 +66,6 @@
     };
   }
 
-  // ---- Stage 8: ClickFunnels funnels, read-only ----
   function workspaceOf(r) {
     var m = /workspace:\s*([^;|,\n]+)/i.exec(String(r.access_note || ''));
     if (m && m[1].trim()) return m[1].trim();

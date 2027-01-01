@@ -57,7 +57,7 @@
   var HERE = (document.currentScript && document.currentScript.src || '').replace(/[^/]*$/, '') || 'modules/jobs/', lazyP = {};
   function lazy(file, name) {
     if (window[name]) return Promise.resolve(window[name]);
-    return lazyP[name] = lazyP[name] || new Promise(function (ok) { var sc = document.createElement('script'); sc.src = HERE + file;
+    return lazyP[name] = lazyP[name] || new Promise(function (ok) { var sc = document.createElement('script'); sc.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src(HERE + file) : HERE + file);
       sc.onload = function () { ok(window[name] || null); if (!window[name]) delete lazyP[name]; }; sc.onerror = function () { delete lazyP[name]; sc.remove(); ok(null); }; document.head.appendChild(sc); });
   }
   /* starting default for a new app only: the owner's rule row job.paper_default_time (or .<type_key>) wins */
@@ -582,7 +582,7 @@
       function healthPanel() {
         if (window.BLDHealthCheckUI) return Promise.resolve(window.BLDHealthCheckUI);
         return hcP = hcP || new Promise(function (ok, no) {
-          var s = document.createElement('script'); s.src = '../health-check-ui.js';
+          var s = document.createElement('script'); s.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src('../health-check-ui.js') : '../health-check-ui.js');
           s.onload = function () { if (window.BLDHealthCheckUI) ok(window.BLDHealthCheckUI); else { hcP = null; no(); } };
           s.onerror = function () { hcP = null; no(); };
           document.head.appendChild(s);

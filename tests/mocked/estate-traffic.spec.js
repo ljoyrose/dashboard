@@ -1,6 +1,3 @@
-// Web Estate traffic this month (13 Nov 2026): every site row shows use against quota (number, % and bar), visits, period,
-// source and last updated, or "stats not connected" with the the owner-only step. Amber from 80%, red from 95%, no upgrade prompt.
-// Pretend Google; every key and number is invented. Runs at desktop size and at 360px.
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');
@@ -10,6 +7,7 @@ const CONFIG = fs.readFileSync(path.join(__dirname, '..', '..', 'config.js'), 'u
 const NOW = new Date();
 const MONTH = NOW.toISOString().slice(0, 7);
 const STAMP = NOW.toLocaleString('en-GB', { timeZone: 'Europe/London', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+const SHOWN = NOW.toLocaleString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep') + ', ' + NOW.toLocaleString('en-GB', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/^0:/, '12:');
 const TRAFFIC = [['key', 'source', 'period', 'visits', 'used_gb', 'quota_gb', 'updated_uk', 'note'],
   ['example.com', 'Invented CDN', MONTH, '1860', '8.0', '10', STAMP, ''],
   ['shop.example.org', 'Invented analytics', MONTH, '0', '0', '10', STAMP, ''],
@@ -45,7 +43,7 @@ for (const size of [{ name: 'desktop', vp: { width: 1280, height: 900 } }, { nam
       await expect(amber.locator('.tbar')).toHaveAttribute('aria-label', '80% of the monthly quota used');
       await expect(amber.locator('[data-tr="visits"]')).toContainText('1,860');
       await expect(amber.locator('[data-tr="meta"]')).toContainText('Invented CDN');
-      await expect(amber.locator('[data-tr="meta"]')).toContainText('updated ' + STAMP);
+      await expect(amber.locator('[data-tr="meta"]')).toContainText('updated ' + SHOWN);
 
       const zero = page.locator('[data-traffic="shop.example.org"]');
       await expect(zero).toHaveAttribute('data-level', 'ok');

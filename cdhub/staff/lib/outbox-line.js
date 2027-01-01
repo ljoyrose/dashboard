@@ -139,7 +139,7 @@
       }
       if (pn) { var R = doc.defaultView.BLDPhotoRows;
         if (R) R.draw(doc, box, po, el, btn);
-        else if (!rowsP) { rowsP = 1; var sc = el(doc, 'script'); sc.src = 'lib/photo-rows.js'; sc.onload = draw; sc.onerror = function () { rowsP = 0; }; doc.head.appendChild(sc); } }
+        else if (!rowsP) { rowsP = 1; var sc = el(doc, 'script'); sc.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src('lib/photo-rows.js') : 'lib/photo-rows.js'); sc.onload = draw; sc.onerror = function () { rowsP = 0; }; doc.head.appendChild(sc); } }
       place();
     }
     save.outbox.onChange(draw); draw();

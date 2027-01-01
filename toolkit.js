@@ -743,13 +743,21 @@
       var e = root.document.activeElement;
       return !!e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && view.contains(e) && Date.now() - typedAt < 60000;
     }
-    function key(e) {
-      var card = e.closest('.card'), h = card && card.querySelector('h2'), sum = e.tagName === 'DETAILS' && e.querySelector('summary');
-      return [e.tagName, e.type || '', e.name || '', JSON.stringify(e.dataset), e.getAttribute('aria-label') || '', e.getAttribute('href') || '', sum ? (h ? h.textContent : '') + '|' + sum.textContent : ''].join('|');
+    function fold(e, near) {
+      var card = e.closest('.card'), h = card && card.querySelector('h2'), sum = e.querySelector('summary'), all = 'input,select,textarea';
+      var own = sum && Array.prototype.filter.call(sum.querySelectorAll('*'), function (x) { return Object.keys(x.dataset).length; })[0];
+      var mark = own || e.querySelector(all) || (near && near.closest('.card') === card ? near : null);
+      return [h ? h.textContent : '', mark ? JSON.stringify(mark.dataset) : '', own || !sum ? '' : sum.textContent.replace(/\d+/g, '')].join('|');
+    }
+    function key(e, near) {
+      return [e.tagName, e.type || '', e.name || '', JSON.stringify(e.dataset), e.getAttribute('aria-label') || '', e.getAttribute('href') || '', e.tagName === 'DETAILS' ? fold(e, near) : ''].join('|');
     }
     function each(fn) {
-      var seen = {};
-      Array.prototype.forEach.call(view.querySelectorAll('input,select,textarea,details,button,a'), function (e) { var k = key(e); seen[k] = (seen[k] || 0) + 1; fn(e, k + '#' + seen[k]); });
+      var seen = {}, near = null;
+      Array.prototype.forEach.call(view.querySelectorAll('input,select,textarea,details,button,a'), function (e) {
+        var k = key(e, near); seen[k] = (seen[k] || 0) + 1; fn(e, k + '#' + seen[k]);
+        if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)) near = e;
+      });
     }
     function boxes() {
       var out = {};
@@ -799,12 +807,12 @@
       var why = later; later = '';
       if (why) redraw(why);
     }
-    view.addEventListener('input', function () { typedAt = Date.now(); });
+    ['input', 'pointerdown', 'keydown'].forEach(function (n) { view.addEventListener(n, function (e) { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) typedAt = Date.now(); }, true); });
     view.addEventListener('focusout', function () { root.setTimeout(function () { if (later && !held && !typing()) letGo(); }, 0); });
     root.document.addEventListener('pointerdown', function () { held = true; }, true);
     ['pointerup', 'pointercancel', 'contextmenu'].forEach(function (n) { root.document.addEventListener(n, function () { root.setTimeout(letGo, 60); }, true); });
     root.addEventListener('blur', letGo);
     return { paint: paint, redraw: redraw, quiet: function () { return !!quiet; } };
   }
-  root.DashKit = { steady: steady, applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY, open: foldOpenBox }, sections: function (g, o, f) { var h = (o || {}).head || 'h3'; return root.SectionMenu ? SectionMenu.html(g, o) : (f.l || document.head.append(f.l = Object.assign(document.createElement('script'), { src: SITE + 'section-menu.js', onload: function () { SectionMenu.up(); } })), g.map(function (x, i) { return '<' + h + ' data-smf' + (i ? '' : '="' + escHtml(JSON.stringify([g.map(function (y) { return [y[0], y[2], y[3]]; }), o])) + '"') + '>' + escHtml(x[0]) + '</' + h + '>' + x[1]; }).join('') + '<!--sme-->'); } };
+  root.DashKit = { steady: steady, applyLook: applyLook, icon: icon, tabs: { tab: tabHtml, more: moreHtml, shut: function () { shutMores(null); } }, signButton: signButton, look: { extras: lookExtras, open: showHouseLook, set: setLook }, filterButton: filterButton, filterOpen: function (id) { return !!openFilters[id]; }, search: { register: registerSearch, open: openSearch, run: runSearch, matches: matches }, count: { why: countWhy, kind: countKind, cls: countCls, say: countSay }, googleFetch: googleFetch, isBusy: isBusy, BUSY_TEXT: BUSY_TEXT, TRIES: TRIES, WAITS: WAITS.slice(), KEYS: KEYS.map(function (k) { return [k[0], k[1]]; }), SITE: SITE, localHref: localHref, showKeys: help, hubMain: hubMain, hubMainSort: hmSort, fold: { run: foldAll, key: FOLD_KEY, open: foldOpenBox }, sections: function (g, o, f) { var h = (o || {}).head || 'h3'; return root.SectionMenu ? SectionMenu.html(g, o) : (f.l || document.head.append(f.l = Object.assign(document.createElement('script'), { src: (typeof BLDVer === 'object' && BLDVer ? BLDVer.src(SITE + 'section-menu.js') : SITE + 'section-menu.js'), onload: function () { SectionMenu.up(); } })), g.map(function (x, i) { return '<' + h + ' data-smf' + (i ? '' : '="' + escHtml(JSON.stringify([g.map(function (y) { return [y[0], y[2], y[3]]; }), o])) + '"') + '>' + escHtml(x[0]) + '</' + h + '>' + x[1]; }).join('') + '<!--sme-->'); } };
 })(typeof window !== 'undefined' ? window : this);

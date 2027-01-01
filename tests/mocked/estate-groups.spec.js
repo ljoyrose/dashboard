@@ -1,5 +1,3 @@
-// Web Estate All: grouped by state, Needs a look first then OK, with a Show menu (the owner, 17 Dec 2026: long pages get a group
-// menu); Needs a look splits into Down or blocked, Expiring, Email. Company and client cards stay inside. Invented rows only.
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');
@@ -55,7 +53,6 @@ test('All: if section-menu.js cannot load, both states still show under their ti
   await expect(page.locator('#view .prop')).toHaveCount(F.ROWS.length);
 });
 
-// Bugbot on #1493 (19 Dec 2026): Unchecked (not scanned yet) went through the All grouping, so unscanned rows sat under "OK".
 test('Unchecked: no groups and no "OK" heading; every unscanned row still shows', async ({ page }) => {
   await open(page, '#/unchecked');
   await expect(page.locator('#view .needs')).toHaveText('Not checked');

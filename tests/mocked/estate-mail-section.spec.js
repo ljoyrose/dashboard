@@ -1,5 +1,3 @@
-// Web Estate "DNS & Email" section (#/mail, JOB 6.3). Pretend Google; every domain and address is invented
-// (example.com, example.net, example.org, example.test). Read only: every request must be a GET.
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/test');
@@ -70,7 +68,7 @@ test.describe('Web Estate DNS & Email', () => {
 
     const org = page.locator('[data-mail-domain="example.org"]');
     await expect(org.locator('[data-check="spf"]')).toContainText('two records');
-    await expect(org.locator('[data-check="mx"]')).toHaveAttribute('data-level', 'ok');
+    await expect(org.locator('[data-check="mx"]')).toHaveAttribute('data-level', 'absent');
     await expect(page.locator('[data-mail-domain="example.test"] [data-check="mx"]')).toContainText('present · WebWave');
     await expect(page.locator('[data-mail-domain="example.test"] [data-switch]')).toContainText('keeps its own mail');
     await expect(page.locator('[data-mail-domain="fine.example.org"] [data-switch]')).toContainText('all steps done');

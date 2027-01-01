@@ -19,13 +19,13 @@ async function signIn(page, width) {
   await page.goto('cdhub/');
   await page.locator('#signinbtn').click();
   await expect(page.locator('#nav button[data-go]').first()).toBeVisible({ timeout: 20000 });
-  await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
+  await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && !LOAD.copy && LOAD.later === 'ok' && !LOAD.laterCopy);
   return page.evaluate(() => (CD.dogs || []).filter((d) => d.area_id)[0].id);
 }
 async function fresh(page, hash) {
   await page.goto('cdhub/' + hash);
   await page.reload();
-  await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && LOAD.later !== 'wait');
+  await page.waitForFunction(() => typeof LOAD !== 'undefined' && LOAD.state === 'ok' && !LOAD.copy && LOAD.later === 'ok' && !LOAD.laterCopy);
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 async function check(page, name, root) {
