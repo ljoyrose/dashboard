@@ -30,6 +30,7 @@ class FakeDrive {
 
   /** Add a file. `content` is plain text (CSV, JSON...). */
   file(id, name, content, { parents = [], driveId = null, modifiedTime, mimeType = 'text/csv', trashed = false, trashedTime, md5Checksum, size } = {}) {
+    if (!trashed) this.files = this.files.filter((f) => !(f.standIn && f.name === name && f.parents.some((p) => parents.includes(p))));
     this.files.push({
       id, name, mimeType, parents, driveId, content,
       modifiedTime: modifiedTime || '2026-03-05T10:00:00.000Z',

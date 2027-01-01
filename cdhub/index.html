@@ -7,6 +7,7 @@
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
 <link rel="manifest" href="../manifest.webmanifest" crossorigin="use-credentials">
 <meta name="theme-color" content="#2C2C2A">
+<script src="../ver.js"></script>
 <script src="../config.js"></script>
 <script src="../toolkit.js"></script>
 <script src="toast.js"></script>
@@ -30,6 +31,7 @@
 <script src="due-groups.js"></script>
 <script src="staff/lib/show-note.js"></script>
 <script src="staff/lib/kept-check.js"></script>
+<script src="staff/lib/form-diff.js"></script>
 <script src="meds-rows.js"></script>
 <script src="med-course.js"></script>
 <script src="check-rules.js"></script>
@@ -1210,8 +1212,8 @@ function assetStart(){
  if(ASSET.types||ASSET.err||ASSET.pending) return ASSET.pending||Promise.resolve();
  var base=location.pathname.replace(/[^/]*$/,'');
  ASSET.pending=Promise.all([
-  fetch(base+'asset-types.json',{cache:'no-store'}).then(function(res){ if(!res.ok) throw new Error('read failed'); return res.json(); }),
-  fetch(base+'asset-type-icons.svg',{cache:'no-store'}).then(function(res){ if(!res.ok) throw new Error('icons'); return res.text(); })
+  fetch((typeof BLDVer==='object'&&BLDVer?BLDVer.src(base+'asset-types.json'):base+'asset-types.json'),{cache:'no-store'}).then(function(res){ if(!res.ok) throw new Error('read failed'); return res.json(); }),
+  fetch((typeof BLDVer==='object'&&BLDVer?BLDVer.src(base+'asset-type-icons.svg'):base+'asset-type-icons.svg'),{cache:'no-store'}).then(function(res){ if(!res.ok) throw new Error('icons'); return res.text(); })
  ]).then(function(pair){
   var data=pair[0];
   if(!data||!Array.isArray(data.types)||!Array.isArray(data.formats)) throw new Error('not a list');
@@ -1267,7 +1269,7 @@ function sopChoices(present, pref){
 function sopStart(){
  if(SOP.rows||SOP.err||SOP.pending) return SOP.pending||Promise.resolve();
  var path=location.pathname.replace(/[^/]*$/,'')+'sop-index.json';
- SOP.pending=fetch(path,{cache:'no-store'}).then(function(res){
+ SOP.pending=fetch((typeof BLDVer==='object'&&BLDVer?BLDVer.src(path):path),{cache:'no-store'}).then(function(res){
   if(!res.ok) throw new Error('read failed');
   return res.json();
  }).then(function(data){
@@ -4279,17 +4281,17 @@ function playGroupsHtml(){
  return '<details class="card dcs pgroups" data-k="play-groups-list"'+(PG.open||PG.msg?' open':'')+'><summary><span class="dcs-label">Play groups ('+gs.length+')</span></summary><div class="dcs-bd">'
   +gs.map(function(g){ var ids=groupLinks(g.id).map(function(l){ return l.from_id; });
    var names=ids.map(function(id){ var o=CD._byId&&CD._byId[id]; return '<a href="#/dogs/'+esc(id)+'">'+esc(o&&o.name||id)+'</a>'; });
-   var edit=PG.open===g.id?'<div class="pg-set" data-pg-set="'+esc(g.id)+'">'+pgDogs().map(function(d){ return '<label class="dcs-row"><input type="checkbox" value="'+esc(d.id)+'"'+(ids.indexOf(d.id)>=0?' checked':'')+'> '+esc(d.name||d.id)+'</label>'; }).join('')
+   var edit=PG.open===g.id?'<div class="pg-set" data-pg-set="'+esc(g.id)+'" data-was="'+esc(ids.join('|'))+'">'+pgDogs().map(function(d){ return '<label class="dcs-row"><input type="checkbox" value="'+esc(d.id)+'"'+(ids.indexOf(d.id)>=0?' checked':'')+'> '+esc(d.name||d.id)+'</label>'; }).join('')
      +'<button type="button" class="btn" data-pg-save="'+esc(g.id)+'">Save members</button> <button type="button" class="btn quiet" data-pg-open="">Cancel</button></div>':'';
    return '<div class="pg" data-pg="'+esc(g.id)+'"><b>'+esc(groupWord(g))+'</b> <span class="mut">('+ids.length+')</span>: '+(names.length?names.join(', '):'<span class="mut">no dogs yet</span>')
     +(can&&PG.open!==g.id?' <button type="button" class="cb" data-pg-open="'+esc(g.id)+'">Set members</button>':'')+edit+'</div>'; }).join('')
   +'<p class="mut" data-pg-msg role="status">'+esc(PG.msg)+'</p></div></details>';
 }
 async function pgSave(gid,box){
- var want={}; Array.prototype.forEach.call(box.querySelectorAll('input[type=checkbox]'),function(x){ if(x.checked) want[x.value]=1; });
- var have=groupLinks(gid), had={}, day=todayISO(), links=T['BLD-links.csv']=T['BLD-links.csv']||[], done=0, bad='';
- have.forEach(function(l){ had[l.from_id]=l; });
- var adds=Object.keys(want).filter(function(id){ return !had[id]; }), ends=have.filter(function(l){ return !want[l.from_id]; });
+ if(!window.BLDFormDiff){ PG.msg=notSavedMsg({}); go(SHOWN,false); return; }
+ var now=[], was=String(box.getAttribute('data-was')||'').split('|').filter(Boolean); Array.prototype.forEach.call(box.querySelectorAll('input[type=checkbox]'),function(x){ if(x.checked) now.push(x.value); });
+ var have=groupLinks(gid), day=todayISO(), links=T['BLD-links.csv']=T['BLD-links.csv']||[], done=0, bad='';
+ var df=BLDFormDiff.ticks(was,now,have.map(function(l){ return l.from_id; })), adds=df.add, ends=have.filter(function(l){ return df.end.indexOf(l.from_id)>=0; });
  if(!adds.length&&!ends.length){ PG.open=''; PG.msg='Nothing changed.'; go(SHOWN,false); return; }
  Array.prototype.forEach.call(box.querySelectorAll('button'),function(b){ b.disabled=true; });
  var msg=document.querySelector('[data-pg-msg]'); if(msg) msg.textContent='Saving…';
@@ -8329,7 +8331,7 @@ function compPhotoWaitHtml(){ var n=photosToApprove(); if(!n) return '';
  return '<section class="card" id="compPhotoWait"><p><b>'+esc(plural(n,'temperature photo'))+' to approve</b> <button type="button" class="btn house-open" data-goto="#compPhotos">Show</button></p></section>'; }
 function prRedraw(){ var old=document.getElementById('compPhotos'); if(!old||!window.compPhotosHtml) return; var w=document.createElement('div'); w.innerHTML=compPhotosHtml(); var nu=w.firstChild; if(!nu) return; old.parentNode.replaceChild(nu,old); bindPhotoReview(); }
 function bindPhotoReview(){ if(window.BLDTempPhotos) BLDTempPhotos.bind(document.getElementById('compPhotos'),tpCtx); }
-function medsLib(){ return window.BLDMedsRegister?Promise.resolve(window.BLDMedsRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='meds-register.js'; s.onload=function(){ ok(window.BLDMedsRegister); }; s.onerror=no; document.head.appendChild(s); }); }
+function medsLib(){ return window.BLDMedsRegister?Promise.resolve(window.BLDMedsRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src=(typeof BLDVer==='object'&&BLDVer?BLDVer.src('meds-register.js'):'meds-register.js'); s.onload=function(){ ok(window.BLDMedsRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* The name a blank Given by shows: the owner's rule row meds.given_by.default (older key register.given_by_default) in force
    today (latest from-date wins). Read at run time so no name is written in the code (public repo rule). No row: a blank name stays blank. */
 function medsNamed(){ var t=todayISO(), best=null;
@@ -8595,7 +8597,7 @@ function gapsStatus(){
  return Promise.race([(SINK_RE.test(sinkGet(SINK_URL_KEY))?Promise.resolve():Promise.resolve(saveUrlLoad()).catch(function(){})).then(ask),wait]); }
 /* one load per file: a call while it is on its way shares that promise (Bugbot via the overseer 17 Dec 2026); a failed load can be tried again */
 var GL={};
-function gapsLoad(src,name){ return window[name]?Promise.resolve(window[name]):GL[src]||(GL[src]=new Promise(function(ok){ var s=document.createElement('script'); s.src=src; s.onload=function(){ if(!window[name]) delete GL[src]; ok(window[name]||null); }; s.onerror=function(){ delete GL[src]; ok(null); }; document.head.appendChild(s); })); }
+function gapsLoad(src,name){ return window[name]?Promise.resolve(window[name]):GL[src]||(GL[src]=new Promise(function(ok){ var s=document.createElement('script'); s.src=(typeof BLDVer==='object'&&BLDVer?BLDVer.src(src):src); s.onload=function(){ if(!window[name]) delete GL[src]; ok(window[name]||null); }; s.onerror=function(){ delete GL[src]; ok(null); }; document.head.appendChild(s); })); }
 function gapsV(){ var v=jobsV();
  v.rooms=CD.allAreas||[]; v.subjects=CD.dogs||[]; v.litterList=(CD.litters||[]).map(function(l){ return {id:l.id,name:litName(l)}; });
  v.presenceType=presenceType; v.presenceOn=function(d,sid){ return !!presenceForDog(d,sid); };
@@ -8741,7 +8743,7 @@ function ckrListHtml1(R,x){ var c=function(l,k){ return esc(R.cell(l,k)); };
    default, 2 Dec 2026, until the owner answers). To stop listing them, set this to false. The days come from the year pack's grids. */
 var CKR_LIST_MISSED=true;
 function ckrLib(){ var yp=CKR_LIST_MISSED?ypLib().catch(function(){}):Promise.resolve(); return yp.then(function(){ return ckrLib1(); }); }
-function ckrLib1(){ return window.BLDChecksRegister?Promise.resolve(window.BLDChecksRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='checks-register.js'; s.onload=function(){ ok(window.BLDChecksRegister); }; s.onerror=no; document.head.appendChild(s); }); }
+function ckrLib1(){ return window.BLDChecksRegister?Promise.resolve(window.BLDChecksRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src=(typeof BLDVer==='object'&&BLDVer?BLDVer.src('checks-register.js'):'checks-register.js'); s.onload=function(){ ok(window.BLDChecksRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* Names only, never ids (the owner 23 Nov 2026): a dog, room, litter or item that is not on file says so in words. */
 /* a part of the day's words: the newest job.day_part.<code>.label row (registers audit, 2 Dec 2026) */
 function ckrPart(code){ if(window.BLDJobsView&&BLDJobsView.partName) return BLDJobsView.partName(T['BLD-breeding_rule.csv']||[],code,todayISO()); var best=null; (T['BLD-breeding_rule.csv']||[]).forEach(function(r){ if(r.rule_key==='job.day_part.'+code+'.label'&&(!best||String(r.effective_from||'')>=String(best.effective_from||''))) best=r; }); return best?String(best.value||'').trim():''; }
@@ -8902,7 +8904,7 @@ function bindRehearsal(){
  if(en) en.addEventListener('click',function(){ REHEARSAL=null; re(); });
  if(ad) ad.addEventListener('click',function(){ var i=document.getElementById('rhNote'), v=String(i&&i.value||'').trim(); if(!v||!REHEARSAL) return; REHEARSAL.notes.push(v); re(); });
 }
-function ypLib(){ return window.BLDYearlyPrint?Promise.resolve(window.BLDYearlyPrint):new Promise(function(ok,no){ var s=document.createElement('script'); s.src='yearly-print.js'; s.onload=function(){ ok(window.BLDYearlyPrint); }; s.onerror=no; document.head.appendChild(s); }); }
+function ypLib(){ return window.BLDYearlyPrint?Promise.resolve(window.BLDYearlyPrint):new Promise(function(ok,no){ var s=document.createElement('script'); s.src=(typeof BLDVer==='object'&&BLDVer?BLDVer.src('yearly-print.js'):'yearly-print.js'); s.onload=function(){ ok(window.BLDYearlyPrint); }; s.onerror=no; document.head.appendChild(s); }); }
 function kennelNow(){
  function ok(v){ v=String(v||'').trim(); if(!v||/licen[cs]e/i.test(v)) return ''; return v; }
  var today=todayISO(), want={'kennel.name':1,'kennel_name':1,'business.name':1,'print.kennel':1}, best=null;

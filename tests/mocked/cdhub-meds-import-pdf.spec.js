@@ -118,7 +118,7 @@ test('first load is unchanged: pdf.js is not requested until a PDF is chosen @li
   expect(vendor).toEqual([]);   // a CSV never needs it either
   await pick(p, 'vet.pdf', VET('Patient: Dog A'));
   await expect(p.locator('[data-k="mip-cols"]')).toContainText('2 possible doses found');
-  expect(vendor.map((u) => u.replace(/^.*\/cdhub\//, ''))).toEqual(expect.arrayContaining(['meds-pdf.js', 'vendor/pdfjs/6.5.438/pdf.min.mjs', 'vendor/pdfjs/6.5.438/pdf.worker.min.mjs']));
+  expect(vendor.map((u) => u.replace(/^.*\/cdhub\//, '').replace(/\?v=[0-9a-f]{12}$/, ''))).toEqual(expect.arrayContaining(['meds-pdf.js', 'vendor/pdfjs/6.5.438/pdf.min.mjs', 'vendor/pdfjs/6.5.438/pdf.worker.min.mjs']));
 });
 
 test('rows read from a PDF start unticked and never import without a tick @regression', async ({ page, guard }) => {

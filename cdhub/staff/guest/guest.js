@@ -55,7 +55,7 @@
     if (window.BLDTemperature) { done(); return; }
     var s = document.createElement('script'), once = false;
     function go() { if (!once) { once = true; done(); } }
-    s.src = '../modules/temperature/module.js'; s.onload = go; s.onerror = go;
+    s.src = (typeof BLDVer === 'object' && BLDVer ? BLDVer.src('../modules/temperature/module.js') : '../modules/temperature/module.js'); s.onload = go; s.onerror = go;
     document.head.appendChild(s);
   }
   var hash = decodeURIComponent((location.hash || '').slice(1));
