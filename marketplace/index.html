@@ -282,7 +282,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
   var TABS = { do: ['remove', 'post', 'vinted', 'job'], decide: ['go', 'check', 'cost', 'offer', 'receipt', 'supplier', 'learn', 'vat'], newstock: ['newprod', 'idea'], reply: ['message'], insights: ['restock', 'temu'] };   // engine v11.10: New product? cards have their own tab
   var TAB_OF = { sold: 'insights', numbers: 'insights', round: 'insights', stock: 'insights', suppliers: 'insights', ideas: 'newstock', idea: 'newstock' }; Object.keys(TABS).forEach(function (t) { TABS[t].forEach(function (s) { TAB_OF[s] = t; }); });
   var PEOPLE = ['All', 'Lisa', 'CY', 'G', 'H', 'CN'];   // a card with no owner is Lisa's
-  var viewArg = '', token = null, me = '', rows = [], view = 'me', open = {}, round = {}, showAll = false, pack = null, sheet = false, stockFilter = 'all', postOnly = false;
+  var viewArg = '', token = null, ended = 0, last = '', parted = false, me = '', rows = [], view = 'me', open = {}, round = {}, showAll = false, pack = null, sheet = false, stockFilter = 'all', postOnly = false;
   var who = 'All', site = 'All', pairDiff = {}, costPick = {}, npState = {};   // v11.10: Different items step; cost card supplier; New stock qty/ticks
   try { who = localStorage.getItem('mkt.who') || 'All'; if (PEOPLE.indexOf(who) < 0) who = 'All'; } catch (e) {}
   // The Look (Warm / Cool clear, Light / Dark) from Studio's Look menu is applied by ../toolkit.js on every hub.
@@ -341,12 +341,12 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     if (!M.listingsFileId || !link.length) return;
     var missing = pics === null || link.some(function (r) { var ids = r.key.split('|'); return !pics[ids[1]] || !pics[ids[2]]; });
     if (!missing || Date.now() - picsAt < 60000) return;
-    picsAt = Date.now(); var next = {};
+    picsAt = Date.now(); var next = {}, mine = ended;
     fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(M.listingsFileId) + '?alt=media&supportsAllDrives=true', { headers: { Authorization: 'Bearer ' + token } })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
       .then(function (t) { var t2 = csvRows(t), h = -1;
         for (var i = 0; i < Math.min(t2.length, 5); i++) if (t2[i].indexOf('listing_id') >= 0) { h = i; break; }
-        if (h < 0) return; var hd = t2[h], li = hd.indexOf('listing_id'), im = hd.indexOf('image_url'), ti = hd.indexOf('title'), pl = hd.indexOf('platform'), ur = hd.indexOf('url'), pi = hd.indexOf('platform_item_id');
+        if (h < 0 || mine !== ended) return; var hd = t2[h], li = hd.indexOf('listing_id'), im = hd.indexOf('image_url'), ti = hd.indexOf('title'), pl = hd.indexOf('platform'), ur = hd.indexOf('url'), pi = hd.indexOf('platform_item_id');
         t2.slice(h + 1).forEach(function (r) { next[r[li]] = { photo: r[im] || '', title: r[ti] || '', platform: r[pl] || '', url: listingUrl(r[pl], r[ur], r[pi]) }; });
         pics = next; redraw('read'); })
       .catch(function () {});   // no second photo is not an error: the card still works
@@ -378,9 +378,9 @@ html.dash-locked header .btn:hover {background:var(--hov)}
 
   /* ---------- Google: Sheets (data) and Drive (who am I, wake address) ---------- */
   function api(url, init) {
-    init = init || {}; init.headers = Object.assign({ Authorization: 'Bearer ' + token }, init.headers || {});
+    var used = token; init = init || {}; init.headers = Object.assign({ Authorization: 'Bearer ' + used }, init.headers || {});
     return fetch(url, init).then(function (r) {
-      if (r.status === 401) { token = null; render(); throw new Error('Sign-in expired. Sign in again.'); }
+      if (r.status === 401) { if (token === used) drop(true); var out = new Error('Sign-in expired. Sign in again.'); out.out = true; throw out; }
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(why(r.status, (j.error && j.error.message) || '')); });
       return r.json();
     });
@@ -396,21 +396,26 @@ html.dash-locked header .btn:hover {background:var(--hov)}
   function load() {
     if (!M || !M.openWorkId) { banner('Not set up yet: the Marketplace settings are not in config.js.', true); return; }
     if (!token) { render(); return; }
-    if (!readDone) render();   // J34-F70 / F82: show "Reading…" while the first read runs, not the sign-in card again
+    if (parted) return;
+    if (!readDone) redraw('saved');
+    var mine = ended;
     api(sheetUrl(M.tab + '!A2:L')).then(function (j) {
+      if (mine !== ended) return;
       rows = (j.values || []).map(function (v, i) { var o = { _row: i + 2 }; COLS.forEach(function (c, k) { o[c] = v[k] || ''; }); return o; }).concat(fishRows);
       readErr = null; readDone = true;
       $('banner').className = 'banner hidden'; $('readAt').textContent = 'Read ' + hm(Date.now()); redraw('read'); loadPics(); loadAvatars();
-    }).catch(function (e) { readErr = e.message; banner('Could not load: ' + e.message); redraw('read'); });
+    }).catch(function (e) { if (mine === ended) readErr = e.message; else if (!e.out || !parted || token) return; banner('Could not load: ' + e.message); redraw('read'); });
     loadFish();
-    if (!me) api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (j) { me = (j.user && j.user.emailAddress) || ''; }).catch(function () {});
+    if (!me) api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (j) { if (mine === ended) me = (j.user && j.user.emailAddress) || ''; }).catch(function () {});
   }
   // G7 (30 Oct 2026): Fish Treats postage to-dos from the GA Hub's Cards tab (DASH_CONFIG.food.bookId, read-only second source;
   // RR_FOOD-ENGINE owns them, never the Marketplace tab). Shown in Do now > Post; Posted writes only that Cards row's answer cells.
   var fishRows = [];
   function loadFish() {
     var F = (window.DASH_CONFIG || {}).food; if (!F || !F.bookId) return;
+    var mine = ended;
     api('https://sheets.googleapis.com/v4/spreadsheets/' + F.bookId + '/values/' + encodeURIComponent('Cards!A2:L')).then(function (j) {
+      if (mine !== ended) return;
       fishRows = (j.values || []).map(function (v, i) { var o = { _row: i + 2, _book: F.bookId, _tab: 'Cards' }; COLS.forEach(function (c, k) { o[c] = v[k] || ''; }); return o; })
         .filter(function (o) { return /^PACK-/.test(o.key) && !o.applied_at; })
         .map(function (o) { var d = detail(o); d.kind = 'fish'; d.found = true; o.section = 'post'; o.category = 'Fish Treats'; o.detail = JSON.stringify(d); return o; });
@@ -1032,7 +1037,9 @@ html.dash-locked header .btn:hover {background:var(--hov)}
   }
   var plain = { paint: function (html) { $('view').innerHTML = html; }, redraw: function () { render(); }, quiet: function () { return false; } };
   var screen = DashKit.steady ? DashKit.steady($('view'), function () { render(); }) : plain, redraw = screen.redraw, paint = screen.paint;
+  var draws = 0;
   function render() {
+    draws += 1;
     DashKit.signButton($('signin'), !!token);
     $('tabs').classList.toggle('hidden', !token); $('refresh').classList.toggle('hidden', !token);   // menu only after sign-in
     var on = TAB_OF[view] || view;
@@ -1070,6 +1077,34 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     withIdeas(); return '<p class="hint">Reading…</p>';
   }
 
+  function drop(keepText) {
+    last = keepText ? me || last : ''; parted = keepText; token = null; me = ''; empty();
+    if (!keepText) return forget();
+    var n = draws; redraw('now'); if (draws === n) render();
+  }
+  function empty() {
+    rows = []; fishRows = []; codeTitle = {}; readDone = false; readErr = null; pics = null; picsAt = 0; avatars = null; ended += 1;
+    qrFrom = null; $('qr').className = 'qr hidden'; $('qr').innerHTML = '';
+  }
+  function forget() {
+    empty(); round = {}; pairDiff = {}; costPick = {}; npState = {}; ideasMod = null;
+    $('banner').className = 'banner hidden'; $('banner').textContent = '';
+    render();
+  }
+  function join(tok, fresh) {
+    var was = token, then = function () { if (!was || fresh) load(); if (fresh && ideasMod) ideasMod.onToken(); };
+    token = tok;
+    if (was) then();
+    if (was ? !me : !parted) { if (!was) then(); return; }
+    if (!was) redraw('saved');
+    api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (j) { return (j.user && j.user.emailAddress) || ''; }).catch(function () { return ''; }).then(function (email) {
+      if (token !== tok || (was && (!email || email === me))) return;
+      if (!email || email !== last) forget();
+      me = email; last = ''; parted = false;
+      if (was) load(); else then();
+    });
+  }
+
   /* ---------- taps ---------- */
   function find(key) { return rows.filter(function (r) { return r.key === key; })[0]; }
   document.addEventListener('input', function (e) { if (ideasMod) ideasMod.input(e); });
@@ -1077,7 +1112,7 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     var t = e.target.closest('button, a'); if (!t) return;
     var a = t.getAttribute('data-action');
     if (a === 'signin') { if (!auth.ready()) return banner('Google sign-in is still loading. Try again in a moment.'); return auth.requestInteractive(); }
-    if (a === 'signout') { token = null; DashAuth.clear(); rows = []; readDone = false; readErr = null; pics = null; avatars = null; return render(); }
+    if (a === 'signout') { DashAuth.clear(); return drop(false); }
     if (a === 'refresh') return load();
     if (a === 'all') { showAll = !showAll; return render(); }
     if (t.hasAttribute('data-who')) { who = t.getAttribute('data-who'); try { localStorage.setItem('mkt.who', who); } catch (x) {} return render(); }
@@ -1173,11 +1208,15 @@ html.dash-locked header .btn:hover {background:var(--hov)}
     onToken: function (resp) {
       if (resp.error) return banner('Sign-in did not complete.');
       if (!(ideasMod && ideasMod.pendingWrite()) && window.google && google.accounts && !google.accounts.oauth2.hasGrantedAllScopes(resp, SHEETS)) { banner('Google did not give this page spreadsheet access. Tap Sign in again and tick every box Google shows.'); return; }
-      token = resp.access_token; DashAuth.save(token, DashAuth.expiryFrom(resp.expires_in), resp.scope || SCOPE); load();
-      if (ideasMod) ideasMod.onToken();
+      DashAuth.save(resp.access_token, DashAuth.expiryFrom(resp.expires_in), resp.scope || SCOPE); join(resp.access_token, true);
     },
     onError: function () { banner('Sign-in did not complete.'); }, onSilentFail: function () {} });
   var saved = DashAuth.valid(); if (saved && DashAuth.hasScope(saved, SCOPE)) { token = saved.access_token; }
+  DashAuth.onChange(function (sv) {
+    if (!sv) return drop(DashAuth.expired());
+    if (!DashAuth.hasScope(sv, SCOPE)) return;
+    if (sv.access_token !== token) join(sv.access_token);
+  });
   route(); load(); setInterval(function () { if (token) load(); }, 5 * 60000);
   // Google's sign-in script loads after this one: start the shared sign-in as soon as it is there (same as Factory).
   var tries = 0;

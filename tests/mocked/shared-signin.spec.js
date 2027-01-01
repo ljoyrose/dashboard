@@ -22,6 +22,7 @@ test.describe('Shared sign-in', () => {
     await expect(page).toHaveTitle(/^(\(\d+\) )?Dashboard$/);
     await expect(page.locator('#signInBtn')).toBeHidden();
     await expect(page.locator('#mainNav')).toBeVisible();
+    await page.waitForFunction(() => !!window.__GIS_CALLS);
     expect(await page.evaluate(() => window.__GIS_CALLS.request)).toBe(0);
 
     await page.goto('cdhub/');
