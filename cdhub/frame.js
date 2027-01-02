@@ -148,7 +148,7 @@
   function table(o) {
     var has = (o && o.has) || function () { return true; }, out = [];
     HEADINGS.forEach(function (h) { h.tabs.forEach(function (t) { t.pages.forEach(function (p) {
-      out.push([h.label, t.label ? word(t.label, o) : label(t.view), p.label ? word(p.label, o) : '(opens)', p.href ? p.href : p.v ? (pageOn(p, has) ? p.v : p.v + ' (off here)') : 'no page yet']);
+      out.push([h.label, t.label ? word(t.label, o) : label(t.view), p.label ? word(p.label, o) : '(opens)', p.href ? p.href : p.card ? 'card ' + p.card + ' on Settings' : p.v ? (pageOn(p, has) ? p.v : p.v + ' (off here)') : 'no page yet']);
     }); }); });
     return out;
   }
