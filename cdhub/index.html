@@ -1765,7 +1765,7 @@ async function load(){
   /* rows per table as this read found them, the same read as the manifest: the manifest check uses these only */
   var rc={}; first.concat(later).forEach(function(t){ var rows=(r1.tables[t]||r2.tables[t]); rc[t.replace('BLD-','').replace('.csv','')]=t===AR&&RD.total!=null&&!RD.all?RD.total:rows?rows.length:0; });
   LOAD.rowCounts=rc;
-  LOAD.later='ok'; LOAD.laterCopy=false; LOAD.laterErr=''; LOAD.files=first.length+later.length;
+  LOAD.later='ok'; LOAD.laterCopy=false; LOAD.laterErr=''; LOAD.files=first.length+later.length; if(hubList(HUB_REFUSED).length||hubList(HUB_BOX).some(function(x){ return x.onFile; })) hubBoxDraw();
   showTables(); redrawAfterRead();
   copyPut({at:storedAt,tables:tablesForCopy(),notes:notes,files:LOAD.files,manifestLine:LOAD.manifestLine,mod:READ_MOD,txt:READ_TXT,rd:{from:RD.from,total:RD.total}});
 }
@@ -6875,7 +6875,7 @@ function hubQuietRenew(){
 setInterval(hubQuietRenew,60000);
 /* one read for the check before a resend: {ok, rows, truncated}; never waits for saves */
 function hubReadForCheck(table,filter,g){ var b={v:1,action:'read',table:table,filter:filter,code:g.code||''}; if(g.google) b.google_token=g.google;
- return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated}:{ok:false}; },function(){ return {ok:false}; }); }
+ return sinkFetchNow(b,g.url).then(function(j){ return j&&j.ok&&j.result?{ok:true,rows:j.result.rows||[],truncated:!!j.result.truncated,fields:j.result.fields,scope:j.result.scope}:{ok:false}; },function(){ return {ok:false}; }); }
 /* OLD ENTRIES CHECKED, NOT SENT: an entry kept over 5 hours is never sent by itself; on the automatic
    sends (at most every 10 minutes) one that can be looked up (a temperature, a daily check) is looked for in the records.
    Found = saved, it leaves the box. Not found or not checked = it stays; only Send (checking again first) sends it. */
@@ -6885,8 +6885,11 @@ var HUB_OLD_EVERY=10*60000, hubOldAt=0;
    could not sign in, no signal, or the records could not be looked up, so it was not sent. Empty = nothing to say. */
 var hubOldMsg='', hubFlushOld=false;
 function hubOldCheckable(b){ b=b||{}; return (b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }
+function hubOnFile(id,tried,removed){ var a=hubList(HUB_BOX); a.forEach(function(x){ if(x.id===id){ x.onFile=true; x.tried=!!tried; if(removed!=null) x.removed=!!removed; } }); hubPut(HUB_BOX,a); }
+function hubPointAtNewest(it,id){ if(!id||id===it.body.fields.corrects_id) return; it.body.fields.corrects_id=id;
+ hubPut(HUB_BOX,hubList(HUB_BOX).map(function(x){ return x.id===it.id?Object.assign({},x,{body:it.body}):x; })); }
 function hubOldToCheck(now){ return hubList(HUB_BOX).filter(function(x){ var b=x.body||{};
- return now-Date.parse(x.at)>=HUB_BOX_AUTO&&!hubInFlight[x.id]&&(b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }); }
+ return !x.onFile&&now-Date.parse(x.at)>=HUB_BOX_AUTO&&!hubInFlight[x.id]&&(b.table==='area_reading'||b.table==='check_log')&&(!b.action||b.action==='add'||b.action==='add_site'||b.action==='add_session'); }); }
 async function hubCheckOld(g){
  if(!window.BLDKeptCheck) return; var now=Date.now(); if(now-hubOldAt<HUB_OLD_EVERY) return; hubOldAt=now;
  var old=hubOldToCheck(now).slice(0,20);
@@ -6903,7 +6906,7 @@ function hubFlush(o){
  if(hubFlushing) return hubFlushing;
  if(o&&o.ask){ hubStop=false; hubStopSave(''); }
  if(sinkManyLive){ hubFlushing=sinkManyIdle().then(function(){ hubFlushing=null; return hubFlush(o); }); hubBoxDraw(); return hubFlushing; }   /* after the list save */
- var now=Date.now(), due=hubList(HUB_BOX).filter(function(x){ return ((o&&o.old)||now-Date.parse(x.at)<HUB_BOX_AUTO)&&(!x.held||(o&&o.ask)); });   /* a held entry (switched off) goes only on Send now */
+ var now=Date.now(), due=hubList(HUB_BOX).filter(function(x){ if(o&&o.only) return x.id===o.only; return !x.onFile&&((o&&o.old)||now-Date.parse(x.at)<HUB_BOX_AUTO)&&(!x.held||(o&&o.ask)); });
  due=due.filter(function(x){ return sinkHot(x.body); }).concat(due.filter(function(x){ return !sinkHot(x.body); }));   /* temps first, each group oldest first */
  var checkOld=!(o&&o.old)&&!!window.BLDKeptCheck&&now-hubOldAt>=HUB_OLD_EVERY&&hubOldToCheck(now).length>0;
  if(!due.length&&!checkOld) return Promise.resolve(hubList(HUB_BOX).length);
@@ -6931,12 +6934,14 @@ function hubFlush(o){
    /* CHECK BEFORE RESEND (the owner 29 Nov 2026): first pressed 6 hours or more ago, the script may have forgotten its
       request id, so a resend could save it twice. Look in the records first (kept-check.js): found = saved, nothing sent;
       could not check = kept, not sent this time. */
-   if(window.BLDKeptCheck&&BLDKeptCheck.needsCheck(it,Date.now())){
+   if(!(o&&o.only&&it.body.table==='dispense')&&window.BLDKeptCheck&&(BLDKeptCheck.needsCheck(it,Date.now())||Date.now()-Date.parse(it.at)>=HUB_BOX_AUTO&&BLDKeptCheck.needsCheck(Object.assign({},it,{checkFirst:true})))){
     hubInFlight[it.id]=1; var st;
-    var hit={}; try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); },'',hit); }catch(e){ st='unknown'; }
+    var hit={asks:true}; try{ st=await BLDKeptCheck.check(it,function(t,f){ return hubReadForCheck(t,f,g); },'',hit); }catch(e){ st='unknown'; }
     delete hubInFlight[it.id];
+    if(st==='alike'&&!(o&&o.only)){ var was=it.body.table==='area_reading'?tempDupAnswer(it.body.fields||{},{}):{}; if(/^already /.test(was.message||'')) hubRefuse(it.id,{ok:false,code:'DUPLICATE',message:was.message}); else hubOnFile(it.id,false,hit.removed); continue; }
     if(st==='found'){ hubDrop(it.id); hubDelivered(it,{ok:true,result:{status:'saved',repeat:true,earlier_try:true,was:hit.ids||[],at:it.at}}); continue; }
-    if(st!=='missing'){ if(o&&o.old) hubOldMsg='Not sent: the records could not be looked up just now. Press Send again.'; hubRetry(60000); continue; }
+    if(st==='alike') hubPointAtNewest(it,hit.newest);
+    if(st!=='missing'&&st!=='alike'&&!(hit.far&&o&&(o.old||o.only))){ if(o&&o.old) hubOldMsg='Not sent: records not read. Send again?'; hubRetry(60000); continue; }
    }
    if(batch.length&&!(plain(it)&&plain(batch[0])&&sinkHot(it.body)===sinkHot(batch[0].body)&&batch.length<SINK_MANY_MAX)) await sendBatch();
    if(hubStop||hubFlushRun!==mine) break;
@@ -6947,7 +6952,7 @@ function hubFlush(o){
      the look-ups never hold up the next send. */
   if(checkOld&&!hubStop&&hubFlushRun===mine) hubCheckOld(g).then(hubBoxDraw,hubBoxDraw);
  })();
- var end=function(){ if(hubFlushRun===mine){ hubFlushRun=null; hubFlushing=null; } hubBoxDraw(); return hubList(HUB_BOX).length; };
+ var end=function(){ if(hubFlushRun===mine){ hubFlushRun=null; hubFlushing=null; } hubBoxDraw(); hubMore(); return hubList(HUB_BOX).length; };
  hubFlushing=p.then(end,end);
  return hubFlushing; }
 /* A SEND THAT NEVER ENDS IS LET GO (2 Dec 2026: "Sending..." for 22 minutes): a request cut off while the phone slept may
@@ -6965,6 +6970,9 @@ function hubGateLimited(){ var t; return Promise.race([sinkGate(),new Promise(fu
 function hubAgeRefresh(){ var el=document.querySelector('#hub-outbox [data-outbox-what]'); if(!el) return; var now=Date.now();
  var fresh=hubList(HUB_BOX).filter(function(x){ return now-Date.parse(x.at)<HUB_BOX_AUTO; }); if(fresh.length) el.textContent=hubWhatWaits(fresh,now); }
 setInterval(hubAgeRefresh,30000);
+var hubAgainWanted=false;
+function hubSignal(){ if(hubStop) return; hubLetGo(); hubAgainWanted=!!hubFlushing||Object.keys(hubInFlight).length>0; hubFlush(); }
+function hubMore(){ if(!hubAgainWanted||hubStop||hubFlushing||Object.keys(hubInFlight).length) return; hubAgainWanted=false; if(hubList(HUB_BOX).length) hubFlush(); }
 function hubTick(){ hubAgeRefresh(); if(document.hidden||hubStop||!hubList(HUB_BOX).length) return; if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); }
 setInterval(hubTick,30000);
 document.addEventListener('visibilitychange',function(){ if(document.hidden) hubHiddenAt=Date.now(); });
@@ -7009,7 +7017,7 @@ function hubAsideClose(){ var last=''; hubAsideList().concat(hubAsideShown(1).ma
 function hubUndoAside(){ var a=hubAsideShown();
  hubAsideShown(1).forEach(function(j){ delete j.aside; delete j.why; pqPut(j); pqRedraw(j); });   /* its Round slot shows it waiting again */
  [[HUB_BOX,'box'],[HUB_REFUSED,'refused']].forEach(function(p){ var have={}, now=hubList(p[0]); now.forEach(function(x){ have[x.id]=1; });
-  var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; return y; });
+  var back=a.filter(function(x){ return x.asideFrom===p[1]&&!have[x.id]; }).map(function(x){ var y=Object.assign({},x); delete y.asideAt; delete y.asideFrom; if(p[1]==='box'){ y.checkFirst=true; y.undone=true; delete y.onFile; delete y.tried; delete y.removed; } return y; });
   if(back.length) hubPut(p[0],now.concat(back)); });
  if(PQ_BUSY) PQ_BUSY.then(pqRun);
  hubPut(HUB_ASIDE,hubList(HUB_ASIDE).filter(function(x){ return !a.some(function(y){ return y.id===x.id&&y.asideAt===x.asideAt; }); })); pqRun(); }   /* after the refusals are back */
@@ -7042,7 +7050,11 @@ function hubAgeText(ms){ var m=Math.floor(ms/60000); if(m<1) return 'under a min
 function hubWhatWaits(items,now){ var by={}, order=[], oldest=now;
  items.forEach(function(x){ var w=hubWhatOf(x.body); if(!by[w]){ by[w]=0; order.push(w); } by[w]++; var t=Date.parse(x.at); if(!isNaN(t)&&t<oldest) oldest=t; });
  return order.map(function(w){ return by[w]>1?w+' \u00d7'+by[w]:w; }).join(', ')+' \u00b7 waiting '+hubAgeText(now-oldest); }
-function hubJob(x){ var f=x.fields||{}, w=hubWhatOf(x); if(/^Present/.test(w)) return w; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
+function hubWho(id){ var who=(T['BLD-subject.csv']||[]).filter(function(s){ return s.id===id; })[0]; return who&&who.name||''; }
+function hubEntry(b){ var f=b.fields||{}, one=function(t,id){ return (T[t]||[]).filter(function(r){ return r.id===id; })[0]||{}; }, on=f.happened_at||(b.table==='area_reading'?f.period_start:'');
+ return (b.table==='dispense'?[hubWho(f.subject_id),f.product,f.dose_volume,f.given_on?dmyShort(f.given_on):'']
+  :[b.table==='area_reading'?'Temperatures':one('BLD-check_type.csv',f.check_type_id).label,f.item_id?one('BLD-items.csv',f.item_id).name:'',f.item,hubWho(f.subject_id),f.area_id?hubRoomCode(f.area_id):'',on?dmyShort(String(on).slice(0,10))+(b.table==='area_reading'?'':' '+clockOf(on)):'']).filter(Boolean).join(', '); }
+function hubJob(x){ var f=x.fields||{}, w=hubWhatOf(x); if(x.table==='dispense') return hubEntry(x); if(/^Present/.test(w)) return w; return String(f.check_type_id||f.area_id||f.subject_id||x.table||'entry').replace(/^(area|cty|sub)-/,''); }
 function hubGroups(rf){
  var map={}, order=[];
  rf.forEach(function(x){ var errs=x.errors||{}, ek=Object.keys(errs).sort().join(',');
@@ -7088,7 +7100,7 @@ function hubChipText(items,rf,photos){ var parts=[items.length+' held'], why={},
 function hubBoxDraw(){
  var box=document.getElementById('hub-outbox');
  if(!box){ if(!document.body) return; box=document.createElement('div'); box.id='hub-outbox'; box.setAttribute('role','status'); box.setAttribute('aria-live','polite'); document.body.insertBefore(box,document.body.firstChild); }
- var items=hubList(HUB_BOX), rf=hubList(HUB_REFUSED), now=Date.now();
+ var items=hubList(HUB_BOX), rf=hubList(HUB_REFUSED), now=Date.now(), onFile=items.filter(function(x){ return x.onFile; }); items=items.filter(function(x){ return !x.onFile; });
  var fresh=items.filter(function(x){ return now-Date.parse(x.at)<HUB_BOX_AUTO; }), old=items.length-fresh.length, h='', signIn=fresh.length&&!hubCanSend();
  /* HELD, NOT "PAUSED" (the owner 3 Dec 2026: after Stop sending the bar still said "1 paused. not sent yet" with Stop sending
     still there, so it looked as if stopping did nothing). Stopped: say it is held here until Send now, and offer only that. */
@@ -7098,7 +7110,7 @@ function hubBoxDraw(){
  /* R4: why it waits, from the last answer for each entry (plain words, each once) */
  var whys=[]; fresh.forEach(function(x){ var w=x.why==='busy'&&stopWhy==='busy'?'Busy '+HUB_BUSY_STOP+' times: stopped trying':HUB_WHY_WORDS[x.why]; if(w&&whys.indexOf(w)<0) whys.push(w); });
  /* Hide (4 Dec 2026): the box as its chip for this visit, still sending; it opens when there is something to do */
- var pqN=pqLive().length, act=signIn||rf.length>0||!!hubAsk||!!hubOwnerSignInAsk.later;
+ var pqN=pqLive().length, act=signIn||rf.length>0||onFile.length>0||!!hubAsk||!!hubOwnerSignInAsk.later;
  var hid=!hubStop&&!act&&hubHidden(), chip=(hubStop&&!hubChipOpen||hid)&&(items.length>0||rf.length>0);
  var hideB=hubStop?'<button type="button" class="btn quiet" data-outbox-chip-close>Hide</button>':!act&&items.length?'<button type="button" class="btn quiet" data-outbox-hide>Hide</button>':'';
  if(chip){ box.innerHTML='<div class="hob-row"><button type="button" class="hob-chip" data-outbox-chip aria-expanded="false" title="Show what is kept">'+esc(hid?items.length+' waiting \u00b7 '+(fresh.length?'sending':'not confirmed'):hubChipText(items,rf.length,pqN)+' \u00b7 paused')+'</button></div>';
@@ -7124,14 +7136,15 @@ function hubBoxDraw(){
   +'<button type="button" class="btn" data-outbox-send-old'+(oldBusy?' disabled':'')+'>'+(oldBusy?'Sending…':'Send')+'</button><button type="button" class="btn quiet" data-outbox-remove-old>Remove</button>'+(fresh.length||hubFlushing?'':hideB)+'</div>'
   +(hubAsk==='old'?hubAskRow(oldItems,'not sent'):'');
  if(old) h+=hubOldKinds(oldItems);
+ onFile.forEach(function(x){ var b=x.body||{}; h+='<div class="hob-row"><span data-outbox-on-file="'+esc(x.id)+'">Not sent: '+esc(hubEntry(b))+'. '+esc(window.BLDKeptCheck&&BLDKeptCheck.says?BLDKeptCheck.says(x):'')+'</span><button type="button" class="btn" data-outbox-decide="'+esc(x.id)+'">Send</button><button type="button" class="btn quiet" data-outbox-decide-remove="'+esc(x.id)+'">Remove</button></div>'; });
  hubGroups(rf).forEach(function(g,i,gs){
-  var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=hubSpan(g.items), n=g.items.length;
+  var names=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' '); }), when=g.items.every(function(x){ return x.table==='dispense'; })?'':hubSpan(g.items), n=g.items.length;
   var ids=g.items.map(function(x){ return x.id; }).join('|'), ph=pqNs(ids.split('|')).length;
   var detail=Object.keys(g.errors).map(function(k){ return String(k).replace(/_/g,' ')+': '+g.errors[k]; }).join(' ')||g.message;
   var days=g.items.map(function(x){ var at=(x.fields||{}).happened_at; return at?dmyShort(at.slice(0,10))+' '+clockOf(at):''; }).filter(Boolean).filter(function(v,i,a){ return a.indexOf(v)===i; });
   var again=/^(confirm_unusual,)?happened_at$/.test(Object.keys(g.errors).sort().join())&&g.items.every(function(x){ return /round[._]presence/.test(String((x.fields||{}).check_type_id||'')); });   /* 14 Dec 2026 */
   h+='<div class="hob-row"><span data-outbox-refused="'+esc(ids)+'">Not saved: '+esc(g.job)+(days.length?' for '+esc(days.join(', ')):'')+(n>1?' \u00b7 '+n+' times':'')+(when?' \u00b7 '+esc(when):'')
-   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+'.':'.'))
+   +(again?'. Over a week back: Send again saves it for that day.':names.length?'. '+esc(names.join(', '))+' needs fixing.':(g.message?'. '+esc(g.message)+(/[.!?]$/.test(g.message)?'':'.'):'.'))
    +(ph?' <span data-outbox-refused-photos>'+ph+' photo(s) kept aside on this device.</span>':'')+'</span>'
    +(again?'<button type="button" class="btn" data-outbox-again="'+esc(ids)+'">Send again</button>':'')
    +'<button type="button" class="btn quiet" data-outbox-why>Show what\u2019s wrong</button>'
@@ -7165,11 +7178,13 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
   /* a send already under way (the timer) is waited for first, so the press is never swallowed by it */
   var goOld=function(){ hubFlushOld=true; return hubFlush({old:true,ask:true}); };
   Promise.resolve(hubFlushing).then(goOld,goOld).then(function(){ hubFlushOld=false; hubBoxDraw(); },function(){ hubFlushOld=false; hubOldMsg=hubOldMsg||'Not sent. Press Send again.'; hubBoxDraw(); }); }
+ else if(t.hasAttribute('data-outbox-decide')){ t.disabled=true; t.textContent='Sending…'; var one=t.getAttribute('data-outbox-decide'), go=function(){ return hubFlush({only:one,ask:true}); }, after=function(){ if(hubList(HUB_BOX).some(function(x){ return x.id===one; })) hubOnFile(one,true); hubBoxDraw(); }; Promise.resolve(hubFlushing).then(go,go).then(after,after); }
+ else if(t.hasAttribute('data-outbox-decide-remove')){ var drop=t.getAttribute('data-outbox-decide-remove'); hubSetAside(hubList(HUB_BOX).filter(function(x){ return x.id===drop; }),'box'); hubDrop(drop); }
  else if(t.hasAttribute('data-outbox-remove-old')){ hubAsk='old'; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-clear')){ hubAsk='refused'; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-ask-no')){ hubAsk=''; hubBoxDraw(); }
  else if(t.hasAttribute('data-outbox-ask-yes')){ var now=Date.now(), was=hubAsk; hubAsk='';
-  if(was==='old'){ var all=hubList(HUB_BOX), gone=all.filter(function(x){ return now-Date.parse(x.at)>=HUB_BOX_AUTO; }); hubSetAside(gone,'box'); hubPut(HUB_BOX,all.filter(function(x){ return gone.indexOf(x)<0; })); }
+  if(was==='old'){ var all=hubList(HUB_BOX), gone=all.filter(function(x){ return !x.onFile&&now-Date.parse(x.at)>=HUB_BOX_AUTO; }); hubSetAside(gone,'box'); hubPut(HUB_BOX,all.filter(function(x){ return gone.indexOf(x)<0; })); }
   else if(was==='refused'){ hubSetAside(hubList(HUB_REFUSED),'refused'); hubPut(HUB_REFUSED,[]); } }
  else if(t.hasAttribute('data-outbox-undo')){ hubUndoAside(); }
  else if(t.hasAttribute('data-outbox-aside-close')){ hubAsideClose(); }
@@ -7178,7 +7193,7 @@ document.addEventListener('click',function(e){ var t=e.target&&e.target.closest?
  else if(t.hasAttribute('data-outbox-again')){ var aid=(t.getAttribute('data-outbox-again')||'').split('|');   /* the code loads on first use */
   BLDLazy.load(['outbox-again.js']).then(function(){ return BLDOutboxAgain.again(t,aid); },function(){ t.textContent='Could not load: select again'; }); }
  else if(t.hasAttribute('data-outbox-ok')){ var ids=(t.getAttribute('data-outbox-ok')||'').split('|'), rfl=hubList(HUB_REFUSED); hubSetAside(rfl.filter(function(x){ return ids.indexOf(x.id)>=0; }),'refused'); hubPut(HUB_REFUSED,rfl.filter(function(x){ return ids.indexOf(x.id)<0; })); } });
-window.addEventListener('online',function(){ if(!hubStop){ hubLetGo(); hubFlush(); } });   /* the signal is back: a send begun without it is let go */
+window.addEventListener('online',hubSignal);
 /* 27 Nov 2026: shown again (tab back, phone unlocked, restored page): send what is kept at once, not on a slowed timer. */
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&!hubStop){ if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); } });
 window.addEventListener('pageshow',function(){ if(!hubStop){ if(hubFlushStale(Date.now())) hubLetGo(); hubFlush(); } });
@@ -7288,7 +7303,7 @@ async function sinkSend(body){
   if(!settled) return later0?{ok:false,code:'BAD_REQUEST',kept:true,later:true,requestId:rid,message:HUB_PRESENT_LATER}:HUB_SIGN_IN[j&&j.code]?{ok:false,code:j.code,kept:true,signIn:true,requestId:rid,message:HUB_SIGNIN_MSG}:{ok:false,code:(j&&j.code)||'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG};
   return j;
  }catch(e){ if(!held) return hubNotKept({code:'NETWORK',requestId:rid}); hubRetry(60000); return {ok:false,code:'NETWORK',kept:true,requestId:rid,message:HUB_KEPT_MSG}; }
- finally{ delete hubInFlight[rid]; hubBoxDraw(); }
+ finally{ delete hubInFlight[rid]; hubBoxDraw(); hubMore(); }
 }
 /* ONE TAP, LISTS OF 6 (3 Dec 2026, "All done today"): each item is kept on this phone first, then they go as add_many lists of at
    most SINK_MANY_MAX (6), one after another. A list of 17 once held the lane 6 minutes and nothing landed (the script's own
@@ -7356,7 +7371,7 @@ async function sinkSendMany(bodies,onPart){
    part.forEach(function(b,k){ var i=c+k; delete hubInFlight[b.request_id]; out[i]=answer(b,i,j,by[b.request_id]); at.push(i); });
    if(onPart) try{ onPart(at,at.map(function(i){ return out[i]; })); }catch(e){} }   /* each list on the page as it answers */
   return out;
- } finally { bodies.forEach(function(b){ delete hubInFlight[b.request_id]; }); if(!--sinkManyLive) sinkManyWait.splice(0).forEach(function(r){ r(); }); hubBoxDraw(); }
+ } finally { bodies.forEach(function(b){ delete hubInFlight[b.request_id]; }); if(!--sinkManyLive) sinkManyWait.splice(0).forEach(function(r){ r(); }); hubBoxDraw(); hubMore(); }
 }
 async function sinkPost(table,fields,rid){
  return sinkSend({table:table,action:'add',fields:fields,request_id:rid||undefined});

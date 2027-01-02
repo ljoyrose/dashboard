@@ -3888,7 +3888,43 @@
   "ref": 1
  },
  {
-  "title": "a photo of one appliance joins the test of that appliance alone, and stays aside when only another one of that minute is on file @regression",
+  "title": "a photo of one appliance joins the test of that appliance alone; when only another one of that minute is on file its own test is sent and it joins that @regression",
+  "ref": 1
+ },
+ {
+  "title": "the signal comes back while the failing first try is still ending: the kept entry goes at once after it, once, with the same request id @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose never typed again is sent once after Undo; another medicine the same day does not stop it @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose put back with Undo whose records cannot be read is kept and not sent @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose with a lost answer, never removed, goes again with its own number although a dose is on file: nobody is told to add it again @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose marked not given does not hold back the one put back with Undo; one saved and then removed waits for the person and says so @regression",
+  "ref": 1
+ },
+ {
+  "title": "Send on a kept job looks first: the records cannot be read, it stays and says Send failed; a Send whose answer was lost is found on the next press, not saved twice @regression",
+  "ref": 1
+ },
+ {
+  "title": "a line for an entry held because one is on file names the animal and the job after the page is opened again @regression",
+  "ref": 1
+ },
+ {
+  "title": "a line held because one is on file is still drawn on the hub and the staff page when the look-up file is an older one without its sentences @regression",
+  "ref": 1
+ },
+ {
+  "title": "on the staff page a dose or a job held back because one is on file names the animal, what it was and when it was given, never an id or the time it was typed; Send sends it, Remove keeps it aside @regression",
   "ref": 1
  },
  {

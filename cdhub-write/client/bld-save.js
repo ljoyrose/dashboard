@@ -366,7 +366,7 @@
       var all = jsonList(ASIDE_KEY), now = Date.now(), back = all.filter(function (x) { return !x.coveredAt && now - Date.parse(x.asideAt) < ASIDE_UNDO_MS; });
       [[OUTBOX_KEY, 'box'], [REFUSED_KEY, 'refused']].forEach(function (p) {
         var have = {}, cur = jsonList(p[0]); cur.forEach(function (x) { have[x.id] = 1; });
-        var add = back.filter(function (x) { return x.asideFrom === p[1] && !have[x.id]; }).map(function (x) { var y = JSON.parse(JSON.stringify(x)); delete y.asideAt; delete y.asideFrom; return y; });
+        var add = back.filter(function (x) { return x.asideFrom === p[1] && !have[x.id]; }).map(function (x) { var y = JSON.parse(JSON.stringify(x)); delete y.asideAt; delete y.asideFrom; if (p[1] === 'box') { y.checkFirst = true; y.undone = true; delete y.onFile; delete y.tried; delete y.removed; } return y; });
         if (add.length) put(local, p[0], JSON.stringify(cur.concat(add)));
       });
       put(local, ASIDE_KEY, JSON.stringify(all.filter(function (x) { return back.indexOf(x) < 0; })));
@@ -449,16 +449,27 @@
       return (g && g.BLDKeptCheck) || null;
     }
     /** One kept entry, sent with its own request id and the code held now. Never sent twice at once from this page. */
-    function sendKept(item) {
+    function markOnFile(id, tried, removed) {
+      var a = outboxRead(); a.forEach(function (x) { if (x.id === id) { x.onFile = true; x.tried = !!tried; if (removed != null) x.removed = !!removed; } });
+      outboxWrite(a); outboxNotify();
+    }
+    function pointAtNewest(item, id) {
+      if (!id || id === item.body.fields.corrects_id) return;
+      item.body.fields.corrects_id = id;
+      outboxWrite(outboxRead().map(function (x) { return x.id === item.id ? Object.assign({}, x, { body: item.body }) : x; }));
+    }
+    function sendKept(item, byHand, sendOld) {
       if (inFlight[item.id]) return inFlight[item.id];
-      var hit = {}, K = keptLib(), checkFirst = !!(K && K.needsCheck(item, Date.now()));
+      var hit = { asks: true }, K = keptLib(), checkFirst = !(byHand && item.body.table === 'dispense') && !!(K && K.needsCheck(item, Date.now()));
       var p = (checkFirst ? K.check(item, function (t, f) { return readOnce(t, f); }, '', hit) : Promise.resolve('missing')).then(function (state) {
         if (state === 'found') { authWait = null; coverAside(item.body); dropEntry(item.id); dropCache(item.body.table); delivered(item, { ok: true, result: { status: 'saved', repeat: true, earlier_try: true, ids: hit.ids || [] } }); return; }
-        if (state === 'unknown') { scheduleRetry(60000); return; }
+        if (state === 'alike' && !byHand) { markOnFile(item.id, false, hit.removed); return; }
+        if (state === 'alike') pointAtNewest(item, hit.newest);
+        if (state === 'unknown' && !(hit.far && (byHand || sendOld))) { scheduleRetry(60000); return; }
         var auth = authNow(), body = withGoogle(Object.assign({}, item.body, { code: getCode() }));
         return oneAtATime(function () { return postOnce(body); })
           .then(function (j) { var a = answerFor(item.id, j); settle(item.id, a, auth); if (a && a.ok) delivered(item, a); }, function () { markUnsure(item.id); scheduleRetry(60000); });
-      });
+      }).then(function () { if (byHand && outboxRead().some(function (x) { return x.id === item.id; })) markOnFile(item.id, true); });
       inFlight[item.id] = p;
       var off = function () { delete inFlight[item.id]; };
       p.then(off, off);
@@ -474,20 +485,21 @@
       var now = Date.now(), all = outboxRead();
       if (o && o.auto) { if (stoppedNow()) return Promise.resolve(all.length); }
       else if (stoppedNow()) setStopped('');   // Send now: the person asked, so the stop ends
-      var due = all.filter(function (x) { return (o && o.old) || now - Date.parse(x.at) < OUTBOX_AUTO_MS; });
+      var due = all.filter(function (x) { return !x.onFile && ((o && o.old) || now - Date.parse(x.at) < OUTBOX_AUTO_MS); });
       // temps first: kept temperature readings are sent before any other kept entry, each group oldest first
       var hot = function (x) { return !!(x.body && x.body.table === 'area_reading'); };
       due = due.filter(hot).concat(due.filter(function (x) { return !hot(x); }));
       if (!due.length || !scriptUrl || !doFetch) return Promise.resolve(all.length);
       if (!hasAuth() || authWait === authNow()) { quietRenew(); return Promise.resolve(all.length); }
-      flushing = due.reduce(function (p, item) { return p.then(function () { return sendKept(item); }); }, Promise.resolve())
+      flushing = due.reduce(function (p, item) { return p.then(function () { return sendKept(item, false, !!(o && o.old)); }); }, Promise.resolve())
         .then(function () { var n = outboxRead().length; flushEnd(); outboxNotify(); return n; }, function () { var n = outboxRead().length; flushEnd(); return n; });
       return flushing;
     }
     function isOld(x) { return Date.now() - Date.parse(x.at) >= OUTBOX_AUTO_MS; }
     var outbox = {
       count: function () { return outboxRead().length; },
-      items: function () { return outboxRead().map(function (x) { return { id: x.id, at: x.at, table: x.body.table || '', action: x.body.action || '', fields: x.body.fields || {}, old: isOld(x) }; }); },
+      items: function () { return outboxRead().map(function (x) { return { id: x.id, at: x.at, table: x.body.table || '', action: x.body.action || '', fields: x.body.fields || {}, old: isOld(x), onFile: !!x.onFile, tried: !!x.tried, removed: !!x.removed }; }); },
+      sendAnyway: function (id) { var it = outboxRead().filter(function (x) { return x.id === id; })[0]; return it ? sendKept(it, true).then(outboxNotify, outboxNotify) : Promise.resolve(); },
       refused: function () { return jsonList(REFUSED_KEY); },
       /** true while kept entries wait for someone to sign in again (or enter a code). */
       needsSignIn: needsSignIn,

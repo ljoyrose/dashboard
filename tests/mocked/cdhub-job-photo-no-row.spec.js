@@ -163,7 +163,7 @@ test('a job photo whose save is found in the records hours later joins that row 
   await expect.poll(() => page.evaluate((x) => PQ.some((j) => j.id === x), id)).toBe(false);
 });
 
-test('a photo of one appliance joins the test of that appliance alone, and stays aside when only another one of that minute is on file @regression', async ({ page, guard }) => {
+test('a photo of one appliance joins the test of that appliance alone; when only another one of that minute is on file its own test is sent and it joins that @regression', async ({ page, guard }) => {
   const sent = await open(page, guard);
   const at = await page.evaluate(() => new Date(Date.now() - 7 * 3600000).toISOString());
   const row = (id, item) => ({ id, check_type_id: 'ct-x', subject_id: '', area_id: 'area-x', item_id: item, happened_at: at });
@@ -176,7 +176,7 @@ test('a photo of one appliance joins the test of that appliance alone, and stays
   const wait = async (rid, item) => {
     await page.evaluate(([x, r, i]) => localStorage.setItem('cdhub.outbox', JSON.stringify([{ id: r, at: x, body: { action: 'add', table: 'check_log', request_id: r, fields: { check_type_id: 'ct-x', area_id: 'area-x', item_id: i, happened_at: x } } }])), [at, rid, item]);
     const id = await add(page, rid);
-    await page.evaluate(() => { hubOldAt = 0; return hubFlush(); });
+    await page.evaluate(() => { hubOldAt = 0; return hubFlush({ old: true, ask: true }); });
     return id;
   };
   const links = () => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id);
@@ -185,6 +185,7 @@ test('a photo of one appliance joins the test of that appliance alone, and stays
   await expect.poll(() => page.evaluate((x) => PQ.some((j) => j.id === x), own)).toBe(false);
   rows = [row('log-a', 'itm-a'), row('log-c', 'itm-c')];
   const lost = await wait('rid-b2', 'itm-b');
-  await expect.poll(() => page.evaluate((x) => { const j = PQ.find((q) => q.id === x) || {}; return !!j.aside; }, lost), { timeout: 15000 }).toBe(true);
-  expect(links()).toEqual(['log-b']);
+  await expect.poll(links, { timeout: 15000 }).toEqual(['log-b', 'x-1']);
+  await expect.poll(() => page.evaluate((x) => PQ.some((j) => j.id === x), lost)).toBe(false);
+  expect(sent.filter((b) => b.request_id === 'rid-b2')).toHaveLength(1);
 });
