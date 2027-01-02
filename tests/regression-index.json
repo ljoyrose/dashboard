@@ -1048,7 +1048,7 @@
   "ref": 1503
  },
  {
-  "title": "Breed Better Calendar counts jump to their lists above the month, and no tab has a dead count @regression",
+  "title": "Breed Better Calendar counts jump to their lists below the month grid, and no tab has a dead count @regression",
   "ref": 1206
  },
  {
