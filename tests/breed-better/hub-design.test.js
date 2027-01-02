@@ -90,6 +90,18 @@ test('the dog page shows the percent line, Scored on, n of m met, x of y and a T
   assert.equal(View.toProve(r, r.lines.find((l) => l.criterion_id === 'c1')), 'To prove: a signed certificate');
 });
 
+test('to prove: the words come from the version of the check in force on the scoring day', () => {
+  const old = { id: 'v1', key: 'k', label: 'Check', guidance: 'Old words', to_date: '2026-10-31' };
+  const now = { id: 'v2', key: 'k', label: 'Check', guidance: 'New words', from_date: '2026-11-01' };
+  const r = { input: { criteria: [old, now], asOf: '2026-11-13' } };
+  assert.equal(View.toProve(r, { criterion_id: 'v1', label_then: 'Check' }), 'To prove: New words');
+  assert.equal(View.toProve(r, { criterion_id: 'v2', label_then: 'Check' }), 'To prove: New words');
+  const blank = { input: { criteria: [old, Object.assign({}, now, { guidance: '' })], asOf: '2026-11-13' } };
+  assert.equal(View.toProve(blank, { criterion_id: 'v1', label_then: 'Check' }), 'To prove: a dated record of Check');
+  const ended = { input: { criteria: [old], asOf: '2026-11-13' } };
+  assert.equal(View.toProve(ended, { criterion_id: 'v1', label_then: 'Check' }), 'To prove: Old words');
+});
+
 /** The rows with Check One never due (no valid_months), so a passed Check One is done. */
 function notDue(extra) {
   const t = T(extra);
