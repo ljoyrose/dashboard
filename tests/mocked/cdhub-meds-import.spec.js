@@ -164,13 +164,15 @@ test('proof for imported doses waiting for approval is linked only once their ro
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);   // the file is kept once
 });
 
-test('with no signal, the proof file waits on this phone and joins the imported doses once they send @regression', async ({ page, guard, allowedConsole }) => {
+test('with no signal, the proof file waits on this device and joins the imported doses once they send @regression', async ({ page, guard, allowedConsole }) => {
   allowedConsole.push(/ERR_INTERNET_DISCONNECTED/);   // the no-signal part cuts the sends off on purpose
   const net = { down: true };
   const sent = await open(page, guard, { net });
   const p = await choose(page, 'meds.csv', FILE);
   await p.locator('[data-mip-go]').click();
-  await expect(p.locator('[data-mip-msg]')).toContainText('0 saved, 2 waiting');
+  await expect(p.locator('[data-mip-msg]')).toContainText('0 saved, 2 waiting on this device (they send when the signal is back)');
+  await expect(p.locator('[data-mip-msg]')).not.toContainText('phone');
+  await expect(p.locator('.mip-sub').last()).toContainText('the rest wait on this device and send');
   await expect(p.locator('[data-mip-msg]')).toContainText('Proof not kept yet: meds.csv; it waits on this device and sends with the doses.');
   net.down = false;   // the signal is back: the doses send, then the proof is kept once and joins each of them
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -252,4 +254,23 @@ test('a dose saved on a try whose answer was lost, then answered already saved w
   await page.evaluate((rids) => { rids.forEach((rid, i) => T['BLD-dispense.csv'].push({ id: 'dsp-r' + i, request_id: rid, subject_id: 'sub-a', given_on: '2026-11-02', product: 'Pretend tab' })); return hubUndoAside(); }, net.saved);
   await expect.poll(() => sent.filter((b) => b.action === 'link_add').map((b) => b.fields.from_id).sort()).toEqual(['dsp-r0', 'dsp-r1']);
   expect(sent.filter((b) => b.action === 'file_add')).toHaveLength(1);
+});
+
+test('after Import the button keeps its Import label, never Imported; the counts are in the message line', async ({ page, guard }) => {
+  const sent = await open(page, guard, { queued: true });
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('[data-mip-go]').click();
+  await expect(p.locator('[data-mip-msg]')).toContainText('0 saved, 0 waiting, 2 sent, waiting for approval');
+  await expect(p.locator('[data-mip-go]')).toHaveText('Import 2 doses');
+  await expect(p.locator('[data-mip-go]')).toBeDisabled();
+  expect(doses(sent)).toHaveLength(2);
+});
+
+test('a dose typed into a problem row and Import pressed straight away: the press is not lost and the fixed row imports too', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  const p = await choose(page, 'meds.csv', FILE);
+  await p.locator('.mip-row[data-n="5"] input[data-mip-fix="dose"]').fill('2 ml');
+  await p.locator('[data-mip-go]').click({ delay: 120 });
+  await expect(p.locator('[data-mip-msg]')).toHaveText('3 saved, 0 waiting.');
+  expect(doses(sent).map((x) => x.fields.dose_volume)).toEqual(['1', '2 ml', '2 ml']);
 });
