@@ -449,3 +449,27 @@ test('Print on Yearly print lists a record with no date under the button and lea
   await expect(page.locator('#ypReport')).not.toContainText('900000000000009');
   await expect(page.locator('#ypReport')).not.toContainText('No date on the record');
 });
+
+// 17 Dec 2026 (the owner: "do not delete anything"): a corrected room reading stays in the sheet once corrections stop
+// deleting it. The CSV lists the correction only, with the corrected numbers, never both.
+test('the room temperatures CSV lists a corrected reading once, with the corrected numbers @regression', () => {
+  const ctx = { today: '2026-11-25', kennel: 'Pretend Kennel', types: [], logs: [], areas: [{ id: 'a1', name: 'Cabin A', onSite: true }], areaName: () => 'Cabin A',
+    tables: { 'BLD-area_reading.csv': [
+      { id: 'r1', area_id: 'a1', min_c: '10.0', max_c: '19.0', period_start: '2026-10-02T08:00:00Z' },
+      { id: 'r2', area_id: 'a1', min_c: '10.0', max_c: '19.3', period_start: '2026-10-02T08:00:00Z', corrects_id: 'r1' }] } };
+  const csv = YPrint.toCsv({ period: 'month', year: 2026, month: 9, ids: ['area_reading'], today: '2026-11-25' }, ctx);
+  expect(csv).toContain('19.3');
+  expect(csv).not.toContain('10.0\u201319.0');
+  expect(csv.split(/\r?\n/).filter((l) => l.includes('Cabin A')).length).toBe(1);
+});
+
+test('the CSV keeps a correction saved with no period_start on its original day @regression', () => {
+  const ctx = { today: '2026-11-25', kennel: 'Pretend Kennel', types: [], logs: [], areas: [{ id: 'a1', name: 'Cabin A', onSite: true }], areaName: () => 'Cabin A',
+    tables: { 'BLD-area_reading.csv': [
+      { id: 'r1', area_id: 'a1', min_c: '10.0', max_c: '19.0', period_start: '2026-10-02T08:00:00Z', taken_at: '2026-10-02T08:05:00Z' },
+      { id: 'r2', area_id: 'a1', min_c: '10.0', max_c: '19.3', taken_at: '2026-11-03T09:00:00Z', corrects_id: 'r1' }] } };
+  const oct = YPrint.toCsv({ period: 'month', year: 2026, month: 9, ids: ['area_reading'], today: '2026-11-25' }, ctx);
+  expect(oct).toContain('19.3');   // the correction is on 2 Oct, where the reading was
+  const nov = YPrint.toCsv({ period: 'month', year: 2026, month: 10, ids: ['area_reading'], today: '2026-11-25' }, ctx);
+  expect(nov).not.toContain('19.3');
+});
