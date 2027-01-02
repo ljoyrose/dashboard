@@ -2976,7 +2976,7 @@
   "ref": 1068
  },
  {
-  "title": "two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a blank one is not sent @regression @live",
+  "title": "two ticked dogs with 12.1 and 14.0 send two rows with those amounts; a blank one stops the save, named, ticks kept @regression @live",
   "ref": 1044
  },
  {
