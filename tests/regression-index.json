@@ -4046,5 +4046,37 @@
  {
   "title": "play groups: a dog taken out and put back on the same day is told not saved, as the script keeps the end date @regression",
   "ref": 1
+ },
+ {
+  "title": "after midnight an open form nobody has typed in shows today, and a typed one keeps its date but lets today be picked @regression",
+  "ref": 1
+ },
+ {
+  "title": "after midnight a dose someone is typing keeps the day it was started @regression",
+  "ref": 1
+ },
+ {
+  "title": "after midnight the amend form of a dose or a weight dated yesterday still says yesterday @regression",
+  "ref": 1
+ },
+ {
+  "title": "after midnight an untouched Start a course moves its plan with its start, and an untouched prescription moves Valid until @regression",
+  "ref": 1
+ },
+ {
+  "title": "after midnight Amend course for a course that started yesterday still says yesterday @regression",
+  "ref": 1
+ },
+ {
+  "title": "after midnight a date changed and set back by hand stays, in every form with a date @regression",
+  "ref": 1
+ },
+ {
+  "title": "after midnight a form with a half-typed number the browser cannot read keeps its date @regression",
+  "ref": 1
+ },
+ {
+  "title": "a half-typed number the browser cannot read stays when the records land @regression",
+  "ref": 1
  }
 ]

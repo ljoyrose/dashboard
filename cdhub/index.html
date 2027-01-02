@@ -1585,7 +1585,7 @@ function agoTick(){ clearInterval(agoTimer); if(LOAD.copy) agoTimer=setInterval(
 /* a page re-drawn when more rows land must not lose what someone is typing */
 function typing(){ var a=document.activeElement; return !!(a&&a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 var SHOWN='';   /* the view go() last drew, so a redraw keeps it (go() can be called without a hash change) */
-function holdVal(c){ return c.type==='checkbox'||c.type==='radio'?c.checked:c.type==='file'?c.files.length:c.value; }
+function holdVal(c){ return c.type==='checkbox'||c.type==='radio'?c.checked:c.type==='file'?c.files.length:c.validity&&c.validity.badInput?'\u0000':c.value; }
 function holdBox(e){ var c=e.target; return c&&c.matches&&c.matches('#main input,#main textarea,#main select')&&!c.matches(HOLD_FIND)?c:null; }
 document.addEventListener('focusin',function(e){ var c=holdBox(e); if(c&&!HOLD.was.has(c)) HOLD.was.set(c,holdVal(c)); },true);
 ['input','change'].forEach(function(k){ document.addEventListener(k,function(e){ var c=holdBox(e); if(!c) return;
@@ -1626,6 +1626,16 @@ function holdDue(){ var a=typing()?document.activeElement:null; if(a) HOLD.now=a
   HOLD.busy=performance.now();
   HOLD.timer=setInterval(function(){ var now=performance.now(); if(HOLD.due){ if(++n%60===0) pill(); if(LOAD.state!=='ok'||holding()){ HOLD.busy=now; return; } if(now-Math.max(HOLD.at,HOLD.busy)<HOLD_QUIET) return; }
    clearInterval(HOLD.timer); HOLD.timer=0; if(HOLD.due) go(SHOWN,false); },500); }
+var DAY_SEEN=todayLondon(), DAY_FORMS='form.med-form,form.med-cform,form.med-rxform,form.med-batchform,[data-weigh-form],[data-vax-form]';
+function dayTurn(){ var d=todayLondon(), was=DAY_SEEN; if(d===was) return; DAY_SEEN=d;
+  document.querySelectorAll('#main input[type=date]').forEach(function(x){ if(x.max===was) x.max=d;
+   var f=x.closest(DAY_FORMS); if(!f||f.hasAttribute('data-corrects')||x.defaultValue!==was||x.value!==was) return;
+   var touched=false; HOLD.els.forEach(function(c){ if(f.contains(c)&&(c.type==='date'||holdVal(c)!==HOLD.was.get(c))) touched=true; }); if(touched) return;
+   var put=function(b,v){ b.defaultValue=v; b.value=v; if(HOLD.was.has(b)) HOLD.was.set(b,v); }; put(x,d);
+   if(f.matches('form.med-rxform')&&f.until&&f.until.value===medRxUntil(was)) put(f.until,medRxUntil(d));
+   if(f.matches('form.med-cform')&&typeof medPlanWords==='function') medPlanWords(f); }); }
+setInterval(dayTurn,15000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) dayTurn(); });
 function redrawAfterRead(){ if(LOAD.state!=='ok') return; socSoon(); if(HOLD.now&&!HOLD.now.contains(document.activeElement)) HOLD.now=null; if(SHOWN&&holding()){ navPatch(); holdDue(); pill(); dietPaint(); try{ holdFresh(); }catch(e){ console.warn('holdFresh: '+(e&&e.message||e)); } return; }
   if(SHOWN) go(SHOWN,false); else render(); }
 /* READ_MOD / READ_TXT: each file's Drive id+modifiedTime and its text as last read (kept with the device copy).
@@ -3478,12 +3488,13 @@ function medRxHtml(d){
    +'<div class="med-acts"><button type="button" class="cb" data-med-act="rxproof">Add photo or PDF</button><button type="button" class="cb med-rm" data-med-act="rxoff">Take off file</button></div></div>';
  }).join('')+'</div>';
 }
+function medRxUntil(day){ var six=new Date(day+'T12:00:00Z'); six.setUTCMonth(six.getUTCMonth()+6); return six.toISOString().slice(0,10); }
 function medRxForm(){
- var today=todayLondon(), six=new Date(today+'T12:00:00Z'); six.setUTCMonth(six.getUTCMonth()+6);
+ var today=todayLondon();
  return '<form class="dcs-form med-rxform" data-k="med-rx-form" aria-label="Add prescription"><b>Add prescription</b>'
   +'<div class="dcs-row"><label style="flex:2">Vet<input type="text" name="vet" required placeholder="Practice or vet"></label><label>Date written<input type="date" name="issued" value="'+today+'" max="'+today+'"></label></div>'
   +'<div class="dcs-row"><label style="flex:2">Medicine<input type="text" name="product" required></label><label>Dose<input type="text" name="dose" placeholder="e.g. 1 tablet twice daily"></label></div>'
-  +'<div class="dcs-row"><label>Course length (days)<input type="number" name="days" min="0" max="999"></label><label>Repeats<input type="number" name="repeats" min="0" max="99" value="0"></label><label>Valid until<input type="date" name="until" value="'+six.toISOString().slice(0,10)+'"></label></div>'
+  +'<div class="dcs-row"><label>Course length (days)<input type="number" name="days" min="0" max="999"></label><label>Repeats<input type="number" name="repeats" min="0" max="99" value="0"></label><label>Valid until<input type="date" name="until" value="'+medRxUntil(today)+'"></label></div>'
   +'<label>Note (optional)<input type="text" name="note"></label>'
   +'<p class="mut">After saving, take a photo of it or choose the PDF.</p><button type="submit">Save prescription</button></form>';
 }
