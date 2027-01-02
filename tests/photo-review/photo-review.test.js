@@ -21,6 +21,17 @@ test('a kept photo with no gates is listed as not checked and never viewable @re
   assert.deepEqual(P.viewable(o), {});
 });
 
+test('a kept photo whose reading is not loaded is counted as unread, unless a loaded correction or an ended link accounts for it', () => {
+  assert.equal(P.unread(opts([L('l1', 'rdg-1', 'evidence', 'fil-1')])), 0);
+  const gone = opts([L('l1', 'rdg-1', 'evidence', 'fil-1'), L('l2', 'rdg-old', 'evidence', 'fil-2')]);
+  assert.equal(P.items(gone).length, 1);
+  assert.equal(P.unread(gone), 1);
+  assert.equal(P.unread(opts([L('l2', 'rdg-old', 'evidence', 'fil-2', { to_date: '2026-11-29' })])), 0);
+  assert.equal(P.unread(opts([L('l2', 'rdg-old', 'evidence_checked', 'fil-2')])), 0);
+  assert.equal(P.unread(opts([L('l2', 'rdg-old', 'evidence', 'fil-9')])), 0);
+  assert.equal(P.unread(opts([L('l2', 'rdg-old', 'evidence', 'fil-2')], READINGS.concat([{ id: 'rdg-3', corrects_id: 'rdg-old' }]))), 0);
+});
+
 test('checked but not approved: not viewable; approved without the check: not viewable either @regression', () => {
   const checkedOnly = opts([L('l1', 'rdg-1', 'evidence', 'fil-1'), L('l2', 'rdg-1', 'evidence_checked', 'fil-1', { set_by: 'Owner' })]);
   assert.equal(P.items(checkedOnly)[0].state, 'checked'); assert.deepEqual(P.viewable(checkedOnly), {});

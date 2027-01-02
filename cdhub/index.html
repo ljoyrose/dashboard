@@ -8298,8 +8298,9 @@ function medsSel(R){
    they exist, and "Turn photo checks on" saves them (owner only). */
 var PR_ON={evidence_checked:'Reading matches photo',inspector_view:'Shown on records'};
 function tpCtx(){ var P=window.BLDPhotoReview, V=window.BLDTempPhotos, d=todayISO(), R=T['BLD-area_reading.csv']||[], an=function(id){ var a=(CD.areas||[]).filter(function(x){ return x.id===id; })[0]; return a?(a.code||a.name||id):id; };
+ var q={links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:R,day:d,areaName:an};
  return {T:T,today:d,hour:+hhmm(new Date().toISOString()).slice(0,2),owner:!!sinkGoogle(),setUp:P.setUp(T['BLD-breeding_rule.csv'],d),readings:R,areaName:an,
-  items:P.items({links:T['BLD-links.csv']||[],files:T['BLD-files.csv']||[],readings:R,day:d,areaName:an}),
+  items:P.items(q),unread:P.unread(q),
   places:function(day){ return roundOrder(day).map(function(a){ return {area:a.id,areaName:a.code||a.name||a.id,thermos:roundThermos(a.id,day)}; }); },
   band:function(aid,day){ var b=bandFor(inCabin(aid,day),day); return b&&b.b.min!==null?{min:b.b.min,max:b.b.max}:null; },
   esc:esc,dmy:dmy,hhmm:hhmm,addDay:V.addDay,temp1dp:temp1dp,swapped:window.BLDTempPair&&BLDTempPair.swapped,swappedMsg:window.BLDTempPair&&BLDTempPair.message,
@@ -8330,6 +8331,12 @@ function needsRefresh(){ if(LOAD.state!=='ok') return; CD._needs=null; navPatch(
 function compPhotoWaitHtml(){ var n=photosToApprove(); if(!n) return '';
  return '<section class="card" id="compPhotoWait"><p><b>'+esc(plural(n,'temperature photo'))+' to approve</b> <button type="button" class="btn house-open" data-goto="#compPhotos">Show</button></p></section>'; }
 function prRedraw(){ var old=document.getElementById('compPhotos'); if(!old||!window.compPhotosHtml) return; var w=document.createElement('div'); w.innerHTML=compPhotosHtml(); var nu=w.firstChild; if(!nu) return; old.parentNode.replaceChild(nu,old); bindPhotoReview(); }
+var PR_OLD=0;
+function prOld(c){ if(RD.all||!c.unread) return ''; if(RD.err||!TOKEN) return 'olderr'; if(LOAD.state!=='ok') return '';
+ if(!PR_OLD){ PR_OLD=1; readingsAll().then(function(){ PR_OLD=0; needsRefresh(); prRedraw(); }); }
+ return 'old'; }
+document.addEventListener('toggle',function(e){ var f=e.target; if(!f.open||!f.matches||!f.matches('#compPhotos>details')||f.querySelector('[data-old-wait],[data-old-fail]')) return;
+ COMP.shut.photos=false; if(prOld(tpCtx())) prRedraw(); },true);
 function bindPhotoReview(){ if(window.BLDTempPhotos) BLDTempPhotos.bind(document.getElementById('compPhotos'),tpCtx); }
 function medsLib(){ return window.BLDMedsRegister?Promise.resolve(window.BLDMedsRegister):new Promise(function(ok,no){ var s=document.createElement('script'); s.src=(typeof BLDVer==='object'&&BLDVer?BLDVer.src('meds-register.js'):'meds-register.js'); s.onload=function(){ ok(window.BLDMedsRegister); }; s.onerror=no; document.head.appendChild(s); }); }
 /* The name a blank Given by shows: the owner's rule row meds.given_by.default (older key register.given_by_default) in force

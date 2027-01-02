@@ -78,8 +78,8 @@ function compMedsHtml(){ var s=medsSel(window.BLDMedsRegister||null);
   +'<label for="medsYear">Year</label> <select id="medsYear" aria-label="Year">'+s.y+'</select> '
   +'<button type="button" class="btn" id="medsShow">Show</button> <button type="button" class="btn" id="medsPrint">Print</button> <button type="button" class="btn" id="medsCsv">Download CSV</button> <button type="button" class="btn" data-med-export="all">Export\u2026</button></div><p id="medsMsg" class="mut" aria-live="polite"></p><div id="medsList"></div>');
 }
-function compPhotosHtml(){ if(!window.BLDPhotoReview||!window.BLDTempPhotos) return ''; var c=tpCtx(), n=c.items.filter(function(x){ return x.state==='unchecked'; }).length;
- return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),BLDTempPhotos.html(c)); }
+function compPhotosHtml(){ if(!window.BLDPhotoReview||!window.BLDTempPhotos) return ''; var c=tpCtx(), old=compOpen('photos')?prOld(c):'', n=c.items.filter(function(x){ return x.state==='unchecked'; }).length;
+ return compFold('compPhotos','photos','Temperature photos'+cntPill(n,n?'need':''),old==='old'?'<p class="mut" data-old-wait>Getting older readings\u2026</p>':(old?'<p data-old-fail>Older readings could not be read. <button type="button" class="btn" data-old-retry>Try again</button></p>':'')+BLDTempPhotos.html(c)); }
 function compChecksRegHtml(){
  var jobs=compJobsV();
  var rows=jobs.logs.filter(function(r){ return !(r.outcome==='note'&&r.note_for_id); }), ms={}, now=todayISO().slice(0,7);

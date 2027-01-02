@@ -48,6 +48,7 @@ async function setUp(page, guard, o) {
   // the photos load as real images, so the screen knows each was seen (All the rest look right needs that)
   await page.route(/\/drive\/v3\/files\/DRIVEthermoPhoto\d\?[^#]*alt=media/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
   await HUBS.cdhub.open(page, guard);
+  if (o.stay) return { sent, box: page.locator('#compPhotos') };
   await page.evaluate(() => go('compliance/compPhotos'));                          // its tab (Records), its fold open
   const box = page.locator('#compPhotos');
   await expect(box).toBeVisible();
@@ -201,6 +202,52 @@ test('Correct puts the cursor in Min and says what to do; typing over the number
   await one.getByLabel('Min · bottom right').fill('17.5');
   await expect(one.locator('[data-pr-check]')).toHaveText('Approve');
   expect(sent).toHaveLength(0);
+});
+
+const OLD = {
+  more: ['rdg-old,t,area-1,2024-06-01T09:00:00Z,2024-06-01T00:00:00Z,17.0,21.0,,Sample Staff A,,'],
+  moreFiles: ['fil-old,t,photo,DRIVEthermoPhoto3,,image/jpeg,2024-06-01'],
+  moreLinks: ['l9,t,area_reading,rdg-old,files,fil-old,evidence,,,2024-06-01,,Round,Sample Staff A,2024-06-01T09:01:00Z,']
+};
+
+test('a kept photo whose reading is older than the loaded readings is fetched, counted and shown @regression', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, OLD);
+  await expect.poll(() => page.evaluate(() => photosToApprove())).toBe(2);
+  await expect(page.locator('#compPhotos summary').first()).toContainText('2');
+  await page.evaluate(() => { BLDTempPhotos.show('2024-06-01', 'am'); prRedraw(); });
+  await expect(card(box, 'rdg-old|fil-old')).toHaveAttribute('data-pr-state', 'unchecked');
+});
+
+test('older readings are fetched only once Temperature photos is opened, never for Main or the rest of Compliance @regression', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, Object.assign({ stay: true }, OLD));
+  await expect.poll(() => page.evaluate(() => photosToApprove())).toBe(1);
+  await page.evaluate(() => go('compliance'));
+  await page.locator('[data-ctab="rec"]').click();
+  await expect(box.locator('details').first()).not.toHaveAttribute('open', '');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => [RD.all, !!RD.p, PR_OLD])).toEqual([false, false, 0]);
+  await box.locator('summary').first().click();
+  await expect.poll(() => page.evaluate(() => [RD.all, photosToApprove()])).toEqual([true, 2]);
+  await expect(page.locator('#compPhotos details').first()).toHaveAttribute('open', '');
+  await expect(page.locator('#compPhotos [data-old-wait]')).toHaveCount(0);
+});
+
+test('a kept photo whose older reading cannot be read: the page says so and Try again fetches it @regression', async ({ page, guard }) => {
+  const { box } = await setUp(page, guard, OLD);
+  await expect.poll(() => page.evaluate(() => RD.all)).toBe(true);
+  await page.evaluate(() => {
+    const real = readDriveFile;
+    window.__oldDown = true;
+    window.readDriveFile = (f, ...a) => (window.__oldDown && f.name === AR ? Promise.reject(new Error('down')) : real(f, ...a));
+    T[AR] = rdRows(T[AR]);
+    prRedraw();
+  });
+  await expect(box.locator('[data-old-fail]')).toHaveText('Older readings could not be read. Try again');
+  await expect(card(box, 'rdg-1|fil-1')).toHaveCount(1);
+  await page.evaluate(() => { window.__oldDown = false; });
+  await box.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => page.evaluate(() => photosToApprove())).toBe(2);
+  await expect(page.locator('#compPhotos [data-old-fail]')).toHaveCount(0);
 });
 
 test('@regression no inspector wording on Temperature photos', async ({ page, guard }) => {
