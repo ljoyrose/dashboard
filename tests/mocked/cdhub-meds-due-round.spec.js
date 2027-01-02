@@ -12,6 +12,7 @@ async function open(page, guard) {
   await page.clock.setFixedTime(new Date('2026-12-01T09:30:00Z'));
   const dog = guard.world.files.find((f) => f.name === 'BLD-subject.csv' && !f.trashed).content.split(/\r?\n/)[1].split(',')[0];
   put(guard.world, 'BLD-med_course.csv', csv(COURSE_HEAD, [`mcr-1,t,${dog},Pretend tablet,1 tablet,Oral,08:00|18:00,2026-12-01,3,,,,,,,Staff A,2026-12-01T07:00:00Z`]));
+  put(guard.world, 'BLD-dispense.csv', csv('id,tenant_id,subject_id,given_on,product,course_id,planned_at,outcome,corrects_id,end_reason', []));
   await HUBS.cdhub.open(page, guard);
   await page.evaluate((url) => { localStorage.setItem('cdhub.sink.url', url); localStorage.setItem('cdhub.sink.code', 'pretend-code'); }, SINK);
   const st = { bodies: [] };

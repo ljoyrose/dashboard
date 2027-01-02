@@ -4046,5 +4046,73 @@
  {
   "title": "play groups: a dog taken out and put back on the same day is told not saved, as the script keeps the end date @regression",
   "ref": 1
+ },
+ {
+  "title": "doses arrive late: Today waits, and a dose already given never has a Given button @regression",
+  "ref": 1
+ },
+ {
+  "title": "doses arrive late: The round waits in the dog room, and a room with no course says nothing @regression",
+  "ref": 1
+ },
+ {
+  "title": "doses shown as soon as their own list lands, though another list is still coming @regression",
+  "ref": 1
+ },
+ {
+  "title": "doses refused and no copy: the block says so with Try again, and has no dose buttons @regression",
+  "ref": 1
+ },
+ {
+  "title": "another list refused: the doses that were read still show @regression",
+  "ref": 1
+ },
+ {
+  "title": "the copy is older than a dose already given: nothing is offered until the fresh list lands @regression",
+  "ref": 1
+ },
+ {
+  "title": "the copy and the courses still coming: the same wait on the dog card, with no counts @regression",
+  "ref": 1
+ },
+ {
+  "title": "no signal with a copy: no dose is offered from the copy, and the block says Not loaded @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose waiting to send on this device counts as given once the list is read, and still counts after it is sent @regression",
+  "ref": 1
+ },
+ {
+  "title": "a refresh that fails: the doses on screen give way to Not loaded @regression",
+  "ref": 1
+ },
+ {
+  "title": "a dose saved while an older list is still coming stays given when that list lands @regression",
+  "ref": 1
+ },
+ {
+  "title": "doses read and none given: every dose due today is offered @regression",
+  "ref": 1
+ },
+ {
+  "title": "the list of given doses is not in the folder: no dose is called due @regression",
+  "ref": 1
+ },
+ {
+  "title": "staff page, courses get no answer: Not loaded, never as if no medicine were due @regression",
+  "ref": 1
+ },
+ {
+  "title": "staff page, a dose given by someone else shows as given when the dog is opened again @regression",
+  "ref": 1
+ },
+ {
+  "title": "staff page, a dose waiting to send on this phone counts as given when the dog is opened again @regression",
+  "ref": 1
+ },
+ {
+  "title": "staff page, given doses not read, ${name}: Not loaded with Try again, and no Given button @regression",
+  "ref": 1
  }
 ]
