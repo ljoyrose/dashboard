@@ -18,12 +18,12 @@ html.frame-on .fneeds .fct { position: absolute; top: 2px; right: 0; margin: 0; 
 html.frame-on #nav { position: static; background: none; border: 0; padding: 0; height: 0; min-height: 0; box-shadow: none; }
 html.frame-on .fbar { position: fixed; z-index: 30; left: 16px; right: 16px; bottom: 10px; height: 62px; display: flex; padding: 3px; background: var(--card); border: var(--house-line) solid var(--line); border-radius: 16px; box-shadow: var(--house-float-shadow); }
 html.frame-on .fbt { flex: 1 1 0; min-width: 0; display: grid; place-content: center; justify-items: center; gap: 2px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: var(--fs-small); font-weight: 500; line-height: 1.25; cursor: pointer; position: relative; }
-html.frame-on .fbt u { display: block; width: 14px; height: 3px; border-radius: 2px; background: var(--line); }
-html.frame-on .fbt[aria-current] u { width: 34px; background: var(--fc); }
+html.frame-on .fbt .bar { display: block; width: 14px; min-width: 0; height: 3px; border-radius: 2px; box-shadow: none; overflow: visible; background: var(--line); }
+html.frame-on .fbt[aria-current] .bar { width: 34px; background: var(--fc); }
 html.frame-on .fbt[aria-current] > .fi { color: var(--fc); }
-html.frame-on .fbt[data-heading="main"][aria-current] u { background: var(--ljr-rainbow); }
-@media (hover: hover) { html.frame-on .fbt:hover u { width: 34px; background: var(--fc); } html.frame-on .fbt:hover > .fi { color: var(--fc); } html.frame-on .fbt[data-heading="main"]:hover u { background: var(--ljr-rainbow); } }
-@media (prefers-reduced-motion: no-preference) { html.frame-on .fbt u { transition: width .15s ease-out; } }
+html.frame-on .fbt[data-heading="main"][aria-current] .bar { background: var(--ljr-rainbow); }
+@media (hover: hover) { html.frame-on .fbt:hover .bar { width: 34px; background: var(--fc); } html.frame-on .fbt:hover > .fi { color: var(--fc); } html.frame-on .fbt[data-heading="main"]:hover .bar { background: var(--ljr-rainbow); } }
+@media (prefers-reduced-motion: no-preference) { html.frame-on .fbt .bar { transition: width .15s ease-out; } }
 html.frame-on .fbt .fw .fct { position: absolute; left: 100%; top: -4px; margin-left: 1px; }
 html.frame-on .wrap.house-page { padding-bottom: 110px; }
 html.frame-on #chips { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 4px; padding: 0; background: none; border: 0; }
@@ -70,3 +70,5 @@ html.frame-on header.top .house-row > h1 { white-space: normal; line-height: 1.1
 html.frame-on.cd-in header.top .house-row .fout { display: inline-flex !important; }
 html.frame-on.cd-in header.top .fsv { display: inline-flex; align-items: center; min-width: 92px; justify-content: flex-end; color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
 @media (max-width: 767px) { html.frame-on.cd-in header.top .fsv { order: 25; min-width: 0; } }
+html.frame-on header.top .fburger { order: -2; }
+html.frame-on header.top .ftile { order: -1; }
