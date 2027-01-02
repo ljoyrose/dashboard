@@ -491,7 +491,7 @@ test('Open on a check is the add/edit control, not a jump back to the dog list',
   View.open('a1');
   const html = View.page({ T: tables(), today: '2026-06-01', esc });
   View.open('');
-  assert.match(html, /data-bb-edit="c"[^>]*>Open</);
+  assert.match(html, /data-bb-edit="c"[^>]*aria-label="Open"/);
   assert.doesNotMatch(html, /data-go="dogs"/);
   assert.match(html, /data-bb-edit-screen|bb-line/);
 });
