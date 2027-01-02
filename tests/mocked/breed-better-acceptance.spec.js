@@ -286,7 +286,7 @@ notEnrolled.describe('Breed Better acceptance: animal not enrolled', () => {
     const out = card(page, 'Test Pup One').locator('section.bb-sec');
     await expect(out).toHaveCount(1);
     await expect(out).toHaveClass(/bb-out/);
-    await expect(out.locator('.bb-sechd')).toContainText('Not in Breed 7');
+    await expect(out.locator('.bb-sechd')).toContainText('Not enrolled');
     await expect(out.locator('.bb-secpts, .bb-bar')).toHaveCount(0);
     await expect(card(page, 'Test Dog One').locator('section.bb-sec:not(.bb-out) .bb-bar')).toHaveCount(1);   // the figure shows once, on the bar line (3 Dec 2026)
     await tabClick(page, '#nav button[data-go="breed"]');
