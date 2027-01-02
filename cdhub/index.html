@@ -12,6 +12,7 @@
 <script src="../toolkit.js"></script>
 <script src="toast.js"></script>
 <script src="hub-nav.js"></script>
+<script src="frame.js"></script>
 <script src="../auth.js"></script>
 <script src="staff/lib/needs.js"></script>
 <script src="staff/lib/presence.js"></script>
@@ -61,6 +62,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../house.css">
+<link rel="stylesheet" href="frame.css">
 <style>
 :root{--sel-fill:var(--hov);
  --p0:var(--ljr-0);--p2:var(--ljr-2);--p3:var(--ljr-3);--p4:var(--ljr-4);--p5:var(--ljr-5);--p6:var(--ljr-6);--p7:var(--ljr-7);--p8:var(--ljr-8);
@@ -925,17 +927,18 @@ body:not(:has(#nav:not([hidden]):not(.hidden):not(:empty))) #hub-outbox{bottom:c
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3 8l4-16l3 8h4"/></symbol><symbol id="i-list-check" viewBox="0 0 24 24"><path d="M3.5 5.5l1.5 1.5l2.5-2.5M3.5 11.5l1.5 1.5l2.5-2.5M3.5 17.5l1.5 1.5l2.5-2.5M11 6h9M11 12h9M11 18h9"/></symbol><symbol id="i-sitemap" viewBox="0 0 24 24"><path d="M3 15h6v6H3zM15 15h6v6h-6zM9 3h6v6H9zM6 15v-1a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1M12 9v3"/></symbol><symbol id="i-calendar-event" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM16 3v4M8 3v4M4 11h16M8 15h2v2H8z"/></symbol><symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M12 19h4.5a3.5 3.5 0 0 0 0-7h-8a3.5 3.5 0 0 1 0-7H12"/></symbol><symbol id="i-paw" viewBox="0 0 24 24"><path d="M14.7 13.5c-1.1-2-1.4-2.5-2.7-2.5s-1.6.5-2.7 2.5c-1.1 2-3 2.1-3 4c0 1.5 1.2 2.5 2.7 2.5c1.2 0 2-.5 3-.5s1.8.5 3 .5c1.5 0 2.7-1 2.7-2.5c0-1.9-1.9-2-3-4z"/><circle cx="5" cy="10" r="1.6"/><circle cx="9" cy="5.5" r="1.6"/><circle cx="15" cy="5.5" r="1.6"/><circle cx="19" cy="10" r="1.6"/></symbol><symbol id="i-building-cottage" viewBox="0 0 24 24"><path d="M3 21h18M4 21V10l8-6l8 6v11M9 21v-6h6v6"/></symbol><symbol id="i-baby-carriage" viewBox="0 0 24 24"><circle cx="8" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M2 5h2.5l1.7 4H20a6 6 0 0 1-6 6H8.7M11 9V3a7 7 0 0 1 7 6"/></symbol><symbol id="i-stethoscope" viewBox="0 0 24 24"><path d="M6 4H5a1 1 0 0 0-1 1v3.5a5.5 5.5 0 0 0 11 0V5a1 1 0 0 0-1-1h-1M8 15a6 6 0 1 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></symbol><symbol id="i-world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></symbol><symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4l4 4M6 12h10"/></symbol><symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M5 12H3l9-9l9 9h-2M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol><symbol id="i-thermometer" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 1 0 4 0V5a2 2 0 0 0-4 0zM10 9h4"/></symbol><symbol id="i-adjustments-horizontal" viewBox="0 0 24 24"><circle cx="14" cy="6" r="2"/><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h11M19 18h1"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol><symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2"/></symbol><symbol id="i-female" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="M12 14v7M9 18h6"/></symbol><symbol id="i-male" viewBox="0 0 24 24"><circle cx="10" cy="14" r="5"/><path d="M19 5l-5.5 5.5M19 5h-5M19 5v5"/></symbol><symbol id="i-neuter" viewBox="0 0 24 24"><circle cx="12" cy="10" r="5"/><path d="M12 15v6M9 18h6M4 4l16 16" stroke-linecap="round"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 7V4M12 7V4M15 7V4M9 20v-3M12 20v-3M15 20v-3M4 9h3M4 12h3M4 15h3M17 9h3M17 12h3M17 15h3"/></symbol><symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v1M6 7l-3 7h6l-3-7zM18 7l-3 7h6l-3-7zM3 20h18M12 4a2 2 0 0 0-2 2M12 4a2 2 0 0 1 2 2M6 14c0 1.1-.9 2-2 2s-2-.9-2-2M18 14c0 1.1.9 2 2 2s2-.9 2-2"/></symbol><symbol id="i-pill" viewBox="0 0 24 24"><path d="M4.5 12.5l8-8a4.95 4.95 0 1 1 7 7l-8 8a4.95 4.95 0 1 1-7-7zM12 12l-3.5-3.5"/></symbol></svg>
 <a class="skip" href="#main" data-skip="main">Skip to content</a>
 <header class="top house-head"><div class="hin house-row">
-<a id="backHome" class="btn back backhome house-ib" href="../" data-back-home aria-label="Dashboard" title="Dashboard"><svg aria-hidden="true"><use href="#hi-home"/></svg></a>
+<span id="frameTop" style="display:contents"></span><a id="backHome" class="btn back backhome house-ib" href="../" data-back-home aria-label="Dashboard" title="Dashboard"><svg aria-hidden="true"><use href="#hi-home"/></svg></a>
 <button type="button" class="btn house-ib devbtn" id="deviceBtn" data-device-open aria-label="This device" title="This device" aria-expanded="false" aria-controls="devicePanel"><svg class="dot" aria-hidden="true" viewBox="0 0 10 10"></svg></button><h1>Cobberdog Hub</h1>
 <span class="house-sp" aria-hidden="true"></span>
 <button type="button" class="btn house-ib hidden" id="hubBack" data-hub-back aria-label="Back" title="Back"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
 <span class="live" id="livepill" data-house-read>connecting&hellip;</span>
 <button type="button" class="btn srchbtn house-ib" data-search-open aria-keyshortcuts="/" aria-label="Search" title="Search (press /)"><svg aria-hidden="true"><use href="#hi-search"/></svg></button>
-<button type="button" class="btn house-ib hidden" id="cdRefresh" data-reload="1" aria-label="Refresh" title="Refresh"><svg aria-hidden="true"><use href="#hi-refresh"/></svg></button>
+<button type="button" class="btn house-ib hidden" id="cdRefresh" data-reload="1" aria-label="Refresh" title="Refresh"><svg aria-hidden="true"><use href="#hi-refresh"/></svg></button><span id="frameTools" style="display:contents"></span>
 </div></header><div class="card devpanel" id="devicePanel" role="dialog" aria-label="This device" hidden><div class="devhead"><b>This device</b><button type="button" class="btn" data-device-close>Close</button></div><div data-device-sink></div><span class="lookwrap" data-house-look></span><p class="acting" id="actingAs" data-acting-as hidden><span data-acting-who></span></p><button type="button" class="btn hidden" id="cdSignout" data-signout="1">Sign out</button></div>
 <div class="wrap house-page"><nav id="chips" class="hchips" aria-label="Views in this section" hidden></nav><main id="main"><div class="boot" id="boot" role="status" aria-live="polite" aria-busy="true"><span class="bootmark" aria-hidden="true"><svg class="bootspin" viewBox="0 0 48 48" width="48" height="48"><circle class="botring" cx="24" cy="24" r="21"></circle><path class="boothouse" d="M15 33h18M16 33V22l8-6 8 6v11M21 33v-6h6v6"></path></svg></span><p class="bootline">Getting things ready&hellip;</p><div class="rows" id="bootrows"><span class="bootdots" aria-hidden="true"><i></i><i></i><i></i></span></div></div></main>
 </div>
 <nav id="nav" class="house-tabs" aria-label="Sections"></nav>
+<nav id="frameSide" aria-label="Menu"></nav><div id="framePanel" role="dialog" aria-label="Menu" hidden><button type="button" class="fov" data-frame-shut aria-label="Close"></button><nav class="fsp" aria-label="Menu"></nav></div>
 <script>
 /* Print in the light look (13 Nov 2026): a phone or Mac in dark mode, or Look > Dark, printed pale text and a black
    margin on white paper. Light for the print only, then back. Same in ../cdhub/staff/look.js. */
@@ -9264,7 +9267,7 @@ function chipCounts(){
   sops:SOP.rows?SOP.rows.length:null};
 }
 function chipsDraw(id){
- var el=document.getElementById('chips'), h=LOAD.state==='ok'?HubNav.chips({current:id,has:navHas,counts:chipCounts(),
+ var el=document.getElementById('chips'), h=LOAD.state==='ok'?(document.documentElement.classList.contains('frame-on')?FrameView.chips:HubNav.chips)({current:id,has:navHas,counts:chipCounts(),
   late:{today:needsToday().some(function(x){return x.tone==='late';})}}):'';
  el.innerHTML=h; el.hidden=!h;
 }
@@ -9332,14 +9335,18 @@ function focusView(){
 function cdIn(on){ document.documentElement.classList.toggle('cd-in',on); actingDraw(on); ['cdRefresh','cdSignout'].forEach(function(id){ document.getElementById(id).classList.toggle('hidden',!on); }); }
 /* Marks the open view in More and its section's tab on the bar. */
 /* Redraws only tabs whose drawn markup changed (words, counts, late marks): a tab under the pointer keeps its hover. */
-function navPatch(){ var nav=document.getElementById('nav'), t=document.createElement('div'); t.innerHTML=navHtml();
+function frameState(){ var nd=needsToday(), L=navLayout(), o={rows:T['BLD-breeding_rule.csv']||[],iso:todayISO(),role:'OWNER',has:function(v){ return v==='money'||v==='ideas'?!!L.on[v]&&!!PAGES[v]:navHas(v); },counts:chipCounts(),late:{today:nd.some(function(x){return x.tone==='late';})},first:L.first,needs:nd.length,needsLate:nd.some(function(x){return x.tone==='late';})}; o.on=FrameView.on(o); return o; }
+function frameDraw(o){ document.documentElement.classList.toggle('frame-on',o.on); var a=document.getElementById('frameTop'), b=document.getElementById('frameTools'), c=document.getElementById('frameSide'), d=document.querySelector('#framePanel .fsp');
+ if(!o.on){ a.innerHTML=''; b.innerHTML=''; c.innerHTML=''; d.innerHTML=''; return; }
+ a.innerHTML=FrameView.top(o); b.innerHTML=FrameView.tools(o); c.innerHTML=FrameView.side(o); d.innerHTML=FrameView.side(o); }
+function navPatch(){ var nav=document.getElementById('nav'), t=document.createElement('div'), fo=frameState(); frameDraw(fo); t.innerHTML=fo.on?FrameView.bottom(fo):navHtml();
  var old=nav.children, neu=Array.prototype.slice.call(t.children), put=function(n,o){ n._src=n.outerHTML; if(o) nav.replaceChild(n,o); else nav.appendChild(n); };
  if(old.length!==neu.length){ nav.innerHTML=''; neu.forEach(function(n){ put(n); }); }
  else neu.forEach(function(n,i){ if(old[i]._src!==n.outerHTML) put(n,old[i]); });
  navCurrent(NAV_CUR||SHOWN); }
 var NAV_CUR='';   /* the tab go() last marked: a later nav redraw marks the same one */
 function navCurrent(id){
- NAV_CUR=id; var sec=HubNav.sectionOf(id);
+ NAV_CUR=id; var sec=HubNav.sectionOf(id); if(document.documentElement.classList.contains('frame-on')){ FrameView.mark(id); return; }
  Array.prototype.forEach.call(document.querySelectorAll('#nav [data-go]'),function(b){
   var on=b.dataset.section?(sec&&b.dataset.section===sec.id):b.dataset.go===HubNav.menuView(id);
   if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });

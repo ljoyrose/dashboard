@@ -1,0 +1,126 @@
+(function (root) {
+  'use strict';
+  var HEADINGS = [
+    { id: 'main', label: 'Main', c: 'var(--ink)', icon: 'main', views: ['map', 'today', 'decide'] },
+    { id: 'goals', label: 'Goals', c: 'var(--ljr-0-icon)', icon: 'goals', views: ['ideas'] },
+    { id: 'rules', label: 'Rules', c: 'var(--ljr-2-icon)', icon: 'rules', views: ['compliance'] },
+    { id: 'sops', label: 'SOPs', c: 'var(--ljr-3-icon)', icon: 'sops', views: ['sops'] },
+    { id: 'tasks', label: 'Tasks', c: 'var(--ljr-4-icon)', icon: 'tasks', views: ['work', 'round', 'rota'] },
+    { id: 'records', label: 'Records', c: 'var(--ljr-5-icon)', icon: 'records', views: ['dogs', 'litters', 'areas', 'temps', 'staff', 'money', 'enquiries', 'buyers', 'breed'] },
+    { id: 'evidence', label: 'Evidence', c: 'var(--ljr-6-icon)', icon: 'evidence', views: ['items', 'soc'] },
+    { id: 'reports', label: 'Reports', c: 'var(--ljr-7-icon)', icon: 'reports', views: ['yearly'] },
+    { id: 'settings', label: 'Settings', c: 'var(--ink)', icon: 'settings', views: ['admin', 'imports', 'shape', 'qrprint'] }
+  ];
+  var RENAME = { round: 'Lists' };
+  var EXTRA = { money: { label: 'Money' }, ideas: { label: 'Ideas' } };
+  function view(v) { return root.HubNav.VIEWS[v] || EXTRA[v]; }
+  var SIDE = ['goals', 'rules', 'sops', 'tasks', 'records', 'evidence', 'reports'];
+  var BAR_START = ['tasks', 'records', 'evidence', 'reports'];
+  var BAR_MAX = 4;
+  var P = {
+    main: '<path class="s" d="M4 11l8-7 8 7v9H4z"/><path class="d" d="M10 20v-5h4v5"/>',
+    goals: '<circle class="s" cx="12" cy="12" r="9"/><circle class="d" cx="12" cy="12" r="5"/><circle class="d" cx="12" cy="12" r="1"/>',
+    rules: '<path class="s" d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>',
+    sops: '<path class="s" d="M7 3h7l4 4v14H7z"/><path class="d" d="M10 12h5M10 16h5"/>',
+    tasks: '<rect class="s" x="4" y="4" width="16" height="16" rx="3"/><path class="d" d="M8.5 12.5l2.5 2.5 4.5-5.5"/>',
+    records: '<path class="s" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
+    evidence: '<path class="s" d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle class="d" cx="12" cy="13" r="3.5"/>',
+    reports: '<rect class="s" x="4" y="11" width="4" height="9" rx="1"/><rect class="s" x="10" y="4" width="4" height="16" rx="1"/><rect class="s" x="16" y="14" width="4" height="6" rx="1"/>',
+    settings: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle class="s" cx="16" cy="7" r="2"/><circle class="s" cx="8" cy="17" r="2"/>',
+    gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+    warn: '<path d="M12 4 3 20h18z"/><path d="M12 10v4M12 17h.01"/>',
+    out: '<path d="M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h9"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
+  };
+  function svg(k) { return '<svg class="fi" viewBox="0 0 24 24" aria-hidden="true">' + P[k] + '</svg>'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function heading(id) { for (var i = 0; i < HEADINGS.length; i++) if (HEADINGS[i].id === id) return HEADINGS[i]; return null; }
+  function headingOf(view) { for (var i = 0; i < HEADINGS.length; i++) if (HEADINGS[i].views.indexOf(view) >= 0) return HEADINGS[i]; return null; }
+  function live(h, has) { return h.views.filter(function (v) { return view(v) && has(v); }); }
+  function label(v) { return RENAME[v] || (view(v) || {}).label || v; }
+  function count(n, late) { return n ? '<span class="fct' + (late ? ' late' : '') + '">' + esc(n) + '</span>' : ''; }
+  function sum(h, o) { var t = 0, l = false; h.views.forEach(function (v) { var n = +(o.counts && o.counts[v]) || 0; t += n; if (n && o.late && o.late[v]) l = true; }); return [t, l]; }
+  function on(o) {
+    var rows = (o && o.rows) || [], iso = String((o && o.iso) || '').slice(0, 10), best = null;
+    rows.forEach(function (r) {
+      if (String(r && r.rule_key || '') !== 'nav.frame') return;
+      var f = String(r.effective_from || '').slice(0, 10), t = String(r.to_date || '').slice(0, 10);
+      if (!f || (iso && (f > iso || (t && iso > t)))) return;
+      if (!best || best.f <= f) best = { f: f, v: String(r.value || '') };
+    });
+    return !!best && best.v === '1';
+  }
+  function bar(o) {
+    var rows = (o && o.rows) || [], iso = String((o && o.iso) || '').slice(0, 10), role = (o && o.role) || 'OWNER', got = {};
+    rows.forEach(function (r) {
+      var k = String(r && r.rule_key || ''), pre = 'nav.bar.' + role + '.';
+      if (k.indexOf(pre) !== 0) return;
+      var f = String(r.effective_from || '').slice(0, 10), t = String(r.to_date || '').slice(0, 10), id = k.slice(pre.length);
+      if (!f || SIDE.indexOf(id) < 0 || (iso && (f > iso || (t && iso > t))) || !/^\d+$/.test(String(r.value || ''))) return;
+      if (!got[id] || got[id].f <= f) got[id] = { f: f, v: parseInt(r.value, 10) };
+    });
+    var ids = Object.keys(got).filter(function (id) { return got[id].v >= 1; }).sort(function (a, b) { return got[a].v - got[b].v; });
+    return (ids.length ? ids : BAR_START).slice(0, BAR_MAX);
+  }
+  function go(h, has, first) { var l = live(h, has); return (first && first[h.id] && l.indexOf(first[h.id]) >= 0) ? first[h.id] : l[0] || ''; }
+  function side(o) {
+    var has = o.has || function () { return true; };
+    return SIDE.map(heading).filter(function (h) { return live(h, has).length; }).map(function (h) {
+      var s = sum(h, o);
+      return '<button type="button" class="fnav" data-go="' + esc(go(h, has, o.first)) + '" data-heading="' + h.id + '" style="--fc:' + h.c + '">' + svg(h.icon) + '<span class="fw">' + esc(h.label) + count(s[0], s[1]) + '</span></button>';
+    }).join('');
+  }
+  function bottom(o) {
+    var has = o.has || function () { return true; };
+    var ids = ['main'].concat(bar(o)).map(heading).filter(function (h) { return live(h, has).length; });
+    return '<div class="fbar">' + ids.map(function (h) {
+      var s = sum(h, o);
+      return '<button type="button" class="fbt" data-go="' + esc(go(h, has, o.first)) + '" data-heading="' + h.id + '" style="--fc:' + h.c + '">' + svg(h.icon) + '<span class="fw">' + esc(h.label) + count(s[0], s[1]) + '</span><u aria-hidden="true"></u></button>';
+    }).join('') + '</div>';
+  }
+  function chips(o) {
+    var has = o.has || function () { return true; }, h = o.current ? headingOf(o.current) : null;
+    if (!h) return '';
+    var l = live(h, has);
+    if (l.length < 2) return '';
+    return l.map(function (id) {
+      var v = view(id), n = o.counts && o.counts[id], cur = o.current === id, href = typeof v.href === 'function' ? v.href() : (v.href || '');
+      var inner = '<span class="fw">' + esc(label(id)) + count(n, o.late && o.late[id]) + '</span>';
+      var a = ' class="fsub"' + (cur ? ' aria-current="page"' : '');
+      return href ? '<a' + a + ' href="' + esc(href) + '">' + inner + '</a>' : '<button type="button"' + a + ' data-go="' + esc(id) + '">' + inner + '</button>';
+    }).join('');
+  }
+  function top() {
+    return '<button type="button" class="btn house-ib fburger" data-frame-menu aria-label="Menu" aria-expanded="false" aria-controls="framePanel">' + svg('menu') + '</button>'
+      + '<span class="ftile" aria-hidden="true"><i></i></span>';
+  }
+  function tools(o) {
+    var n = o.needs || 0;
+    return '<button type="button" class="btn house-ib fneeds" data-go="map" aria-label="' + esc('Needs you' + (n ? ', ' + n : '')) + '">' + svg('warn') + count(n, o.needsLate) + '</button>'
+      + '<button type="button" class="btn house-ib fset" data-go="admin" data-heading="settings" aria-label="Settings">' + svg('gear') + '</button>'
+      + '<button type="button" class="btn house-ib fout" data-signout="1" aria-label="Log out">' + svg('out') + '</button>';
+  }
+  function mark(view) {
+    var h = headingOf(view), doc = root.document;
+    Array.prototype.forEach.call(doc.querySelectorAll('[data-heading]'), function (b) {
+      if (h && b.getAttribute('data-heading') === h.id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+  }
+  function panel(open) {
+    var doc = root.document, p = doc.getElementById('framePanel'), b = doc.querySelector('[data-frame-menu]');
+    if (!p) return;
+    p.hidden = !open;
+    if (b) b.setAttribute('aria-expanded', String(!!open));
+    if (open) { var f = p.querySelector('[aria-current]') || p.querySelector('button'); if (f) f.focus(); } else if (b) b.focus();
+  }
+  if (root.document) {
+    root.document.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t.closest && t.closest('[data-frame-menu]')) { var p = root.document.getElementById('framePanel'); panel(p && p.hidden); return; }
+      if (t.closest && t.closest('[data-frame-shut]')) { panel(false); return; }
+      if (t.closest && t.closest('#framePanel [data-go]')) panel(false);
+    });
+    root.document.addEventListener('keydown', function (e) { var p = root.document.getElementById('framePanel'); if (e.key === 'Escape' && p && !p.hidden) panel(false); });
+  }
+  root.FrameView = { HEADINGS: HEADINGS, on: on, bar: bar, side: side, bottom: bottom, chips: chips, top: top, tools: tools, mark: mark, panel: panel, headingOf: headingOf };
+})(typeof window !== 'undefined' ? window : this);
