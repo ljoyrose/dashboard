@@ -4074,5 +4074,9 @@
  {
   "title": "frame on: approved one-word sub-tabs show for Main, Tasks, Records and SOPs, and the animal words come from the settings @regression",
   "ref": 1
+ },
+ {
+  "title": "frame on: an approved Settings name opens its card on the Settings page, open and in view @regression",
+  "ref": 1
  }
 ]

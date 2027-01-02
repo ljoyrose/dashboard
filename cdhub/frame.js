@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
-  function pg(label, v, href) { return { label: label, v: v || '', href: href || '' }; }
+  function pg(label, v, href, card) { return { label: label, v: v || '', href: href || '', card: card || '' }; }
+  function cd(label, card) { return pg(label, 'admin', '', card); }
   function tab(label, pages) { return { label: label, pages: pages }; }
   function each(views) { return views.map(function (v) { return { label: '', view: v, pages: [pg('', v)] }; }); }
   var HEADINGS = [
@@ -14,15 +15,15 @@
       tab('Plans', [pg('Plans')])] },
     { id: 'rules', label: 'Rules', c: 'var(--ljr-2-icon)', icon: 'rules', tabs: [
       tab('Licence', [pg('Licences')]),
-      tab('Limits', [pg('Rules'), pg('Limits'), pg('Over limit steps')]),
-      tab('Issues', [pg('', 'compliance'), pg('Not met')])] },
+      tab('Limits', [pg('Rules'), cd('Limits', 'rules'), pg('Over limit steps')]),
+      tab('Issues', [pg('Not met', 'compliance')])] },
     { id: 'sops', label: 'SOPs', c: 'var(--ljr-3-icon)', icon: 'sops', tabs: [
       tab('Steps', [pg('SOPs', 'sops'), pg('Drafts'), pg('Templates')]),
       tab('Signed', [pg('Read and signed'), pg('Competent')]),
-      tab('Schedule', [pg('Tasks'), pg('Groups'), pg('Forms'), pg('Check points')])] },
+      tab('Schedule', [pg('Tasks'), pg('Groups'), pg('Forms'), cd('Check points', 'checks')])] },
     { id: 'tasks', label: 'Tasks', c: 'var(--ljr-4-icon)', icon: 'tasks', tabs: [
       tab('Due', [pg('', 'work'), pg('Late'), pg('Today'), pg('This week'), pg('Concerns')]),
-      tab('Lists', [pg('', 'round'), pg('All tasks')]),
+      tab('Lists', [pg('', 'round'), pg('Socialisation', 'soc'), pg('All tasks')]),
       tab('Calendar', [pg('Month'), pg('Year'), pg('History')]),
       tab('Gaps', [pg('Missed'), pg('To confirm')]),
       tab('Rota', [pg('Week', 'rota'), pg('My shifts'), pg('Time off'), pg('Requests'), pg('Cover')])] },
@@ -33,10 +34,10 @@
       tab('Money', [pg('Money', 'money'), pg('Tax dates'), pg('VAT'), pg('Enquiries', 'enquiries'), pg('Buyers', 'buyers'), pg('Sales'), pg('Listings'), pg('Labels')]),
       tab('Scores', [pg('Scores', 'breed'), pg('History'), pg('Versions'), pg('Age groups')])] },
     { id: 'evidence', label: 'Evidence', c: 'var(--ljr-6-icon)', icon: 'evidence', tabs: [
-      tab('Photos', [pg('', 'soc'), pg('Photos'), pg('To check')]),
+      tab('Photos', [pg('Photos'), pg('To check')]),
       tab('Files', [pg('Files'), pg('Upload links'), pg('Documents')]),
       tab('Certificates', [pg('Dated items', 'items'), pg('Inspections'), pg('Findings')]),
-      tab('Inspector', [pg('Links'), pg('Access'), pg('Rehearsal'), pg('On a date')]),
+      tab('Inspector', [cd('Links', 'inspect'), cd('Access', 'visits'), pg('Rehearsal'), pg('On a date')]),
       tab('Proof', [pg('Proof page'), pg('Strength')])] },
     { id: 'reports', label: 'Reports', c: 'var(--ljr-7-icon)', icon: 'reports', tabs: [
       tab('Tasks', [pg('Due list'), pg('Year grid'), pg('Yearly', 'yearly')]),
@@ -44,13 +45,13 @@
       tab('Exports', [pg('Room year'), pg('Registers'), pg('Medicines')]),
       tab('Saved', [pg('Saved'), pg('New report')])] },
     { id: 'settings', label: 'Settings', c: 'var(--ink)', icon: 'settings', tabs: [
-      tab('People', [pg('', 'admin'), pg('Staff'), pg('Visitors'), pg('Who sees what'), pg('Access')]),
-      tab('Devices', [pg('Codes'), pg('Vault'), pg('Set up device'), pg('This device'), pg('Lost device')]),
-      tab('Setup', [pg('Display'), pg('Features'), pg('Menu'), pg('Packs'), pg('First set-up')]),
-      tab('Data', [pg('Import and export', 'imports'), pg('Records kept'), pg('Health'), pg('Tables', 'shape'), pg('Sensor files')]),
-      tab('Cards', [pg('Print cards', 'qrprint'), pg('Sizes'), pg('Other cards'), pg('Code kinds'), pg('Reprint')])] }
+      tab('People', [pg('', 'admin'), pg('Staff'), cd('Visitors', 'visitor'), cd('Who sees what', 'map'), pg('Access')]),
+      tab('Devices', [cd('Codes', 'codes'), pg('Vault'), cd('Set up device', 'phone'), cd('This device', 'saving'), cd('Lost device', 'lost')]),
+      tab('Setup', [cd('Display', 'display'), cd('Features', 'features'), cd('Menu', 'menu'), pg('Packs'), pg('First set-up')]),
+      tab('Data', [pg('Import and export', 'imports'), cd('Records kept', 'records'), cd('Health', 'health'), pg('Tables', 'shape'), pg('Sensor files')]),
+      tab('Cards', [pg('Print cards', 'qrprint'), pg('Sizes'), cd('Other cards', 'print'), pg('Code kinds'), pg('Reprint')])] }
   ];
-  HEADINGS.forEach(function (h) { h.views = []; h.tabs.forEach(function (t) { t.pages.forEach(function (p) { if (p.v && h.views.indexOf(p.v) < 0) h.views.push(p.v); }); }); });
+  HEADINGS.forEach(function (h) { h.views = []; h.tabs.forEach(function (t) { t.pages.forEach(function (p) { if (p.v && !p.card && h.views.indexOf(p.v) < 0) h.views.push(p.v); }); }); });
   var EXTRA = { money: { label: 'Money' }, ideas: { label: 'Ideas' }, shape: { label: 'Table map' }, buyers: { label: 'Buyers' } };
   function view(v) { return root.HubNav.VIEWS[v] || EXTRA[v]; }
   var SIDE = ['goals', 'rules', 'sops', 'tasks', 'records', 'evidence', 'reports'];
@@ -74,13 +75,15 @@
   function svg(k) { return '<svg class="fi" viewBox="0 0 24 24" aria-hidden="true">' + P[k] + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function heading(id) { for (var i = 0; i < HEADINGS.length; i++) if (HEADINGS[i].id === id) return HEADINGS[i]; return null; }
-  function headingOf(view) { for (var i = 0; i < HEADINGS.length; i++) if (HEADINGS[i].views.indexOf(view) >= 0) return HEADINGS[i]; return null; }
+  function headingOf(view) { var c = view === 'admin' ? ((root.FrameView && root.FrameView._card) || '') : '', i; if (c) for (i = 0; i < HEADINGS.length; i++) if (HEADINGS[i].tabs.some(function (t) { return t.pages.some(function (p) { return p.card === c; }); })) return HEADINGS[i]; for (i = 0; i < HEADINGS.length; i++) if (HEADINGS[i].views.indexOf(view) >= 0) return HEADINGS[i]; return null; }
   function live(h, has) { return h.views.filter(function (v) { return view(v) && has(v); }); }
   function label(v) { return (view(v) || {}).label || v; }
   function word(t, o) { var w = (o && o.words) || {}; return t === '@animals' ? (w.animals || 'Animals') : t === '@litters' ? (w.litters || 'Litters') : t; }
   function pageOn(p, has) { return p.href ? true : !!(p.v && view(p.v) && has(p.v)); }
   function tabOn(t, has) { return t.pages.some(function (p) { return pageOn(p, has); }); }
-  function tabOf(h, cur) { for (var i = 0; i < h.tabs.length; i++) if (h.tabs[i].pages.some(function (p) { return p.v === cur; })) return h.tabs[i]; return null; }
+  function openCard() { return (root.AdminView && root.AdminView._state && root.AdminView._state.open) || (root.FrameView && root.FrameView._card) || ''; }
+  function isCur(p, cur) { return p.v === cur && (!p.card || p.card === openCard()); }
+  function tabOf(h, cur) { var c = openCard(), i; if (cur === 'admin' && c) for (i = 0; i < h.tabs.length; i++) if (h.tabs[i].pages.some(function (p) { return p.card === c; })) return h.tabs[i]; for (i = 0; i < h.tabs.length; i++) if (h.tabs[i].pages.some(function (p) { return p.v === cur && !p.card; })) return h.tabs[i]; for (i = 0; i < h.tabs.length; i++) if (h.tabs[i].pages.some(function (p) { return p.v === cur; })) return h.tabs[i]; return null; }
   function href(p) { if (p.href) return p.href; var v = view(p.v) || {}; return typeof v.href === 'function' ? v.href() : (v.href || ''); }
   function count(n, late) { return n ? '<span class="fct' + (late ? ' late' : '') + '">' + esc(n) + '</span>' : ''; }
   function sum(h, o) { var t = 0, l = false; h.views.forEach(function (v) { var n = +(o.counts && o.counts[v]) || 0; t += n; if (n && o.late && o.late[v]) l = true; }); return [t, l]; }
@@ -124,7 +127,7 @@
   }
   function link(cls, lab, p, cur, cnt) {
     var a = ' class="' + cls + '"' + (cur ? ' aria-current="page"' : ''), inner = '<span class="fw">' + esc(lab) + cnt + '</span>', u = href(p);
-    return u ? '<a' + a + ' href="' + esc(u) + '">' + inner + '</a>' : '<button type="button"' + a + ' data-go="' + esc(p.v) + '">' + inner + '</button>';
+    return u ? '<a' + a + ' href="' + esc(u) + '">' + inner + '</a>' : '<button type="button"' + a + ' data-go="' + esc(p.v) + '"' + (p.card ? (p.card === 'map' || p.card === 'menu' ? '' : ' data-adm-pre="' + esc(p.card) + '"') + ' data-frame-card="' + esc(p.card) + '"' : '') + '>' + inner + '</button>';
   }
   function chips(o) {
     var has = o.has || function () { return true; }, h = o.current ? headingOf(o.current) : null;
@@ -138,7 +141,7 @@
     var pages = cur ? cur.pages.filter(function (p) { return p.label && pageOn(p, has); }) : [];
     var all = cur ? cur.pages.filter(function (p) { return pageOn(p, has); }).length : 0;
     var prow = all < 2 || !pages.length ? '' : '<div class="fpages">' + pages.map(function (p) {
-      return link('fpage', word(p.label, o), p, p.v === o.current, count(o.counts && o.counts[p.v], o.late && o.late[p.v]));
+      return link('fpage', word(p.label, o), p, isCur(p, o.current), count(o.counts && o.counts[p.v], o.late && o.late[p.v]));
     }).join('') + '</div>';
     return row + prow;
   }
@@ -179,6 +182,9 @@
       if (t.closest && t.closest('[data-frame-menu]')) { var p = root.document.getElementById('framePanel'); panel(p && p.hidden); return; }
       if (t.closest && t.closest('[data-frame-shut]')) { panel(false); return; }
       if (t.closest && t.closest('#framePanel [data-go]')) panel(false);
+      var fc = t.closest && t.closest('[data-frame-card]');
+      if (!fc && t.closest && t.closest('[data-go]') && root.FrameView) root.FrameView._card = '';
+      if (fc) { var k = fc.getAttribute('data-frame-card'); root.FrameView._card = k; if (k !== 'map' && k !== 'menu' && root.AdminView && root.AdminView._state) { root.AdminView._state.open = k; root.AdminView._state.qr = false; } var n = 0, tick = function () { var el = root.document.getElementById(k === 'map' ? 'admMap' : k === 'menu' ? 'navMenu' : 'adm-' + k); if (el) { if (el.tagName === 'DETAILS' || el.querySelector('details')) { var d = el.tagName === 'DETAILS' ? el : el.querySelector('details'); d.open = true; } el.scrollIntoView({ block: 'start' }); } else if (n++ < 40) setTimeout(tick, 50); }; setTimeout(tick, 0); }
     });
     root.document.addEventListener('keydown', function (e) { var p = root.document.getElementById('framePanel'); if (e.key === 'Escape' && p && !p.hidden) panel(false); });
   }

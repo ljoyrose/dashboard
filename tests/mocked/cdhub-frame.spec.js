@@ -106,6 +106,20 @@ test('frame on: every view of the old menu is still reachable from a heading @re
 
 base.describe('frame on, owner', () => {
   const test = asOwnerFrame;
+test('frame on: an approved Settings name opens its card on the Settings page, open and in view @regression', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await page.locator('header [aria-label="Settings"]').click();
+    await expect(page.locator('#main')).toHaveAttribute('data-view', 'admin');
+    await page.locator('#chips .fsub', { hasText: 'Devices' }).click();
+    await page.locator('#chips .fpage', { hasText: 'This device' }).click();
+    const card = page.locator('#adm-saving');
+    await expect(card).toBeVisible();
+    await expect(card).toBeInViewport();
+    await expect(page.locator('#chips .fpage[aria-current]')).toHaveText('This device');
+    await expect(page.locator('#chips .fsub[aria-current]')).toHaveText('Devices');
+  });
+
 test('frame on: the dot panel is gone, Look opens from the top bar, and the saving card opens in Settings > This device @regression', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await open(page);
