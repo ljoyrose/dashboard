@@ -109,7 +109,7 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await noSideways(page);
       await shot(page, 'list', w);
       const lands = [['cal', /#\/breed\/calendar$/, 'Calendar'], ['more', /#\/breed\/more$/, 'More'], ['evidence', /#\/breed\/evidence\.sub-test-dog-1$/, 'Evidence'],
-        ['score', /#\/breed\/score\.sub-test-dog-1$/, 'Breed 7 verdict'], ['dogs', /#\/breed\/dogs$/, 'All dogs']];
+        ['score', /#\/breed\/score\.sub-test-dog-1$/, 'earned'], ['dogs', /#\/breed\/dogs$/, 'All dogs']];
       for (const [k, url, text] of lands) {
         await tab(page, k).click();
         await expect(page).toHaveURL(url);
@@ -147,20 +147,20 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await openBB(page);
       await expect(page.locator('#bbList .bb-dog .bb-name')).toHaveText(['Test Dog One', 'Test Pup One', 'Test Dog Two']);
       await tab(page, 'score').click();
-      await expect(page.locator('#bbRoot .bb-head h3')).toHaveText('Test Dog One');
+      await expect(page.locator('#bbRoot [data-subject-head] h3')).toHaveText('Test Dog One');
       await expect(root(page)).toContainText('1 of 3');
       await page.getByRole('button', { name: 'Next: Test Pup One' }).click();
-      await expect(page.locator('#bbRoot .bb-head h3')).toHaveText('Test Pup One');
+      await expect(page.locator('#bbRoot [data-subject-head] h3')).toHaveText('Test Pup One');
       await expect(page).toHaveURL(/#\/breed\/score\.sub-test-pup-1$/);
       await page.getByRole('button', { name: 'Previous: Test Dog One' }).click();
-      await expect(page.locator('#bbRoot .bb-head h3')).toHaveText('Test Dog One');
+      await expect(page.locator('#bbRoot [data-subject-head] h3')).toHaveText('Test Dog One');
       await page.locator('#bbRoot [data-bb-back]').click();
       await expect(page).toHaveURL(/#\/breed\/dogs$/);
       await page.locator('#bbRoot [data-bb-open="sub-test-dog-2"]').click();
-      await expect(page.locator('#bbRoot .bb-head h3')).toHaveText('Test Dog Two');
+      await expect(page.locator('#bbRoot [data-subject-head] h3')).toHaveText('Test Dog Two');
       await tab(page, 'cal').click();
       await tab(page, 'score').click();
-      await expect(page.locator('#bbRoot .bb-head h3')).toHaveText('Test Dog Two');
+      await expect(page.locator('#bbRoot [data-subject-head] h3')).toHaveText('Test Dog Two');
     });
 
     test('every verdict filter, the sex filter, the search and all seven sorts', async ({ page }) => {
@@ -212,7 +212,7 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       expect(await row.evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/rgba\(0, 0, 0, 0\)|transparent|rgb\(/);
       await row.click();
       await expect(page).toHaveURL(/#\/breed\/score\.sub-test-dog-1$/);
-      await expect(page.locator('#bbRoot .bb-head h3')).toHaveText('Test Dog One');
+      await expect(page.locator('#bbRoot [data-subject-head] h3')).toHaveText('Test Dog One');
       await expect(tab(page, 'score')).toHaveAttribute('aria-current', 'page');
     });
 
@@ -220,7 +220,7 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await openBB(page, '#/breed/score.sub-test-dog-1');
       const box = page.locator('#bbRoot .bb-vbox');
       await expect(box).toContainText('Pass');
-      await expect(box).toContainText('of 82 points');
+      await expect(box).toContainText('of 82');
       await expect(box.locator('.bb-pct')).toHaveText('Target 70%. This dog ' + Math.round(100 * 77 / 82) + '%.');
       await expect(box).toContainText('77 earned');
       await expect(box).toContainText('0 to prove');
@@ -258,7 +258,7 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await expect(page.locator('[data-bb-edit-screen]')).toBeVisible();
       await expect(page.locator('#bbRoot nav.bb-tabs .bb-tab')).toHaveCount(5);
       await page.locator('[data-bb-edit-screen]').getByRole('button', { name: 'Back' }).click();
-      await expect(page.locator('#bbRoot .bb-head h3')).toHaveText('Test Dog One');
+      await expect(page.locator('#bbRoot [data-subject-head] h3')).toHaveText('Test Dog One');
       await noSideways(page);
     });
 
@@ -389,8 +389,8 @@ for (const [w, h] of [[360, 800], [1280, 900]]) {
       await tabClick(page, '#nav button[data-go="dogs"]');
       const card = page.locator('article.dc[data-dog="sub-test-dog-1"]');
       await card.locator('section.bb-sec .bb-sechd').click();
-      await expect(page.locator('#bbRoot .bb-head h3')).toHaveText('Test Dog One');
-      await expect(page.locator('#bbRoot .bb-vbox')).toContainText('Breed 7 verdict');
+      await expect(page.locator('#bbRoot [data-subject-head] h3')).toHaveText('Test Dog One');
+      await expect(page.locator('#bbRoot .bb-vbox')).toContainText('earned');
       await expect(page.locator('#bbRoot nav.bb-tabs .bb-tab')).toHaveCount(5);
       await expect(tab(page, 'score')).toHaveAttribute('aria-current', 'page');
       await page.getByRole('button', { name: /Back to Test Dog One/ }).click();
@@ -457,7 +457,7 @@ photoTest('Breed Better dog page header shows the main photo large, the name as 
   expect(await name.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight])).toEqual(['18px', '600']);
   await expect(head.locator('.bb-dsub')).toContainText(/(Male|Female)/);
   await expect(head.locator('.bb-dscore .bb-v')).toHaveCount(1);
-  await expect(head.locator('.bb-dscore')).toContainText(/\d+ of \d+/);
+  await expect(head.locator('.bb-hscore')).toContainText(/\d+\s*of\s*\d+/);
   const steps = page.locator('#bbRoot .bb-nav .bb-pn button');
   await expect(steps.first()).toHaveAttribute('aria-label', /^Previous/);
   await expect(steps.last()).toHaveAttribute('aria-label', /^Next/);
