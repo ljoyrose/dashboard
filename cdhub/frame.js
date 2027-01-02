@@ -12,7 +12,10 @@
       tab('Ideas', [pg('Ideas', 'ideas'), pg('In progress'), pg('Library')]),
       tab('Actions', [pg('Next steps')]),
       tab('Plans', [pg('Plans')])] },
-    { id: 'rules', label: 'Rules', c: 'var(--ljr-2-icon)', icon: 'rules', tabs: each(['compliance']) },
+    { id: 'rules', label: 'Rules', c: 'var(--ljr-2-icon)', icon: 'rules', tabs: [
+      tab('Licence', [pg('Licences')]),
+      tab('Limits', [pg('Rules'), pg('Limits'), pg('Over limit steps')]),
+      tab('Issues', [pg('', 'compliance'), pg('Not met')])] },
     { id: 'sops', label: 'SOPs', c: 'var(--ljr-3-icon)', icon: 'sops', tabs: [
       tab('Steps', [pg('SOPs', 'sops'), pg('Drafts'), pg('Templates')]),
       tab('Signed', [pg('Read and signed'), pg('Competent')]),
@@ -29,9 +32,23 @@
       tab('People', [pg('Staff', 'staff'), pg('Visitors'), pg('Sign-in')]),
       tab('Money', [pg('Money', 'money'), pg('Tax dates'), pg('VAT'), pg('Enquiries', 'enquiries'), pg('Buyers', 'buyers'), pg('Sales'), pg('Listings'), pg('Labels')]),
       tab('Scores', [pg('Scores', 'breed'), pg('History'), pg('Versions'), pg('Age groups')])] },
-    { id: 'evidence', label: 'Evidence', c: 'var(--ljr-6-icon)', icon: 'evidence', tabs: each(['items', 'soc']) },
-    { id: 'reports', label: 'Reports', c: 'var(--ljr-7-icon)', icon: 'reports', tabs: each(['yearly']) },
-    { id: 'settings', label: 'Settings', c: 'var(--ink)', icon: 'settings', tabs: each(['admin', 'imports', 'shape', 'qrprint']) }
+    { id: 'evidence', label: 'Evidence', c: 'var(--ljr-6-icon)', icon: 'evidence', tabs: [
+      tab('Photos', [pg('', 'soc'), pg('Photos'), pg('To check')]),
+      tab('Files', [pg('Files'), pg('Upload links'), pg('Documents')]),
+      tab('Certificates', [pg('Dated items', 'items'), pg('Inspections'), pg('Findings')]),
+      tab('Inspector', [pg('Links'), pg('Access'), pg('Rehearsal'), pg('On a date')]),
+      tab('Proof', [pg('Proof page'), pg('Strength')])] },
+    { id: 'reports', label: 'Reports', c: 'var(--ljr-7-icon)', icon: 'reports', tabs: [
+      tab('Tasks', [pg('Due list'), pg('Year grid'), pg('Yearly', 'yearly')]),
+      tab('Sheets', [pg('By area')]),
+      tab('Exports', [pg('Room year'), pg('Registers'), pg('Medicines')]),
+      tab('Saved', [pg('Saved'), pg('New report')])] },
+    { id: 'settings', label: 'Settings', c: 'var(--ink)', icon: 'settings', tabs: [
+      tab('People', [pg('', 'admin'), pg('Staff'), pg('Visitors'), pg('Who sees what'), pg('Access')]),
+      tab('Devices', [pg('Codes'), pg('Vault'), pg('Set up device'), pg('This device'), pg('Lost device')]),
+      tab('Setup', [pg('Display'), pg('Features'), pg('Menu'), pg('Packs'), pg('First set-up')]),
+      tab('Data', [pg('Import and export', 'imports'), pg('Records kept'), pg('Health'), pg('Tables', 'shape'), pg('Sensor files')]),
+      tab('Cards', [pg('Print cards', 'qrprint'), pg('Sizes'), pg('Other cards'), pg('Code kinds'), pg('Reprint')])] }
   ];
   HEADINGS.forEach(function (h) { h.views = []; h.tabs.forEach(function (t) { t.pages.forEach(function (p) { if (p.v && h.views.indexOf(p.v) < 0) h.views.push(p.v); }); }); });
   var EXTRA = { money: { label: 'Money' }, ideas: { label: 'Ideas' }, shape: { label: 'Table map' }, buyers: { label: 'Buyers' } };
