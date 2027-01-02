@@ -23,7 +23,7 @@ async function world(page, guard) {
   put(w, 'BLD-subject_status.csv', csv('id,tenant_id,subject_id,state', ['st1,t,sub-g1,Active', 'st2,t,sub-g2,Active']));
   put(w, 'BLD-area.csv', csv('id,code,grouping,group_sort,use', ['area-1,A1,rooms,1,room', 'area-2,A2,rooms,2,room']));
   put(w, 'BLD-occupancy.csv', csv('subject_id,area_id,moved_in,moved_out,classification,off_site_kind', [
-    'sub-g1,area-1,2020-01-01,,,', `sub-g2,area-2,2020-01-01,${add(today, -2)},,`, `sub-g2,area-1,${add(today, -2)},,,`]));
+    'sub-g1,area-1,2020-01-01,,,', `sub-g2,area-2,2020-01-01,,,`, `sub-g2,area-1,${add(today, -2)},,,`]));
   put(w, 'BLD-check_type.csv', csv(TYPE_H, [
     'ct-db,t,bowls_daily,Pretend bowls,none,2020-01-01,true,1,one_line,,Cleaning',
     'ct-wk,t,toys_weekly,Pretend toys,none,2020-01-01,true,7,one_line,,Cleaning',
