@@ -97,7 +97,7 @@ async function looks(page) {
     const a = getComputedStyle(document.getElementById('tSel')), h = getComputedStyle(document.getElementById('tHov')), af = getComputedStyle(document.getElementById('tSel'), '::after');
     const seen = (st, w, c) => st !== 'none' && parseFloat(w) > 0 && !/rgba\(0, 0, 0, 0\)|transparent/.test(c);
     return {
-      cls: document.documentElement.className, card: col('var(--card)'), grey: col('var(--hov-grey)'), press: col('var(--house-press)'),
+      cls: document.documentElement.className, card: col('var(--card)'), grey: col('var(--hov-grey)'), press: col('var(--house-press)'), selBd: col('var(--sel-bd)'), hovL: col('var(--hov-line)'),
       bad: [col('var(--ink)'), col('var(--ljr-7)'), col('var(--ljr-7-text)'), '#76459E', '#A570D1'].map((x) => x[0] === '#' ? col(x) : x),
       selBg: a.backgroundColor, selLine: seen(a.outlineStyle, a.outlineWidth, a.outlineColor) ? a.outlineColor : '',
       side: seen(af.borderLeftStyle, af.borderLeftWidth, af.borderLeftColor) ? af.borderLeftColor : '',
@@ -113,9 +113,9 @@ for (const [what, sel] of [['nothing saved', undefined], ['Calm', 'calm'], ['the
     const d = await looks(page);
     expect(d.cls).not.toMatch(/\bsel-(side|line)\b/);
     expect(d.hovBg).toBe(d.grey);
-    expect(d.hovLine).toBe(d.press);
+    expect(d.hovLine).toBe(d.hovL);
     expect(d.selBg).toBe(d.grey);
-    expect(d.selLine).toBe(d.press);
+    expect(d.selLine).toBe(d.selBd);
     expect(d.side).toBe('');
     for (const c of d.bad) { expect(d.selLine).not.toBe(c); expect(d.hovLine).not.toBe(c); }
   });

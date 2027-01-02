@@ -6,7 +6,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-const FILLS = { 2: '#E6443D', 3: '#E78615', 4: '#F3D84E', 5: '#51AD57', 6: '#129FE7', 7: '#A570D1' };
+const FILLS = { 2: '#C4524E', 3: '#E29A5B', 4: '#EBD983', 5: '#5E9E74', 6: '#3C82A8', 7: '#9A80C2' };
 const OLD_SOFT = ['#BE6A5D', '#C07D59', '#B3A74D', '#89AF6A', '#4098BE', '#8D6B9C', '#756E65'];
 
 test('tokens.css holds palette A and every slot has a readable text colour', () => {
@@ -48,8 +48,8 @@ test('the colour carries meaning on the dashboard menu: Bin is slot 8, Money slo
   const slot = (sel) => page.locator(sel).first().evaluate((e) => { const d = document.createElement('i'); d.style.color = getComputedStyle(e).getPropertyValue('--slot').trim(); document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; });
   await tabClick(page, '#mainNav a[data-nav="money"]'); // the Money card moved off Main into More (the owner, 2 Nov)
   await expect(page.locator('#view section.card.slotfin')).toHaveCount(1);
-  expect(await slot('#view section.card.slotfin')).toBe('rgb(231, 134, 21)');
+  expect(await slot('#view section.card.slotfin')).toBe('rgb(226, 154, 91)');
   await tabClick(page, '#mainNav a[data-nav="drives"]');
   await page.locator('#view nav.subnav a', { hasText: /^Work My Drive$/ }).click();
-  expect(await slot('#view section.card.slot4')).toBe('rgb(243, 216, 78)');
+  expect(await slot('#view section.card.slot4')).toBe('rgb(235, 217, 131)');
 });

@@ -1,4 +1,0 @@
-:root.pal-bright { --ljr-2: #EE4035; --ljr-3: #F37736; --ljr-4: #E7DC44; --ljr-5: #7BC043; --ljr-6: #0392CF; --ljr-7: #854FB8;
-  --ljr-2-icon: #CA362D; --ljr-3-icon: #AE5526; --ljr-4-icon: #757022; --ljr-5-icon: #4E7A2A; --ljr-6-icon: #0274A5; --ljr-7-icon: #854FB8; }
-@media (prefers-color-scheme: dark) { :root.pal-bright:not([data-theme="light"]) { --ljr-2: #F0625A; --ljr-3: #F37736; --ljr-4: #E7DC44; --ljr-5: #7BC043; --ljr-6: #3CB0E6; --ljr-7: #B58BE0; --ljr-2-icon: var(--ljr-2); --ljr-3-icon: var(--ljr-3); --ljr-4-icon: var(--ljr-4); --ljr-5-icon: var(--ljr-5); --ljr-6-icon: var(--ljr-6); --ljr-7-icon: var(--ljr-7); } }
-:root.pal-bright[data-theme="dark"] { --ljr-2: #F0625A; --ljr-3: #F37736; --ljr-4: #E7DC44; --ljr-5: #7BC043; --ljr-6: #3CB0E6; --ljr-7: #B58BE0; --ljr-2-icon: var(--ljr-2); --ljr-3-icon: var(--ljr-3); --ljr-4-icon: var(--ljr-4); --ljr-5-icon: var(--ljr-5); --ljr-6-icon: var(--ljr-6); --ljr-7-icon: var(--ljr-7); }

@@ -296,14 +296,14 @@ test.describe('Home: house look', () => {
     expect(head).toBe('rgb(58, 54, 50)'); // #3A3632 warm charcoal, never black
     expect(foot).toBe('rgb(70, 65, 59)'); // #46413B one step lighter
     const tab = await page.locator('#mainNav a[data-nav="map"]').evaluate((e) => getComputedStyle(e).backgroundColor);
-    expect(tab).toBe('rgb(255, 254, 251)');
+    expect(tab).toBe('rgb(255, 255, 255)');
     const n = page.locator('#n-map');
     if ((await n.textContent()).trim()) {
       const c = await n.evaluate((e) => { const s = getComputedStyle(e); return { b: s.borderTopWidth, bc: s.borderTopColor, bg: s.backgroundColor, h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width }; });
       expect(c.b).toBe('1px');
       // Rose = late only (the owner's sweep, 3 Nov 2026): a rose count is read out as "N late", so it is rose only when it says late.
       const late = await n.evaluate((e) => e.classList.contains('need'));
-      expect(c.bc).toBe(late ? 'rgb(230, 68, 61)' : 'rgb(138, 127, 112)'); // rose ring (late) or the grey read-only ring
+      expect(c.bc).toBe(late ? 'rgb(180, 35, 24)' : 'rgb(107, 98, 87)');
       await expect(page.locator('#mainNav a[data-nav="map"]')).toHaveAttribute('aria-label', late ? /late$/ : /waiting$/);
       expect(c.bg).toBe('rgba(0, 0, 0, 0)'); // ring only, no fill (the owner's tab picks, 2 Nov)
       expect([c.h, c.w], 'tab count 24 x 24 (a 14px number, pick A)').toEqual([24, 24]);
@@ -321,7 +321,7 @@ test.describe('Home: house look', () => {
     const st = await next.evaluate((e) => { const c = getComputedStyle(e); return { w: c.borderTopWidth, c: c.borderTopColor, ink: getComputedStyle(document.body).color, bg: c.backgroundColor }; });
     expect(st.w).toBe('1px');
     expect(st.c).toBe(st.ink);
-    expect(st.bg).toBe('rgb(255, 254, 251)');
+    expect(st.bg).toBe('rgb(255, 255, 255)');
     const split = page.locator('#needsSplit .cnt');
     const sum = (await split.allTextContents()).reduce((a, t) => a + Number(t.match(/^\d+/)[0]), 0);
     expect(sum, 'urgent + due soon + to do = Needs you').toBe(total);

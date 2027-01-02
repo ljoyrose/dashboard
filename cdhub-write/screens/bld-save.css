@@ -7,7 +7,7 @@
 .bs{
   --bs-card:var(--card,var(--surface,#fff));
   --bs-ink:var(--ink,var(--ljr-ink,#2C2C2A));
-  --bs-mut:var(--mut,var(--muted,var(--ljr-muted,#6B6257)));
+  --bs-mut:var(--mut,var(--muted,var(--ljr-muted,#615A53)));
   --bs-line:var(--line,var(--ljr-0,#C7C0B4));
   --bs-chip:var(--chip,var(--sunk,var(--ljr-0-tint,#F0ECE5)));
   --bs-good:var(--good,var(--p5,var(--ljr-5-text,#1C6A27)));
@@ -53,16 +53,16 @@
  * the system fonts below are used and nothing breaks.
  * ---------------------------------------------------------------------------------------------- */
 .bs.bs-board{
-  --bs-card:#ffffff; --bs-ink:var(--ljr-ink,#2C2C2A); --bs-mut:var(--ljr-muted,#6B6257); --bs-line:var(--ljr-0,#C7C0B4); --bs-chip:var(--ljr-0-tint,#F0ECE5);
+  --bs-card:#ffffff; --bs-ink:var(--ljr-ink,#2C2C2A); --bs-mut:var(--ljr-muted,#615A53); --bs-line:var(--ljr-0,#C7C0B4); --bs-chip:var(--ljr-0-tint,#F0ECE5);
   --bs-good:var(--ljr-5-text,#1C6A27); --bs-warn:var(--ljr-3-text,#894C01); --bs-bad:var(--ljr-2-text,#AF2420); --bs-accent:var(--ljr-ink,#2C2C2A);
   --bs-display:var(--house-font,inherit);
   --bs-body:var(--house-font,inherit);
-  background:var(--ljr-cream,#F8F6F1);border-radius:var(--radius,12px);padding:18px 14px 28px;font-family:var(--bs-body);color:var(--bs-ink)
+  background:var(--ljr-cream,#FAF7F2);border-radius:var(--radius,12px);padding:18px 14px 28px;font-family:var(--bs-body);color:var(--bs-ink)
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bs.bs-board{
-  --bs-card:var(--ljr-paper,#FFFFFF); --bs-ink:var(--ljr-ink,#2C2C2A); --bs-mut:var(--ljr-muted,#6B6257); --bs-line:var(--ljr-0,#C7C0B4); --bs-chip:var(--ljr-0-tint,#F0ECE5);
-  --bs-good:var(--ljr-5-text,#1C6A27); --bs-warn:var(--ljr-3-text,#894C01); --bs-bad:var(--ljr-2-text,#AF2420); --bs-accent:var(--ljr-ink,#2C2C2A); background:var(--ljr-cream,#F8F6F1)}
-  :root:not([data-theme="light"]) .bs.bs-board .bs-sticky{background:linear-gradient(to top,var(--ljr-cream,#F8F6F1) 78%,transparent)}}
+  --bs-card:var(--ljr-paper,#FFFEFB); --bs-ink:var(--ljr-ink,#2C2C2A); --bs-mut:var(--ljr-muted,#615A53); --bs-line:var(--ljr-0,#C7C0B4); --bs-chip:var(--ljr-0-tint,#F0ECE5);
+  --bs-good:var(--ljr-5-text,#1C6A27); --bs-warn:var(--ljr-3-text,#894C01); --bs-bad:var(--ljr-2-text,#AF2420); --bs-accent:var(--ljr-ink,#2C2C2A); background:var(--ljr-cream,#FAF7F2)}
+  :root:not([data-theme="light"]) .bs.bs-board .bs-sticky{background:linear-gradient(to top,var(--ljr-cream,#FAF7F2) 78%,transparent)}}
 .bs-board .bs-h{font-family:var(--bs-display);font-weight:600;font-size:28px;line-height:1.05;text-wrap:balance}
 .bs-board .bs-card{border-radius:22px;padding:16px}
 .bs-board .bs-dog-name{font-family:var(--bs-display);font-weight:600;font-size:21px;margin:0 0 2px;line-height:1.2}
@@ -88,7 +88,7 @@
 .bs-board .bs-yn.bs-one{grid-template-columns:1fr}
 .bs-board .bs-card.bs-away{opacity:.8;border-style:dashed}
 .bs-board .bs-away-h{font-family:var(--bs-display);font-weight:600;margin:18px 0 8px}
-.bs-board .bs-sticky{position:sticky;bottom:var(--bottom-cover,0px);margin:14px -14px -28px;padding:12px 14px 16px;background:linear-gradient(to top,var(--ljr-cream,#F8F6F1) 78%,transparent)}
+.bs-board .bs-sticky{position:sticky;bottom:var(--bottom-cover,0px);margin:14px -14px -28px;padding:12px 14px 16px;background:linear-gradient(to top,var(--ljr-cream,#FAF7F2) 78%,transparent)}
 .bs-board .bs-rest{background:var(--bs-card);color:var(--bs-ink);border-color:var(--bs-line);font-family:var(--bs-display);font-weight:600;font-size:19px;min-height:60px;border-radius:var(--radius,12px)}
 .bs-wrong{margin-top:8px;font-size:12.5px;color:var(--bs-mut)}
 @media (prefers-reduced-motion:reduce){.bs-board .bs-prog i{transition:none}}

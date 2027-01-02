@@ -302,7 +302,7 @@ test.describe('Factory look: hover = the pale grey fill and a thin grey line; no
     const ink = await page.evaluate(() => getComputedStyle(document.body).color);
     await page.mouse.move(0, 0);
     const on = page.locator('#view [data-fx="app"].on');
-    const sel = await on.evaluate((e) => { const c = getComputedStyle(e), p = document.createElement('span'); p.style.color = 'var(--house-press)'; p.style.background = 'var(--hov)'; e.parentElement.appendChild(p);
+    const sel = await on.evaluate((e) => { const c = getComputedStyle(e), p = document.createElement('span'); p.style.color = 'var(--sel-bd)'; p.style.background = 'var(--hov)'; e.parentElement.appendChild(p);
       const ps = getComputedStyle(p), press = ps.color, hov = ps.backgroundColor; p.remove(); return [c.outlineWidth, c.outlineStyle, c.outlineOffset, c.outlineColor === press, c.backgroundColor === hov]; });
     expect(sel).toEqual(['1px', 'solid', '-1px', true, true]);
     await page.locator('#filtersBtn').focus();

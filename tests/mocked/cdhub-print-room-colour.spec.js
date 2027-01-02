@@ -3,7 +3,7 @@ const { test, expect } = require('../support/test');
 
 const SCRIPT = 'https://script.google.com/macros/s/FAKE-TEST-ID/exec';
 const CORS = { 'access-control-allow-origin': '*' };
-const GREY = 'rgb(87, 80, 74)';
+const GREY = 'rgb(107, 98, 87)';
 
 const tables = {
   area: [{ id: 'r01', code: 'R01' }],
@@ -50,7 +50,7 @@ test('room card dog icons stay coloured and the room size prints from the device
     return { size: row.getAttribute('data-size'), fill: p && p.fill, adjust: s && s.printColorAdjust };
   }));
   expect(colours.map((c) => c.size)).toEqual(['small', 'medium', 'large']);
-  expect(colours.map((c) => c.fill)).toEqual(['rgb(182, 106, 17)', 'rgb(66, 140, 70)', 'rgb(15, 130, 188)']);
+  expect(colours.map((c) => c.fill)).toEqual(['rgb(175, 89, 14)', 'rgb(73, 123, 90)', 'rgb(55, 118, 153)']);
   expect(colours.every((c) => c.fill !== GREY && c.adjust === 'exact')).toBe(true);
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('.rcard')).toContainText('16.3 m²');
@@ -58,7 +58,7 @@ test('room card dog icons stay coloured and the room size prints from the device
     const s = getComputedStyle(el);
     return { fill: getComputedStyle(el.querySelector('path')).fill, adjust: s.printColorAdjust };
   }));
-  expect(printed.map((c) => c.fill)).toEqual(['rgb(182, 106, 17)', 'rgb(66, 140, 70)', 'rgb(66, 140, 70)', 'rgb(15, 130, 188)']);
+  expect(printed.map((c) => c.fill)).toEqual(['rgb(175, 89, 14)', 'rgb(73, 123, 90)', 'rgb(73, 123, 90)', 'rgb(55, 118, 153)']);
   expect(printed.every((c) => c.fill !== GREY && c.adjust === 'exact')).toBe(true);
   const shown = await page.locator('.rcard [data-k="area"] dd').evaluate((el) => {
     const s = getComputedStyle(el);
