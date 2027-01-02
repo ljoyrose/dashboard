@@ -42,20 +42,20 @@
      --ljr-N-on     the text colour to put on --ljr-N-solid (ink on orange, yellow, green and blue; white on red and purple)
    To try another palette, change only the --ljr-N lines (and their -text/-tint) below. */
 :root {
-  --ljr-ink: #2C2C2A; --ljr-paper: #FFFEFB; --ljr-cream: #FAF7F2; --ljr-muted: #615A53;
-  --ljr-0: #C7C0B4; --ljr-0-text: #615A53; --ljr-0-tint: #F0ECE5; --ljr-0-solid: #C7C0B4; --ljr-0-on: #2C2C2A;
+  --ljr-ink: #39332D; --ljr-paper: #FFFFFF; --ljr-cream: #F8F6F1; --ljr-muted: #6B6257;
+  --ljr-0: #C7C0B4; --ljr-0-text: #6B6257; --ljr-0-tint: #F0ECE5; --ljr-0-solid: #C7C0B4; --ljr-0-on: #2C2C2A;
   --ljr-1: #FFFEFB; --ljr-1-text: #2C2C2A; --ljr-1-tint: #FFFEFB; --ljr-1-edge: #2C2C2A; --ljr-1-solid: #FFFEFB; --ljr-1-on: #2C2C2A;
-  --ljr-2: #E6443D; --ljr-2-text: #AF2420; --ljr-2-tint: #FCE4E0; --ljr-2-solid: #AF2420; --ljr-2-on: #FFFFFF; /* 2 Risk */
-  --ljr-3: #E78615; --ljr-3-text: #894C01; --ljr-3-tint: #FCEDDB; --ljr-3-solid: #E78615; --ljr-3-on: #2C2C2A; /* 3 Money */
-  --ljr-4: #F3D84E; --ljr-4-text: #695B01; --ljr-4-tint: #FDF9E3; --ljr-4-solid: #F3D84E; --ljr-4-on: #2C2C2A; /* 4 Ops */
-  --ljr-5: #51AD57; --ljr-5-text: #1C6A27; --ljr-5-tint: #E7F3E4; --ljr-5-solid: #51AD57; --ljr-5-on: #2C2C2A; /* 5 Connect */
-  --ljr-6: #129FE7; --ljr-6-text: #01628E; --ljr-6-tint: #DEF1F8; --ljr-6-solid: #129FE7; --ljr-6-on: #2C2C2A; /* 6 Sales */
-  --ljr-7: #A570D1; --ljr-7-text: #76459E; --ljr-7-tint: #F2EAF5; --ljr-7-solid: #76459E; --ljr-7-on: #FFFFFF; /* 7 Ideas */
+  --ljr-2: #C4524E; --ljr-2-text: #AF2420; --ljr-2-tint: #FCE4E0; --ljr-2-solid: #AF2420; --ljr-2-on: #FFFFFF;
+  --ljr-3: #E29A5B; --ljr-3-text: #894C01; --ljr-3-tint: #FCEDDB; --ljr-3-solid: #E29A5B; --ljr-3-on: #2C2C2A;
+  --ljr-4: #EBD983; --ljr-4-text: #695B01; --ljr-4-tint: #FDF9E3; --ljr-4-solid: #EBD983; --ljr-4-on: #2C2C2A;
+  --ljr-5: #5E9E74; --ljr-5-text: #1C6A27; --ljr-5-tint: #E7F3E4; --ljr-5-solid: #1C6A27; --ljr-5-on: #FFFFFF;
+  --ljr-6: #3C82A8; --ljr-6-text: #01628E; --ljr-6-tint: #DEF1F8; --ljr-6-solid: #01628E; --ljr-6-on: #FFFFFF;
+  --ljr-7: #9A80C2; --ljr-7-text: #76459E; --ljr-7-tint: #F2EAF5; --ljr-7-solid: #76459E; --ljr-7-on: #FFFFFF;
   --ljr-8: #141413; --ljr-8-text: #141413; --ljr-8-tint: #ECEAE6; --ljr-8-solid: #141413; --ljr-8-on: #FFFEFB;
   /* --ljr-N-icon: the shade for an icon (and its ring) on a card, 3:1 or better (the owner's pick 3e, 2 Nov). 1 = ink (the whole picture);
      0 = the grey every tab icon rests in. Dark looks use the bright fill (below). */
-  --ljr-0-icon: #93856E; --ljr-1-icon: var(--ljr-ink); --ljr-2-icon: #E0251D; --ljr-3-icon: #B66A11; --ljr-4-icon: #A2890B;
-  --ljr-5-icon: #428C46; --ljr-6-icon: #0F82BC; --ljr-7-icon: #995DCB; --ljr-8-icon: #3A3632;   /* 8 = warm charcoal, never black */
+  --ljr-0-icon: #6B6257; --ljr-1-icon: var(--ljr-ink); --ljr-2-icon: #BA4E4A; --ljr-3-icon: #AF590E; --ljr-4-icon: #8F6B00;
+  --ljr-5-icon: #497B5A; --ljr-6-icon: #377699; --ljr-7-icon: #7B669B; --ljr-8-icon: #3A3632;
   /* Main's line: every colour = the whole picture (the owner's pick 3i A). */
   --ljr-rainbow: linear-gradient(90deg, var(--ljr-2), var(--ljr-3), var(--ljr-4), var(--ljr-5), var(--ljr-6), var(--ljr-7));
   /* Courier bands on Marketplace post cards (approximate brand colours, same in dark; name always written). */
@@ -70,7 +70,8 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --ljr-ink: #F3EEE5; --ljr-paper: #232019; --ljr-cream: #191714; --ljr-muted: #B4AB9E;
+    --ljr-ink: #EFECE6; --ljr-paper: #292623; --ljr-cream: #1E1C1A; --ljr-muted: #A89F94;
+  --ljr-2: #DB6F69; --ljr-3: #E8A66C; --ljr-4: #EFE0A0; --ljr-5: #7DBD90; --ljr-6: #62A9CF; --ljr-7: #B9A3DC;
     --ljr-0: #8E877B; --ljr-0-text: #B4AB9E; --ljr-0-tint: #2F2B25; --ljr-0-on: #F3EEE5; --ljr-0-solid: #5A554D;
     --ljr-1: #232019; --ljr-1-text: #F3EEE5; --ljr-1-tint: #232019; --ljr-1-edge: #F3EEE5; --ljr-1-solid: #232019; --ljr-1-on: #F3EEE5;
     --ljr-2-text: #EF7D79; --ljr-2-tint: #3C251E;
@@ -80,14 +81,15 @@
     --ljr-6-text: #32AEF0; --ljr-6-tint: #213134;
     --ljr-7-text: #BB93DD; --ljr-7-tint: #342A31;
     --ljr-8: #8E8A84; --ljr-8-text: #CFCAC2; --ljr-8-tint: #2A2825; --ljr-8-solid: #3A3732; --ljr-8-on: #F3EEE5;
-    --ljr-0-icon: #93856E; --ljr-1-icon: #F3EEE5; --ljr-2-icon: var(--ljr-2); --ljr-3-icon: var(--ljr-3); --ljr-4-icon: var(--ljr-4); --ljr-5-icon: var(--ljr-5); --ljr-6-icon: var(--ljr-6); --ljr-7-icon: var(--ljr-7); --ljr-8-icon: #CFCAC2;
+    --ljr-0-icon: #A89F94; --ljr-1-icon: #EFECE6; --ljr-2-icon: var(--ljr-2); --ljr-3-icon: var(--ljr-3); --ljr-4-icon: var(--ljr-4); --ljr-5-icon: var(--ljr-5); --ljr-6-icon: var(--ljr-6); --ljr-7-icon: var(--ljr-7); --ljr-8-icon: #CFCAC2;
   }
 }
 
 /* Look > Dark ([data-theme="dark"], set by toolkit.js): the device's dark spine, written once here. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ljr-ink: #F3EEE5; --ljr-paper: #232019; --ljr-cream: #191714; --ljr-muted: #B4AB9E;
+  --ljr-ink: #EFECE6; --ljr-paper: #292623; --ljr-cream: #1E1C1A; --ljr-muted: #A89F94;
+  --ljr-2: #DB6F69; --ljr-3: #E8A66C; --ljr-4: #EFE0A0; --ljr-5: #7DBD90; --ljr-6: #62A9CF; --ljr-7: #B9A3DC;
   --ljr-0: #8E877B; --ljr-0-text: #B4AB9E; --ljr-0-tint: #2F2B25; --ljr-0-on: #F3EEE5; --ljr-0-solid: #5A554D;
   --ljr-1: #232019; --ljr-1-text: #F3EEE5; --ljr-1-tint: #232019; --ljr-1-edge: #F3EEE5; --ljr-1-solid: #232019; --ljr-1-on: #F3EEE5;
   --ljr-2-text: #EF7D79; --ljr-2-tint: #3C251E;
@@ -97,8 +99,13 @@
   --ljr-6-text: #32AEF0; --ljr-6-tint: #213134;
   --ljr-7-text: #BB93DD; --ljr-7-tint: #342A31;
   --ljr-8: #8E8A84; --ljr-8-text: #CFCAC2; --ljr-8-tint: #2A2825; --ljr-8-solid: #3A3732; --ljr-8-on: #F3EEE5;
-  --ljr-0-icon: #93856E; --ljr-1-icon: #F3EEE5; --ljr-2-icon: var(--ljr-2); --ljr-3-icon: var(--ljr-3); --ljr-4-icon: var(--ljr-4); --ljr-5-icon: var(--ljr-5); --ljr-6-icon: var(--ljr-6); --ljr-7-icon: var(--ljr-7); --ljr-8-icon: #CFCAC2;
+  --ljr-0-icon: #A89F94; --ljr-1-icon: #EFECE6; --ljr-2-icon: var(--ljr-2); --ljr-3-icon: var(--ljr-3); --ljr-4-icon: var(--ljr-4); --ljr-5-icon: var(--ljr-5); --ljr-6-icon: var(--ljr-6); --ljr-7-icon: var(--ljr-7); --ljr-8-icon: #CFCAC2;
 }
+
+:root.pal-bright { --ljr-2: #EE4035; --ljr-3: #F37736; --ljr-4: #E7DC44; --ljr-5: #7BC043; --ljr-6: #0392CF; --ljr-7: #854FB8;
+  --ljr-2-icon: #CA362D; --ljr-3-icon: #AE5526; --ljr-4-icon: #757022; --ljr-5-icon: #4E7A2A; --ljr-6-icon: #0274A5; --ljr-7-icon: #854FB8; }
+@media (prefers-color-scheme: dark) { :root.pal-bright:not([data-theme="light"]) { --ljr-2: #F0625A; --ljr-3: #F37736; --ljr-4: #E7DC44; --ljr-5: #7BC043; --ljr-6: #3CB0E6; --ljr-7: #B58BE0; } }
+:root.pal-bright[data-theme="dark"] { --ljr-2: #F0625A; --ljr-3: #F37736; --ljr-4: #E7DC44; --ljr-5: #7BC043; --ljr-6: #3CB0E6; --ljr-7: #B58BE0; }
 
 /* C-J  House look (the owner, 28 Oct 2026): the agreed rules as numbers, ONCE. house.css builds the shared parts from these;
    Change a number here; every hub follows.
@@ -145,9 +152,9 @@
      border colour. Only typing boxes may change fill. */
   --house-state-line: var(--house-line);   /* the one line a state draws */
   --house-state-fill: transparent;         /* the fill a state adds: none */
+  --house-page-tint: 4%; --house-sel-line-mix: 55%; --house-hov-line-mix: 28%;
   --house-tint: 14%;               /* the pale tint for a badge's own colour (brand initials); never a state */
-  --house-hov-mix: 14%;            /* how much muted goes into the card for the pale grey hover / selected fill (house.css --hov).
-                                      Warm dark uses 10% so the control line (--house-press) stays 3:1 on it (the owner, 12 Nov 2026). */
+  --house-hov-mix: 7%;
   /* D2 Hover and selected: grey by default (hover the pale grey fill, selected the same fill plus the 1px quiet
      grey line, never purple, never ink; a tick in a selected label). Grey by default; coloured lines only if a person picks them under
      Look. Colour choices under Look; grey default: Colour side line (a 3px side line in the
@@ -162,18 +169,18 @@
   /* I  Fold: a grey 16px chevron in a house control, a quarter turn when folded. On a phone over 5 rows show 3 and "+N more". */
   --house-fold-icon: 16px; --house-fold-turn: -90deg; --house-fold-phone-max: 5; --house-fold-phone-rows: 3; --house-more-size: var(--fs-small);
   /* J  Looks. Warm clear, light */
-  --house-paper: #EEE8DF; --house-canvas: #E3DBCF; --house-card: #FFFEFB; --house-ink: #262624; --house-muted: #57504A;
-  --house-soft-line: #BFB4A3; --house-soft: #DED5C7;
+  --house-paper: #F8F6F1; --house-canvas: #F8F6F1; --house-card: #FFFFFF; --house-ink: #39332D; --house-muted: #6B6257;
+  --house-soft-line: #DCD5CA; --house-soft: #EDE9E3;
   --house-press: #8A7F70;          /* the ONE control line every pressable rests on (3:1) */
-  --house-ring: var(--house-press); /* read-only rings (plain date pills, tags, counts): the same one line */
+  --house-ring: var(--house-muted);
   --house-frame: #3A3632; --house-foot: #46413B; --house-frame-ink: #F6F1E8; --house-frame-line: #9C9285;
   --house-shadow: 0 1px 3px rgba(60,48,32,.14), 0 2px 10px rgba(60,48,32,.08);
   /* Meaning lines (3:1 or better on a card): date pills, yes / no, needs-you. Tints are the slot tints. */
-  --house-late: var(--ljr-2); --house-late-tint: var(--ljr-2-tint);   /* rose ring: late only (DashKit.count in toolkit.js) */
+  --house-late: #B42318; --house-late-tint: var(--ljr-2-tint);
   /* K  Broken counts (the owner, 3 Nov 2026): the black badge, the one fill a count may have. */
   --house-broken-fill: #1E1C1A; --house-broken-ink: #FFFFFF;
-  --house-soon: var(--ljr-3-text); --house-soon-tint: var(--ljr-3-tint);
-  --house-ok: var(--ljr-5-text); --house-ok-tint: var(--ljr-5-tint);
+  --house-soon: #8A5A00; --house-soon-tint: var(--ljr-3-tint);
+  --house-ok: #1A7F37; --house-ok-tint: var(--ljr-5-tint);
   --house-risk: var(--ljr-2-text); --house-risk-tint: var(--ljr-2-tint);
 }
 @media (max-width: 600px) { :root { --house-gutter: 16px; } }
@@ -188,8 +195,9 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --house-broken-fill: #EFECE6; --house-broken-ink: #1E1C1A;   /* K  broken, inverted */
-    --house-paper: #181613; --house-canvas: #1F1C18; --house-card: #27231E; --house-ink: #F3EEE5; --house-muted: #B3AA9D;
-    --house-soft-line: #3E372F; --house-soft: #2F2A24; --house-press: #857B6E; --house-hov-mix: 10%;
+    --house-paper: #1E1C1A; --house-canvas: #1E1C1A; --house-card: #292623; --house-ink: #EFECE6; --house-muted: #A89F94;
+    --house-soft-line: #413D3A; --house-soft: #363330;
+    --house-late: #FF9B8F; --house-soon: #E3B341; --house-ok: #56D364; --house-press: #857B6E; --house-hov-mix: 10%;
     --house-frame: #2A2622; --house-foot: #34302B; --house-shadow: 0 1px 3px rgba(0,0,0,.4);
   }
   :root.look-cool:not([data-theme="light"]) {
@@ -200,8 +208,9 @@
 }
 :root[data-theme="dark"] {
   --house-broken-fill: #EFECE6; --house-broken-ink: #1E1C1A;   /* K  broken, inverted */
-  --house-paper: #181613; --house-canvas: #1F1C18; --house-card: #27231E; --house-ink: #F3EEE5; --house-muted: #B3AA9D;
-  --house-soft-line: #3E372F; --house-soft: #2F2A24; --house-press: #857B6E; --house-hov-mix: 10%;
+  --house-paper: #1E1C1A; --house-canvas: #1E1C1A; --house-card: #292623; --house-ink: #EFECE6; --house-muted: #A89F94;
+  --house-soft-line: #413D3A; --house-soft: #363330;
+  --house-late: #FF9B8F; --house-soon: #E3B341; --house-ok: #56D364; --house-press: #857B6E; --house-hov-mix: 10%;
   --house-frame: #2A2622; --house-foot: #34302B; --house-shadow: 0 1px 3px rgba(0,0,0,.4);
 }
 :root.look-cool[data-theme="dark"] {
