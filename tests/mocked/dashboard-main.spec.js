@@ -26,15 +26,16 @@ const ROUTES = {
 // Order, colour (the 3px line; Projects has the rainbow line) and link for each tile. Projects opens config.js projectsHub.webAppUrl.
 // The 4th field is the folder the three numbers append their hash to. The header uses that same link, except when a 6th field
 // names Main separately (Apps: factory/#/me). Putting Main on the folder field would make Questions/Gates/Live factory/#/me#/….
+const DARK = { 'rgb(196, 82, 78)': 'rgb(219, 111, 105)', 'rgb(226, 154, 91)': 'rgb(232, 166, 108)', 'rgb(235, 217, 131)': 'rgb(239, 224, 160)', 'rgb(60, 130, 168)': 'rgb(98, 169, 207)', 'rgb(154, 128, 194)': 'rgb(185, 163, 220)' };
 const TILES = [
   ['projects', 'Projects', 'gradient', CFG.projectsHub.webAppUrl, ['Stuck', 'Waiting', 'Running']],
-  ['web', 'Web', 'rgb(230, 68, 61)', 'estate/', ['Down', 'Expiring', 'Live']],
-  ['money', 'Money', 'rgb(231, 134, 21)', 'money/', ['Overdue', 'Due Soon', 'Cash']],
-  ['food', 'Food', 'rgb(243, 216, 78)', 'food/', ['Late', 'Owe GA', 'Today']],
-  ['dogs', 'Dogs', 'rgb(243, 216, 78)', 'cdhub/', ['Temps', 'Unplaced', 'Bitches']],
-  ['apps', 'Apps', 'rgb(243, 216, 78)', 'factory/', ['Questions', 'Gates', 'Live'], 'factory/#/me'],
-  ['market', 'Marketplace', 'rgb(18, 159, 231)', 'marketplace/', ['To Post', 'To Reply', 'Sold']],
-  ['studio', 'Studio', 'rgb(165, 112, 209)', 'studio/', ['Approve', 'Due Today', 'Sold']],
+  ['web', 'Web', 'rgb(196, 82, 78)', 'estate/', ['Down', 'Expiring', 'Live']],
+  ['money', 'Money', 'rgb(226, 154, 91)', 'money/', ['Overdue', 'Due Soon', 'Cash']],
+  ['food', 'Food', 'rgb(235, 217, 131)', 'food/', ['Late', 'Owe GA', 'Today']],
+  ['dogs', 'Dogs', 'rgb(235, 217, 131)', 'cdhub/', ['Temps', 'Unplaced', 'Bitches']],
+  ['apps', 'Apps', 'rgb(235, 217, 131)', 'factory/', ['Questions', 'Gates', 'Live'], 'factory/#/me'],
+  ['market', 'Marketplace', 'rgb(60, 130, 168)', 'marketplace/', ['To Post', 'To Reply', 'Sold']],
+  ['studio', 'Studio', 'rgb(154, 128, 194)', 'studio/', ['Approve', 'Due Today', 'Sold']],
 ];
 
 // Food: the shared sample book plus one order placed today. `lateOrder` false turns the Not at GA order into Matched.
@@ -404,7 +405,7 @@ test.describe('Dashboard Main', () => {
         const tiles = page.locator('#hubTiles .hubtile.house-lbar');
         await expect(tiles).toHaveCount(TILES.length);
         await expect.poll(() => tiles.evaluateAll((ts) => ts.map((t) => { const b = getComputedStyle(t, '::before'); return /linear-gradient/.test(b.backgroundImage) ? 'gradient' : b.borderLeftColor; })))
-          .toEqual(TILES.map((t) => t[2]));
+          .toEqual(TILES.map((t) => (scheme === 'dark' && DARK[t[2]]) || t[2]));
         const ink = await page.locator('#hubTiles .hubtile[data-hub="apps"] .hk b').first().evaluate((b) => [getComputedStyle(b).color, getComputedStyle(document.body).backgroundColor]);
         expect(ink[0]).not.toBe(ink[1]);
       });
