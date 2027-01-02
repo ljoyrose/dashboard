@@ -8,7 +8,10 @@
       tab('Home', [pg('', 'map'), pg('Today', 'today'), pg('On shift'), pg('My cards')]),
       tab('Decide', [pg('To decide', 'decide')]),
       tab('Alerts', [pg('My alerts'), pg('Missed checks')])] },
-    { id: 'goals', label: 'Goals', c: 'var(--ljr-0-icon)', icon: 'goals', tabs: each(['ideas']) },
+    { id: 'goals', label: 'Goals', c: 'var(--ljr-0-icon)', icon: 'goals', tabs: [
+      tab('Ideas', [pg('Ideas', 'ideas'), pg('In progress'), pg('Library')]),
+      tab('Actions', [pg('Next steps')]),
+      tab('Plans', [pg('Plans')])] },
     { id: 'rules', label: 'Rules', c: 'var(--ljr-2-icon)', icon: 'rules', tabs: each(['compliance']) },
     { id: 'sops', label: 'SOPs', c: 'var(--ljr-3-icon)', icon: 'sops', tabs: [
       tab('Steps', [pg('SOPs', 'sops'), pg('Drafts'), pg('Templates')]),
