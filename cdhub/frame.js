@@ -45,7 +45,7 @@
       tab('Exports', [pg('Room year'), pg('Registers'), pg('Medicines')]),
       tab('Saved', [pg('Saved'), pg('New report')])] },
     { id: 'settings', label: 'Settings', c: 'var(--ink)', icon: 'settings', tabs: [
-      tab('People', [pg('', 'admin'), pg('Staff'), cd('Visitors', 'visitor'), cd('Who sees what', 'map'), pg('Access')]),
+      tab('People', [pg('', 'admin'), cd('Staff', 'staff'), cd('Visitors', 'visitor'), cd('Who sees what', 'map'), pg('Access')]),
       tab('Devices', [cd('Codes', 'codes'), pg('Vault'), cd('Set up device', 'phone'), cd('This device', 'saving'), cd('Lost device', 'lost')]),
       tab('Setup', [cd('Display', 'display'), cd('Features', 'features'), cd('Menu', 'menu'), pg('Packs'), pg('First set-up')]),
       tab('Data', [pg('Import and export', 'imports'), cd('Records kept', 'records'), cd('Health', 'health'), pg('Tables', 'shape'), pg('Sensor files')]),
