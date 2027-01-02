@@ -1,4 +1,4 @@
-.fburger, .ftile, .fneeds, .fset, .fout, #frameSide, #framePanel, html.frame-on header.top .fburger { display: none; }
+.fburger, .ftile, .fneeds, .fset, .fout, .fsv, #frameSide, #framePanel, html.frame-on header.top .fburger { display: none; }
 html.frame-on header.top { background: var(--card); color: var(--ink); border-bottom: var(--house-line) solid var(--line); }
 html.frame-on header.top .house-row > h1 { color: var(--ink); }
 html.frame-on header.top .btn { color: var(--ink); background: var(--card); }
@@ -62,5 +62,8 @@ html.frame-on header.top .house-row > h1 { white-space: normal; line-height: 1.1
   html.frame-on.cd-in header.top [data-search-open]::after { content: attr(aria-label); color: var(--muted); font-weight: 400; }
   html.frame-on.cd-in header.top #cdRefresh { order: 22; }
   html.frame-on.cd-in header.top #livepill { order: 23; }
+  html.frame-on.cd-in header.top .lookwrap { order: 24; }
 }
 html.frame-on.cd-in header.top .house-row .fout { display: inline-flex !important; }
+html.frame-on.cd-in header.top .fsv { display: inline-flex; align-items: center; min-width: 92px; justify-content: flex-end; color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
+@media (max-width: 767px) { html.frame-on.cd-in header.top .fsv { order: 25; min-width: 0; } }

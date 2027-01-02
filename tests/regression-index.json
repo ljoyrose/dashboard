@@ -4062,5 +4062,13 @@
  {
   "title": "frame on: every view of the old menu is still reachable from a heading @regression",
   "ref": 1
+ },
+ {
+  "title": "frame on: the dot panel is gone, Look opens from the top bar, and the saving card opens in Settings > This device @regression",
+  "ref": 1
+ },
+ {
+  "title": "frame on: a save shows Saved and its time in one place on the top bar, and a refused save does not @regression",
+  "ref": 1
  }
 ]

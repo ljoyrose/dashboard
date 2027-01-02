@@ -7324,6 +7324,9 @@ function jcalDelivered(item,j){ var b=item&&item.body; if(!b||b.table!=='check_l
  add=add.filter(function(x){ return !have(x); }); if(!add.length) return;
  if(j.ok&&j.result&&j.result.status==='queued') add.forEach(function(x){ x._queued=1; });
  Array.prototype.push.apply(rows,add); try{ jobsRedraw(); }catch(e){} }
+var FRAME_SAVED='';
+var sinkSendOne=sinkSend;
+sinkSend=async function(body){ var r=await sinkSendOne(body); if(sinkQueued(r,'saved')){ FRAME_SAVED='Saved '+clockNow(); var e=document.querySelector('[data-frame-saved]'); if(e) e.textContent=FRAME_SAVED; } return r; };
 async function sinkSendMany(bodies,onPart){
  bodies.forEach(stripAuthBody);
  if(DEMO) return bodies.map(function(){ return {ok:false,code:'DEMO',message:'Demo: nothing is saved.'}; });
@@ -7845,7 +7848,7 @@ function sinkWire(){
   var sFc=document.getElementById('sinkforgetcode');
   if(sFc) sFc.addEventListener('click',function(){ forgetStaffCode(); sinkDone(); actingNote('The staff code was removed from this device. Saving stays on.'); });
 }
-function devFill(){ var p=document.getElementById('devicePanel'), b=p&&p.querySelector('[data-device-sink]'); if(!b||p.hidden) return; b.innerHTML=sinkCard(); sinkWire(); }
+function devFill(){ var f=document.querySelector('#main [data-frame-sink]'); if(f){ f.innerHTML=sinkCard(); sinkWire(); return; } var p=document.getElementById('devicePanel'), b=p&&p.querySelector('[data-device-sink]'); if(!b||p.hidden) return; b.innerHTML=sinkCard(); sinkWire(); }
 function devShow(on){ var p=document.getElementById('devicePanel'), btn=document.getElementById('deviceBtn'); if(!p||!btn) return;
  p.hidden=!on; btn.setAttribute('aria-expanded',String(on));
  if(on){ devFill(); actingDraw(); var c=p.querySelector('[data-device-close]'); if(c) c.focus(); } else btn.focus(); }
@@ -9152,7 +9155,7 @@ PAGES.breed=function(){return BBHubView.page(bbV());}; SECTIONS.push(['breed',BB
 function enqV(){ return { T:T, token:(typeof TOKEN!=='undefined'?TOKEN:''), sinkPost:sinkPost, redraw:function(){ go((location.hash||'#/enquiries/home').replace('#/',''), false); } }; }
 PAGES.enquiries=function(){ return CDEnquiries.page(enqV()); }; SECTIONS.push(['enquiries','Enquiries']);   /* loads on first open (LAZY.enq) */
 /* Admin is the owner's: shown only to a sign-in that can read the permission rows (admin.js) */
-function admV(){return {T:T,today:todayISO(),esc:esc,dmy:dmy,sinkOn:sinkOn,photoDates:function(){ return photoDatesOn(todayISO()); },hasTable:hasTable,load:LOAD,want:WANT,save:function(table,fields){ return sinkPost(table,fields); },send:sinkSend,msg:sinkMsg,rerender:function(){ if(document.getElementById('admFuture')){ var y=window.scrollY; go('admin',false); window.scrollTo(0,y); } }};}
+function admV(){return {frameSink:function(){ if(!document.documentElement.classList.contains('frame-on')) return ''; setTimeout(function(){ var b=document.querySelector('#main [data-frame-sink]'); if(b){ b.innerHTML=sinkCard(); sinkWire(); } }); return '<div data-frame-sink></div>'; },T:T,today:todayISO(),esc:esc,dmy:dmy,sinkOn:sinkOn,photoDates:function(){ return photoDatesOn(todayISO()); },hasTable:hasTable,load:LOAD,want:WANT,save:function(table,fields){ return sinkPost(table,fields); },send:sinkSend,msg:sinkMsg,rerender:function(){ if(document.getElementById('admFuture')){ var y=window.scrollY; go('admin',false); window.scrollTo(0,y); } }};}
 var ADM_PRE='';
 document.addEventListener('click',function(e){ var t=!LAZY.adm.ready()&&e.target.closest&&e.target.closest('[data-adm-pre]'); if(t) ADM_PRE=t.dataset.admPre; });
 function admOn(){ return (T['BLD-field_visibility.csv']||[]).length>0; }
@@ -9335,10 +9338,10 @@ function focusView(){
 function cdIn(on){ document.documentElement.classList.toggle('cd-in',on); actingDraw(on); ['cdRefresh','cdSignout'].forEach(function(id){ document.getElementById(id).classList.toggle('hidden',!on); }); }
 /* Marks the open view in More and its section's tab on the bar. */
 /* Redraws only tabs whose drawn markup changed (words, counts, late marks): a tab under the pointer keeps its hover. */
-function frameState(){ var nd=needsToday(), L=navLayout(), o={rows:T['BLD-breeding_rule.csv']||[],iso:todayISO(),role:'OWNER',has:function(v){ return v==='money'||v==='ideas'?!!L.on[v]&&!!PAGES[v]:navHas(v); },counts:chipCounts(),late:{today:nd.some(function(x){return x.tone==='late';})},first:L.first,needs:nd.length,needsLate:nd.some(function(x){return x.tone==='late';})}; o.on=FrameView.on(o); return o; }
+function frameState(){ var nd=needsToday(), L=navLayout(), o={rows:T['BLD-breeding_rule.csv']||[],iso:todayISO(),role:'OWNER',has:function(v){ return v==='money'||v==='ideas'?!!L.on[v]&&!!PAGES[v]:navHas(v); },counts:chipCounts(),late:{today:nd.some(function(x){return x.tone==='late';})},first:L.first,saved:FRAME_SAVED,needs:nd.length,needsLate:nd.some(function(x){return x.tone==='late';})}; o.on=FrameView.on(o); return o; }
 function frameDraw(o){ document.documentElement.classList.toggle('frame-on',o.on); var a=document.getElementById('frameTop'), b=document.getElementById('frameTools'), c=document.getElementById('frameSide'), d=document.querySelector('#framePanel .fsp');
- if(!o.on){ a.innerHTML=''; b.innerHTML=''; c.innerHTML=''; d.innerHTML=''; return; }
- a.innerHTML=FrameView.top(o); b.innerHTML=FrameView.tools(o); c.innerHTML=FrameView.side(o); d.innerHTML=FrameView.side(o); }
+ if(!o.on){ var lw=b.querySelector('.lookwrap'), dp=document.querySelector('#devicePanel [data-acting-as]'); if(lw&&dp) dp.parentNode.insertBefore(lw,dp); a.innerHTML=''; b.innerHTML=''; c.innerHTML=''; d.innerHTML=''; return; }
+ a.innerHTML=FrameView.top(o); var lk=document.querySelector('.lookwrap[data-house-look]'); b.innerHTML=FrameView.tools(o); if(lk) b.appendChild(lk); c.innerHTML=FrameView.side(o); d.innerHTML=FrameView.side(o); }
 function navPatch(){ var nav=document.getElementById('nav'), t=document.createElement('div'), fo=frameState(); frameDraw(fo); t.innerHTML=fo.on?FrameView.bottom(fo):navHtml();
  var old=nav.children, neu=Array.prototype.slice.call(t.children), put=function(n,o){ n._src=n.outerHTML; if(o) nav.replaceChild(n,o); else nav.appendChild(n); };
  if(old.length!==neu.length){ nav.innerHTML=''; neu.forEach(function(n){ put(n); }); }

@@ -96,7 +96,8 @@
   }
   function tools(o) {
     var n = o.needs || 0;
-    return '<button type="button" class="btn house-ib fneeds" data-go="map" aria-label="' + esc('Needs you' + (n ? ', ' + n : '')) + '">' + svg('warn') + count(n, o.needsLate) + '</button>'
+    return '<span class="fsv" role="status" data-frame-saved>' + esc(o.saved || '') + '</span>'
+      + '<button type="button" class="btn house-ib fneeds" data-go="map" aria-label="' + esc('Needs you' + (n ? ', ' + n : '')) + '">' + svg('warn') + count(n, o.needsLate) + '</button>'
       + '<button type="button" class="btn house-ib fset" data-go="admin" data-heading="settings" aria-label="Settings">' + svg('gear') + '</button>'
       + '<button type="button" class="btn house-ib fout" data-signout="1" aria-label="Log out">' + svg('out') + '</button>';
   }

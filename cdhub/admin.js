@@ -376,7 +376,8 @@ var AdminView = (function () {
         + '<li>' + mark(staff) + ' Staff page on this device: <b>' + (staff ? 'on' : 'off') + '</b></li>'
         + '<li>' + icon('save') + ' Address: <b>' + v.esc(host) + '</b></li></ul>'
         + (hub ? '' : '<p><button type="button" class="btn" data-go="round">Fix it</button></p>')
-        + (staff ? '' : '<p><a class="btn" href="' + v.esc(staffBase()) + '">Set up staff page here</a></p>');
+        + (staff ? '' : '<p><a class="btn" href="' + v.esc(staffBase()) + '">Set up staff page here</a></p>')
+        + (v.frameSink ? v.frameSink() : '');
     }
     if (id === 'staff') {
       var roles = rows(T, 'BLD-role.csv').filter(function (r) { return r.code; });

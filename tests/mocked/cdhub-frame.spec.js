@@ -1,4 +1,4 @@
-const { test, expect } = require('../support/test');
+const { test: base, expect } = require('../support/test');
 const { IDS } = require('../support/world');
 
 const RULE = 'BLD-breeding_rule.csv';
@@ -7,7 +7,13 @@ const frameOn = (world) => {
   if (f) { f.content = f.content.replace(/\n?$/, '\n') + add; f.size = String(f.content.length); }
   else world.file('bld-frame-rule', RULE, 'id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by\n' + add, { parents: [IDS.bld], driveId: 'drv-alpha1' });
 };
-const withFrame = test.extend({ world: async ({ world }, use) => { frameOn(world); await use(world); } });
+const withFrame = base.extend({ world: async ({ world }, use) => { frameOn(world); await use(world); } });
+const asOwnerFrame = base.extend({ world: async ({ world }, use) => {
+  frameOn(world);
+  world.file('fr-fv', 'BLD-field_visibility.csv', 'id,tenant_id,table_name,field_name,audience_id,visible,condition,redaction,set_by,set_on,reason\nfv-t1,ten-x,area,*,aud-staff,yes,,,test,2026-10-16,every row\n', { parents: [IDS.bld], driveId: 'drv-alpha1' });
+  world.file('fr-aud', 'BLD-audience.csv', 'id,code,name,description,is_signed_in,rank,notes\naud-staff,staff,Staff,works here,yes,60,\n', { parents: [IDS.bld], driveId: 'drv-alpha1' });
+  await use(world);
+} });
 const open = async (page) => {
   await page.goto('cdhub/');
   await expect(page.locator('#signinbtn')).toBeEnabled();
@@ -16,7 +22,9 @@ const open = async (page) => {
 };
 const HEAD = ['Goals', 'Rules', 'SOPs', 'Tasks', 'Records', 'Evidence', 'Reports'];
 
-test('no nav.frame row: the frame stays off and the old bar is unchanged @regression', async ({ page }) => {
+base.describe('frame off', () => {
+  const test = base;
+  test('no nav.frame row: the frame stays off and the old bar is unchanged @regression', async ({ page }) => {
   await open(page);
   await expect(page.locator('html')).not.toHaveClass(/\bframe-on\b/);
   await expect(page.locator('#nav .fbar')).toHaveCount(0);
@@ -24,8 +32,12 @@ test('no nav.frame row: the frame stays off and the old bar is unchanged @regres
   await expect(page.locator('#frameSide')).toBeHidden();
 });
 
+});
+
+base.describe('frame on', () => {
+  const test = withFrame;
 for (const width of [390, 1400]) {
-  withFrame(`frame on at ${width}px: white top bar, the bottom menu is Main plus four, nothing scrolls sideways @regression`, async ({ page }) => {
+  test(`frame on at ${width}px: white top bar, the bottom menu is Main plus four, nothing scrolls sideways @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page);
     await expect(page.locator('html')).toHaveClass(/\bframe-on\b/);
@@ -55,7 +67,7 @@ for (const width of [390, 1400]) {
   });
 }
 
-withFrame('frame on: selecting never moves the bottom menu words, and the selected heading shows its colour, not a fill @regression', async ({ page }) => {
+test('frame on: selecting never moves the bottom menu words, and the selected heading shows its colour, not a fill @regression', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await open(page);
   const boxes = () => page.locator('#nav .fbt .fw').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)]; }));
@@ -66,7 +78,7 @@ withFrame('frame on: selecting never moves the bottom menu words, and the select
   await expect.poll(() => page.locator('#nav .fbt[data-heading="records"]').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('u')).width])).toEqual(['rgba(0, 0, 0, 0)', '34px']);
 });
 
-withFrame('frame on: every view of the old menu is still reachable from a heading @regression', async ({ page }) => {
+test('frame on: every view of the old menu is still reachable from a heading @regression', async ({ page }) => {
   await open(page);
   const lost = await page.evaluate(() => {
     const out = [];
@@ -74,4 +86,38 @@ withFrame('frame on: every view of the old menu is still reachable from a headin
     return out;
   });
   expect(lost).toEqual([]);
+});
+
+});
+
+base.describe('frame on, owner', () => {
+  const test = asOwnerFrame;
+test('frame on: the dot panel is gone, Look opens from the top bar, and the saving card opens in Settings > This device @regression', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await open(page);
+  await expect(page.getByRole('button', { name: 'This device' })).toBeHidden();
+  await page.locator('header #houseLookBtn').click();
+  await expect(page.locator('header [role="dialog"][aria-label="Look"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => { const o = frameState(); o.on = false; frameDraw(o); const back = !!document.querySelector('#devicePanel .lookwrap'); o.on = true; frameDraw(o); return back && !!document.querySelector('header .lookwrap'); })).toBe(true);
+  await page.locator('header [aria-label="Settings"]').click();
+  await page.locator('[data-adm-open="saving"]').click();
+  await expect(page.locator('#main [data-frame-sink] #sinkcard h4')).toHaveText(/^Saving on this device: (on|off)$/);
+  await expect(page.locator('#main [data-frame-sink]').getByRole('button', { name: 'Switch off here' })).toBeVisible();
+});
+
+});
+
+base.describe('frame on, saving', () => {
+  const test = withFrame;
+test('frame on: a save shows Saved and its time in one place on the top bar, and a refused save does not @regression', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('header [data-frame-saved]')).toHaveText('');
+  await page.evaluate(async () => { sinkSendOne = async () => ({ ok: false, code: 'NO_CODE' }); await sinkSend({ table: 'x', action: 'add', fields: {} }); });
+  await expect(page.locator('header [data-frame-saved]')).toHaveText('');
+  await page.evaluate(async () => { sinkSendOne = async () => ({ ok: true, result: { status: 'saved', id: 'r1' } }); await sinkSend({ table: 'x', action: 'add', fields: {} }); });
+  await expect(page.locator('header [data-frame-saved]')).toHaveText(/^Saved \d/);
+  await page.evaluate(() => navPatch());
+  await expect(page.locator('header [data-frame-saved]')).toHaveText(/^Saved \d/);
+});
 });
