@@ -147,7 +147,7 @@
      border colour. Only typing boxes may change fill. */
   --house-state-line: var(--house-line);   /* the one line a state draws */
   --house-state-fill: transparent;         /* the fill a state adds: none */
-  --house-page-tint: 4%; --house-sel-line-mix: 55%; --house-hov-line-mix: 28%;
+  --house-sel-line-mix: 75%; --house-hov-line-mix: 28%;
   --house-tint: 14%;               /* the pale tint for a badge's own colour (brand initials); never a state */
   --house-hov-mix: 7%;
   /* D2 Hover and selected: grey by default (hover the pale grey fill, selected the same fill plus the 1px quiet

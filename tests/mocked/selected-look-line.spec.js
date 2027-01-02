@@ -116,7 +116,7 @@ for (const [what, sel] of [['nothing saved', undefined], ['Calm', 'calm'], ['the
     expect(d.hovLine).toBe(d.hovL);
     expect(d.selBg).toBe(d.grey);
     expect(d.selLine).toBe(d.selBd);
-    expect(await page.evaluate(() => { const p = (v) => { const s = document.createElement('span'); s.style.color = v; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; }; return [p('var(--sel-bd)') === p('color-mix(in srgb, var(--house-muted) 55%, var(--house-card))'), p('var(--hov-line)') === p('color-mix(in srgb, var(--house-muted) 28%, var(--house-card))')]; }), 'selected 55% and pointing 28% of muted into card').toEqual([true, true]);
+    expect(await page.evaluate(() => { const p = (v) => { const s = document.createElement('span'); s.style.color = v; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; }; return [p('var(--sel-bd)') === p('color-mix(in srgb, var(--house-muted) 75%, var(--house-card))'), p('var(--hov-line)') === p('color-mix(in srgb, var(--house-muted) 28%, var(--house-card))')]; }), 'selected 75% and pointing 28% of muted into card').toEqual([true, true]);
     expect(d.side).toBe('');
     for (const c of d.bad) { expect(d.selLine).not.toBe(c); expect(d.hovLine).not.toBe(c); }
   });
@@ -153,3 +153,20 @@ test('@regression the Look menu lists Calm first, then Colour side line, then Co
   await expect(g.getByRole('button')).toHaveText(['Calm', 'Colour side line', 'Colour line']);
   await expect(g.getByRole('button', { name: 'Calm', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+for (const [cool, dark] of [[false, false], [false, true], [true, false], [true, true]]) {
+  test(`@regression the selected line reads 3 to 1 or more on the card, the page and its own fill in the ${cool ? 'cool' : 'warm'} ${dark ? 'dark' : 'light'} look`, async ({ page }) => {
+    await page.goto('cdhub/');
+    const r = await page.evaluate(([c, d]) => {
+      const h = document.documentElement;
+      h.classList.toggle('look-cool', c);
+      h.setAttribute('data-theme', d ? 'dark' : 'light');
+      const rgb = (v, prop) => { const s = document.createElement('span'); s.style[prop] = v; document.body.appendChild(s); const cv = document.createElement('canvas').getContext('2d'); cv.fillStyle = '#000'; cv.fillStyle = getComputedStyle(s)[prop]; s.remove(); cv.fillRect(0, 0, 1, 1); return Array.from(cv.getImageData(0, 0, 1, 1).data).slice(0, 3); };
+      const lum = (a) => { const v = a.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+      const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const line = rgb('var(--sel-bd)', 'color');
+      return [cr(line, rgb('var(--card)', 'backgroundColor')), cr(line, rgb('var(--paper)', 'backgroundColor')), cr(line, rgb('var(--sel-fill)', 'backgroundColor'))];
+    }, [cool, dark]);
+    for (const [i, where] of ['card', 'page', 'own fill'].entries()) expect(r[i], where).toBeGreaterThanOrEqual(3);
+  });
+}
