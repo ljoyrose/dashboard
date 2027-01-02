@@ -136,20 +136,6 @@ test('frame on: the dot panel is gone, Look opens from the top bar, and the savi
 
 });
 
-base.describe('frame on, saving', () => {
-  const test = withFrame;
-test('frame on: a save shows Saved and its time in one place on the top bar, and a refused save does not @regression', async ({ page }) => {
-  await open(page);
-  await expect(page.locator('header [data-frame-saved]')).toHaveText('');
-  await page.evaluate(async () => { sinkSendOne = async () => ({ ok: false, code: 'NO_CODE' }); await sinkSend({ table: 'x', action: 'add', fields: {} }); });
-  await expect(page.locator('header [data-frame-saved]')).toHaveText('');
-  await page.evaluate(async () => { sinkSendOne = async () => ({ ok: true, result: { status: 'saved', id: 'r1' } }); await sinkSend({ table: 'x', action: 'add', fields: {} }); });
-  await expect(page.locator('header [data-frame-saved]')).toHaveText(/^Saved \d/);
-  await page.evaluate(() => navPatch());
-  await expect(page.locator('header [data-frame-saved]')).toHaveText(/^Saved \d/);
-});
-});
-
 base.describe('frame files missing or frame on with page tools', () => {
   const frameAll = base.extend({ world: async ({ world }, use) => {
     const f = world.files.find((x) => x.name === RULE), add = 'fr1,t,nav.frame,1,2026-01-01,Pretend setting,,,\nfr2,t,nav.view.litters,1,2026-01-01,Pretend setting,,,\nfr3,t,nav.view.buyers,1,2026-01-01,Pretend setting,,,\n';
