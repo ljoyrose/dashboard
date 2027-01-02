@@ -354,3 +354,15 @@ test('a time on today never goes ahead of now: a day alone before noon goes at n
   const r2 = E.check(S, 'area_reading', fill('area_reading', ['Test room,,temperature,18.0,21.0,,2026-12-19,,,,,,,']), Object.assign({}, CTX, { today: '2026-12-19', now: '2026-12-19T15:00:00.000Z', find: Object.assign({}, CTX.find, { thermometer: lookup([]) }) })).rows[0];
   assert.equal(r2.fields.period_start, '2026-12-19T12:00:00Z', r2.why);   // after noon: the slot as before
 });
+
+test('an exported job file is already on file: a list of animals in any order, and a time not given written FALSE @regression', () => {
+  const row = (o) => Object.assign({ id: 'TEST-l1', check_type_id: 'TEST-ct-1', outcome: 'ok', happened_at: '2026-11-10T09:00:00Z' }, o);
+  const any = (id) => ({ hit: { id } }), ctx = (existing) => Object.assign({}, CTX, { existing, find: { check_type: any, area: any, subject: any } });
+  const state = (from, existing) => { const x = E.check(S, 'check_log', E.exportCsv(S, 'check_log', [from], () => '').text, ctx(existing)).rows[0]; return x.state + (x.state === 'bad' ? ' ' + x.why : ''); };
+  const round = row({ covered_ids: 'TEST-D3|TEST-D1|TEST-D2' }), clean = row({ area_id: 'TEST-area-1', time_given: 'FALSE' });
+  assert.equal(state(round, [round]), 'have');
+  assert.equal(state(clean, [clean]), 'have');
+  assert.equal(state(round, [row({ covered_ids: 'TEST-D3|TEST-D1' })]), 'ready');
+  assert.equal(state(clean, [row({ area_id: 'TEST-area-2', time_given: 'FALSE' })]), 'ready');
+  assert.equal(state(clean, [row({ area_id: 'TEST-area-1', time_given: 'part:1' })]), 'ready');
+});
