@@ -4078,5 +4078,13 @@
  {
   "title": "frame on: an approved Settings name opens its card on the Settings page, open and in view @regression",
   "ref": 1
+ },
+ {
+  "title": "frame on in the rows but ${file} does not load: the hub still opens signed in and its menu works @regression",
+  "ref": 1
+ },
+ {
+  "title": "frame on at ${width}px: the search, sort and filter bar on each list page is in the page and not under the bottom menu @regression",
+  "ref": 1
  }
 ]

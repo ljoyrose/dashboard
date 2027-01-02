@@ -58,21 +58,21 @@
   var BAR_START = ['tasks', 'records', 'evidence', 'reports'];
   var BAR_MAX = 4;
   var P = {
-    main: '<path class="s" d="M4 11l8-7 8 7v9H4z"/><path class="d" d="M10 20v-5h4v5"/>',
-    goals: '<circle class="s" cx="12" cy="12" r="9"/><circle class="d" cx="12" cy="12" r="5"/><circle class="d" cx="12" cy="12" r="1"/>',
-    rules: '<path class="s" d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>',
-    sops: '<path class="s" d="M7 3h7l4 4v14H7z"/><path class="d" d="M10 12h5M10 16h5"/>',
-    tasks: '<rect class="s" x="4" y="4" width="16" height="16" rx="3"/><path class="d" d="M8.5 12.5l2.5 2.5 4.5-5.5"/>',
-    records: '<path class="s" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
-    evidence: '<path class="s" d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle class="d" cx="12" cy="13" r="3.5"/>',
-    reports: '<rect class="s" x="4" y="11" width="4" height="9" rx="1"/><rect class="s" x="10" y="4" width="4" height="16" rx="1"/><rect class="s" x="16" y="14" width="4" height="6" rx="1"/>',
-    settings: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle class="s" cx="16" cy="7" r="2"/><circle class="s" cx="8" cy="17" r="2"/>',
+    main: '<path class="fr-s" d="M4 11l8-7 8 7v9H4z"/><path class="fr-d" d="M10 20v-5h4v5"/>',
+    goals: '<circle class="fr-s" cx="12" cy="12" r="9"/><circle class="fr-d" cx="12" cy="12" r="5"/><circle class="fr-d" cx="12" cy="12" r="1"/>',
+    rules: '<path class="fr-s" d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>',
+    sops: '<path class="fr-s" d="M7 3h7l4 4v14H7z"/><path class="fr-d" d="M10 12h5M10 16h5"/>',
+    tasks: '<rect class="fr-s" x="4" y="4" width="16" height="16" rx="3"/><path class="fr-d" d="M8.5 12.5l2.5 2.5 4.5-5.5"/>',
+    records: '<path class="fr-s" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
+    evidence: '<path class="fr-s" d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle class="fr-d" cx="12" cy="13" r="3.5"/>',
+    reports: '<rect class="fr-s" x="4" y="11" width="4" height="9" rx="1"/><rect class="fr-s" x="10" y="4" width="4" height="16" rx="1"/><rect class="fr-s" x="16" y="14" width="4" height="6" rx="1"/>',
+    settings: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle class="fr-s" cx="16" cy="7" r="2"/><circle class="fr-s" cx="8" cy="17" r="2"/>',
     gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     warn: '<path d="M12 4 3 20h18z"/><path d="M12 10v4M12 17h.01"/>',
     out: '<path d="M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h9"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
   };
-  function svg(k) { return '<svg class="fi" viewBox="0 0 24 24" aria-hidden="true">' + P[k] + '</svg>'; }
+  function svg(k) { return '<svg class="fr-i" viewBox="0 0 24 24" aria-hidden="true">' + P[k] + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function heading(id) { for (var i = 0; i < HEADINGS.length; i++) if (HEADINGS[i].id === id) return HEADINGS[i]; return null; }
   function headingOf(view) { var c = view === 'admin' ? ((root.FrameView && root.FrameView._card) || '') : '', i; if (c) for (i = 0; i < HEADINGS.length; i++) if (HEADINGS[i].tabs.some(function (t) { return t.pages.some(function (p) { return p.card === c; }); })) return HEADINGS[i]; for (i = 0; i < HEADINGS.length; i++) if (HEADINGS[i].views.indexOf(view) >= 0) return HEADINGS[i]; return null; }
@@ -85,7 +85,7 @@
   function isCur(p, cur) { return p.v === cur && (!p.card || p.card === openCard()); }
   function tabOf(h, cur) { var c = openCard(), i; if (cur === 'admin' && c) for (i = 0; i < h.tabs.length; i++) if (h.tabs[i].pages.some(function (p) { return p.card === c; })) return h.tabs[i]; for (i = 0; i < h.tabs.length; i++) if (h.tabs[i].pages.some(function (p) { return p.v === cur && !p.card; })) return h.tabs[i]; for (i = 0; i < h.tabs.length; i++) if (h.tabs[i].pages.some(function (p) { return p.v === cur; })) return h.tabs[i]; return null; }
   function href(p) { if (p.href) return p.href; var v = view(p.v) || {}; return typeof v.href === 'function' ? v.href() : (v.href || ''); }
-  function count(n, late) { return n ? '<span class="fct' + (late ? ' late' : '') + '">' + esc(n) + '</span>' : ''; }
+  function count(n, late) { return n ? '<span class="fr-ct' + (late ? ' late' : '') + '">' + esc(n) + '</span>' : ''; }
   function sum(h, o) { var t = 0, l = false; h.views.forEach(function (v) { var n = +(o.counts && o.counts[v]) || 0; t += n; if (n && o.late && o.late[v]) l = true; }); return [t, l]; }
   function on(o) {
     var rows = (o && o.rows) || [], iso = String((o && o.iso) || '').slice(0, 10), best = null;
@@ -114,34 +114,34 @@
     var has = o.has || function () { return true; };
     return SIDE.map(heading).filter(function (h) { return live(h, has).length; }).map(function (h) {
       var s = sum(h, o);
-      return '<button type="button" class="fnav" data-go="' + esc(go(h, has, o.first)) + '" data-heading="' + h.id + '" style="--fc:' + h.c + '">' + svg(h.icon) + '<span class="fw">' + esc(h.label) + count(s[0], s[1]) + '</span></button>';
+      return '<button type="button" class="fr-nav" data-go="' + esc(go(h, has, o.first)) + '" data-heading="' + h.id + '" style="--fc:' + h.c + '">' + svg(h.icon) + '<span class="fr-w">' + esc(h.label) + count(s[0], s[1]) + '</span></button>';
     }).join('');
   }
   function bottom(o) {
     var has = o.has || function () { return true; };
     var ids = ['main'].concat(bar(o)).map(heading).filter(function (h) { return live(h, has).length; });
-    return '<div class="fbar">' + ids.map(function (h) {
+    return '<div class="fr-menu">' + ids.map(function (h) {
       var s = sum(h, o);
-      return '<button type="button" class="fbt" data-go="' + esc(go(h, has, o.first)) + '" data-heading="' + h.id + '" style="--fc:' + h.c + '">' + svg(h.icon) + '<span class="fw">' + esc(h.label) + count(s[0], s[1]) + '</span><u class="bar" aria-hidden="true"></u></button>';
+      return '<button type="button" class="fr-tab" data-go="' + esc(go(h, has, o.first)) + '" data-heading="' + h.id + '" style="--fc:' + h.c + '">' + svg(h.icon) + '<span class="fr-w">' + esc(h.label) + count(s[0], s[1]) + '</span><u class="bar" aria-hidden="true"></u></button>';
     }).join('') + '</div>';
   }
   function link(cls, lab, p, cur, cnt) {
-    var a = ' class="' + cls + '"' + (cur ? ' aria-current="page"' : ''), inner = '<span class="fw">' + esc(lab) + cnt + '</span>', u = href(p);
+    var a = ' class="' + cls + '"' + (cur ? ' aria-current="page"' : ''), inner = '<span class="fr-w">' + esc(lab) + cnt + '</span>', u = href(p);
     return u ? '<a' + a + ' href="' + esc(u) + '">' + inner + '</a>' : '<button type="button"' + a + ' data-go="' + esc(p.v) + '"' + (p.card ? (p.card === 'map' || p.card === 'menu' ? '' : ' data-adm-pre="' + esc(p.card) + '"') + ' data-frame-card="' + esc(p.card) + '"' : '') + '>' + inner + '</button>';
   }
   function chips(o) {
     var has = o.has || function () { return true; }, h = o.current ? headingOf(o.current) : null;
     if (!h) return '';
     var tabs = h.tabs.filter(function (t) { return tabOn(t, has); }), cur = tabOf(h, o.current);
-    var row = tabs.length < 2 ? '' : '<div class="fsubs">' + tabs.map(function (t) {
+    var row = tabs.length < 2 ? '' : '<div class="fr-subs">' + tabs.map(function (t) {
       var first = t.pages.filter(function (p) { return pageOn(p, has); })[0], n = 0, late = false;
       t.pages.forEach(function (p) { var c = +(o.counts && o.counts[p.v]) || 0; n += c; if (c && o.late && o.late[p.v]) late = true; });
-      return link('fsub', t.label ? word(t.label, o) : label(t.view), first, t === cur, count(n, late));
+      return link('fr-sub', t.label ? word(t.label, o) : label(t.view), first, t === cur, count(n, late));
     }).join('') + '</div>';
     var pages = cur ? cur.pages.filter(function (p) { return p.label && pageOn(p, has); }) : [];
     var all = cur ? cur.pages.filter(function (p) { return pageOn(p, has); }).length : 0;
-    var prow = all < 2 || !pages.length ? '' : '<div class="fpages">' + pages.map(function (p) {
-      return link('fpage', word(p.label, o), p, isCur(p, o.current), count(o.counts && o.counts[p.v], o.late && o.late[p.v]));
+    var prow = all < 2 || !pages.length ? '' : '<div class="fr-pages">' + pages.map(function (p) {
+      return link('fr-page', word(p.label, o), p, isCur(p, o.current), count(o.counts && o.counts[p.v], o.late && o.late[p.v]));
     }).join('') + '</div>';
     return row + prow;
   }
@@ -153,15 +153,15 @@
     return out;
   }
   function top() {
-    return '<button type="button" class="btn house-ib fburger" data-frame-menu aria-label="Menu" aria-expanded="false" aria-controls="framePanel">' + svg('menu') + '</button>'
-      + '<span class="ftile" aria-hidden="true"><i></i></span>';
+    return '<button type="button" class="btn house-ib fr-burger" data-frame-menu aria-label="Menu" aria-expanded="false" aria-controls="framePanel">' + svg('menu') + '</button>'
+      + '<span class="fr-tile" aria-hidden="true"><i></i></span>';
   }
   function tools(o) {
     var n = o.needs || 0;
-    return '<span class="fsv" role="status" data-frame-saved>' + esc(o.saved || '') + '</span>'
-      + '<button type="button" class="btn house-ib fneeds" data-go="map" aria-label="' + esc('Needs you' + (n ? ', ' + n : '')) + '">' + svg('warn') + count(n, o.needsLate) + '</button>'
-      + '<button type="button" class="btn house-ib fset" data-go="admin" data-heading="settings" aria-label="Settings">' + svg('gear') + '</button>'
-      + '<button type="button" class="btn house-ib fout" data-signout="1" aria-label="Log out">' + svg('out') + '</button>';
+    return '<span class="fr-sv" role="status" data-frame-saved>' + esc(o.saved || '') + '</span>'
+      + '<button type="button" class="btn house-ib fr-needs" data-go="map" aria-label="' + esc('Needs you' + (n ? ', ' + n : '')) + '">' + svg('warn') + count(n, o.needsLate) + '</button>'
+      + '<button type="button" class="btn house-ib fr-set" data-go="admin" data-heading="settings" aria-label="Settings">' + svg('gear') + '</button>'
+      + '<button type="button" class="btn house-ib fr-out" data-signout="1" aria-label="Log out">' + svg('out') + '</button>';
   }
   function mark(view) {
     var h = headingOf(view), doc = root.document;

@@ -27,7 +27,7 @@ base.describe('frame off', () => {
   test('no nav.frame row: the frame stays off and the old bar is unchanged @regression', async ({ page }) => {
   await open(page);
   await expect(page.locator('html')).not.toHaveClass(/\bframe-on\b/);
-  await expect(page.locator('#nav .fbar')).toHaveCount(0);
+  await expect(page.locator('#nav .fr-menu')).toHaveCount(0);
   await expect(page.locator('#nav [data-house-more]')).toHaveCount(1);
   await expect(page.locator('#frameSide')).toBeHidden();
 });
@@ -43,9 +43,9 @@ for (const width of [390, 1400]) {
     await expect(page.locator('html')).toHaveClass(/\bframe-on\b/);
     const bg = await page.locator('header.top').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(document.body).getPropertyValue('--card')]);
     expect(bg[0]).toBe('rgb(255, 255, 255)');
-    const bar = page.locator('#nav .fbar .fbt');
+    const bar = page.locator('#nav .fr-menu .fr-tab');
     await expect(bar).toHaveCount(5);
-    expect(await bar.locator('.fw').evaluateAll((l) => l.map((e) => e.firstChild.textContent))).toEqual(['Main', 'Tasks', 'Records', 'Evidence', 'Reports']);
+    expect(await bar.locator('.fr-w').evaluateAll((l) => l.map((e) => e.firstChild.textContent))).toEqual(['Main', 'Tasks', 'Records', 'Evidence', 'Reports']);
     await expect(page.locator('#nav [data-house-more]')).toBeHidden();
     await expect(page.locator('header [aria-label="Settings"]')).toBeVisible();
     await expect(page.locator('header [aria-label="Log out"]')).toBeVisible();
@@ -53,14 +53,14 @@ for (const width of [390, 1400]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (width >= 768) {
       await expect(page.locator('#frameSide')).toBeVisible();
-      const side = await page.locator('#frameSide .fnav .fw').evaluateAll((l) => l.map((e) => e.firstChild.textContent));
+      const side = await page.locator('#frameSide .fr-nav .fr-w').evaluateAll((l) => l.map((e) => e.firstChild.textContent));
       expect(side).toEqual(HEAD.filter((h) => side.includes(h)));
       expect(side.length).toBeGreaterThanOrEqual(6);
     } else {
       await expect(page.locator('#frameSide')).toBeHidden();
       await page.locator('[data-frame-menu]').click();
       await expect(page.locator('#framePanel')).toBeVisible();
-      await page.locator('#framePanel .fnav[data-heading="records"]').click();
+      await page.locator('#framePanel .fr-nav[data-heading="records"]').click();
       await expect(page.locator('#framePanel')).toBeHidden();
       await expect(page.locator('#main')).toHaveAttribute('data-view', 'dogs');
     }
@@ -70,26 +70,26 @@ for (const width of [390, 1400]) {
 test('frame on: selecting never moves the bottom menu words, and the selected heading shows its colour, not a fill @regression', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await open(page);
-  const boxes = () => page.locator('#nav .fbt .fw').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)]; }));
+  const boxes = () => page.locator('#nav .fr-tab .fr-w').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)]; }));
   const before = await boxes();
-  await page.locator('#nav .fbt[data-heading="records"]').click();
-  await expect(page.locator('#nav .fbt[data-heading="records"]')).toHaveAttribute('aria-current', 'page');
+  await page.locator('#nav .fr-tab[data-heading="records"]').click();
+  await expect(page.locator('#nav .fr-tab[data-heading="records"]')).toHaveAttribute('aria-current', 'page');
   expect(await boxes()).toEqual(before);
-  await expect.poll(() => page.locator('#nav .fbt[data-heading="records"]').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('u')).width])).toEqual(['rgba(0, 0, 0, 0)', '34px']);
+  await expect.poll(() => page.locator('#nav .fr-tab[data-heading="records"]').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('u')).width])).toEqual(['rgba(0, 0, 0, 0)', '34px']);
 });
 
 test('frame on: approved one-word sub-tabs show for Main, Tasks, Records and SOPs, and the animal words come from the settings @regression', async ({ page }) => {
   await open(page);
-  const tabs = async (v) => { await page.evaluate((x) => go(x, false), v); return page.locator('#chips .fsub .fw').evaluateAll((l) => l.map((e) => e.firstChild.textContent)); };
+  const tabs = async (v) => { await page.evaluate((x) => go(x, false), v); return page.locator('#chips .fr-sub .fr-w').evaluateAll((l) => l.map((e) => e.firstChild.textContent)); };
   expect(await tabs('map')).toEqual(['Home', 'Decide']);
   expect(await tabs('work')).toEqual(['Due', 'Lists', 'Rota']);
   const rec = await tabs('dogs');
   const animals = await page.evaluate(() => spMany());
   expect(rec.slice(0, 3)).toEqual([animals, 'Site', 'People']);
   for (const t of rec) expect(t.trim().split(/\s+/).length, t).toBe(1);
-  await expect(page.locator('#chips .fpages .fpage .fw').first()).toHaveText(new RegExp('^' + animals + '[0-9]*$'));
+  await expect(page.locator('#chips .fr-pages .fr-page .fr-w').first()).toHaveText(new RegExp('^' + animals + '[0-9]*$'));
   await page.evaluate(() => go('areas', false));
-  expect(await page.locator('#chips .fpages .fpage .fw').evaluateAll((l) => l.map((e) => e.firstChild.textContent))).toEqual(['Areas', 'Temperatures', 'Archive']);
+  expect(await page.locator('#chips .fr-pages .fr-page .fr-w').evaluateAll((l) => l.map((e) => e.firstChild.textContent))).toEqual(['Areas', 'Temperatures', 'Archive']);
 });
 
 test('frame on: every view of the old menu is still reachable from a heading @regression', async ({ page }) => {
@@ -111,13 +111,13 @@ test('frame on: an approved Settings name opens its card on the Settings page, o
     await open(page);
     await page.locator('header [aria-label="Settings"]').click();
     await expect(page.locator('#main')).toHaveAttribute('data-view', 'admin');
-    await page.locator('#chips .fsub', { hasText: 'Devices' }).click();
-    await page.locator('#chips .fpage', { hasText: 'This device' }).click();
+    await page.locator('#chips .fr-sub', { hasText: 'Devices' }).click();
+    await page.locator('#chips .fr-page', { hasText: 'This device' }).click();
     const card = page.locator('#adm-saving');
     await expect(card).toBeVisible();
     await expect(card).toBeInViewport();
-    await expect(page.locator('#chips .fpage[aria-current]')).toHaveText('This device');
-    await expect(page.locator('#chips .fsub[aria-current]')).toHaveText('Devices');
+    await expect(page.locator('#chips .fr-page[aria-current]')).toHaveText('This device');
+    await expect(page.locator('#chips .fr-sub[aria-current]')).toHaveText('Devices');
   });
 
 test('frame on: the dot panel is gone, Look opens from the top bar, and the saving card opens in Settings > This device @regression', async ({ page }) => {
@@ -148,4 +148,48 @@ test('frame on: a save shows Saved and its time in one place on the top bar, and
   await page.evaluate(() => navPatch());
   await expect(page.locator('header [data-frame-saved]')).toHaveText(/^Saved \d/);
 });
+});
+
+base.describe('frame files missing or frame on with page tools', () => {
+  const frameAll = base.extend({ world: async ({ world }, use) => {
+    const f = world.files.find((x) => x.name === RULE), add = 'fr1,t,nav.frame,1,2026-01-01,Pretend setting,,,\nfr2,t,nav.view.litters,1,2026-01-01,Pretend setting,,,\nfr3,t,nav.view.buyers,1,2026-01-01,Pretend setting,,,\n';
+    if (f) { f.content = f.content.replace(/\n?$/, '\n') + add; f.size = String(f.content.length); }
+    else world.file('bld-frame-rule', RULE, 'id,tenant_id,rule_key,value,effective_from,source,note,set_at,set_by\n' + add, { parents: [IDS.bld], driveId: 'drv-alpha1' });
+    await use(world);
+  } });
+  for (const file of ['frame.js', 'frame.css']) {
+    const test = withFrame;
+    test(`frame on in the rows but ${file} does not load: the hub still opens signed in and its menu works @regression`, async ({ page, allowedConsole }) => {
+      allowedConsole.push(/Failed to load resource|ERR_FAILED/);
+      await page.route((u) => u.pathname.endsWith('/cdhub/' + file), (route) => route.abort());
+      await open(page);
+      await expect(page.locator('#main')).toHaveAttribute('data-view', 'map');
+      await expect(page.locator('#main')).not.toContainText('Getting things ready');
+      if (file === 'frame.js') {
+        await expect(page.locator('html')).not.toHaveClass(/\bframe-on\b/);
+        await expect(page.locator('#nav [data-house-more]')).toHaveCount(1);
+      }
+      await page.evaluate(() => go('dogs', true));
+      await expect(page.locator('#main')).toHaveAttribute('data-view', 'dogs');
+    });
+  }
+  for (const width of [390, 1280]) {
+    const test = frameAll;
+    test(`frame on at ${width}px: the search, sort and filter bar on each list page is in the page and not under the bottom menu @regression`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      for (const v of ['dogs', 'litters', 'sops', 'buyers']) {
+        await page.evaluate((x) => go(x, false), v);
+        await expect(page.locator('#main')).toHaveAttribute('data-view', v);
+        if (v === 'buyers' && !(await page.locator('#main .fbar').count())) await page.evaluate(() => { const d = document.createElement('div'); d.className = 'fbar'; d.innerHTML = '<div class="srow">probe</div>'; document.querySelector('#main').prepend(d); });
+        const bar = page.locator('#main .fbar').first();
+        await expect(bar, v).toBeVisible();
+        await bar.scrollIntoViewIfNeeded();
+        const r = await bar.evaluate((e) => { const b = e.getBoundingClientRect(), m = document.querySelector('#nav .fr-menu').getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + Math.min(b.height / 2, 20), hit = document.elementFromPoint(x, y); return { fixed: getComputedStyle(e).position === 'fixed', mine: !!hit && e.contains(hit), overlap: !(b.bottom <= m.top || b.top >= m.bottom || b.right <= m.left || b.left >= m.right) }; });
+        expect(r.fixed, v + ' bar not pinned to the screen').toBe(false);
+        expect(r.mine, v + ' bar is what a tap hits').toBe(true);
+        expect(r.overlap, v + ' bar clear of the bottom menu').toBe(false);
+      }
+    });
+  }
 });
