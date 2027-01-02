@@ -1016,7 +1016,7 @@ test.describe('Studio page', () => {
     }
     // Bottom-tab counts follow the owner's tab picks (2 Nov): ring only, grey while waiting, rose when late; never a fill.
     const tab = await look('nav.tabs #nLine');
-    expect(tab, 'tab').toMatchObject({ b: '1px solid', bc: 'rgb(107, 98, 87)', bg: 'rgba(0, 0, 0, 0)', w: '600', num: 'tabular-nums', r: '12px', fs: '14px' }); // the grey read-only ring (--house-ring); a 14px number (the owner's pick A, 2 Nov)
+    expect(tab, 'tab').toMatchObject({ b: '1px solid', bc: 'rgb(107, 98, 87)', bg: 'rgba(0, 0, 0, 0)', w: '600', num: 'tabular-nums', r: '12px', fs: '14px' });
     const need = await look('nav.tabs #nMe');
     // Rose = late only (the owner's sweep, 3 Nov 2026: a rose count is read out as "N late"): rose edge (--ljr-2) when one is late, else grey.
     const late = await page.locator('nav.tabs #nMe').evaluate((e) => e.classList.contains('need'));
