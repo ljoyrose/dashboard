@@ -83,6 +83,25 @@ def inside_repo(p):
     return real == root or real.startswith(root + os.sep)
 
 
+class FixtureTerm:
+    PREFIX = "=fixture "
+
+    def __init__(self, term):
+        self.rx = re.compile(r"(?<![A-Za-z0-9])" + re.escape(term) + r"(?![A-Za-z0-9])")
+
+    def search(self, text):
+        return None
+
+    def sub(self, repl, text):
+        return text
+
+
+def term_rx(t):
+    if t.startswith(FixtureTerm.PREFIX) and t[len(FixtureTerm.PREFIX):].strip():
+        return FixtureTerm(t[len(FixtureTerm.PREFIX):].strip())
+    return re.compile(r"(?<![A-Za-z0-9])" + re.escape(t) + r"(?![A-Za-z0-9])", re.I)
+
+
 def load_denylist():
     """Load denylist terms from the env var or env-named file and return them as case-insensitive regexes; exit 2 if none."""
     raw = os.environ.get("PRIVACY_DENYLIST", "")
@@ -96,7 +115,7 @@ def load_denylist():
     if not terms:
         print("SETUP: no denylist (PRIVACY_DENYLIST secret or PRIVACY_DENYLIST_FILE). Failing closed.")
         sys.exit(2)
-    return [re.compile(r"(?<![A-Za-z0-9])" + re.escape(t) + r"(?![A-Za-z0-9])", re.I) for t in terms]
+    return [term_rx(t) for t in terms]
 
 
 def load_allow():
@@ -136,14 +155,15 @@ def redact(path, deny):
 
 def scan_text(path, text, deny, allow, where, out):
     """Scan one file's text and name for denylist terms, emails, Drive ids and phone numbers; append findings to out."""
-    shown = redact(path, deny)
     if any(fnmatch.fnmatch(path, g) for g in allow["path"]):
         return
+    fixture = any(fnmatch.fnmatch(path, g) for g in FIXTURE_PATHS)
+    deny = [d.rx if fixture and isinstance(d, FixtureTerm) else d for d in deny]
+    shown = redact(path, deny)
     for i, rx in enumerate(deny, 1):
         if rx.search(path):
             out.append(("DENY", f"{where}{shown}: DENY term #{i} in the file name"))
     drive_ok = any(fnmatch.fnmatch(path, g) for g in allow["drive"])
-    fixture = any(fnmatch.fnmatch(path, g) for g in FIXTURE_PATHS)
     made_up = FIXTURE_ID_LOOSE if fixture else FIXTURE_ID
     for n, line in enumerate(text.splitlines(), 1):
         for i, rx in enumerate(deny, 1):
@@ -163,6 +183,8 @@ def scan_path(path, where, allow, out, deny=()):
     """Append a PATH finding when the path matches a blocked pattern and is not allow-listed."""
     if any(fnmatch.fnmatch(path, g) for g in allow["path"]):
         return
+    if any(fnmatch.fnmatch(path, g) for g in FIXTURE_PATHS):
+        deny = [d.rx if isinstance(d, FixtureTerm) else d for d in deny]
     if any(fnmatch.fnmatch(path, g) for g in BLOCKED_PATHS):
         out.append(("PATH", f"{where}{redact(path, deny)}: PATH never committed in this public repo (keep it on Drive)"))
 

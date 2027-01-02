@@ -7,6 +7,8 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 GUARD = os.path.join(HERE, "privacy_guard.py")
 T1, T2 = "ZEBRA" + "QUILL", "Moon" + "kettle"
 FAKE = T1 + "\n" + T2
+T3 = "Pebble" + "wick"
+FIX = T1 + "\n=fixture " + T3
 AT = "@"
 BIZ = "owner" + AT + "biz.example.org"
 FAKE_ID = "1" + "FAKE" * 8                       # 33 chars, Drive file id shape, marked made-up (not flagged)
@@ -54,6 +56,29 @@ class Repo:
 
 class T(unittest.TestCase):
     def setUp(self): self.r = Repo()
+
+    def test_fixture_term_exact_case_in_test_file_blocked_and_never_printed(self):
+        self.r.write("tests/a.test.js", f"name: '{T3}'\n"); p = self.r.run("--staged", deny=FIX)
+        self.assertEqual(p.returncode, 1); self.assertIn("DENY term #2", fails(p)); self.assertNotIn(T3, p.stdout)
+
+    def test_fixture_term_other_case_in_test_file_passes(self):
+        self.r.write("tests/a.test.js", f"colour: '{T3.lower()}'\n"); self.assertEqual(self.r.run("--staged", deny=FIX).returncode, 0)
+
+    def test_fixture_term_outside_test_files_passes(self):
+        self.r.write("src/a.js", f"var x = '{T3}';\n"); self.assertEqual(self.r.run("--staged", deny=FIX).returncode, 0)
+
+    def test_fixture_term_in_test_file_name_blocked_and_redacted(self):
+        self.r.write(f"tests/{T3}.spec.js", "x\n"); p = self.r.run("--staged", deny=FIX)
+        self.assertEqual(p.returncode, 1); self.assertIn("[term#2]", p.stdout); self.assertNotIn(T3, p.stdout)
+
+    def test_fixture_term_in_range_commit_blocked_message_passes(self):
+        base = self.r.head(); self.r.write("tests/b.test.js", f"'{T3}'\n"); self.r.commit(f"add {T3}")
+        p = self.r.run("--range", f"{base}..HEAD", deny=FIX)
+        self.assertEqual(p.returncode, 1); self.assertIn("DENY term #2", fails(p)); self.assertNotIn("commit message", fails(p))
+
+    def test_plain_terms_still_apply_beside_fixture_terms(self):
+        self.r.write("src/a.js", T1.lower() + "\n"); p = self.r.run("--staged", deny=FIX)
+        self.assertEqual(p.returncode, 1); self.assertIn("DENY term #1", fails(p))
 
     # --- the 17 draft tests (same checks, fake data built at run time) ---
     def test_clean_passes(self):
