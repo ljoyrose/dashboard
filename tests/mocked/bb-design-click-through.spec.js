@@ -579,3 +579,29 @@ test.describe('Breed 7 row spacing and type at phone, tablet and desktop', () =>
     });
   }
 });
+
+test.describe('Breed Better tab bar matches the house tab bar', () => {
+  test.use({ viewport: { width: 390, height: 900 } });
+  test('the five tabs are light cards on the frame with a short line that widens and takes a colour on hover and when selected', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-13T10:00:00Z'));
+    await page.goto('cdhub/#/breed/dogs');
+    await signIn(page);
+    const tabs = page.locator('#bbRoot nav.bb-tabs .bb-tab');
+    await expect(tabs).toHaveCount(5);
+    const look = () => page.evaluate(() => {
+      const q = (el) => { const cs = getComputedStyle(el), bar = getComputedStyle(el.querySelector('.bar')); return { bg: cs.backgroundColor, radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, bar: parseFloat(bar.width), barBg: bar.backgroundColor, cur: el.getAttribute('aria-current') }; };
+      return Array.from(document.querySelectorAll('#bbRoot nav.bb-tabs .bb-tab')).map(q);
+    });
+    await expect.poll(async () => { const r = await look(); const a = r.find((x) => x.cur === 'page'), b = r.find((x) => x.cur !== 'page'); return a.bar > b.bar; }).toBe(true);
+    const rest = await look();
+    expect(rest.every((x) => x.radius === rest[0].radius && parseFloat(x.radius) > 0 && x.border === '0px')).toBe(true);
+    const sel = rest.find((x) => x.cur === 'page'), idle = rest.find((x) => x.cur !== 'page');
+    expect(sel.bar).toBeGreaterThan(idle.bar);
+    expect(sel.barBg).not.toBe(idle.barBg);
+    await expect(page.locator('#bbRoot nav.bb-tabs .bb-tab[aria-current=page]')).toHaveCSS('box-shadow', 'none');
+    const after = await page.evaluate(() => getComputedStyle(document.querySelector('#bbRoot nav.bb-tabs .bb-tab[aria-current=page] > span'), '::after').content);
+    expect(['none', 'normal']).toContain(after);
+    await tabs.nth(3).hover();
+    await expect.poll(async () => (await look())[3].bar).toBeGreaterThan(idle.bar);
+  });
+});
