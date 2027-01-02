@@ -929,7 +929,7 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     expect(await card.locator('.nm').evaluate((e) => getComputedStyle(e).webkitLineClamp)).toBe('2');
   });
 
-  test('Dogs: Moxiclear Rx expiry and the Rx link are read from the subject table', async ({ page, guard }) => {
+  test('Dogs: the prescription date and its link are read from the subject table and sit under Medicines', async ({ page, guard }) => {
     setRx(guard.world, {
       'sub-test-dog-1': { date: '2026-10-01', exp: '2026-11-06', url: 'https://example.test/rx/sample-one' },
       'sub-test-dog-2': { exp: '', url: 'https://example.test/rx/sample-two' },
@@ -939,10 +939,16 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await signIn(page);
     await openTab(page, 'dogs');
     const card = (name) => page.locator('.dc', { has: page.locator('.nm', { hasText: name }) });
-    // Rx sits behind More (layout A, Report 12 Nov 2026)
-    for (const n of ['Test Dog One', 'Test Dog Two', 'Test Pup One']) await card(n).locator('details.more > summary').click();
+    const uk = (iso) => page.evaluate((d) => ukDate(d), iso);
+    const line = (c) => c.locator('details.meds [data-k="med-rxs"] [data-k="med-rx-old"]');
+    for (const n of ['Test Dog One', 'Test Dog Two', 'Test Pup One']) {
+      await card(n).locator('details.meds > summary').click();
+      await expect(line(card(n))).toHaveCount(1);
+      await expect(card(n).locator('details.more')).not.toContainText('Rx');
+    }
     const one = card('Test Dog One');
-    await expect(one.locator('.wt', { hasText: 'Moxiclear' })).toContainText('6 Nov 2026');
+    await expect(line(one).locator('b')).toHaveText('Prescription');
+    await expect(line(one).locator('.pill')).toHaveText('Expired ' + await uk('2026-11-06'));
     const rx = one.getByRole('link', { name: 'Rx' });
     await expect(rx).toHaveAttribute('href', 'https://example.test/rx/sample-one');
     await expect(rx).toHaveAttribute('target', '_blank');
@@ -954,10 +960,15 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     expect(look).toEqual({ h: 36, fs: '14px', fw: '600', r: '12px', bw: '1px' });
     const two = card('Test Dog Two');
     await expect(two.getByRole('link', { name: 'Rx' })).toHaveAttribute('href', 'https://example.test/rx/sample-two');
-    await expect(two.locator('.wt', { hasText: 'Moxiclear' })).not.toContainText(/\d/);
+    await expect(line(two).locator('b')).toHaveText('Prescription');
+    await expect(line(two).locator('.pill')).toHaveCount(0);
     const pup = card('Test Pup One');
-    await expect(pup.locator('.wt', { hasText: 'Moxiclear' })).toContainText('2 Mar 2026');
+    await expect(line(pup).locator('.pill')).toHaveText('Expired ' + await uk('2026-03-02'));
     await expect(pup.getByRole('link', { name: 'Rx' })).toHaveCount(0);
+
+    const pill = (iso) => page.evaluate((on) => { const e = document.createElement('div'); e.innerHTML = medRxOldHtml({ rxExpiry: on }); return e.querySelector('.pill').textContent; }, iso);
+    expect(await pill(await page.evaluate(() => todayLondon()))).toMatch(/^Valid to /);
+    expect(await pill('2099-01-02')).toBe('Valid to ' + await uk('2099-01-02'));
 
     setRx(guard.world, {
       'sub-test-dog-1': { exp: '', url: '' },
@@ -967,7 +978,7 @@ test.describe('CD Hub Bloodline screens (built from what the page already reads)
     await page.locator('header button[data-reload]').click();
     await expect(page.locator('#nav button[data-go="dogs"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.dc a', { hasText: 'Rx' })).toHaveCount(0);
-    await expect(page.locator('#rows')).not.toContainText('Moxiclear');
+    await expect(page.locator('[data-k="med-rx-old"]')).toHaveCount(0);
     await expect(page.locator('#rows')).not.toContainText('javascript:');
   });
 

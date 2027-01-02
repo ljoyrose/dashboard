@@ -3467,8 +3467,13 @@ function medRxChip(dogId,rxId){
  if(r.state.st==='used') return '<span class="pill med-chip-warn" data-k="med-rx-chip">Repeats used up</span>';
  return '<span class="pill med-chip-ok" data-k="med-rx-chip">Prescription on file ✓</span>';
 }
+function medRxOldHtml(d){
+ var on=ukDate(d.rxExpiry), href=safeUrl(d.rxUrl); if(!on&&!href) return '';
+ return '<div class="med-rx" data-k="med-rx-old"><div class="dcs-row"><b>Prescription</b>'+(!on?'':d.rxExpiry<todayLondon()?'<span class="pill med-chip-warn">Expired '+esc(on)+'</span>':'<span class="pill med-chip-ok">Valid to '+esc(on)+'</span>')
+  +(href?'<a class="cb" href="'+esc(href)+'" target="_blank" rel="noopener" aria-label="'+esc('Rx for '+(d.name||'this dog'))+'">Rx</a>':'')+'</div></div>';
+}
 function medRxHtml(d){
- var list=medRxFor(d.id).filter(function(r){ return r.state.st!=='ended'; }); if(!list.length) return '';
+ var list=medRxFor(d.id).filter(function(r){ return r.state.st!=='ended'; }), old=medRxOldHtml(d); if(!list.length&&!old) return '';
  return '<div class="med-rxs" data-k="med-rxs"><b>Prescriptions</b>'+list.map(function(r){ var x=r.rx, st=r.state, files=medRxFiles(x.id);
   var chip=st.st==='expired'?'<span class="pill med-chip-warn">Expired '+esc(dmyShort(x.valid_until))+'</span>':st.st==='used'?'<span class="pill med-chip-warn">Repeats used up</span>'
    :'<span class="pill med-chip-ok">'+(x.valid_until?'Valid to '+esc(dmyShort(x.valid_until)):'On file')+'</span>';
@@ -3476,7 +3481,7 @@ function medRxHtml(d){
    +'<div class="mut med-sub">'+esc(x.vet)+' · '+esc(dmyShort(x.issued_on))+(x.dose?' · '+esc(x.dose):'')+(x.course_days?' · '+esc(x.course_days)+' days':'')+'</div>'
    +'<div class="mut med-sub" data-k="med-rx-used">Courses under it: '+st.used+' of '+st.allowed+' allowed ('+(st.allowed-1)+' repeat'+(st.allowed-1!==1?'s':'')+') · '+(files?'<span data-k="med-rx-file">Photo or PDF on file ✓</span>':'<span class="med-miss" data-k="med-rx-file">No photo or PDF yet</span>')+'</div>'
    +'<div class="med-acts"><button type="button" class="cb" data-med-act="rxproof">Add photo or PDF</button><button type="button" class="cb med-rm" data-med-act="rxoff">Take off file</button></div></div>';
- }).join('')+'</div>';
+ }).join('')+old+'</div>';
 }
 function medRxForm(){
  var today=todayLondon(), six=new Date(today+'T12:00:00Z'); six.setUTCMonth(six.getUTCMonth()+6);
@@ -5403,14 +5408,6 @@ function drawDogs(){
     +vaccRow(d)
     +dnaRow(d)
     +litterRow(d)
-    +(function(){var rxWhen=ukDate(d.rxExpiry),rxHref=safeUrl(d.rxUrl);return(rxWhen||rxHref?
-      '<details class="dcs wt"'+(rxHref?' open':'')+' ><summary>'
-        +'<svg class="ricon" aria-hidden="true"><use href="#i-clipboard"/></svg>'
-        +'<span class="dcs-label">Moxiclear'+(rxWhen?' · <b>'+esc(rxWhen)+'</b>':'')+'</span>'
-      +'</summary><div class="dcs-bd">'
-        +(rxHref?'<a class="cb" href="'+esc(rxHref)+'" target="_blank" rel="noopener" aria-label="'+esc('Rx for '+(d.name||'this dog'))+'">Rx</a>':'<span class="mut">No Rx link</span>')
-      +'</div></details>'
-    :'');}())
     /* no job records on the dog card (the owner 29 Nov 2026: long, and mostly whole-site / all-dogs rows); rooms keep theirs */
     +'</div></details>'
   +'</div>'
