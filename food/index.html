@@ -500,7 +500,7 @@ a.tile:hover {background:var(--hov)} }
       { label: 'Owe GA', value: loaded ? '£' + owed.toFixed(2) : null, href: '#/invoices?unpaid', aria: loaded ? 'Owe GA: £' + owed.toFixed(2) + '. Open the unpaid invoices' : '' },
       { label: 'Today', value: loaded ? data.orders.filter(placedToday).length : null, href: '#/orders?today', aria: loaded ? 'Today: ' + data.orders.filter(placedToday).length + ' orders placed today. Open them' : '' }];
     var hasS = {}; data.orders.forEach(function (o) { if (o.s_no) hasS[String(o.order_no)] = true; });
-    var toSend = waiting().filter(function (r) { return /^SEND-/.test(r.key) && !hasS[r.key.slice(5)]; }).length;   // waiting for the owner's Send tap (8 Nov 2026)
+    var toSend = waiting().filter(function (r) { return /^SEND-/.test(r.key) && !hasS[r.key.slice(5)]; }).length;
     var xml = loaded && !late && !toSend ? '<a class="hm-xml" data-xml href="#/orders?ga" aria-label="✓ XML: every order reached GA. Open Not at GA yet">✓ XML</a>'
       : loaded && toSend ? '<a class="hm-xml need" data-send href="#/do" aria-label="' + toSend + ' order' + (toSend > 1 ? 's' : '') + ' waiting for your Send tap. Open them">' + toSend + ' to send</a>' : '';
     return '<h2 class="sr">Main</h2>' + DashKit.hubMain({ hub: 'food', rows: loaded ? mainRows() : [], nums: nums, doHref: '#/do', extra: xml, error: loaded ? '' : 'The GA Hub workbook: ' + failed });

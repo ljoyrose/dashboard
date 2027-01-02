@@ -15,6 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
 const KNOWN = join(HERE, 'known.json');
+const PINS = join(HERE, 'wf-pins.json');
 
 // ---------- helpers ----------
 const ext = (f) => (f.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
@@ -229,8 +230,9 @@ function blockBody(lines, from) {
   return body;
 }
 
-export function ruleWfPin(text, file) {
+export function ruleWfPin(text, file, ctx) {
   if (!isWorkflow(file)) return [];
+  const pins = (ctx && ctx.pins) || {};
   const out = [];
   text.split('\n').forEach((l, i) => {
     const m = l.match(/^\s*(?:-\s+)?uses\s*:\s*(.*)$/);
@@ -239,10 +241,22 @@ export function ruleWfPin(text, file) {
     const val = raw.replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '');
     if (val.startsWith('./')) return;
     if (!/^[\w.-]+\/[\w.\/-]+@[0-9a-f]{40}$/.test(val)) out.push(finding('WF-PIN', file, i + 1, `uses: ${val} is not pinned to a 40-hex commit sha`));
-    else if (!/\s#\s*v\d/.test(raw)) out.push(finding('WF-PIN', file, i + 1, `uses: ${val} has no "# vX" version comment`));
+    else if (!Object.prototype.hasOwnProperty.call(pins, val)) out.push(finding('WF-PIN', file, i + 1, `uses: ${val} is not listed in tools/lint/wf-pins.json`));
   });
   return out;
 }
+export function pinsUsed(text, file) {
+  if (!isWorkflow(file)) return [];
+  const out = [];
+  for (const l of text.split('\n')) {
+    const m = l.match(/^\s*(?:-\s+)?uses\s*:\s*(.*)$/);
+    if (!m) continue;
+    const val = m[1].replace(/\r$/, '').replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '');
+    if (/^[\w.-]+\/[\w.\/-]+@[0-9a-f]{40}$/.test(val)) out.push(val);
+  }
+  return out;
+}
+export const stalePins = (pins, used) => Object.keys(pins).filter((k) => !used.has(k)).sort();
 export function ruleWfPerms(text, file) {
   if (!isWorkflow(file)) return [];
   const lines = text.split('\n').map((l) => l.replace(/\r$/, ''));
@@ -289,7 +303,8 @@ const NOTE_RES = [
 ];
 // Comment spans [offset, text] of JS source: a small scanner that steps over strings, template literals and
 // regex literals, so "/*" or "//" inside them is not a comment.
-function jsComments(src, base = 0) {
+const REGEX_AFTER = /(?:^|[^\w$.])(?:return|typeof|case|do|else|in|of|new|delete|void|throw|yield|await|instanceof)\s*$/;
+export function jsComments(src, base = 0) {
   const out = [];
   let i = 0, prev = '';   // prev: last significant character in code, to tell a regex "/" from a division
   while (i < src.length) {
@@ -301,7 +316,7 @@ function jsComments(src, base = 0) {
       while (i < src.length && src[i] !== c) { if (src[i] === '\\') i++; else if (c !== '`' && src[i] === '\n') break; i++; }
       i++; prev = c; continue;
     }
-    if (c === '/' && (!prev || /[(,=:[!&|?{};+\-*%<>~^]/.test(prev))) {
+    if (c === '/' && (!prev || /[(,=:[!&|?{};+\-*%<>~^]/.test(prev) || REGEX_AFTER.test(src.slice(Math.max(0, i - 12), i)))) {
       i++;
       let cls = false;
       while (i < src.length && src[i] !== '\n') { const x = src[i]; if (x === '\\') i++; else if (x === '[') cls = true; else if (x === ']') cls = false; else if (x === '/' && !cls) break; i++; }
@@ -312,14 +327,14 @@ function jsComments(src, base = 0) {
   }
   return out;
 }
-const cssComments = (src, base = 0) => [...src.matchAll(/\/\*[\s\S]*?\*\//g)].map((m) => [base + m.index, m[0]]);
-function htmlComments(src) {
+export const cssComments = (src, base = 0) => [...src.matchAll(/\/\*[\s\S]*?\*\//g)].map((m) => [base + m.index, m[0]]);
+export function htmlComments(src) {
   const out = [...src.matchAll(/<!--[\s\S]*?-->/g)].map((m) => [m.index, m[0]]);
   for (const m of src.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script\s*>/gi)) out.push(...jsComments(m[2], m.index + m[1].length));
   for (const m of src.matchAll(/(<style\b[^>]*>)([\s\S]*?)<\/style\s*>/gi)) out.push(...cssComments(m[2], m.index + m[1].length));
   return out;
 }
-function ymlComments(src) {
+export function ymlComments(src) {
   const out = [];
   let off = 0;
   for (const l of src.split('\n')) {
@@ -357,9 +372,18 @@ export function scannedFiles(root = ROOT) {
     .filter((f) => /\.(html|css|js|mjs|yml)$/i.test(f))
     .filter((f) => !/(^|\/)node_modules\//.test(f) && !/^tests\/fixtures\//.test(f) && !/^docs\//.test(f) && !/\.min\.m?js$/i.test(f));   // minified third-party builds (.min.js, and pdf.js's .min.mjs) are not house code
 }
+export function pinsReport(root = ROOT) {
+  const pins = existsSync(PINS) ? JSON.parse(readFileSync(PINS, 'utf8')) : {};
+  const used = new Set();
+  for (const f of scannedFiles(root)) {
+    const p = join(root, f);
+    if (existsSync(p)) for (const v of pinsUsed(readFileSync(p, 'utf8'), f)) used.add(v);
+  }
+  return stalePins(pins, used);
+}
 export function lintRepo(root = ROOT) {
   const tokPath = join(root, 'tokens.css');
-  const ctx = { tokens: existsSync(tokPath) ? tokenColours(readFileSync(tokPath, 'utf8')) : new Set() };
+  const ctx = { tokens: existsSync(tokPath) ? tokenColours(readFileSync(tokPath, 'utf8')) : new Set(), pins: existsSync(PINS) ? JSON.parse(readFileSync(PINS, 'utf8')) : {} };
   const out = [];
   for (const f of scannedFiles(root)) {
     const p = join(root, f);
@@ -390,7 +414,7 @@ const show = (f) => `${f.file}:${f.line} ${f.rule} ${f.msg}`;
 // ---------- selftest ----------
 export function selftest() {
   const D = (...p) => p.join(' ');   // a date from parts, e.g. D(3, 'Dec', 2026)
-  const ctx = { tokens: tokenColours(':root { --a: #123456; --b: #abc; --c: rgba(0, 0, 0, 0.5); }') };
+  const ctx = { tokens: tokenColours(':root { --a: #123456; --b: #abc; --c: rgba(0, 0, 0, 0.5); }'), pins: { ['actions/checkout@' + 'a'.repeat(40)]: 'v4' } };
   const cleanHtml = '<!doctype html>\n<html><head><title>t</title>\n<style>.x { color: #123456; background: #AABBCC; }</style></head>\n'
     + '<body><div id="a"><img src="x.png" alt=""><p>one<p>two</div>\n<ul><li>a<li>b</ul><br><svg><path d="M0"/></svg>\n'
     + '<span id="${x}"></span><span id="${x}"></span>\n<script>const s = "<div>"; console.warn("ok");</script>\n<!-- <div id="a"> -->\n</body></html>\n';
@@ -412,7 +436,10 @@ export function selftest() {
     { name: 'console.log', rule: 'CONSOLE-LOG', file: 'p/a.js', text: 'console.log("x");\n', want: 1 },
     { name: 'console.log exempt in tests/', rule: 'CONSOLE-LOG', file: 'tests/a.js', text: 'console.log("x");\n', want: 0 },
     { name: 'trailing whitespace', rule: 'TRAILING-WS', file: 'a.yml', text: 'a: 1 \nb: 2\t\nc: 3\n', want: 2 },
-    { name: 'unpinned action + missing version comment', rule: 'WF-PIN', file: '.github/workflows/bad.yml', text: badWf, want: 2 },
+    { name: 'unpinned action + unknown sha', rule: 'WF-PIN', file: '.github/workflows/bad.yml', text: badWf, want: 2 },
+    { name: 'unpinned action', rule: 'WF-PIN', file: '.github/workflows/a.yml', text: '      - uses: actions/checkout@v4\n', want: 1 },
+    { name: 'unknown sha', rule: 'WF-PIN', file: '.github/workflows/a.yml', text: '      - uses: actions/checkout@' + 'c'.repeat(40) + ' # v4\n', want: 1 },
+    { name: 'known sha, no version note', rule: 'WF-PIN', file: '.github/workflows/a.yml', text: '      - uses: actions/checkout@' + 'a'.repeat(40) + '\n', want: 0 },
     { name: 'wrong permissions', rule: 'WF-PERMS', file: '.github/workflows/bad.yml', text: badWf, want: 1 },
     { name: 'permissions read-all', rule: 'WF-PERMS', file: '.github/workflows/bad.yml', text: 'permissions: read-all\njobs: {}\n', want: 1 },
     { name: 'missing timeout', rule: 'WF-TIMEOUT', file: '.github/workflows/bad.yml', text: badWf, want: 1 },
@@ -438,7 +465,13 @@ export function selftest() {
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${c.name}: ${c.rule} expected ${c.want}, got ${got.length}${ok ? '' : '\n       ' + got.map(show).join('\n       ')}`);
   }
-  console.log(`selftest: ${cases.length - failed}/${cases.length} control cases passed`);
+  const used = new Set(pinsUsed(cleanWf, '.github/workflows/ok.yml'));
+  const stale = JSON.stringify(stalePins({ ['actions/checkout@' + 'a'.repeat(40)]: 'v4', ['actions/cache@' + 'd'.repeat(40)]: 'v1' }, used));
+  const staleOk = stale === JSON.stringify(['actions/cache@' + 'd'.repeat(40)]);
+  if (!staleOk) failed++;
+  console.log(`${staleOk ? 'ok  ' : 'FAIL'} stale wf-pins row: got ${stale}`);
+  const total = cases.length + 1;
+  console.log(`selftest: ${total - failed}/${total} control cases passed`);
   return failed === 0;
 }
 
@@ -460,6 +493,7 @@ function main(argv) {
     for (const f of e.findings) console.log('  ' + show(f));
   }
   for (const s of r.stale) console.log(`hint: ${s.key} is down to ${s.now} (known ${s.known}); lower it in known.json or run --update-known`);
+  for (const k of pinsReport()) console.log(`hint: ${k} is in wf-pins.json but no workflow uses it; remove the row`);
   console.log(`lint: ${r.total} findings, ${r.known} known, ${r.fresh} new (${Date.now() - t0} ms)`);
   return r.excess.length ? 1 : 0;
 }
