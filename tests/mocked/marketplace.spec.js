@@ -1120,7 +1120,7 @@ test.describe('Marketplace house look', () => {
   const hoverLook = (el) => el.evaluate((e) => {
     const c = getComputedStyle(e), probe = (v) => { const s = document.createElement('span'); s.style.color = v; e.appendChild(s); const x = getComputedStyle(s).color; s.remove(); return x; };
     return { style: c.outlineStyle, width: c.outlineWidth, offset: c.outlineOffset, line: c.outlineColor, bg: c.backgroundColor,
-      ink: probe('var(--ink)'), ok: probe('var(--ok)'), need: probe('var(--need)'), tc: probe('var(--tc)'), press: probe('var(--house-press)'), hl: probe('var(--hov-line)'), surface: getComputedStyle(document.querySelector('#view .card') || document.body).backgroundColor,
+      ink: probe('var(--ink)'), ok: probe('var(--ok)'), need: probe('var(--need)'), tc: probe('var(--tc)'), press: probe('var(--house-press)'), sb: probe('var(--sel-bd)'), hl: probe('var(--hov-line)'), surface: getComputedStyle(document.querySelector('#view .card') || document.body).backgroundColor,
       hov: (() => { const s = document.createElement('span'); s.style.background = 'var(--hov)'; e.parentElement.appendChild(s); const x = getComputedStyle(s).backgroundColor; s.remove(); return x; })() };
   });
   const chan = (c) => { const m = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(c); return m ? [m[1] * 255, m[2] * 255, m[3] * 255] : (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); };
@@ -1148,7 +1148,8 @@ test.describe('Marketplace house look', () => {
     // Selected: the same pale grey fill plus a 1px line in the quiet control grey, never ink.
     await page.mouse.move(0, 0);
     const sel = await hoverLook(page.locator('#view .chip[data-site][aria-pressed="true"]'));
-    expect([sel.style, sel.width, sel.offset, sel.line === sel.press, sel.line === sel.ink, sel.bg === sel.hov]).toEqual(['solid', '1px', '-1px', true, false, true]);
+    expect([sel.style, sel.width, sel.offset, sel.line === sel.sb, sel.line === sel.ink, sel.bg === sel.hov]).toEqual(['solid', '1px', '-1px', true, false, true]);
+    expect(await page.evaluate(() => { const p = (v) => { const s = document.createElement('span'); s.style.color = v; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; }; return [p('var(--sel-bd)') === p('color-mix(in srgb, var(--house-muted) 75%, var(--house-card))'), p('var(--hov-line)') === p('color-mix(in srgb, var(--house-muted) 28%, var(--house-card))')]; }), 'selected 75% and pointing 28% of muted into card').toEqual([true, true]);
     for (const s of ['#view .cnt', '#view .date', '#view .pid']) {
       const el = page.locator(s).first();
       await el.hover();

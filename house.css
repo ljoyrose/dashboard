@@ -16,14 +16,14 @@
   --press: var(--house-press); --ctl: var(--house-press);
   --frame: var(--house-frame); --frame-foot: var(--house-foot); --frame-ink: var(--house-frame-ink); --frame-line: var(--house-frame-line);
   --shadow: var(--house-shadow);
-  --sel-bd: var(--house-press);   /* the selected line: the quiet control grey, never ink, never purple (the owner, 12 Nov 2026) */
+  --sel-bd: color-mix(in srgb, var(--house-muted) var(--house-sel-line-mix), var(--house-card));
   --hov-grey: color-mix(in srgb, var(--house-muted) var(--house-hov-mix, var(--house-tint)), var(--house-card));   /* the pale grey, by name, for rules that keep it in every look */
   --hov: var(--hov-grey);   /* the pale grey fill for hover, tap and selected */
   --sel-fill: var(--hov-grey);
   /* Grey by default; coloured lines only if a person picks them under Look. --hc / --hc-bar (the section
      colour; ink unless data-slot="2".."7" is set) are used only by the colour looks below. */
   --hc: var(--ink); --hc-bar: var(--ink);
-  --hov-line: var(--house-press); --sel-side-w: 0px;   /* hover: a thin quiet grey line inside */
+  --hov-line: color-mix(in srgb, var(--house-muted) var(--house-hov-line-mix), var(--house-card)); --sel-side-w: 0px;
   --frame-hov: color-mix(in srgb, var(--house-frame-ink) var(--house-tint), var(--house-frame));   /* the same quiet fill on the dark frame */
 }
 /* The "soft" look choice is grey too now: purple on hover or selected is gone everywhere. A saved "line" or

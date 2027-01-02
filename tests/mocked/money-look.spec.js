@@ -86,7 +86,7 @@ test.describe('Money Hub look: rules 1-4 by computed style', () => {
           const rose = norm(root.getPropertyValue('--r-risk')), amber = norm(root.getPropertyValue('--r-warn'));
           document.querySelectorAll('.date').forEach((e) => {
             if (!seen(e)) return;
-            const cs = getComputedStyle(e), want = e.classList.contains('late') ? rose : e.classList.contains('soon') ? amber : ctl;
+            const cs = getComputedStyle(e), want = e.classList.contains('late') ? rose : e.classList.contains('soon') ? amber : norm(root.getPropertyValue('--house-ring'));
             if (cs.borderTopWidth !== '1px' || cs.borderTopColor !== want) out.push('date ring ' + cs.borderTopWidth + ' ' + cs.borderTopColor + ' (want ' + want + '): ' + what(e));
             if (!e.classList.contains('late') && !e.classList.contains('soon') && cs.color !== muted) out.push('plain date not grey: ' + what(e));
           });
@@ -193,9 +193,10 @@ test.describe('Money Hub look: house hover rule (hover = selected; nothing ever 
     });
     const want = await page.evaluate(() => {
       const p = (prop, val) => { const d = document.createElement('i'); d.style[prop] = val; document.body.appendChild(d); const o = getComputedStyle(d)[prop]; d.remove(); return o; };
-      return [p('color', 'var(--house-press)'), p('backgroundColor', 'var(--hov)')];
+      return [p('color', 'var(--sel-bd)'), p('backgroundColor', 'var(--hov)')];
     });
     expect(sub).toEqual(['solid', '1px', '-1px', ...want]);
+    expect(await page.evaluate(() => { const p = (v) => { const s = document.createElement('span'); s.style.color = v; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; }; return [p('var(--sel-bd)') === p('color-mix(in srgb, var(--house-muted) 75%, var(--house-card))'), p('var(--hov-line)') === p('color-mix(in srgb, var(--house-muted) 28%, var(--house-card))')]; }), 'selected 75% and pointing 28% of muted into card').toEqual([true, true]);
     expect(tab.os).toBe('none');
     expect(tab.bg).toBe(tab.card);
     expect(tab.bar).toBe('40px');

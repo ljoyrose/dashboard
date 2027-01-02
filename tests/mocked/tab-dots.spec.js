@@ -20,7 +20,7 @@ const ALL = {
     },
   },
 };
-const ROSE = 'rgb(230, 68, 61)', GREY = 'rgb(138, 127, 112)', BLACK = 'rgb(30, 28, 26)';   // black = broken (the owner, 3 Nov 2026)
+const ROSE = 'rgb(180, 35, 24)', GREY = 'rgb(107, 98, 87)', BLACK = 'rgb(30, 28, 26)';
 const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\))$/;
 
 // Every tab on the bar: its box, its word's room, its icon, its count (box, colours, whether a number shows) and its name.

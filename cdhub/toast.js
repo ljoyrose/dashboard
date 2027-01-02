@@ -5,7 +5,7 @@
   'use strict';
   var CSS = '#house-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--house-tabs-h,0px) + env(safe-area-inset-bottom,0px) + 12px);'
     + 'z-index:40;box-sizing:border-box;width:min(480px,calc(100vw - 24px));min-height:48px;display:flex;align-items:center;gap:8px;padding:4px 4px 4px 14px;'
-    + 'background:var(--house-card,#FFFEFB);color:var(--house-ink,#262624);border-radius:var(--house-radius,12px);box-shadow:inset 0 0 0 1px var(--house-ink,#262624),var(--house-shadow);'
+    + 'background:var(--house-card,#FFFFFF);color:var(--house-ink,#39332D);border-radius:var(--house-radius,12px);box-shadow:inset 0 0 0 1px var(--house-ink,#39332D),var(--house-shadow);'
     + 'font:inherit;font-size:var(--fs-body,15px)}#house-toast[hidden]{display:none}#house-toast .ht-t{flex:1;min-width:0;overflow-wrap:anywhere}'
     + '#house-toast.bad{box-shadow:inset 0 0 0 1px var(--house-late,#AF2420),var(--house-shadow)}#house-toast.bad .ht-t{color:var(--house-late,#AF2420)}'
     + '#house-toast .ht-u{all:unset;box-sizing:border-box;min-height:44px;padding:0 12px;border-radius:10px;font-weight:600;cursor:pointer}'

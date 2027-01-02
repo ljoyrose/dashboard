@@ -99,7 +99,7 @@ for (const [hub, H] of Object.entries(ALL)) {
         expect(t.hicBg, `${t.word}: no fill behind the icon`).toMatch(TRANSPARENT);
         expect(t.ring, `${t.word}: no ring round the icon at rest (selected or not)`).toMatch(TRANSPARENT);
         if (!t.selected) {
-          expect(t.icon, `${t.word}: grey icon at rest`).toBe('rgb(147, 133, 110)');
+          expect(t.icon, `${t.word}: grey icon at rest`).toBe('rgb(107, 98, 87)');
           expect(t.barW, `${t.word}: short line at rest`).toBeCloseTo(18, 0);
         } else {
           expect(t.barW, `${t.word}: selected = the long line`).toBeCloseTo(40, 0);
@@ -111,10 +111,10 @@ for (const [hub, H] of Object.entries(ALL)) {
           expect(t.count.right, `${t.word}: the count sits in the top-right corner`).toBeLessThan(5);
           expect(t.count.top, `${t.word}: the count sits in the top-right corner`).toBeLessThan(5);
           expect(t.count.overLabel, `${t.word}: the count never covers the word`).toBe(false);
-          if (!t.count.broken) expect(t.count.ring, `${t.word}: rose ring = late or due today, grey ring = waiting`).toBe(t.count.need ? 'rgb(230, 68, 61)' : 'rgb(138, 127, 112)');
+          if (!t.count.broken) expect(t.count.ring, `${t.word}: rose ring = late or due today, grey ring = waiting`).toBe(t.count.need ? 'rgb(180, 35, 24)' : 'rgb(107, 98, 87)');
         } else if (t.count) {
           // On a phone the count is a dot (the owner's pick b, 2 Nov): a rose or grey fill, no ring, beside the icon's top-right corner.
-          expect(t.count.bg, `${t.word}: rose dot = late or due today, black dot = broken, grey dot = waiting`).toBe(t.count.need ? 'rgb(230, 68, 61)' : t.count.broken ? 'rgb(30, 28, 26)' : 'rgb(138, 127, 112)');
+          expect(t.count.bg, `${t.word}: rose dot = late or due today, black dot = broken, grey dot = waiting`).toBe(t.count.need ? 'rgb(180, 35, 24)' : t.count.broken ? 'rgb(30, 28, 26)' : 'rgb(107, 98, 87)');
           expect(t.count.ringW, `${t.word}: a dot, no ring`).toBe('0px');
           expect(t.count.w, `${t.word}: an 8px dot`).toBe(8);
           expect(t.count.left, `${t.word}: the dot sits off the icon's right edge`).toBeGreaterThanOrEqual(t.count.iconRight);
@@ -153,7 +153,7 @@ for (const [hub, H] of Object.entries(ALL)) {
     for (const it of await items.all()) {
       if ((await it.getAttribute('data-slot')) === '0') continue;
       await it.hover();
-      await expect.poll(() => it.evaluate((e) => getComputedStyle(e.querySelector('svg, .ti, i')).color), { message: 'menu icon colour on hover' }).not.toBe('rgb(147, 133, 110)');
+      await expect.poll(() => it.evaluate((e) => getComputedStyle(e.querySelector('svg, .ti, i')).color), { message: 'menu icon colour on hover' }).not.toBe('rgb(107, 98, 87)');
     }
     // The menu stays on screen.
     const box = await menu.boundingBox();
@@ -249,12 +249,12 @@ for (const look of [{ bg: 'warm', scheme: 'dark' }, { bg: 'cool', scheme: 'dark'
       await page.mouse.move(640, 200);
       const m = await page.evaluate(measureBar);
       const main = m.tabs[0];
-      if (main.selected) expect(main.icon, `${hub}: Main's icon`).toBe(look.scheme === 'dark' ? 'rgb(243, 238, 229)' : 'rgb(44, 44, 42)');
+      if (main.selected) expect(main.icon, `${hub}: Main's icon`).toBe(look.scheme === 'dark' ? 'rgb(239, 236, 230)' : 'rgb(57, 51, 45)');
       for (const t of m.tabs) {
         expect(t.hicBg, `${hub} ${t.word}: no fill behind the icon`).toMatch(TRANSPARENT);
         expect(t.ring, `${hub} ${t.word}: no ring at rest`).toMatch(TRANSPARENT);
         expect(t.bg, `${hub} ${t.word}: plain card colour`).toBe(main.bg);
-        if (!t.selected) expect(t.icon, `${hub} ${t.word}: grey at rest`).toBe('rgb(147, 133, 110)');
+        if (!t.selected) expect(t.icon, `${hub} ${t.word}: grey at rest`).toBe(look.scheme === 'dark' ? 'rgb(168, 159, 148)' : 'rgb(107, 98, 87)');
       }
     });
   }
