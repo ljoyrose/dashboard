@@ -1,18 +1,37 @@
 (function (root) {
   'use strict';
+  function pg(label, v, href) { return { label: label, v: v || '', href: href || '' }; }
+  function tab(label, pages) { return { label: label, pages: pages }; }
+  function each(views) { return views.map(function (v) { return { label: '', view: v, pages: [pg('', v)] }; }); }
   var HEADINGS = [
-    { id: 'main', label: 'Main', c: 'var(--ink)', icon: 'main', views: ['map', 'today', 'decide'] },
-    { id: 'goals', label: 'Goals', c: 'var(--ljr-0-icon)', icon: 'goals', views: ['ideas'] },
-    { id: 'rules', label: 'Rules', c: 'var(--ljr-2-icon)', icon: 'rules', views: ['compliance'] },
-    { id: 'sops', label: 'SOPs', c: 'var(--ljr-3-icon)', icon: 'sops', views: ['sops'] },
-    { id: 'tasks', label: 'Tasks', c: 'var(--ljr-4-icon)', icon: 'tasks', views: ['work', 'round', 'rota'] },
-    { id: 'records', label: 'Records', c: 'var(--ljr-5-icon)', icon: 'records', views: ['dogs', 'litters', 'areas', 'temps', 'staff', 'money', 'enquiries', 'buyers', 'breed'] },
-    { id: 'evidence', label: 'Evidence', c: 'var(--ljr-6-icon)', icon: 'evidence', views: ['items', 'soc'] },
-    { id: 'reports', label: 'Reports', c: 'var(--ljr-7-icon)', icon: 'reports', views: ['yearly'] },
-    { id: 'settings', label: 'Settings', c: 'var(--ink)', icon: 'settings', views: ['admin', 'imports', 'shape', 'qrprint'] }
+    { id: 'main', label: 'Main', c: 'var(--ink)', icon: 'main', tabs: [
+      tab('Home', [pg('', 'map'), pg('Today', 'today'), pg('On shift'), pg('My cards')]),
+      tab('Decide', [pg('To decide', 'decide')]),
+      tab('Alerts', [pg('My alerts'), pg('Missed checks')])] },
+    { id: 'goals', label: 'Goals', c: 'var(--ljr-0-icon)', icon: 'goals', tabs: each(['ideas']) },
+    { id: 'rules', label: 'Rules', c: 'var(--ljr-2-icon)', icon: 'rules', tabs: each(['compliance']) },
+    { id: 'sops', label: 'SOPs', c: 'var(--ljr-3-icon)', icon: 'sops', tabs: [
+      tab('Steps', [pg('SOPs', 'sops'), pg('Drafts'), pg('Templates')]),
+      tab('Signed', [pg('Read and signed'), pg('Competent')]),
+      tab('Schedule', [pg('Tasks'), pg('Groups'), pg('Forms'), pg('Check points')])] },
+    { id: 'tasks', label: 'Tasks', c: 'var(--ljr-4-icon)', icon: 'tasks', tabs: [
+      tab('Due', [pg('', 'work'), pg('Late'), pg('Today'), pg('This week'), pg('Concerns')]),
+      tab('Lists', [pg('', 'round'), pg('All tasks')]),
+      tab('Calendar', [pg('Month'), pg('Year'), pg('History')]),
+      tab('Gaps', [pg('Missed'), pg('To confirm')]),
+      tab('Rota', [pg('Week', 'rota'), pg('My shifts'), pg('Time off'), pg('Requests'), pg('Cover')])] },
+    { id: 'records', label: 'Records', c: 'var(--ljr-5-icon)', icon: 'records', tabs: [
+      tab('@animals', [pg('@animals', 'dogs'), pg('@litters', 'litters'), pg('Weights'), pg('Vaccinations'), pg('Test results'), pg('Birth log'), pg('Family tree'), pg('Visits'), pg('Stock'), pg('Prescriptions')]),
+      tab('Site', [pg('Areas', 'areas'), pg('Temperatures', 'temps'), pg('Archive', '', './history-archive.html'), pg('Incidents')]),
+      tab('People', [pg('Staff', 'staff'), pg('Visitors'), pg('Sign-in')]),
+      tab('Money', [pg('Money', 'money'), pg('Tax dates'), pg('VAT'), pg('Enquiries', 'enquiries'), pg('Buyers', 'buyers'), pg('Sales'), pg('Listings'), pg('Labels')]),
+      tab('Scores', [pg('Scores', 'breed'), pg('History'), pg('Versions'), pg('Age groups')])] },
+    { id: 'evidence', label: 'Evidence', c: 'var(--ljr-6-icon)', icon: 'evidence', tabs: each(['items', 'soc']) },
+    { id: 'reports', label: 'Reports', c: 'var(--ljr-7-icon)', icon: 'reports', tabs: each(['yearly']) },
+    { id: 'settings', label: 'Settings', c: 'var(--ink)', icon: 'settings', tabs: each(['admin', 'imports', 'shape', 'qrprint']) }
   ];
-  var RENAME = { round: 'Lists' };
-  var EXTRA = { money: { label: 'Money' }, ideas: { label: 'Ideas' } };
+  HEADINGS.forEach(function (h) { h.views = []; h.tabs.forEach(function (t) { t.pages.forEach(function (p) { if (p.v && h.views.indexOf(p.v) < 0) h.views.push(p.v); }); }); });
+  var EXTRA = { money: { label: 'Money' }, ideas: { label: 'Ideas' }, shape: { label: 'Table map' }, buyers: { label: 'Buyers' } };
   function view(v) { return root.HubNav.VIEWS[v] || EXTRA[v]; }
   var SIDE = ['goals', 'rules', 'sops', 'tasks', 'records', 'evidence', 'reports'];
   var BAR_START = ['tasks', 'records', 'evidence', 'reports'];
@@ -37,7 +56,12 @@
   function heading(id) { for (var i = 0; i < HEADINGS.length; i++) if (HEADINGS[i].id === id) return HEADINGS[i]; return null; }
   function headingOf(view) { for (var i = 0; i < HEADINGS.length; i++) if (HEADINGS[i].views.indexOf(view) >= 0) return HEADINGS[i]; return null; }
   function live(h, has) { return h.views.filter(function (v) { return view(v) && has(v); }); }
-  function label(v) { return RENAME[v] || (view(v) || {}).label || v; }
+  function label(v) { return (view(v) || {}).label || v; }
+  function word(t, o) { var w = (o && o.words) || {}; return t === '@animals' ? (w.animals || 'Animals') : t === '@litters' ? (w.litters || 'Litters') : t; }
+  function pageOn(p, has) { return p.href ? true : !!(p.v && view(p.v) && has(p.v)); }
+  function tabOn(t, has) { return t.pages.some(function (p) { return pageOn(p, has); }); }
+  function tabOf(h, cur) { for (var i = 0; i < h.tabs.length; i++) if (h.tabs[i].pages.some(function (p) { return p.v === cur; })) return h.tabs[i]; return null; }
+  function href(p) { if (p.href) return p.href; var v = view(p.v) || {}; return typeof v.href === 'function' ? v.href() : (v.href || ''); }
   function count(n, late) { return n ? '<span class="fct' + (late ? ' late' : '') + '">' + esc(n) + '</span>' : ''; }
   function sum(h, o) { var t = 0, l = false; h.views.forEach(function (v) { var n = +(o.counts && o.counts[v]) || 0; t += n; if (n && o.late && o.late[v]) l = true; }); return [t, l]; }
   function on(o) {
@@ -62,7 +86,7 @@
     var ids = Object.keys(got).filter(function (id) { return got[id].v >= 1; }).sort(function (a, b) { return got[a].v - got[b].v; });
     return (ids.length ? ids : BAR_START).slice(0, BAR_MAX);
   }
-  function go(h, has, first) { var l = live(h, has); return (first && first[h.id] && l.indexOf(first[h.id]) >= 0) ? first[h.id] : l[0] || ''; }
+  function go(h, has, first) { var l = live(h, has); if (first && first[h.id] && l.indexOf(first[h.id]) >= 0) return first[h.id]; for (var i = 0; i < h.tabs.length; i++) for (var k = 0; k < h.tabs[i].pages.length; k++) { var p = h.tabs[i].pages[k]; if (p.v && pageOn(p, has)) return p.v; } return l[0] || ''; }
   function side(o) {
     var has = o.has || function () { return true; };
     return SIDE.map(heading).filter(function (h) { return live(h, has).length; }).map(function (h) {
@@ -78,17 +102,32 @@
       return '<button type="button" class="fbt" data-go="' + esc(go(h, has, o.first)) + '" data-heading="' + h.id + '" style="--fc:' + h.c + '">' + svg(h.icon) + '<span class="fw">' + esc(h.label) + count(s[0], s[1]) + '</span><u aria-hidden="true"></u></button>';
     }).join('') + '</div>';
   }
+  function link(cls, lab, p, cur, cnt) {
+    var a = ' class="' + cls + '"' + (cur ? ' aria-current="page"' : ''), inner = '<span class="fw">' + esc(lab) + cnt + '</span>', u = href(p);
+    return u ? '<a' + a + ' href="' + esc(u) + '">' + inner + '</a>' : '<button type="button"' + a + ' data-go="' + esc(p.v) + '">' + inner + '</button>';
+  }
   function chips(o) {
     var has = o.has || function () { return true; }, h = o.current ? headingOf(o.current) : null;
     if (!h) return '';
-    var l = live(h, has);
-    if (l.length < 2) return '';
-    return l.map(function (id) {
-      var v = view(id), n = o.counts && o.counts[id], cur = o.current === id, href = typeof v.href === 'function' ? v.href() : (v.href || '');
-      var inner = '<span class="fw">' + esc(label(id)) + count(n, o.late && o.late[id]) + '</span>';
-      var a = ' class="fsub"' + (cur ? ' aria-current="page"' : '');
-      return href ? '<a' + a + ' href="' + esc(href) + '">' + inner + '</a>' : '<button type="button"' + a + ' data-go="' + esc(id) + '">' + inner + '</button>';
-    }).join('');
+    var tabs = h.tabs.filter(function (t) { return tabOn(t, has); }), cur = tabOf(h, o.current);
+    var row = tabs.length < 2 ? '' : '<div class="fsubs">' + tabs.map(function (t) {
+      var first = t.pages.filter(function (p) { return pageOn(p, has); })[0], n = 0, late = false;
+      t.pages.forEach(function (p) { var c = +(o.counts && o.counts[p.v]) || 0; n += c; if (c && o.late && o.late[p.v]) late = true; });
+      return link('fsub', t.label ? word(t.label, o) : label(t.view), first, t === cur, count(n, late));
+    }).join('') + '</div>';
+    var pages = cur ? cur.pages.filter(function (p) { return p.label && pageOn(p, has); }) : [];
+    var all = cur ? cur.pages.filter(function (p) { return pageOn(p, has); }).length : 0;
+    var prow = all < 2 || !pages.length ? '' : '<div class="fpages">' + pages.map(function (p) {
+      return link('fpage', word(p.label, o), p, p.v === o.current, count(o.counts && o.counts[p.v], o.late && o.late[p.v]));
+    }).join('') + '</div>';
+    return row + prow;
+  }
+  function table(o) {
+    var has = (o && o.has) || function () { return true; }, out = [];
+    HEADINGS.forEach(function (h) { h.tabs.forEach(function (t) { t.pages.forEach(function (p) {
+      out.push([h.label, t.label ? word(t.label, o) : label(t.view), p.label ? word(p.label, o) : '(opens)', p.href ? p.href : p.v ? (pageOn(p, has) ? p.v : p.v + ' (off here)') : 'no page yet']);
+    }); }); });
+    return out;
   }
   function top() {
     return '<button type="button" class="btn house-ib fburger" data-frame-menu aria-label="Menu" aria-expanded="false" aria-controls="framePanel">' + svg('menu') + '</button>'
@@ -123,5 +162,5 @@
     });
     root.document.addEventListener('keydown', function (e) { var p = root.document.getElementById('framePanel'); if (e.key === 'Escape' && p && !p.hidden) panel(false); });
   }
-  root.FrameView = { HEADINGS: HEADINGS, on: on, bar: bar, side: side, bottom: bottom, chips: chips, top: top, tools: tools, mark: mark, panel: panel, headingOf: headingOf };
+  root.FrameView = { HEADINGS: HEADINGS, table: table, on: on, bar: bar, side: side, bottom: bottom, chips: chips, top: top, tools: tools, mark: mark, panel: panel, headingOf: headingOf };
 })(typeof window !== 'undefined' ? window : this);

@@ -26,10 +26,13 @@ html.frame-on .fbt[data-heading="main"][aria-current] u { background: var(--ljr-
 @media (prefers-reduced-motion: no-preference) { html.frame-on .fbt u { transition: width .15s ease-out; } }
 html.frame-on .fbt .fw .fct { position: absolute; left: 100%; top: -4px; margin-left: 1px; }
 html.frame-on .wrap.house-page { padding-bottom: 110px; }
-html.frame-on #chips { display: flex; gap: 4px; padding: 4px; overflow-x: auto; scrollbar-width: none; background: var(--card); border: var(--house-line) solid var(--line); border-radius: var(--house-radius); }
+html.frame-on #chips { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 4px; padding: 0; background: none; border: 0; }
+html.frame-on .fsubs, html.frame-on .fpages { display: flex; gap: 4px; padding: 4px; overflow-x: auto; scrollbar-width: none; background: var(--card); border: var(--house-line) solid var(--line); border-radius: var(--house-radius); }
+html.frame-on .fpages { background: none; border-color: transparent; padding: 0 4px; }
 html.frame-on #chips[hidden] { display: none; }
-html.frame-on .fsub { flex: 1 0 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer; }
-html.frame-on .fsub[aria-current] { border-color: var(--sel-bd); }
+html.frame-on :is(.fsub, .fpage) { flex: 1 0 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer; }
+html.frame-on :is(.fsub, .fpage)[aria-current] { border-color: var(--sel-bd); }
+html.frame-on .fpage { flex: 0 0 auto; min-height: 40px; font-weight: 400; }
 html.frame-on .fnav { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin-bottom: 4px; padding: 0 10px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
 html.frame-on .fnav > .fi { color: var(--fc); }
 @media (hover: hover) { html.frame-on :is(.fnav, .fsub, header.top .btn):not([aria-current]):hover { border-color: var(--hov-line); outline: none; background: none; } }

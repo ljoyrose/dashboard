@@ -78,6 +78,20 @@ test('frame on: selecting never moves the bottom menu words, and the selected he
   await expect.poll(() => page.locator('#nav .fbt[data-heading="records"]').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('u')).width])).toEqual(['rgba(0, 0, 0, 0)', '34px']);
 });
 
+test('frame on: approved one-word sub-tabs show for Main, Tasks, Records and SOPs, and the animal words come from the settings @regression', async ({ page }) => {
+  await open(page);
+  const tabs = async (v) => { await page.evaluate((x) => go(x, false), v); return page.locator('#chips .fsub .fw').evaluateAll((l) => l.map((e) => e.firstChild.textContent)); };
+  expect(await tabs('map')).toEqual(['Home', 'Decide']);
+  expect(await tabs('work')).toEqual(['Due', 'Lists', 'Rota']);
+  const rec = await tabs('dogs');
+  const animals = await page.evaluate(() => spMany());
+  expect(rec.slice(0, 3)).toEqual([animals, 'Site', 'People']);
+  for (const t of rec) expect(t.trim().split(/\s+/).length, t).toBe(1);
+  await expect(page.locator('#chips .fpages .fpage .fw').first()).toHaveText(new RegExp('^' + animals + '[0-9]*$'));
+  await page.evaluate(() => go('areas', false));
+  expect(await page.locator('#chips .fpages .fpage .fw').evaluateAll((l) => l.map((e) => e.firstChild.textContent))).toEqual(['Areas', 'Temperatures', 'Archive']);
+});
+
 test('frame on: every view of the old menu is still reachable from a heading @regression', async ({ page }) => {
   await open(page);
   const lost = await page.evaluate(() => {

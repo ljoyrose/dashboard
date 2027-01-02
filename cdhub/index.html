@@ -9270,7 +9270,7 @@ function chipCounts(){
   sops:SOP.rows?SOP.rows.length:null};
 }
 function chipsDraw(id){
- var el=document.getElementById('chips'), h=LOAD.state==='ok'?(document.documentElement.classList.contains('frame-on')?FrameView.chips:HubNav.chips)({current:id,has:navHas,counts:chipCounts(),
+ var el=document.getElementById('chips'), fw=document.documentElement.classList.contains('frame-on'), fs=fw&&LOAD.state==='ok'?frameState():null, h=LOAD.state==='ok'?(fw?FrameView.chips:HubNav.chips)({current:id,has:fs?fs.has:navHas,words:fs&&fs.words,counts:chipCounts(),
   late:{today:needsToday().some(function(x){return x.tone==='late';})}}):'';
  el.innerHTML=h; el.hidden=!h;
 }
@@ -9338,7 +9338,7 @@ function focusView(){
 function cdIn(on){ document.documentElement.classList.toggle('cd-in',on); actingDraw(on); ['cdRefresh','cdSignout'].forEach(function(id){ document.getElementById(id).classList.toggle('hidden',!on); }); }
 /* Marks the open view in More and its section's tab on the bar. */
 /* Redraws only tabs whose drawn markup changed (words, counts, late marks): a tab under the pointer keeps its hover. */
-function frameState(){ var nd=needsToday(), L=navLayout(), o={rows:T['BLD-breeding_rule.csv']||[],iso:todayISO(),role:'OWNER',has:function(v){ return v==='money'||v==='ideas'?!!L.on[v]&&!!PAGES[v]:navHas(v); },counts:chipCounts(),late:{today:nd.some(function(x){return x.tone==='late';})},first:L.first,saved:FRAME_SAVED,needs:nd.length,needsLate:nd.some(function(x){return x.tone==='late';})}; o.on=FrameView.on(o); return o; }
+function frameState(){ var nd=needsToday(), L=navLayout(), o={rows:T['BLD-breeding_rule.csv']||[],iso:todayISO(),role:'OWNER',has:function(v){ return v==='money'||v==='ideas'?!!L.on[v]&&!!PAGES[v]:navHas(v); },counts:chipCounts(),late:{today:nd.some(function(x){return x.tone==='late';})},first:L.first,words:{animals:spMany(),litters:capFirst(spGs())},saved:FRAME_SAVED,needs:nd.length,needsLate:nd.some(function(x){return x.tone==='late';})}; o.on=FrameView.on(o); return o; }
 function frameDraw(o){ document.documentElement.classList.toggle('frame-on',o.on); var a=document.getElementById('frameTop'), b=document.getElementById('frameTools'), c=document.getElementById('frameSide'), d=document.querySelector('#framePanel .fsp');
  if(!o.on){ var lw=b.querySelector('.lookwrap'), dp=document.querySelector('#devicePanel [data-acting-as]'); if(lw&&dp) dp.parentNode.insertBefore(lw,dp); a.innerHTML=''; b.innerHTML=''; c.innerHTML=''; d.innerHTML=''; return; }
  a.innerHTML=FrameView.top(o); var lk=document.querySelector('.lookwrap[data-house-look]'); b.innerHTML=FrameView.tools(o); if(lk) b.appendChild(lk); c.innerHTML=FrameView.side(o); d.innerHTML=FrameView.side(o); }
