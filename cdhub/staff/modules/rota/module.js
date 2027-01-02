@@ -7,7 +7,7 @@
 
   function short(d) { var p = String(d).split('-'); return DAY[root.BLDRota.dow(d)] + ' ' + (+p[2]) + ' ' + MON[+p[1] - 1]; }
 
-  /** One line per day of the week holding anyDay: 'Day', 'Overnight (key holder)', 'Off', 'Holiday' or ''. */
+  /** One line per day of the week holding anyDay: 'Day', 'Overnight', 'Off', 'Holiday' or ''. */
   function week(R, me, anyDay, ctx) {
     var mon = R.weekStart(anyDay), out = [];
     var mine = { rules: ctx.rules, duties: ctx.duties, leave: [] };   // the plan alone: a day-off row or holiday shows as Off
@@ -19,7 +19,7 @@
       });
       var away = R.awayOn(me, d, ctx.leave);
       var text = away ? (away.leave_type === 'holiday' ? 'Holiday' : 'Off')
-        : on.length ? on.map(function (s) { return s === R.KEY_HOLDER_SHIFT ? 'Overnight (key holder)' : 'Day'; }).join(' and ')
+        : on.length ? on.map(function (s) { return s === R.KEY_HOLDER_SHIFT ? 'Overnight' : 'Day'; }).join(' and ')
         : planned ? 'Off' : '';
       out.push({ date: d, text: text });
     }
@@ -79,18 +79,18 @@
         })));
         var mine = R.current(ctx.leave).filter(function (l) { return l.person_id === me && l.leave_type === 'holiday' && (l.to_date || l.from_date) >= c.today(); });
         if (mine.length) {
-          host.appendChild(h('h3', { text: 'My holiday' }));
+          host.appendChild(h('h3', { text: 'Holiday' }));
           host.appendChild(h('ul', { 'data-rota-requests': '1' }, mine.map(function (l) {
             return h('li', { text: short(l.from_date) + (l.to_date && l.to_date !== l.from_date ? ' \u2013 ' + short(l.to_date) : '') + ' \u00b7 ' + l.hours + ' h \u00b7 ' + (STATUS[l.status] || l.status) });
           })));
         }
-        host.appendChild(form());
+        host.appendChild(form(!mine.length));
       });
     }
-    function form() {
+    function form(heading) {
       var msg = h('p', { class: 'msg', role: 'status', 'data-rota-msg': '1' });
       var f = h('form', { class: 'rota-ask', 'data-rota-ask': '1' }, [
-        h('h3', { text: 'Ask for holiday' }),
+        heading ? h('h3', { text: 'Holiday' }) : null,
         h('label', {}, ['From ', h('input', { class: 'inp', type: 'date', name: 'from_date', required: true })]),
         h('label', {}, ['To ', h('input', { class: 'inp', type: 'date', name: 'to_date' })]),
         h('label', {}, ['Hours ', h('input', { class: 'inp', type: 'number', name: 'hours', min: '0.25', step: '0.25', inputmode: 'decimal', required: true })]),
