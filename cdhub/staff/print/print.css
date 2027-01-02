@@ -22,17 +22,17 @@
 .sheet.dogs{grid-template-columns:1fr}
 .sheet.dogs.per2{grid-template-columns:1fr}
 .sheet.dogs.per4{grid-template-columns:1fr 1fr}
-.dcard{--c:#57504A;background:#fff;color:#141413;border:1px solid #C7C0B4;border-radius:10px;padding:14px;break-inside:avoid;display:flex;flex-direction:column;align-items:center;gap:10px;font-family:"Lexend",system-ui,sans-serif}
+.dcard{--c:#6B6257;background:#fff;color:#141413;border:1px solid #C7C0B4;border-radius:10px;padding:14px;break-inside:avoid;display:flex;flex-direction:column;align-items:center;gap:10px;font-family:"Lexend",system-ui,sans-serif}
 .dcard .name{margin:0;font-size:34px;line-height:1.05;text-align:center;overflow-wrap:normal;word-break:normal}
 .dcard .dtop{display:grid;grid-template-columns:1fr 46%;gap:12px;width:100%;align-items:center}
-.dcard dl{margin:0;display:grid;gap:10px}.dcard dt{color:#57504A;font-size:13px}.dcard dd{margin:0;font-weight:600;font-size:20px;display:flex;align-items:center;gap:6px}
+.dcard dl{margin:0;display:grid;gap:10px}.dcard dt{color:#6B6257;font-size:13px}.dcard dd{margin:0;font-weight:600;font-size:20px;display:flex;align-items:center;gap:6px}
 .dcard .sex svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-.dcard .photo{overflow:hidden;aspect-ratio:1/1;width:100%;min-width:48px;height:auto;align-self:start;border:4px solid var(--c);border-radius:12px;display:flex;align-items:center;justify-content:center;color:#57504A}
+.dcard .photo{overflow:hidden;aspect-ratio:1/1;width:100%;min-width:48px;height:auto;align-self:start;border:4px solid var(--c);border-radius:12px;display:flex;align-items:center;justify-content:center;color:#6B6257}
 .dcard .photo img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;aspect-ratio:1/1}
 .dcard .szb{width:100%;box-sizing:border-box;background:var(--c);color:#fff;border-radius:10px;padding:8px 12px;font-size:20px;text-align:center}
 .dcard .code svg,.rcard .code svg{width:100%;max-width:300px;height:auto;display:block;margin:0 auto}
-.dcard .tag,.rcard .tag{font-size:11px;color:#57504A;text-align:center}
-.dcard .chipline{width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;color:#57504A}
+.dcard .tag,.rcard .tag{font-size:11px;color:#6B6257;text-align:center}
+.dcard .chipline{width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;color:#6B6257}
 .dcard .chipline b{font-size:22px;color:#141413;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.04em}
 .dcard .lst{width:100%;list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}.dcard .lst li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #C7C0B4;padding-top:4px}
 /* the owner's APPROVED dog card v4 (15 Nov 2026; 20 Nov 18:26): a grid, name and facts on top, photo left, Size tile and QR right
@@ -42,7 +42,7 @@
 .vcard .name{grid-area:name;margin:0;width:100%;min-width:0;max-width:100%;font-size:40px;font-weight:700;line-height:1.05;text-align:left;align-self:center;overflow-wrap:normal;word-break:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .vcard .name.n2{font-size:32px}.vcard .name.n3{font-size:24px}
 .vcard .facts{grid-area:facts;margin:0;display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:12px;align-self:center;width:100%;min-width:0}
-.vcard .facts dt{color:#57504A;font-size:13px}.vcard .facts dd{margin:0;font-weight:600;font-size:clamp(13px,4cqi,22px);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.vcard .facts dt{color:#6B6257;font-size:13px}.vcard .facts dd{margin:0;font-weight:600;font-size:clamp(13px,4cqi,22px);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .vcard .sex svg{width:20px;height:20px}
 .vcard .sex[aria-label="Female"]{color:color-mix(in srgb,var(--ljr-2-icon) 55%,var(--ljr-7-icon))}.vcard .sex[aria-label="Male"]{color:var(--ljr-6-icon)}
 .vcard .photo{grid-area:photo;width:100%;min-width:0;aspect-ratio:1/1;height:auto;box-sizing:border-box;border-width:6px;border-radius:12px;align-self:start}
@@ -51,7 +51,7 @@
 .vcard .code{grid-area:code;align-self:end;justify-self:stretch;width:100%;min-width:0;max-width:100%}
 .vcard .code svg{max-width:100%;width:100%;height:auto}
 .vcard .chipline{grid-area:chip;display:block;color:#141413;min-width:0;max-width:100%}
-.vcard .chipline span{display:block;font-size:13px;color:#57504A}.dcard.vcard .chipline b{display:block;font-size:clamp(12px,5cqi,34px);letter-spacing:.04em;word-spacing:.12em;white-space:normal;overflow-wrap:normal;word-break:normal;max-width:100%}
+.vcard .chipline span{display:block;font-size:13px;color:#6B6257}.dcard.vcard .chipline b{display:block;font-size:clamp(12px,5cqi,34px);letter-spacing:.04em;word-spacing:.12em;white-space:normal;overflow-wrap:normal;word-break:normal;max-width:100%}
 .vcard .photo{grid-area:photo;width:100%;min-width:88px;aspect-ratio:1/1;height:auto;box-sizing:border-box;border-width:6px;border-radius:12px;align-self:start}
 .vcard .szb{grid-area:size;display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:6px 16px 8px;border-radius:10px;box-sizing:border-box}
 .vcard .szb .lab{font-size:12px;font-weight:600;letter-spacing:.04em}.vcard .szb b{font-size:36px;line-height:1.1}
@@ -61,7 +61,7 @@
 .dcard.vcard{position:relative}
 .vqr{position:absolute;right:4mm;bottom:4mm;width:22mm;height:22mm;background:#fff;z-index:1}
 .vqr svg{width:100%;height:100%;display:block}
-.vcard .chipline span{display:block;font-size:13px;color:#57504A}.vcard .chipline b{display:block;font-size:34px;letter-spacing:.08em;word-spacing:.25em}
+.vcard .chipline span{display:block;font-size:13px;color:#6B6257}.vcard .chipline b{display:block;font-size:34px;letter-spacing:.08em;word-spacing:.25em}
 .dcard.vcard.icard{grid-template-areas:"name name" "photo facts" "photo code"}
 .vcard.icard .facts{grid-template-columns:1fr;justify-content:stretch;align-self:start}.vcard.icard .facts dd{font-size:18px}
 /* the litter card keeps its band */
@@ -75,10 +75,10 @@
 .rcard .name{margin:0;font-size:30px;text-align:center}
 .rcard .rainbow{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--ljr-2-icon),var(--ljr-3-icon),var(--ljr-4-icon),var(--ljr-5-icon),var(--ljr-6-icon),var(--ljr-7-icon));-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rcard .facts{margin:0;display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
-.rcard .facts dt{font-size:10px;color:#57504A}.rcard .facts dd{margin:0;font-size:13px;font-weight:600}.rcard .facts small{display:block;font-size:10px;color:#57504A}
+.rcard .facts dt{font-size:10px;color:#6B6257}.rcard .facts dd{margin:0;font-size:13px;font-weight:600}.rcard .facts small{display:block;font-size:10px;color:#6B6257}
 .rcard .rbody{display:grid;grid-template-columns:1fr 38%;gap:12px;align-items:center}
 .rcard .rows{display:grid;gap:6px}
-.szrow{--c:#57504A;border:3px solid var(--c);border-radius:8px;padding:2px 8px 4px;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;align-items:center;column-gap:6px}
+.szrow{--c:#6B6257;border:3px solid var(--c);border-radius:8px;padding:2px 8px 4px;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;align-items:center;column-gap:6px}
 .szrow b{grid-column:1/-1;font-size:13px}
 .szrow .dogs{display:flex;gap:3px;flex-wrap:wrap}.szrow .dogs i svg{width:24px;height:18px;display:block}.szrow .dogs i svg,.szrow .dogs i svg path{fill:var(--c);color:var(--c);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .szrow .n{font-size:24px;font-weight:600}
@@ -132,7 +132,7 @@
  .vcard .code{display:block;flex:none;height:auto;min-height:0}
  .vcard .code svg{width:100%;height:100%;max-width:none;max-height:none}
  .sheet.dogs.per2 .dcard.vcard{width:194mm;height:138mm;margin:0 -2mm;padding:4mm 6mm;column-gap:8mm;row-gap:3mm;grid-template-columns:minmax(0,88mm) minmax(0,1fr);grid-template-rows:auto auto 18mm 67mm auto;grid-template-areas:"name name" "facts facts" "photo size" "photo code" "chip chip"}
- .sheet.dogs.per2 .dcard.vcard:nth-child(odd){border-bottom:1px dashed #57504A}
+ .sheet.dogs.per2 .dcard.vcard:nth-child(odd){border-bottom:1px dashed #6B6257}
  .sheet.dogs.per2 .vcard .name{font-size:36px}.sheet.dogs.per2 .vcard .name.n2{font-size:28px}.sheet.dogs.per2 .vcard .name.n3{font-size:22px}.sheet.dogs.per2 .vcard .facts dt{font-size:12px}.sheet.dogs.per2 .vcard .facts dd{font-size:18px;white-space:nowrap}
  .sheet.dogs.per2 .vcard .photo{width:88mm;height:88mm;aspect-ratio:1}
  .sheet.dogs.per2 .vcard .szb{width:100%;height:18mm;padding:2mm 4mm;justify-content:center}.sheet.dogs.per2 .vcard .szb b{font-size:30px}
