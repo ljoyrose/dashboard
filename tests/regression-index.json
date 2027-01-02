@@ -4046,5 +4046,21 @@
  {
   "title": "play groups: a dog taken out and put back on the same day is told not saved, as the script keeps the end date @regression",
   "ref": 1
+ },
+ {
+  "title": "no nav.frame row: the frame stays off and the old bar is unchanged @regression",
+  "ref": 1
+ },
+ {
+  "title": "frame on at ${width}px: white top bar, the bottom menu is Main plus four, nothing scrolls sideways @regression",
+  "ref": 1
+ },
+ {
+  "title": "frame on: selecting never moves the bottom menu words, and the selected heading shows its colour, not a fill @regression",
+  "ref": 1
+ },
+ {
+  "title": "frame on: every view of the old menu is still reachable from a heading @regression",
+  "ref": 1
  }
 ]
