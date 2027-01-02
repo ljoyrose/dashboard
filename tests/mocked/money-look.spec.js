@@ -196,6 +196,7 @@ test.describe('Money Hub look: house hover rule (hover = selected; nothing ever 
       return [p('color', 'var(--sel-bd)'), p('backgroundColor', 'var(--hov)')];
     });
     expect(sub).toEqual(['solid', '1px', '-1px', ...want]);
+    expect(await page.evaluate(() => { const p = (v) => { const s = document.createElement('span'); s.style.color = v; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; }; return [p('var(--sel-bd)') === p('color-mix(in srgb, var(--house-muted) 55%, var(--house-card))'), p('var(--hov-line)') === p('color-mix(in srgb, var(--house-muted) 28%, var(--house-card))')]; }), 'selected 55% and pointing 28% of muted into card').toEqual([true, true]);
     expect(tab.os).toBe('none');
     expect(tab.bg).toBe(tab.card);
     expect(tab.bar).toBe('40px');

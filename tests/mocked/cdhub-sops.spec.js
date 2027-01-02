@@ -144,7 +144,7 @@ test('#/sops lists all 49 labels; colour and frequency filters and search work',
   await page.locator('#sopcol').selectOption('Purple');
   await expect(page.locator('#soprows .t .n')).toHaveText('Signs/Posters Index');
   const purple = await page.locator('#soprows [data-sop]').evaluate((e) => getComputedStyle(e, '::before').borderLeftColor);
-  expect(purple).toBe('rgb(165, 112, 209)');
+  expect(purple).toBe('rgb(154, 128, 194)');
 
   await page.locator('#sopclr').click();
   await page.locator('#sopfr').selectOption('Quarterly');

@@ -116,6 +116,7 @@ for (const [what, sel] of [['nothing saved', undefined], ['Calm', 'calm'], ['the
     expect(d.hovLine).toBe(d.hovL);
     expect(d.selBg).toBe(d.grey);
     expect(d.selLine).toBe(d.selBd);
+    expect(await page.evaluate(() => { const p = (v) => { const s = document.createElement('span'); s.style.color = v; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; }; return [p('var(--sel-bd)') === p('color-mix(in srgb, var(--house-muted) 55%, var(--house-card))'), p('var(--hov-line)') === p('color-mix(in srgb, var(--house-muted) 28%, var(--house-card))')]; }), 'selected 55% and pointing 28% of muted into card').toEqual([true, true]);
     expect(d.side).toBe('');
     for (const c of d.bad) { expect(d.selLine).not.toBe(c); expect(d.hovLine).not.toBe(c); }
   });

@@ -876,7 +876,7 @@ test.describe('Studio page', () => {
     const bg = (sel) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(await bg('header')).toBe('rgb(58, 54, 50)'); // #3A3632
     expect(await bg('nav.tabs')).toBe('rgb(70, 65, 59)'); // #46413B
-    expect(await bg('nav.tabs a')).toBe('rgb(255, 254, 251)'); // card
+    expect(await bg('nav.tabs a')).toBe('rgb(255, 255, 255)');
     const band = await page.locator('nav.tabs').boundingBox();
     expect(band.x).toBe(0);
     expect(band.width).toBe(page.viewportSize().width); // edge to edge on a desktop, like the top bar
@@ -998,9 +998,10 @@ test.describe('Studio page', () => {
     await go(page, 'line');
     // Selected: the pale grey fill plus a 1px line in the quiet control grey, never ink.
     await page.mouse.move(0, 0);
-    const sel = await page.locator('.subnav a[aria-current="page"]').evaluate((e) => { const c = getComputedStyle(e), p = document.createElement('span'); p.style.color = 'var(--house-press)'; p.style.background = 'var(--hov)'; e.parentElement.appendChild(p);
+    const sel = await page.locator('.subnav a[aria-current="page"]').evaluate((e) => { const c = getComputedStyle(e), p = document.createElement('span'); p.style.color = 'var(--sel-bd)'; p.style.background = 'var(--hov)'; e.parentElement.appendChild(p);
       const ps = getComputedStyle(p), r = [c.outlineWidth, c.outlineColor === ps.color, c.backgroundColor === ps.backgroundColor]; p.remove(); return r; });
     expect(sel).toEqual(['1px', true, true]);
+    expect(await page.evaluate(() => { const p = (v) => { const s = document.createElement('span'); s.style.color = v; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; }; return [p('var(--sel-bd)') === p('color-mix(in srgb, var(--house-muted) 55%, var(--house-card))'), p('var(--hov-line)') === p('color-mix(in srgb, var(--house-muted) 28%, var(--house-card))')]; }), 'selected 55% and pointing 28% of muted into card').toEqual([true, true]);
   });
 
   test('numbers: every standalone count wears the same 1px ink ring; a tab count is rose only when one is late (sweep, 3 Nov); steps keep their stage circle', async ({ page, guard }) => {
@@ -1015,11 +1016,11 @@ test.describe('Studio page', () => {
     }
     // Bottom-tab counts follow the owner's tab picks (2 Nov): ring only, grey while waiting, rose when late; never a fill.
     const tab = await look('nav.tabs #nLine');
-    expect(tab, 'tab').toMatchObject({ b: '1px solid', bc: 'rgb(138, 127, 112)', bg: 'rgba(0, 0, 0, 0)', w: '600', num: 'tabular-nums', r: '12px', fs: '14px' }); // the grey read-only ring (--house-ring); a 14px number (the owner's pick A, 2 Nov)
+    expect(tab, 'tab').toMatchObject({ b: '1px solid', bc: 'rgb(107, 98, 87)', bg: 'rgba(0, 0, 0, 0)', w: '600', num: 'tabular-nums', r: '12px', fs: '14px' }); // the grey read-only ring (--house-ring); a 14px number (the owner's pick A, 2 Nov)
     const need = await look('nav.tabs #nMe');
     // Rose = late only (the owner's sweep, 3 Nov 2026: a rose count is read out as "N late"): rose edge (--ljr-2) when one is late, else grey.
     const late = await page.locator('nav.tabs #nMe').evaluate((e) => e.classList.contains('need'));
-    expect(need).toMatchObject({ b: '1px solid', bc: late ? 'rgb(230, 68, 61)' : 'rgb(138, 127, 112)', bg: 'rgba(0, 0, 0, 0)', w: '600' }); // never a fill
+    expect(need).toMatchObject({ b: '1px solid', bc: late ? 'rgb(180, 35, 24)' : 'rgb(107, 98, 87)', bg: 'rgba(0, 0, 0, 0)', w: '600' });
     // Steps are words, not ringed numbers: the only ringed number in a column head is its count.
     await expect(page.locator('.col[data-stage="5"] .col-head .step')).toHaveText('Step 5:');
     await expect(page.locator('.col[data-stage="5"] .col-head .cnt')).toHaveAttribute('aria-label', /^\d+ items$/);
@@ -1190,7 +1191,7 @@ test.describe('Studio page', () => {
     }
     const late = page.locator('.crow[data-row="sa-make"] .bline .dpill'), soon = page.locator('.crow[data-row="sa-gate"] .bline .dpill');
     await expect(late).toHaveClass(/\blate\b/);
-    await expect(late).toHaveCSS('border-top-color', 'rgb(230, 68, 61)');
+    await expect(late).toHaveCSS('border-top-color', 'rgb(180, 35, 24)');
     await expect(soon).toHaveClass(/\bsoon\b/);
     for (const dp of await page.locator('#view .dpill').all()) await expect(dp).toHaveCSS('border-top-width', '1px'); // no ringless dates
     const plain = page.locator('#view .dpill:not(.late):not(.soon)').first();
@@ -1661,7 +1662,7 @@ test.describe('Studio page', () => {
     const html = page.locator('html');
     await expect(html).not.toHaveClass(/look-cool/);
     const bg0 = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(bg0).toBe('rgb(238, 232, 223)'); // Warm clear
+    expect(bg0).toBe('rgb(248, 246, 241)');
     await page.locator('#lookBtn').click();
     await expect(page.locator('#lookMenu')).toBeVisible();
     for (const [k, v] of [['bg', 'cool'], ['sel', 'side'], ['words', 'light'], ['text', 'lg'], ['space', 'roomy']]) await page.locator(`#lookMenu [data-look="${k}"][data-val="${v}"]`).click();

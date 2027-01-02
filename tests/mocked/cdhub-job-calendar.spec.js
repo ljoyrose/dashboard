@@ -219,7 +219,7 @@ test('daily records: done, part done and missed look different (not by colour al
   // done days are green, not the grey button fill (the owner: the ticks were grey); the done sample day may be a month further back
   if (ago3.slice(0, 7) !== londonDay(-1).slice(0, 7)) await page.locator('#jobCals').getByRole('button', { name: 'Previous month' }).first().click();
   const doneBg = await page.locator('#jobCals button.jd.done').first().evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(doneBg.replace(/\s/g, '')).toMatch(/81,173,87/);
+  expect(doneBg.replace(/\s/g, '')).toMatch(/28,106,39/);
 });
 
 test('copied water bowls ticks show on the calendar and new saves use the original @regression', async ({ page, guard }) => {

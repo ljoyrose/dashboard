@@ -1149,6 +1149,7 @@ test.describe('Marketplace house look', () => {
     await page.mouse.move(0, 0);
     const sel = await hoverLook(page.locator('#view .chip[data-site][aria-pressed="true"]'));
     expect([sel.style, sel.width, sel.offset, sel.line === sel.sb, sel.line === sel.ink, sel.bg === sel.hov]).toEqual(['solid', '1px', '-1px', true, false, true]);
+    expect(await page.evaluate(() => { const p = (v) => { const s = document.createElement('span'); s.style.color = v; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; }; return [p('var(--sel-bd)') === p('color-mix(in srgb, var(--house-muted) 55%, var(--house-card))'), p('var(--hov-line)') === p('color-mix(in srgb, var(--house-muted) 28%, var(--house-card))')]; }), 'selected 55% and pointing 28% of muted into card').toEqual([true, true]);
     for (const s of ['#view .cnt', '#view .date', '#view .pid']) {
       const el = page.locator(s).first();
       await el.hover();

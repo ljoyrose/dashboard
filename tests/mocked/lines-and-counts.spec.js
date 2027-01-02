@@ -136,7 +136,7 @@ for (const [hub, H] of Object.entries(ALL)) {
         expect(t.size, `${t.word}: late, broken and waiting counts are one size`).toEqual(m[0].size);
         // On a phone the count is a dot (the owner's pick b, 2 Nov): filled rose (late), black (broken) or grey, beside the icon's top-right corner.
         if (W !== 1280) {
-          expect(t.bg, `${t.word}: the dot is rose (late), black (broken) or grey (waiting)`).toBe(t.need ? 'rgb(230, 68, 61)' : t.broken ? 'rgb(30, 28, 26)' : 'rgb(138, 127, 112)');
+          expect(t.bg, `${t.word}: the dot is rose (late), black (broken) or grey (waiting)`).toBe(t.need ? 'rgb(180, 35, 24)' : t.broken ? 'rgb(30, 28, 26)' : 'rgb(107, 98, 87)');
           expect(t.count[0] - t.icon[2], `${t.word}: the dot sits right beside the icon's right edge`).toBeLessThanOrEqual(3);
           expect(Math.abs(t.count[1] - t.icon[1]), `${t.word}: level with the icon's top`).toBeLessThanOrEqual(2);
           expect(t.count[2], `${t.word}: the dot stays inside its tab`).toBeLessThanOrEqual(t.tab[1]);
@@ -150,8 +150,8 @@ for (const [hub, H] of Object.entries(ALL)) {
 
 test('--ljr-N-icon: one icon shade per slot 0 to 7, light and dark looks (the owner\'s pick 3e)', async ({ page }) => {
   const want = {
-    light: ['#93856E', 'ink', '#E0251D', '#B66A11', '#A2890B', '#428C46', '#0F82BC', '#995DCB'],
-    dark: ['#93856E', '#F3EEE5', 'fill', 'fill', 'fill', 'fill', 'fill', 'fill'],
+    light: ['#6B6257', 'ink', '#BA4E4A', '#AF590E', '#8F6B00', '#497B5A', '#377699', '#7B669B'],
+    dark: ['#A89F94', '#EFECE6', 'fill', 'fill', 'fill', 'fill', 'fill', 'fill'],
   };
   const hex = (c) => '#' + (c.match(/\d+/g) || []).slice(0, 3).map((n) => (+n).toString(16).padStart(2, '0')).join('').toUpperCase();
   for (const scheme of ['light', 'dark']) {
