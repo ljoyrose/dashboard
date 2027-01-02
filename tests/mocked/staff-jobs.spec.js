@@ -1488,3 +1488,14 @@ test('a room job done twice a day: each Done is the next part, so the second pre
   await expect.poll(() => sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-clean').length).toBe(2);
   expect(sent.filter((b) => b.fields && b.fields.check_type_id === 'cty-clean').map((b) => b.fields.time_given)).toEqual(['part:1', 'part:2']);
 });
+
+[['a birth date', '2026-07-01', 'part:evening'], ['no birth date', '', 'part:3']].forEach(([what, dob, third]) => test(`a young animal with ${what}: the third feed of the day is given the part its age asks for, or the next number @regression`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-12T09:00:00Z'));
+  const R = (rule_key, value) => ({ rule_key, value, effective_from: '2026-01-01' }), parts = ['morning', 'noon', 'evening'].flatMap((c, i) => [R(`job.day_part.${c}.at`, `${8 + i * 4}:00`), R(`job.day_part.${c}.sort`, String(i + 1))]);
+  const sent = await setup(page, { subject: [{ id: 'dog-1', name: 'Pretend A', dob }], check_type: [J('feeding', 'Feeding', 'dog', { every_days: '1' })], breeding_rule: parts.concat([R('job.times_per_day.feeding', '2'), R('job.times_per_day.feeding.by_age', '0-180:3|181-:2')]),
+    check_log: ['morning', 'noon'].map((c, i) => ({ id: 'c' + i, check_type_id: 'cty-feeding', subject_id: 'dog-1', outcome: 'ok', time_given: 'part:' + c, happened_at: `2026-11-12T0${i + 7}:00:00Z`, taken_at: `2026-11-12T0${i + 7}:00:00Z` })) });
+  await page.goto('cdhub/staff/#s/DOG2TAG2');
+  await page.getByRole('button', { name: 'Done: Feeding' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].fields).toMatchObject({ check_type_id: 'cty-feeding', subject_id: 'dog-1', time_given: third });
+}));
