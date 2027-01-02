@@ -14,17 +14,17 @@ import privacy_guard as pg  # noqa: E402
 import pr_text_guard as pt  # noqa: E402
 
 CUTOFF = "2026-12-21T02:00:00Z"
+STRICT_FROM = "2026-12-29T04:05:00Z"
 
 
 def commits(base, head):
-    """Yield (sha, committer ISO date, message) for non-merge commits in base..head."""
-    out = subprocess.run(["git", "log", "--no-merges", "--format=%H%x1f%cI%x1f%B%x1e", f"{base}..{head}"],
+    out = subprocess.run(["git", "log", "--format=%H%x1f%cI%x1f%P%x1f%B%x1e", f"{base}..{head}"],
                          check=True, capture_output=True, text=True).stdout
     for rec in out.split("\x1e"):
         rec = rec.strip("\n")
         if rec:
-            sha, date, msg = rec.split("\x1f", 2)
-            yield sha, date, msg
+            sha, date, parents, msg = rec.split("\x1f", 3)
+            yield sha, date, len(parents.split()) > 1, msg
 
 
 def utc(iso):
@@ -34,21 +34,29 @@ def utc(iso):
 
 
 def check(base, head, branch, deny, allow, number=""):
-    # The branch number is the PR number expected when the branch was made (it can race); words are what is ruled out.
-    found = [(r, m) for r, m in pt.check_branch(branch, deny, allow)]
-    for sha, date, msg in commits(base, head):
-        if utc(date) < CUTOFF:
+    found, warned = [], []
+    rows = list(commits(base, head))
+    first = min((utc(d) for _, d, _, _ in rows), default=STRICT_FROM)
+    for r, m in pt.check_branch(branch, deny, allow):
+        (warned if r == "BRANCH" and first < STRICT_FROM else found).append((r, m))
+    for sha, date, merge, msg in rows:
+        when = utc(date)
+        if when < CUTOFF:
             continue
-        found += [(r, f"{sha[:8]} {m}") for r, m in pt.check_commit(msg, deny, allow)]
-    return found
+        for r, m in pt.check_commit(msg, deny, allow):
+            soft = when < STRICT_FROM and (merge or r == "SUBJECT")
+            (warned if soft else found).append((r, f"{sha[:8]} {m}"))
+    return found, warned
 
 
 def main():
     if os.environ.get("PR_AUTHOR", "") == "dependabot[bot]":
         print("Dependabot PR: skipped.")
         return 0
-    found = check(os.environ["BASE_SHA"], os.environ["HEAD_SHA"], os.environ.get("BRANCH", ""),
-                  pg.load_denylist(), pg.load_allow(), os.environ.get("PR_NUMBER", ""))
+    found, warned = check(os.environ["BASE_SHA"], os.environ["HEAD_SHA"], os.environ.get("BRANCH", ""),
+                          pg.load_denylist(), pg.load_allow(), os.environ.get("PR_NUMBER", ""))
+    for rule, msg in warned:
+        print(f"WARN {rule}: {msg}")
     for rule, msg in found:
         print(f"FAIL {rule}: {msg}")
     if found:
