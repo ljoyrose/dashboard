@@ -46,7 +46,10 @@ function doPost(e) {
     if (req && typeof req === 'object' && req.action === 'dog_photo') return jsonOut_({ ok: true, result: sinkDogPhoto_(req) });
     if (req && typeof req === 'object' && req.action === 'read') return jsonOut_({ ok: true, result: sinkRead_(req) });
     if (req && typeof req === 'object' && req.action === 'inspect_photo') return jsonOut_({ ok: true, result: sinkInspectPhoto_(req) });   // an approved kept photo, inspector links only
-    if (req && typeof req === 'object' && req.action === 'code_check') return jsonOut_({ ok: true, result: sinkCodeCheck_(req) });   // codes vault: ok or no only
+    if (req && typeof req === 'object' && req.action === 'code_check') return jsonOut_({ ok: true, result: sinkCodeCheck_(req) });
+    // owner-only admin actions from the hub (requireHubOwner_: Google sign-in only, never a staff code)
+    if (req && typeof req === 'object' && req.action === 'pending_list') return jsonOut_({ ok: true, result: sinkHubPendingList_(req) });
+    if (req && typeof req === 'object' && req.action === 'pending_decide') return jsonOut_({ ok: true, result: sinkHubDecide_(req) });   // codes vault: ok or no only
     if (req && typeof req === 'object' && req.action === 'grant_open') return jsonOut_({ ok: true, result: sinkVisitOpen_(req) });
     if (req && typeof req === 'object' && req.action === 'grant_review') return jsonOut_({ ok: true, result: sinkVisitReview_(req) });
     if (req && typeof req === 'object' && req.action === 'grant_record') return jsonOut_({ ok: true, result: sinkVisitRecord_(req) });
@@ -377,6 +380,21 @@ function approvePage_() {
 
 function requireAdmin_() {
   if (!isAdminSession_()) throw err_('NOT_OWNER', 'Only the kennel owner can do this.');
+}
+
+/** The approvals queue for the hub: the same list as the approval page, owner Google sign-in only. */
+function sinkHubPendingList_(req) {
+  requireHubOwner_(req);
+  return { items: sinkPendingList_() };
+}
+
+/** Approve or reject one queued item from the hub. by = display name and public id (go-xxxxxx), never an email. */
+function sinkHubDecide_(req) {
+  var who = requireHubOwner_(req);
+  var id = String((req && req.pending_id) || '').trim(), decision = String((req && req.decision) || '');
+  if (!ID_RE_.test(id)) throw err_('BAD_REQUEST', 'Choose an item.');
+  if (decision !== 'approve' && decision !== 'reject') throw err_('BAD_REQUEST', 'Choose approve or reject.');
+  return sinkDecide_(id, decision, req.note, who.who + ' (' + who.id + ')');
 }
 
 /** Called from the approval page (google.script.run). */
