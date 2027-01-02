@@ -336,8 +336,8 @@ test('History: with saved scores switched on, a score saved for a date replaces 
 
 test('section card headers keep rounded corners on hover, click and keyboard focus (20 Dec 2026)', () => {
   const src = fs.readFileSync(path.join(ROOT, 'breed-better', 'hub-view.js'), 'utf8');
-  // the header takes the card's radius always, not only while hovered, so its outline is never square inside a rounded card
-  assert.match(src, /\.bb-band>summary,\.bb-infobox>summary\{border-radius:inherit\}/);
+  // a summary does not inherit from its details element, so the radius is set on it directly
+  assert.match(src, /#bbRoot summary,\.bb-band>summary,\.bb-infobox>summary\{border-radius:var\(--radius,12px\)\}/);
   assert.match(src, /\.bb-band>summary:hover,\.bb-band>summary:focus-visible,\.bb-band>summary:active\{outline:1px solid var\(--bb-hc\);outline-offset:-1px\}/);
   assert.match(src, /\.bb-showdone>summary\{border-radius:var\(--radius\)\}/);
 });
