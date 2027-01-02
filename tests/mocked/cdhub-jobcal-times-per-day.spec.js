@@ -1,5 +1,3 @@
-// A job done twice a day: All done today sends both parts as two rows (each with its own part), the calendar shows the day
-// part done after one and done after two, a second press sends nothing new, and a repeat answer adds no second row here.
 // Invented rows only; pretend save script.
 const { tabClick, compOpen } = require('../support/tabs');
 const { test, expect, HUBS, IDS } = require('../fixtures/job34/load');
@@ -38,14 +36,28 @@ async function open(page, guard, logs, dupFirst) {
 }
 const press = async (page) => { await page.locator('[data-jcal-all]').click(); await page.locator('[data-jcal-all-yes]').click(); };
 
-test('All done today on a job done twice a day sends two rows, one per part, and the day is done @regression', async ({ page, guard }) => {
+test('All done today on a job done twice a day sends one part a press: part done after the first, done after the second @regression', async ({ page, guard }) => {
   const sent = await open(page, guard);
   const today = londonToday();
-  await press(page);
-  await expect(page.locator('[data-jcal="food_bowls"]').locator(`[data-day="${today}"]`)).toHaveClass(/\bdone\b/);
+  const day = page.locator('[data-jcal="food_bowls"]').locator(`[data-day="${today}"]`);
+  const msg = page.locator('[data-jcal-all-msg]').first();
+  await page.locator('[data-jcal-all]').click();
+  await expect(msg).toContainText('Mark Pretend bowls washed 1 of 2?');
+  await expect(page.locator('[data-jcal-all-yes]')).toHaveText('Yes, mark 1 of 2');
+  await page.locator('[data-jcal-all-yes]').click();
+  await expect(day).toHaveClass(/\bpart\b/);
+  await expect(msg).toHaveText(/^Saved \d.*: Pretend bowls washed 1 of 2 done\.$/);
+  await expect(page.locator('#jobCals')).not.toContainText('1 job done');
   expect(sent).toHaveLength(1);
-  expect(sent[0].items.map((x) => x.fields.time_given)).toEqual(['part:1', 'part:2']);
-  expect(new Set(sent[0].items.map((x) => x.request_id)).size).toBe(2);
+  expect(sent[0].items.map((x) => x.fields.time_given)).toEqual(['part:1']);
+  await page.locator('[data-jcal-all]').click();
+  await expect(msg).toContainText('Mark 1 job done for today?');
+  await page.locator('[data-jcal-all-yes]').click();
+  await expect(day).toHaveClass(/\bdone\b/);
+  await expect(page.locator('#jobCals')).toContainText('1 job done for today.');
+  expect(sent).toHaveLength(2);
+  expect(sent[1].items.map((x) => x.fields.time_given)).toEqual(['part:2']);
+  expect(sent[0].items[0].request_id).not.toBe(sent[1].items[0].request_id);
   await expect(page.locator('[data-jcal-all]')).toHaveCount(0);
 });
 
@@ -59,4 +71,18 @@ test('one of two done: the day is part done and All done sends the one part left
   // the pretend script answered that one as a repeat of chk-old (already on the page): still one row today, still part done
   expect(await page.evaluate((d) => (T['BLD-check_log.csv'] || []).filter((r) => r.check_type_id === 'j1' && String(r.taken_at || r.happened_at).slice(0, 10) === d).length, today)).toBe(1);
   await expect(page.locator('[data-jcal="food_bowls"]').locator(`[data-day="${today}"]`)).toHaveClass(/\bpart\b/);
+});
+test('with an older job-calendar.js still held by the browser, All done today asks, saves and says so in the older words', async ({ page, guard }) => {
+  const sent = await open(page, guard);
+  await page.evaluate(() => { const now = BLDJobCal.allDoneToday; delete BLDJobCal.planWords; BLDJobCal.allDoneToday = (v, k) => { const p = now(v, k); delete p.later; delete p.parts; return p; }; });
+  const msg = page.locator('[data-jcal-all-msg]').first();
+  await page.locator('[data-jcal-all]').click();
+  await expect(msg).toContainText('Mark 1 job done for today?');
+  await expect(page.locator('[data-jcal-all-yes]')).toHaveText('Yes, mark 1 job done');
+  await page.locator('[data-jcal-all-yes]').click();
+  await expect(msg).toHaveText(/^Saved \d.*: 1 job done for today\.$/);
+  expect(sent).toHaveLength(1);
+  await page.evaluate(() => { const p = { jobs: [], items: [], skipped: [] }; BLDJobCal.allDoneToday = () => p; });
+  await page.locator('[data-jcal-all]').click();
+  await expect(msg).toHaveText('Every job is already done for today.');
 });

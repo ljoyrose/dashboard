@@ -8541,11 +8541,11 @@ document.addEventListener('click',async function(ev){
  if(ab){ var box=ab.closest('[data-jcal-all-box]'), msg=box&&box.querySelector('[data-jcal-all-msg]'); if(!box||!msg||ab.disabled) return;
   if(ab.hasAttribute('data-jcal-all-no')){ msg.textContent=''; return; }
   var plan=BLDJobCal.allDoneToday(jobsV(),box.getAttribute('data-jcal-only')||'');
-  if(!plan.jobs.length){ msg.textContent='Every job is already done for today.'; return; }
-  var n=plan.jobs.length, nj=n+' job'+(n===1?'':'s');
+  if(!plan.jobs.length){ msg.textContent=plan.later&&plan.later.length?plan.later.join(', ')+': not yet today':'Every job is already done for today.'; return; }
+  var nj=plan.jobs.length+' job'+(plan.jobs.length===1?'':'s')+' done', say=BLDJobCal.planWords?BLDJobCal.planWords(plan):{ask:'Mark '+nj+' for today?',yes:'Yes, mark '+nj,saved:nj+' for today.'};
   if(ab.hasAttribute('data-jcal-all')){
-   msg.innerHTML=esc('Mark '+nj+' done for today?')+(plan.skipped.length&&!box.getAttribute('data-jcal-only')?' '+esc('Needs input: '+plan.skipped.join(', ')+'.'):'')
-    +' <button class="btn" type="button" data-jcal-all-yes>Yes, mark '+esc(nj)+' done</button> <button class="btn quiet" type="button" data-jcal-all-no>Cancel</button>';
+   msg.innerHTML=esc(say.ask)+(plan.skipped.length&&!box.getAttribute('data-jcal-only')?' '+esc('Needs input: '+plan.skipped.join(', ')+'.'):'')
+    +' <button class="btn" type="button" data-jcal-all-yes>'+esc(say.yes)+'</button> <button class="btn quiet" type="button" data-jcal-all-no>Cancel</button>';
    return; }
   /* PRESSED TWICE, SAVED ONCE (4 Dec 2026, overseer): each item's request id is fixed by the day, the job and the dog or
      room, so a second press (or a press while the first is still waiting on this phone) is the SAME entry: one already
@@ -8561,7 +8561,7 @@ document.addEventListener('click',async function(ev){
    part.forEach(function(r,k){ var dup=!!(r&&r.ok===false&&r.code==='DUPLICATE'); if(!(r&&(r.ok||dup))) return; okN++;
     Array.prototype.push.apply(rows,jcalRows(bodies[idx[k]],r,at)); });
    if(okN>n0&&okN<bodies.length){ jobsRedraw(); var mp=document.querySelector('[data-jcal-all-msg]'); if(mp) mp.textContent=SAVING_MSG+' '+okN+' of '+bodies.length+' saved.'; } });
-  if(okN===ans.length){ jobsRedraw(); var m2=document.querySelector('[data-jcal-all-msg]'); if(m2) m2.textContent='Saved '+clockNow()+': '+nj+' done for today.'; else { var wz=document.getElementById('jobCals'); if(wz){ var p0=document.createElement('p'); p0.className='msg good'; p0.setAttribute('data-jcal-all-done',''); p0.textContent='Saved '+clockNow()+': '+nj+' done for today.'; wz.insertBefore(p0,wz.querySelector('.jcal-grid')); } } return; }
+  if(okN===ans.length){ jobsRedraw(); var m2=document.querySelector('[data-jcal-all-msg]'); if(m2) m2.textContent='Saved '+clockNow()+': '+say.saved; else { var wz=document.getElementById('jobCals'); if(wz){ var p0=document.createElement('p'); p0.className='msg good'; p0.setAttribute('data-jcal-all-done',''); p0.textContent='Saved '+clockNow()+': '+say.saved; wz.insertBefore(p0,wz.querySelector('.jcal-grid')); } } return; }
   jobsRedraw();
   var m3=document.querySelector('[data-jcal-all-msg]'), b3=document.querySelector('[data-jcal-all-box]');
   if(b3) b3.querySelectorAll('button').forEach(function(x){ x.disabled=false; });

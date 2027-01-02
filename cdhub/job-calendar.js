@@ -392,7 +392,7 @@
       var doneToday = today && today.state === 'done';
       return '<div class="jcal" data-jcal="' + e(k) + '"><div class="jcal-t"><b>' + e(c.label) + '</b>'
         + (today ? (doneToday ? '<span class="jcal-ok">' + TICK + ' Done today</span>'
-          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + doneWord(c, today) + '</button>' : '') : '')
+          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (c.perDog ? eachWord(v, k, today && today.state === 'part') : doneWord(c, today)) + '</button>' : '') : '')
         + '</div>' + (c.daily ? '' : (function (a) { return a ? '<p class="mut jcal-due" data-jcal-due="' + e(k) + '">' + e(a.text) + '</p>' : ''; }(apart(v, k))))
         + (today && !doneToday && canSave && v.evPick ? v.evPick(k) : '') + '<div class="jdays">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span class="jdh">' + w + '</span>'; }).join('')
         + c.cells.map(function (x) {
@@ -445,8 +445,8 @@
       return '<li class="jt-row" data-jcal-row="' + e(k) + '"' + (daily ? '' : ' data-jcal-apart') + '><span>' + e(c.label)
         + (text ? ' <span class="mut" data-jcal-due="' + e(k) + '">' + e(text) + '</span>' : '') + '</span>'
         + (t && needsInput(t, v) ? '<a class="cb" href="#/compliance/jobCals">Tick each one</a>'
-          : canSave && info[k].each ? '<span data-jcal-all-box data-jcal-only="' + e(k) + '"><button class="btn" type="button" data-jcal-all>' + (info[k].each ? (info[k].part ? 'Mark all done' : 'Done today') : doneWord(c, info[k].today)) + '</button><span class="mut" data-jcal-all-msg role="status" aria-live="polite"></span></span>'
-          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (info[k].each ? (info[k].part ? 'Mark all done' : 'Done today') : doneWord(c, info[k].today)) + '</button>' : '') + '</li>';
+          : canSave && info[k].each ? '<span data-jcal-all-box data-jcal-only="' + e(k) + '"><button class="btn" type="button" data-jcal-all>' + eachWord(v, k, info[k].part) + '</button><span class="mut" data-jcal-all-msg role="status" aria-live="polite"></span></span>'
+          : canSave ? '<button class="btn" type="button" data-jcal-done="' + e(k) + '">' + (c.perDog ? eachWord(v, k, info[k].part) : doneWord(c, info[k].today)) + '</button>' : '') + '</li>';
     }
     var rows = g.today.filter(function (x) { return x.daily; }).map(row), other = g.today.filter(function (x) { return !x.daily; }).map(row);
     var more = g.week.length || g.needed.length || g.whenNeeded.length;
@@ -496,10 +496,6 @@
     return f;
   }
 
-  /** "All done today": every daily job in force (dailyKeys) not yet done today, as save items for ONE list save (jobItems): a whole-site job is one add_site (as its Done today button sends);
-      a per-dog job is one plain add per dog not yet done today; a room job one per room in use; a litter job one per litter. A job done n times a day (job.times_per_day) sends one row for each
-      part still to do, each with its own time_given part:<code>, so the parts are never repeats of each other. A job that asks for a note, an item or an amount is left
-      out (it keeps its own Done today) and named in skipped. Returns {jobs:[keys], items:[{key, action, fields}], skipped:[labels]}. */
   function needsInput(t, v) {
     var yes = function (x) { return /^(true|yes|1)$/i.test(String(x == null ? '' : x).trim()); };
     if (yes(t.note_required) || yes(t.asks_item) || yes(t.asks_amount) || /^required$/i.test(String(t.evidence == null ? '' : t.evidence).trim())) return true;   // a photo needed: its own Done
@@ -580,19 +576,43 @@
     }
     return out;
   }
+  function dueNow(v, k, items) {
+    var parts = items.map(function (x) { return partOf(x.fields); });
+    if (!parts.some(Boolean)) return items;
+    var at = function (c) { return String(Due.ruleValue(v.rules || [], 'job.day_part.' + c + '.at.' + k, v.today) || Due.ruleValue(v.rules || [], 'job.day_part.' + c + '.at', v.today) || '').trim(); };
+    var codes = partCodes(v, k, v.today, Due.timesPerDay(v.rules || [], k, v.today, dayScope(v, typeOf(v, k), v.today))), timed = codes.every(at);
+    var clock = new Date(v.nowIso || Date.now()).toLocaleTimeString('en-GB', { timeZone: (typeof self !== 'undefined' && self.BLD_TZ) || 'Europe/London', hour: '2-digit', minute: '2-digit' });
+    var now = timed ? codes.filter(function (c, i) { return !i || ('0' + at(c)).slice(-5) <= clock; }) : codes.filter(function (c) { return parts.indexOf(c) >= 0; }).slice(0, 1);
+    return items.filter(function (x, i) { return now.indexOf(parts[i]) >= 0; });
+  }
   function allDoneToday(v, only) {
-    var out = { jobs: [], items: [], skipped: [] }, keys = dailyKeys(v);
+    var out = { jobs: [], items: [], skipped: [], later: [], parts: [] }, keys = dailyKeys(v);
     keys.forEach(function (k) {
       if (only && k !== only) return;
       var t = typeOf(v, k); if (!t) return;
       if (needsInput(t, v)) { out.skipped.push(t.label || k); return; }
       if (!only && !allDoneOn(v, k)) return;   // the job's own All done setting is off: its own Done only
-      var items = jobItems(v, k, keys);
-      if (!items.length) return;
+      var all = jobItems(v, k, keys), items = dueNow(v, k, all);
+      if (!items.length) { if (all.length) out.later.push(t.label || k); return; }
       Array.prototype.push.apply(out.items, items);
       out.jobs.push(k);
+      var left = {};
+      all.forEach(function (x) { if (items.indexOf(x) < 0) { var f = x.fields, id = [f.subject_id, f.area_id, f.litter_id].join('|'); left[id] = (left[id] || 0) + 1; } });
+      var most = Object.keys(left).reduce(function (m, id) { return Math.max(m, left[id]); }, 0), need = most ? Due.timesPerDay(v.rules || [], k, v.today, dayScope(v, t, v.today)) : 0;
+      if (most) out.parts.push({ key: k, label: t.label || k, got: need - most, need: need });
     });
     return out;
+  }
+  function planWords(plan) {
+    var n = plan.jobs.length - plan.parts.length, jobs = n + ' job' + (n === 1 ? '' : 's') + ' done';
+    var parts = plan.parts.map(function (p) { return p.label + ' ' + p.got + ' of ' + p.need; }).join(', ');
+    if (!parts) return { ask: 'Mark ' + jobs + ' for today?', yes: 'Yes, mark ' + jobs, saved: jobs + ' for today.' };
+    if (!n) return { ask: 'Mark ' + parts + '?', yes: plan.parts.length === 1 ? 'Yes, mark ' + plan.parts[0].got + ' of ' + plan.parts[0].need : 'Yes, mark these', saved: parts + ' done.' };
+    return { ask: 'Mark ' + jobs + ' for today, and ' + parts + '?', yes: 'Yes, mark these', saved: jobs + ' for today; ' + parts + ' done.' };
+  }
+  function eachWord(v, k, part) {
+    var p = allDoneToday(v, k).parts[0];
+    return p ? 'Done (' + p.got + ' of ' + p.need + ')' : part ? 'Mark all done' : 'Done today';
   }
 
   var CSS = '.jt-list{list-style:none;margin:0;padding:0}#roundJobs>h3{margin-top:0}.jt-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;flex-wrap:wrap;padding:6px 0}.jt-row+.jt-row{border-top:1px solid var(--line)}'
@@ -971,5 +991,5 @@
       + '</div>';
   }
 
-  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, dailyKeys: dailyKeys, jobItems: jobItems, needsInput: needsInput, todayHtml: todayHtml, roomLeft: roomLeft, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
+  return { STARTER: STARTER, chosen: chosen, month: month, html: html, allDoneToday: allDoneToday, planWords: planWords, dailyKeys: dailyKeys, jobItems: jobItems, needsInput: needsInput, todayHtml: todayHtml, roomLeft: roomLeft, dogIndex: dogIndex, dogSummary: dogSummary, dogCalHtml: dogCalHtml, dogYearHtml: dogYearHtml, dayHtml: dayHtml, filesByLog: filesByLog, doneFields: doneFields, shift: shift, CSS: CSS, parseImport: parseImport, importFields: importFields, noonOrNow: noonOrNow, rowsAdded: rowsAdded, template: template, importPanel: importPanel, previewHtml: previewHtml, csvRows: csvRows, isoOf: isoOf };
 }));
