@@ -4086,5 +4086,29 @@
  {
   "title": "frame on at ${width}px: the search, sort and filter bar on each list page is in the page and not under the bottom menu @regression",
   "ref": 1
+ },
+ {
+  "title": "frame on at ${width}px: every heading opens its own first page and is the one marked @regression",
+  "ref": 1
+ },
+ {
+  "title": "frame on: only Main wears a count, and it is the Needs you number; nothing is counted twice @regression",
+  "ref": 1
+ },
+ {
+  "title": "frame on: the bottom four follow the person, then their old bar picks, then the role @regression",
+  "ref": 1
+ },
+ {
+  "title": "frame on: on a phone the menu panel keeps Tab inside it, Escape closes it back to the burger, and page buttons are 44 high @regression",
+  "ref": 1
+ },
+ {
+  "title": "frame on: Settings > This device shows who is saving, in the same words as the old panel @regression",
+  "ref": 1
+ },
+ {
+  "title": "frame on at ${width}px: every page under every heading draws, with no page error, no sideways scroll and its heading marked @regression",
+  "ref": 1
  }
 ]

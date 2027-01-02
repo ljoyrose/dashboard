@@ -32,7 +32,7 @@ html.frame-on .fr-pages { background: none; border-color: transparent; padding: 
 html.frame-on #chips[hidden] { display: none; }
 html.frame-on :is(.fr-sub, .fr-page) { flex: 1 0 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer; }
 html.frame-on :is(.fr-sub, .fr-page)[aria-current] { border-color: var(--sel-bd); }
-html.frame-on .fr-page { flex: 0 0 auto; min-height: 40px; font-weight: 400; }
+html.frame-on .fr-page { flex: 0 0 auto; min-height: 44px; font-weight: 400; }
 html.frame-on .fr-nav { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin-bottom: 4px; padding: 0 10px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
 html.frame-on .fr-nav > .fr-i { color: var(--fc); }
 @media (hover: hover) { html.frame-on :is(.fr-nav, .fr-sub, header.top .btn):not([aria-current]):hover { border-color: var(--hov-line); outline: none; background: none; } }
@@ -72,3 +72,4 @@ html.frame-on.cd-in header.top .fr-sv { display: inline-flex; align-items: cente
 @media (max-width: 767px) { html.frame-on.cd-in header.top .fr-sv { order: 25; min-width: 0; } }
 html.frame-on header.top .fr-burger { order: -2; }
 html.frame-on header.top .fr-tile { order: -1; }
+#main [data-frame-acting] { background: none; color: inherit; padding: 0; }

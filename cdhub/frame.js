@@ -86,7 +86,7 @@
   function tabOf(h, cur) { var c = openCard(), i; if (cur === 'admin' && c) for (i = 0; i < h.tabs.length; i++) if (h.tabs[i].pages.some(function (p) { return p.card === c; })) return h.tabs[i]; for (i = 0; i < h.tabs.length; i++) if (h.tabs[i].pages.some(function (p) { return p.v === cur && !p.card; })) return h.tabs[i]; for (i = 0; i < h.tabs.length; i++) if (h.tabs[i].pages.some(function (p) { return p.v === cur; })) return h.tabs[i]; return null; }
   function href(p) { if (p.href) return p.href; var v = view(p.v) || {}; return typeof v.href === 'function' ? v.href() : (v.href || ''); }
   function count(n, late) { return n ? '<span class="fr-ct' + (late ? ' late' : '') + '">' + esc(n) + '</span>' : ''; }
-  function sum(h, o) { var t = 0, l = false; h.views.forEach(function (v) { var n = +(o.counts && o.counts[v]) || 0; t += n; if (n && o.late && o.late[v]) l = true; }); return [t, l]; }
+  function sum(h, o) { var c = o.heads && o.heads[h.id]; return c ? [+c.n || 0, !!c.late] : [0, false]; }
   function on(o) {
     var rows = (o && o.rows) || [], iso = String((o && o.iso) || '').slice(0, 10), best = null;
     rows.forEach(function (r) {
@@ -97,19 +97,27 @@
     });
     return !!best && best.v === '1';
   }
-  function bar(o) {
-    var rows = (o && o.rows) || [], iso = String((o && o.iso) || '').slice(0, 10), role = (o && o.role) || 'OWNER', got = {};
-    rows.forEach(function (r) {
-      var k = String(r && r.rule_key || ''), pre = 'nav.bar.' + role + '.';
+  var OLD = { compliance: 'rules', money: 'records', ops: 'records', people: 'records', sales: 'records', ideas: 'goals' };
+  function rowsAt(o, pre) {
+    var iso = String((o && o.iso) || '').slice(0, 10), got = {};
+    ((o && o.rows) || []).forEach(function (r) {
+      var k = String(r && r.rule_key || '');
       if (k.indexOf(pre) !== 0) return;
       var f = String(r.effective_from || '').slice(0, 10), t = String(r.to_date || '').slice(0, 10), id = k.slice(pre.length);
-      if (!f || SIDE.indexOf(id) < 0 || (iso && (f > iso || (t && iso > t))) || !/^\d+$/.test(String(r.value || ''))) return;
+      if (!f || (iso && (f > iso || (t && iso > t))) || !/^\d+$/.test(String(r.value || ''))) return;
       if (!got[id] || got[id].f <= f) got[id] = { f: f, v: parseInt(r.value, 10) };
     });
-    var ids = Object.keys(got).filter(function (id) { return got[id].v >= 1; }).sort(function (a, b) { return got[a].v - got[b].v; });
+    return Object.keys(got).filter(function (id) { return got[id].v >= 1; }).sort(function (a, b) { return got[a].v - got[b].v; });
+  }
+  function bar(o) {
+    var role = (o && o.role) || 'OWNER', person = o && o.person, ids = [];
+    var keep = function (list) { var out = []; list.forEach(function (id) { if (SIDE.indexOf(id) >= 0 && out.indexOf(id) < 0) out.push(id); }); return out; };
+    if (person) ids = keep(rowsAt(o, 'nav.bar.person.' + person + '.'));
+    if (!ids.length && person) ids = keep(rowsAt(o, 'nav.tab.person.' + person + '.').map(function (id) { return OLD[id]; }));
+    if (!ids.length) ids = keep(rowsAt(o, 'nav.bar.' + role + '.'));
     return (ids.length ? ids : BAR_START).slice(0, BAR_MAX);
   }
-  function go(h, has, first) { var l = live(h, has); if (first && first[h.id] && l.indexOf(first[h.id]) >= 0) return first[h.id]; for (var i = 0; i < h.tabs.length; i++) for (var k = 0; k < h.tabs[i].pages.length; k++) { var p = h.tabs[i].pages[k]; if (p.v && pageOn(p, has)) return p.v; } return l[0] || ''; }
+  function go(h, has, first) { var l = live(h, has); if (first && first[h.id] && l.indexOf(first[h.id]) >= 0) return first[h.id]; for (var i = 0; i < h.tabs.length; i++) for (var k = 0; k < h.tabs[i].pages.length; k++) { var p = h.tabs[i].pages[k]; if (p.v && !p.card && pageOn(p, has)) return p.v; } return l[0] || ''; }
   function side(o) {
     var has = o.has || function () { return true; };
     return SIDE.map(heading).filter(function (h) { return live(h, has).length; }).map(function (h) {
@@ -186,7 +194,17 @@
       if (!fc && t.closest && t.closest('[data-go]') && root.FrameView) root.FrameView._card = '';
       if (fc) { var k = fc.getAttribute('data-frame-card'); root.FrameView._card = k; if (k !== 'map' && k !== 'menu' && root.AdminView && root.AdminView._state) { root.AdminView._state.open = k; root.AdminView._state.qr = false; } var n = 0, tick = function () { var el = root.document.getElementById(k === 'map' ? 'admMap' : k === 'menu' ? 'navMenu' : 'adm-' + k); if (el) { if (el.tagName === 'DETAILS' || el.querySelector('details')) { var d = el.tagName === 'DETAILS' ? el : el.querySelector('details'); d.open = true; } el.scrollIntoView({ block: 'start' }); } else if (n++ < 40) setTimeout(tick, 50); }; setTimeout(tick, 0); }
     });
-    root.document.addEventListener('keydown', function (e) { var p = root.document.getElementById('framePanel'); if (e.key === 'Escape' && p && !p.hidden) panel(false); });
+    root.document.addEventListener('keydown', function (e) {
+      var p = root.document.getElementById('framePanel');
+      if (!p || p.hidden) return;
+      if (e.key === 'Escape') { panel(false); return; }
+      if (e.key !== 'Tab') return;
+      var f = Array.prototype.filter.call(p.querySelectorAll('button, a[href]'), function (x) { return x.offsetParent !== null; });
+      if (!f.length) return;
+      var a = root.document.activeElement, first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && (a === first || !p.contains(a))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (a === last || !p.contains(a))) { e.preventDefault(); first.focus(); }
+    });
   }
   root.FrameView = { HEADINGS: HEADINGS, table: table, on: on, bar: bar, side: side, bottom: bottom, chips: chips, top: top, tools: tools, mark: mark, panel: panel, headingOf: headingOf };
 })(typeof window !== 'undefined' ? window : this);

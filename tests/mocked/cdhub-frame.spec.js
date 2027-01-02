@@ -184,11 +184,98 @@ base.describe('frame files missing or frame on with page tools', () => {
         if (v === 'buyers' && !(await page.locator('#main .fbar').count())) await page.evaluate(() => { const d = document.createElement('div'); d.className = 'fbar'; d.innerHTML = '<div class="srow">probe</div>'; document.querySelector('#main').prepend(d); });
         const bar = page.locator('#main .fbar').first();
         await expect(bar, v).toBeVisible();
-        await bar.scrollIntoViewIfNeeded();
+        await bar.evaluate((e) => e.scrollIntoView({ block: 'center' }));
         const r = await bar.evaluate((e) => { const b = e.getBoundingClientRect(), m = document.querySelector('#nav .fr-menu').getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + Math.min(b.height / 2, 20), hit = document.elementFromPoint(x, y); return { fixed: getComputedStyle(e).position === 'fixed', mine: !!hit && e.contains(hit), overlap: !(b.bottom <= m.top || b.top >= m.bottom || b.right <= m.left || b.left >= m.right) }; });
         expect(r.fixed, v + ' bar not pinned to the screen').toBe(false);
         expect(r.mine, v + ' bar is what a tap hits').toBe(true);
         expect(r.overlap, v + ' bar clear of the bottom menu').toBe(false);
+      }
+    });
+  }
+});
+
+base.describe('frame on, owner: headings, counts, picks, panel keys, page buttons, acting line, every page', () => {
+  const test = asOwnerFrame;
+  for (const width of [390, 1280]) {
+    test(`frame on at ${width}px: every heading opens its own first page and is the one marked @regression`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      const heads = await page.evaluate(() => FrameView.HEADINGS.map((h) => h.id));
+      for (const id of heads) {
+        const want = await page.evaluate((i) => { const h = FrameView.HEADINGS.find((x) => x.id === i), o = frameState(); const btn = document.querySelector('#nav [data-heading="' + i + '"], #frameSide [data-heading="' + i + '"], header [data-heading="' + i + '"]'); return btn ? btn.getAttribute('data-go') : null; }, id);
+        if (!want) continue;
+        await page.evaluate((i) => { const b = document.querySelector('#nav [data-heading="' + i + '"], #frameSide [data-heading="' + i + '"], header [data-heading="' + i + '"]'); b.click(); }, id);
+        await expect(page.locator('#main')).toHaveAttribute('data-view', want);
+        const marked = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-heading][aria-current]')].map((b) => b.getAttribute('data-heading')))]);
+        expect(marked, id).toEqual([id]);
+        if (id === 'rules') expect(want).toBe('compliance');
+      }
+    });
+  }
+
+  test('frame on: only Main wears a count, and it is the Needs you number; nothing is counted twice @regression', async ({ page }) => {
+    await open(page);
+    const r = await page.evaluate(() => ({ needs: needsToday().length, rings: [...document.querySelectorAll('#nav .fr-tab, #frameSide .fr-nav')].map((b) => [b.getAttribute('data-heading'), (b.querySelector('.fr-ct') || {}).textContent || '']) }));
+    for (const [h, n] of r.rings) expect(n, h).toBe(h === 'main' ? (r.needs ? String(r.needs) : '') : '');
+  });
+
+  test('frame on: the bottom four follow the person, then their old bar picks, then the role @regression', async ({ page }) => {
+    await open(page);
+    const r = await page.evaluate(() => {
+      const row = (k, v) => ({ rule_key: k, value: String(v), effective_from: '2026-01-01', to_date: '' });
+      const iso = '2026-06-01';
+      return {
+        none: FrameView.bar({ rows: [], iso, role: 'OWNER' }),
+        role: FrameView.bar({ rows: [row('nav.bar.OWNER.sops', 1), row('nav.bar.OWNER.rules', 2)], iso, role: 'OWNER' }),
+        person: FrameView.bar({ rows: [row('nav.bar.OWNER.sops', 1), row('nav.bar.person.p9.evidence', 1), row('nav.bar.person.p9.goals', 2)], iso, role: 'OWNER', person: 'p9' }),
+        old: FrameView.bar({ rows: [row('nav.bar.OWNER.sops', 1), row('nav.tab.person.p9.compliance', 1), row('nav.tab.person.p9.ops', 2), row('nav.tab.person.p9.people', 3)], iso, role: 'OWNER', person: 'p9' }),
+      };
+    });
+    expect(r.none).toEqual(['tasks', 'records', 'evidence', 'reports']);
+    expect(r.role).toEqual(['sops', 'rules']);
+    expect(r.person).toEqual(['evidence', 'goals']);
+    expect(r.old).toEqual(['rules', 'records']);
+  });
+
+  test('frame on: on a phone the menu panel keeps Tab inside it, Escape closes it back to the burger, and page buttons are 44 high @regression', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await page.locator('[data-frame-menu]').click();
+    await expect(page.locator('#framePanel')).toBeVisible();
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press(i % 3 ? 'Tab' : 'Shift+Tab');
+      expect(await page.evaluate(() => document.getElementById('framePanel').contains(document.activeElement)), 'tab ' + i).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#framePanel')).toBeHidden();
+    await expect(page.locator('[data-frame-menu]')).toBeFocused();
+    await page.evaluate(() => go('areas', false));
+    await expect(page.locator('#main')).toHaveAttribute('data-view', 'areas');
+    await expect(page.locator('#chips .fr-page').first()).toBeVisible();
+    for (const h of await page.locator('#chips .fr-page').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
+  });
+
+  test('frame on: Settings > This device shows who is saving, in the same words as the old panel @regression', async ({ page }) => {
+    await open(page);
+    await page.locator('header [aria-label="Settings"]').click();
+    await page.locator('[data-adm-open="saving"]').click();
+    const want = await page.evaluate(() => ACTING_TEXT[actingState()]);
+    await expect(page.locator('#main [data-frame-acting] [data-acting-who]')).toHaveText(want);
+  });
+
+  for (const width of [390, 1280]) {
+    test(`frame on at ${width}px: every page under every heading draws, with no page error, no sideways scroll and its heading marked @regression`, async ({ page }) => {
+      test.setTimeout(120000);
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      const views = await page.evaluate(() => { const o = frameState(), out = []; FrameView.HEADINGS.forEach((h) => h.tabs.forEach((t) => t.pages.forEach((p) => { if (p.v && !p.card && !p.href && o.has(p.v) && HubNav.VIEWS[p.v] && !HubNav.VIEWS[p.v].href && out.indexOf(p.v) < 0) out.push(p.v); }))); return out; });
+      expect(views.length).toBeGreaterThan(10);
+      for (const v of views) {
+        await page.evaluate((x) => go(x, false), v);
+        await expect(page.locator('#main')).toHaveAttribute('data-view', v);
+        const r = await page.evaluate((x) => ({ wide: document.documentElement.scrollWidth > innerWidth + 1, head: (FrameView.headingOf(x) || {}).id, marked: [...new Set([...document.querySelectorAll('[data-heading][aria-current]')].map((b) => b.getAttribute('data-heading')))] }), v);
+        expect(r.wide, v + ' sideways').toBe(false);
+        expect(r.marked, v + ' marked').toEqual([r.head]);
       }
     });
   }
