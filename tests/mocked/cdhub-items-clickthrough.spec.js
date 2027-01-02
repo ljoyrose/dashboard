@@ -55,7 +55,7 @@ async function open(page, guard, opts) {
   world(guard.world);
   if (opts && opts.before) opts.before(guard.world);
   const sent = [];
-  let readingFails = (opts && opts.readingFails) || 0;
+  const fails = opts || {};   // the test may re-arm fails.readingFails later
   await page.route(SINK, async (route) => {
     const b = JSON.parse(route.request().postData() || '{}');
     sent.push(b);
@@ -63,7 +63,8 @@ async function open(page, guard, opts) {
     if (b.action === 'file_add') return ok({ status: 'saved', id: 'fil-new', drive_file_id: 'drvfilenewpretend000000001' });
     if (b.action === 'link_add') return ok({ status: 'saved', id: 'lnk-new-' + sent.length, role: b.fields.role, ended: (b.fields.role === 'placed_in' && opts && opts.ended) || [] });
     // 16 Nov 2026: BUSY is now retried by the hub on its own, so the failed save here is one the person must retry.
-    if (b.table === 'readings' && readingFails > 0) { readingFails--; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'CHANGED_DURING_WRITE', message: 'Try again.' }) }); }
+    if (b.table === 'readings' && fails.readingWait) await new Promise((ok) => setTimeout(ok, fails.readingWait));
+    if (b.table === 'readings' && fails.readingFails > 0) { fails.readingFails--; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'CHANGED_DURING_WRITE', message: 'Try again.' }) }); }
     return ok({ status: 'saved', id: (b.table || 'x').slice(0, 3) + '-new-' + sent.length });
   });
   await HUBS.cdhub.open(page, guard);
@@ -205,8 +206,9 @@ test.describe('CD Hub: items, click by click', () => {
     expect(sent.find((b) => b.table === 'check_log').fields.note).toBe('by GA Fire');
   });
 
-  test('café, Europe: a fridge probe typed with a decimal comma; a failed reading save shows Retry', async ({ page, guard }) => {
-    const sent = await open(page, guard, { readingFails: 1 });
+  test('café, Europe: a fridge probe typed with a decimal comma; a failed reading save gets no tick, says not saved, and Retry saves it; a later failed save takes the tick away @regression', async ({ page, guard }) => {
+    const fails = { readingFails: 1 };
+    const sent = await open(page, guard, fails);
     await page.locator('#itmPage .itm-row', { hasText: 'Pretend chiller' }).click();
     await expect(card(page)).toContainText('120 L');
     await page.locator('[data-itm-form="test:pretend_probe"]').click();
@@ -217,7 +219,12 @@ test.describe('CD Hub: items, click by click', () => {
     await expect(page.locator('.itm-lim').first()).toHaveText('outside limit');
     await page.locator('[name="r_r2"]').fill('3,5');
     await page.locator('form[data-itm-save="test"] button[type="submit"]').click();
-    await expect(card(page).locator('[role="status"]')).toHaveText('Test saved. Values not all saved.');
+    // a part not saved means no tick, and the line names it
+    // in the warning colour
+    const line = card(page).locator('[role="status"]');
+    await expect(line).toHaveText('Not saved: the values (Retry below). The test is saved.');
+    await expect(line).toHaveClass(/itm-lim no/);
+    await expect(card(page).locator('.itm-tick')).toHaveCount(0);
     await expect(card(page).locator('[data-itm-retry]')).toBeVisible();
     await shot(page, 'cafe-retry');
     const first = sent.filter((b) => b.table === 'readings');
@@ -227,12 +234,32 @@ test.describe('CD Hub: items, click by click', () => {
     await page.locator('[data-itm-retry]').click();
     await expect(card(page).locator('[role="status"]')).toHaveText('Saved.');
     await expect(card(page).locator('[data-itm-retry]')).toHaveCount(0);
+    await expect(card(page).locator('.itm-tick')).toBeVisible();   // every part saved: now the tick
     expect(sent.filter((b) => b.table === 'check_log').length).toBe(1);   // the test row is never resent
     const rs = sent.filter((b) => b.table === 'readings');
     expect(rs.length).toBe(2);
     expect(rs[1].request_id).toBe(rs[0].request_id);
     await expect(card(page)).toContainText('3.5 °C');
     await shot(page, 'cafe-saved');
+    // a later save with a part not saved takes the earlier tick away
+    fails.readingFails = 1;
+    await page.locator('[data-itm-form="test:pretend_probe"]').click();
+    await page.locator('[name="r_r2"]').fill('4');
+    await page.locator('form[data-itm-save="test"] button[type="submit"]').click();
+    await expect(card(page).locator('[role="status"]')).toHaveText('Not saved: the values (Retry below). The test is saved.');
+    await expect(card(page).locator('.itm-tick')).toHaveCount(0);
+  });
+
+  test('a save that finishes after going back to the Items list still names its item there @regression', async ({ page, guard }) => {
+    // a late "Not saved … Retry below" on the list must say which item it was for
+    await open(page, guard, { readingFails: 1, readingWait: 1500 });
+    await page.locator('#itmPage .itm-row', { hasText: 'Pretend chiller' }).click();
+    await page.locator('[data-itm-form="test:pretend_probe"]').click();
+    await page.locator('[name="r_r2"]').fill('3,5');
+    await page.locator('form[data-itm-save="test"] button[type="submit"]').click();
+    await page.locator('#itmCard [data-itm-open=""]').click();
+    const line = page.locator('#itmPage [role="status"]');
+    await expect(line).toContainText('Pretend chiller: Not saved: the values (open the item to retry). The test is saved.');
   });
 
   test('add an item with room, start date and photo link @live', async ({ page, guard }) => {
